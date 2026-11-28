@@ -105,6 +105,10 @@ links:
   New task → Gemini, model `gemini-3.8-flash` (low) on a small change in this
   repo; check auto-merge without review, readable log, summary, Quotas, and Telegram notice.
 - [x] [GN-40] 2026-11-28 (Marco) Live smoke checks: queue two tasks on one repo and check a blocked card (hub: Cuantización → IA local)
+- [x] [GN-44] 2026-11-28 Review the project map and Kanvas integration
+  [Review and implementation plan](docs/project-map-kanvas-review.md). Checked both views in Edge with the same three-task fixture.
+- [ ] [GN-45] (Marco) Review the Map-first plan and decide whether to prototype Kanvas (after: GN-44)
+  [Review the proposal](docs/project-map-kanvas-review.md#evidence-and-review-decision).
 
 ## Blockers
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
@@ -128,6 +132,7 @@ links:
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ## Log
+- 2026-11-28 (codex): Compared the Baton map with Kanvas v0.5.0 and documented how to make Map the project landing view and evaluate direct renderer reuse.
 - 2026-11-28 (codex): Shipped TM-4 with persisted map bindings, dependency-ordered queue previews, owner checkpoints, merge verification and downstream cancellation. Split GN-30 by destination worktree.
 - 2026-11-28 (codex): Added the opt-in `/chat` browser smoke test with a fake Gemini, four screenshots and a 3:1 button contrast check. Verified the skip path and the historical CSS regression.
 - 2026-11-28 (codex): Checked the four target `AGENTS.md` files on GitHub for GN-30. The task-map rule still needs to be added in each repository's own worktree.

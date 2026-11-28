@@ -180,7 +180,9 @@ Key design choices and trade-offs:
   An incompatible concurrent change leaves the draft available to copy before
   reopening the current revision. Preview mode retains a read-only drawer.
 
-The remaining runner phase is tracked in [the task map roadmap](task-map-roadmap.md).
+The dependency-aware runner is described in [the task map roadmap](task-map-roadmap.md).
+For the proposed Map-first view and direct renderer reuse options, see
+[the Kanvas integration review](project-map-kanvas-review.md).
 
 With Playwright and Chromium installed, run
 `pytest -q tests/test_task_map_browser.py` to check both layouts against an

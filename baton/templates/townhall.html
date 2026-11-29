@@ -43,6 +43,21 @@
 </div>
 {% endmacro %}
 
+{% macro session_item(s) %}
+      <li class="th-item">
+        <div>
+          <a href="/townhall/{{ s.id }}"><strong>{{ s.topic }}</strong></a>
+          <div class="muted small">
+            {{ s.started_at|when }} · {{ s.mode }}
+            {% if s.guest_model %} · + <code>{{ s.guest_model }}</code>{% endif %}
+          </div>
+        </div>
+        <span class="th-pill is-{{ s.status }}">{{ s.status }}</span>
+      </li>
+{% endmacro %}
+
+{# The form you use every time and the latest sessions share the first screen;
+   rarely changed options and scheduling are folded. #}
 <div class="th-grid">
   <section class="th-card">
     <h2>{{ t.th_new }}</h2>
@@ -62,44 +77,48 @@
 
       {{ participant_picker('th', 'th-moderator') }}
 
-      <div class="th-row">
-        <div>
-          <label for="th-mode">{{ t.th_mode }}</label>
-          <select id="th-mode" name="mode">
-            <option value="council">{{ t.th_mode_council }}</option>
-            <option value="open_floor">{{ t.th_mode_floor }}</option>
-          </select>
+      <details class="th-advanced">
+        <summary>{{ t.th_advanced }}</summary>
+        <div class="th-row">
+          <div>
+            <label for="th-mode">{{ t.th_mode }}</label>
+            <select id="th-mode" name="mode">
+              <option value="council">{{ t.th_mode_council }}</option>
+              <option value="open_floor">{{ t.th_mode_floor }}</option>
+            </select>
+          </div>
+          <div>
+            <label for="th-rounds">{{ t.th_rounds }}</label>
+            <input id="th-rounds" name="rounds" type="number" min="0" max="3" value="1">
+          </div>
+          <div>
+            <label for="th-max-seconds">{{ t.th_max_seconds }}</label>
+            <input id="th-max-seconds" name="max_seconds" type="number" min="10" max="3600" value="600">
+          </div>
+          <div>
+            <label for="th-moderator">{{ t.th_moderator }}</label>
+            <select id="th-moderator" name="moderator" data-th-moderator>
+              <option value="0">{{ t.th_moderator_pick }}</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label for="th-rounds">{{ t.th_rounds }}</label>
-          <input id="th-rounds" name="rounds" type="number" min="0" max="3" value="1">
-        </div>
-        <div>
-          <label for="th-max-seconds">{{ t.th_max_seconds }}</label>
-          <input id="th-max-seconds" name="max_seconds" type="number" min="10" max="3600" value="600">
-        </div>
-        <div>
-          <label for="th-moderator">{{ t.th_moderator }}</label>
-          <select id="th-moderator" name="moderator" data-th-moderator>
-            <option value="0">{{ t.th_moderator_pick }}</option>
-          </select>
-        </div>
-      </div>
 
-      <div class="th-row">
-        <div>
-          <label for="th-guest">{{ t.th_guest_pool }}</label>
-          <select id="th-guest" name="guest_scope">
-            <option value="go">{{ t.th_guest_go }}{% if go_count %} ({{ go_count }}){% endif %}</option>
-            <option value="all">{{ t.th_guest_all }}{% if oc_count %} ({{ oc_count }}){% endif %}</option>
-            <option value="none">{{ t.th_guest_none }}</option>
-          </select>
+        <div class="th-row">
+          <div>
+            <label for="th-guest">{{ t.th_guest_pool }}</label>
+            <select id="th-guest" name="guest_scope">
+              <option value="go">{{ t.th_guest_go }}{% if go_count %} ({{ go_count }}){% endif %}</option>
+              <option value="all">{{ t.th_guest_all }}{% if oc_count %} ({{ oc_count }}){% endif %}</option>
+              <option value="none">{{ t.th_guest_none }}</option>
+            </select>
+          </div>
+          <div>
+            <label for="th-turns">{{ t.th_max_turns }}</label>
+            <input id="th-turns" name="max_turns" type="number" min="2" max="30" value="6">
+          </div>
         </div>
-        <div>
-          <label for="th-turns">{{ t.th_max_turns }}</label>
-          <input id="th-turns" name="max_turns" type="number" min="2" max="30" value="6">
-        </div>
-      </div>
+      </details>
+
 
       <div class="th-actions">
         <label class="th-check">
@@ -112,7 +131,63 @@
   </section>
 
   <section class="th-card">
-    <h2>{{ t.th_sched_new }}</h2>
+    <h2>{{ t.th_history }}</h2>
+    {% if sessions %}
+    <ul class="th-list">
+      {% for s in sessions[:6] %}{{ session_item(s) }}{% endfor %}
+    </ul>
+    {% if sessions|length > 6 %}
+    <details class="th-older">
+      <summary>{{ t.th_older % (sessions|length - 6) }}</summary>
+      <ul class="th-list">
+        {% for s in sessions[6:] %}{{ session_item(s) }}{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+    {% else %}
+    <p class="muted">{{ t.th_empty }}</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="th-card">
+  <h2>{{ t.th_schedules }}</h2>
+  {% if schedules %}
+  <ul class="th-list">
+    {% for sc in schedules %}
+    <li class="th-item">
+      <div>
+        <strong>{{ sc.name }}</strong>
+        <span class="th-pill {% if sc.enabled %}is-completed{% endif %}">{{ 'on' if sc.enabled else 'off' }}</span>
+        <div class="muted small">
+          {{ sc.topic }} · {{ sc.interval_hours|int }}h
+          {% if sc.allowed_hours %} · {{ sc.allowed_hours }}{% endif %}
+          {% if sc.participants %} · {% for p in sc.participants %}{{ p.name }}{% if p.model %} (<code>{{ p.model }}</code>){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+          {% if sc.last_session_id %} · <a href="/townhall/{{ sc.last_session_id }}">{{ sc.last_session_id }}</a>{% endif %}
+        </div>
+      </div>
+      <div class="th-item-actions">
+        <form method="post" action="/townhall/schedules/{{ sc.id }}/run">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn ghost small">{{ t.th_sched_run }}</button>
+        </form>
+        <form method="post" action="/townhall/schedules/{{ sc.id }}/toggle">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn ghost small">{{ t.th_sched_pause if sc.enabled else t.th_sched_enable }}</button>
+        </form>
+        <form method="post" action="/townhall/schedules/{{ sc.id }}/delete">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn ghost small">{{ t.th_sched_delete }}</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted">{{ t.th_sched_empty }}</p>
+  {% endif %}
+  <details class="th-sched-new">
+    <summary>{{ t.th_sched_new }}</summary>
     <form class="th-form" method="post" action="/townhall/schedules" data-th-form>
       <input type="hidden" name="csrf" value="{{ csrf }}">
 
@@ -169,67 +244,7 @@
         <button type="submit" class="btn">{{ t.th_sched_save }}</button>
       </div>
     </form>
-  </section>
-</div>
-
-<section class="th-card">
-  <h2>{{ t.th_history }}</h2>
-  {% if sessions %}
-  <ul class="th-list">
-    {% for s in sessions %}
-    <li class="th-item">
-      <div>
-        <a href="/townhall/{{ s.id }}"><strong>{{ s.topic }}</strong></a>
-        <div class="muted small">
-          {{ s.started_at|when }} · {{ s.mode }}
-          {% if s.guest_model %} · + <code>{{ s.guest_model }}</code>{% endif %}
-        </div>
-      </div>
-      <span class="th-pill is-{{ s.status }}">{{ s.status }}</span>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">{{ t.th_empty }}</p>
-  {% endif %}
-</section>
-
-<section class="th-card">
-  <h2>{{ t.th_schedules }}</h2>
-  {% if schedules %}
-  <ul class="th-list">
-    {% for sc in schedules %}
-    <li class="th-item">
-      <div>
-        <strong>{{ sc.name }}</strong>
-        <span class="th-pill {% if sc.enabled %}is-completed{% endif %}">{{ 'on' if sc.enabled else 'off' }}</span>
-        <div class="muted small">
-          {{ sc.topic }} · {{ sc.interval_hours|int }}h
-          {% if sc.allowed_hours %} · {{ sc.allowed_hours }}{% endif %}
-          {% if sc.participants %} · {% for p in sc.participants %}{{ p.name }}{% if p.model %} (<code>{{ p.model }}</code>){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
-          {% if sc.last_session_id %} · <a href="/townhall/{{ sc.last_session_id }}">{{ sc.last_session_id }}</a>{% endif %}
-        </div>
-      </div>
-      <div class="th-item-actions">
-        <form method="post" action="/townhall/schedules/{{ sc.id }}/run">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="btn ghost small">{{ t.th_sched_run }}</button>
-        </form>
-        <form method="post" action="/townhall/schedules/{{ sc.id }}/toggle">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="btn ghost small">{{ t.th_sched_pause if sc.enabled else t.th_sched_enable }}</button>
-        </form>
-        <form method="post" action="/townhall/schedules/{{ sc.id }}/delete">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="btn ghost small">{{ t.th_sched_delete }}</button>
-        </form>
-      </div>
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">{{ t.th_sched_empty }}</p>
-  {% endif %}
+  </details>
 </section>
 
 <script type="application/json" id="th-families-data">{{ families|tojson }}</script>

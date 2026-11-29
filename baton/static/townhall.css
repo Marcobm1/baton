@@ -24,10 +24,8 @@
 .th-form label {
   display: block;
   margin: .7rem 0 .25rem;
-  font: 600 .66rem var(--mono);
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  color: var(--faint);
+  font: 550 .8rem var(--sans);
+  color: var(--muted);
 }
 .th-form input[type="text"],
 .th-form input[type="number"],
@@ -71,10 +69,8 @@
   margin-bottom: .5rem;
 }
 .th-picker-label {
-  font: 600 .66rem var(--mono);
-  letter-spacing: .09em;
-  text-transform: uppercase;
-  color: var(--faint);
+  font: 550 .8rem var(--sans);
+  color: var(--muted);
 }
 .th-slots {
   display: flex;
@@ -108,12 +104,15 @@
   gap: .5rem;
 }
 @media (max-width: 600px) {
+  /* Named areas keep the remove button beside the family instead of on a row of its own. */
   .th-slot {
     grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+    grid-template-areas: "num family remove" ". model model";
   }
-  .th-slot [data-th-model] {
-    grid-column: 2 / 4;
-  }
+  .th-slot-num { grid-area: num; }
+  .th-slot [data-th-family] { grid-area: family; }
+  .th-slot [data-th-model] { grid-area: model; }
+  .th-slot-rm { grid-area: remove; }
 }
 
 .th-actions {
@@ -230,3 +229,12 @@
   padding: 0;
 }
 .th-bullets li { margin: .2rem 0; }
+
+/* RV-D: the short form and the latest sessions share the first screen. */
+.th-grid { align-items: start; }
+.th-grid > .th-card + .th-card { margin-top: 0; }
+.th-advanced, .th-sched-new, .th-older { margin: .2rem 0 .6rem; }
+.th-advanced > summary, .th-sched-new > summary, .th-older > summary { cursor: pointer; padding: .35rem 0; font-size: .86rem; font-weight: 600; color: var(--muted); }
+.th-advanced[open] > summary, .th-sched-new[open] > summary, .th-older[open] > summary { color: var(--ink); margin-bottom: .5rem; }
+.th-sched-new { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+

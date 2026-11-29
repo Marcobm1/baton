@@ -143,9 +143,8 @@ links:
 - [ ] [GN-57] RV-C2: Remaining copy and language clean-up (after: GN-53)
   Left out of RV-C: symbols drawn by scripts (`task-map.js`, `chat-common.js`: ✓ ✕ ☐ ☑), task messages and quota errors stored in English, the cryptic refresh line on Quotas, the long statistics column on Ranking, and 13 help texts still over 160 characters.
   Recommended: claude-code, opus, medium
-- [ ] [GN-54] RV-D: Reorganise the Town Hall page (after: GN-53)
-  [Finding U7](docs/review-2026-11-29.md#findings): history first, short "New session" with advanced options folded, scheduling in a dialog.
-  Recommended: claude-code, opus, medium
+- [x] [GN-54] 2026-11-29 RV-D: Reorganise the Town Hall page (after: GN-53)
+  [Page layout](docs/townhall.md#page-layout-rv-d-2026-11-29). The short form and the six latest sessions share the first screen; the schedule form folds inside its list instead of a dialog, so it works without scripts.
 - [ ] [GN-55] RV-E: Trim STATUS.md and warn about its size in `baton check` (after: GN-54)
   [Finding P1](docs/review-2026-11-29.md#findings): move finished work to `docs/history.md`, one line per entry, warn over a size and line-length limit.
   Recommended: claude-code, opus, medium
@@ -176,6 +175,7 @@ links:
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ## Log
+- 2026-11-29 (claude-code): RV-D: Town Hall opens on the short form beside the latest sessions; advanced options, older sessions and the schedule form are folded. Idea 5 (chat ideas from chat-on-steroids) added to docs/ideas.md as a future plan.
 - 2026-11-29 (claude-code): RV-C: grouped sidebar with one theme button, four phone tabs plus More, SVG icons instead of symbols in templates, sentence-case labels, shorter help texts. Left-overs in GN-57.
 - 2026-11-29 (claude-code): RV-B: projects open on the map, one-row header, owner actions and running work fold into one line each, merge checks after the first paint.
 - 2026-11-29 (claude-code): General review and RV-A: templates load once, restart notice, dated and rotated log, compressed and cached static files, visual smoke test for every page. Added RV-B…RV-E and GN-56.

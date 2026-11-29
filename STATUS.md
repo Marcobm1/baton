@@ -183,6 +183,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Checked CH-02 with the real Codex, Claude Code and Gemini on the PC. Stopping Claude Code no longer shows `error_during_execution` as an error.
 - 2026-11-29 (claude-code): CH-02: server-side message queue for the ACP, Claude Code and Codex chats (hold after Stop, Send now, `turn/steer` on Codex), and rejoining a running agent. Local models moved to CH-13.
 - 2026-11-29 (claude-code): Planned the chat project after reading chat-on-steroids and checking what Codex, ACP and Claude Code allow. Added the Chat (CH) group.
 - 2026-11-29 (claude-code): Fixed a restart that hung while a page kept an event stream open (5-second limit on shutdown). Found when the GN-58 update left Baton down for three minutes.
@@ -190,4 +191,3 @@ links:
 - 2026-11-29 (claude-code): Rescued PR #99: the 2026-11-28 Town Hall audit is in docs, checked against main (section 4 was already done by TM-4), with GN-58 to GN-60 as its tasks.
 - 2026-11-29 (claude-code): Rescued PR #91 (Town Hall guest filtering, SSE resume, live status; library pinned to bc8ba08). Self-update now reinstalls a git pin whose commit moved, because pip keeps the old copy.
 - 2026-11-29 (claude-code): RV-E: STATUS.md went from 45 KB to 13 KB; the full text is in docs/history.md. `baton check` warns over 20 KB or a 300-character line, and a test keeps this file within both.
-- 2026-11-29 (claude-code): RV-D: Town Hall opens on the short form beside the latest sessions; advanced options, older sessions and the schedule form are folded. Idea 5 (chat ideas from chat-on-steroids) added to docs/ideas.md as a future plan.

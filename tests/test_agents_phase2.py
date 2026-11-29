@@ -338,6 +338,9 @@ def test_claude_cancel_timeout_and_sessions_auth(tmp_path, monkeypatch):
         assert client.post(f"/api/agents/{cid}/cancel", headers=headers).status_code == 200
         _wait(lambda: not chat.busy)
         assert not (scratch / "cancelled.txt").exists()
+        # Claude Code ends an interrupted turn with an error result: that is not shown as an error.
+        assert [e for e in chat.events if e["type"] == "done"][-1]["reason"] == "cancelled"
+        assert not [e for e in chat.events if e["type"] == "error"]
 
         # Timeout auto-denies without writing.
         chat.permission_timeout = 0.25

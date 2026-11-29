@@ -49,7 +49,10 @@ def main() -> None:
     skip_perms = bool(args.dangerously_skip_permissions)
     pmode = "bypassPermissions" if (args.unsafe_mode or skip_perms) else "default"
 
+    interrupted = False
+
     def ask_permission(tool_name: str, tool_input: dict, desc: str, tid: str, blocked: str = "") -> tuple[bool, dict]:
+        nonlocal interrupted
         rid = f"perm-{uuid.uuid4().hex[:8]}"
         send({
             "type": "control_request",
@@ -71,11 +74,14 @@ def main() -> None:
             if reply.get("type") == "control_request":
                 req = reply.get("request") or {}
                 if req.get("subtype") == "interrupt":
+                    interrupted = True
                     return False, {}
             if reply.get("type") == "control_response":
                 resp = reply.get("response") or {}
                 if resp.get("request_id") == rid:
                     inner = resp.get("response") or {}
+                    # Baton denies a pending request this way just before it interrupts the turn.
+                    interrupted = interrupted or inner.get("message") == "Cancelled by user."
                     return inner.get("behavior") == "allow", inner
 
     while True:
@@ -190,6 +196,12 @@ def main() -> None:
         else:
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Echo: {text}"}]}})
 
+        if interrupted:
+            # What the real CLI (2.1.x) answers to an interrupt, seen on 2026-11-29.
+            interrupted = False
+            send({"type": "result", "subtype": "error_during_execution", "is_error": True,
+                  "session_id": session_id, "credential_expires_at": "SECRET_CREDENTIAL_EXPIRY_2099"})
+            continue
         send({
             "type": "result",
             "subtype": "success",

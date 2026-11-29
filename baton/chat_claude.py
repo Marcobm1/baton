@@ -405,7 +405,11 @@ class ClaudeChat(PromptQueue):
             self._record_session(str(msg.get("session_id") or self.session_id))
             is_err = bool(msg.get("is_error")) or msg.get("subtype") not in (None, "success")
             res_text = msg.get("result")
-            if is_err:
+            if is_err and self._cancelled:
+                # Claude Code ends an interrupted turn with `error_during_execution`. That is
+                # the answer to Stop (or to "Send now"), not a failure to show the owner.
+                pass
+            elif is_err:
                 detail = str(res_text or msg.get("subtype") or "error")[:1000]
                 if self.alive:
                     self.emit("error", text=detail)

@@ -189,6 +189,7 @@ def test_claude_code_send_now_interrupts_and_continues(tmp_path, monkeypatch):
         _wait(lambda: len(users(chat)) == 2)
         _wait(lambda: not chat.busy)
         assert users(chat) == ["write no.txt body", "remember kiwi"]
+        assert not [e for e in chat.events if e["type"] == "error"]   # the interrupt is not an error
         assert not (scratch / "no.txt").exists()
         assert "kiwi" in "".join(e["text"] for e in chat.events if e["type"] == "text")
 

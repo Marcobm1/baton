@@ -56,6 +56,7 @@ from .sandbox import (
     stop_container,
 )
 from .chat_documents import is_own_upload
+from .chat_context import COMPACT_COMMAND, ContextState
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .usage import record_gemini
@@ -309,7 +310,7 @@ class Permission:
 
 
 @dataclass
-class AgentChat(PromptQueue, PlanState):
+class AgentChat(PromptQueue, PlanState, ContextState):
     id: str
     folder: Path
     folder_label: str
@@ -338,7 +339,11 @@ class AgentChat(PromptQueue, PlanState):
         self.profile = PROFILES[self.agent]
         self._queue_init()
         self._plan_init()
+        self._context_init()
         self._plan_calls: set[str] = set()   # tool call ids that carry the plan
+        self._stopped = False
+        self._early: list[dict] = []         # session updates that arrived before the session id
+        self.commands: set[str] = set()      # the slash commands the agent says it has
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -375,6 +380,10 @@ class AgentChat(PromptQueue, PlanState):
         self.session_id = str(new.get("sessionId") or "")
         if not self.session_id:
             raise AcpError(f"{self.profile.label} did not open a session.")
+        early, self._early = self._early, []
+        for params in early:
+            if params.get("sessionId") == self.session_id:
+                self._update(params.get("update") or {})
         # Fail closed: without Baton's own agent (OpenCode) or agy's asking
         # "default" mode the model could run commands unasked. Full mode is
         # allowed ONLY when isolated inside Docker.
@@ -422,13 +431,17 @@ class AgentChat(PromptQueue, PlanState):
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
     def _turn(self, text: str) -> None:
+        self._stopped = False
         try:
             result = self.client.request(
                 "session/prompt",
                 {"sessionId": self.session_id, "prompt": [{"type": "text", "text": text}]},
                 timeout=self.turn_timeout,
             )
-            self.emit("done", reason=str(result.get("stopReason") or "end_turn"))
+            reason = str(result.get("stopReason") or "end_turn")
+            if self.compacting and reason == "end_turn":
+                self._compacted(after=self.context["used"])
+            self.emit("done", reason=reason)
             if self.on_usage and isinstance(result.get("usage"), dict):
                 try:
                     self.on_usage(self.model, result["usage"])
@@ -441,10 +454,21 @@ class AgentChat(PromptQueue, PlanState):
                 self.emit("error", text=str(exc)[:1000])
         finally:
             self._resolve_all("cancelled")
+            self._compact_end(cancelled=self._stopped)
             self._finish_turn()
+
+    # ------------------------------------------------------------ compact
+    def can_compact(self) -> bool:
+        # Only an agent that lists `compact` among its commands (OpenCode 2.4.1 and agy
+        # do, 2026-11-29). To any other, the same text would be an ordinary message.
+        return "compact" in self.commands
+
+    def _compact_turn(self) -> None:
+        self._turn(COMPACT_COMMAND)
 
     def cancel(self) -> None:
         if self.client and self.busy:
+            self._stopped = True
             self.client.notify("session/cancel", {"sessionId": self.session_id})
             # ACP: after a cancel, pending permission requests get "cancelled".
             self._resolve_all("cancelled")
@@ -480,6 +504,9 @@ class AgentChat(PromptQueue, PlanState):
         elif method == "session/update" and rid is None:
             if params.get("sessionId") == self.session_id:
                 self._update(params.get("update") or {})
+            elif not self.session_id and len(self._early) < 50:
+                # An agent can announce its commands before `session/new` has returned here.
+                self._early.append(params)
         elif rid is not None:
             # Files and terminals stay with the agent's own (permission-checked) tools.
             self.client.respond(rid, error={"code": -32601, "message": f"{method} is not offered by Baton"})
@@ -494,6 +521,12 @@ class AgentChat(PromptQueue, PlanState):
                 self.emit("tool", **self._tool(u))
         elif kind == "plan":
             self.set_plan(u.get("entries"))
+        elif kind == "usage_update":
+            # {used, size}: tokens in the context now and the window's size.
+            self.set_context(u.get("used"), u.get("size"))
+        elif kind == "available_commands_update":
+            listed = u.get("availableCommands")
+            self.commands = {str(c.get("name")) for c in listed if isinstance(c, dict)} if isinstance(listed, list) else set()
 
     def _plan_tool_call(self, u: dict) -> bool:
         """Gemini keeps its plan with a tool call instead of a `plan` update. Read the

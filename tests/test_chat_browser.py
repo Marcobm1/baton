@@ -265,6 +265,29 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         page.reload()
         expect(page.locator("[data-log]")).to_contain_text("Hecho.")
         expect(page.locator(".note-proposal")).to_have_count(0)
+        # CH-04: the agent's own context figures sit by the composer. The fake's window is
+        # full by now, so "Compact and continue" stands out; nothing compacts before the click.
+        meter = page.locator("[data-ctx-meter]")
+        expect(meter).to_contain_text("/ 10k · 100%")
+        expect(page.locator("[data-log]")).not_to_contain_text("Context compacted")
+        compact = page.locator("[data-ctx-compact]")
+        expect(compact).to_have_text("Compact and continue")
+        expect(compact).to_have_class("ctx-compact is-offer")
+        failures += contrast_failures(page, "context")
+        page.screenshot(path=ARTIFACTS / f"chat-context-{layout}-{theme}.png", animations="disabled")
+        compact.click()
+        expect(page.locator("[data-log]")).to_contain_text("→ 600 tokens. The conversation goes on.")
+        expect(page.locator("[data-log]")).not_to_contain_text("Compacting the conversation")   # one line, not two
+        expect(meter).to_contain_text("Context: 600 / 10k · 6%")
+        expect(compact).to_have_text("Compact")
+        expect(compact).to_be_enabled()
+        # The same conversation goes on, and a reload still shows where it was compacted.
+        composer.fill("after compacting")
+        composer.press("Enter")
+        expect(page.locator("[data-log]")).to_contain_text("previous: /compact")
+        page.reload()
+        expect(page.locator("[data-log]")).to_contain_text("→ 600 tokens. The conversation goes on.")
+        expect(page.locator("[data-ctx-meter]")).to_contain_text("Context: 4.7k / 10k · 47%")
         # An answer arrives in pieces: a proposal that is still growing stays one card.
         grown = page.evaluate("""() => {
             const notes = window.BatonChat.createNotes({ T: {} });

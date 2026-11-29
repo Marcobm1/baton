@@ -1600,8 +1600,15 @@
     };
   }
 
+  // 950 -> "950", 22579 -> "23k", 1500 -> "1.5k", 1048576 -> "1M".
+  function formatTokens(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1).replace(/\.0$/, "") + "M";
+    return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n);
+  }
+
   window.BatonChat = {
-    esc: esc, el: el, md: md, createScroller: createScroller,
+    esc: esc, el: el, md: md, createScroller: createScroller, formatTokens: formatTokens,
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock,

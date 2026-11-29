@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Context meter for agents and "Compact and continue"
+next: "Goal: keep going, with limits"
 updated: 2026-11-29
 updated_by: claude-code
 open_source: true
@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: CH-04: the chat shows how full each agent's context is and can compact it with a click, in the same session ([how](docs/agents-chat.md#context-meter-and-compact-and-continue-ch-04-2026-11-29)).
 - 2026-11-29: CH-09: notes that carry over between conversations; agents can only propose them ([how](docs/agents-chat.md#notes-that-carry-over-ch-09-2026-11-29)).
 - 2026-11-29: CH-08: attach text, code and PDF files to a chat message; the chip shows what it costs before sending ([how](docs/agents-chat.md#documents-in-a-message-ch-08-2026-11-29)).
 - 2026-11-29: CH-03: the agent's plan shows above the composer, folded to one line, for all four agents and local models ([how](docs/agents-chat.md#the-plan-panel-ch-03-2026-11-29)).
 - 2026-11-29: CH-11: write your own tools for local models; three worked examples and a Tools page ([guide](docs/build-your-own-tool.md)).
-- 2026-11-29: Tasks can run in a work folder without a repository; the task records which files changed ([how](docs/work-folders.md)).
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -26,9 +26,7 @@ links:
 - [x] [CH-01] 2026-11-29 Plan the chat improvement project
 - [x] [CH-02] 2026-11-29 Message while the agent works: queue and Send now (after: CH-01)
 - [x] [CH-03] 2026-11-29 Plan panel above the composer (after: CH-02)
-- [ ] [CH-04] Context meter for agents and "Compact and continue" (after: CH-02)
-  [Plan](docs/chat-plan.md#ch-04-context-meter-and-compact-and-continue). Verify: one continuous thread after compacting; a failure leaves the old session attached.
-  Recommended: claude-code, opus, high
+- [x] [CH-04] 2026-11-29 Context meter for agents and "Compact and continue" (after: CH-02)
 - [ ] [CH-05] Goal: keep going, with limits (after: CH-04)
   [Plan](docs/chat-plan.md#ch-05-goal-keep-going-with-limits). Verify: cap respected, every stop condition, counter visible, nothing sent after close.
   Recommended: claude-code, opus, high
@@ -42,8 +40,6 @@ links:
 - [x] [CH-09] 2026-11-29 Notes that carry over, global and per project (after: CH-08)
 - [x] [CH-10] 2026-11-29 Tool registry for the local harness (after: CH-01)
 - [x] [CH-11] 2026-11-29 Tools folder and a guided first tool (after: CH-10)
-  [Plan](docs/chat-plan.md#ch-11-tools-folder-and-a-guided-first-tool). Verify: a user tool is off until enabled, gets no secrets, has a time limit and asks before writing.
-  Recommended: claude-code, opus, high
 - [ ] [CH-12] See the loop: each round shown as it happens (after: CH-10)
   [Plan](docs/chat-plan.md#ch-12-see-the-loop). Verify: the view matches what was sent and returned, with secrets never shown.
   Recommended: claude-code, sonnet, medium
@@ -165,6 +161,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-29: "Compact and continue" uses each agent's own compaction, in the same session, and only on a click. The handoff brief of the plan was not built: all four agents compact by themselves ([why](docs/agents-chat.md#compacting)).
 - 2026-11-29: A note is sent to conversations only as Marco last saved it. A notes file changed outside Baton waits until he accepts it; agents can only propose ([docs/security.md](docs/security.md)).
 - 2026-11-29 (Marco): Baton may give a terminal agent a tool of its own through MCP. The first one only shows Codex's plan; a tool that does something needs a new decision ([docs/security.md](docs/security.md)).
 - 2026-11-29 (Marco): agents may work outside a repository, on his whole Desktop, in chat (Confirm mode) and in tasks; he was told that nothing there can be undone and that the Desktop holds every clone and its `.env`.
@@ -184,6 +181,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): CH-04: context meter for the four agents and a "Compact and continue" button. Each agent's figures and its own compaction were run on the PC first (Codex, Claude Code, Gemini); OpenCode's were not.
 - 2026-11-29 (claude-code): CH-09: notes that start every new conversation (global and per folder), a Notes page, and proposal cards. Nothing is written without a click; a file changed outside Baton is not used until accepted.
 - 2026-11-29 (claude-code): An agent reading back a file attached to its own conversation is no longer asked for approval (found with a real PDF and Claude Code on the PC). Anything else outside the folder still asks.
 - 2026-11-29 (claude-code): Codex's plan tool works in Baton's chat on the PC when named; the thread now carries one sentence saying when to use it, because the model ignored it otherwise.
@@ -191,4 +189,3 @@ links:
 - 2026-11-29 (claude-code): Codex now shows a plan: Baton gives it an `update_plan` tool through a one-tool MCP server and reads the steps from the call Codex reports. Checked against the real app-server.
 - 2026-11-29 (claude-code): CH-03 with the real agents: Claude Code's plan works; Gemini's comes as an `update_steps` tool call (now read); Codex's models have no plan tool today, so no plan appears there.
 - 2026-11-29 (claude-code): CH-03: plan panel above the composer for every agent, saved with the thread. Checked on the PC: Codex's `turn/plan/updated`, and Claude Code needing `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`.
-- 2026-11-29 (claude-code): The record of a folder task now works on a whole Desktop (900,000 files): `os.scandir`, one digest per directory, Unity caches left out. Found by the first real task.

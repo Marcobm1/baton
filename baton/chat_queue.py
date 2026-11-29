@@ -152,8 +152,8 @@ class PromptQueue:
         ended = False
         for event in reversed(self.events):
             kind = event.get("type")
-            if kind == "user" and not event.get("steered"):
-                break
+            if kind == "compact" or (kind == "user" and not event.get("steered")):
+                break   # where this turn began (a compaction is a turn without a message)
             if kind in ("error", "closed") or (kind == "done" and event.get("reason") == "cancelled"):
                 return False
             if kind == "done":

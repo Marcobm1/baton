@@ -471,6 +471,8 @@ asking; any write, edit, command or access outside the folder shows the exact
 command or diff with **Allow / Deny** (denied after 10 minutes without an
 answer). **All permissions** is available only for local non-abliterated models
 inside the isolated Docker sandbox (`baton/sandbox.py`).
+Under the composer, a meter shows how full the agent's context is, with a
+**Compact** button that asks the agent to summarise the conversation and go on.
 See [docs/agents-chat.md](docs/agents-chat.md).
 
 **Agent → Gemini** works the same way over `agy acp`, with a model and its

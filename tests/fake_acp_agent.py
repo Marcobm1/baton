@@ -5,7 +5,10 @@ Prompts it understands:
   write <file> <text>    asks permission with a diff, writes only if allowed
   run <command>          asks permission for a command (never runs it)
   env                    says whether GITHUB_TOKEN / BATON_* reached it
+  /compact               compacts (it lists `compact` among its commands): no text, less context
   anything else          answers "turn N: <text> (previous: <last text>)"
+After every prompt it reports its context in a `usage_update` (4100 more tokens
+each turn, of a window of 10000).
 It offers the `baton-chat` mode only when Baton's inline config defines that
 agent with "ask" for edits, like the real OpenCode loads it.
 
@@ -43,6 +46,7 @@ else:
     state = {"model": "opencode-go/glm-5.3", "mode": "build", EFFORT: "default"}
 history = []
 next_id = [1000]
+context = {"used": 0, "size": 10000}
 
 
 def send(msg):
@@ -88,6 +92,8 @@ def ask(sid, call):
 def prompt(sid, text):
     history.append(text)
     words = text.split(" ", 2)
+    if text == "/compact":
+        return {"stopReason": "end_turn"}
     if words[0] == "read":
         path = CWD / words[1]
         update(sid, sessionUpdate="tool_call", toolCallId="t-read", title=f"Read {words[1]}", kind="read",
@@ -180,6 +186,9 @@ for line in sys.stdin:
     elif method == "session/new":
         assert Path(params["cwd"]) == CWD, (params["cwd"], CWD)
         send({"jsonrpc": "2.0", "id": rid, "result": {"sessionId": sid, "configOptions": options()}})
+        update(sid, sessionUpdate="available_commands_update", availableCommands=[
+            {"name": "goal", "description": "Run until the goal is met"},
+            {"name": "compact", "description": "Compact the session"}])
     elif method == "session/set_config_option":
         key, value = params["configId"], params["value"]
         allowed = {"model": MODELS, "mode": MODES, EFFORT: EFFORTS}[key]
@@ -190,6 +199,10 @@ for line in sys.stdin:
         send({"jsonrpc": "2.0", "id": rid, "result": {"configOptions": options()}})
     elif method == "session/prompt":
         text = "".join(p.get("text", "") for p in params["prompt"])
-        send({"jsonrpc": "2.0", "id": rid, "result": prompt(params["sessionId"], text)})
+        result = prompt(params["sessionId"], text)
+        # What agy does (seen 2026-11-29): the figures arrive just before the turn's answer.
+        context["used"] = 600 if text == "/compact" else context["used"] + 4100
+        update(params["sessionId"], sessionUpdate="usage_update", **context)
+        send({"jsonrpc": "2.0", "id": rid, "result": result})
     elif rid is not None:
         send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "unknown"}})

@@ -438,6 +438,18 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ctx-meter.is-warn .ctx-fill { background: var(--warn); }
 .ctx-meter.is-bad .ctx-fill { background: var(--bad); }
 .ctx-meter.is-bad { color: var(--bad); }
+/* "Compact and continue" (CH-04): quiet until the context is 80 % full, then it stands out. */
+.ctx-compact { font: inherit; color: inherit; background: none; border: 1px solid var(--line);
+               border-radius: 999px; padding: .1rem .55rem; cursor: pointer; white-space: nowrap; }
+.ctx-compact[hidden] { display: none; }
+.ctx-compact:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); }
+.ctx-compact:disabled { opacity: .5; cursor: default; }
+.ctx-compact.is-offer { border-color: var(--warn); color: var(--ink); font-weight: 600; }
+.ctx-bar[hidden] { display: none; }
+@media (max-width: 599px) {
+  .ctx-compact { padding: .3rem .7rem; }                 /* a finger needs more than a pointer */
+  .ctx-meter.has-compact .ctx-bar { display: none; }     /* no room for both: the text has the percentage */
+}
 
 /* Local model tool-calling harness bar, warning banner, and inline tool/permission cards. */
 .local-tools-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; }

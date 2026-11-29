@@ -569,3 +569,72 @@ Verified in `tests/test_chat_notes.py` (a note changed outside is left out and
 cannot be appended to; the block; the page and its checks; the first message
 only; notes turned off; a resumed conversation) and in a real browser in
 `tests/test_chat_browser.py` (cards, rewording, keep, discard, reload).
+
+## Context meter and "Compact and continue" (CH-04, 2026-11-29)
+
+A model reads the whole conversation again with every request, and there is a
+limit to how much it can read: its *context window*. The line under the composer
+now says how full that window is for the agent in use ("Context: 220k / 258k ·
+85%"), and a button asks the agent to *compact*: to replace the conversation so
+far with its own summary and go on from there. `baton/chat_context.py` holds
+both; the three chat classes share it as a mixin, like the queue and the plan.
+
+### Where the figures come from
+
+All checked on Marco's PC on 2026-11-29, by running each agent:
+
+| Agent | Tokens in use | Window |
+|---|---|---|
+| Codex 0.171.0 | `thread/tokenUsage/updated` → `tokenUsage.last.totalTokens` (the latest request; `total` adds up the whole thread and is not the context) | `modelContextWindow` in the same message |
+| Claude Code 2.1.331 | `usage` of each `assistant` message: input, cached input and output of that one request. A subagent's messages (`parent_tool_use_id`) are skipped: it has its own context | the largest `contextWindow` in `modelUsage` of the turn's `result` |
+| Gemini (`agy acp`) | `usage_update` session update → `used` | `size` in the same update |
+| OpenCode 2.4.1 | the same `usage_update`, if it sends one. Not seen: its cloud key answered 403 that day | |
+
+An agent that reports nothing gets no meter; Baton never estimates one for an
+agent. From Claude Code's `result` only the window's size is read: that message
+also carries `credential_expires_at`, which is never stored or sent on.
+
+### Compacting
+
+Every agent has its own way, and all of them keep the same session:
+
+- **Codex**: the `thread/compact/start` request. It answers at once and Codex
+  then runs a turn of its own (`turn/started`, a `contextCompaction` item,
+  `turn/completed`).
+- **Claude Code**: the message `/compact`, which the CLI treats as its command
+  even over `stream-json`. It answers with a `compact_boundary` system message
+  that carries the tokens before and after.
+- **Gemini and OpenCode**: the prompt `/compact`, and only when the agent lists
+  `compact` in its `available_commands_update` (both do). To an agent that does
+  not, the same text would be an ordinary message, so it is never sent.
+
+The plan for CH-04 expected only Codex to have this and the others to need a
+*handoff brief*: the agent writes a summary as its answer, the owner edits it,
+and a new session starts from it. Since all four compact by themselves, that
+was not built. The trade-off: Marco cannot read or edit what the agent keeps,
+but the session behind a thread is never replaced, so it stays resumable and
+there is no moment where an old session is closed and a new one might not
+start. The brief is still the answer for an agent without a `compact` command.
+
+Rules:
+
+- **Only with a click.** `POST /api/agents/{id}/compact` is the only way in, and
+  only the button calls it. From 80 % of the window the button stands out and
+  reads "Compact and continue"; nothing happens by itself at any percentage.
+- It is a turn of its own: refused while the agent is working, and a message
+  written meanwhile waits in the queue (CH-02) like during any other turn. Stop
+  stops it.
+- "Compacted" is only said when the agent confirmed it (Codex's item, Claude
+  Code's boundary, an ACP turn that ended normally). Otherwise the chat says
+  that nothing was compacted. Either way the conversation goes on.
+- The thread keeps one history: the saved messages, plus a line where the
+  context was compacted, so a reload shows it too. `/compact` itself is never
+  saved as a message of the owner's.
+
+### Verified
+
+Tests (`tests/test_chat_context.py`, and the browser test in
+`tests/test_chat_browser.py`) with the three fakes: the figures each agent
+sends, a compaction per agent in the same session, the line in the saved
+thread, a failing and a do-nothing compaction, the refusals (busy, no
+`compact` command, no page token), and the button at 80 %.

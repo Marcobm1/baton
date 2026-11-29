@@ -217,6 +217,11 @@
             <span class="status-left is-hint" data-status-text>{{ t.chat_kbd_hint }}</span>
             {% if is_agent %}
             <span class="status-right" data-status-meta></span>
+            <span class="ctx-meter" data-ctx-meter hidden>
+              <span data-ctx-text></span>
+              <span class="ctx-bar" data-ctx-bar><span class="ctx-fill" data-ctx-fill></span></span>
+              <button type="button" class="ctx-compact" data-ctx-compact hidden>{{ t.ctx_compact }}</button>
+            </span>
             {% else %}
             <span class="ctx-meter" data-ctx-meter hidden>
               <span data-ctx-text></span>

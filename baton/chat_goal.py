@@ -57,7 +57,10 @@ Write neither line otherwise. Approvals work as always: nothing here grants any.
 CONTINUE = ("Continue working on the goal. This is automatic message {n} of {max}; the owner has not written. "
             "End with a line {done} when the goal is fully met, or {blocked}: <what you need> if you cannot go on "
             "without the owner.")
-LAST = " This is the last automatic message: leave the work where the owner can pick it up and say what is left."
+# Seen with a real agent (2026-11-30): told only that this was the last message, it declared
+# itself blocked "because the automatic turns ran out". That is the cap, not a need.
+LAST = (" This is the last automatic message: leave the work where the owner can pick it up and say what is left. "
+        "Running out of automatic messages is not a reason to write {blocked}.")
 
 
 class GoalError(RuntimeError):
@@ -81,7 +84,8 @@ def with_rules(text: str, cap: int) -> str:
 
 
 def continue_text(n: int, cap: int) -> str:
-    return CONTINUE.format(n=n, max=cap, done=DONE, blocked=BLOCKED) + (LAST if n >= cap else "")
+    last = LAST.format(blocked=BLOCKED) if n >= cap else ""
+    return CONTINUE.format(n=n, max=cap, done=DONE, blocked=BLOCKED) + last
 
 
 def verdict(text: str) -> tuple[str, str]:

@@ -736,3 +736,21 @@ blocked; a message, Stop and End goal; an unanswered approval; the quota;
 nothing sent after close; the refusals; Claude Code and Codex on the same
 loop) and the browser test (chip, band, automatic messages, reload).
 
+In Baton's own chat on the PC (2026-11-30), with a goal that needs three turns
+("write one number per turn; done when you have written 3"):
+
+| Agent | What happened |
+|---|---|
+| Claude Code (Haiku) | "1", continue, "2", continue, "3" and `GOAL-DONE`: ended as met after 2 of 5 |
+| Codex (`gpt-6-luna`) | the same, with `GOAL-DONE` on a line of its own |
+| Gemini (`gemini-3.8-flash`) | one turn, then stopped: 1 % of its weekly quota was left. The quota exit, with a real reading |
+
+Also with Claude Code: asked for something it could not know, it wrote
+`GOAL-BLOCKED` in its first turn and the goal stopped showing what it needed;
+with a cap of 1 on a longer job it got exactly one automatic message. There it
+declared itself blocked "because the automatic turns ran out", so the last
+message now says that running out is not a reason for `GOAL-BLOCKED`.
+
+Not run: OpenCode (its key answered 403), Gemini's loop beyond the first turn
+(its quota), a goal with real approvals in the middle, and a long real job.
+

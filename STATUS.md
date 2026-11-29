@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Sync task-map instructions to Cairn
-updated: 2026-11-28
-updated_by: codex
+next: Sync task-map instructions to honeypot-awareness
+updated: 2026-11-29
+updated_by: human
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -69,7 +69,7 @@ links:
 - [x] [GN-33] 2026-11-28 TM-4: Dependency-aware runner & safe chain execution ("Queue up to here")
   Map runs wait for the source checklist. Chain preview, owner checkpoints, merge checks and
   descendant cancellation were verified locally (341 passed, 6 skipped), including Edge. See [TM-4](docs/task-map-roadmap.md#tm-4-dependency-aware-runner--safe-chain-execution).
-- [ ] [GN-30] Sync task-map instructions to Cairn
+- [x] [GN-30] 2026-11-29 Sync task-map instructions to Cairn
   Copy the task-map bullet from [Baton's agent instructions](https://github.com/Marcobm1/baton/blob/main/docs/AGENT_INSTRUCTIONS.md)
   into [Cairn's instructions](https://github.com/Marcobm1/Cairn/blob/main/AGENTS.md).
   Verify it preserves groups, IDs, dependency suffixes and two-space indented subtasks.

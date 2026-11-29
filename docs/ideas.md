@@ -22,7 +22,8 @@ when ready to design and build it.
   server on the PC so audio never leaves the LAN.
 - Optional text-to-speech (TTS) playback button on assistant messages.
 
-## 3. Document uploads & persistent memory in `/chat`
+## 3. Document uploads & persistent memory in `/chat` — scheduled (2026-11-29)
+- Now CH-08 and CH-09 of the [chat plan](chat-plan.md).
 - Allow attaching plain-text, Markdown, code files, and PDFs (extracted locally)
   in `/chat` alongside existing raster image attachments, with strict size and
   context-budget guards.
@@ -34,7 +35,7 @@ when ready to design and build it.
   `baton/static/task-map.{css,js}`, [docs/project-detail.md](project-detail.md)).
 
 ## 5. A chat that feels like a real coding chat (ideas from chat-on-steroids)
-- **Status:** future plan, not scheduled. Captured 2026-11-29.
+- **Status:** scheduled on 2026-11-29 as block A of the [chat plan](chat-plan.md), after reading the repository.
 - **Source:** <https://github.com/totec448-spec/chat-on-steroids> (MIT, desktop app in
   Electron and TypeScript that connects ChatGPT to local files, terminal and browser).
   Only its README has been read so far; the code and the real screens have not.

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Sync task-map instructions to townhall
+next: "Message while the agent works: queue and Send now"
 updated: 2026-11-29
 updated_by: claude-code
 open_source: true
@@ -14,14 +14,49 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: Chat improvement project planned: eleven tasks in three blocks ([plan](docs/chat-plan.md)).
 - 2026-11-29: A restart no longer waits for pages with an open event stream ([why](docs/self-update.md#restarting-with-pages-open)).
 - 2026-11-29: Background failures are logged and no longer skip the rest of the minute tick ([what changed](docs/townhall-audit-2026-11-28.md#15-done-on-2026-11-29-gn-58)).
 - 2026-11-29: Town Hall audit from PR #99 checked against `main` and merged ([audit](docs/townhall-audit-2026-11-28.md)); three tasks added.
 - 2026-11-29: Town Hall resilience from PR #91 merged ([docs/townhall.md](docs/townhall.md)); self-update reinstalls a git-pinned dependency when its commit moves.
-- 2026-11-29: RV-E: `STATUS.md` cut to one line per finished entry; `baton check` warns when it grows.
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
+### Chat (CH)
+- [x] [CH-01] 2026-11-29 Plan the chat improvement project
+- [ ] [CH-02] Message while the agent works: queue and Send now (after: CH-01)
+  [Plan](docs/chat-plan.md#ch-02-message-while-the-agent-works). Verify with the fake agents: order kept, edit, remove, Send now on each transport, nothing after Stop.
+  Recommended: claude-code, opus, high
+- [ ] [CH-03] Plan panel above the composer (after: CH-02)
+  [Plan](docs/chat-plan.md#ch-03-plan-panel). Verify: each transport's fake emits a plan, the panel shows it, a reload restores it.
+  Recommended: claude-code, opus, medium
+- [ ] [CH-04] Context meter for agents and "Compact and continue" (after: CH-02)
+  [Plan](docs/chat-plan.md#ch-04-context-meter-and-compact-and-continue). Verify: one continuous thread after compacting; a failure leaves the old session attached.
+  Recommended: claude-code, opus, high
+- [ ] [CH-05] Goal: keep going, with limits (after: CH-04)
+  [Plan](docs/chat-plan.md#ch-05-goal-keep-going-with-limits). Verify: cap respected, every stop condition, counter visible, nothing sent after close.
+  Recommended: claude-code, opus, high
+- [ ] [CH-06] Step for you: a card for what only Marco can do (after: CH-10)
+  [Plan](docs/chat-plan.md#ch-06-step-for-you). Verify: Baton never runs the step; Copy, Done and Skip are saved with the thread.
+  Recommended: claude-code, opus, medium
+- [ ] [CH-07] Workers from the chat, as tasks in the queue (after: CH-03)
+  [Plan](docs/chat-plan.md#ch-07-workers-from-the-chat). Verify: the worker appears in Tasks linked to the thread and its summary returns to it.
+  Recommended: claude-code, opus, high
+- [ ] [CH-08] Attach documents: text, code and PDF (after: CH-01)
+  [Plan](docs/chat-plan.md#ch-08-attach-documents). Verify: type checked by content, size and budget limits, PDF text read locally.
+  Recommended: claude-code, opus, medium
+- [ ] [CH-09] Notes that carry over, global and per project (after: CH-08)
+  [Plan](docs/chat-plan.md#ch-09-notes-that-carry-over). Verify: nothing is written without a click; a proposed note can be accepted, edited or discarded.
+  Recommended: claude-code, opus, medium
+- [ ] [CH-10] Tool registry for the local harness (after: CH-01)
+  [Plan](docs/chat-plan.md#ch-10-tool-registry). Verify: the existing harness tests pass unchanged; a new tool is one decorated function.
+  Recommended: claude-code, opus, medium
+- [ ] [CH-11] Tools folder and a guided first tool (after: CH-10)
+  [Plan](docs/chat-plan.md#ch-11-tools-folder-and-a-guided-first-tool). Verify: a user tool is off until enabled, gets no secrets, has a time limit and asks before writing.
+  Recommended: claude-code, opus, high
+- [ ] [CH-12] See the loop: each round shown as it happens (after: CH-10)
+  [Plan](docs/chat-plan.md#ch-12-see-the-loop). Verify: the view matches what was sent and returned, with secrets never shown.
+  Recommended: claude-code, sonnet, medium
 ### General (GN)
 - [x] [GN-01] 2026-11-25 Hardening Phases 1–3
 - [x] [GN-02] 2026-11-25 Isolated Docker container for the All permissions mode
@@ -131,6 +166,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-29 (Marco): the next large project is the chat ([plan](docs/chat-plan.md)): driving long work, documents and notes, and his own tools. Memory is never written without his click.
 - 2026-11-29: `STATUS.md` keeps one line per finished task, decision and log entry, and the last 8 log lines. Detail goes to the linked doc; older entries go to [docs/history.md](docs/history.md).
 - 2026-11-29 (Marco): after the [general review](docs/review-2026-11-29.md), a consolidation pass (RV-A…RV-E) comes before new sections. The map is the first view of every project; Kanvas's renderer is not adopted.
 - 2026-11-28: Map edits are grouped within 1.5 seconds, guarded by the blob SHA, and retried once when they merge by ID ([docs/project-detail.md](docs/project-detail.md)).
@@ -145,6 +181,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Planned the chat project after reading chat-on-steroids and checking what Codex, ACP and Claude Code allow. Added the Chat (CH) group.
 - 2026-11-29 (claude-code): Fixed a restart that hung while a page kept an event stream open (5-second limit on shutdown). Found when the GN-58 update left Baton down for three minutes.
 - 2026-11-29 (claude-code): GN-58: the minute tick runs isolated, logged steps; unknown GPU state no longer counts as idle; silent broad `except` handlers are gone and a test rejects new ones.
 - 2026-11-29 (claude-code): Rescued PR #99: the 2026-11-28 Town Hall audit is in docs, checked against main (section 4 was already done by TM-4), with GN-58 to GN-60 as its tasks.
@@ -152,4 +189,3 @@ links:
 - 2026-11-29 (claude-code): RV-E: STATUS.md went from 45 KB to 13 KB; the full text is in docs/history.md. `baton check` warns over 20 KB or a 300-character line, and a test keeps this file within both.
 - 2026-11-29 (claude-code): RV-D: Town Hall opens on the short form beside the latest sessions; advanced options, older sessions and the schedule form are folded. Idea 5 (chat ideas from chat-on-steroids) added to docs/ideas.md as a future plan.
 - 2026-11-29 (claude-code): RV-C: grouped sidebar with one theme button, four phone tabs plus More, SVG icons instead of symbols in templates, sentence-case labels, shorter help texts. Left-overs in GN-57.
-- 2026-11-29 (claude-code): RV-B: projects open on the map, one-row header, owner actions and running work fold into one line each, merge checks after the first paint.

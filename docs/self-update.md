@@ -47,3 +47,16 @@ a broken commit does not loop `pytest -q` and block task submission with HTTP
 `origin/main` advances to a new commit, or immediately when you click **Update
 now** (`POST /self-update`).
 
+## Code on disk newer than the running process
+
+Templates are loaded once at start-up, like the Python code and the strings,
+so a running Baton always serves one consistent version. When the checkout
+moves without a restart (a manual `git pull`, an agent switching branches),
+every page shows a **Restart to update** pill that links to this section of
+`/machines`. Before 2026-11-29 templates were re-read on every request and
+pages asked for strings the process did not have, which returned 500.
+
+The server log (`baton.log` in the data folder, when Baton runs without a
+console) has a date on every line. At start-up a log over 5 MB is renamed to
+`baton.log.1`, replacing the previous one.
+

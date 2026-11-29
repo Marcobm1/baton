@@ -25,6 +25,7 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
@@ -186,6 +187,15 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # {**a, **b} for query strings: a None value drops that parameter.
     templates.env.filters["combine"] = lambda base, changes: {**base, **changes}
     templates.env.filters["when"] = lambda ts: time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "—"
+    # Load every template now and never re-read them. Python code and strings
+    # stay in memory until a restart; templates re-read from disk after a
+    # `git pull` asked for strings this process did not have and pages returned
+    # 500 (/machines, where the Restart button lives, among them).
+    templates.env.auto_reload = False
+    for name in templates.env.list_templates(extensions=["html"]):
+        templates.env.get_template(name)
+    templates.env.globals["code_stale"] = updater.stale
+    static_v = templates.env.globals["css_v"]
 
     ctx = AppContext(
         settings=settings,
@@ -324,6 +334,20 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.state.agent_chats = agent_chats
     app.state.local_harness = local_harness
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+    # Text responses travel compressed (CSS and JS shrink ~4x); Starlette leaves
+    # server-sent events alone, so live streams are not buffered.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+    @app.middleware("http")
+    async def cache_static(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/static/") and response.status_code == 200:
+            # A URL carrying the current version never changes content, so the
+            # browser may keep it for good; anything else revalidates (ETag).
+            current = request.query_params.get("v") == static_v
+            response.headers["Cache-Control"] = (
+                "public, max-age=31536000, immutable" if current else "no-cache")
+        return response
 
     @app.middleware("http")
     async def require_auth(request: Request, call_next):

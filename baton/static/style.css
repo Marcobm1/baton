@@ -271,6 +271,12 @@ button.danger:hover, .btn.danger:hover { background: color-mix(in srgb, var(--ba
 .btn.ghost.danger:hover { background: color-mix(in srgb, var(--bad) 10%, var(--panel)); }
 
 /* Messages */
+/* "Restart to apply the new version": fixed, so it never shifts a page layout. */
+.stale-code { position: fixed; top: .6rem; left: 50%; transform: translateX(-50%); z-index: 60;
+  max-width: calc(100vw - 1.5rem); padding: .4rem .85rem; border-radius: 999px; font-size: .82rem;
+  font-weight: 600; text-decoration: none; color: var(--ink); white-space: nowrap;
+  background: color-mix(in srgb, var(--warn) 16%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); }
 .warn { background: color-mix(in srgb, var(--warn) 8%, var(--panel)); border: 1px solid color-mix(in srgb, var(--warn) 28%, var(--line));
   padding: .5rem .8rem; border-radius: var(--radius-sm); }
 .warn ul { margin: .3rem 0 0; }

@@ -103,6 +103,7 @@
     </button>
   </header>
 
+  {% if code_stale() %}<a class="stale-code" href="/machines#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
   <main>{% block main %}{% endblock %}</main>
 
   <nav class="tab-bar" aria-label="{{ t.nav_panel }}">

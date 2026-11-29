@@ -30,7 +30,12 @@
   var mkEl = BC.el, md = BC.md, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var attachCopyButton = BC.attachCopyButton, createAssistantBubble = BC.createAssistantBubble;
   var scroller = BC.createScroller(scrollBtn, scrollEl);
-  var attachments = BC.createAttachments(root, text);
+  var attachments = BC.createAttachments(root, text, {
+    csrf: csrf, T: T,
+    // A local model's context is known, so a document's chip can say how much of it it takes.
+    contextLimit: function () { var o = option(); return o ? parseInt(o.dataset.ctx || "0", 10) : 0; }
+  });
+  var sentDocs = [];   // put back in the composer if the message could not be sent
   var planView = BC.createPlanView(root.querySelector("[data-plan]"), T);
 
   var header = BC.initHeader({
@@ -294,7 +299,10 @@
       if (busy) return;
       var msg = messages[idx];
       if (!msg) return;
-      text.value = msg.content || "";
+      // Back to the composer as it was written: the text, and its documents as chips.
+      var written = BC.splitDocuments(msg.content);
+      text.value = written.text;
+      attachments.setDocs(written.docs);
       messages = messages.slice(0, idx);
       lastUsedTokens = 0;
       renderAll();
@@ -350,9 +358,12 @@
         fill(el, m, idx === messages.length - 1);
       } else {
         if (m.images && m.images.length) attachments.renderThumbs(el.querySelector(".msg-body"), m.images);
-        if (m.content) {
+        // A document is shown as a chip, not as pages of its text.
+        var shown = BC.splitDocuments(m.content);
+        attachments.renderDocs(el.querySelector(".msg-body"), shown.docs);
+        if (shown.text) {
           var p = document.createElement("span");
-          p.textContent = m.content;
+          p.textContent = shown.text;
           el.querySelector(".msg-body").appendChild(p);
         }
       }
@@ -556,6 +567,7 @@
       } else if (failed && restoreOnFail != null) {
         messages.pop();
         text.value = restoreOnFail;
+        attachments.setDocs(sentDocs);
         autosize();
       }
       setBusy(false);
@@ -648,6 +660,7 @@
       } else if (failed && restoreOnFail != null) {
         messages.pop();
         text.value = restoreOnFail;
+        attachments.setDocs(sentDocs);
         autosize();
       }
       setBusy(false);
@@ -663,8 +676,14 @@
   async function ask() {
     var content = text.value.trim();
     var imgs = attachments.list();
-    if ((!content && !imgs.length) || busy || !ready()) return;
-    messages.push({ role: "user", content: content, images: imgs });
+    var docs = attachments.docs();
+    if ((!content && !imgs.length && !docs.length) || busy || !ready() || attachments.busy()) return;
+    sentDocs = docs;
+    // The model receives the documents' text inside the message itself.
+    var full = [content].concat(docs.map(BC.documentBlock)).filter(Boolean).join("\n\n");
+    // One saved message holds 200,000 characters; past that the documents would be cut silently.
+    if (full.length > 190000) { setStatus(T.doc_too_much); return; }
+    messages.push({ role: "user", content: full, images: imgs });
     text.value = "";
     attachments.clear();
     autosize();

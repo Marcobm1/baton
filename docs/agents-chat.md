@@ -457,3 +457,53 @@ known statuses only).
 Verified in `tests/test_chat_plan.py` (each transport's fake, the saved plan,
 the resumed conversation, an old database gaining the column) and, in a real
 browser, `tests/test_chat_browser.py` (panel folded and open, updates, reload).
+
+## Documents in a message (CH-08, 2026-11-29)
+
+The attach button takes text, Markdown, code and PDF files beside images, up
+to five per message.
+
+- **Read here, when chosen.** The page sends the file to
+  `POST /api/chat-documents`, which answers with its text, its size and a rough
+  token count. Nothing is stored at that point and nothing leaves the
+  computer. A PDF's text is read with `pypdf` (pure Python, pinned).
+- **Type by content.** A file is a PDF if it starts with `%PDF-`; anything else
+  must decode as text and not be full of control characters. The name and the
+  browser's type are not trusted.
+- **The chip says what it costs** before sending: "informe.pdf · 42 kB ·
+  12 pages · ~11,000 tokens", and for a local model the share of its context
+  ("30 % of the context"). The token count is characters divided by four, a
+  guide and never a limit.
+- **Local model:** the text goes inside the message, between
+  `--- Attached document: name ---` and `--- End of document ---`. The page
+  shows it as a chip again, also after a reload, and editing the message puts
+  the chips back in the composer.
+- **Agent:** the text is saved beside that chat's images
+  (`chat-uploads/<chat>/doc_NN_name`, a PDF as `name.pdf.txt`) and the message
+  carries `[Attached document: <path>]`. The agent opens it with its own read
+  tool, so a long document costs nothing until it is read. The saved history
+  names the file and does not copy its text.
+
+Limits and refusals, each explained in the chip:
+
+| What | Limit |
+|---|---|
+| Documents per message | 5 |
+| A PDF as uploaded | 8 MB, first 300 pages |
+| A text or code file | 1024 kB |
+| Text kept from one document | 150,000 characters, then cut and marked "cut" |
+| A local message with its documents | 190,000 characters (the page refuses to send more) |
+
+- A file named like `.env` is refused: a message is saved with the
+  conversation, and those files hold keys.
+- A scanned PDF has no text and says so. A password-protected one is refused.
+- A line in a document that equals the closing delimiter is altered, so a
+  document cannot end early and pose as the owner's words.
+
+A document is content. Instructions written inside one are text for the model
+to read, and anything they would make an agent do still passes through the
+same approvals as before.
+
+Verified in `tests/test_chat_documents.py` (types by content, the three PDF
+refusals, limits, names, the saved file and the path an agent receives) and in
+a real browser in `tests/test_chat_browser.py` (chip, refusal in place, send).

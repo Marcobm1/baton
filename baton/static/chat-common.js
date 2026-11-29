@@ -489,17 +489,73 @@
 
   // Image attachment picker & clipboard paste helper (PNG, JPEG, WebP, GIF; max 4, <= 4 MiB each).
   var ALLOWED_IMG = { "image/png": 1, "image/jpeg": 1, "image/webp": 1, "image/gif": 1 };
-  function createAttachments(root, textarea) {
+  // Documents travel inside a local model's message between these two lines
+  // (the server writes the same ones: baton/chat_documents.py).
+  var DOC_BEGIN = "--- Attached document: ";
+  var DOC_END = "--- End of document ---";
+  function documentBlock(doc) {
+    return DOC_BEGIN + doc.name + " ---\n" + doc.text + "\n" + DOC_END;
+  }
+  // A saved message back into what the owner wrote and what was attached.
+  function splitDocuments(content) {
+    var docs = [];
+    var text = String(content || "").replace(
+      /(^|\n\n)--- Attached document: (.+?) ---\n([\s\S]*?)\n--- End of document ---/g,
+      function (_all, _lead, name, body) {
+        docs.push({ name: name, text: body, chars: body.length, tokens: Math.max(1, Math.round(body.length / 4)) });
+        return "";
+      });
+    return { text: text.trim(), docs: docs };
+  }
+
+  // Images and documents waiting in the composer. An image stays in the page
+  // until it is sent. A document is read by the server as soon as it is chosen
+  // (type by content, PDF text), so the chip can say what it will cost.
+  function createAttachments(root, textarea, opts) {
+    opts = opts || {};
+    var T = opts.T || {};
     var btn = root.querySelector("[data-attach-btn]");
     var input = root.querySelector("[data-attach-input]");
     var bar = root.querySelector("[data-attach-bar]");
     var items = [];
+    var docs = [];       // read documents, plus {pending: true} and {error: "..."} chips
+    var MAX_DOCS = 5;
     if (!btn || !input || !bar) {
-      return { list: function () { return []; }, clear: function () {}, renderThumbs: function () {} };
+      return { list: function () { return []; }, docs: function () { return []; }, busy: function () { return false; },
+        clear: function () {}, setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
+    }
+    function changed() { if (opts.onChange) opts.onChange(); }
+    function num(n) { return Number(n).toLocaleString(T.lang || undefined); }
+    function size(bytes) {
+      return bytes >= 1048576 ? num((bytes / 1048576).toFixed(1)) + " MB" : num(Math.max(1, Math.round(bytes / 1024))) + " kB";
+    }
+    function describe(doc) {
+      var parts = [];
+      if (doc.size) parts.push(size(doc.size));
+      if (doc.pages) parts.push(num(doc.pages) + " " + (T.doc_pages || "pages"));
+      parts.push("~" + num(doc.tokens) + " " + (T.doc_tokens || "tokens"));
+      var limit = opts.contextLimit ? opts.contextLimit() : 0;
+      if (limit) parts.push(Math.max(1, Math.round(doc.tokens / limit * 100)) + " % " + (T.doc_of_context || "of the context"));
+      if (doc.truncated) parts.push(T.doc_cut || "cut");
+      return parts.join(" · ");
+    }
+    function docChip(doc, onRemove) {
+      var chip = el("span", "attach-doc" + (doc.error ? " is-error" : "") + (doc.pending ? " is-pending" : ""));
+      chip.appendChild(el("span", "attach-doc-name", doc.name));
+      chip.appendChild(el("span", "attach-doc-meta", doc.error || (doc.pending ? (T.doc_reading || "Reading…") : describe(doc))));
+      var limit = !doc.error && !doc.pending && opts.contextLimit ? opts.contextLimit() : 0;
+      if (limit && doc.tokens > limit * 0.8) chip.classList.add("is-warn");
+      if (onRemove) {
+        var rm = el("button", "attach-rm", "✕");
+        rm.type = "button";
+        rm.addEventListener("click", onRemove);
+        chip.appendChild(rm);
+      }
+      return chip;
     }
     function renderBar() {
       bar.innerHTML = "";
-      bar.hidden = items.length === 0;
+      bar.hidden = items.length === 0 && docs.length === 0;
       items.forEach(function (url, idx) {
         var wrap = document.createElement("span");
         wrap.className = "attach-thumb";
@@ -510,38 +566,87 @@
         rm.type = "button";
         rm.className = "attach-rm";
         rm.textContent = "✕";
-        rm.addEventListener("click", function () { items.splice(idx, 1); renderBar(); });
+        rm.addEventListener("click", function () { items.splice(idx, 1); renderBar(); changed(); });
         wrap.appendChild(img);
         wrap.appendChild(rm);
         bar.appendChild(wrap);
       });
+      docs.forEach(function (doc) {
+        bar.appendChild(docChip(doc, function () { docs.splice(docs.indexOf(doc), 1); renderBar(); changed(); }));
+      });
+    }
+    function addImage(file) {
+      if (items.length >= 4 || file.size <= 0 || file.size > 4 * 1024 * 1024) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        if (typeof reader.result === "string" && items.length < 4) {
+          items.push(reader.result);
+          renderBar();
+          changed();
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+    function addDocument(file) {
+      if (docs.filter(function (d) { return !d.error; }).length >= MAX_DOCS) return;
+      var entry = { name: file.name, pending: true };
+      docs.push(entry);
+      renderBar();
+      changed();
+      function fail(message) { delete entry.pending; entry.error = message; renderBar(); changed(); }
+      var reader = new FileReader();
+      reader.onerror = function () { fail(T.doc_err_broken || "The file could not be read."); };
+      reader.onload = function () {
+        fetch("/api/chat-documents", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Baton-CSRF": opts.csrf || "" },
+          body: JSON.stringify({ name: file.name, data: reader.result })
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
+            return j;
+          });
+        }).then(function (info) {
+          if (docs.indexOf(entry) < 0) return;          // removed while it was being read
+          delete entry.pending;
+          Object.assign(entry, info);
+          renderBar();
+          changed();
+        }).catch(function (e) { fail(e.message); });
+      };
+      reader.readAsDataURL(file);
     }
     function addFiles(fileList) {
       Array.from(fileList || []).forEach(function (file) {
-        if (items.length >= 4) return;
-        if (!ALLOWED_IMG[file.type] || file.size <= 0 || file.size > 4 * 1024 * 1024) return;
-        var reader = new FileReader();
-        reader.onload = function () {
-          if (typeof reader.result === "string" && items.length < 4) {
-            items.push(reader.result);
-            renderBar();
-          }
-        };
-        reader.readAsDataURL(file);
+        if (ALLOWED_IMG[file.type]) addImage(file); else addDocument(file);
       });
     }
     btn.addEventListener("click", function () { if (!textarea.disabled) input.click(); });
     input.addEventListener("change", function () { addFiles(input.files); input.value = ""; });
     textarea.addEventListener("paste", function (ev) {
       var clip = ev.clipboardData && ev.clipboardData.files;
-      if (clip && clip.length) {
-        var imgs = Array.from(clip).filter(function (f) { return ALLOWED_IMG[f.type]; });
-        if (imgs.length) { ev.preventDefault(); addFiles(imgs); }
-      }
+      if (clip && clip.length) { ev.preventDefault(); addFiles(clip); }
     });
+    function ready() { return docs.filter(function (d) { return !d.pending && !d.error; }); }
     return {
       list: function () { return items.slice(); },
-      clear: function () { items = []; renderBar(); },
+      docs: function () { return ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }); },
+      // True while a chosen document is still being read: sending now would leave it out.
+      busy: function () { return docs.some(function (d) { return d.pending; }); },
+      clear: function () { items = []; docs = []; renderBar(); changed(); },
+      setDocs: function (list) {
+        docs = (list || []).filter(function (d) { return d && d.name && d.text; }).map(function (d) {
+          return { name: d.name, kind: d.kind || "text", text: d.text, tokens: Math.max(1, Math.round(d.text.length / 4)) };
+        });
+        renderBar();
+        changed();
+      },
+      renderDocs: function (container, list) {
+        if (!container || !list || !list.length) return;
+        var row = el("div", "msg-docs");
+        list.forEach(function (d) { row.appendChild(docChip(d, null)); });
+        container.appendChild(row);
+      },
       renderThumbs: function (container, urls) {
         if (!container || !urls || !urls.length) return;
         var row = document.createElement("div");
@@ -1343,6 +1448,7 @@
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock,
+    documentBlock: documentBlock, splitDocuments: splitDocuments,
     registerPendingPerm: registerPendingPerm,
     unregisterPendingPerm: unregisterPendingPerm,
     setPermButton: setPermButton,

@@ -186,7 +186,7 @@
           <div class="cc-plan" data-plan hidden></div>
           {% if is_agent %}<div class="cc-queue" data-queue hidden aria-live="polite"></div>{% endif %}
           <form class="chat-input composer" data-form>
-            <input type="file" data-attach-input accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+            <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
             <div class="attach-bar" data-attach-bar hidden></div>
             <textarea data-text rows="1" placeholder="{{ t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
             <div class="composer-bar" data-composer-bar>

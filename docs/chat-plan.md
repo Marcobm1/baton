@@ -156,6 +156,10 @@ and its summary arrives in the thread when it finishes or fails.
 
 #### CH-08 Attach documents
 
+Done on 2026-11-29 ([how](agents-chat.md#documents-in-a-message-ch-08-2026-11-29)).
+One change from the plan below: for an agent Baton saves the text it read, not
+the original file, so every agent can open a PDF.
+
 Text, Markdown, code and PDF files, beside images. For an agent with a folder
 the file is stored like images are and referenced by path. For a local model
 the text goes into the message, cut to a budget shown before sending

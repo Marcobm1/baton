@@ -22,7 +22,7 @@
   var scrollBtn = $("[data-scroll-bottom]");
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
-  var attachments = BC.createAttachments(root, text);
+  var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, onChange: function () { syncSend(); } });
   var sandboxReady = root.dataset.sandboxReady === "1";
 
   var agent = root.dataset.agent || "opencode";
@@ -271,7 +271,7 @@
   }
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
-  function hasDraft() { return !!(text.value.trim() || attachments.list().length); }
+  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
   function syncSend() {
     var queueing = busy && hasDraft();
     BC.setSendState(send, busy && !queueing, T);
@@ -617,8 +617,9 @@
   async function ask() {
     var content = text.value.trim();
     var imgs = attachments.list();
-    if (!content && !imgs.length) return;
-    if (busy) { enqueue(content, imgs); return; }
+    var docs = attachments.docs();
+    if ((!content && !imgs.length && !docs.length) || attachments.busy()) return;
+    if (busy) { enqueue(content, imgs, docs); return; }
     setBusy(true);
     try {
       if (!chat) {
@@ -639,7 +640,7 @@
         try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
         lock(chat);
       }
-      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs });
+      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs });
       text.value = "";
       attachments.clear();
       autosize();
@@ -656,10 +657,10 @@
 
   // The agent is working: the message waits in the conversation's queue.
   var enqueueing = false;
-  function enqueue(content, imgs) {
+  function enqueue(content, imgs, docs) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs })
       .then(function (res) {
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);

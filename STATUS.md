@@ -185,6 +185,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Codex's plan tool works in Baton's chat on the PC when named; the thread now carries one sentence saying when to use it, because the model ignored it otherwise.
 - 2026-11-29 (claude-code): CH-08: text, code and PDF files can be attached to a chat message; read on the PC (`pypdf`), type by content, a chip with size and tokens before sending. `.env` files are refused.
 - 2026-11-29 (claude-code): Codex now shows a plan: Baton gives it an `update_plan` tool through a one-tool MCP server and reads the steps from the call Codex reports. Checked against the real app-server.
 - 2026-11-29 (claude-code): CH-03 with the real agents: Claude Code's plan works; Gemini's comes as an `update_steps` tool call (now read); Codex's models have no plan tool today, so no plan appears there.
@@ -192,4 +193,3 @@ links:
 - 2026-11-29 (claude-code): The record of a folder task now works on a whole Desktop (900,000 files): `os.scandir`, one digest per directory, Unity caches left out. Found by the first real task.
 - 2026-11-29 (claude-code): CH-11: the owner's own tools for local models in `~/.baton/tools`, read without running, off until turned on at `/tools`, run in their own process; three explained examples.
 - 2026-11-29 (claude-code): GN-63: tasks in a work folder run in the folder itself with Claude Code, Codex or Gemini: no git, no undo, and a record of the files created, changed and deleted.
-- 2026-11-29 (claude-code): Work folders (`BATON_WORK_FOLDERS`) for the chat: Confirm mode only, a notice that nothing can be undone, not offered to Town Hall. Tasks there are GN-63.

@@ -49,6 +49,7 @@ def test_what_counts_as_the_agent_declaring_the_goal():
     assert chat_goal.verdict(chat_goal.with_rules("Fix it", 3) + "\n" + chat_goal.continue_text(1, 3)) == ("", "")
     assert [chat_goal.turns(v) for v in (1, 10, 0, 11, -1, True, "3", 2.0, None)] == [1, 10, 0, 0, 0, 0, 0, 0, 0]
     assert "last automatic message" in chat_goal.continue_text(3, 3)
+    assert "is not a reason to write GOAL-BLOCKED." in chat_goal.continue_text(3, 3)
     assert "last automatic message" not in chat_goal.continue_text(2, 3)
 
 

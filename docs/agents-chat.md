@@ -417,7 +417,7 @@ one list of `{content, status}` with `pending`, `in_progress` or `completed`:
 |---|---|---|
 | Claude Code | Tool calls: `TaskCreate {subject}` (the id comes back in `tool_use_result.task.id`), `TaskUpdate {taskId, status}`, status `deleted` removes it. `TodoWrite {todos}` on versions that still have it | Works (2.1.331, Haiku): three items, two updates, saved with the thread, no permission card |
 | Gemini (agy) | Its own tool call `update_steps` with `steps: [{title, status}]`, `done` for a finished step. Not an ACP `plan` update | Works (Gemini 3.8 Flash): seen first as a tool row, then run again after the change: three items in the panel, saved with the thread, no row |
-| Codex | `turn/plan/updated`: `plan: [{step, status}]`, status `pending`, `inProgress`, `completed` | Read correctly from a fake. **No plan appears with the real Codex**: with 0.171.0, `gpt-6-luna` and `gpt-6.2-astra` say they have no plan tool, in the chat and in `codex exec`, also with `include_plan_tool=true` |
+| Codex | Baton's own tool: an MCP server with one tool, `update_plan`, reported by Codex as an `mcpToolCall` item with the steps in `arguments`. `turn/plan/updated` is read too if a model ever sends it | Works in a direct run against `codex app-server` 0.171.0 (`gpt-6-luna`): called without an approval request, steps in the item. Its own models have no plan tool, with or without `include_plan_tool=true` |
 | OpenCode (ACP) | `session/update` of kind `plan`, the whole list | Not run: the OpenCode Go key answers 403 |
 | Local model | Baton's own `update_plan` tool, the whole list | Fake llama server only |
 
@@ -433,9 +433,15 @@ Found by checking the real agents instead of assuming:
 - **Gemini** does not use ACP's `plan` update. Its plan is an ordinary tool
   call, which Baton used to draw as a row called "Run update_steps".
 - **Codex** has the notification in its protocol, but the models installed
-  today are given no tool that would produce it. Giving Codex one would need
-  Baton to offer agents a tool server of its own, which is still an open
-  question in [chat-plan.md](chat-plan.md#open-questions).
+  today are given no tool that would produce it. Marco decided (2026-11-29)
+  that Baton gives it one. `baton/plan_mcp.py` is a stdio MCP server with a
+  single tool that answers "shown" and does nothing else; Baton names it in
+  the thread's `config.mcp_servers` and Codex starts it. The plan does not
+  travel back through that process: Codex reports every tool call to its
+  client with its arguments, and Baton reads the steps there. So the server
+  needs no way to reach Baton, holds no secret and opens no port. The tool is
+  declared read-only, and Codex ran it under the `untrusted` approval policy
+  without asking. It is not added inside the "All permissions" container.
 
 Claude Code's and Gemini's list calls feed the panel and are not drawn as tool
 rows. If one of Claude Code's ever asks for permission it is allowed without a

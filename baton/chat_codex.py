@@ -22,13 +22,14 @@ from __future__ import annotations
 
 import logging
 import secrets
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__
+from . import __version__, plan_mcp
 from .agent_chat import (
     AcpClient,
     AcpError,
@@ -206,6 +207,10 @@ class CodexChat(PromptQueue, PlanState):
         req = self.client.request
         req("initialize", {"clientInfo": {"name": "baton", "version": __version__}}, START_TIMEOUT)
         self.client.notify("initialized", {})
+        # Codex's models have no plan tool of their own, so Baton adds one through MCP
+        # (CH-03). Not inside the container: this computer's Python is not there.
+        extra: dict[str, Any] = {} if self.isolated else {"config": {"mcp_servers": {plan_mcp.SERVER: {
+            "command": sys.executable, "args": [str(Path(plan_mcp.__file__).resolve())]}}}}
         if self.resume_id:
             res = req("thread/resume", {
                 "threadId": self.resume_id,
@@ -213,6 +218,7 @@ class CodexChat(PromptQueue, PlanState):
                 "sandbox": sandbox_mode,
                 "approvalPolicy": approval,
                 "excludeTurns": True,
+                **extra,
             }, START_TIMEOUT)
             self.resumed = True
         else:
@@ -220,6 +226,7 @@ class CodexChat(PromptQueue, PlanState):
                 "cwd": cwd,
                 "sandbox": sandbox_mode,
                 "approvalPolicy": approval,
+                **extra,
             }
             if self.model:
                 params["model"] = self.model
@@ -403,6 +410,12 @@ class CodexChat(PromptQueue, PlanState):
                     self.emit("text", text=txt)
             return
         if itype not in ("commandExecution", "fileChange", "mcpToolCall", "webSearch", "toolCall"):
+            return
+        if itype == "mcpToolCall" and item.get("server") == plan_mcp.SERVER and item.get("tool") == plan_mcp.TOOL:
+            # Baton's own plan tool: the steps are in the call Codex reports. Panel, not a row.
+            args = item.get("arguments") if isinstance(item.get("arguments"), dict) else {}
+            if isinstance(args.get("steps"), list):
+                self.set_plan(args["steps"])
             return
         tid = str(item.get("id") or secrets.token_hex(4))
         cmd = _command_text(item.get("command"))

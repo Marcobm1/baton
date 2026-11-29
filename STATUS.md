@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: Town Hall audit from PR #99 checked against `main` and merged ([audit](docs/townhall-audit-2026-11-28.md)); three tasks added.
 - 2026-11-29: Town Hall resilience from PR #91 merged ([docs/townhall.md](docs/townhall.md)); self-update reinstalls a git-pinned dependency when its commit moves.
 - 2026-11-29: RV-E: `STATUS.md` cut to one line per finished entry; `baton check` warns when it grows.
 - 2026-11-29: RV-D: Town Hall opens on the short form beside the latest sessions.
 - 2026-11-29: RV-C: visual cleanup across the app (sidebar, phone tabs, icons, labels, shorter texts).
-- 2026-11-29: RV-B: every project opens on its task map, with a one-row header.
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -79,12 +79,25 @@ links:
   Verify on Windows with Docker unavailable and configured, and with a temporary file whose edit is
   visible from Windows. Cover permission changes during an active turn and unsupported providers.
   Recommended: codex, gpt-6.2-sol, high
-- [ ] [GN-47] Rescue PR #99: Town Hall audit and its follow-up tasks
-  [PR #99](https://github.com/Marcobm1/baton/pull/99) (task "Revision discusion townhall", 2026-11-28) adds
-  `docs/townhall-audit-2026-11-28.md` and tasks, but its review stopped (exit code 1) and it now conflicts
-  with `main`. Rebase it, keep the audit doc, renumber its task ids (it used GN-41?GN-43, since reused), merge.
-  Verify: `baton check STATUS.md` and the audit doc linked from the new tasks.
-  Recommended: claude-code, opus, medium
+- [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
+- [ ] [GN-58] Stop background work from failing silently (after: GN-47)
+  [Audit, section 1](docs/townhall-audit-2026-11-28.md#1-silent-exception-handling--background-loop-isolation-gn-58): isolate and log each
+  step of `_quota_tick()`, record refresh errors instead of `pass`, treat an unreadable GPU state as unknown
+  in `gpu_unusual`, add a test that rejects a silent `except Exception: pass`, and strip
+  `OPENCODE_CONFIG_CONTENT` in `agent_env()`.
+  Verify: `pytest -q`, with a test where one failing step does not skip the scheduler.
+  Recommended: codex, gpt-6.2-sol, medium
+- [ ] [GN-59] Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
+  [Audit, section 2](docs/townhall-audit-2026-11-28.md#2-town-hall-session-lifecycle--scheduled-sse-parity-gn-59): evict finished entries
+  from `TownHallService._active`, and start due schedules through `start_session()` so they show live
+  progress, count as active, can be cancelled and do not block the minute tick.
+  Verify: tests in `tests/test_townhall.py` for eviction and for a scheduled run that streams and cancels.
+  Recommended: codex, gpt-6.2-sol, medium
+- [ ] [GN-60] Task map: accept leading blank lines in the Markdown drawer, keep the stream open (after: GN-47)
+  [Audit, section 3](docs/townhall-audit-2026-11-28.md#3-task-map-tabmap-markdown-drawer--sse-stream-resilience-gn-60): strip leading blank
+  lines before the strict `## Next` check, and keep the last project snapshot when a refresh fails.
+  Verify: tests in `tests/test_task_map.py`.
+  Recommended: codex, gpt-6.2-sol, low
 - [x] [GN-48] 2026-11-29 Rescue PR #91: Town Hall resilience, guest filtering and live SSE UX
 - [ ] [GN-49] Retry: make the pages faster, with before/after timings
   Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
@@ -138,6 +151,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Rescued PR #99: the 2026-11-28 Town Hall audit is in docs, checked against main (section 4 was already done by TM-4), with GN-58 to GN-60 as its tasks.
 - 2026-11-29 (claude-code): Rescued PR #91 (Town Hall guest filtering, SSE resume, live status; library pinned to bc8ba08). Self-update now reinstalls a git pin whose commit moved, because pip keeps the old copy.
 - 2026-11-29 (claude-code): RV-E: STATUS.md went from 45 KB to 13 KB; the full text is in docs/history.md. `baton check` warns over 20 KB or a 300-character line, and a test keeps this file within both.
 - 2026-11-29 (claude-code): RV-D: Town Hall opens on the short form beside the latest sessions; advanced options, older sessions and the schedule form are folded. Idea 5 (chat ideas from chat-on-steroids) added to docs/ideas.md as a future plan.
@@ -145,4 +159,3 @@ links:
 - 2026-11-29 (claude-code): RV-B: projects open on the map, one-row header, owner actions and running work fold into one line each, merge checks after the first paint.
 - 2026-11-29 (claude-code): General review and RV-A: templates load once, restart notice, dated and rotated log, compressed and cached static files, visual smoke test for every page. Added RV-B…RV-E and GN-56.
 - 2026-11-29 (claude-code): Audited unpushed work and Baton tasks: committed Codex's GN-46 (its dates said 2026-08-12), and added GN-47?GN-50 for the two conflicting PRs, the failed page-optimisation task and leftover worktrees.
-- 2026-11-29 (codex): Added GN-46 to investigate live Chat settings and verify full-permission edits in a Windows workspace.

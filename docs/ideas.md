@@ -60,3 +60,11 @@ when ready to design and build it.
   down what each idea needs from ACP and from the local harness, and only then
   add tasks to `STATUS.md`.
 
+## 6. Count external Gemini (`agy`) usage, and a counter of caught background errors
+- Raised in the [2026-11-28 Town Hall audit](townhall-audit-2026-11-28.md).
+- If the Antigravity CLI ever writes local usage logs, count runs made outside
+  Baton in `baton/usage.py` next to `~/.baton/gemini-usage.jsonl`. Numbers only,
+  never conversation text.
+- A counter on `/machines` of background errors that were caught and logged,
+  once `[GN-58]` is done.
+

@@ -31,7 +31,7 @@ baton = "baton.__main__:main"
 packages = ["baton"]
 
 [tool.setuptools.package-data]
-baton = ["templates/*.html", "static/*"]
+baton = ["templates/*.html", "static/*", "tool_examples/*.py"]
 
 [tool.ruff]
 target-version = "py311"

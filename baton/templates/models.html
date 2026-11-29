@@ -7,7 +7,10 @@
 <section class="models-page" data-models>
 <div class="page-head">
   <h2>{{ t.models_nav }}</h2>
-  <a class="btn ghost small" href="/machines">{{ t.m_machine }} ↗</a>
+  <div class="page-links">
+    <a class="btn ghost small" href="/tools">{{ t.tools_nav }}</a>
+    <a class="btn ghost small" href="/machines">{{ t.m_machine }} ↗</a>
+  </div>
 </div>
 {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
 

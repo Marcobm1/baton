@@ -793,3 +793,19 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
   .cc-queue-actions { justify-content: flex-end; }
 }
 
+/* Tools page (CH-11) */
+.page-links { display: flex; gap: .4rem; flex-wrap: wrap; }
+.tools-h { font-size: 1rem; margin: 1.6rem 0 .35rem; }
+.tools-examples { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .6rem 0 1rem; }
+.tool-file { margin: .7rem 0; padding: 1rem 1.15rem; }
+.tool-row { padding: .8rem 0; border-top: 1px solid var(--line); }
+.tool-file > .tool-row:first-child, .tool-file > .c-head + .tool-row { border-top: 0; }
+.tool-top { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.tool-row .c-summary { margin: .35rem 0; }
+.tool-args { margin: .3rem 0; padding-left: 1.1rem; }
+.tool-switch { margin-top: .5rem; }
+.tool-source { margin-top: .4rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+.tool-source pre { max-height: 26rem; overflow: auto; margin-top: .5rem; }
+.pill.tool-on { color: var(--ok); } .pill.tool-off { color: var(--muted); }
+.pill.tool-changed { color: var(--warn); } .pill.tool-error { color: var(--bad); }
+.badge.risk-write, .badge.risk-command { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); }

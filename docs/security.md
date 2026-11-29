@@ -83,3 +83,25 @@ that changes, and what limits it:
   there, and Town Hall does not offer these folders.
 - `agent_env()` applies as everywhere: Baton's own settings and tokens are not
   in the agent's environment.
+
+## The owner's own tools for local models (CH-11, 2026-11-29)
+
+Files in `~/.baton/tools` are code the owner chose to run, so the aim is that
+nothing runs by surprise:
+
+- Listing the folder parses each file with `ast`. No file is executed to be
+  shown, so a file that appears there does nothing until the owner acts.
+- A tool is off until turned on at `/tools` (CSRF-protected), and what is
+  turned on is one SHA-256 of the file. An edited file is off again, and the
+  helper process checks the hash once more before running.
+- A tool runs in its own process with `agent_env()` (no `BATON_*`, no GitHub
+  token), a time limit, and is stopped when the turn is cancelled. Baton's
+  process never imports the file.
+- `write` and `command` tools always wait for Allow or Deny, showing the tool,
+  its file and the exact arguments. A tool cannot take the name of a built-in
+  one.
+- **Not protected:** the `risk` label is the author's claim and the process is
+  not sandboxed. A tool marked `read` can do anything the owner's account can.
+  Anything able to write into `~/.baton/tools` still needs the owner to turn
+  the tool on; anything able to write `~/.baton/tools.json` could turn one on,
+  and such a process can already run code as the owner.

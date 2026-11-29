@@ -215,3 +215,12 @@ BATON_TAVILY_API_KEY=...
 
 All `BATON_*` variables are masked in errors and stripped from all child
 processes by `agent_env()`.
+
+## Tools written by the owner (CH-11, 2026-11-29)
+
+The registry above also takes tools from `~/.baton/tools/*.py`, once the owner
+has turned each one on at `/tools`. A turn's registry is fixed when the turn
+starts: Baton's tools first, then the owner's. One of his can never replace one
+of Baton's. They are read without being executed, bound to the file's SHA-256
+when enabled, and run in a separate process with `agent_env()` and a time
+limit. Guide and worked examples: [build-your-own-tool.md](build-your-own-tool.md).

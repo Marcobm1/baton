@@ -2,7 +2,9 @@
 
 Each agent reports its plan differently:
 
-- OpenCode and Gemini (ACP): a `plan` session update with the whole list.
+- ACP agents: a `plan` session update with the whole list. Gemini (agy) instead
+  calls a tool of its own, `update_steps`, with `steps: [{title, status}]` and
+  `done` for a finished step.
 - Codex: a `turn/plan/updated` notification with the whole list
   (`step`, and `inProgress` where the others say `in_progress`).
 - Claude Code: no list at all, only tool calls. `TaskCreate` adds one item
@@ -27,6 +29,8 @@ _STATUS_ALIASES = {"inprogress": "in_progress", "in-progress": "in_progress", "a
                    "done": "completed", "complete": "completed", "todo": "pending"}
 # Claude Code's own list tools. They change nothing but its list, so the chat
 # shows the panel instead of a row per call.
+# Gemini's (agy) list tool, seen on 2026-11-29. Same treatment.
+ACP_PLAN_TOOLS = frozenset({"update_steps"})
 CLAUDE_PLAN_TOOLS = frozenset({"TaskCreate", "TaskUpdate", "TaskGet", "TaskList", "TodoWrite"})
 
 
@@ -38,12 +42,12 @@ def _status(raw: Any) -> str:
 
 
 def normalize(entries: Any) -> list[dict[str, str]]:
-    """Any agent's list as Baton's. Text may come as `content`, `step` or `subject`."""
+    """Any agent's list as Baton's. Text may come as `content`, `step`, `subject` or `title`."""
     out: list[dict[str, str]] = []
     for entry in entries if isinstance(entries, list) else []:
         if not isinstance(entry, dict):
             continue
-        text = entry.get("content") or entry.get("step") or entry.get("subject") or ""
+        text = entry.get("content") or entry.get("step") or entry.get("subject") or entry.get("title") or ""
         text = " ".join(str(text).split())[:MAX_CONTENT]
         if text:
             item = {"content": text, "status": _status(entry.get("status"))}

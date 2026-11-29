@@ -55,7 +55,7 @@ from .sandbox import (
     sandbox_opencode_config,
     stop_container,
 )
-from .chat_plan import PlanState
+from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .usage import record_gemini
 
@@ -337,6 +337,7 @@ class AgentChat(PromptQueue, PlanState):
         self.profile = PROFILES[self.agent]
         self._queue_init()
         self._plan_init()
+        self._plan_calls: set[str] = set()   # tool call ids that carry the plan
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -487,9 +488,27 @@ class AgentChat(PromptQueue, PlanState):
         if kind in ("agent_message_chunk", "agent_thought_chunk") and content.get("type") == "text":
             self.emit("text" if kind == "agent_message_chunk" else "thought", text=str(content.get("text", "")))
         elif kind in ("tool_call", "tool_call_update"):
-            self.emit("tool", **self._tool(u))
+            if not self._plan_tool_call(u):
+                self.emit("tool", **self._tool(u))
         elif kind == "plan":
             self.set_plan(u.get("entries"))
+
+    def _plan_tool_call(self, u: dict) -> bool:
+        """Gemini keeps its plan with a tool call instead of a `plan` update. Read the
+        steps from it and show them in the panel; True means it needs no tool row."""
+        tid = str(u.get("toolCallId") or "")
+        if tid in self._plan_calls:
+            known = True
+        else:
+            name = str(u.get("name") or "") or str(u.get("title") or "").split(" ")[-1]
+            known = name in ACP_PLAN_TOOLS
+        if not known:
+            return False
+        self._plan_calls.add(tid)
+        raw = u.get("rawInput")
+        if isinstance(raw, dict) and isinstance(raw.get("steps"), list):
+            self.set_plan(raw["steps"])
+        return True
 
     def _tool(self, u: dict) -> dict:
         tid = str(u.get("toolCallId") or "")

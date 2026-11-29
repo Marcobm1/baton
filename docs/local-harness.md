@@ -38,6 +38,49 @@ A local LLM never executes code or makes HTTP requests itself. Instead:
 > without tool-template support, Baton surfaces `llama-server`'s error with a
 > hint to check `--jinja`.
 
+## How a tool is defined (CH-10, 2026-11-29)
+
+A model cannot do anything by itself: it can only write text. A **tool** is a
+deal between Baton and the model. Baton says "these functions exist, with these
+arguments"; when the model wants one, it writes the function's name and its
+arguments as JSON instead of an answer; Baton runs the real function and sends
+the result back as one more message. Then the model continues. That exchange,
+repeated until the model answers in plain text, is the loop described above.
+
+So a tool has two faces: what the **model** is told, and what **Baton** does.
+Both are declared together in `baton/local_harness.py`:
+
+```python
+@TOOLS.tool(
+    name="calculate", kind="utility", risk="read",
+    description="Evaluate a mathematical expression accurately ...",
+    parameters={"expression": {"type": "string", "description": "Math expression, e.g. ..."}},
+    required=["expression"], title_from="expression",
+)
+def _tool_calculate(args, ctx):
+    return safe_calculate(str(args.get("expression") or ""))
+```
+
+| Field | Who it is for | What it does |
+|---|---|---|
+| `name`, `description` | The model | How it decides when to call the tool. The description is the only "manual" it reads, so it says when the tool is useful, not how it is built |
+| `parameters`, `required` | The model | The arguments, as JSON Schema. The model fills them in; Baton still treats every value as untrusted text |
+| `kind` | The chat | How the call is drawn: read, search, edit, execute |
+| `risk` | Baton | `read` and `network` run freely. `write` and `command` change the machine: the registry refuses to register them without a `confirm` step |
+| `needs_workspace` | Baton | The tool works on the chosen folder; without a folder it is neither offered nor run |
+| `confirm` | The owner | Runs before the tool. It returns what to show (a diff, the command) so Allow or Deny is an informed answer, or `None` to run without asking. `read_file` uses it to ask only for `.env` files |
+| the function | Baton | Does the work and returns text. Whatever it returns is all the model learns |
+
+Before this, a tool was written in three separate places (its schema, its
+title, its call) plus a branch in the permission check, all matched by name.
+Forgetting one gave a tool the model could see but not run, or one that ran
+without asking. Now the harness asks the registry (`baton/tool_registry.py`),
+and the rule "a tool that writes or runs commands must ask" is enforced when
+the tool is registered, not remembered by whoever adds it.
+
+The nine built-in tools moved without changing behaviour: the schemas sent to
+the model are byte-for-byte the same as before.
+
 ## Available tools
 
 ### Always enabled when Tools = Internet + tools

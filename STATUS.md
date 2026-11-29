@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: CH-10: the local model's tools come from a registry; one that writes or runs commands cannot be added without asking the owner ([how](docs/local-harness.md#how-a-tool-is-defined-ch-10-2026-11-29)).
 - 2026-11-29: CH-02: messages written while an agent works wait in a queue; a reload or the phone rejoins the running agent ([how](docs/agents-chat.md#messages-while-the-agent-works-ch-02-2026-11-29)).
 - 2026-11-29: Chat improvement project planned: eleven tasks in three blocks ([plan](docs/chat-plan.md)).
 - 2026-11-29: A restart no longer waits for pages with an open event stream ([why](docs/self-update.md#restarting-with-pages-open)).
 - 2026-11-29: Background failures are logged and no longer skip the rest of the minute tick ([what changed](docs/townhall-audit-2026-11-28.md#15-done-on-2026-11-29-gn-58)).
-- 2026-11-29: Town Hall audit from PR #99 checked against `main` and merged ([audit](docs/townhall-audit-2026-11-28.md)); three tasks added.
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -46,9 +46,7 @@ links:
 - [ ] [CH-09] Notes that carry over, global and per project (after: CH-08)
   [Plan](docs/chat-plan.md#ch-09-notes-that-carry-over). Verify: nothing is written without a click; a proposed note can be accepted, edited or discarded.
   Recommended: claude-code, opus, medium
-- [ ] [CH-10] Tool registry for the local harness (after: CH-01)
-  [Plan](docs/chat-plan.md#ch-10-tool-registry). Verify: the existing harness tests pass unchanged; a new tool is one decorated function.
-  Recommended: claude-code, opus, medium
+- [x] [CH-10] 2026-11-29 Tool registry for the local harness (after: CH-01)
 - [ ] [CH-11] Tools folder and a guided first tool (after: CH-10)
   [Plan](docs/chat-plan.md#ch-11-tools-folder-and-a-guided-first-tool). Verify: a user tool is off until enabled, gets no secrets, has a time limit and asks before writing.
   Recommended: claude-code, opus, high
@@ -183,6 +181,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): CH-10: moved the nine local-harness tools into `baton/tool_registry.py` records (schema, kind, risk, confirm step, function). Schemas sent to the model are unchanged.
 - 2026-11-29 (claude-code): Checked CH-02 with the real Codex, Claude Code and Gemini on the PC. Stopping Claude Code no longer shows `error_during_execution` as an error.
 - 2026-11-29 (claude-code): CH-02: server-side message queue for the ACP, Claude Code and Codex chats (hold after Stop, Send now, `turn/steer` on Codex), and rejoining a running agent. Local models moved to CH-13.
 - 2026-11-29 (claude-code): Planned the chat project after reading chat-on-steroids and checking what Codex, ACP and Claude Code allow. Added the Chat (CH) group.
@@ -190,4 +189,3 @@ links:
 - 2026-11-29 (claude-code): GN-58: the minute tick runs isolated, logged steps; unknown GPU state no longer counts as idle; silent broad `except` handlers are gone and a test rejects new ones.
 - 2026-11-29 (claude-code): Rescued PR #99: the 2026-11-28 Town Hall audit is in docs, checked against main (section 4 was already done by TM-4), with GN-58 to GN-60 as its tasks.
 - 2026-11-29 (claude-code): Rescued PR #91 (Town Hall guest filtering, SSE resume, live status; library pinned to bc8ba08). Self-update now reinstalls a git pin whose commit moved, because pip keeps the old copy.
-- 2026-11-29 (claude-code): RV-E: STATUS.md went from 45 KB to 13 KB; the full text is in docs/history.md. `baton check` warns over 20 KB or a 300-character line, and a test keeps this file within both.

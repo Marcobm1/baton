@@ -585,18 +585,18 @@ class Runner:
             raise RuntimeError("Only Claude Code, Codex and Gemini can work in a folder without a repository.")
         folder = Path(folder)
         step(f"Work folder: {folder} (no repository: changes cannot be undone)")
-        before, before_complete = folder_changes.snapshot(folder)
+        before = folder_changes.snapshot(folder)
+        self._log(task, f"== Listed {before.files} files before starting" if before.complete
+                  else "== The folder is too large to list: file changes will not be recorded")
         self._check_cancelled(task)
 
         def record() -> tuple[str, bool]:
             """Log what changed. The flag is False only when it is certain nothing did."""
-            after, after_complete = folder_changes.snapshot(folder)
-            complete = before_complete and after_complete
-            changes = folder_changes.compare(before, after)
-            headline, lines = folder_changes.describe(changes, complete=complete)
+            changes = folder_changes.changes_since(before, folder)
+            headline, lines = folder_changes.describe(changes)
             for line in lines:
                 self._log(task, line)
-            return f"Files changed: {headline}.", not complete or any(changes.values())
+            return f"Files changed: {headline}.", not changes.complete or changes.any
 
         try:
             proc = self._run_agent(task, folder, step)

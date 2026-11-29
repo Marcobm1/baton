@@ -224,3 +224,10 @@ starts: Baton's tools first, then the owner's. One of his can never replace one
 of Baton's. They are read without being executed, bound to the file's SHA-256
 when enabled, and run in a separate process with `agent_env()` and a time
 limit. Guide and worked examples: [build-your-own-tool.md](build-your-own-tool.md).
+
+## `update_plan` (CH-03, 2026-11-29)
+
+A tenth built-in tool. The model sends its whole list of steps with a status
+each, and the chat shows it in the plan panel above the composer. It is a
+`read` tool: it displays and runs nothing, so it never asks. See
+[agents-chat.md](agents-chat.md#the-plan-panel-ch-03-2026-11-29).

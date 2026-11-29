@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_history import VALID_AGENTS
+from ..chat_plan import normalize as normalize_plan
 from ..chat_queue import QueueError
 from ..local_harness import ToolError, run_harness_stream
 from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_data_url
@@ -59,6 +60,7 @@ def _chat_payload(chat) -> dict:
         info["thread_id"] = tid
     # Messages waiting for the running turn (CH-02), so a reload shows them again.
     info["queue"] = chat.queue_state()
+    info["plan"] = list(getattr(chat, "plan", []))   # the agent's current plan (CH-03)
     return info
 
 
@@ -83,6 +85,7 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
         # Latest state of each tool call in the turn (events repeat per update).
         buf_tools: dict[str, dict] = {}
         last_persisted = start
+        plan = None          # the latest plan seen, saved once at the end
 
         for idx in range(start, len(events)):
             ev = events[idx]
@@ -108,6 +111,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 buf_thought.append(str(ev.get("text") or ""))
             elif kind == "tool" and ev.get("id"):
                 buf_tools[str(ev["id"])] = {**buf_tools.get(str(ev["id"]), {}), **ev}
+            elif kind == "plan":
+                plan = ev.get("entries")
             elif kind in ("done", "error", "closed"):
                 content = "".join(buf_text).strip()
                 thought = "".join(buf_thought).strip()
@@ -131,6 +136,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 )
             last_persisted = len(events)
 
+        if plan is not None:
+            ctx.chat_history.set_plan(tid, plan)
         chat._persisted_seq = last_persisted
 
 
@@ -249,6 +256,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "thinking_s": t["chat_thinking_s"], "thought_for": t["chat_thought_for"],
         "perm_keys": t["ag_perm_keys"], "diff_unchanged": t["ag_diff_unchanged"],
         "kbd_hint": t["chat_kbd_hint"], "lang": lang,
+        "plan": t["ag_plan"], "plan_of": t["ag_plan_of"], "plan_done": t["ag_plan_done"],
     }
     if agent in ("opencode", "gemini", "claude-code", "codex"):
         suffix = {"opencode": "", "gemini": "_gemini", "claude-code": "_claude", "codex": "_codex"}[agent]
@@ -338,6 +346,10 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         )
         if updated is None:
             raise HTTPException(404, "Unknown thread")
+        if isinstance(body.get("plan"), list):
+            # A local model's plan lives in the page; it is saved with the messages.
+            await asyncio.to_thread(ctx.chat_history.set_plan, thread_id, body["plan"])
+            updated["plan"] = normalize_plan(body["plan"])
         return JSONResponse(updated)
     role = str(body.get("role") or "")
     content = str(body.get("content") or "")
@@ -453,6 +465,9 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     existing = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id) if thread_id else None
     if existing and existing["agent"] == agent:
         tid = existing["id"]
+        # A conversation that is taken up again keeps the plan it had.
+        if resume and hasattr(chat, "restore_plan"):
+            chat.restore_plan(existing.get("plan"))
     else:
         created = await asyncio.to_thread(
             ctx.chat_history.create_thread,

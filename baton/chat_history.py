@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import db
+from .chat_plan import normalize as normalize_plan
 
 VALID_AGENTS = ("local", "opencode", "gemini", "claude-code", "codex")
 VALID_ROLES = ("user", "assistant", "system")
@@ -89,6 +90,13 @@ def _tools_from_db(raw: str) -> list[dict[str, Any]]:
     return value if isinstance(value, list) else []
 
 
+def _plan_from_db(raw: str) -> list[dict[str, str]]:
+    try:
+        return normalize_plan(json.loads(raw)) if raw else []
+    except ValueError:
+        return []
+
+
 class ChatHistory:
     """Thread-safe CRUD for persistent chat threads and messages in baton.sqlite3."""
 
@@ -120,7 +128,8 @@ class ChatHistory:
                        LIMIT ?""",
                     (limit,),
                 ).fetchall()
-        return [dict(r) for r in rows]
+        # The plan is for an open thread; the list does not carry it.
+        return [{k: v for k, v in dict(r).items() if k != "plan"} for r in rows]
 
     def get_thread(self, thread_id: str) -> dict[str, Any] | None:
         tid = (thread_id or "").strip()
@@ -139,7 +148,17 @@ class ChatHistory:
             ).fetchall()
         out = dict(row)
         out["messages"] = [{**dict(m), "tools": _tools_from_db(m["tools"])} for m in msgs]
+        out["plan"] = _plan_from_db(out.get("plan") or "")
         return out
+
+    def set_plan(self, thread_id: str, entries: Any) -> bool:
+        """Save the agent's latest plan with the thread. It does not count as activity,
+        so the thread keeps its place in the list."""
+        plan = normalize_plan(entries)
+        with db.connect(self.data_dir) as conn:
+            cur = conn.execute("UPDATE chat_threads SET plan = ? WHERE id = ?",
+                               (json.dumps(plan, ensure_ascii=False) if plan else "", thread_id))
+            return cur.rowcount > 0
 
     def create_thread(
         self,

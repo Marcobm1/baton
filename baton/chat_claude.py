@@ -41,6 +41,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
+from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .ping import _NO_WINDOW, find_claude
 from .proc import attach_job, close_job, kill_tree
@@ -211,7 +212,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat(PromptQueue):
+class ClaudeChat(PromptQueue, PlanState):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -247,6 +248,8 @@ class ClaudeChat(PromptQueue):
         self._cancelled = False
         self._title = ""
         self._queue_init()
+        self._plan_init()
+        self._plan_calls: set[str] = set()   # tool call ids that belong to the plan
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -282,6 +285,9 @@ class ClaudeChat(PromptQueue):
 
     # ------------------------------------------------------------- start
     def start(self, command: list[str], env: dict[str, str]) -> None:
+        # Newer models get no to-do tools unless a client that draws them asks
+        # (checked with Claude Code 2.1.331 on 2026-11-29). Baton draws them: CH-03.
+        env = {**env, "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"}
         if self.mode == "full" and not self.isolated:
             raise AcpError("Claude Code full permissions requires an isolated Docker container.")
         self.client = _ClaudeProcess(command, self.folder, env, self._on_message, self._on_exit)
@@ -397,7 +403,10 @@ class ClaudeChat(PromptQueue):
             message = msg.get("message") if isinstance(msg.get("message"), dict) else {}
             for block in message.get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
-                    self._tool_result(block)
+                    # A list tool's structured answer (the new task's id) rides on the message.
+                    if not self.claude_plan_result(str(block.get("tool_use_id") or ""), msg.get("tool_use_result"),
+                                                   failed=bool(block.get("is_error"))):
+                        self._tool_result(block)
         elif mtype == "control_request":
             self._control_request(msg)
         elif mtype == "result":
@@ -423,6 +432,9 @@ class ClaudeChat(PromptQueue):
         tid = str(block.get("id") or secrets.token_hex(4))
         name = str(block.get("name") or "tool")
         inp = block.get("input") if isinstance(block.get("input"), dict) else {}
+        if self.claude_plan_call(tid, name, inp):
+            self._plan_calls.add(tid)
+            return                      # shown in the plan panel, not as a row per call
         title = str(inp.get("description") or inp.get("command") or inp.get("file_path") or name)[:300]
         with self.cond:
             t = self.tools.setdefault(tid, {
@@ -436,7 +448,7 @@ class ClaudeChat(PromptQueue):
 
     def _tool_result(self, block: dict) -> None:
         tid = str(block.get("tool_use_id") or "")
-        if not tid:
+        if not tid or tid in self._plan_calls:
             return
         content = block.get("content")
         if isinstance(content, list):
@@ -470,6 +482,10 @@ class ClaudeChat(PromptQueue):
             self._send_perm_response(rid, False, {}, "Conversation closed.")
             return
         tool_name = str(req.get("tool_name") or "tool")
+        if tool_name in CLAUDE_PLAN_TOOLS:
+            # Its own to-do list: nothing on the computer changes, so nothing to ask.
+            self._send_perm_response(rid, True, req.get("input") if isinstance(req.get("input"), dict) else {}, "")
+            return
         display = str(req.get("display_name") or tool_name)
         tool_input = req.get("input") if isinstance(req.get("input"), dict) else {}
         blocked_path = str(req.get("blocked_path") or "")

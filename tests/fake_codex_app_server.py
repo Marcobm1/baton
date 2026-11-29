@@ -106,6 +106,16 @@ def main() -> None:
                 send({"jsonrpc": "2.0", "method": "item/agentMessage/delta",
                       "params": {"delta": f"Recalled: {val}."}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+            elif text == "plan":
+                # The shape in the schema of codex 0.171.0 (TurnPlanUpdatedNotification).
+                send({"jsonrpc": "2.0", "method": "turn/plan/updated", "params": {
+                    "threadId": thread_id, "turnId": turn_id, "explanation": None, "plan": [
+                        {"step": "Read the code", "status": "completed"},
+                        {"step": "Write the fix", "status": "inProgress"},
+                        {"step": "Run the tests", "status": "pending"},
+                    ]}})
+                send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": "Planned."}})
+                send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
             elif text.startswith("run "):
                 cmd = text.split(" ", 1)[1].strip()
                 item_id = f"cmd-{uuid.uuid4().hex[:6]}"

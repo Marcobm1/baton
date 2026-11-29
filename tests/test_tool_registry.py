@@ -6,7 +6,7 @@ from baton import local_harness
 from baton.local_harness import TOOLS, ToolError
 from baton.tool_registry import ASKS_ALWAYS, Tool, ToolContext, ToolRegistry
 
-ALWAYS = ["web_search", "fetch_url", "get_datetime", "calculate"]
+ALWAYS = ["web_search", "fetch_url", "get_datetime", "calculate", "update_plan"]
 WITH_FOLDER = ["list_files", "read_file", "search_files", "write_file", "run_command"]
 
 
@@ -31,7 +31,8 @@ def test_everything_that_changes_the_machine_asks_first():
             assert tool.confirm is not None, tool.name
     assert {t.name for t in TOOLS.available(has_workspace=True) if t.risk in ASKS_ALWAYS} == {"write_file", "run_command"}
     assert {t.name: t.risk for t in TOOLS.available(has_workspace=False)} == {
-        "web_search": "network", "fetch_url": "network", "get_datetime": "read", "calculate": "read"}
+        "web_search": "network", "fetch_url": "network", "get_datetime": "read", "calculate": "read",
+        "update_plan": "read"}
 
 
 def test_titles_and_kinds_come_from_the_registry():

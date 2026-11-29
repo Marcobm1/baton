@@ -1291,6 +1291,53 @@
     };
   }
 
+  // The agent's plan above the composer (CH-03): one line when folded
+  // ("2 of 5 · running the tests"), the whole checklist when opened. It only
+  // shows what the agent reported; nothing here runs anything.
+  function createPlanView(box, T) {
+    var entries = [];
+    function render() {
+      if (!box) return;
+      var open = !!(box.firstChild && box.firstChild.open);
+      box.replaceChildren();
+      box.hidden = !entries.length;
+      if (!entries.length) return;
+      var done = entries.filter(function (e) { return e.status === "completed"; }).length;
+      var now = entries.filter(function (e) { return e.status === "in_progress"; })[0]
+        || entries.filter(function (e) { return e.status !== "completed"; })[0];
+      var fold = el("details", "cc-plan-fold");
+      fold.open = open;
+      var line = el("summary", "cc-plan-line");
+      line.appendChild(el("span", "cc-plan-label", T.plan || "Plan"));
+      line.appendChild(el("span", "cc-plan-count",
+        (T.plan_of || "{done} of {total}").replace("{done}", done).replace("{total}", entries.length)));
+      line.appendChild(el("span", "cc-plan-now", now ? now.content : (T.plan_done || "done")));
+      fold.appendChild(line);
+      var list = el("ol", "cc-plan-list");
+      entries.forEach(function (e) {
+        var item = el("li", "cc-plan-item is-" + e.status);
+        var mark = el("span", "cc-plan-mark");
+        mark.setAttribute("aria-hidden", "true");
+        item.appendChild(mark);
+        item.appendChild(el("span", "cc-plan-text", e.content));
+        item.appendChild(el("span", "sr-only", " (" + ((T["st_" + e.status]) || e.status) + ")"));
+        list.appendChild(item);
+      });
+      fold.appendChild(list);
+      box.appendChild(fold);
+    }
+    return {
+      set: function (list) {
+        entries = (Array.isArray(list) ? list : []).filter(function (e) { return e && e.content; }).map(function (e) {
+          var status = e.status === "completed" || e.status === "in_progress" ? e.status : "pending";
+          return { content: String(e.content), status: status };
+        });
+        render();
+      },
+      get: function () { return entries.slice(); }
+    };
+  }
+
   window.BatonChat = {
     esc: esc, el: el, md: md, createScroller: createScroller,
     initSidebar: initSidebar, initHeader: initHeader,
@@ -1306,7 +1353,8 @@
     setSendState: setSendState,
     attachCopyButton: attachCopyButton,
     createAssistantBubble: createAssistantBubble,
-    createToolsView: createToolsView
+    createToolsView: createToolsView,
+    createPlanView: createPlanView
   };
 
   // Agent switcher: the page is drawn for one agent; switching reloads it.

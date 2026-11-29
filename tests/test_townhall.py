@@ -468,3 +468,19 @@ def test_townhall_dynamic_picker_page_quotas_validation_and_custom_sessions(tmp_
     assert sched["moderator_id"] == "gemini"
     assert "opencode-go/qwen4-max" in client.get("/townhall").text
 
+
+def test_townhall_first_screen_is_the_short_form_and_the_history(tmp_path, monkeypatch):
+    """RV-D: rarely changed options and the schedule form are folded, but still submitted."""
+    html = TestClient(_make_app(tmp_path, monkeypatch, lang="en")).get("/townhall").text
+    new, rest = html.split('<details class="th-advanced">', 1)
+    advanced, rest = rest.split("</details>", 1)
+    # Visible: the question, the folder and the participants. Folded: everything else.
+    for name in ('name="topic"', 'name="folder"', 'name="participant_provider"'):
+        assert name in new
+    for name in ('name="mode"', 'name="rounds"', 'name="moderator"'):
+        assert name in advanced and name not in new
+    # The folded fields stay inside the same form, so their defaults are sent.
+    assert "</form>" not in advanced and "</form>" in rest
+    # Past sessions come before the schedules, and the schedule form is folded.
+    assert rest.index("Past sessions") < rest.index('<details class="th-sched-new">') < rest.index('action="/townhall/schedules"')
+

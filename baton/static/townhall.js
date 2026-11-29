@@ -1,5 +1,12 @@
 // Town Hall frontend: dynamic 2–4 participant picker + live SSE progress viewer.
 (function () {
+  // A wrong value inside a folded section would block the form without showing
+  // why (the browser cannot focus a hidden field), so open the section.
+  document.addEventListener("invalid", function (e) {
+    var d = e.target.closest && e.target.closest("details");
+    if (d) d.open = true;
+  }, true);
+
   // --------------------------------------------------- 1. Dynamic model picker
   var famEl = document.getElementById("th-families-data");
   var i18nEl = document.getElementById("th-picker-i18n");

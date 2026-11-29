@@ -4,7 +4,7 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
 
 ## How it works
 
-1. **Dynamic 2–4 participants + live quota visibility + optional consensus guest:** Both the **Start a Town Hall** form and the **Schedule a recurring review** form open with **2 empty participant slots** (minimum 2, up to 4 via **+ Add model**) and no pre-selected models. For each slot you pick a **family** (`Claude Code`, `Codex`, `Gemini`, `OpenCode`) — labeled with its current remaining quota windows from `baton/quotas.py` (e.g. `5h 82% · 7d 65%`) so you can skip a provider that is out of quota — and then pick a **model** from that family. The **Moderator** selector updates dynamically to the chosen participants. The **Consensus guest** (`OpenCode Go`, `All OpenCode`, or `None`) stays independently optional (even alongside 4 chosen models).
+1. **Dynamic 2–4 participants + live quota visibility + optional consensus guest:** Both the **New session** form and the **Schedule a recurring review** form open with **2 empty participant slots** (minimum 2, up to 4 via **+ Add model**) and no pre-selected models. For each slot you pick a **family** (`Claude Code`, `Codex`, `Gemini`, `OpenCode`) — labeled with its current remaining quota windows from `baton/quotas.py` (e.g. `5h 82% · 7d 65%`) so you can skip a provider that is out of quota — and then pick a **model** from that family. The **Moderator** selector updates dynamically to the chosen participants. The **Consensus guest** (`OpenCode Go`, `All OpenCode`, or `None`) stays independently optional (even alongside 4 chosen models).
 2. **Two modes:**
    - **Council (debate → conclusion):** optional consensus-guest vote → parallel opening positions → configurable critique rounds → structured **Conclusion**, **Summary**, **Agreements**, **Disagreements**, and **Action Plan** by the chosen moderator.
    - **Open floor (free chat):** round-robin dialogue bounded by max turns and wall-clock time budget.
@@ -23,3 +23,21 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
 - **Allowlisted workspaces only:** `/townhall` never accepts arbitrary filesystem paths from the browser; `_resolve_folder()` validates every folder key strictly against `ctx.chat_folders()`.
 - **Auth & CSRF:** All `/townhall*` and `/api/townhall*` routes inherit Huo's `BATON_ACCESS_KEY` middleware, and every state-changing `POST` checks origin and CSRF token via `ctx.check_post()`.
 - **Pinned dependency:** `pyproject.toml` pins `ai-townhall` to an exact commit SHA of `Marcobm1/townhall`.
+
+## Page layout (RV-D, 2026-11-29)
+
+The page used to show two long forms side by side, with the history below them.
+Now the first screen holds what is used every time:
+
+- **New session** (left): question, folder, participants and the start button.
+  Mode, rounds, time limit, moderator, guest pool and turn cap are under
+  **Advanced options**. A closed `<details>` still submits its fields, so the
+  defaults apply when it is never opened.
+- **Past sessions** (right): the six most recent; the rest fold under "N older".
+- **Scheduled reviews** (below): the list, then the form to add one, folded.
+
+On a phone the remove button of a participant sits beside its family select
+instead of on a row of its own.
+
+If a folded field holds a value the browser rejects, the section opens on submit
+so the message can be seen (`townhall.js`).

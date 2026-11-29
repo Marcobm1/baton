@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ t.th_title }} · {{ title }}{% endblock %}
-{% block refresh %}{% if active_count %}<meta http-equiv="refresh" content="15">{% endif %}{% endblock %}
+{% block refresh %}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 
 {% block main %}
@@ -44,7 +44,7 @@
 {% endmacro %}
 
 {% macro session_item(s) %}
-      <li class="th-item">
+      <li class="th-item" data-th-session="{{ s.id }}">
         <div>
           <a href="/townhall/{{ s.id }}"><strong>{{ s.topic }}</strong></a>
           <div class="muted small">

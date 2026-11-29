@@ -254,3 +254,32 @@ def test_retries_automatically_when_origin_main_advances(checkout):
     assert update.restarting and update.failed_target == "" and update.error == ""
     update.restart.assert_called_once()
 
+
+
+def test_install_reinstalls_a_git_pin_whose_commit_moved(tmp_path, monkeypatch):
+    """pip keeps the installed copy when a git pin moves and the version does not."""
+    from baton import self_update
+
+    old, new = "a" * 40, "b" * 40
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "demo"\ndependencies = [\n  "httpx==0.28.1",\n'
+        f'  "moved @ git+https://example.com/moved.git@{new}",\n'
+        f'  "same @ git+https://example.com/same.git@{new}",\n'
+        f'  "absent @ git+https://example.com/absent.git@{new}",\n]\n', encoding="utf-8")
+    installed = {"moved": old, "same": new}
+
+    def distribution(name):
+        if name not in installed:
+            raise self_update.metadata.PackageNotFoundError(name)
+        return Mock(read_text=lambda _file: json.dumps({"vcs_info": {"commit_id": installed[name]}}))
+
+    monkeypatch.setattr(self_update.metadata, "distribution", distribution)
+    moved = f"moved @ git+https://example.com/moved.git@{new}"
+    assert self_update.stale_git_pins(tmp_path) == [moved]
+    assert self_update.stale_git_pins(tmp_path / "missing") == []
+
+    calls = []
+    monkeypatch.setattr(self_update, "command", lambda root, argv, label, timeout=120: calls.append(argv[3:]))
+    _, runner = _runner(tmp_path, {}, tmp_path / "gates")
+    SelfUpdate(tmp_path, runner, False, Mock()).install()
+    assert calls == [["install", "-e", ".[dev]"], ["install", "--force-reinstall", "--no-deps", moved]]

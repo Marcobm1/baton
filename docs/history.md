@@ -359,6 +359,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-28 (codex): Compared the Baton map with Kanvas v0.5.0 and documented how to make Map the project landing view and evaluate direct renderer reuse.
 - 2026-11-28 (codex): Shipped TM-4 with persisted map bindings, dependency-ordered queue previews, owner checkpoints, merge verification and downstream cancellation. Split GN-30 by destination worktree.
 - 2026-11-28 (codex): Added the opt-in `/chat` browser smoke test with a fake Gemini, four screenshots and a 3:1 button contrast check. Verified the skip path and the historical CSS regression.
 - 2026-11-28 (codex): Checked the four target `AGENTS.md` files on GitHub for GN-30. The task-map rule still needs to be added in each repository's own worktree.

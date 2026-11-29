@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Attach documents: text, code and PDF"
+next: Notes that carry over, global and per project
 updated: 2026-11-29
 updated_by: claude-code
 open_source: true
@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: CH-08: attach text, code and PDF files to a chat message; the chip shows what it costs before sending ([how](docs/agents-chat.md#documents-in-a-message-ch-08-2026-11-29)).
 - 2026-11-29: CH-03: the agent's plan shows above the composer, folded to one line, for all four agents and local models ([how](docs/agents-chat.md#the-plan-panel-ch-03-2026-11-29)).
 - 2026-11-29: CH-11: write your own tools for local models; three worked examples and a Tools page ([guide](docs/build-your-own-tool.md)).
 - 2026-11-29: Tasks can run in a work folder without a repository; the task records which files changed ([how](docs/work-folders.md)).
 - 2026-11-29: The chat can work in folders outside a repository, listed in `BATON_WORK_FOLDERS` ([how](docs/agents-chat.md#work-folders-a-chat-outside-any-repository-2026-11-29)).
-- 2026-11-29: CH-10: the local model's tools come from a registry; one that writes or runs commands cannot be added without asking the owner ([how](docs/local-harness.md#how-a-tool-is-defined-ch-10-2026-11-29)).
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -38,9 +38,7 @@ links:
 - [ ] [CH-07] Workers from the chat, as tasks in the queue (after: CH-03)
   [Plan](docs/chat-plan.md#ch-07-workers-from-the-chat). Verify: the worker appears in Tasks linked to the thread and its summary returns to it.
   Recommended: claude-code, opus, high
-- [ ] [CH-08] Attach documents: text, code and PDF (after: CH-01)
-  [Plan](docs/chat-plan.md#ch-08-attach-documents). Verify: type checked by content, size and budget limits, PDF text read locally.
-  Recommended: claude-code, opus, medium
+- [x] [CH-08] 2026-11-29 Attach documents: text, code and PDF (after: CH-01)
 - [ ] [CH-09] Notes that carry over, global and per project (after: CH-08)
   [Plan](docs/chat-plan.md#ch-09-notes-that-carry-over). Verify: nothing is written without a click; a proposed note can be accepted, edited or discarded.
   Recommended: claude-code, opus, medium
@@ -187,6 +185,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): CH-08: text, code and PDF files can be attached to a chat message; read on the PC (`pypdf`), type by content, a chip with size and tokens before sending. `.env` files are refused.
 - 2026-11-29 (claude-code): Codex now shows a plan: Baton gives it an `update_plan` tool through a one-tool MCP server and reads the steps from the call Codex reports. Checked against the real app-server.
 - 2026-11-29 (claude-code): CH-03 with the real agents: Claude Code's plan works; Gemini's comes as an `update_steps` tool call (now read); Codex's models have no plan tool today, so no plan appears there.
 - 2026-11-29 (claude-code): CH-03: plan panel above the composer for every agent, saved with the thread. Checked on the PC: Codex's `turn/plan/updated`, and Claude Code needing `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`.
@@ -194,4 +193,3 @@ links:
 - 2026-11-29 (claude-code): CH-11: the owner's own tools for local models in `~/.baton/tools`, read without running, off until turned on at `/tools`, run in their own process; three explained examples.
 - 2026-11-29 (claude-code): GN-63: tasks in a work folder run in the folder itself with Claude Code, Codex or Gemini: no git, no undo, and a record of the files created, changed and deleted.
 - 2026-11-29 (claude-code): Work folders (`BATON_WORK_FOLDERS`) for the chat: Confirm mode only, a notice that nothing can be undone, not offered to Town Hall. Tasks there are GN-63.
-- 2026-11-29 (claude-code): Recorded Marco's request to work outside a repository (idea 7) with its options and risks; GN-61 holds the two decisions it needs.

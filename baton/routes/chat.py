@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
+from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
 from ..chat_queue import QueueError
@@ -257,6 +258,9 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "perm_keys": t["ag_perm_keys"], "diff_unchanged": t["ag_diff_unchanged"],
         "kbd_hint": t["chat_kbd_hint"], "lang": lang,
         "plan": t["ag_plan"], "plan_of": t["ag_plan_of"], "plan_done": t["ag_plan_done"],
+        "doc_reading": t["doc_reading"], "doc_cut": t["doc_cut"], "doc_pages": t["doc_pages"],
+        "doc_of_context": t["doc_of_context"], "doc_tokens": t["doc_tokens"], "doc_err_broken": t["doc_err_broken"],
+        "doc_too_much": t["doc_too_much"],
     }
     if agent in ("opencode", "gemini", "claude-code", "codex"):
         suffix = {"opencode": "", "gemini": "_gemini", "claude-code": "_claude", "codex": "_codex"}[agent]
@@ -508,6 +512,25 @@ def _save_chat_images(data_dir: Path, chat_id: str, images: list) -> list[Path]:
     return saved
 
 
+def _document_error(ctx: AppContext, exc: DocumentError) -> HTTPException:
+    text = ctx.t.get("doc_err_" + exc.key, exc.key)
+    return HTTPException(400, text.replace("%s", exc.detail) if exc.detail else text)
+
+
+@router.post("/api/chat-documents")
+async def chat_document(request: Request, ctx: AppContext = CTX):
+    """Read one file the owner wants to attach and say what a message would carry:
+    its text, its size and a rough token count. Nothing is stored here."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    try:
+        # Reading a PDF can take a moment: keep the other pages answering.
+        doc = await asyncio.to_thread(read_document, body.get("name"), body.get("data"))
+    except DocumentError as exc:
+        raise _document_error(ctx, exc) from exc
+    return JSONResponse(doc.info())
+
+
 @router.post("/api/agents/{chat_id}/prompt")
 async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
@@ -517,7 +540,12 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     raw_images = body.get("images") or []
     if not isinstance(raw_images, list):
         raise HTTPException(400, "images must be a list of base64 data URLs")
-    if not isinstance(text, str) or (not text.strip() and not raw_images) or len(text) > MAX_PROMPT_CHARS:
+    try:
+        documents = from_page(body.get("documents"))
+    except DocumentError as exc:
+        raise _document_error(ctx, exc) from exc
+    if (not isinstance(text, str) or (not text.strip() and not raw_images and not documents)
+            or len(text) > MAX_PROMPT_CHARS):
         raise HTTPException(400, f"Write a message of up to {MAX_PROMPT_CHARS} characters.")
     clean = text.strip()
     attached_paths: list[Path] = []
@@ -526,14 +554,19 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
             attached_paths = await asyncio.to_thread(_save_chat_images, ctx.settings.data_dir, chat.id, raw_images)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
-    prompt_text = clean
-    if attached_paths:
-        refs = "\n".join(f"[Attached image: {p}]" for p in attached_paths)
-        prompt_text = f"{clean}\n\n{refs}".strip()
-    saved_note = clean or f"[{len(attached_paths)} image(s)]"
+    # A document's text is saved beside the images; the agent gets its path and reads it itself.
+    doc_paths = await asyncio.to_thread(
+        save_for_agent, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id, documents)
+    refs = [f"[Attached image: {p}]" for p in attached_paths] + [
+        f"[Attached document: {p}]" for p in doc_paths]
+    prompt_text = f"{clean}\n\n" + "\n".join(refs) if refs else clean
+    prompt_text = prompt_text.strip()
+    saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
+    if documents:
+        saved_note = "\n".join(filter(None, [saved_note, *(f"[{d.name}]" for d in documents)]))
     try:
         # Starts a turn, or waits in the conversation's queue while one is running.
-        outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths))
+        outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths) + len(doc_paths))
     except (ChatError, QueueError) as exc:
         raise _agent_error(ctx, exc) from exc
     tid = getattr(chat, "_thread_id", "")

@@ -222,6 +222,28 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator("[data-plan] summary")).to_contain_text("2 of 3")
         expect(page.locator("[data-plan] summary")).to_contain_text("Run the tests")
 
+        # CH-08: a document is read when it is chosen and shown as a chip with what it costs...
+        page.set_input_files("[data-attach-input]", [
+            {"name": "notes.md", "mimeType": "text/markdown", "buffer": b"# Notes\n\nShip on Friday.\n"},
+            {"name": "photo.bin", "mimeType": "application/octet-stream", "buffer": bytes(range(256)) * 8},
+        ])
+        chips = page.locator("[data-attach-bar] .attach-doc")
+        expect(chips).to_have_count(2)
+        expect(chips.nth(0)).to_contain_text("notes.md")
+        expect(chips.nth(0)).to_contain_text("tokens")
+        # ...a file that is neither text nor PDF says why, in place...
+        expect(page.locator(".attach-doc.is-error")).to_contain_text("Only text, code and PDF")
+        failures += contrast_failures(page, "documents")
+        page.screenshot(path=ARTIFACTS / f"chat-documents-{layout}-{theme}.png", animations="disabled")
+        page.locator(".attach-doc.is-error .attach-rm").click()
+        # ...and the agent receives the path of the saved text, not the text itself.
+        composer = page.locator("[data-text]")
+        composer.fill("Summarise the notes")
+        composer.press("Enter")
+        expect(page.locator("[data-log]")).to_contain_text("[Attached document:")
+        expect(page.locator("[data-log]")).to_contain_text("doc_01_notes.md")
+        expect(page.locator("[data-attach-bar]")).to_be_hidden()
+
         assert not failures, f"{layout}/{theme} buttons below 3:1 contrast:\n" + "\n".join(failures)
     finally:
         context.close()

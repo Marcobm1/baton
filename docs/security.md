@@ -121,3 +121,16 @@ and only one shows Codex's plan (`baton/plan_mcp.py`).
   in it is run or followed.
 - Any further tool for agents (a "step for you" card, for example) is a new
   decision, because a tool that does something is a different risk.
+
+## Documents attached to a chat (CH-08, 2026-11-29)
+
+- Files are parsed on this computer; nothing is sent anywhere to read them.
+  PDF parsing is the one new place where Baton reads a complex format from a
+  file: it uses `pypdf` (pure Python, no native code), bounded by size (8 MB)
+  and pages (300), and any parsing error becomes a refusal.
+- The type is decided by content. The file name is only a label: path parts and
+  odd characters are removed before it is shown or used to name the saved copy.
+- `.env`-style names are refused, because a message is stored with the thread.
+- The endpoint that reads a file needs the CSRF token and stores nothing.
+- A document cannot break out of its place in a local model's message: the
+  closing delimiter is altered if it appears inside the text.

@@ -125,6 +125,14 @@ def prompt(sid, text):
             update(sid, sessionUpdate="tool_call_update", toolCallId="t-run", status="completed",
                    rawOutput={"output": f"ran: {cmd}"})
         say(sid, f"Command {choice}.")
+    elif text == "steps":
+        # What agy 1.5 did on 2026-11-29: no `plan` update, a tool call of its own.
+        call = {"toolCallId": "t-steps", "name": "update_steps", "title": "Run update_steps", "kind": "other"}
+        steps = [{"status": "done", "title": "Read the code"}, {"status": "in_progress", "title": "Write the fix"},
+                 {"status": "pending", "title": "Run the tests"}]
+        update(sid, sessionUpdate="tool_call", status="pending", rawInput={"steps": steps}, **call)
+        update(sid, sessionUpdate="tool_call_update", toolCallId="t-steps", status="completed")
+        say(sid, "Planned.")
     elif text in ("plan", "plan more"):
         # ACP sends the whole plan each time (entries with content, priority, status).
         later = text == "plan more"

@@ -73,6 +73,19 @@ def test_an_acp_plan_fills_the_panel_and_is_saved_with_the_thread(env):  # noqa:
     assert 'class="cc-plan" data-plan hidden' in page and '"plan_of": "{done} de {total}"' in page
 
 
+def test_geminis_own_steps_tool_fills_the_panel_too(env):  # noqa: F811
+    client, app, headers = env["client"], env["app"], env["headers"]
+    made = start(client, headers, "opencode", "local-inkling/inkling-2-mini")
+    chat = ask(client, headers, app, made["id"], "steps")
+    assert chat.plan == PLAN                                       # `title` and `done` translated
+    events = _events(client, made["id"])
+    assert not [e for e in events if e["type"] == "tool"]          # shown in the panel, not as a row
+    assert len([e for e in events if e["type"] == "plan"]) == 1
+    # Any other tool call is still a row.
+    ask(client, headers, app, made["id"], "read nota.txt")
+    assert [e for e in _events(client, made["id"]) if e["type"] == "tool"]
+
+
 def test_codex_reports_its_plan_with_turn_plan_updated(tmp_path, monkeypatch):
     app, scratch = _make_app(tmp_path, monkeypatch)
     scratch.mkdir(parents=True, exist_ok=True)

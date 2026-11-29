@@ -132,13 +132,32 @@ links:
 - [x] [GN-40] 2026-11-28 (Marco) Live smoke checks: queue two tasks on one repo and check a blocked card (hub: Cuantización → IA local)
 - [x] [GN-44] 2026-11-28 Review the project map and Kanvas integration
   [Review and implementation plan](docs/project-map-kanvas-review.md). Checked both views in Edge with the same three-task fixture.
-- [ ] [GN-45] (Marco) Review the Map-first plan and decide whether to prototype Kanvas (after: GN-44)
-  [Review the proposal](docs/project-map-kanvas-review.md#evidence-and-review-decision).
+- [x] [GN-45] 2026-11-29 (Marco) Review the Map-first plan and decide whether to prototype Kanvas (after: GN-44)
+  [Decision](docs/review-2026-11-29.md#kanvas): map first, native renderer stays, three Kanvas ideas adopted.
+- [x] [GN-51] 2026-11-29 RV-A: Reliability after the general review
+  [Findings F1–F4](docs/review-2026-11-29.md#findings). Verified with `tests/test_reliability.py` and `tests/test_visual_smoke.py`.
+- [ ] [GN-52] RV-B: Map as the first view of every project, with a one-row header (after: GN-51)
+  [Plan step 1](docs/project-map-kanvas-review.md#1-make-the-native-map-the-project-landing-view) plus finding U1.
+  Verify with the map tests, the visual smoke test and desktop and 390 px screenshots.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-53] RV-C: Visual cleanup across the app (after: GN-52)
+  [Findings U2–U6](docs/review-2026-11-29.md#findings): one SVG icon set, plain labels, short copy, grouped sidebar, four phone tabs plus More, one language per page.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-54] RV-D: Reorganise the Town Hall page (after: GN-53)
+  [Finding U7](docs/review-2026-11-29.md#findings): history first, short "New session" with advanced options folded, scheduling in a dialog.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-55] RV-E: Trim STATUS.md and warn about its size in `baton check` (after: GN-54)
+  [Finding P1](docs/review-2026-11-29.md#findings): move finished work to `docs/history.md`, one line per entry, warn over a size and line-length limit.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-56] Bring three Kanvas ideas to the native map (after: GN-52)
+  [Kanvas decision, point 4](docs/review-2026-11-29.md#kanvas): upstream/downstream highlighting, group and state filters, long arrows routed around cards.
+  Recommended: claude-code, opus, medium
 
 ## Blockers
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-29 (Marco): after the [general review](docs/review-2026-11-29.md), a consolidation pass (RV-A…RV-E) comes before new sections. The map is the first view of every project; Kanvas's renderer is not adopted.
 - 2026-11-28 (TM-2): Group map edits within 1.5 seconds. Keep the blob-SHA guard and retry once when the base, local and remote maps can be merged by ID.
 - 2026-11-27 (Marco): Interactive per-project task map (`?tab=map`, `baton/task_map.py`, [docs/project-detail.md](docs/project-detail.md)) stores its graph directly inside `STATUS.md` `## Next` (`### Group (PFX)`, `[ID]`, `(after: …)`, indented subtasks) so humans and agents share one source of truth. Legacy files open in read-only preview until explicitly converted via **Enable task map**; edits commit immediately with blob-SHA locking and 409 reload recovery; layout is automatic by dependency depth (no stored coordinates); progress bars count only top-level tasks so subtasks do not inflate completion.
 - 2026-11-27 (Marco): Town Hall `/townhall` (both instant sessions and recurring schedules) uses a dynamic 2–4 participant picker with no pre-selected models (2 empty slots by default, family → model cascade, live remaining quota windows shown per family, dynamic moderator selector, and consensus OpenCode guest kept independently optional alongside up to 4 manual participants; [docs/townhall.md](docs/townhall.md)).
@@ -157,6 +176,7 @@ links:
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ## Log
+- 2026-11-29 (claude-code): General review and RV-A: templates load once, restart notice, dated and rotated log, compressed and cached static files, visual smoke test for every page. Added RV-B…RV-E and GN-56.
 - 2026-11-29 (claude-code): Audited unpushed work and Baton tasks: committed Codex's GN-46 (its dates said 2026-08-12), and added GN-47?GN-50 for the two conflicting PRs, the failed page-optimisation task and leftover worktrees.
 - 2026-11-29 (codex): Added GN-46 to investigate live Chat settings and verify full-permission edits in a Windows workspace.
 - 2026-11-28 (codex): Compared the Baton map with Kanvas v0.5.0 and documented how to make Map the project landing view and evaluate direct renderer reuse.

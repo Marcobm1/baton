@@ -50,6 +50,38 @@ def windows_restart(data_dir: Path, task_name: str = "Baton"):
                          creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB)
 
 
+LOG_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _rotate_log(path: Path, max_bytes: int = LOG_MAX_BYTES) -> Path:
+    """Keep one previous log: baton.log over the limit becomes baton.log.1.
+
+    Done once at start-up, before the file is opened, so nothing holds it open
+    (Windows cannot rename an open file). Baton restarts on every update, which
+    is often enough for a log this small.
+    """
+    try:
+        if path.stat().st_size > max_bytes:
+            path.replace(path.with_name(path.name + ".1"))
+    except OSError:
+        pass
+    return path
+
+
+def _log_config() -> dict:
+    """Uvicorn's own log format with the date and time in front of every line."""
+    import copy
+
+    from uvicorn.config import LOGGING_CONFIG
+
+    config = copy.deepcopy(LOGGING_CONFIG)
+    for name in ("default", "access"):
+        fmt = config["formatters"][name]
+        fmt["fmt"] = "%(asctime)s " + fmt["fmt"]
+        fmt["datefmt"] = "%Y-%m-%d %H:%M:%S"
+    return config
+
+
 def cmd_serve(args) -> int:
     import uvicorn
 
@@ -60,7 +92,7 @@ def cmd_serve(args) -> int:
         # Started without a console (pythonw.exe, a Windows scheduled task):
         # there is nowhere to print, so the server log goes to a file.
         s.data_dir.mkdir(parents=True, exist_ok=True)
-        log = open(s.data_dir / "baton.log", "a", encoding="utf-8", buffering=1)
+        log = open(_rotate_log(s.data_dir / "baton.log"), "a", encoding="utf-8", buffering=1)
         sys.stdout = sys.stdout or log
         sys.stderr = sys.stderr or log
     restarting = False
@@ -75,8 +107,8 @@ def cmd_serve(args) -> int:
         restarting = True
         server.should_exit = True
 
-    server = uvicorn.Server(uvicorn.Config(create_app(s, restart=restart),
-                                           host=args.host, port=args.port, log_level="info"))
+    server = uvicorn.Server(uvicorn.Config(create_app(s, restart=restart), host=args.host, port=args.port,
+                                           log_level="info", log_config=_log_config()))
     server.run()
     if restarting and os.name != "nt":
         os.execv(sys.executable, [sys.executable, "-m", "baton", *sys.argv[1:]])

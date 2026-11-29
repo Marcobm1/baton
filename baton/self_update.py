@@ -61,6 +61,7 @@ class SelfUpdate:
                 self.error = str(exc)
         self.enabled = bool(enabled and restart and self.running)
         self.restarting = False
+        self._stale, self._stale_at = False, float("-inf")
         if self.enabled and self.history.is_file():
             try:
                 self.restore_history()
@@ -107,6 +108,38 @@ class SelfUpdate:
                         self.failed_target = str(last.get("new") or "")
         if last.get("result") == "validated" and last.get("new") == self.running:
             self.record(last.get("old"), self.running, "running")
+
+    def disk_head(self) -> str:
+        """HEAD of the checkout, read straight from .git (no subprocess, no lock)."""
+        git_dir = self.root / ".git"
+        try:
+            head = (git_dir / "HEAD").read_text(encoding="utf-8").strip()
+            if not head.startswith("ref: "):
+                return head
+            ref = head[5:].strip()
+            loose = git_dir / ref
+            if loose.is_file():
+                return loose.read_text(encoding="utf-8").strip()
+            for line in (git_dir / "packed-refs").read_text(encoding="utf-8").splitlines():
+                sha, _, name = line.partition(" ")
+                if name.strip() == ref:
+                    return sha
+        except OSError:
+            pass
+        return ""
+
+    def stale(self) -> bool:
+        """True when the checkout moved since this process started (pull without restart).
+
+        The process keeps its Python code and strings in memory, so until it
+        restarts it serves the old version. Checked at most every 15 s.
+        """
+        now = time.monotonic()
+        if now - self._stale_at > 15:
+            head = self.disk_head()
+            self._stale = bool(self.running and head and head != self.running)
+            self._stale_at = now
+        return self._stale
 
     def git(self, *args):
         return run_locked(self.root, lambda: command(self.root, ["git", *args], "git " + args[0]))

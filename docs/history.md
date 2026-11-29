@@ -359,6 +359,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-29 (claude-code): Rescued PR #91 (Town Hall guest filtering, SSE resume, live status; library pinned to bc8ba08). Self-update now reinstalls a git pin whose commit moved, because pip keeps the old copy.
 - 2026-11-29 (claude-code): RV-E: STATUS.md went from 45 KB to 13 KB; the full text is in docs/history.md. `baton check` warns over 20 KB or a 300-character line, and a test keeps this file within both.
 - 2026-11-29 (claude-code): RV-D: Town Hall opens on the short form beside the latest sessions; advanced options, older sessions and the schedule form are folded. Idea 5 (chat ideas from chat-on-steroids) added to docs/ideas.md as a future plan.
 - 2026-11-29 (claude-code): RV-C: grouped sidebar with one theme button, four phone tabs plus More, SVG icons instead of symbols in templates, sentence-case labels, shorter help texts. Left-overs in GN-57.

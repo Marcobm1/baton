@@ -57,6 +57,9 @@ links:
   [Plan](docs/chat-plan.md#ch-13-message-while-a-local-model-works). Verify with the fake llama server: order kept, nothing sent after Stop.
   Recommended: claude-code, opus, medium
 ### General (GN)
+- [ ] [GN-61] (Marco) Decide how chat and tasks work in a folder outside a repository
+  [Idea 7](docs/ideas.md#7-work-in-a-folder-that-is-not-a-repository-chat-and-tasks): which folder (the whole Desktop
+  holds every repository and its `.env`), and whether tasks without a repository exist at all, since they have no undo.
 - [x] [GN-01] 2026-11-25 Hardening Phases 1–3
 - [x] [GN-02] 2026-11-25 Isolated Docker container for the All permissions mode
 - [x] [GN-03] 2026-11-25 (Marco) Verify Phases 1–3 on Windows, enable the access key and build the sandbox image
@@ -181,6 +184,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Recorded Marco's request to work outside a repository (idea 7) with its options and risks; GN-61 holds the two decisions it needs.
 - 2026-11-29 (claude-code): CH-10: moved the nine local-harness tools into `baton/tool_registry.py` records (schema, kind, risk, confirm step, function). Schemas sent to the model are unchanged.
 - 2026-11-29 (claude-code): Checked CH-02 with the real Codex, Claude Code and Gemini on the PC. Stopping Claude Code no longer shows `error_during_execution` as an error.
 - 2026-11-29 (claude-code): CH-02: server-side message queue for the ACP, Claude Code and Codex chats (hold after Stop, Send now, `turn/steer` on Codex), and rejoining a running agent. Local models moved to CH-13.
@@ -188,4 +192,3 @@ links:
 - 2026-11-29 (claude-code): Fixed a restart that hung while a page kept an event stream open (5-second limit on shutdown). Found when the GN-58 update left Baton down for three minutes.
 - 2026-11-29 (claude-code): GN-58: the minute tick runs isolated, logged steps; unknown GPU state no longer counts as idle; silent broad `except` handlers are gone and a test rejects new ones.
 - 2026-11-29 (claude-code): Rescued PR #99: the 2026-11-28 Town Hall audit is in docs, checked against main (section 4 was already done by TM-4), with GN-58 to GN-60 as its tasks.
-- 2026-11-29 (claude-code): Rescued PR #91 (Town Hall guest filtering, SSE resume, live status; library pinned to bc8ba08). Self-update now reinstalls a git pin whose commit moved, because pip keeps the old copy.

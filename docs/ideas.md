@@ -69,3 +69,29 @@ when ready to design and build it.
 - A counter on `/machines` of background errors that were caught and logged,
   once `[GN-58]` is done.
 
+## 7. Work in a folder that is not a repository (chat and tasks)
+- **Status:** asked by Marco on 2026-11-29 ("work on my Desktop directly, not
+  inside a repository"). Waiting for two decisions of his (GN-61) before any code.
+- **Today.** A chat works in one of Baton's local clones or in the one scratch
+  folder (`BATON_CHAT_SCRATCH`). A task always works in a git worktree of a
+  repository and ends in a pull request; `AGENTS.md` makes that a rule.
+- **Chat: small.** Let `.env` name extra folders (for example the Desktop) that
+  appear in the folder chip beside the repositories. The browser still sends
+  only a key from Baton's list, never a path. Confirm mode as today: reads are
+  free, every write and command asks. "All permissions" stays off for these
+  folders at first, because it would mount the whole folder writable.
+- **Tasks: a real decision.** Without a repository there is no branch, no diff,
+  no pull request, no review and no undo, and Claude Code, Codex and Gemini
+  tasks run unattended with full permissions. Options:
+  1. Folder tasks with full permissions, limited to folders listed in `.env`,
+     one at a time per folder; Baton records which files changed (names, sizes
+     and dates before and after) and shows the agent's summary. No undo.
+  2. The same, with a copy of the folder taken first. Only workable for small
+     folders.
+  3. No tasks outside repositories: that work happens in the chat, which will
+     cover long jobs once the queue (done), goal and workers exist.
+- **What to know before choosing the Desktop itself.** On Marco's PC the
+  Desktop also holds the folder where every repository is cloned, with their
+  `.env` files. An agent working on the Desktop can read all of it; in Confirm
+  mode reads do not ask. Naming a narrower folder avoids that.
+

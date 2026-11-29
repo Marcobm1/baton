@@ -55,7 +55,7 @@
         </span>
       </div>
       {% if p.blocked %}<p class="blocked-note small">🔒 {{ t.blocked_by }}: {{ p.blocked_by|join(', ') }}</p>{% endif %}
-      {% if s.sections.owner_actions %}<a class="badge owner-badge" href="/p/{{ p.id }}#owner-actions">{{ t.your_turn }} ({{ s.sections.owner_actions|length }})</a>{% endif %}
+      {% if s.sections.owner_actions %}<a class="badge owner-badge" href="/p/{{ p.id }}?tab=next#owner-actions">{{ t.your_turn }} ({{ s.sections.owner_actions|length }})</a>{% endif %}
       {% if s.parent %}<p class="muted small c-sub">{{ t.subproject_of }} {{ s.parent }}</p>{% endif %}
       {% if s.summary %}<p class="c-summary">{{ s.summary }}</p>{% endif %}
 

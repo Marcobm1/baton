@@ -136,10 +136,8 @@ links:
   [Decision](docs/review-2026-11-29.md#kanvas): map first, native renderer stays, three Kanvas ideas adopted.
 - [x] [GN-51] 2026-11-29 RV-A: Reliability after the general review
   [Findings F1–F4](docs/review-2026-11-29.md#findings). Verified with `tests/test_reliability.py` and `tests/test_visual_smoke.py`.
-- [ ] [GN-52] RV-B: Map as the first view of every project, with a one-row header (after: GN-51)
-  [Plan step 1](docs/project-map-kanvas-review.md#1-make-the-native-map-the-project-landing-view) plus finding U1.
-  Verify with the map tests, the visual smoke test and desktop and 390 px screenshots.
-  Recommended: claude-code, opus, medium
+- [x] [GN-52] 2026-11-29 RV-B: Map as the first view of every project, with a one-row header (after: GN-51)
+  [Project page layout](docs/project-detail.md#map-first-rv-b-2026-11-29). The map toolbar moved from 549 to 388 px on desktop and from 821 to 622 px at 390 px.
 - [ ] [GN-53] RV-C: Visual cleanup across the app (after: GN-52)
   [Findings U2–U6](docs/review-2026-11-29.md#findings): one SVG icon set, plain labels, short copy, grouped sidebar, four phone tabs plus More, one language per page.
   Recommended: claude-code, opus, medium
@@ -176,6 +174,7 @@ links:
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ## Log
+- 2026-11-29 (claude-code): RV-B: projects open on the map, one-row header, owner actions and running work fold into one line each, merge checks after the first paint.
 - 2026-11-29 (claude-code): General review and RV-A: templates load once, restart notice, dated and rotated log, compressed and cached static files, visual smoke test for every page. Added RV-B…RV-E and GN-56.
 - 2026-11-29 (claude-code): Audited unpushed work and Baton tasks: committed Codex's GN-46 (its dates said 2026-08-12), and added GN-47?GN-50 for the two conflicting PRs, the failed page-optimisation task and leftover worktrees.
 - 2026-11-29 (codex): Added GN-46 to investigate live Chat settings and verify full-permission edits in a Windows workspace.

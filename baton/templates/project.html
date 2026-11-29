@@ -10,6 +10,7 @@
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="line" value="{{ item.line }}">
     <input type="hidden" name="sha" value="{{ p.status_sha }}">
+    <input type="hidden" name="back" value="/p/{{ p.id }}?tab=next">
     <button type="submit" class="{{ cls }}"{% if title %} title="{{ title }}" aria-label="{{ title }}: {{ item.title }}"{% endif %}>{{ label }}</button>
   </form>
 {%- endmacro %}
@@ -18,30 +19,38 @@
   <a class="btn ghost small" href="/tasks/new?repo={{ p.repo|urlencode }}">＋ {{ t.task_button }}</a>
 </div>
 <article class="detail project-detail prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}">
-  <header class="project-head">
-    <h2>{{ s.name }} <span class="badge prio">{{ t[s.priority] }}</span> <span class="badge">{{ t[s.status] }}</span>
-      {% if s.open_source %}<span class="badge os">{{ t.open_source }}</span>{% endif %}</h2>
-    {% if p.blocked %}<p class="blocked-note">🔒 {{ t.blocked_by }}: {{ p.blocked_by|join(', ') }}</p>{% endif %}
-    {% if s.summary %}<p class="c-summary">{{ s.summary }}</p>{% endif %}
+  <header class="project-head{% if tab == 'map' %} compact{% endif %}">
+    <div class="ph-row">
+      <h2>{{ s.name }} <span class="badge prio">{{ t[s.priority] }}</span> <span class="badge">{{ t[s.status] }}</span>
+        {% if s.open_source %}<span class="badge os">{{ t.open_source }}</span>{% endif %}</h2>
+      {% if content.checklist %}
+      <label class="project-progress">{{ checked }}/{{ content.checklist|length }} · {{ (100 * checked / content.checklist|length)|round|int }} %
+        <progress value="{{ checked }}" max="{{ content.checklist|length }}"></progress>
+      </label>
+      {% endif %}
+    </div>
+    {% if p.blocked %}<p class="blocked-note">{{ t.blocked_by }}: {{ p.blocked_by|join(', ') }}</p>{% endif %}
+    {% if s.summary %}<p class="c-summary" title="{{ s.summary }}">{{ s.summary }}</p>{% endif %}
     <p class="c-meta small">
-      {% if p.stale %}<span class="stale">⚠ {{ t.stale }}</span> · {% endif %}
+      {% if p.stale %}<span class="stale">{{ t.stale }}</span> · {% endif %}
       {% if s.parent %}{{ t.subproject_of }} {{ s.parent }} · {% endif %}
       {{ t.updated }} {{ s.updated or '?' }}{% if s.updated_by %} {{ t.by }} {{ s.updated_by }}{% endif %}
       · <a href="{{ p.html_url }}">{{ p.repo }}</a>
       · <a href="https://github.com/{{ p.repo }}/blob/{{ p.branch }}/{{ p.path }}">{{ p.path }}</a>
       {% for label, url in s.links.items() if url.lower().startswith(('https://', 'http://')) %} · <a href="{{ url }}">{{ label }}</a>{% endfor %}
+      {% if content.blockers %} · <a class="stale" href="?tab=notes">{{ t.blockers }}: {{ content.blockers|length }}</a>{% endif %}
     </p>
     {% if s.problems %}<p class="warn small">{{ t.problems }}: {{ s.problems|join('; ') }}</p>{% endif %}
-    {% if content.checklist %}
-    <label class="project-progress">{{ checked }}/{{ content.checklist|length }} {{ t.tasks }} · {{ (100 * checked / content.checklist|length)|round|int }} %
-      <progress value="{{ checked }}" max="{{ content.checklist|length }}"></progress>
-    </label>
-    {% endif %}
-    {% if content.blockers %}<p class="warn small">⚠ <a href="?tab=notes">{{ t.blockers }}: {{ content.blockers|length }}</a></p>{% endif %}
   </header>
 
+  {# Owner actions and running work fold into one line each on the map, so the
+     canvas starts near the top; on the other tabs they stay open. #}
+  {% if content.owner_actions or active or pulls %}
+  <div class="ph-strip">
   {% if content.owner_actions %}
-  <section class="owner-box" id="owner-actions"><h3>{{ t.your_turn }} <small class="muted">({{ content.owner_actions|length }})</small></h3>
+  <details class="owner-box" id="owner-actions"{% if tab != 'map' %} open{% endif %}>
+    <summary><span class="ph-label">{{ t.your_turn }}</span> <span class="count">{{ content.owner_actions|length }}</span>
+      <span class="ph-first">{{ content.owner_actions[0].display_title }}</span></summary>
     {% set sha = p.status_sha %}
     {% for item in content.owner_actions %}
     <form class="project-row owner-row" method="post" action="/p/{{ p.id }}/done">
@@ -50,14 +59,16 @@
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="line" value="{{ item.line }}">
       <input type="hidden" name="sha" value="{{ sha }}">
-      <button type="submit" class="btn ghost small">✓ {{ t.mark_done }}</button>
+      <button type="submit" class="btn ghost small">{{ t.mark_done }}</button>
     </form>
     {% endfor %}
-  </section>
+  </details>
   {% endif %}
 
   {% if active or pulls %}
-  <section class="now-box"><h3>{{ t.right_now }}</h3>
+  <details class="now-box"{% if tab != 'map' %} open{% endif %}>
+    <summary><span class="ph-label">{{ t.right_now }}</span> <span class="count">{{ active|length + pulls|length }}</span>
+      <span class="ph-first">{% if active %}{{ active[0].title }}{% else %}PR #{{ pulls[0].number }} {{ pulls[0].title }}{% endif %}</span></summary>
     {% for task in active %}
     <div class="project-row">
       <a href="/tasks/{{ task.id|urlencode }}">{{ task.title }}</a>
@@ -69,14 +80,16 @@
       <a href="https://github.com/{{ p.repo }}/pull/{{ pr.number }}">PR #{{ pr.number }} {{ pr.title }}</a>
       <span class="badge">{{ t['checks_' ~ pr.checks] }}</span>
     </div>{% endfor %}
-  </section>
+  </details>
+  {% endif %}
+  </div>
   {% endif %}
 
   <nav class="chips project-tabs" aria-label="{{ t.sections }}">
-    <a class="chip" href="?tab=next"{% if tab == 'next' %} aria-current="true"{% endif %}>{{ t.upcoming }} <span class="count">{{ upcoming|length }}</span></a>
     <a class="chip" href="?tab=map"{% if tab == 'map' %} aria-current="true"{% endif %}>{{ t.tab_map }}</a>
+    <a class="chip" href="?tab=next"{% if tab == 'next' %} aria-current="true"{% endif %}>{{ t.upcoming }} <span class="count">{{ upcoming|length }}</span></a>
     <a class="chip" href="?tab=done"{% if tab == 'done' %} aria-current="true"{% endif %}>{{ t.finished_work }} <span class="count">{{ finished|length }}</span></a>
-    <a class="chip" href="?tab=notes"{% if tab == 'notes' %} aria-current="true"{% endif %}>{{ t.notes }}{% if content.blockers %} <span class="count warn-count" title="{{ t.blockers }}">⚠ {{ content.blockers|length }}</span>{% endif %}</a>
+    <a class="chip" href="?tab=notes"{% if tab == 'notes' %} aria-current="true"{% endif %}>{{ t.notes }}{% if content.blockers %} <span class="count warn-count" title="{{ t.blockers }}">{{ content.blockers|length }}</span>{% endif %}</a>
   </nav>
 
   {% if tab == 'next' %}

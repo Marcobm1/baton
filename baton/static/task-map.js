@@ -2243,4 +2243,6 @@
   if (T(location.hash.slice(1))) followHash();
   else render();
   connectStream();
+  // The page was rendered without asking GitHub; look for PRs merged by hand now.
+  if (state.merge_checks_pending) reloadFromServer(false);
 })();

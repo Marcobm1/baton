@@ -159,3 +159,14 @@ everything after it. So:
   owner.
 - Each file is limited to 6,000 characters, and a kept proposal to one line of
   300.
+
+## Compacting an agent's context (CH-04, 2026-11-29)
+
+- Compacting makes the agent forget detail, so it only starts with the owner's
+  click (`POST /api/agents/{id}/compact`, behind the CSRF token). No percentage
+  triggers it, and nothing an agent writes can.
+- `/compact` is sent only to an agent that lists `compact` among its own
+  commands; to any other it would be an ordinary message to the model.
+- The meter keeps numbers only: tokens in use and the window's size. From
+  Claude Code's `result`, which also carries `credential_expires_at`, nothing
+  else is read ([how](agents-chat.md#context-meter-and-compact-and-continue-ch-04-2026-11-29)).

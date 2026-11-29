@@ -42,6 +42,7 @@ from .agent_chat import (
     _clip,
 )
 from .chat_documents import is_own_upload
+from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .ping import _NO_WINDOW, find_claude
@@ -213,7 +214,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat(PromptQueue, PlanState):
+class ClaudeChat(PromptQueue, PlanState, ContextState):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -250,6 +251,7 @@ class ClaudeChat(PromptQueue, PlanState):
         self._title = ""
         self._queue_init()
         self._plan_init()
+        self._context_init()
         self._plan_calls: set[str] = set()   # tool call ids that belong to the plan
 
     # ------------------------------------------------------------ events
@@ -334,7 +336,17 @@ class ClaudeChat(PromptQueue, PlanState):
                     self.emit("error", text=f"Claude Code did not finish the turn in {self.turn_timeout:.0f} s.")
         finally:
             self._resolve_all("cancelled")
+            self._compact_end(cancelled=self._cancelled)
             self._finish_turn()
+
+    # ------------------------------------------------------------ compact
+    def can_compact(self) -> bool:
+        return bool(self.session_id)
+
+    def _compact_turn(self) -> None:
+        # Claude Code compacts when it gets its own `/compact` as a message (run on
+        # 2.1.331, 2026-11-29): a `compact_boundary` system message, then a `result`.
+        self._turn(COMPACT_COMMAND)
 
     def cancel(self) -> None:
         if self.client and self.busy:
@@ -384,8 +396,19 @@ class ClaudeChat(PromptQueue, PlanState):
                     self.close()
                     return
                 self._record_session(str(msg.get("session_id") or ""))
+            elif sub == "compact_boundary":
+                # {compact_metadata: {trigger, pre_tokens, post_tokens, ...}}
+                meta = msg.get("compact_metadata") if isinstance(msg.get("compact_metadata"), dict) else {}
+                self.set_context(meta.get("post_tokens"))
+                self._compacted(meta.get("pre_tokens"), meta.get("post_tokens"))
         elif mtype == "assistant":
             message = msg.get("message") if isinstance(msg.get("message"), dict) else {}
+            if not msg.get("parent_tool_use_id"):
+                # One model request of the conversation itself (a subagent has its own
+                # context): what it read and wrote is what the context holds now.
+                used = claude_request_tokens(message.get("usage"))
+                if used:
+                    self.set_context(used)
             for block in message.get("content") or []:
                 if not isinstance(block, dict):
                     continue
@@ -414,6 +437,9 @@ class ClaudeChat(PromptQueue, PlanState):
         elif mtype == "result":
             # Never store or emit `credential_expires_at` or `account`.
             self._record_session(str(msg.get("session_id") or self.session_id))
+            window = claude_window(msg.get("modelUsage"))   # the window's size, nothing else
+            if window:
+                self.set_context(self.context["used"], window)
             is_err = bool(msg.get("is_error")) or msg.get("subtype") not in (None, "success")
             res_text = msg.get("result")
             if is_err and self._cancelled:

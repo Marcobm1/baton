@@ -126,6 +126,15 @@ def main() -> None:
             "permissionMode": pmode,
         })
 
+        if text == "/compact":
+            # What 2.1.331 answers (seen 2026-11-29). After "remember nocompact" it compacts nothing.
+            if not (state_file.exists() and state_file.read_text(encoding="utf-8").strip() == "nocompact"):
+                send({"type": "system", "subtype": "status", "status": "compacting", "session_id": session_id})
+                send({"type": "system", "subtype": "compact_boundary", "session_id": session_id,
+                      "compact_metadata": {"trigger": "manual", "pre_tokens": 170500, "post_tokens": 3600}})
+            send({"type": "result", "subtype": "success", "session_id": session_id, "result": "", "num_turns": 0,
+                  "credential_expires_at": "SECRET_CREDENTIAL_EXPIRY_2099"})
+            continue
         if text.startswith("remember "):
             word = text.split(" ", 1)[1].strip()
             state_file.write_text(word, encoding="utf-8")
@@ -232,7 +241,15 @@ def main() -> None:
             reply = "leaked: " + (", ".join(leaked) if leaked else "none")
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
         else:
-            send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Echo: {text}"}]}})
+            # A subagent's request has its own context: it must not move the meter.
+            send({"type": "assistant", "parent_tool_use_id": "toolu_sub",
+                  "message": {"content": [], "usage": {"input_tokens": 900000, "output_tokens": 5}}})
+            # Each request says what it held; "big" is a conversation that is nearly full.
+            cached = 170000 if text == "big" else 20000
+            send({"type": "assistant", "message": {
+                "content": [{"type": "text", "text": f"Echo: {text}"}],
+                "usage": {"input_tokens": 3, "cache_read_input_tokens": cached,
+                          "cache_creation_input_tokens": 400, "output_tokens": 97}}})
 
         if interrupted:
             # What the real CLI (2.1.x) answers to an interrupt, seen on 2026-11-29.
@@ -246,6 +263,8 @@ def main() -> None:
             "session_id": session_id,
             "result": "done",
             "credential_expires_at": "SECRET_CREDENTIAL_EXPIRY_2099",
+            "modelUsage": {"claude-fake-1": {"contextWindow": 200000, "inputTokens": 3, "costUSD": 0.01},
+                           "claude-fake-helper": {"contextWindow": 100000}},
         })
 
 

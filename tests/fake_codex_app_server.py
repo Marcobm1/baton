@@ -56,6 +56,7 @@ def main() -> None:
     next_srv_id = 100
     active_turn = ""
     steered: list[str] = []   # input added to the running turn with turn/steer
+    turns: list[int] = []     # one per turn started; nothing to compact before the first
 
     def ask_approval(method: str, params: dict) -> str:
         nonlocal next_srv_id
@@ -114,8 +115,22 @@ def main() -> None:
             approval_policy = str(pair[1])
             thread_id = str(params.get("threadId") or "")
             send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id}}})
+        elif method == "thread/compact/start":
+            # 0.171.0 (seen 2026-11-29): an empty answer, then a turn of Codex's own.
+            if not turns:
+                send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "nothing to compact"}})
+                continue
+            send({"jsonrpc": "2.0", "id": rid, "result": {}})
+            turn_id = f"turn-{uuid.uuid4().hex[:6]}"
+            send({"jsonrpc": "2.0", "method": "turn/started", "params": {"threadId": thread_id, "turn": {"id": turn_id}}})
+            send({"jsonrpc": "2.0", "method": "item/started", "params": {"item": {"type": "contextCompaction", "id": "c1"}}})
+            send({"jsonrpc": "2.0", "method": "thread/tokenUsage/updated", "params": {"threadId": thread_id, "tokenUsage": {
+                "last": {"totalTokens": 16000}, "total": {"totalTokens": 999999}, "modelContextWindow": 258400}}})
+            send({"jsonrpc": "2.0", "method": "item/completed", "params": {"item": {"type": "contextCompaction", "id": "c1"}}})
+            send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"id": turn_id, "status": "completed"}}})
         elif method == "turn/start":
             assert params.get("approvalPolicy") == approval_policy
+            turns.append(1)
             turn_id = f"turn-{uuid.uuid4().hex[:6]}"
             active_turn = turn_id
             steered.clear()
@@ -232,6 +247,11 @@ def main() -> None:
                       "params": {"delta": "Thinking…"}})
                 send({"jsonrpc": "2.0", "method": "item/agentMessage/delta",
                       "params": {"delta": f"Codex echo: {text}"}})
+                # `last` is the latest request; `total` adds up the whole thread and is not the context.
+                send({"jsonrpc": "2.0", "method": "thread/tokenUsage/updated", "params": {
+                    "threadId": thread_id, "turnId": turn_id, "tokenUsage": {
+                        "last": {"totalTokens": 220000 if text == "big" else 15738, "inputTokens": 15733},
+                        "total": {"totalTokens": 999999}, "modelContextWindow": 258400}}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
 
 

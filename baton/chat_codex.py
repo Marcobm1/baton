@@ -42,6 +42,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
+from .chat_context import ContextState
 from .chat_plan import PlanState
 from .chat_queue import PromptQueue
 from .ping import find_codex
@@ -119,7 +120,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat(PromptQueue, PlanState):
+class CodexChat(PromptQueue, PlanState, ContextState):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -157,6 +158,7 @@ class CodexChat(PromptQueue, PlanState):
         self._title = ""
         self._queue_init()
         self._plan_init()
+        self._context_init()
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -288,6 +290,30 @@ class CodexChat(PromptQueue, PlanState):
             self._record_session(self.session_id)
             self._finish_turn()
 
+    # ------------------------------------------------------------ compact
+    def can_compact(self) -> bool:
+        return bool(self.session_id)
+
+    def _compact_turn(self) -> None:
+        """`thread/compact/start` answers at once and Codex then runs a turn of its own:
+        `turn/started`, a `contextCompaction` item, `turn/completed`."""
+        self._turn_done.clear()
+        self._saw_delta = False
+        self._cancelled = False
+        self._turn_id = ""
+        try:
+            self.client.request("thread/compact/start", {"threadId": self.session_id}, START_TIMEOUT)
+            if not self._turn_done.wait(self.turn_timeout):
+                if self.alive:
+                    self.cancel()
+                    self.emit("error", text=f"Codex did not finish compacting in {self.turn_timeout:.0f} s.")
+        except AcpError as exc:
+            if self.alive:
+                self.emit("error", text=str(exc)[:1000])
+        finally:
+            self._compact_end(cancelled=self._cancelled)
+            self._finish_turn()
+
     def steer(self, text: str) -> bool:
         """Add `text` to the running turn (`turn/steer`), so "Send now" does not lose it."""
         turn_id = self._turn_id
@@ -370,6 +396,17 @@ class CodexChat(PromptQueue, PlanState):
             delta = str(params.get("delta") or "")
             if delta:
                 self.emit("thought", text=delta)
+        elif method == "turn/started":
+            # A turn Codex starts itself (compacting) has no `turn/start` answer to take its id from.
+            turn = params.get("turn") if isinstance(params.get("turn"), dict) else {}
+            if not self._turn_id:
+                self._turn_id = str(turn.get("id") or "")
+        elif method == "thread/tokenUsage/updated":
+            # {tokenUsage: {last: {totalTokens, ...}, total, modelContextWindow}}: `last` is
+            # the latest request, which is what the context holds now.
+            usage = params.get("tokenUsage") if isinstance(params.get("tokenUsage"), dict) else {}
+            last = usage.get("last") if isinstance(usage.get("last"), dict) else {}
+            self.set_context(last.get("totalTokens"), usage.get("modelContextWindow"))
         elif method == "turn/plan/updated":
             # {plan: [{step, status: pending | inProgress | completed}], explanation}
             self.set_plan(params.get("plan"))
@@ -413,6 +450,10 @@ class CodexChat(PromptQueue, PlanState):
                 if txt:
                     self._saw_delta = True
                     self.emit("text", text=txt)
+            return
+        if itype == "contextCompaction":
+            if method == "item/completed":
+                self._compacted(after=self.context["used"])
             return
         if itype not in ("commandExecution", "fileChange", "mcpToolCall", "webSearch", "toolCall"):
             return

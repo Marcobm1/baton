@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
+from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
@@ -36,7 +37,7 @@ _AGENT_LABELS = {
 }
 
 
-def _agent_error(ctx: AppContext, exc: ChatError | QueueError, status: int = 409) -> HTTPException:
+def _agent_error(ctx: AppContext, exc: ChatError | QueueError | CompactError, status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
 
@@ -62,6 +63,8 @@ def _chat_payload(chat) -> dict:
     # Messages waiting for the running turn (CH-02), so a reload shows them again.
     info["queue"] = chat.queue_state()
     info["plan"] = list(getattr(chat, "plan", []))   # the agent's current plan (CH-03)
+    # How full its context is and whether it can compact (CH-04).
+    info["context"] = chat.context_state()
     return info
 
 
@@ -114,6 +117,11 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 buf_tools[str(ev["id"])] = {**buf_tools.get(str(ev["id"]), {}), **ev}
             elif kind == "plan":
                 plan = ev.get("entries")
+            elif kind == "compacted":
+                # A line in the saved history, so a reload shows where the context was compacted.
+                ctx.chat_history.append_message(
+                    tid, "system", f"{int(ev.get('before') or 0)} {int(ev.get('after') or 0)}", meta="compacted")
+                last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
                 content = "".join(buf_text).strip()
                 thought = "".join(buf_thought).strip()
@@ -283,6 +291,10 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "queue_now": t["ag_queue_now"], "queue_edit": t["chat_edit"], "queue_remove": t["ag_queue_remove"],
             "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
             "ag_work_folder": t["ag_work_folder"],
+            "ctx_label": t["chat_ctx_label"], "ctx_compact": t["ctx_compact"], "ctx_compact_go": t["ctx_compact_go"],
+            "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
+            "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
+            "ctx_compacted_to": t["ctx_compacted_to"], "ctx_compact_failed": t["ctx_compact_failed"],
         })
     else:
         base.update({
@@ -645,6 +657,19 @@ async def agents_cancel(request: Request, chat_id: str, ctx: AppContext = CTX):
     await asyncio.to_thread(chat.user_stop)
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
     return JSONResponse({"ok": True, "queue": chat.queue_state()})
+
+
+@router.post("/api/agents/{chat_id}/compact")
+async def agents_compact(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """The owner's "Compact and continue": the agent summarises its own context and
+    the conversation goes on in the same session. Never called without that click."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    try:
+        await asyncio.to_thread(chat.compact)
+    except CompactError as exc:
+        raise _agent_error(ctx, exc) from exc
+    return JSONResponse(_chat_payload(chat), status_code=202)
 
 
 @router.post("/api/agents/{chat_id}/queue/{item_id}/{action}")

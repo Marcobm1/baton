@@ -265,11 +265,56 @@
     updateFullMode();
     syncHeaderContext(info);
     syncComposer();
+    context = info ? info.context || null : null;
+    renderContext();
   }
   function setBusy(on) {
     busy = on;
     syncSend();
+    renderContext();
   }
+
+  // ------------------------------------------------------------ context
+  // How full the agent's context is and "Compact and continue" (CH-04). The
+  // figures are the agent's own. Compacting only ever starts with this click.
+  var context = null;
+  function renderContext() {
+    var meter = $("[data-ctx-meter]");
+    if (!meter) return;
+    var c = chat && context ? context : {};
+    var used = c.used || 0, limit = c.limit || 0;
+    var canCompact = !!(c.can_compact && used);
+    meter.hidden = !used;
+    if (!used) return;
+    var pct = limit ? Math.min(100, Math.round(used / limit * 100)) : 0;
+    var offer = pct >= 80;
+    meter.classList.toggle("is-warn", offer && pct < 90);
+    meter.classList.toggle("is-bad", pct >= 90);
+    $("[data-ctx-text]").textContent = T.ctx_label + ": " + BC.formatTokens(used) +
+      (limit ? " / " + BC.formatTokens(limit) + " · " + pct + "%" : "");
+    $("[data-ctx-bar]").hidden = !limit;
+    $("[data-ctx-fill]").style.width = pct + "%";
+    var button = $("[data-ctx-compact]");
+    button.hidden = !canCompact;
+    meter.classList.toggle("has-compact", canCompact);
+    button.disabled = !!busy;
+    button.classList.toggle("is-offer", offer);
+    button.textContent = offer ? T.ctx_compact_go : T.ctx_compact;
+    button.title = (offer ? T.ctx_offer.replace("{pct}", pct) + " " : "") + T.ctx_compact_help;
+  }
+  function compactedText(before, after) {
+    return before && after
+      ? T.ctx_compacted_to.replace("{before}", BC.formatTokens(before)).replace("{after}", BC.formatTokens(after))
+      : T.ctx_compacted;
+  }
+  var compactButton = $("[data-ctx-compact]");
+  if (compactButton) compactButton.addEventListener("click", function () {
+    if (!chat || busy) return;
+    setBusy(true);
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/compact")
+      .then(function () { listen(); })
+      .catch(function (e) { note("warn", T.error + " " + e.message); setBusy(false); });
+  });
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
   function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
@@ -442,6 +487,10 @@
     (th.messages || []).forEach(function (m) {
       if (m.role === "user") {
         add(el("article", "msg msg-user")).appendChild(el("div", "msg-body", m.content || ""));
+      } else if (m.role === "system") {
+        // Where the context was compacted: "<tokens before> <tokens after>".
+        var counts = (m.content || "").split(" ");
+        if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
       } else {
         var b = createAssistantBubble(T);
         add(b.el);
@@ -546,6 +595,7 @@
       scroller.follow(false);
     });
   }
+  var compactNote = null;
   function handle(ev) {
     after = ev.seq + 1;
     if (ev.type === "user") {
@@ -575,6 +625,18 @@
       refused = refused || ev.outcome !== "allowed";
     } else if (ev.type === "plan") {
       planView.set(ev.entries); return;
+    } else if (ev.type === "context") {
+      context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact };
+      renderContext(); return;
+    } else if (ev.type === "compact") {
+      stopCurrentThink(); current = null; toolsView.resetGroup(); refused = false;
+      compactNote = note("muted small", T.ctx_compacting);
+      setStatus(T.ctx_compacting);
+    } else if (ev.type === "compacted") {
+      // The "compacting…" line becomes the result, so the history reads as one line.
+      if (compactNote && compactNote.isConnected) compactNote.textContent = compactedText(ev.before, ev.after);
+      else note("muted small", compactedText(ev.before, ev.after));
+      compactNote = null;
     } else if (ev.type === "notice") {
       note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || ""));
     } else if (ev.type === "error") {

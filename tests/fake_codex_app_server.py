@@ -51,6 +51,7 @@ def main() -> None:
     cwd = Path.cwd()
     thread_id = ""
     mcp_servers: dict = {}
+    developer_instructions = ""
     approval_policy = "untrusted"
     next_srv_id = 100
     active_turn = ""
@@ -98,6 +99,7 @@ def main() -> None:
             send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "no active turn"}})
         elif method == "thread/start":
             mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
+            developer_instructions = str(params.get("developerInstructions") or "")
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
             approval_policy = str(pair[1])
@@ -106,6 +108,7 @@ def main() -> None:
         elif method == "thread/resume":
             assert params.get("excludeTurns") is True
             mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
+            developer_instructions = str(params.get("developerInstructions") or "")
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
             approval_policy = str(pair[1])
@@ -139,7 +142,7 @@ def main() -> None:
                          {"step": "Write the fix", "status": "in_progress"},
                          {"step": "Run the tests", "status": "pending"}]
                 server = mcp_servers.get("huo")
-                if not server:
+                if not server or "update_plan" not in developer_instructions:
                     reply = "No plan tool."
                 else:
                     tools, result = mcp_tool_call(server, "update_plan", {"steps": steps})

@@ -442,6 +442,9 @@ Found by checking the real agents instead of assuming:
   needs no way to reach Baton, holds no secret and opens no port. The tool is
   declared read-only, and Codex ran it under the `untrusted` approval policy
   without asking. It is not added inside the "All permissions" container.
+  In Baton's own chat the model called the tool when asked for it by name and
+  ignored it when only asked to "show a plan", so the thread now starts with
+  one sentence of developer instructions saying when to use it.
 
 Claude Code's and Gemini's list calls feed the panel and are not drawn as tool
 rows. If one of Claude Code's ever asks for permission it is allowed without a

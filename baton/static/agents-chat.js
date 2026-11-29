@@ -267,11 +267,49 @@
     syncComposer();
     context = info ? info.context || null : null;
     renderContext();
+    renderGoal(info ? info.goal : null);
   }
   function setBusy(on) {
     busy = on;
     syncSend();
     renderContext();
+  }
+
+  // --------------------------------------------------------------- goal
+  // A goal keeps the agent going (CH-05): the server sends "continue" after a
+  // turn that did not meet it, up to a cap. The page picks the cap for the
+  // next message, shows the count, and can end it.
+  var goalTurns = 0;      // the cap chosen for the next message; 0 is an ordinary message
+  function renderGoal(goal) {
+    var box = $("[data-goal]");
+    if (!box) return;
+    var active = !!(chat && goal && goal.state === "active");
+    box.hidden = !active;
+    box.replaceChildren();
+    if (!active) return;
+    box.appendChild(el("span", "cc-goal-label", T.goal));
+    box.appendChild(el("span", "cc-goal-count", T.goal_count.replace("{n}", goal.used).replace("{max}", goal.max)));
+    box.appendChild(el("span", "cc-goal-text", goal.objective));
+    var end = el("button", "cc-goal-end", T.goal_end_btn);
+    end.type = "button";
+    end.addEventListener("click", function () {
+      end.disabled = true;
+      api("/api/agents/" + encodeURIComponent(chat.id) + "/goal/stop")
+        .then(function (info) { renderGoal(info.goal); })
+        .catch(function (e) { note("warn", T.error + " " + e.message); end.disabled = false; });
+    });
+    box.appendChild(end);
+  }
+  function goalEndText(reason, detail) {
+    return (T["goal_end_" + reason] || T.goal_end_ended).replace("{detail}", detail || "").trim();
+  }
+  // What the owner wrote as a goal carries a small label; an automatic "continue" is drawn apart.
+  function userMessage(textShown, goal, n, max) {
+    var auto = goal === "continue";
+    var box = add(el("article", "msg msg-user" + (auto ? " msg-auto" : "")));
+    if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
+    box.appendChild(el("div", "msg-body", auto ? T.goal_continue.replace("{n}", n).replace("{max}", max) : textShown));
+    return box;
   }
 
   // ------------------------------------------------------------ context
@@ -429,6 +467,32 @@
         id: "notes", title: T.notes, label: function () { return notes.label(); }, tone: function () { return notes.tone(); },
         renderPopover: function (body, close) { notes.renderPopover(body, close); }
       },
+      {
+        id: "goal", title: T.goal,
+        label: function () { return goalTurns ? T.goal_chip_on.replace("{n}", goalTurns) : T.goal_chip_off; },
+        tone: function () { return goalTurns ? "warn" : ""; },
+        renderPopover: function (body, close) {
+          [0, 1, 3, 5, 10].forEach(function (n) {
+            var active = goalTurns === n;
+            var row = el("button", "cc-pop-mode" + (active ? " is-active" : "") + (n ? " is-warn" : ""));
+            row.type = "button";
+            var top = el("span", "cc-pop-mode-head");
+            top.appendChild(el("span", "cc-pop-mode-title",
+              !n ? T.goal_off : n === 1 ? T.goal_turns_one : T.goal_turns.replace("{n}", n)));
+            if (active) top.appendChild(el("span", "cc-pop-check", "✓"));
+            row.appendChild(top);
+            if (!n) row.appendChild(el("span", "cc-pop-mode-desc", T.goal_off_desc));
+            row.addEventListener("click", function () {
+              goalTurns = n;
+              syncComposer();
+              close(false);
+              if (!text.disabled) text.focus();
+            });
+            body.appendChild(row);
+          });
+          body.appendChild(el("p", "cc-pop-note muted small", T.goal_help));
+        }
+      },
       { id: "resume", title: T.lbl_resume, select: resumeSel, label: function () { return selectedLabel(resumeSel); }, isHidden: function () { return !resumeSel; }, isLocked: function () { return !!chat; } }
     ],
     isBusy: function () { return !!busy; },
@@ -486,11 +550,16 @@
     notes.refresh(folderSel.value);
     (th.messages || []).forEach(function (m) {
       if (m.role === "user") {
-        add(el("article", "msg msg-user")).appendChild(el("div", "msg-body", m.content || ""));
+        // A goal's automatic message was saved as "<n>/<max>".
+        var auto = m.meta === "goal-continue" ? (m.content || "").split("/") : null;
+        if (auto) userMessage("", "continue", auto[0], auto[1]);
+        else userMessage(m.content || "", m.meta === "goal" ? "start" : "");
       } else if (m.role === "system") {
         // Where the context was compacted: "<tokens before> <tokens after>".
         var counts = (m.content || "").split(" ");
         if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
+        // Why a goal ended: "<reason> <detail>".
+        if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
       } else {
         var b = createAssistantBubble(T);
         add(b.el);
@@ -601,7 +670,7 @@
     if (ev.type === "user") {
       stopCurrentThink(); current = null; toolsView.resetGroup(); refused = false;
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
-      add(el("article", "msg msg-user")).appendChild(el("div", "msg-body", ev.note || ev.text));
+      userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max);
       setStatus(T.thinking); scroller.follow(true); return;
     } else if (ev.type === "queue") {
       renderQueue(ev); return;
@@ -625,6 +694,9 @@
       refused = refused || ev.outcome !== "allowed";
     } else if (ev.type === "plan") {
       planView.set(ev.entries); return;
+    } else if (ev.type === "goal") {
+      renderGoal(ev);
+      if (ev.state === "ended") note("muted small", goalEndText(ev.reason, ev.detail));
     } else if (ev.type === "context") {
       context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact };
       renderContext(); return;
@@ -693,7 +765,12 @@
     var imgs = attachments.list();
     var docs = attachments.docs();
     if ((!content && !imgs.length && !docs.length) || attachments.busy()) return;
-    if (busy) { enqueue(content, imgs, docs); return; }
+    if (busy) {
+      // A goal starts a loop: it is not queued behind the turn that is running.
+      if (goalTurns) note("warn", T.goal_err_busy);
+      else enqueue(content, imgs, docs);
+      return;
+    }
     setBusy(true);
     try {
       if (!chat) {
@@ -714,7 +791,10 @@
         try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
         lock(chat);
       }
-      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, notes: notes.include() });
+      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", {
+        text: content, images: imgs, documents: docs, notes: notes.include(), goal: goalTurns || undefined });
+      goalTurns = 0;          // one message, one goal: the next message is ordinary again
+      syncComposer();
       text.value = "";
       attachments.clear();
       autosize();

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Goal: keep going, with limits"
+next: "Step for you: a card for what only Marco can do"
 updated: 2026-11-29
 updated_by: claude-code
 open_source: true
@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: CH-05: a chat message can be a goal: the agent is told to continue up to a cap, with every way out listed ([how](docs/agents-chat.md#a-goal-keep-going-with-limits-ch-05-2026-11-29)).
 - 2026-11-29: CH-04: the chat shows how full each agent's context is and can compact it with a click, in the same session ([how](docs/agents-chat.md#context-meter-and-compact-and-continue-ch-04-2026-11-29)).
 - 2026-11-29: CH-09: notes that carry over between conversations; agents can only propose them ([how](docs/agents-chat.md#notes-that-carry-over-ch-09-2026-11-29)).
 - 2026-11-29: CH-08: attach text, code and PDF files to a chat message; the chip shows what it costs before sending ([how](docs/agents-chat.md#documents-in-a-message-ch-08-2026-11-29)).
 - 2026-11-29: CH-03: the agent's plan shows above the composer, folded to one line, for all four agents and local models ([how](docs/agents-chat.md#the-plan-panel-ch-03-2026-11-29)).
-- 2026-11-29: CH-11: write your own tools for local models; three worked examples and a Tools page ([guide](docs/build-your-own-tool.md)).
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -27,9 +27,7 @@ links:
 - [x] [CH-02] 2026-11-29 Message while the agent works: queue and Send now (after: CH-01)
 - [x] [CH-03] 2026-11-29 Plan panel above the composer (after: CH-02)
 - [x] [CH-04] 2026-11-29 Context meter for agents and "Compact and continue" (after: CH-02)
-- [ ] [CH-05] Goal: keep going, with limits (after: CH-04)
-  [Plan](docs/chat-plan.md#ch-05-goal-keep-going-with-limits). Verify: cap respected, every stop condition, counter visible, nothing sent after close.
-  Recommended: claude-code, opus, high
+- [x] [CH-05] 2026-11-29 Goal: keep going, with limits (after: CH-04)
 - [ ] [CH-06] Step for you: a card for what only Marco can do (after: CH-10)
   [Plan](docs/chat-plan.md#ch-06-step-for-you). Verify: Baton never runs the step; Copy, Done and Skip are saved with the thread.
   Recommended: claude-code, opus, medium
@@ -161,6 +159,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-29: a chat goal uses Baton's own loop for the four agents, not Codex's `thread/goal`: one cap in turns and the same ways out for all. An approval the owner answers does not stop it; an unanswered one does ([why](docs/agents-chat.md#why-not-the-agents-own-goals)).
 - 2026-11-29: "Compact and continue" uses each agent's own compaction, in the same session, and only on a click. The handoff brief of the plan was not built: all four agents compact by themselves ([why](docs/agents-chat.md#compacting)).
 - 2026-11-29: A note is sent to conversations only as Marco last saved it. A notes file changed outside Baton waits until he accepts it; agents can only propose ([docs/security.md](docs/security.md)).
 - 2026-11-29 (Marco): Baton may give a terminal agent a tool of its own through MCP. The first one only shows Codex's plan; a tool that does something needs a new decision ([docs/security.md](docs/security.md)).
@@ -181,6 +180,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): CH-05: a goal for agent chats. Baton sends "continue" after a turn that did not meet it, up to a cap of 1 to 10, and stops on a message, Stop, an unanswered approval, an error or low quota.
 - 2026-11-29 (claude-code): CH-04: context meter for the four agents and a "Compact and continue" button. Checked in the chat on the PC with Codex, Claude Code and Gemini (meter, compaction, memory kept); not with OpenCode.
 - 2026-11-29 (claude-code): CH-09: notes that start every new conversation (global and per folder), a Notes page, and proposal cards. Nothing is written without a click; a file changed outside Baton is not used until accepted.
 - 2026-11-29 (claude-code): An agent reading back a file attached to its own conversation is no longer asked for approval (found with a real PDF and Claude Code on the PC). Anything else outside the folder still asks.
@@ -188,4 +188,3 @@ links:
 - 2026-11-29 (claude-code): CH-08: text, code and PDF files can be attached to a chat message; read on the PC (`pypdf`), type by content, a chip with size and tokens before sending. `.env` files are refused.
 - 2026-11-29 (claude-code): Codex now shows a plan: Baton gives it an `update_plan` tool through a one-tool MCP server and reads the steps from the call Codex reports. Checked against the real app-server.
 - 2026-11-29 (claude-code): CH-03 with the real agents: Claude Code's plan works; Gemini's comes as an `update_steps` tool call (now read); Codex's models have no plan tool today, so no plan appears there.
-- 2026-11-29 (claude-code): CH-03: plan panel above the composer for every agent, saved with the thread. Checked on the PC: Codex's `turn/plan/updated`, and Claude Code needing `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`.

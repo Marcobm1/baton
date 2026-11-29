@@ -6,6 +6,8 @@ Prompts it understands:
   run <command>          asks permission for a command (never runs it)
   env                    says whether GITHUB_TOKEN / BATON_* reached it
   /compact               compacts (it lists `compact` among its commands): no text, less context
+  a goal (CH-05) with "finish in N" or "blocked in N" in it: on its Nth turn from
+                         there it ends its answer with GOAL-DONE or GOAL-BLOCKED: <why>
   anything else          answers "turn N: <text> (previous: <last text>)"
 After every prompt it reports its context in a `usage_update` (4100 more tokens
 each turn, of a window of 10000).
@@ -18,6 +20,7 @@ With `--gemini` it acts like `agy acp` instead: Gemini models, the effort as
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -47,6 +50,7 @@ else:
 history = []
 next_id = [1000]
 context = {"used": 0, "size": 10000}
+goal = {"kind": "", "left": 0}
 
 
 def send(msg):
@@ -171,6 +175,13 @@ def prompt(sid, text):
         update(sid, sessionUpdate="agent_thought_chunk", content={"type": "text", "text": "hmm"})
         say(sid, f"turn {len(history)}: {text} (previous: {previous}, model {state['model']},"
                  f" effort {state[EFFORT]}, mode {state['mode']})")
+        wanted = re.search(r"(finish|blocked) in (\d+)", text) if "<goal-rules>" in text else None
+        if wanted:
+            goal.update(kind=wanted.group(1), left=int(wanted.group(2)))
+        if goal["left"]:
+            goal["left"] -= 1
+            if not goal["left"]:    # decorated, as real agents do
+                say(sid, "\n\n**GOAL-DONE**" if goal["kind"] == "finish" else "\n\nGOAL-BLOCKED: need the API key.")
     if GEMINI:
         return {"stopReason": "end_turn", "usage": {"inputTokens": 120, "outputTokens": 30,
                                                     "cachedReadTokens": 400, "thoughtTokens": 5}}

@@ -473,6 +473,8 @@ answer). **All permissions** is available only for local non-abliterated models
 inside the isolated Docker sandbox (`baton/sandbox.py`).
 Under the composer, a meter shows how full the agent's context is, with a
 **Compact** button that asks the agent to summarise the conversation and go on.
+A message can be sent as a **goal**: when a turn ends without it met, the agent
+is told to continue, up to a cap you choose.
 See [docs/agents-chat.md](docs/agents-chat.md).
 
 **Agent → Gemini** works the same way over `agy acp`, with a model and its

@@ -15,6 +15,8 @@ Rules, in one place:
   delivered as the next turn.
 - A queued message is only ever text for the agent. It never answers a pending
   approval; delivering it waits for the turn, and with it the approval, to end.
+- A message of the owner's ends a goal (CH-05, `chat_goal.py`): what he writes
+  goes first, and nothing automatic follows it.
 
 The three chat classes (ACP, Claude Code, Codex) share this as a mixin. Each
 calls `_queue_init()` when created, `_finish_turn()` where it used to clear
@@ -67,6 +69,7 @@ class PromptQueue:
         """
         item = {"id": secrets.token_hex(6), "text": text, "note": note or text,
                 "attachments": int(attachments), "at": time.time()}
+        self._owner_spoke("message")
         for _attempt in range(2):
             with self.cond:
                 if not self.alive:
@@ -104,6 +107,7 @@ class PromptQueue:
 
     def queue_send_now(self, item_id: str) -> str:
         """Deliver one item without waiting. Returns "steered", "interrupting" or "started"."""
+        self._owner_spoke("message")
         with self.cond:
             item = next((q for q in self.queue if q["id"] == item_id), None)
             if item is None:
@@ -136,8 +140,15 @@ class PromptQueue:
         """Give `text` to the turn that is running. False when this agent cannot."""
         return False
 
+    def _owner_spoke(self, reason: str) -> None:
+        """The owner wrote or pressed Stop: a goal that was running ends here."""
+        stop = getattr(self, "stop_goal", None)
+        if stop is not None:
+            stop(reason)
+
     def user_stop(self) -> None:
         """The owner pressed Stop: end the turn and hold whatever is queued."""
+        self._owner_spoke("stopped")
         with self.cond:
             if self.busy and self.queue:
                 self.queue_held = True
@@ -184,17 +195,22 @@ class PromptQueue:
                 if item is not None:
                     self.queue.remove(item)
             self._send_next = ""
+            # A goal may send one automatic message, but never ahead of the owner's own.
+            goal = getattr(self, "_goal_after_turn", None)
+            from_goal = goal(bool(self.queue) or item is not None) if goal is not None else None
+            if item is None:
+                item = from_goal
             if item is None:
                 self.busy = False
             self.cond.notify_all()
-        if self.queue or item is not None:
+        if self.queue or (item is not None and item is not from_goal):
             self._queue_changed()
         if item is not None:
             self._deliver(item)
 
     def _deliver(self, item: dict) -> None:
         """Start a turn with a queued item. `busy` is already set."""
-        self.emit("user", text=item["text"], note=item["note"], queued=True)
+        self.emit("user", text=item["text"], note=item["note"], queued=True, **item.get("flags", {}))
         threading.Thread(target=self._turn, args=(item["text"],), daemon=True).start()
 
     def _queue_clear(self) -> None:

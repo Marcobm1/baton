@@ -60,3 +60,22 @@ The server log (`baton.log` in the data folder, when Baton runs without a
 console) has a date on every line. At start-up a log over 5 MB is renamed to
 `baton.log.1`, replacing the previous one.
 
+## Dependencies pinned to a git commit
+
+`pip install -e ".[dev]"` keeps the installed copy of a dependency such as
+`ai-townhall @ git+https://…@<commit>` when the pin moves to another commit and
+the package version stays the same. `--upgrade` does not change that. Without a
+fix, an update would run new Baton code against the old library.
+
+After the normal install, `SelfUpdate.install()` compares each git pin in
+`pyproject.toml` with the commit recorded for the installed package
+(`direct_url.json`) and runs `pip install --force-reinstall --no-deps` for the
+ones that differ (`stale_git_pins()` in `baton/self_update.py`). A rollback
+goes through the same step, so the old commit comes back with the old code.
+
+By hand, after a manual `git pull`:
+
+```
+python -m pip install --force-reinstall --no-deps "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@<commit>"
+```
+

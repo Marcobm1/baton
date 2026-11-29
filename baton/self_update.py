@@ -1,5 +1,6 @@
 """Update the checkout used by the server, with exclusive local task admission."""
 
+from importlib import metadata
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import re
 import subprocess
 import sys
 import time
+import tomllib
 
 from .git_lock import GitLockError, is_lock_error, run_locked
 from .worktree import _remote_repo
@@ -34,6 +36,34 @@ def command(root, argv, label, timeout=120):
                 detail = ": " + ", ".join(failed[:3])
         raise RuntimeError(f"{label} (exit {result.returncode}){detail}")
     return result.stdout.strip()
+
+
+_GIT_PIN = re.compile(r"\s*([A-Za-z0-9_.-]+)\s*@\s*git\+\S+@([0-9a-f]{40})\s*")
+
+
+def stale_git_pins(root) -> list[str]:
+    """Dependencies pinned to a git commit whose installed copy is another commit.
+
+    pip keeps the installed copy when the pin moves to a new commit and the
+    package version stays the same, even with --upgrade, so these need a forced
+    reinstall. A package that is not installed is left to the normal install.
+    """
+    try:
+        deps = tomllib.loads((Path(root) / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    except (OSError, ValueError, KeyError):
+        return []
+    stale = []
+    for dep in deps:
+        pin = _GIT_PIN.fullmatch(dep)
+        if not pin:
+            continue
+        try:
+            info = json.loads(metadata.distribution(pin.group(1)).read_text("direct_url.json") or "{}")
+        except (metadata.PackageNotFoundError, ValueError):
+            continue
+        if (info.get("vcs_info") or {}).get("commit_id") != pin.group(2):
+            stale.append(dep.strip())
+    return stale
 
 
 class SelfUpdate:
@@ -153,6 +183,9 @@ class SelfUpdate:
     def install(self):
         command(self.root, [self.python, "-m", "pip", "install", "-e", ".[dev]"],
                 "pip install", timeout=600)
+        for requirement in stale_git_pins(self.root):
+            command(self.root, [self.python, "-m", "pip", "install", "--force-reinstall", "--no-deps", requirement],
+                    "pip install", timeout=600)
 
     def validate(self):
         command(self.root, [self.python, "-m", "pytest", "-q"], "pytest -q", timeout=900)

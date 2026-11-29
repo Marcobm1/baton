@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: Town Hall resilience from PR #91 merged ([docs/townhall.md](docs/townhall.md)); self-update reinstalls a git-pinned dependency when its commit moves.
 - 2026-11-29: RV-E: `STATUS.md` cut to one line per finished entry; `baton check` warns when it grows.
 - 2026-11-29: RV-D: Town Hall opens on the short form beside the latest sessions.
 - 2026-11-29: RV-C: visual cleanup across the app (sidebar, phone tabs, icons, labels, shorter texts).
 - 2026-11-29: RV-B: every project opens on its task map, with a one-row header.
-- 2026-11-29: RV-A: reliability fixes after the general review, and a visual smoke test for every page.
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -85,11 +85,7 @@ links:
   with `main`. Rebase it, keep the audit doc, renumber its task ids (it used GN-41?GN-43, since reused), merge.
   Verify: `baton check STATUS.md` and the audit doc linked from the new tasks.
   Recommended: claude-code, opus, medium
-- [ ] [GN-48] Rescue or close PR #91: Town Hall resilience, guest filtering and live SSE UX
-  [PR #91](https://github.com/Marcobm1/baton/pull/91) (2026-11-27, 12 files with tests) was never merged and
-  conflicts with `main`. Compare with what already landed (#90 and townhall #4), rebase what is still
-  missing, run `pytest -q`, then merge, or close it with a note saying where each part went.
-  Recommended: claude-code, opus, medium
+- [x] [GN-48] 2026-11-29 Rescue PR #91: Town Hall resilience, guest filtering and live SSE UX
 - [ ] [GN-49] Retry: make the pages faster, with before/after timings
   Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
   `/api` response times, static asset size), fix the slowest parts, and report a before/after table.
@@ -142,6 +138,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Rescued PR #91 (Town Hall guest filtering, SSE resume, live status; library pinned to bc8ba08). Self-update now reinstalls a git pin whose commit moved, because pip keeps the old copy.
 - 2026-11-29 (claude-code): RV-E: STATUS.md went from 45 KB to 13 KB; the full text is in docs/history.md. `baton check` warns over 20 KB or a 300-character line, and a test keeps this file within both.
 - 2026-11-29 (claude-code): RV-D: Town Hall opens on the short form beside the latest sessions; advanced options, older sessions and the schedule form are folded. Idea 5 (chat ideas from chat-on-steroids) added to docs/ideas.md as a future plan.
 - 2026-11-29 (claude-code): RV-C: grouped sidebar with one theme button, four phone tabs plus More, SVG icons instead of symbols in templates, sentence-case labels, shorter help texts. Left-overs in GN-57.
@@ -149,4 +146,3 @@ links:
 - 2026-11-29 (claude-code): General review and RV-A: templates load once, restart notice, dated and rotated log, compressed and cached static files, visual smoke test for every page. Added RV-B…RV-E and GN-56.
 - 2026-11-29 (claude-code): Audited unpushed work and Baton tasks: committed Codex's GN-46 (its dates said 2026-08-12), and added GN-47?GN-50 for the two conflicting PRs, the failed page-optimisation task and leftover worktrees.
 - 2026-11-29 (codex): Added GN-46 to investigate live Chat settings and verify full-permission edits in a Windows workspace.
-- 2026-11-28 (codex): Compared the Baton map with Kanvas v0.5.0 and documented how to make Map the project landing view and evaluate direct renderer reuse.

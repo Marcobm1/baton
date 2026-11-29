@@ -1,0 +1,222 @@
+# Chat improvement plan (2026-11-29)
+
+Marco's decision: the next large project is the chat. It joins three ideas:
+documents and notes in the chat, a chat that drives long work like Claude Code
+does, and building his own tools to learn how an agent loop works.
+
+This document is the plan. The tasks are in `STATUS.md` under **Chat (CH)**;
+each one links to its section here.
+
+## What exists today
+
+- One chat page for local models and four agents (OpenCode and Gemini over ACP,
+  Claude Code over `stream-json`, Codex over `app-server`), with tool rows,
+  diffs, approvals, history, image attachments and session resume.
+- While an agent works, a second message is refused (`ag_err_busy`). The only
+  control is Stop.
+- A plan sent by the agent is shown as one grey line of text.
+- The context meter exists for local models only. Nothing compacts a long
+  conversation.
+- Attachments are images only. There are no notes that carry over between
+  chats.
+- The local harness has nine tools chosen by a chain of `if name == ...` in
+  `_dispatch_tool()`. Adding one means editing three places.
+
+## What was studied
+
+**chat-on-steroids** (<https://github.com/totec448-spec/chat-on-steroids>, MIT,
+v2.1.56, read on 2026-11-29: README, `docs/tool-surface.md`, the parity matrix,
+and the head of `session/continuation.ts`, `session/handoff-prompt.ts`). It is
+a desktop app that gives ChatGPT local tools over MCP by driving the ChatGPT
+web page. Its transport is of no use to Baton. These ideas are:
+
+| Idea there | What it is | Use for Baton |
+|---|---|---|
+| Send a correction while work runs | A chat that is working accepts a new message; the person's messages go before automatic ones | CH-02 |
+| `update_plan` | The model replaces a progress plan that the app displays. The plan runs nothing | CH-03 |
+| Compact & Resume | The local session is the lasting identity; a chat is a front end attached to it. The model that has the context writes a handoff brief as its answer, and a fresh chat starts from it | CH-04 |
+| Goal and Loop | After a turn ends, decide whether the objective is met; if not, continue. The person's input always goes first | CH-05 |
+| Step for you | The model hands the person one step (command, folder, purpose). The app shows it with Copy, Done and Skip and never runs it | CH-06 |
+| Workers | Parallel jobs that keep their context and report back; a limit on how many work at once | CH-07 |
+| Memory | Deliberately not automatic: "bounded retrieval with provenance", never silent accumulation | CH-09 |
+
+Not copied: the ChatGPT browser transport, pets, plugins, desktop control.
+
+**What each agent allows**
+
+| | Message during a turn | Plan | Compact | Checked how |
+|---|---|---|---|---|
+| Codex 0.171.0 | `turn/steer` adds input to the running turn | `turn/plan/updated` | `thread/compact/start`; also `thread/goal/set`, `thread/tokenUsage/updated` | Schema generated on Marco's PC with `codex app-server generate-json-schema`, 2026-11-29 |
+| OpenCode 2.4.1, Gemini (ACP) | No steering method in the protocol pages read; `session/cancel` ends the turn | `session/update` of kind `plan` (Baton already receives it) | Nothing in the protocol; a handoff brief is needed | [ACP prompt turn](https://agentclientprotocol.com/protocol/prompt-turn), [schema](https://agentclientprotocol.com/protocol/schema) |
+| Claude Code | Streaming input accepts more messages while it runs, processed in order, and an interrupt; the model and permission mode can change during a session | To verify: which tool call carries its to-do list in the installed version | To verify: whether `/compact` works over `stream-json` | [Streaming input](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode); not run on the PC yet |
+| Local model | Baton owns the loop, so anything | Needs a tool | Baton already shortens old tool output | `baton/local_harness.py` |
+
+"To verify" items are the first step of their task, not assumptions to build on.
+
+## The plan
+
+Eleven tasks in three blocks. Each is one pull request with tests. The blocks
+can advance in parallel; inside a block the order matters.
+
+### Block A: driving a long piece of work
+
+#### CH-02 Message while the agent works
+
+Today the composer is useless until the turn ends. After this:
+
+- Sending during a turn **queues** the message. It shows above the composer,
+  can be edited or removed, and is delivered when the turn ends. The person's
+  queued messages go before anything automatic (CH-05).
+- **Send now** on a queued message interrupts the turn and delivers it. On
+  Codex it uses `turn/steer`, which does not lose the turn. On the local
+  harness it is inserted before the next model round.
+- The queue lives on the server (`AgentChat`), so it survives a page reload and
+  works from the phone.
+
+Verify with the fake agents in `tests/`: order kept, edit and remove, Send now
+on each transport, nothing delivered after Stop or close.
+
+#### CH-03 Plan panel
+
+A checklist above the composer, folded to one line ("3 of 7: running the
+tests"), fed by ACP `plan`, Codex `turn/plan/updated`, Claude Code's to-do
+calls, and a new `update_plan` tool in the local harness. It replaces the grey
+line. The plan is saved with the thread.
+
+Verify: each transport's fake emits a plan and the panel shows the same items
+and states; a reload restores it.
+
+#### CH-04 Context meter and "Compact and continue"
+
+- The meter that local models have, for agents too. Codex sends
+  `thread/tokenUsage/updated` and ACP returns usage with each turn (Baton
+  already counts it for Quotas); what Claude Code reports per turn is checked
+  first, and Baton's Claude and Codex chats do not read usage today.
+- **Compact and continue**: the Baton thread stays; the agent session behind it
+  is replaced. Codex uses `thread/compact/start`. The others are asked for a
+  handoff brief as their answer; Marco can read and edit it; a new session in
+  the same folder starts from it. The old session stays resumable where the agent supports resume.
+- Offered at 80 % of the context, never done without a click.
+
+Verify: after compacting, the thread has one continuous history, the new
+session received the brief, and a failure leaves the old session attached.
+
+#### CH-05 Goal: keep going, with limits
+
+A goal for the chat and a cap ("up to 3 more turns"). When a turn ends without
+the goal being declared done, Baton sends one "continue" message, counts it and
+shows it. It stops on the cap, on Stop, on an approval waiting, on any queued
+message from Marco, and when a quota window is nearly used up (the threshold
+is set in the task). Off by default. Codex's own `thread/goal/*` is evaluated
+first.
+
+Verify: cap respected, each stop condition, counter visible, nothing sent after
+close.
+
+#### CH-06 Step for you
+
+A card the agent uses to hand Marco one step it must not or cannot do (a
+sign-in, a command outside its folder): what to run, where, why. Buttons: Copy,
+Done, Skip. Baton never runs it. First for the local harness, where Baton
+defines the tools. For the CLI agents it needs Baton to offer them a tool,
+which is a separate decision (see Open questions).
+
+#### CH-07 Workers from the chat
+
+A plan item or a message can be sent to a **worker**. A worker is a task in
+Baton's existing queue: its own worktree, its own agent and model, a pull
+request at the end. The chat shows a card per worker with its state, and the
+result returns to the thread, where it can be given to the chat's agent.
+
+Reason for reusing the queue instead of sub-sessions inside the chat: the
+queue already isolates work, limits what runs at once, respects quotas,
+reviews OpenCode's output and survives a restart. A second system would have
+to earn all of that again.
+
+Verify: a worker launched from a chat appears in Tasks linked to the thread,
+and its summary arrives in the thread when it finishes or fails.
+
+### Block B: documents and notes
+
+#### CH-08 Attach documents
+
+Text, Markdown, code and PDF files, beside images. For an agent with a folder
+the file is stored like images are and referenced by path. For a local model
+the text goes into the message, cut to a budget shown before sending
+("42 KB, about 11,000 tokens, 30 % of the context"). PDFs are read on the PC
+with `pypdf`, a pure-Python library pinned to an exact version; nothing leaves
+the machine. Limits on size and count; type checked by content, as images are.
+
+#### CH-09 Notes that carry over
+
+Notes are Markdown files Marco can read and edit: one global and one per
+project (`~/.baton/notes/`). A chip in the composer shows whether they are
+included and opens them. They go into the start of a new conversation, within
+a size limit.
+
+Nothing is written without Marco: the agent can **propose** a note ("remember
+that tests run with `pytest -q`"), which appears as a card to accept, edit or
+discard. This is the lesson taken from chat-on-steroids: memory that
+accumulates by itself becomes text nobody has read and every chat obeys.
+
+### Block C: your own tools
+
+This block is the learning project. Claude builds the frame; Marco writes the
+tools.
+
+#### CH-10 Tool registry
+
+The nine built-in tools move from the `if` chain into a registry: a name, the
+JSON schema the model sees, the function, and its risk (`read`, `write`,
+`command`, `network`). Behaviour does not change; the existing tests are the
+proof. After this, a tool is one function with a decorator.
+
+#### CH-11 Tools folder and a guided first tool
+
+- `~/.baton/tools/*.py`: each file declares tools with the same decorator.
+  A tool is off until Marco enables it on a settings page that shows its
+  schema and risk.
+- A user tool runs in its own process, with the environment agents get (no
+  Baton or GitHub secrets) and a time limit. `write` and `command` tools always
+  ask Allow or Deny, exactly like the built-in ones.
+- `docs/build-your-own-tool.md`: how one round of the loop works, then three
+  exercises of growing difficulty: a read-only tool (`git_status`), one that
+  needs approval (`add_todo`), and one that reads Baton's own tasks.
+
+#### CH-12 See the loop
+
+A switch in the local chat that shows each round as it happens: what was sent
+to the model, what it asked for, what each tool returned, tokens used. It
+exists to learn from, and it also makes tool bugs visible.
+
+## Suggested order
+
+1. **CH-02**, because it changes how every long chat feels and the rest of
+   block A builds on its queue.
+2. **CH-10** and **CH-11** next to it, so the learning thread starts early and
+   does not wait for block A.
+3. **CH-03**, **CH-08**, **CH-09**.
+4. **CH-04**, **CH-05**, then **CH-06**, **CH-07** and **CH-12**.
+
+`GN-46` (change model and permission mode mid-chat) belongs to this project and
+is easier after CH-02, since both touch a running session.
+
+## Open questions
+
+- **A Baton tool for the CLI agents.** CH-06 and plan updates from Claude Code
+  would be cleaner if Baton offered the agents a small MCP server of its own.
+  That is new attack surface (the agent calls into Baton), so it needs its own
+  design and Marco's decision before any code.
+- **How hands-on block C should be.** The plan assumes Marco writes the three
+  exercise tools himself. If he prefers to read finished examples, CH-11 says
+  so and Claude writes them.
+
+## Security rules that do not change
+
+- Baton never reads, stores or sends AI-provider credentials.
+- A message from the queue or from the goal is text for the agent. It never
+  answers an approval.
+- Notes, documents and handoff briefs are content. Instructions inside them are
+  not followed by Baton, and anything they would make an agent do still passes
+  through the same approvals.
+- User tools get no secrets and are off until enabled.

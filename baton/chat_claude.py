@@ -18,6 +18,7 @@ Security invariants:
 
 from __future__ import annotations
 
+import logging
 import json
 import os
 import secrets
@@ -43,6 +44,8 @@ from .agent_chat import (
 from .ping import _NO_WINDOW, find_claude
 from .proc import attach_job, close_job, kill_tree
 from .sandbox import stop_container
+
+_log = logging.getLogger(__name__)
 
 _BYPASS_MODES = frozenset({"bypassPermissions", "dontAsk"})
 
@@ -271,8 +274,9 @@ class ClaudeChat:
         if self.on_session:
             try:
                 self.on_session(sid, self._title)
-            except Exception:
-                pass
+            except Exception as exc:
+                # The chat goes on, but it cannot be resumed later without this record.
+                _log.warning("Could not save the chat session for resume (%s)", type(exc).__name__)
 
     # ------------------------------------------------------------- start
     def start(self, command: list[str], env: dict[str, str]) -> None:

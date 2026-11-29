@@ -20,6 +20,7 @@ Security invariants:
 
 from __future__ import annotations
 
+import logging
 import secrets
 import threading
 import time
@@ -42,6 +43,8 @@ from .agent_chat import (
 )
 from .ping import find_codex
 from .sandbox import stop_container
+
+_log = logging.getLogger(__name__)
 
 _APPROVAL_METHODS = frozenset({
     "item/commandExecution/requestApproval",
@@ -176,8 +179,9 @@ class CodexChat:
         if self.on_session:
             try:
                 self.on_session(sid, self._title)
-            except Exception:
-                pass
+            except Exception as exc:
+                # The chat goes on, but it cannot be resumed later without this record.
+                _log.warning("Could not save the chat session for resume (%s)", type(exc).__name__)
 
     def _policy(self) -> tuple[str, str, str]:
         cwd = self.session_cwd or str(self.folder)
@@ -279,7 +283,7 @@ class CodexChat:
                         "threadId": self.session_id,
                         "turnId": self._turn_id,
                     })
-                except Exception:
+                except Exception:  # silent: the app-server may already be gone while cancelling
                     pass
 
     def close(self) -> None:

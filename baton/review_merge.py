@@ -207,8 +207,8 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
     if callable(delete_branch) and task.branch.startswith("baton/"):
         try:
             delete_branch(task.repo, task.branch)
-        except Exception:
-            pass  # non-fatal: the PR is already merged
+        except Exception as exc:  # non-fatal: the PR is already merged
+            runner._log(task, f"== Could not delete the merged branch {task.branch} ({type(exc).__name__})")
     # The merge usually ticks the task in STATUS.md: show it now, not when
     # the project cache expires minutes later.
     invalidate = getattr(runner.github, "invalidate", None)

@@ -22,6 +22,7 @@ does for OpenCode, and agy edits files inside the folder without asking
 
 from __future__ import annotations
 
+import logging
 import json
 import os
 import re
@@ -55,6 +56,8 @@ from .sandbox import (
     stop_container,
 )
 from .usage import record_gemini
+
+_log = logging.getLogger(__name__)
 
 CHAT_AGENT = "baton-chat"
 MODES = ("confirm", "full")
@@ -422,8 +425,8 @@ class AgentChat:
             if self.on_usage and isinstance(result.get("usage"), dict):
                 try:
                     self.on_usage(self.model, result["usage"])
-                except Exception:  # counting tokens must never break a turn
-                    pass
+                except Exception as exc:  # counting tokens must never break a turn
+                    _log.warning("Could not record the tokens of a chat turn (%s)", type(exc).__name__)
         except AcpError as exc:
             if self.alive:      # closing the conversation is not an error
                 if "did not answer" in str(exc):
@@ -651,8 +654,8 @@ class AgentChats:
                     if still_waiting:
                         try:
                             cb(payload)
-                        except Exception:
-                            pass
+                        except Exception as exc:
+                            _log.warning("Approval reminder hook failed (%s)", type(exc).__name__)
 
                 timer = threading.Timer(delay, _fire)
                 timer.daemon = True

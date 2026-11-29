@@ -83,6 +83,8 @@ def test_static_files_are_compressed_and_cached_by_version(tmp_path, monkeypatch
 def test_log_has_timestamps_and_rotates_once_at_startup(tmp_path):
     for name in ("default", "access"):
         assert _log_config()["formatters"][name]["fmt"].startswith("%(asctime)s ")
+    # Baton's own warnings reach the same handler (GN-58).
+    assert _log_config()["loggers"]["baton"] == {"handlers": ["default"], "level": "INFO", "propagate": False}
     log = tmp_path / "baton.log"
     assert _rotate_log(log) == log and not log.exists()  # missing file: nothing to do
     log.write_text("x" * 50, encoding="utf-8")

@@ -11,6 +11,7 @@ with:
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 import uuid
@@ -34,6 +35,8 @@ from townhall import (
     TownHallScheduler,
     TownHallStore,
 )
+
+_log = logging.getLogger(__name__)
 
 
 DEFAULT_GUEST_POOL = (
@@ -335,8 +338,8 @@ class TownHallService:
             if rec is not None and rec.status in ("completed", "failed") and self._on_finished is not None:
                 try:
                     self._on_finished(rec, schedule_name)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    _log.warning("Town Hall finished-session hook failed (%s)", type(exc).__name__)
 
         threading.Thread(target=_worker, name=f"huo-townhall-{sid}", daemon=True).start()
         return sid

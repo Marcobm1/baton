@@ -49,6 +49,7 @@ AGENT_STRIPPED_VARS = frozenset({
     "GH_TOKEN",
     "GITHUB_PAT",
     "OPENCODE_PERMISSION", # could override Baton's deny-first OpenCode rules
+    "OPENCODE_CONFIG_CONTENT",  # same; Baton sets its own after this filter where it needs one
 })
 
 

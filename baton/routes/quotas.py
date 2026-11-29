@@ -27,6 +27,7 @@ async def quotas_page(request: Request, ctx: AppContext = CTX):
         ),
         sched=ctx.scheduler,
         tokens=ctx.token_usage(),
+        usage_error=ctx.usage_error,
         sched_results={
             k: {"age": time.time() - v[0], "ok": v[1], "msg": v[2]}
             for k, v in ctx.scheduler.results.items()

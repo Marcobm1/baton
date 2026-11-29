@@ -70,8 +70,11 @@ when ready to design and build it.
   once `[GN-58]` is done.
 
 ## 7. Work in a folder that is not a repository (chat and tasks)
-- **Status:** asked by Marco on 2026-11-29 ("work on my Desktop directly, not
-  inside a repository"). Waiting for two decisions of his (GN-61) before any code.
+- **Status:** decided by Marco on 2026-11-29: the whole Desktop, for chat and
+  for tasks (option 1 below), because he wants jobs on the PC such as opening a
+  program or exporting something. The chat part is done
+  ([agents-chat.md](agents-chat.md#work-folders-a-chat-outside-any-repository-2026-11-29));
+  tasks are GN-63.
 - **Today.** A chat works in one of Baton's local clones or in the one scratch
   folder (`BATON_CHAT_SCRATCH`). A task always works in a git worktree of a
   repository and ends in a pull request; `AGENTS.md` makes that a rule.

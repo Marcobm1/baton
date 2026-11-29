@@ -375,3 +375,30 @@ Stop. An interrupt Baton asked for is no longer reported as an error.
 Not covered yet: the local-model chat, which keeps its conversation in the
 page and needs its own design (CH-13).
 
+## Work folders: a chat outside any repository (2026-11-29)
+
+Marco's decision: agents may also work in folders that are not repositories,
+his whole Desktop to begin with, for jobs on the PC such as opening a program
+or exporting something.
+
+- `BATON_WORK_FOLDERS=Name=Path;Name=Path` in `.env` lists them. Each appears
+  in the chat's folder list as `Name (path)` with the key `folder:<name>`. As
+  with repositories, the browser sends that key and never a path, and a folder
+  that does not exist is not offered.
+- **Confirm mode only.** Every write and every command waits for Allow or
+  Deny. "All permissions" is refused (403): it would mount the whole folder
+  writable inside the container, and a container could not open a Windows
+  program anyway.
+- **Reads do not ask.** A work folder can hold a lot. On Marco's PC the Desktop
+  also holds the clones of every repository with their `.env` files, and an
+  agent working there can read them. That was explained before he chose it.
+- **No undo.** There is no branch or pull request, so the chat says once, when
+  it starts: this folder is not a repository and Baton cannot undo what the
+  agent changes here.
+- **Town Hall does not offer work folders.** A debate lets several models read
+  the folder freely, which is too wide for a whole Desktop.
+
+Verified in `tests/test_work_folders.py`: the setting's format, the folder
+offered and used as the agent's working folder, a write waiting for the owner,
+a path instead of a key refused, "All permissions" refused, Town Hall excluded.
+

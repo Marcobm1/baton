@@ -146,6 +146,21 @@ def main() -> None:
                 {"type": "tool_result", "tool_use_id": tid, "content": content},
             ]}})
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Read: {content.strip()}"}]}})
+        elif text.startswith("open "):
+            # A file outside the folder: the real CLI asks before reading it (seen 2026-11-29).
+            target = Path(text[5:])
+            tid = f"toolu_{uuid.uuid4().hex[:6]}"
+            inp = {"file_path": str(target)}
+            send({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": "Read", "input": inp}]}})
+            allowed, _inner = ask_permission("Read", inp, f"Read {target}", tid, blocked=str(target))
+            if allowed:
+                content = target.read_text(encoding="utf-8")
+                send({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": content}]}})
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Opened: {content.strip()}"}]}})
+            else:
+                send({"type": "user", "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": tid, "content": "denied", "is_error": True}]}})
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Not opened."}]}})
         elif text.startswith("write "):
             _, name, body = text.split(" ", 2)
             tid = f"toolu_{uuid.uuid4().hex[:6]}"

@@ -95,6 +95,18 @@ def prompt(sid, text):
         update(sid, sessionUpdate="tool_call_update", toolCallId="t-read", status="completed",
                content=[{"type": "content", "content": {"type": "text", "text": path.read_text()}}])
         say(sid, f"The file says: {path.read_text().strip()}")
+    elif words[0] == "open":
+        # A file outside the folder: the real agents ask before reading it.
+        path = Path(text[5:])
+        call = {"toolCallId": f"t-open-{len(history)}", "title": f"Read {path}", "kind": "read", "status": "pending",
+                "rawInput": {"filePath": str(path)}, "locations": [{"path": str(path)}]}
+        update(sid, sessionUpdate="tool_call", **call)
+        choice = ask(sid, call)
+        if choice == "once":
+            update(sid, sessionUpdate="tool_call_update", toolCallId=call["toolCallId"], status="completed")
+            say(sid, f"Opened: {path.read_text(encoding='utf-8').strip()}")
+        else:
+            say(sid, f"Not opened ({choice}).")
     elif words[0] == "write":
         path, new = CWD / words[1], words[2] + "\n"
         old = path.read_text() if path.exists() else None

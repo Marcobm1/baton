@@ -503,6 +503,16 @@ Limits and refusals, each explained in the chip:
 - A line in a document that equals the closing delimiter is altered, so a
   document cannot end early and pose as the owner's words.
 
+**Reading an attachment back does not ask again.** The saved copy is outside
+the agent's folder, so the first real run (Claude Code, a PDF) stopped at an
+approval card for a file the owner had attached a second earlier. Now a read
+of a file inside that conversation's own upload folder is allowed without a
+card, for Claude Code (`Read`) and for ACP agents (a `read` call whose every
+path is in that folder). The check is on the real path: another conversation's
+uploads, a folder, or a link that leads elsewhere still ask. Codex reads with
+shell commands, which Baton does not interpret, so nothing changes there.
+This also covers attached images.
+
 A document is content. Instructions written inside one are text for the model
 to read, and anything they would make an agent do still passes through the
 same approvals as before.

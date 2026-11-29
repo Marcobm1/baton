@@ -8,7 +8,10 @@ from pypdf import PdfReader, PdfWriter
 from baton import chat_documents
 from baton.chat_documents import DocumentError, from_page, read_document, safe_name, save_for_agent
 from baton.i18n import strings
+from fastapi.testclient import TestClient
+
 from test_agents_chat import finished
+from test_agents_phase2 import _make_app, _wait
 from test_work_folders import env  # noqa: F401  (a chat with the fake ACP agent, in Spanish)
 
 
@@ -157,3 +160,68 @@ def test_the_page_reads_a_file_before_sending_and_an_agent_gets_its_path(env):  
                        json={"text": "x", "documents": [{"name": "app/.env", "text": "A=1"}]})
     assert keys.status_code == 400
     assert len(list(saved.parent.iterdir())) == 2                          # nothing was written for the refused ones
+
+
+def _attach_and_reopen(client, app, headers, agent, model, outside):
+    """Attach a document, then have the agent open it and a file that was never attached."""
+    made = client.post("/api/agents", headers=headers, json={
+        "agent": agent, "model": model, "effort": "low", "folder": "scratch", "mode": "confirm"}).json()
+    chat = app.state.agent_chats.get(made["id"])
+    client.post(f"/api/agents/{made['id']}/prompt", headers=headers,
+                json={"text": "guarda esto", "documents": [{"name": "nota.md", "text": "clave MANDARINA"}]})
+    _wait(lambda: not chat.busy)
+    saved, = chat.upload_dir.iterdir()
+
+    def texts():
+        return "".join(e["text"] for e in chat.events if e["type"] == "text")
+
+    # Its own attachment: read back without a second question.
+    client.post(f"/api/agents/{made['id']}/prompt", headers=headers, json={"text": f"open {saved}"})
+    _wait(lambda: not chat.busy)
+    assert "Opened: clave MANDARINA" in texts()
+    assert not [e for e in chat.events if e["type"] == "permission"]
+    # Any other file outside the folder still waits for the owner.
+    client.post(f"/api/agents/{made['id']}/prompt", headers=headers, json={"text": f"open {outside}"})
+    _wait(lambda: bool(chat.pending))
+    assert "SECRETO" not in texts()
+    asked, = [e for e in chat.events if e["type"] == "permission"]
+    assert str(outside) in asked["title"] or str(outside) in "".join(asked.get("locations") or [])
+    client.post(f"/api/agents/{made['id']}/cancel", headers=headers)
+    _wait(lambda: not chat.busy)
+    assert "SECRETO" not in texts()
+    return chat
+
+
+def test_an_agent_reads_back_its_own_attachment_without_asking_and_nothing_else(tmp_path, monkeypatch, env):  # noqa: F811
+    outside = tmp_path / "otro.txt"
+    outside.write_text("SECRETO", encoding="utf-8")
+    chat = _attach_and_reopen(env["client"], env["app"], env["headers"], "opencode",
+                              "local-inkling/inkling-2-mini", outside)
+    # The rule is "a file inside this chat's upload folder", checked on the real path.
+    own = chat.upload_dir / "doc_01_nota.md"
+    assert chat_documents.is_own_upload(chat.upload_dir, str(own))
+    assert not chat_documents.is_own_upload(chat.upload_dir, str(outside))
+    assert not chat_documents.is_own_upload(chat.upload_dir, str(chat.upload_dir))             # a folder is not a file
+    assert not chat_documents.is_own_upload(chat.upload_dir, str(chat.upload_dir / ".." / ".." / "x"))
+    assert not chat_documents.is_own_upload(None, str(own)) and not chat_documents.is_own_upload(chat.upload_dir, None)
+    other = chat.upload_dir.parent / "another-chat"
+    other.mkdir()
+    (other / "doc_01_x.md").write_text("de otra conversación")
+    assert not chat_documents.is_own_upload(chat.upload_dir, str(other / "doc_01_x.md"))
+    link = chat.upload_dir / "enlace.txt"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        return                                   # Windows without the right to make links
+    assert not chat_documents.is_own_upload(chat.upload_dir, str(link))                        # a link out does not count
+
+
+def test_claude_code_reads_back_its_own_attachment_without_asking(tmp_path, monkeypatch):
+    app, scratch = _make_app(tmp_path, monkeypatch)
+    scratch.mkdir(parents=True, exist_ok=True)
+    outside = tmp_path / "otro.txt"
+    outside.write_text("SECRETO", encoding="utf-8")
+    with TestClient(app) as client:
+        headers = {"X-Baton-CSRF": app.state.ctx.csrf_token}
+        _attach_and_reopen(client, app, headers, "claude-code", "claude-sonnet-4-6", outside)
+

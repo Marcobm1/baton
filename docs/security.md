@@ -134,3 +134,7 @@ and only one shows Codex's plan (`baton/plan_mcp.py`).
 - The endpoint that reads a file needs the CSRF token and stores nothing.
 - A document cannot break out of its place in a local model's message: the
   closing delimiter is altered if it appears inside the text.
+- One approval is answered by Baton itself: an agent reading a file inside its
+  own conversation's upload folder (what the owner attached there). The path is
+  resolved first, so a link pointing elsewhere, another conversation's folder
+  or any other file outside the working folder still waits for the owner.

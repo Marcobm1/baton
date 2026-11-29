@@ -120,6 +120,16 @@ class ToolRegistry:
             return handler
         return register
 
+    def with_extra(self, extra: list[Tool]) -> "ToolRegistry":
+        """A copy with more tools at the end. One whose name is taken is left out:
+        an added tool never replaces an existing one."""
+        copy = ToolRegistry()
+        copy._tools = dict(self._tools)
+        for tool in extra:
+            if tool.name not in copy._tools:
+                copy.add(tool)
+        return copy
+
     def get(self, name: str) -> Tool | None:
         return self._tools.get(name)
 

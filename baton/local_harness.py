@@ -53,7 +53,8 @@ import httpx
 
 from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
-from .tool_registry import ToolContext, ToolRegistry
+from .tool_registry import Tool, ToolContext, ToolRegistry
+from .user_tools import UserToolError
 
 _log = logging.getLogger(__name__)
 
@@ -1087,12 +1088,13 @@ def _tool_run_command(args: dict[str, Any], ctx: ToolContext) -> str:
     return run_command_exec(ctx.run.workspace, str(args.get("command") or ""), run=ctx.run)
 
 
-def tool_schemas(*, has_workspace: bool) -> list[dict[str, Any]]:
+def tool_schemas(*, has_workspace: bool, tools: ToolRegistry | None = None) -> list[dict[str, Any]]:
     """OpenAI-compatible function tool definitions sent to llama-server."""
-    return TOOLS.schemas(has_workspace=has_workspace)
+    return (tools or TOOLS).schemas(has_workspace=has_workspace)
 
 
-def harness_system_prompt(*, folder_label: str = "", has_workspace: bool = False) -> str:
+def harness_system_prompt(*, folder_label: str = "", has_workspace: bool = False,
+                          owner_tools: list[str] | tuple[str, ...] = ()) -> str:
     today = datetime.datetime.now().astimezone().strftime("%Y-%m-%d (%A)")
     lines = [
         f"You have tool access through Baton's local harness. Today's date is {today}.",
@@ -1109,6 +1111,9 @@ def harness_system_prompt(*, folder_label: str = "", has_workspace: bool = False
             "write_file, run_command, and reading .env files ask the user for confirmation; "
             "if the user denies an action, respect the denial and do not retry it without asking."
         )
+    if owner_tools:
+        lines.append("Tools the owner wrote himself and turned on: " + ", ".join(owner_tools)
+                     + ". Use one when its description fits the request.")
     return "\n".join(lines)
 
 
@@ -1137,8 +1142,11 @@ class HarnessRun:
         permission_timeout: float = PERMISSION_TIMEOUT,
         notify_delay: float = PERMISSION_NOTIFY_DELAY,
         on_permission_wait: Callable[[str, str, str], None] | None = None,
+        tools: ToolRegistry | None = None,
     ) -> None:
         self.id = secrets.token_urlsafe(12)
+        # Fixed for the whole turn: Baton's tools plus the owner's own that are on.
+        self.tools = tools or TOOLS
         self.model_id = model_id
         self.model_name = model_name
         self.abliterated = abliterated
@@ -1239,9 +1247,11 @@ class LocalHarnessManager:
         tavily_api_key: str = "",
         http_client_factory: Callable[[float], httpx.Client] = _default_http_client,
         resolve_fn: Callable[..., list[Any]] = socket.getaddrinfo,
+        owner_tools: Callable[[], list[Tool]] | None = None,
     ) -> None:
         self._lock = threading.Lock()
         self._runs: dict[str, HarnessRun] = {}
+        self.owner_tools = owner_tools     # the owner's enabled tools (baton/user_tools.py)
         self.on_permission_wait = on_permission_wait
         self.permission_timeout = permission_timeout
         self.notify_delay = notify_delay
@@ -1260,6 +1270,12 @@ class LocalHarnessManager:
         workspace: Path | None = None,
         folder_label: str = "",
     ) -> HarnessRun:
+        tools = TOOLS
+        if self.owner_tools is not None:
+            try:
+                tools = TOOLS.with_extra(self.owner_tools())
+            except Exception as exc:  # a broken tools folder must not stop the chat
+                _log.warning("Could not load the owner's tools (%s); only Baton's are offered", type(exc).__name__)
         with self._lock:
             if len(self._runs) >= MAX_ACTIVE_RUNS:
                 raise ToolError(f"At most {MAX_ACTIVE_RUNS} local harness runs may be active at once.")
@@ -1272,6 +1288,7 @@ class LocalHarnessManager:
                 permission_timeout=self.permission_timeout,
                 notify_delay=self.notify_delay,
                 on_permission_wait=self.on_permission_wait,
+                tools=tools,
             )
             self._runs[run.id] = run
             return run
@@ -1296,14 +1313,14 @@ class LocalHarnessManager:
 
 # ---------------------------------------------- Tool metadata & execution
 
-def _tool_kind(name: str) -> str:
+def _tool_kind(name: str, tools: ToolRegistry | None = None) -> str:
     """How the chat draws a call; an unknown name still gets a row, so its failure is visible."""
-    known = TOOLS.get(name)
+    known = (tools or TOOLS).get(name)
     return known.kind if known else "tool"
 
 
-def _tool_title(name: str, args: dict[str, Any]) -> str:
-    known = TOOLS.get(name)
+def _tool_title(name: str, args: dict[str, Any], tools: ToolRegistry | None = None) -> str:
+    known = (tools or TOOLS).get(name)
     return known.describe(args) if known else name
 
 
@@ -1315,8 +1332,9 @@ def _sse(event: dict[str, Any]) -> str:
     return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
 
 
-def _prepare_messages(raw_messages: list[dict[str, Any]], *, folder_label: str, has_workspace: bool) -> list[dict[str, Any]]:
-    sys_note = harness_system_prompt(folder_label=folder_label, has_workspace=has_workspace)
+def _prepare_messages(raw_messages: list[dict[str, Any]], *, folder_label: str, has_workspace: bool,
+                      owner_tools: list[str] | tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    sys_note = harness_system_prompt(folder_label=folder_label, has_workspace=has_workspace, owner_tools=owner_tools)
     msgs = [dict(m) for m in raw_messages]
     if msgs and msgs[0].get("role") == "system" and isinstance(msgs[0].get("content"), str):
         msgs[0] = {"role": "system", "content": f"{msgs[0]['content'].rstrip()}\n\n{sys_note}"}
@@ -1464,12 +1482,15 @@ def _dispatch_tool(
     run: HarnessRun,
     manager: LocalHarnessManager,
 ) -> str:
-    known = TOOLS.get(name)
+    known = (getattr(run, "tools", None) or TOOLS).get(name)
     if known is None:
         raise ToolError(f"Unknown tool '{name}'.")
     if known.needs_workspace:
         assert run.workspace is not None
-    return known.handler(args, ToolContext(run=run, manager=manager))
+    try:
+        return known.handler(args, ToolContext(run=run, manager=manager))
+    except UserToolError as exc:   # one of the owner's tools failed: that is the model's answer
+        raise ToolError(str(exc)) from exc
 
 
 async def _run_with_keepalive(
@@ -1515,9 +1536,10 @@ async def run_harness_stream(
 ) -> AsyncIterator[str]:
     """Stream a multi-round local tool-calling turn as Baton harness SSE events."""
     has_workspace = run.workspace is not None
-    tools = tool_schemas(has_workspace=has_workspace)
+    tools = tool_schemas(has_workspace=has_workspace, tools=run.tools)
     conv_messages = _prepare_messages(
-        payload["messages"], folder_label=run.folder_label, has_workspace=has_workspace
+        payload["messages"], folder_label=run.folder_label, has_workspace=has_workspace,
+        owner_tools=[t.name for t in run.tools.available(has_workspace=has_workspace) if TOOLS.get(t.name) is None],
     )
     reasoning_effort = payload.get("reasoning_effort")
     last_timings: dict[str, Any] | None = None
@@ -1676,8 +1698,8 @@ async def run_harness_stream(
                 call_id = tc["id"]
                 name = tc["name"].strip()
                 raw_args = tc["arguments"] or "{}"
-                known = TOOLS.get(name)
-                kind = _tool_kind(name)
+                known = run.tools.get(name)
+                kind = _tool_kind(name, run.tools)
 
                 try:
                     parsed_args = json.loads(raw_args) if raw_args.strip() else {}
@@ -1692,7 +1714,7 @@ async def run_harness_stream(
                     conv_messages.append({"role": "tool", "tool_call_id": call_id, "name": name, "content": err_msg})
                     continue
 
-                title = _tool_title(name, parsed_args)
+                title = _tool_title(name, parsed_args, run.tools)
                 pretty_input = _clip(json.dumps(parsed_args, ensure_ascii=False, indent=2), 4000)
                 yield _sse({
                     "type": "tool", "id": call_id, "name": name, "kind": kind,

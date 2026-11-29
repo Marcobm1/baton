@@ -39,7 +39,8 @@ from .chat_history import ChatHistory
 from .config import Settings, work_folder_slug
 from .github import Hub
 from .i18n import ordinal, strings
-from .local_harness import LocalHarnessManager
+from .local_harness import TOOLS as HARNESS_TOOLS, LocalHarnessManager
+from .user_tools import UserTools
 from .machines import MachineStore
 from .models import LocalModels
 from .notify import Notifier
@@ -116,8 +117,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         agents_sandbox_image=settings.agents_sandbox_image,
         on_permission_wait=notifier.notify_permission,
     )
+    # The owner's own tools: off until he enables each one on /tools.
+    user_tools = UserTools(settings.data_dir, builtin=HARNESS_TOOLS.names())
     local_harness = LocalHarnessManager(
         on_permission_wait=notifier.notify_permission,
+        owner_tools=user_tools.enabled,
         search_url=settings.search_url,
         brave_api_key=settings.brave_api_key,
         tavily_api_key=settings.tavily_api_key,
@@ -215,6 +219,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         notifier=notifier,
         agent_chats=agent_chats,
         local_harness=local_harness,
+        user_tools=user_tools,
         chat_history=chat_history,
         townhall=townhall_svc,
         ranking=ranking,

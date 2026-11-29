@@ -191,6 +191,12 @@ proof. After this, a tool is one function with a decorator.
 
 #### CH-11 Tools folder and a guided first tool
 
+Done on 2026-11-29 ([guide](build-your-own-tool.md)). Two things changed from
+the plan below: a tool's declaration is read from the file's text, so listing
+the folder runs nothing; and the third example is `open_program` (an allowlist)
+instead of one that reads Baton's tasks, because Marco asked for opening
+programs.
+
 - `~/.baton/tools/*.py`: each file declares tools with the same decorator.
   A tool is off until Marco enables it on a settings page that shows its
   schema and risk.

@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: CH-11: write your own tools for local models; three worked examples and a Tools page ([guide](docs/build-your-own-tool.md)).
 - 2026-11-29: Tasks can run in a work folder without a repository; the task records which files changed ([how](docs/work-folders.md)).
 - 2026-11-29: The chat can work in folders outside a repository, listed in `BATON_WORK_FOLDERS` ([how](docs/agents-chat.md#work-folders-a-chat-outside-any-repository-2026-11-29)).
 - 2026-11-29: CH-10: the local model's tools come from a registry; one that writes or runs commands cannot be added without asking the owner ([how](docs/local-harness.md#how-a-tool-is-defined-ch-10-2026-11-29)).
 - 2026-11-29: CH-02: messages written while an agent works wait in a queue; a reload or the phone rejoins the running agent ([how](docs/agents-chat.md#messages-while-the-agent-works-ch-02-2026-11-29)).
-- 2026-11-29: Chat improvement project planned: eleven tasks in three blocks ([plan](docs/chat-plan.md)).
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -47,7 +47,7 @@ links:
   [Plan](docs/chat-plan.md#ch-09-notes-that-carry-over). Verify: nothing is written without a click; a proposed note can be accepted, edited or discarded.
   Recommended: claude-code, opus, medium
 - [x] [CH-10] 2026-11-29 Tool registry for the local harness (after: CH-01)
-- [ ] [CH-11] Tools folder and a guided first tool (after: CH-10)
+- [x] [CH-11] 2026-11-29 Tools folder and a guided first tool (after: CH-10)
   [Plan](docs/chat-plan.md#ch-11-tools-folder-and-a-guided-first-tool). Verify: a user tool is off until enabled, gets no secrets, has a time limit and asks before writing.
   Recommended: claude-code, opus, high
 - [ ] [CH-12] See the loop: each round shown as it happens (after: CH-10)
@@ -188,6 +188,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): CH-11: the owner's own tools for local models in `~/.baton/tools`, read without running, off until turned on at `/tools`, run in their own process; three explained examples.
 - 2026-11-29 (claude-code): GN-63: tasks in a work folder run in the folder itself with Claude Code, Codex or Gemini: no git, no undo, and a record of the files created, changed and deleted.
 - 2026-11-29 (claude-code): Work folders (`BATON_WORK_FOLDERS`) for the chat: Confirm mode only, a notice that nothing can be undone, not offered to Town Hall. Tasks there are GN-63.
 - 2026-11-29 (claude-code): Recorded Marco's request to work outside a repository (idea 7) with its options and risks; GN-61 holds the two decisions it needs.
@@ -195,4 +196,3 @@ links:
 - 2026-11-29 (claude-code): Checked CH-02 with the real Codex, Claude Code and Gemini on the PC. Stopping Claude Code no longer shows `error_during_execution` as an error.
 - 2026-11-29 (claude-code): CH-02: server-side message queue for the ACP, Claude Code and Codex chats (hold after Stop, Send now, `turn/steer` on Codex), and rejoining a running agent. Local models moved to CH-13.
 - 2026-11-29 (claude-code): Planned the chat project after reading chat-on-steroids and checking what Codex, ACP and Claude Code allow. Added the Chat (CH) group.
-- 2026-11-29 (claude-code): Fixed a restart that hung while a page kept an event stream open (5-second limit on shutdown). Found when the GN-58 update left Baton down for three minutes.

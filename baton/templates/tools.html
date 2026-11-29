@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ t.tools_nav }} · {{ title }}{% endblock %}
+{% block main %}
+<section class="tools-page">
+<div class="page-head page-head-back"><a class="back-link" href="/models">← {{ t.models_nav }}</a></div>
+<div class="page-head">
+  <div>
+    <h2>{{ t.tools_nav }}</h2>
+    <p class="muted small">{{ t.tools_intro }}</p>
+  </div>
+</div>
+{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+
+<h3 class="tools-h">{{ t.tools_yours }}</h3>
+<p class="muted small">{{ t.tools_folder }} <code>{{ folder }}</code> · {{ t.tools_guide }} <code>docs/build-your-own-tool.md</code></p>
+{% if examples %}
+<form method="post" action="/tools/examples" class="tools-examples">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="btn small{% if files %} ghost{% endif %}">{{ t.tools_copy_examples }}</button>
+  <span class="muted small">{{ t.tools_copy_examples_help }}</span>
+</form>
+{% endif %}
+{% if not files %}<p class="muted">{{ t.tools_none }}</p>{% endif %}
+
+{% for entry in files %}{% set f = entry.file %}
+<article class="detail tool-file">
+  <div class="c-head"><span class="c-name"><code>{{ f.name }}</code></span></div>
+  {% if f.error %}<p class="warn small">{{ f.error }}</p>{% endif %}
+  {% for row in entry.tools %}{% set x = row.tool %}
+  <div class="tool-row" id="{{ x.name }}">
+    <div class="tool-top">
+      <strong>{{ x.name }}</strong>
+      <span class="badge risk-{{ x.risk }}">{{ t['tool_risk_' ~ x.risk] }}</span>
+      <span class="pill tool-{{ row.status }}">{{ t['tool_status_' ~ row.status] }}</span>
+    </div>
+    <p class="c-summary">{{ x.description }}</p>
+    {% if x.error %}<p class="warn small">{{ x.error }}</p>{% endif %}
+    {% if row.status == 'changed' %}<p class="warn small">{{ t.tool_changed_help }}</p>{% endif %}
+    {% if x.parameters %}
+    <ul class="tool-args small">
+      {% for name, spec in x.parameters.items() %}
+      <li><code>{{ name }}</code>{% if name in x.required %} <span class="muted">({{ t.tool_required }})</span>{% endif %}{% if spec.description %} — {{ spec.description }}{% endif %}{% if spec.enum %} <span class="muted">[{{ spec.enum|join(', ') }}]</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <p class="muted small">{{ t.tool_limit|format(x.timeout) }}{% if x.needs_workspace %} · {{ t.tool_needs_folder }}{% endif %}</p>
+    {% if row.status != 'error' %}
+    <form method="post" action="/tools/{{ f.name|urlencode }}/{{ x.name }}/{{ 'disable' if row.status == 'on' else 'enable' }}" class="tool-switch">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="sha256" value="{{ f.sha256 }}">
+      <button type="submit" class="btn small{% if row.status == 'on' %} ghost{% endif %}">{{ t.tool_disable if row.status == 'on' else t.tool_enable }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if f.source %}
+  <details class="tool-source">
+    <summary class="small">{{ t.tool_source }}</summary>
+    <pre class="log">{{ f.source }}</pre>
+  </details>
+  {% endif %}
+</article>
+{% endfor %}
+
+<h3 class="tools-h">{{ t.tools_builtin }}</h3>
+<article class="detail tool-file">
+  {% for x in builtin %}
+  <div class="tool-row tool-builtin">
+    <div class="tool-top"><strong>{{ x.name }}</strong> <span class="badge risk-{{ x.risk }}">{{ t['tool_risk_' ~ x.risk] }}</span></div>
+    <p class="c-summary small">{{ x.description }}</p>
+  </div>
+  {% endfor %}
+</article>
+</section>
+{% endblock %}

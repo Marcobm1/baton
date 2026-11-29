@@ -22,6 +22,7 @@ from ..auth import LoginRateLimiter
 from ..chat_history import ChatHistory
 from ..config import Settings, work_folder_slug
 from ..local_harness import LocalHarnessManager
+from ..user_tools import UserTools
 from ..machines import MachineStore
 from ..models import LocalModels
 from ..notify import Notifier
@@ -52,6 +53,7 @@ class AppContext:
     notifier: Notifier
     agent_chats: AgentChats
     local_harness: LocalHarnessManager
+    user_tools: UserTools
     chat_history: ChatHistory
     townhall: TownHallService
     ranking: Ranking

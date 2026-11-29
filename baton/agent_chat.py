@@ -55,6 +55,7 @@ from .sandbox import (
     sandbox_opencode_config,
     stop_container,
 )
+from .chat_documents import is_own_upload
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .usage import record_gemini
@@ -546,6 +547,14 @@ class AgentChat(PromptQueue, PlanState):
 
         call = params.get("toolCall") if isinstance(params.get("toolCall"), dict) else {}
         tool = self._tool({**call, "content": call.get("content") or []}) if call.get("toolCallId") else None
+        # Reading back what the owner attached to this conversation is not a new question.
+        paths = (tool or {}).get("locations") or []
+        once = option("allow_once")
+        if (once and paths and (tool or {}).get("kind") == "read"
+                and all(is_own_upload(getattr(self, "upload_dir", None), p) for p in paths)):
+            self.client.respond(rid, {"outcome": {"outcome": "selected", "optionId": once}})
+            self.emit("tool", **tool)
+            return
         raw = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
         _, diffs = _content(call.get("content"))
         perm = Permission(id=secrets.token_urlsafe(16), rpc_id=rid, allow=option("allow_once"),
@@ -636,6 +645,10 @@ class AgentChats:
         self._lock = threading.Lock()
         self._stop_reaper = threading.Event()
         self._reaper: threading.Thread | None = None
+
+    def _set_upload_dir(self, chat: Any) -> None:
+        """Where the routes save what the owner attaches to this conversation."""
+        chat.upload_dir = Path(self.data_dir) / "chat-uploads" / chat.id if self.data_dir else None
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""
@@ -878,6 +891,7 @@ class AgentChats:
                     permission_timeout=self.permission_timeout, turn_timeout=self.turn_timeout,
                 )
             self._attach_permission_notifier(chat)
+            self._set_upload_dir(chat)
             try:
                 chat.start(command, env)
             except (AcpError, OSError) as exc:
@@ -943,6 +957,7 @@ class AgentChats:
                          permission_timeout=self.permission_timeout,
                          turn_timeout=self.turn_timeout)
         self._attach_permission_notifier(chat)
+        self._set_upload_dir(chat)
         try:
             chat.start(command, env)
         except (AcpError, OSError) as exc:

@@ -26,10 +26,14 @@ SERVER = "huo"                  # the name Codex knows this server by
 TOOL = "update_plan"
 PROTOCOL = "2025-06-18"
 # Said to Codex when a chat starts. Without it the model has the tool and seldom
-# thinks of using it (seen with gpt-6-luna on 2026-11-29).
-HINT = ("You have a tool named update_plan. When a job has three or more steps, call it before you start "
-        "and again whenever a step starts or ends, so the owner can follow your progress. "
-        "Send the whole list each time. Skip it for simple questions.")
+# thinks of using it, and it must be told the name it actually sees: Codex lists
+# an MCP tool as mcp__<server>__<tool> (seen with gpt-6-luna on 2026-11-29; told
+# only "update_plan", the model answered that no such tool was available).
+LISTED_AS = f"mcp__{SERVER}__{TOOL}"
+HINT = (f"You have a tool to show the owner your plan: {LISTED_AS} (the {TOOL} tool of the MCP server "
+        f"'{SERVER}'). When a job has three or more steps, call it before you start and again whenever a "
+        "step starts or ends, so the owner can follow your progress. Send the whole list each time. "
+        "Skip it for simple questions.")
 
 TOOL_SPEC = {
     "name": TOOL,

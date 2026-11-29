@@ -196,3 +196,16 @@ def save_for_agent(upload_dir: Path, documents: list[Document]) -> list[Path]:
         target.write_text(doc.text, encoding="utf-8")
         saved.append(target)
     return saved
+
+
+def is_own_upload(upload_dir: Path | None, path: Any) -> bool:
+    """True when `path` is a file inside this chat's own upload folder: something the
+    owner attached to this very conversation. Reading it back needs no second question.
+    A link that leads elsewhere does not count."""
+    if upload_dir is None or not isinstance(path, str) or not path.strip():
+        return False
+    try:
+        target = Path(path).expanduser().resolve()
+        return target.is_file() and target.is_relative_to(Path(upload_dir).resolve())
+    except (OSError, ValueError):
+        return False

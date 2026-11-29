@@ -41,6 +41,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
+from .chat_documents import is_own_upload
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .ping import _NO_WINDOW, find_claude
@@ -485,6 +486,11 @@ class ClaudeChat(PromptQueue, PlanState):
         if tool_name in CLAUDE_PLAN_TOOLS:
             # Its own to-do list: nothing on the computer changes, so nothing to ask.
             self._send_perm_response(rid, True, req.get("input") if isinstance(req.get("input"), dict) else {}, "")
+            return
+        asked = req.get("input") if isinstance(req.get("input"), dict) else {}
+        if tool_name == "Read" and is_own_upload(getattr(self, "upload_dir", None), asked.get("file_path")):
+            # Reading back what the owner attached to this conversation is not a new question.
+            self._send_perm_response(rid, True, asked, "")
             return
         display = str(req.get("display_name") or tool_name)
         tool_input = req.get("input") if isinstance(req.get("input"), dict) else {}

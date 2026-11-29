@@ -444,7 +444,9 @@ Found by checking the real agents instead of assuming:
   without asking. It is not added inside the "All permissions" container.
   In Baton's own chat the model called the tool when asked for it by name and
   ignored it when only asked to "show a plan", so the thread now starts with
-  one sentence of developer instructions saying when to use it.
+  one sentence of developer instructions saying when to use it. That sentence
+  has to use the name the model sees, `mcp__huo__update_plan`: told only
+  "update_plan", the model answered that no such tool was available.
 
 Claude Code's and Gemini's list calls feed the panel and are not drawn as tool
 rows. If one of Claude Code's ever asks for permission it is allowed without a
@@ -502,6 +504,16 @@ Limits and refusals, each explained in the chip:
 - A scanned PDF has no text and says so. A password-protected one is refused.
 - A line in a document that equals the closing delimiter is altered, so a
   document cannot end early and pose as the owner's words.
+
+**Reading an attachment back does not ask again.** The saved copy is outside
+the agent's folder, so the first real run (Claude Code, a PDF) stopped at an
+approval card for a file the owner had attached a second earlier. Now a read
+of a file inside that conversation's own upload folder is allowed without a
+card, for Claude Code (`Read`) and for ACP agents (a `read` call whose every
+path is in that folder). The check is on the real path: another conversation's
+uploads, a folder, or a link that leads elsewhere still ask. Codex reads with
+shell commands, which Baton does not interpret, so nothing changes there.
+This also covers attached images.
 
 A document is content. Instructions written inside one are text for the model
 to read, and anything they would make an agent do still passes through the

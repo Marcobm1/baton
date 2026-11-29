@@ -40,7 +40,10 @@ dashboard and other AI agents read it to know what to do next.
     an ID, place the date after the ID: `- [x] [AP-01] YYYY-MM-DD Title`);
   - update "Blockers" and "Decisions" if they changed;
   - add one line at the top of "Log": `- YYYY-MM-DD (tool): what changed`.
-- Keep it short: `STATUS.md` is a dashboard, not a diary. Details belong in
-  the repository's own docs.
+- Keep it short: `STATUS.md` is a dashboard, not a diary, and every agent reads
+  it before starting. One line per finished task (no description), decision
+  and log entry; put the detail in the repository's docs and link it. Keep the
+  last 8 log lines and move older entries to `docs/history.md`.
+  `baton check STATUS.md` warns over 20 KB or a line over 300 characters.
 - Never put secrets, tokens, passwords or personal data in `STATUS.md`.
 ```

@@ -131,7 +131,9 @@ See [self-update and recovery](docs/self-update.md) for the handoff details.
    repository has no `CLAUDE.md`; if it has one, add `@AGENTS.md` to it (or
    paste the block there too).
 
-3. Check the file with `baton check STATUS.md`.
+3. Check the file with `baton check STATUS.md`. It also warns, without failing,
+   when the file passes 20 KB or has a line over 300 characters: every agent
+   reads `STATUS.md` before it starts, so keep one line per finished entry.
 
 That's all: the next time the page refreshes (every 5 minutes, or with the
 *Refresh* button) the project appears.

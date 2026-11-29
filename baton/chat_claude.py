@@ -303,7 +303,8 @@ class ClaudeChat(PromptQueue, PlanState):
             self.emit("notice", key="ag_resumed", session=self.resume_id[:12])
 
     # -------------------------------------------------------------- turns
-    def prompt(self, text: str) -> None:
+    def prompt(self, text: str, note: str = "") -> None:
+        # `note` is what the owner typed; `text` may add his notes and attachment paths.
         with self.cond:
             if not self.alive:
                 raise ChatError("ag_err_closed")
@@ -312,8 +313,8 @@ class ClaudeChat(PromptQueue, PlanState):
             self.busy = True
             self.last_active = time.time()
             if not self._title:
-                self._title = " ".join(text.split())[:100]
-        self.emit("user", text=text)
+                self._title = " ".join((note or text).split())[:100]
+        self.emit("user", text=text, note=note or text)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
     def _turn(self, text: str) -> None:

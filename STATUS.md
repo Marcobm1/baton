@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Notes that carry over, global and per project
+next: Context meter for agents and "Compact and continue"
 updated: 2026-11-29
 updated_by: claude-code
 open_source: true
@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: CH-09: notes that carry over between conversations; agents can only propose them ([how](docs/agents-chat.md#notes-that-carry-over-ch-09-2026-11-29)).
 - 2026-11-29: CH-08: attach text, code and PDF files to a chat message; the chip shows what it costs before sending ([how](docs/agents-chat.md#documents-in-a-message-ch-08-2026-11-29)).
 - 2026-11-29: CH-03: the agent's plan shows above the composer, folded to one line, for all four agents and local models ([how](docs/agents-chat.md#the-plan-panel-ch-03-2026-11-29)).
 - 2026-11-29: CH-11: write your own tools for local models; three worked examples and a Tools page ([guide](docs/build-your-own-tool.md)).
 - 2026-11-29: Tasks can run in a work folder without a repository; the task records which files changed ([how](docs/work-folders.md)).
-- 2026-11-29: The chat can work in folders outside a repository, listed in `BATON_WORK_FOLDERS` ([how](docs/agents-chat.md#work-folders-a-chat-outside-any-repository-2026-11-29)).
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -39,9 +39,7 @@ links:
   [Plan](docs/chat-plan.md#ch-07-workers-from-the-chat). Verify: the worker appears in Tasks linked to the thread and its summary returns to it.
   Recommended: claude-code, opus, high
 - [x] [CH-08] 2026-11-29 Attach documents: text, code and PDF (after: CH-01)
-- [ ] [CH-09] Notes that carry over, global and per project (after: CH-08)
-  [Plan](docs/chat-plan.md#ch-09-notes-that-carry-over). Verify: nothing is written without a click; a proposed note can be accepted, edited or discarded.
-  Recommended: claude-code, opus, medium
+- [x] [CH-09] 2026-11-29 Notes that carry over, global and per project (after: CH-08)
 - [x] [CH-10] 2026-11-29 Tool registry for the local harness (after: CH-01)
 - [x] [CH-11] 2026-11-29 Tools folder and a guided first tool (after: CH-10)
   [Plan](docs/chat-plan.md#ch-11-tools-folder-and-a-guided-first-tool). Verify: a user tool is off until enabled, gets no secrets, has a time limit and asks before writing.
@@ -167,6 +165,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-29: A note is sent to conversations only as Marco last saved it. A notes file changed outside Baton waits until he accepts it; agents can only propose ([docs/security.md](docs/security.md)).
 - 2026-11-29 (Marco): Baton may give a terminal agent a tool of its own through MCP. The first one only shows Codex's plan; a tool that does something needs a new decision ([docs/security.md](docs/security.md)).
 - 2026-11-29 (Marco): agents may work outside a repository, on his whole Desktop, in chat (Confirm mode) and in tasks; he was told that nothing there can be undone and that the Desktop holds every clone and its `.env`.
 - 2026-11-29 (Marco): in the chat project's tools block, Claude writes the example tools and explains them; Marco does not write them as exercises.
@@ -185,6 +184,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): CH-09: notes that start every new conversation (global and per folder), a Notes page, and proposal cards. Nothing is written without a click; a file changed outside Baton is not used until accepted.
 - 2026-11-29 (claude-code): An agent reading back a file attached to its own conversation is no longer asked for approval (found with a real PDF and Claude Code on the PC). Anything else outside the folder still asks.
 - 2026-11-29 (claude-code): Codex's plan tool works in Baton's chat on the PC when named; the thread now carries one sentence saying when to use it, because the model ignored it otherwise.
 - 2026-11-29 (claude-code): CH-08: text, code and PDF files can be attached to a chat message; read on the PC (`pypdf`), type by content, a chip with size and tokens before sending. `.env` files are refused.
@@ -192,4 +192,3 @@ links:
 - 2026-11-29 (claude-code): CH-03 with the real agents: Claude Code's plan works; Gemini's comes as an `update_steps` tool call (now read); Codex's models have no plan tool today, so no plan appears there.
 - 2026-11-29 (claude-code): CH-03: plan panel above the composer for every agent, saved with the thread. Checked on the PC: Codex's `turn/plan/updated`, and Claude Code needing `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`.
 - 2026-11-29 (claude-code): The record of a folder task now works on a whole Desktop (900,000 files): `os.scandir`, one digest per directory, Unity caches left out. Found by the first real task.
-- 2026-11-29 (claude-code): CH-11: the owner's own tools for local models in `~/.baton/tools`, read without running, off until turned on at `/tools`, run in their own process; three explained examples.

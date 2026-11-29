@@ -409,7 +409,8 @@ class AgentChat(PromptQueue, PlanState):
         return options
 
     # -------------------------------------------------------------- turns
-    def prompt(self, text: str) -> None:
+    def prompt(self, text: str, note: str = "") -> None:
+        # `note` is what the owner typed; `text` may add his notes and attachment paths.
         with self.cond:
             if not self.alive:
                 raise ChatError("ag_err_closed")
@@ -417,7 +418,7 @@ class AgentChat(PromptQueue, PlanState):
                 raise ChatError("ag_err_busy")
             self.busy = True
             self.last_active = time.time()
-        self.emit("user", text=text)
+        self.emit("user", text=text, note=note or text)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
     def _turn(self, text: str) -> None:

@@ -261,6 +261,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "doc_reading": t["doc_reading"], "doc_cut": t["doc_cut"], "doc_pages": t["doc_pages"],
         "doc_of_context": t["doc_of_context"], "doc_tokens": t["doc_tokens"], "doc_err_broken": t["doc_err_broken"],
         "doc_too_much": t["doc_too_much"],
+        "notes": t["notes_nav"], "notes_off": t["notes_off"], "notes_review": t["notes_review"],
+        "notes_include": t["notes_include"], "notes_open": t["notes_open"], "notes_global": t["notes_global"],
+        "notes_here": t["notes_here"], "notes_chars": t["notes_chars"], "notes_proposed": t["notes_proposed"],
+        "notes_keep_global": t["notes_keep_global"], "notes_keep_here": t["notes_keep_here"],
+        "notes_discard": t["notes_discard"], "notes_kept": t["notes_kept"],
     }
     if agent in ("opencode", "gemini", "claude-code", "codex"):
         suffix = {"opencode": "", "gemini": "_gemini", "claude-code": "_claude", "codex": "_codex"}[agent]
@@ -485,6 +490,10 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         )
         tid = created["id"]
     _attach_thread(chat, tid)
+    # The owner's notes go with the first message of a new conversation (CH-09). One
+    # that is taken up again already had its start.
+    chat._notes_folder = (folder["key"], folder["label"])
+    chat._notes_sent = bool(resume)
     if folder.get("kind") == "folder":
         # Outside a repository there is no branch to go back to: say so once, at the start.
         chat.emit("notice", key="ag_work_folder")
@@ -561,6 +570,12 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         f"[Attached document: {p}]" for p in doc_paths]
     prompt_text = f"{clean}\n\n" + "\n".join(refs) if refs else clean
     prompt_text = prompt_text.strip()
+    first = not getattr(chat, "_notes_sent", True)
+    if first and body.get("notes") is not False:
+        # Only what the owner saved himself is in the block; the page shows his message without it.
+        key, label = getattr(chat, "_notes_folder", ("", ""))
+        block = await asyncio.to_thread(ctx.notes.block, key, label)
+        prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents:
         saved_note = "\n".join(filter(None, [saved_note, *(f"[{d.name}]" for d in documents)]))
@@ -569,6 +584,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths) + len(doc_paths))
     except (ChatError, QueueError) as exc:
         raise _agent_error(ctx, exc) from exc
+    chat._notes_sent = True       # with the notes or, if the owner turned them off, without: never later
     tid = getattr(chat, "_thread_id", "")
     if tid and outcome == "started":
         await asyncio.to_thread(ctx.chat_history.append_message, tid, "user", saved_note)

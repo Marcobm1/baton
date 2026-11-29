@@ -22,6 +22,7 @@ from ..auth import LoginRateLimiter
 from ..chat_history import ChatHistory
 from ..config import Settings, work_folder_slug
 from ..local_harness import LocalHarnessManager
+from ..chat_notes import Notes
 from ..user_tools import UserTools
 from ..machines import MachineStore
 from ..models import LocalModels
@@ -54,6 +55,7 @@ class AppContext:
     agent_chats: AgentChats
     local_harness: LocalHarnessManager
     user_tools: UserTools
+    notes: Notes
     chat_history: ChatHistory
     townhall: TownHallService
     ranking: Ranking

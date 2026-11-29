@@ -40,6 +40,7 @@ from .config import Settings, work_folder_slug
 from .github import Hub
 from .i18n import ordinal, strings
 from .local_harness import TOOLS as HARNESS_TOOLS, LocalHarnessManager
+from .chat_notes import Notes
 from .user_tools import UserTools
 from .machines import MachineStore
 from .models import LocalModels
@@ -220,6 +221,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         agent_chats=agent_chats,
         local_harness=local_harness,
         user_tools=user_tools,
+        notes=Notes(settings.data_dir),
         chat_history=chat_history,
         townhall=townhall_svc,
         ranking=ranking,

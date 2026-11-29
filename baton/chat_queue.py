@@ -80,7 +80,7 @@ class PromptQueue:
                 self._queue_changed()
                 return "queued"
             try:
-                self.prompt(text)
+                self.prompt(text, note=item["note"])
                 return "started"
             except RuntimeError as exc:
                 # Two messages at the same instant: the other one started the turn.

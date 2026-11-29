@@ -522,3 +522,50 @@ same approvals as before.
 Verified in `tests/test_chat_documents.py` (types by content, the three PDF
 refusals, limits, names, the saved file and the path an agent receives) and in
 a real browser in `tests/test_chat_browser.py` (chip, refusal in place, send).
+
+## Notes that carry over (CH-09, 2026-11-29)
+
+Two Markdown files hold what every new conversation should start with: one for
+all conversations and one per folder.
+
+```
+~/.baton/notes/global.md
+~/.baton/notes/projects/<folder>.md
+```
+
+- **Where they are edited:** the Notes page (`/notes`, opened from the Notes
+  chip in the composer). Each file is limited to 6,000 characters, because
+  every new conversation pays for it.
+- **When they are sent:** with the first message of a new conversation. An
+  agent gets them in front of that message, inside `<owner-notes>`; a local
+  model gets them in its system message. The page and the saved history show
+  the message as it was typed. A conversation that is taken up again does not
+  get them a second time, and with no notes nothing is added at all.
+- **The chip** shows "Notes", "Notes: off" (unticked: this browser starts
+  conversations without them) or "Notes: review".
+
+### Nothing is written without the owner
+
+This is the lesson taken from chat-on-steroids: memory that accumulates by
+itself becomes text nobody has read and every chat obeys.
+
+- An agent cannot write a note. It can **propose** one by writing a line
+  `NOTE-PROPOSAL: <one sentence>` (the notes block tells it so). The page takes
+  that line out of the answer and shows it as a card with the text in an
+  editable box and three buttons: keep for every conversation, keep for this
+  folder, discard. Only a click on a keep button writes it.
+- A note only counts as the owner saved it. Baton remembers the SHA-256 of
+  each file at his last save. If the file differs (an agent with full
+  permissions wrote to it, or he edited it by hand), it is **not sent to any
+  conversation** until he opens Notes, reads it and presses "I have read it:
+  accept and save". A proposal is not added to such a file either.
+- A project note is filed under a folder Baton knows; the browser sends its
+  key, never a path.
+
+Known limit: an agent only learns how to propose from the notes block, so with
+no notes at all there are no proposals. Write the first note by hand.
+
+Verified in `tests/test_chat_notes.py` (a note changed outside is left out and
+cannot be appended to; the block; the page and its checks; the first message
+only; notes turned off; a resumed conversation) and in a real browser in
+`tests/test_chat_browser.py` (cards, rewording, keep, discard, reload).

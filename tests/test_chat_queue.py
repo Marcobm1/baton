@@ -205,7 +205,7 @@ class _Bare(PromptQueue):
     def emit(self, kind, /, **data):
         self.events.append({"type": kind, **data})
 
-    def prompt(self, text):
+    def prompt(self, text, note=""):
         with self.cond:
             if self.busy:
                 error = RuntimeError("busy")

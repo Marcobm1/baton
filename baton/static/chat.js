@@ -36,6 +36,14 @@
     contextLimit: function () { var o = option(); return o ? parseInt(o.dataset.ctx || "0", 10) : 0; }
   });
   var sentDocs = [];   // put back in the composer if the message could not be sent
+  // The owner's notes start a local conversation as part of its system message (CH-09).
+  var notes = BC.createNotes({ csrf: csrf, T: T, onChange: function () { if (composer) composer.sync(); updateContextMeter(); } });
+  function notesFolder() { return harnessOn() && harnessFolderSel ? harnessFolderSel.value : ""; }
+  var notesFor = null;
+  function syncNotes() {
+    var key = notesFolder();
+    if (key !== notesFor) { notesFor = key; notes.refresh(key); }
+  }
   var planView = BC.createPlanView(root.querySelector("[data-plan]"), T);
 
   var header = BC.initHeader({
@@ -83,6 +91,7 @@
   }
   function syncHarnessUi() {
     var on = harnessOn();
+    syncNotes();
     if (harnessFolderWrap) harnessFolderWrap.hidden = !on;
     syncHeaderContext();
     if (!harnessWarn) return;
@@ -126,7 +135,7 @@
       return;
     }
     var approx = Math.round(
-      (currentSystemPrompt().length + messages.reduce(function (acc, m) {
+      (currentSystemPrompt().length + notes.block().length + messages.reduce(function (acc, m) {
         return acc + (m.content || "").length + (m.reasoning || "").length;
       }, 0)) / 4
     );
@@ -323,7 +332,10 @@
       }
       b.thinkText.textContent = m.reasoning;
     }
-    b.body.innerHTML = md(m.content || "");
+    // A line the model wrote as a proposed note becomes a card, not text.
+    var parts = notes.split(m.content || "");
+    b.body.innerHTML = md(parts.text);
+    notes.renderProposals(b.body, parts.proposals);
     b.metaText.textContent = m.meta || "";
     b.meta.querySelectorAll("button").forEach(function (btn) { btn.remove(); });
     var streaming = m.meta === T.thinking || m.meta === T.writing || m.meta === T.lh_running_tools || m.meta === T.lh_waiting_perm;
@@ -419,7 +431,7 @@
 
   function buildPayloadMessages() {
     var out = [];
-    var sys = currentSystemPrompt();
+    var sys = [currentSystemPrompt(), notes.block()].filter(Boolean).join("\n\n");
     if (sys) out.push({ role: "system", content: sys });
     messages.forEach(function (x) {
       if (x.role === "user" && x.images && x.images.length) {
@@ -735,6 +747,10 @@
         }
       },
       { id: "folder", title: T.lbl_folder, select: harnessFolderSel, label: function () { return shortFolder(harnessFolderSel); }, isHidden: function () { return !harnessOn() || !harnessFolderSel; }, isLocked: function () { return !!busy; } },
+      {
+        id: "notes", title: T.notes, label: function () { return notes.label(); }, tone: function () { return notes.tone(); },
+        renderPopover: function (body, close) { notes.renderPopover(body, close); }
+      },
       { id: "preset", title: T.lbl_preset, select: presetSel, label: function () { return selectedLabel(presetSel); }, tone: function () { return presetSel && presetSel.value ? "accent" : ""; }, isHidden: function () { return !presetSel; }, isLocked: function () { return !!busy; } }
     ],
     isBusy: function () { return !!busy; },

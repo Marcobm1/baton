@@ -1443,6 +1443,163 @@
     };
   }
 
+  // Notes that carry over between conversations (CH-09). The page shows what a
+  // new conversation would start with, lets the owner leave them out, and turns
+  // a line an agent writes as "NOTE-PROPOSAL: ..." into a card. Nothing here
+  // writes a note except the owner's click on that card.
+  function createNotes(opts) {
+    var T = opts.T || {};
+    var INCLUDE = "baton.notes.include", DISMISSED = "baton.notes.dismissed";
+    var data = null;          // the last answer of /api/chat-notes
+    var folder = "";
+    function stored(key, fallback) { try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; } }
+    function store(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
+    function include() { return stored(INCLUDE, "1") === "1"; }
+    function dismissed() { try { return JSON.parse(stored(DISMISSED, "[]")); } catch (e) { return []; } }
+    function changed() { if (opts.onChange) opts.onChange(); }
+    function refresh(key) {
+      folder = key || "";
+      return fetch("/api/chat-notes?folder=" + encodeURIComponent(folder), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j) return;
+          data = j;
+          // A card drawn before the notes arrived may be for a line that is already kept.
+          document.querySelectorAll(".note-proposal[data-line]").forEach(function (c) {
+            if (known(c.dataset.line)) c.remove();
+          });
+          changed();
+        })
+        .catch(function () {});
+    }
+    function waiting() {
+      return !!data && (!data.global.accepted || !!(data.project && !data.project.accepted));
+    }
+    function count(n) { return (T.notes_chars || "%s characters").replace("%s", Number(n).toLocaleString(T.lang || undefined)); }
+    // The model's text without its proposals, and the proposals on their own.
+    function split(text) {
+      var found = [];
+      var rest = String(text || "").replace(/^[ \t]*(?:[-*][ \t]+)?`?NOTE-PROPOSAL:[ \t]*(.*?)`?[ \t]*$/gm, function (_all, body) {
+        var line = body.replace(/\s+/g, " ").trim().slice(0, 300);
+        if (line.length >= 3) found.push(line);
+        return "";
+      });
+      return { text: rest.replace(/\n{3,}/g, "\n\n").trim(), proposals: found };
+    }
+    function known(line) {
+      if (dismissed().indexOf(line) >= 0) return true;
+      return !!data && ((data.global.text || "").indexOf(line) >= 0 || !!(data.project && (data.project.text || "").indexOf(line) >= 0));
+    }
+    function forget(line) {
+      var list = dismissed();
+      if (list.indexOf(line) < 0) list.push(line);
+      store(DISMISSED, JSON.stringify(list.slice(-200)));
+    }
+    function card(first) {
+      var box = el("div", "note-proposal");
+      box.dataset.line = first;                 // the proposal as the agent wrote it, so far
+      function original() { return box.dataset.line; }
+      box.appendChild(el("strong", "note-proposal-head", T.notes_proposed || "Proposed note"));
+      var input = el("textarea", "note-proposal-text");
+      input.rows = 2;
+      input.maxLength = 300;
+      input.value = first;                      // the owner can change it before keeping it
+      box.appendChild(input);
+      var row = el("div", "note-proposal-actions");
+      function keep(scope) {
+        fetch("/api/chat-notes/append", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Baton-CSRF": opts.csrf || "" },
+          body: JSON.stringify({ scope: scope, folder: folder, text: input.value })
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
+            data = j;
+            forget(original());                 // kept, perhaps reworded: do not offer the original again
+            box.replaceChildren(el("span", "muted small", T.notes_kept || "Kept in your notes."));
+            changed();
+          });
+        }).catch(function (e) {
+          var err = box.querySelector(".note-proposal-error") || box.appendChild(el("p", "note-proposal-error warn small"));
+          err.textContent = e.message;
+        });
+      }
+      function button(label, cls, onClick) {
+        var b = el("button", cls, label);
+        b.type = "button";
+        b.addEventListener("click", onClick);
+        row.appendChild(b);
+      }
+      button(T.notes_keep_global || "Keep for every conversation", "btn small", function () { keep("global"); });
+      if (folder) button(T.notes_keep_here || "Keep for this folder", "btn small ghost", function () { keep("project"); });
+      button(T.notes_discard || "Discard", "btn small ghost", function () { forget(original()); box.remove(); });
+      box.appendChild(row);
+      return box;
+    }
+    // Cards for the proposals of one message, drawn after `anchor` (its text).
+    function renderProposals(anchor, proposals) {
+      if (!anchor || !anchor.parentNode) return;
+      var holder = anchor.parentNode.querySelector(":scope > .note-proposals");
+      var fresh = (proposals || []).filter(function (line) { return !known(line); });
+      if (!fresh.length) { if (holder && !holder.querySelector("textarea")) holder.remove(); return; }
+      if (!holder) {
+        holder = el("div", "note-proposals");
+        anchor.parentNode.insertBefore(holder, anchor.nextSibling);
+      }
+      fresh.forEach(function (line) {
+        var drawn = Array.from(holder.querySelectorAll("[data-line]"));
+        if (drawn.some(function (c) { return c.dataset.line === line; })) return;   // keep what the owner may be typing
+        // While the answer is still arriving, a line grows: the same card grows with it
+        // (unless the owner has already started to change it).
+        var growing = drawn.filter(function (c) {
+          var box = c.querySelector("textarea");
+          return box && box.value === c.dataset.line && line.indexOf(c.dataset.line) === 0;
+        })[0];
+        if (growing) {
+          growing.dataset.line = line;
+          growing.querySelector("textarea").value = line;
+          return;
+        }
+        holder.appendChild(card(line));
+      });
+    }
+    return {
+      refresh: refresh,
+      include: include,
+      split: split,
+      renderProposals: renderProposals,
+      // What a local model's conversation starts with (agents get it from the server).
+      block: function () { return include() && data ? data.block : ""; },
+      label: function () { return !include() ? (T.notes_off || "Notes: off") : waiting() ? (T.notes_review || "Notes: review") : (T.notes || "Notes"); },
+      tone: function () { return include() && waiting() ? "warn" : ""; },
+      renderPopover: function (body, close) {
+        var row = el("label", "cc-pop-check-row");
+        var box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = include();
+        box.addEventListener("change", function () { store(INCLUDE, box.checked ? "1" : "0"); changed(); });
+        row.appendChild(box);
+        row.appendChild(el("span", "", T.notes_include || "Start new conversations with my notes"));
+        body.appendChild(row);
+        if (data) {
+          var lines = [[T.notes_global || "For every conversation", data.global]];
+          if (data.project) lines.push([T.notes_here || "This folder", data.project]);
+          lines.forEach(function (pair) {
+            var line = el("p", "cc-pop-note small" + (pair[1].accepted ? " muted" : " warn"));
+            line.textContent = pair[0] + ": " + (pair[1].accepted ? count(pair[1].chars) : (T.notes_review || "review"));
+            body.appendChild(line);
+          });
+        }
+        var link = el("a", "btn small ghost cc-pop-link", T.notes_open || "Open notes");
+        link.href = "/notes" + (folder ? "?folder=" + encodeURIComponent(folder) : "");
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.addEventListener("click", function () { close(false); });
+        body.appendChild(link);
+      }
+    };
+  }
+
   window.BatonChat = {
     esc: esc, el: el, md: md, createScroller: createScroller,
     initSidebar: initSidebar, initHeader: initHeader,
@@ -1460,7 +1617,8 @@
     attachCopyButton: attachCopyButton,
     createAssistantBubble: createAssistantBubble,
     createToolsView: createToolsView,
-    createPlanView: createPlanView
+    createPlanView: createPlanView,
+    createNotes: createNotes
   };
 
   // Agent switcher: the page is drawn for one agent; switching reloads it.

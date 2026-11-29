@@ -55,6 +55,7 @@
 {% if gemini_error %}<p class="small"><span class="stale">Gemini: {{ gemini_error }}</span></p>{% endif %}
 
 <h2 id="tokens" title="{{ t.tokens_help }}">{{ t.tokens_title }}</h2>
+{% if usage_error %}<p class="small"><span class="stale">{{ t.usage_failed % usage_error }}</span></p>{% endif %}
 {% if tokens.apps %}
 <div class="tok-grid">
   {% for a in tokens.apps %}

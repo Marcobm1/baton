@@ -12,7 +12,7 @@ Variables stripped case-insensitively:
 - Every `BATON_*` variable (`BATON_ACCESS_KEY`, `BATON_OPENCODE_GO_KEY`, `BATON_OWNER`, `BATON_LOCAL_ROOT`, etc.)
 - `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_PAT`
 - `ANTHROPIC_API_KEY` (so Claude Code always uses the subscription plan, not API billing)
-- `OPENCODE_PERMISSION` (so an inherited override cannot weaken Baton's deny-first OpenCode rules)
+- `OPENCODE_PERMISSION` and `OPENCODE_CONFIG_CONTENT` (so an inherited override cannot weaken Baton's deny-first OpenCode rules; Baton sets its own config after the filter where OpenCode needs one)
 
 Baton's own process environment is never mutated, so its GitHub API calls, `git fetch`/`push`, quota checks, and authentication continue to work normally. For Claude Code and Codex tasks/reviews, `Ranking.worktree_env()` injects only `BATON_DELEGATION_DIR` *after* `agent_env()`, scoped to a temporary directory inside the task worktree.
 

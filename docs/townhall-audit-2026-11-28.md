@@ -54,6 +54,24 @@ This document distills the technical findings, verified non-issues, and concrete
 - **AST test gate (`tests/test_silent_exceptions.py`):** Parse `baton/**/*.py` with Python's `ast` module and fail if any `ExceptHandler` catching `Exception` or bare `except:` has a body consisting solely of `pass` (or `...`), unless the `except` line carries an explicit `# noqa: BLE001 — <reason>` comment explaining why swallowing without logging is intentional (e.g. `baton/alerts.py:79` notification callback isolation or `baton/agent_chat.py:229` reader loop resilience).
 - **Bonus found while running `pytest` inside an OpenCode task (`baton/security.py` / `agent_env()`):** `Runner._run()` sets `OPENCODE_CONFIG_CONTENT` in the environment of OpenCode task subprocesses. Because `agent_env()` strips `OPENCODE_PERMISSION` but not `OPENCODE_CONFIG_CONTENT`, running `pytest` from inside an OpenCode task inherits `OPENCODE_CONFIG_CONTENT` into `agent_chat.chat_env("gemini")` and `local` runner tests (`tests/test_gemini.py:243`, `tests/test_security.py:81, 158`). Include `"OPENCODE_CONFIG_CONTENT"` in `agent_env()`'s strip list (`AGENT_STRIPPED_VARS` in `baton/ping.py`) so non-OpenCode child processes and tests run inside OpenCode tasks always start clean.
 
+### 1.5 Done on 2026-11-29 (`[GN-58]`)
+
+- The minute tick runs named steps through `baton/background.py` (`Steps`). A
+  failing step is written to the log once with its traceback, with configured
+  secrets removed, and the next step still runs. The same failure on later
+  ticks is not repeated; "works again" is logged when it recovers.
+- `baton.*` loggers now write to the server log with the date in front.
+- The Quotas page says when usage could not be read, and keeps the last good
+  figures instead of replacing them with an empty list (the audit proposed
+  storing the error in the cache).
+- `local_gpu_busy` is `None` when it cannot be read; `gpu_unusual` is then
+  neither opened nor closed.
+- The other broad handlers that did nothing now log the exception type. One
+  keeps `# silent: <reason>`. `tests/test_silent_failures.py` rejects new ones.
+  The marker is `# silent:` rather than the proposed `# noqa: BLE001`, which
+  would read as a lint setting.
+- `OPENCODE_CONFIG_CONTENT` is stripped by `agent_env()`.
+
 ---
 
 ## 2. Town Hall session lifecycle & scheduled SSE parity (`[GN-59]`)

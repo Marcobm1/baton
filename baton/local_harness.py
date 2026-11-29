@@ -25,6 +25,7 @@ Security boundaries:
 
 from __future__ import annotations
 
+import logging
 import ast
 import asyncio
 import datetime
@@ -52,6 +53,8 @@ import httpx
 
 from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
+
+_log = logging.getLogger(__name__)
 
 MAX_TOOL_ROUNDS = 8
 MAX_CALLS_PER_ROUND = 8
@@ -1146,8 +1149,8 @@ class HarnessRun:
                             self.folder_label or "Internet",
                             title[:120],
                         )
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        _log.warning("Approval reminder hook failed (%s)", type(exc).__name__)
             timer = threading.Timer(self.notify_delay, _notify)
             timer.daemon = True
             timer.start()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import asyncio
 import secrets
 import threading
@@ -29,6 +30,8 @@ from ..ranking import Ranking
 from ..task_report import task_report
 from ..task_store import Task, TaskStore
 from ..townhall_bridge import TownHallService
+
+_log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -69,6 +72,7 @@ class AppContext:
     find_claude_fn: Callable[[], str | None] = lambda: None
     find_codex_fn: Callable[[], str | None] = lambda: None
     usage_cache: dict = field(default_factory=dict)
+    usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0
     _usage_lock: threading.Lock = field(default_factory=threading.Lock)
     _usage_refreshing: bool = False
@@ -109,18 +113,27 @@ class AppContext:
                 return self.usage_cache["data"]
             self._usage_refreshing = True
         try:
+            return self._collect_usage()
+        finally:
+            with self._usage_lock:
+                self._usage_refreshing = False
+
+    def _collect_usage(self) -> dict:
+        """Read token usage and remember whether it worked, for the Quotas page."""
+        try:
             data = usage.collect(
                 self.settings.claude_home,
                 self.settings.codex_home,
                 self.settings.opencode_db,
                 data_dir=self.settings.data_dir,
             )
-            with self._usage_lock:
-                self.usage_cache = {"at": time.time(), "data": data}
-            return data
-        finally:
-            with self._usage_lock:
-                self._usage_refreshing = False
+        except Exception as exc:
+            self.usage_error = type(exc).__name__
+            raise
+        with self._usage_lock:
+            self.usage_cache = {"at": time.time(), "data": data}
+        self.usage_error = ""
+        return data
 
     def schedule_usage_refresh(self) -> None:
         """Kick off a background refresh if one is not already running."""
@@ -131,16 +144,10 @@ class AppContext:
 
         def _worker() -> None:
             try:
-                data = usage.collect(
-                    self.settings.claude_home,
-                    self.settings.codex_home,
-                    self.settings.opencode_db,
-                    data_dir=self.settings.data_dir,
-                )
-                with self._usage_lock:
-                    self.usage_cache = {"at": time.time(), "data": data}
-            except Exception:
-                pass
+                self._collect_usage()
+            except Exception as exc:
+                # The page keeps the last good figures; usage_error says they are old.
+                _log.warning("Token usage refresh failed (%s)", type(exc).__name__)
             finally:
                 with self._usage_lock:
                     self._usage_refreshing = False
@@ -178,6 +185,10 @@ class AppContext:
             with self._gemini_lock:
                 self.gemini_state.update(at=time.time(), msg="" if ok else msg)
                 return self.gemini_state["msg"]
+        except Exception as exc:
+            with self._gemini_lock:
+                self.gemini_state.update(at=time.time(), msg=f"no answer ({type(exc).__name__})")
+            raise
         finally:
             with self._gemini_lock:
                 self._gemini_refreshing = False
@@ -196,8 +207,10 @@ class AppContext:
                 ok, msg = fetch_gemini_quota(self.settings.data_dir)
                 with self._gemini_lock:
                     self.gemini_state.update(at=time.time(), msg="" if ok else msg)
-            except Exception:
-                pass
+            except Exception as exc:
+                with self._gemini_lock:
+                    self.gemini_state.update(at=time.time(), msg=f"no answer ({type(exc).__name__})")
+                _log.warning("Gemini quota refresh failed (%s)", type(exc).__name__)
             finally:
                 with self._gemini_lock:
                     self._gemini_refreshing = False

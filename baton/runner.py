@@ -484,8 +484,9 @@ class Runner:
     def _prompt(self, task: Task) -> str:
         try:
             choices = self.model_choices()
-        except Exception:  # never let model discovery stop a task
+        except Exception as exc:  # never let model discovery stop a task
             choices = ""
+            self._log(task, f"== Could not list models to recommend for the next task ({type(exc).__name__})")
         return build_prompt(task, choices=choices, owner_tag=self.owner_tag)
 
     # --------------------------------------------------------- execution loop

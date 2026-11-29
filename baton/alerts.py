@@ -15,6 +15,7 @@ Evaluates machine snapshots against thresholds and rolling baselines with:
 
 from __future__ import annotations
 
+import logging
 import statistics
 import threading
 import time
@@ -25,7 +26,21 @@ from typing import Any, Callable
 from . import db
 from .config import DEFAULT_TITLE
 
+_log = logging.getLogger(__name__)
+
 MIB = 1024.0 * 1024.0
+
+
+def local_gpu_busy(models, lang: str) -> bool | None:
+    """Whether a local model of this app is using the GPU; None when that cannot be read.
+
+    Unknown must not count as idle: "idle" is what lets the unusual-GPU alert fire.
+    """
+    try:
+        return any(m.get("uses_gpu") for m in models.overview(lang).get("models") or [])
+    except Exception as exc:
+        _log.warning("Could not read the local models' GPU use (%s)", type(exc).__name__)
+        return None
 SEVERITY_RANK = {"warn": 1, "bad": 2}
 ONE_SHOT_KINDS = frozenset({"login_unusual"})
 
@@ -76,8 +91,8 @@ class AlertEngine:
         if self.on_opened is not None:
             try:
                 self.on_opened(alert)
-            except Exception:
-                pass
+            except Exception as exc:
+                _log.warning("Alert notification hook failed (%s)", type(exc).__name__)
 
     def _open_or_update(
         self,
@@ -240,7 +255,7 @@ class AlertEngine:
         self,
         machines: list[dict[str, Any]],
         *,
-        local_gpu_busy: bool = False,
+        local_gpu_busy: bool | None = False,
         now: float | None = None,
         recent_samples_fn: Callable[[str], list[dict[str, Any]]] | None = None,
     ) -> list[dict[str, Any]]:
@@ -326,7 +341,9 @@ class AlertEngine:
                     opened.append(ev)
 
                 # 5. Unusual GPU load when local app has no active model loaded
-                if m.get("local") and local_gpu_busy:
+                if m.get("local") and local_gpu_busy is None:
+                    pass  # could not tell whether a model is loaded: neither open nor close the alert
+                elif m.get("local") and local_gpu_busy:
                     self._resolve_if_clear(conn, mid, "gpu_unusual", ts)
                 else:
                     ev = self._eval_hysteresis(

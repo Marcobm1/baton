@@ -8,6 +8,7 @@ import json
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from ..alerts import local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from .deps import CTX, AppContext
 
@@ -22,18 +23,10 @@ def _bearer_token(request: Request) -> str:
     return token.strip()
 
 
-def _local_gpu_busy(ctx: AppContext) -> bool:
-    try:
-        view = ctx.models.overview(ctx.settings.lang)
-        return any(m.get("uses_gpu") for m in view.get("models") or [])
-    except Exception:
-        return False
-
-
 def _evaluate(ctx: AppContext, cards: list[dict]) -> None:
     ctx.alerts.evaluate(
         cards,
-        local_gpu_busy=_local_gpu_busy(ctx),
+        local_gpu_busy=local_gpu_busy(ctx.models, ctx.settings.lang),
         recent_samples_fn=lambda mid: ctx.machines.recent_samples(mid, hours=24.0, limit=120),
     )
 

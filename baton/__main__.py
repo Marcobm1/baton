@@ -79,6 +79,9 @@ def _log_config() -> dict:
         fmt = config["formatters"][name]
         fmt["fmt"] = "%(asctime)s " + fmt["fmt"]
         fmt["datefmt"] = "%Y-%m-%d %H:%M:%S"
+    # Baton's own warnings (a background step that failed, a hook that raised)
+    # go to the same log, with the same date in front.
+    config["loggers"]["baton"] = {"handlers": ["default"], "level": "INFO", "propagate": False}
     return config
 
 

@@ -26,6 +26,9 @@ Baton is a small FastAPI app (`baton/`) plus a CLI. Read `README.md` first.
   only GitHub-made `actions/*` (plus `anthropics/claude-code-action` in
   `claude.yml`), pinned to a full commit SHA with the version in a comment.
 - No secrets in the repository; `.env` is ignored.
+- Never drop an error in silence: a broad `except Exception` logs what failed
+  (the exception type; never a secret), or carries `# silent: <reason>` on the
+  `except` line. `tests/test_silent_failures.py` checks it.
 
 ## Project status (Baton)
 

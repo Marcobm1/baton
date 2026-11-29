@@ -252,8 +252,9 @@ class Notifier:
         try:
             with db.connect(self.data_dir) as conn:
                 conn.execute("UPDATE alerts SET notified_at = ? WHERE id = ?", (time.time(), int(alert_id)))
-        except Exception:
-            pass
+        except Exception as exc:
+            # Without the stamp the same alert can be sent again.
+            _log.warning("Could not record that alert %s was notified (%s)", alert_id, type(exc).__name__)
 
     def notify_alert(self, alert: dict[str, Any]) -> None:
         """Hook for `AlertEngine.on_opened`: sends alert asynchronously and stamps `notified_at`."""

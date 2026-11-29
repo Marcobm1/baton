@@ -32,7 +32,8 @@ from markdown_it import MarkdownIt
 
 from . import __version__, quotas, usage
 from .agent_chat import AgentChats
-from .alerts import AlertEngine
+from .alerts import AlertEngine, local_gpu_busy
+from .background import Steps, secret_values
 from .auth import COOKIE_NAME, LoginRateLimiter, safe_next_path, verify_session_token
 from .chat_history import ChatHistory
 from .config import Settings
@@ -238,30 +239,34 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(update_requested.wait(), 300)
 
-    def _quota_tick():
-        # Refresh token usage, local machine metrics, and evaluate alerts in the background.
+    steps = Steps(logging.getLogger(__name__), secret_values(settings))
+
+    def _dispatch_map_tasks():
         if any(t.status_project_id for t in runner.queued()):
             runner.dispatch()
-        ctx.refresh_usage()
-        cards = machines.list_machines(refresh_local=True)
-        try:
-            gpu_busy = any(m.get("uses_gpu") for m in models.overview(settings.lang).get("models") or [])
-        except Exception:
-            gpu_busy = False
+
+    def _machines_and_alerts():
         alerts.evaluate(
-            cards,
-            local_gpu_busy=gpu_busy,
+            machines.list_machines(refresh_local=True),
+            local_gpu_busy=local_gpu_busy(models, settings.lang),
             recent_samples_fn=lambda mid: machines.recent_samples(mid, hours=24.0, limit=120),
         )
+
+    def _quota_tick():
+        # Once a minute. Each step runs on its own: a failed usage refresh must
+        # not skip the scheduler or the Town Hall schedules, and it is logged.
+        steps.run("map tasks", _dispatch_map_tasks)
+        steps.run("token usage", ctx.refresh_usage)
+        steps.run("machines and alerts", _machines_and_alerts)
         if scheduler.enabled:
-            scheduler.tick()
-        townhall_svc.tick_schedules()
+            steps.run("scheduler", scheduler.tick)
+        steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
         # those cards fresh even when nobody has the page open (every 5 minutes).
         if settings.opencode_go_key:
-            ctx.refresh_go()
+            steps.run("OpenCode Go quota", ctx.refresh_go)
         if find_agy():
-            ctx.refresh_gemini()
+            steps.run("Gemini quota", ctx.refresh_gemini)
 
     async def _loop(stopping: asyncio.Event):
         # Check once a minute whether usage or quota refreshes are due; work runs
@@ -270,7 +275,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             try:
                 await asyncio.to_thread(_quota_tick)
             except Exception:  # never let the loop die
-                pass
+                logging.getLogger(__name__).exception("Background tick failed")
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stopping.wait(), 60)
 
@@ -331,6 +336,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app = FastAPI(title="Baton", version=__version__, docs_url=None, redoc_url=None,
                   lifespan=lifespan)
     app.state.ctx = ctx
+    app.state.quota_tick = _quota_tick   # the minute tick, so tests can run it once
     app.state.agent_chats = agent_chats
     app.state.local_harness = local_harness
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")

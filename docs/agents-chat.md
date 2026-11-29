@@ -357,6 +357,21 @@ hold after Stop, Send now on each transport, limit, history, rejoin) and the
 opt-in browser test `tests/test_chat_browser.py` (queue, reload, hold, Send
 now, button contrast, desktop and phone, light and dark).
 
+Checked against the real CLIs on Marco's PC on 2026-11-29, in the scratch
+folder, with an approval pending as the running turn:
+
+| Agent | Send now | Result |
+|---|---|---|
+| Codex 0.171.0 | `turn/steer` | The turn kept running with its approval; the answer followed the added message |
+| Claude Code (Haiku) | interrupt, then next turn | The write was not made; the queued message was answered |
+| Gemini 3.8 Flash (ACP) | `session/cancel`, then next turn | Same |
+
+OpenCode could not be checked: its Go key was answering 403 that day.
+
+That check found one thing: Claude Code ends an interrupted turn with a result
+of subtype `error_during_execution`, which Baton showed as "Error" after every
+Stop. An interrupt Baton asked for is no longer reported as an error.
+
 Not covered yet: the local-model chat, which keeps its conversation in the
 page and needs its own design (CH-13).
 

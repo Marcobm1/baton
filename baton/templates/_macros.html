@@ -12,7 +12,7 @@
 
 {% macro rec_badge(rec) -%}
   {%- if rec and rec.agent -%}
-  <span class="badge rec" title="{{ t.recommended }}">★ {{ agents.get(rec.agent, rec.agent) }}{% if rec.model %} · {{ rec.model }}{% endif %}{% if rec.effort %} · {{ rec.effort }}{% endif %}</span>
+  <span class="badge rec" title="{{ t.recommended }}">{{ agents.get(rec.agent, rec.agent) }}{% if rec.model %} · {{ rec.model }}{% endif %}{% if rec.effort %} · {{ rec.effort }}{% endif %}</span>
   {%- endif -%}
 {%- endmacro %}
 

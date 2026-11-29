@@ -78,7 +78,7 @@ def test_draft_link_preselects_the_recommended_model(tmp_path, monkeypatch):
     assert "Launch next task" in cards and "agent=codex" in cards
     page = client.get("/p/u/demo?tab=next").text
     featured = page.split('class="next-up"', 1)[1].split("</section>", 1)[0]
-    assert "★ Codex · gpt-a · high" in featured and "Recommended: codex" not in featured
+    assert "Codex · gpt-a · high" in featured and "Recommended: codex" not in featured
     url = re.search(r'href="(/tasks/new\?[^"]+)">Launch next task →</a>', page)[1]
     form = client.get(html.unescape(url)).text
     assert re.search(r'value="local:codex" checked', form)

@@ -22,7 +22,7 @@
 <div class="chat-shell" data-chat-shell>
   <aside class="chat-sidebar" aria-label="{{ t.chat_history }}">
     <div class="chat-sidebar-head">
-      <button type="button" class="btn ghost small chat-new-wide" data-sidebar-new>＋ {{ t.chat_new }}</button>
+      <button type="button" class="btn ghost small chat-new-wide" data-sidebar-new>{{ icon('plus') }} {{ t.chat_new }}</button>
       <input type="search" class="thread-search" data-thread-search placeholder="{{ t.chat_search }}" aria-label="{{ t.chat_search }}">
     </div>
     <div class="thread-list" data-thread-list>
@@ -36,7 +36,7 @@
              {% if is_agent %}data-agents data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
-          <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-expanded="false" aria-label="{{ t.chat_history }}">☰</button>
+          <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('menu') }}</button>
           <h2 class="chat-topbar-title" data-chat-title>{{ active_thread.title if active_thread and active_thread.title else t.chat_new }}</h2>
           <div class="chat-topbar-meta">
             <span class="chat-meta-chip" data-chat-folder-badge hidden></span>
@@ -45,7 +45,7 @@
           </div>
         </div>
         <div class="chat-topbar-actions">
-          {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">＋</button>{% endif %}
+          {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
             <div class="chat-menu-pop" role="menu">
@@ -189,7 +189,7 @@
             <textarea data-text rows="1" placeholder="{{ t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
             <div class="composer-bar" data-composer-bar>
               <div class="composer-chips" data-composer-chips>
-                <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">＋</button>
+                <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">{{ icon('plus') }}</button>
                 <button type="button" class="cc-chip" data-cc-chip="agent" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_agent }}"></button>
                 <button type="button" class="cc-chip cc-chip-model" data-cc-chip="model" aria-haspopup="dialog" aria-expanded="false" title="{{ t.chat_model }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="effort" aria-haspopup="dialog" aria-expanded="false" title="{{ t.chat_effort }}"></button>

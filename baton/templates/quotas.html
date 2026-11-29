@@ -15,7 +15,7 @@
     {% if sched.claude_minutes and sched.codex_minutes %} · {% endif %}
     {% if sched.codex_minutes %}Codex /{{ sched.codex_minutes }}m{% endif %}
     {% if sched.hours %} ({{ sched.hours }}h){% endif %}
-    {% for name, r in sched_results.items() %} · {{ name|capitalize }} {% if r.ok %}<span title="{{ r.msg }}">✓</span>{% else %}<span class="stale" title="{{ r.msg }}">✗</span>{% endif %}{% endfor %}
+    {% for name, r in sched_results.items() %} · {{ name|capitalize }} {% if r.ok %}<span class="ok-mark" title="{{ r.msg }}">{{ icon('check') }}</span>{% else %}<span class="stale" title="{{ r.msg }}">{{ icon('x') }}</span>{% endif %}{% endfor %}
   </span>
   {% endif %}
 </div>

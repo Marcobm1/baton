@@ -49,18 +49,31 @@
 {%- elif name == 'auto' %}<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/>
 {%- elif name == 'light' %}<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>
 {%- elif name == 'dark' %}<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>
+{%- elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{%- elif name == 'menu' %}<path d="M4 7h16M4 12h16M4 17h16"/>
+{%- elif name == 'more' %}<circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+{%- elif name == 'check' %}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+{%- elif name == 'x' %}<path d="M6 6l12 12M18 6L6 18"/>
+{%- elif name == 'warn' %}<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.2"/>
+{%- elif name == 'play' %}<path d="M8 5.5v13l10-6.5z"/>
+{%- elif name == 'box' %}<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>
+{%- elif name == 'box-on' %}<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8 12.5l3 3 5-6"/>
 {%- endif %}</svg>
 {%- endmacro %}
+{# Daily work first, then the system pages. On a phone the first four are
+   tabs and the rest sit behind "More". #}
 {% set sections = [('projects', '/', t.projects), ('tasks', '/tasks', t.tasks_nav),
+                   ('chat', '/chat', t.chat_nav), ('townhall', '/townhall', t.townhall_nav),
                    ('quotas', '/quotas', t.quotas), ('models', '/models', t.models_nav),
-                   ('machines', '/machines', t.machines_nav), ('chat', '/chat', t.chat_nav),
-                   ('townhall', '/townhall', t.townhall_nav), ('ranking', '/ranking', t.ranking)] %}
+                   ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking)] %}
+{% set system_keys = ['quotas', 'models', 'machines', 'ranking'] %}
+{% set tab_keys = ['projects', 'tasks', 'chat', 'quotas'] %}
 <div class="shell">
   <aside class="sidebar">
     <div class="side-top">
       <a class="brand" href="/" title="{{ title }}">
         <span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="32" height="32"></span>
-        <span class="brand-text"><span class="brand-name">{{ title }}</span><span class="brand-version">v{{ version }}</span></span>
+        <span class="brand-text"><span class="brand-name">{{ title }}</span></span>
       </a>
       <button type="button" class="side-toggle" data-sidebar-toggle
               data-label-collapse="{{ t.sidebar_collapse }}" data-label-expand="{{ t.sidebar_expand }}"
@@ -68,23 +81,17 @@
         {{ icon('sidebar') }}
       </button>
     </div>
-    <p class="side-label">{{ t.nav_panel }}</p>
     {% set alert_n = active_alerts_count() if active_alerts_count is defined else 0 %}
     <nav class="side-nav" aria-label="{{ t.nav_panel }}">
       {% for key, href, label in sections %}
+      {% if key == system_keys[0] %}<hr class="side-sep">{% endif %}
       <a href="{{ href }}" title="{{ label }}" aria-label="{{ label }}"{% if nav == key %} aria-current="page"{% endif %}>{{ icon(key) }}<span class="side-text">{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</a>
       {% endfor %}
     </nav>
     <div class="side-foot">
-      <p class="side-label">{{ t.theme }}</p>
-      <div class="theme-switch" role="group" aria-label="{{ t.theme }}">
-        {% for key in ['auto', 'light', 'dark'] %}
-        <button type="button" data-theme-choice="{{ key }}" aria-pressed="false" title="{{ t['theme_' ~ key] }}">
-          {{ icon(key) }}<span>{{ t['theme_' ~ key] }}</span></button>
-        {% endfor %}
-      </div>
       <button type="button" class="theme-cycle side-theme-cycle" data-theme-cycle aria-label="{{ t.theme }}" title="{{ t.theme }}">
         <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
+        <span class="side-text">{{ t.theme }}</span>
       </button>
       {% if auth_enabled %}
       <form method="post" action="/logout" class="side-logout">
@@ -92,7 +99,6 @@
         <button type="submit" class="btn-link" title="{{ t.auth_sign_out }}" aria-label="{{ t.auth_sign_out }}">{{ icon('logout') }}<span class="side-text">{{ t.auth_sign_out }}</span></button>
       </form>
       {% endif %}
-      <p class="side-meta"><a href="https://github.com/Marcobm1/baton">GitHub</a></p>
     </div>
   </aside>
 
@@ -107,9 +113,17 @@
   <main>{% block main %}{% endblock %}</main>
 
   <nav class="tab-bar" aria-label="{{ t.nav_panel }}">
-    {% for key, href, label in sections %}
-    <a href="{{ href }}" {% if nav == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="tab-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</a>
+    {% for key, href, label in sections if key in tab_keys %}
+    <a href="{{ href }}" {% if nav == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span></a>
     {% endfor %}
+    <details class="tab-more" data-tab-more>
+      <summary{% if nav in sections|map(attribute=0)|reject('in', tab_keys)|list %} aria-current="page"{% endif %}>{{ icon('more') }}<span>{{ t.nav_more }}</span>{% if alert_n %}<span class="tab-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</summary>
+      <div class="tab-more-sheet">
+        {% for key, href, label in sections if key not in tab_keys %}
+        <a href="{{ href }}" {% if nav == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge">{{ alert_n }}</span>{% endif %}</a>
+        {% endfor %}
+      </div>
+    </details>
   </nav>
 </div>
 <script src="/static/theme.js?v={{ css_v }}" defer></script>

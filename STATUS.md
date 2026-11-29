@@ -138,8 +138,10 @@ links:
   [Findings F1–F4](docs/review-2026-11-29.md#findings). Verified with `tests/test_reliability.py` and `tests/test_visual_smoke.py`.
 - [x] [GN-52] 2026-11-29 RV-B: Map as the first view of every project, with a one-row header (after: GN-51)
   [Project page layout](docs/project-detail.md#map-first-rv-b-2026-11-29). The map toolbar moved from 549 to 388 px on desktop and from 821 to 622 px at 390 px.
-- [ ] [GN-53] RV-C: Visual cleanup across the app (after: GN-52)
-  [Findings U2–U6](docs/review-2026-11-29.md#findings): one SVG icon set, plain labels, short copy, grouped sidebar, four phone tabs plus More, one language per page.
+- [x] [GN-53] 2026-11-29 RV-C: Visual cleanup across the app (after: GN-52)
+  [What changed](docs/design.md#visual-cleanup-rv-c-2026-11-29). Verified with the visual smoke test and desktop and 390 px screenshots.
+- [ ] [GN-57] RV-C2: Remaining copy and language clean-up (after: GN-53)
+  Left out of RV-C: symbols drawn by scripts (`task-map.js`, `chat-common.js`: ✓ ✕ ☐ ☑), task messages and quota errors stored in English, the cryptic refresh line on Quotas, the long statistics column on Ranking, and 13 help texts still over 160 characters.
   Recommended: claude-code, opus, medium
 - [ ] [GN-54] RV-D: Reorganise the Town Hall page (after: GN-53)
   [Finding U7](docs/review-2026-11-29.md#findings): history first, short "New session" with advanced options folded, scheduling in a dialog.
@@ -174,6 +176,7 @@ links:
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ## Log
+- 2026-11-29 (claude-code): RV-C: grouped sidebar with one theme button, four phone tabs plus More, SVG icons instead of symbols in templates, sentence-case labels, shorter help texts. Left-overs in GN-57.
 - 2026-11-29 (claude-code): RV-B: projects open on the map, one-row header, owner actions and running work fold into one line each, merge checks after the first paint.
 - 2026-11-29 (claude-code): General review and RV-A: templates load once, restart notice, dated and rotated log, compressed and cached static files, visual smoke test for every page. Added RV-B…RV-E and GN-56.
 - 2026-11-29 (claude-code): Audited unpushed work and Baton tasks: committed Codex's GN-46 (its dates said 2026-08-12), and added GN-47?GN-50 for the two conflicting PRs, the failed page-optimisation task and leftover worktrees.

@@ -259,3 +259,18 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   `huo-icon-192.png`, `huo-icon-512.png`), plus `theme-color` light/dark and
   standalone iOS/Android meta tags on both `base.html` and `login.html`.
 
+## Visual cleanup (RV-C, 2026-11-29)
+
+- **Sidebar:** brand on one line (a long title is cut with an ellipsis), no
+  "Dashboard" label, no version, no GitHub link. Work pages (Projects, Tasks,
+  Chat, Town Hall), a rule, then system pages (Quotas, Models, Machines,
+  Ranking). One theme button that cycles Auto, Light, Dark.
+- **Phone tab bar:** Projects, Tasks, Chat, Quotas and **More** (a `<details>`
+  sheet with the other four). Eight tabs did not fit.
+- **Icons:** templates use the `icon()` macro in `base.html` (plus, menu, more,
+  check, x, warn, play, box, box-on) instead of ＋ ☰ ✓ ✗ ✕ ⚠ ▶ ☐ ☑. Decorative
+  ones (★ ☁ 🖥 🔒 ↺) are gone. Text arrows (← → ↗) stay.
+- **Labels:** form labels, section headings and table headers are sentence
+  case in the text face. Uppercase monospace stays for state chips only.
+- **Copy:** "New task"; shorter queue, merge, token and map hints; "1 job".
+

@@ -92,3 +92,62 @@ def test_log_has_timestamps_and_rotates_once_at_startup(tmp_path):
     assert log.exists() and not (tmp_path / "baton.log.1").exists()
     _rotate_log(log, max_bytes=10)
     assert not log.exists() and (tmp_path / "baton.log.1").read_text(encoding="utf-8") == "x" * 50
+
+
+def test_an_open_event_stream_does_not_hold_up_a_restart(monkeypatch):
+    """A page left on the task map kept Baton down after a self-update until the tab was closed."""
+    import asyncio
+    import logging
+    import socket
+    import threading
+    import time
+
+    import httpx
+    from fastapi import FastAPI
+    from fastapi.responses import StreamingResponse
+
+    from baton import __main__ as cli
+
+    app = FastAPI()
+
+    @app.get("/stream")
+    async def stream():
+        async def forever():
+            while True:
+                yield ": keepalive\n\n"
+                await asyncio.sleep(0.2)
+        return StreamingResponse(forever(), media_type="text/event-stream")
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    monkeypatch.setattr(cli, "SHUTDOWN_GRACE", 1)
+    server = cli._server(app, "127.0.0.1", port)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    try:
+        for _ in range(100):
+            if server.started:
+                break
+            time.sleep(0.05)
+        opened = threading.Event()
+
+        def reader():
+            try:
+                with httpx.stream("GET", f"http://127.0.0.1:{port}/stream", timeout=None) as response:
+                    for _line in response.iter_lines():
+                        opened.set()
+            except httpx.HTTPError:
+                pass   # the server cut the stream, which is the point
+
+        threading.Thread(target=reader, daemon=True).start()
+        assert opened.wait(5)
+        server.should_exit = True
+        thread.join(timeout=8)
+        assert not thread.is_alive()
+    finally:
+        server.should_exit = True
+        # The server's log setup stops "baton" records from reaching pytest's handler.
+        baton_log = logging.getLogger("baton")
+        baton_log.handlers.clear()
+        baton_log.propagate = True

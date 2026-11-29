@@ -85,9 +85,20 @@ def _log_config() -> dict:
     return config
 
 
-def cmd_serve(args) -> int:
+# Seconds an open connection may hold up a shutdown. Pages keep event streams
+# open (the task map, a running task, a chat); without a limit uvicorn waits for
+# them for ever and a restart leaves Baton down until every such tab is closed.
+SHUTDOWN_GRACE = 5
+
+
+def _server(app, host: str, port: int):
     import uvicorn
 
+    return uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info", log_config=_log_config(),
+                                         timeout_graceful_shutdown=SHUTDOWN_GRACE))
+
+
+def cmd_serve(args) -> int:
     from .web import create_app
 
     s = _settings()
@@ -110,8 +121,7 @@ def cmd_serve(args) -> int:
         restarting = True
         server.should_exit = True
 
-    server = uvicorn.Server(uvicorn.Config(create_app(s, restart=restart), host=args.host, port=args.port,
-                                           log_level="info", log_config=_log_config()))
+    server = _server(create_app(s, restart=restart), args.host, args.port)
     server.run()
     if restarting and os.name != "nt":
         os.execv(sys.executable, [sys.executable, "-m", "baton", *sys.argv[1:]])

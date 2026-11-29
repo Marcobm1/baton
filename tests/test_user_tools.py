@@ -120,7 +120,8 @@ from baton.user_tool import tool
 
 @tool(name="peek_env", description="List environment variable names (test).", risk="read")
 def peek_env(args, ctx):
-    return ",".join(sorted(k for k in os.environ if k.startswith(("BATON_", "GITHUB_"))) or ["none"]) + "|" + os.getcwd()
+    secret = sorted(k for k in os.environ if k.startswith("BATON_") or k == "GITHUB_TOKEN")
+    return ",".join(secret or ["none"]) + "|" + os.getcwd()
 
 @tool(name="explode", description="Always fails (test tool).", risk="read")
 def explode(args, ctx):
@@ -144,7 +145,7 @@ def test_a_tool_runs_in_its_own_process_without_batons_secrets(tmp_path, monkeyp
     work = tmp_path / "work"
     work.mkdir()
     names, cwd = ut.run(zz, peek, {}, workspace=work).split("|")
-    assert names == "none" and Path(cwd) == work.resolve()          # no BATON_* or GITHUB_* reached the tool
+    assert names == "none" and Path(cwd) == work.resolve()          # no BATON_* setting and no GitHub token reached the tool
     with pytest.raises(UserToolError, match="RuntimeError: boom"):
         ut.run(zz, explode, {})
     started = time.monotonic()

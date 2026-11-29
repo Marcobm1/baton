@@ -41,10 +41,13 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
+from .chat_queue import PromptQueue
 from .ping import find_codex
 from .sandbox import stop_container
 
 _log = logging.getLogger(__name__)
+
+STEER_TIMEOUT = 15   # seconds for Codex to accept input into the running turn
 
 _APPROVAL_METHODS = frozenset({
     "item/commandExecution/requestApproval",
@@ -114,7 +117,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat:
+class CodexChat(PromptQueue):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -150,6 +153,7 @@ class CodexChat:
         self._saw_delta = False
         self._cancelled = False
         self._title = ""
+        self._queue_init()
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -268,10 +272,24 @@ class CodexChat:
         finally:
             self._resolve_all("cancelled")
             self._record_session(self.session_id)
-            with self.cond:
-                self.busy = False
-                self.last_active = time.time()
-                self.cond.notify_all()
+            self._finish_turn()
+
+    def steer(self, text: str) -> bool:
+        """Add `text` to the running turn (`turn/steer`), so "Send now" does not lose it."""
+        turn_id = self._turn_id
+        if not (self.client and self.busy and turn_id):
+            return False
+        try:
+            self.client.request("turn/steer", {
+                "threadId": self.session_id,
+                "expectedTurnId": turn_id,
+                "input": [{"type": "text", "text": text}],
+            }, STEER_TIMEOUT)
+            return True
+        except AcpError as exc:
+            # An older Codex, or the turn ended meanwhile: the caller interrupts instead.
+            _log.warning("Codex did not take the message into the running turn (%s)", type(exc).__name__)
+            return False
 
     def cancel(self) -> None:
         if self.client and self.busy:
@@ -291,6 +309,7 @@ class CodexChat:
             was = self.alive
             self.alive = False
             self.cond.notify_all()
+        self._queue_clear()
         self._turn_done.set()
         self._resolve_all("cancelled")
         if self.client:

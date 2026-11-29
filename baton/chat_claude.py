@@ -41,6 +41,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
+from .chat_queue import PromptQueue
 from .ping import _NO_WINDOW, find_claude
 from .proc import attach_job, close_job, kill_tree
 from .sandbox import stop_container
@@ -210,7 +211,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat:
+class ClaudeChat(PromptQueue):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -245,6 +246,7 @@ class ClaudeChat:
         self._saw_text = False
         self._cancelled = False
         self._title = ""
+        self._queue_init()
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -324,10 +326,7 @@ class ClaudeChat:
                     self.emit("error", text=f"Claude Code did not finish the turn in {self.turn_timeout:.0f} s.")
         finally:
             self._resolve_all("cancelled")
-            with self.cond:
-                self.busy = False
-                self.last_active = time.time()
-                self.cond.notify_all()
+            self._finish_turn()
 
     def cancel(self) -> None:
         if self.client and self.busy:
@@ -344,6 +343,7 @@ class ClaudeChat:
             was = self.alive
             self.alive = False
             self.cond.notify_all()
+        self._queue_clear()
         self._turn_done.set()
         self._resolve_all("cancelled")
         if self.client:

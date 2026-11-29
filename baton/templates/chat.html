@@ -183,6 +183,7 @@
       <div class="chat-dock" data-chat-dock>
         <div class="chat-dock-inner">
           <button type="button" class="scroll-bottom" data-scroll-bottom hidden aria-label="{{ t.chat_scroll_bottom }}">↓</button>
+          {% if is_agent %}<div class="cc-queue" data-queue hidden aria-live="polite"></div>{% endif %}
           <form class="chat-input composer" data-form>
             <input type="file" data-attach-input accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
             <div class="attach-bar" data-attach-bar hidden></div>

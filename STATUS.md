@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Sync task-map instructions to honeypot-awareness
+next: Sync task-map instructions to townhall
 updated: 2026-11-29
 updated_by: human
 open_source: true
@@ -75,7 +75,7 @@ links:
   Verify it preserves groups, IDs, dependency suffixes and two-space indented subtasks.
   Repo: Marcobm1/Cairn
   Recommended: codex, gpt-6.2-sol, low
-- [ ] [GN-41] Sync task-map instructions to honeypot-awareness
+- [x] [GN-41] 2026-11-29 Sync task-map instructions to honeypot-awareness
   Copy the same task-map bullet into [AGENTS.md](https://github.com/Marcobm1/honeypot-awareness/blob/main/AGENTS.md)
   and verify groups, IDs, dependency suffixes and subtask indentation.
   Repo: Marcobm1/honeypot-awareness

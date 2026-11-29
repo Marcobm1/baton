@@ -181,6 +181,9 @@ exercises.
 
 #### CH-10 Tool registry
 
+**Done on 2026-11-29**; explained in
+[local-harness.md](local-harness.md#how-a-tool-is-defined-ch-10-2026-11-29).
+
 The nine built-in tools move from the `if` chain into a registry: a name, the
 JSON schema the model sees, the function, and its risk (`read`, `write`,
 `command`, `network`). Behaviour does not change; the existing tests are the

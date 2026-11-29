@@ -53,6 +53,7 @@ import httpx
 
 from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
+from .tool_registry import ToolContext, ToolRegistry
 
 _log = logging.getLogger(__name__)
 
@@ -928,140 +929,167 @@ def run_command_exec(workspace: Path, command: str, *, run: "HarnessRun") -> str
 
 # --------------------------------------------------- Tool schemas & prompts
 
+# ------------------------------------------------------- The tools (CH-10)
+# One record per tool: what the model is told, how the chat draws it, what it
+# may do, whether it asks first, and the function that runs it. See
+# baton/tool_registry.py for what each field means. To add a tool, add a block
+# here; nothing else in this file names tools one by one.
+
+TOOLS = ToolRegistry()
+
+
+@TOOLS.tool(
+    name="web_search", kind="search", risk="network",
+    description="Search the public internet for up-to-date information, documentation, news, or facts. Returns titles, URLs, and snippets.",
+    parameters={
+        "query": {"type": "string", "description": "Search query."},
+        "max_results": {"type": "integer", "description": "Number of results (1-8, default 5)."},
+    },
+    required=["query"], title_from="query",
+)
+def _tool_web_search(args: dict[str, Any], ctx: ToolContext) -> str:
+    return web_search(
+        str(args.get("query") or ""),
+        max_results=int(args.get("max_results") or 5),
+        search_url=ctx.manager.search_url,
+        brave_api_key=ctx.manager.brave_api_key,
+        tavily_api_key=ctx.manager.tavily_api_key,
+        client_factory=ctx.manager.http_client_factory,
+    )
+
+
+@TOOLS.tool(
+    name="fetch_url", kind="fetch", risk="network",
+    description="Download and extract readable text from a public HTTP/HTTPS web page URL.",
+    parameters={
+        "url": {"type": "string", "description": "Full http:// or https:// URL to fetch."},
+        "max_chars": {"type": "integer", "description": "Maximum characters to return (500-12000, default 6000)."},
+    },
+    required=["url"], title_from="url", title_limit=90,
+)
+def _tool_fetch_url(args: dict[str, Any], ctx: ToolContext) -> str:
+    return fetch_url(
+        str(args.get("url") or ""),
+        max_chars=int(args.get("max_chars") or FETCH_DEFAULT_CHARS),
+        client_factory=ctx.manager.http_client_factory,
+        resolve_fn=ctx.manager.resolve_fn,
+    )
+
+
+@TOOLS.tool(
+    name="get_datetime", kind="utility", risk="read",
+    description="Get the current local and UTC date, time, weekday, and timezone.",
+)
+def _tool_get_datetime(args: dict[str, Any], ctx: ToolContext) -> str:
+    return get_datetime()
+
+
+@TOOLS.tool(
+    name="calculate", kind="utility", risk="read",
+    description="Evaluate a mathematical expression accurately (arithmetic, powers, sqrt, trig, log, exp, factorial, pi, e).",
+    parameters={"expression": {"type": "string", "description": "Math expression, e.g. 'sqrt(2) * 150 + 3**4'."}},
+    required=["expression"], title_from="expression",
+)
+def _tool_calculate(args: dict[str, Any], ctx: ToolContext) -> str:
+    return safe_calculate(str(args.get("expression") or ""))
+
+
+@TOOLS.tool(
+    name="list_files", kind="read", risk="read", needs_workspace=True,
+    description="List files and subdirectories inside the selected workspace folder.",
+    parameters={"path": {"type": "string", "description": "Relative directory path (default '.')."}},
+    title_from="path", title_limit=90, title_default=".",
+)
+def _tool_list_files(args: dict[str, Any], ctx: ToolContext) -> str:
+    return list_files(ctx.run.workspace, str(args.get("path") or "."))
+
+
+def _confirm_env_read(args: dict[str, Any], ctx: ToolContext, pretty_input: str) -> dict[str, Any] | None:
+    """Reading is free, except a `.env` file: that asks, because it holds secrets."""
+    target, display = resolve_workspace_path(ctx.run.workspace, str(args.get("path") or ""))
+    if not is_env_file(target):
+        return None
+    return {"kind": "read", "title": f"read_file (.env): {display}", "locations": [display], "input": pretty_input}
+
+
+@TOOLS.tool(
+    name="read_file", kind="read", risk="read", needs_workspace=True, confirm=_confirm_env_read,
+    description="Read lines from a text file inside the selected workspace folder.",
+    parameters={
+        "path": {"type": "string", "description": "Relative path to the file."},
+        "start_line": {"type": "integer", "description": "1-based start line (default 1)."},
+        "max_lines": {"type": "integer", "description": "Maximum lines to read (1-400, default 200)."},
+    },
+    required=["path"], title_from="path", title_limit=90, title_default=".",
+)
+def _tool_read_file(args: dict[str, Any], ctx: ToolContext) -> str:
+    return read_file(
+        ctx.run.workspace,
+        str(args.get("path") or ""),
+        start_line=int(args.get("start_line") or 1),
+        max_lines=int(args.get("max_lines") or 200),
+    )
+
+
+@TOOLS.tool(
+    name="search_files", kind="search", risk="read", needs_workspace=True,
+    description="Search for text or a regex across files inside the selected workspace folder.",
+    parameters={
+        "query": {"type": "string", "description": "Text or regex pattern to find."},
+        "glob": {"type": "string", "description": "Optional filename/path glob filter (default '*')."},
+        "regex": {"type": "boolean", "description": "Treat query as regular expression (default false)."},
+    },
+    required=["query"], title_from="query",
+)
+def _tool_search_files(args: dict[str, Any], ctx: ToolContext) -> str:
+    return search_files(
+        ctx.run.workspace,
+        str(args.get("query") or ""),
+        glob=str(args.get("glob") or "*"),
+        regex=bool(args.get("regex", False)),
+    )
+
+
+def _confirm_write(args: dict[str, Any], ctx: ToolContext, pretty_input: str) -> dict[str, Any] | None:
+    """Show the owner the exact change before anything is written."""
+    _, display, diffs = write_file_preview(ctx.run.workspace, str(args.get("path") or ""), args.get("content", ""))
+    return {"kind": "edit", "title": f"write_file: {display}", "diffs": diffs}
+
+
+@TOOLS.tool(
+    name="write_file", kind="edit", risk="write", needs_workspace=True, confirm=_confirm_write,
+    description="Create or overwrite a text file inside the selected workspace folder. Requires owner confirmation.",
+    parameters={
+        "path": {"type": "string", "description": "Relative path to write."},
+        "content": {"type": "string", "description": "Complete UTF-8 content for the file."},
+    },
+    required=["path", "content"], title_from="path", title_limit=90, title_default=".",
+)
+def _tool_write_file(args: dict[str, Any], ctx: ToolContext) -> str:
+    return write_file_apply(ctx.run.workspace, str(args.get("path") or ""), str(args.get("content") or ""))
+
+
+def _confirm_command(args: dict[str, Any], ctx: ToolContext, pretty_input: str) -> dict[str, Any] | None:
+    """Show the owner the exact command before it runs."""
+    command = str(args.get("command") or "").strip()
+    if not command:
+        raise ToolError("Command cannot be empty.")
+    return {"kind": "execute", "title": "run_command", "command": command}
+
+
+@TOOLS.tool(
+    name="run_command", kind="execute", risk="command", needs_workspace=True, confirm=_confirm_command,
+    description="Run a shell command inside the selected workspace folder. Requires owner confirmation.",
+    parameters={"command": {"type": "string", "description": "Exact shell command to execute."}},
+    required=["command"], title_from="command", title_limit=90,
+)
+def _tool_run_command(args: dict[str, Any], ctx: ToolContext) -> str:
+    return run_command_exec(ctx.run.workspace, str(args.get("command") or ""), run=ctx.run)
+
+
 def tool_schemas(*, has_workspace: bool) -> list[dict[str, Any]]:
     """OpenAI-compatible function tool definitions sent to llama-server."""
-    tools: list[dict[str, Any]] = [
-        {
-            "type": "function",
-            "function": {
-                "name": "web_search",
-                "description": "Search the public internet for up-to-date information, documentation, news, or facts. Returns titles, URLs, and snippets.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "query": {"type": "string", "description": "Search query."},
-                        "max_results": {"type": "integer", "description": "Number of results (1-8, default 5)."},
-                    },
-                    "required": ["query"],
-                },
-            },
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "fetch_url",
-                "description": "Download and extract readable text from a public HTTP/HTTPS web page URL.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "url": {"type": "string", "description": "Full http:// or https:// URL to fetch."},
-                        "max_chars": {"type": "integer", "description": "Maximum characters to return (500-12000, default 6000)."},
-                    },
-                    "required": ["url"],
-                },
-            },
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "get_datetime",
-                "description": "Get the current local and UTC date, time, weekday, and timezone.",
-                "parameters": {"type": "object", "properties": {}},
-            },
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "calculate",
-                "description": "Evaluate a mathematical expression accurately (arithmetic, powers, sqrt, trig, log, exp, factorial, pi, e).",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "expression": {"type": "string", "description": "Math expression, e.g. 'sqrt(2) * 150 + 3**4'."},
-                    },
-                    "required": ["expression"],
-                },
-            },
-        },
-    ]
-    if has_workspace:
-        tools.extend([
-            {
-                "type": "function",
-                "function": {
-                    "name": "list_files",
-                    "description": "List files and subdirectories inside the selected workspace folder.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "path": {"type": "string", "description": "Relative directory path (default '.')."},
-                        },
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "read_file",
-                    "description": "Read lines from a text file inside the selected workspace folder.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "path": {"type": "string", "description": "Relative path to the file."},
-                            "start_line": {"type": "integer", "description": "1-based start line (default 1)."},
-                            "max_lines": {"type": "integer", "description": "Maximum lines to read (1-400, default 200)."},
-                        },
-                        "required": ["path"],
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "search_files",
-                    "description": "Search for text or a regex across files inside the selected workspace folder.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "query": {"type": "string", "description": "Text or regex pattern to find."},
-                            "glob": {"type": "string", "description": "Optional filename/path glob filter (default '*')."},
-                            "regex": {"type": "boolean", "description": "Treat query as regular expression (default false)."},
-                        },
-                        "required": ["query"],
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "write_file",
-                    "description": "Create or overwrite a text file inside the selected workspace folder. Requires owner confirmation.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "path": {"type": "string", "description": "Relative path to write."},
-                            "content": {"type": "string", "description": "Complete UTF-8 content for the file."},
-                        },
-                        "required": ["path", "content"],
-                    },
-                },
-            },
-            {
-                "type": "function",
-                "function": {
-                    "name": "run_command",
-                    "description": "Run a shell command inside the selected workspace folder. Requires owner confirmation.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "command": {"type": "string", "description": "Exact shell command to execute."},
-                        },
-                        "required": ["command"],
-                    },
-                },
-            },
-        ])
-    return tools
+    return TOOLS.schemas(has_workspace=has_workspace)
 
 
 def harness_system_prompt(*, folder_label: str = "", has_workspace: bool = False) -> str:
@@ -1268,35 +1296,15 @@ class LocalHarnessManager:
 
 # ---------------------------------------------- Tool metadata & execution
 
-_TOOL_KINDS = {
-    "web_search": "search",
-    "fetch_url": "fetch",
-    "get_datetime": "utility",
-    "calculate": "utility",
-    "list_files": "read",
-    "read_file": "read",
-    "search_files": "search",
-    "write_file": "edit",
-    "run_command": "execute",
-}
+def _tool_kind(name: str) -> str:
+    """How the chat draws a call; an unknown name still gets a row, so its failure is visible."""
+    known = TOOLS.get(name)
+    return known.kind if known else "tool"
 
 
 def _tool_title(name: str, args: dict[str, Any]) -> str:
-    if name == "web_search":
-        return f"web_search: {str(args.get('query') or '')[:80]}"
-    if name == "fetch_url":
-        return f"fetch_url: {str(args.get('url') or '')[:90]}"
-    if name == "calculate":
-        return f"calculate: {str(args.get('expression') or '')[:80]}"
-    if name == "get_datetime":
-        return "get_datetime"
-    if name in ("list_files", "read_file", "write_file"):
-        return f"{name}: {str(args.get('path') or '.')[:90]}"
-    if name == "search_files":
-        return f"search_files: {str(args.get('query') or '')[:80]}"
-    if name == "run_command":
-        return f"run_command: {str(args.get('command') or '')[:90]}"
-    return name
+    known = TOOLS.get(name)
+    return known.describe(args) if known else name
 
 
 def _clip(text: str, limit: int = TOOL_RESULT_MAX_CHARS) -> str:
@@ -1456,56 +1464,12 @@ def _dispatch_tool(
     run: HarnessRun,
     manager: LocalHarnessManager,
 ) -> str:
-    if name == "web_search":
-        return web_search(
-            str(args.get("query") or ""),
-            max_results=int(args.get("max_results") or 5),
-            search_url=manager.search_url,
-            brave_api_key=manager.brave_api_key,
-            tavily_api_key=manager.tavily_api_key,
-            client_factory=manager.http_client_factory,
-        )
-    if name == "fetch_url":
-        return fetch_url(
-            str(args.get("url") or ""),
-            max_chars=int(args.get("max_chars") or FETCH_DEFAULT_CHARS),
-            client_factory=manager.http_client_factory,
-            resolve_fn=manager.resolve_fn,
-        )
-    if name == "get_datetime":
-        return get_datetime()
-    if name == "calculate":
-        return safe_calculate(str(args.get("expression") or ""))
-    if name == "list_files":
+    known = TOOLS.get(name)
+    if known is None:
+        raise ToolError(f"Unknown tool '{name}'.")
+    if known.needs_workspace:
         assert run.workspace is not None
-        return list_files(run.workspace, str(args.get("path") or "."))
-    if name == "read_file":
-        assert run.workspace is not None
-        return read_file(
-            run.workspace,
-            str(args.get("path") or ""),
-            start_line=int(args.get("start_line") or 1),
-            max_lines=int(args.get("max_lines") or 200),
-        )
-    if name == "search_files":
-        assert run.workspace is not None
-        return search_files(
-            run.workspace,
-            str(args.get("query") or ""),
-            glob=str(args.get("glob") or "*"),
-            regex=bool(args.get("regex", False)),
-        )
-    if name == "write_file":
-        assert run.workspace is not None
-        return write_file_apply(
-            run.workspace,
-            str(args.get("path") or ""),
-            str(args.get("content") or ""),
-        )
-    if name == "run_command":
-        assert run.workspace is not None
-        return run_command_exec(run.workspace, str(args.get("command") or ""), run=run)
-    raise ToolError(f"Unknown tool '{name}'.")
+    return known.handler(args, ToolContext(run=run, manager=manager))
 
 
 async def _run_with_keepalive(
@@ -1712,7 +1676,8 @@ async def run_harness_stream(
                 call_id = tc["id"]
                 name = tc["name"].strip()
                 raw_args = tc["arguments"] or "{}"
-                kind = _TOOL_KINDS.get(name, "tool")
+                known = TOOLS.get(name)
+                kind = _tool_kind(name)
 
                 try:
                     parsed_args = json.loads(raw_args) if raw_args.strip() else {}
@@ -1740,33 +1705,17 @@ async def run_harness_stream(
                 preview_diffs: list[dict[str, str]] = []
 
                 try:
-                    if name in ("list_files", "read_file", "search_files", "write_file", "run_command"):
-                        if run.workspace is None:
-                            raise ToolError(
-                                f"Tool '{name}' is unavailable because no workspace folder is selected."
-                            )
-                    if name == "write_file":
-                        _, display, preview_diffs = write_file_preview(
-                            run.workspace, str(parsed_args.get("path") or ""), parsed_args.get("content", "")
+                    if known is not None and known.needs_workspace and run.workspace is None:
+                        raise ToolError(
+                            f"Tool '{name}' is unavailable because no workspace folder is selected."
                         )
-                        needs_confirm = True
-                        perm_payload = {"kind": "edit", "title": f"write_file: {display}", "diffs": preview_diffs}
-                    elif name == "run_command":
-                        cmd_str = str(parsed_args.get("command") or "").strip()
-                        if not cmd_str:
-                            raise ToolError("Command cannot be empty.")
-                        needs_confirm = True
-                        perm_payload = {"kind": "execute", "title": "run_command", "command": cmd_str}
-                    elif name == "read_file":
-                        target, display = resolve_workspace_path(run.workspace, str(parsed_args.get("path") or ""))
-                        if is_env_file(target):
+                    # The tool says whether the owner must answer first, and what to show.
+                    if known is not None and known.confirm is not None:
+                        asked = known.confirm(parsed_args, ToolContext(run=run, manager=manager), pretty_input)
+                        if asked is not None:
                             needs_confirm = True
-                            perm_payload = {
-                                "kind": "read",
-                                "title": f"read_file (.env): {display}",
-                                "locations": [display],
-                                "input": pretty_input,
-                            }
+                            perm_payload = asked
+                            preview_diffs = asked.get("diffs") or []
                 except ToolError as exc:
                     err_msg = str(exc)
                     yield _sse({

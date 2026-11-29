@@ -44,7 +44,7 @@ def test_simulated_claude_errors(detail, reason, advice):
 def test_old_success_and_remote_branch(detail):
     log = "== Running Claude Code…\nFixed escaping.\n12 passed in 2s\n== Agent finished (exit code 0)"
     html = detail("done", log, branch="baton/old", steps=["12:00:00 Branch pushed to GitHub"])
-    overview, details = html.split("<details")
+    overview, details = html.split("<details", 1)
     assert "Fixed escaping." in overview and "12 passed" in overview
     assert 'href="https://github.com/x/demo/tree/baton/old"' in overview
     assert 'class="log"' in details

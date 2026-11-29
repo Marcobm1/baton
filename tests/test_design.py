@@ -41,7 +41,7 @@ def test_theme_switch_on_every_page(tmp_path, monkeypatch, lang):
         head = page[:page.index("</head>")]
         # The saved theme is applied by an inline script before the stylesheet loads.
         assert head.index('localStorage.getItem("baton-theme")') < head.index("/static/style.css"), path
-        assert page.count("data-theme-choice=") == 3 and "data-theme-cycle" in page, path
+        assert "data-theme-choice=" not in page and page.count("data-theme-cycle") == 2, path
         assert 'class="tab-bar"' in page and 'class="sidebar"' in page, path
     assert client.get("/static/theme.js").status_code == 200
 

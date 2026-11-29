@@ -48,3 +48,12 @@
     try { activeTab.scrollIntoView({ inline: "center", block: "nearest" }); } catch (e) {}
   }
 })();
+
+// Phone "More" menu: close it with a tap outside or Escape.
+(function () {
+  var more = document.querySelector("[data-tab-more]");
+  if (!more) return;
+  document.addEventListener("click", function (ev) { if (more.open && !more.contains(ev.target)) more.open = false; });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") more.open = false; });
+})();
+

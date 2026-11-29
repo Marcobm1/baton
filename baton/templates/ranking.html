@@ -56,7 +56,7 @@
     <h2 id="board-title">{{ t.score_chart }}</h2>
     <div class="board-controls">
       <a class="chip toggle" href="{{ q({'real': none if real else 1, 'page': none}) }}" role="switch" aria-checked="{{ 'true' if real else 'false' }}"
-         title="{{ t.view_help_real }}"{% if real %} aria-current="true"{% endif %}>{{ '☑' if real else '☐' }} {{ t.only_reviewed }}</a>
+         title="{{ t.view_help_real }}"{% if real %} aria-current="true"{% endif %}>{{ icon('box-on') if real else icon('box') }} {{ t.only_reviewed }}</a>
       <nav class="score-switch" aria-label="{{ t.sort_by }}">
         {% for key in ('agent', 'human', 'combined') %}
         <a href="{{ q({'view': key, 'page': none}) }}"{% if view == key %} aria-current="page"{% endif %} title="{{ t['view_help_' ~ key] }}">{{ t['view_' ~ key] }}</a>
@@ -72,7 +72,7 @@
       <a class="board-model" href="{{ q({'model': row.model if model != row.model else none, 'page': none}) }}#jobs"
          title="{{ t.filter_model if model != row.model else t.clear_model }}">
         <strong title="{{ row.model }}">{{ row.name or t.unknown_model }}</strong>
-        <span class="small muted">{{ row.tool }}{% if row.tool %} · {% endif %}{{ t.n_jobs|format(row.jobs) }}</span>
+        <span class="small muted">{{ row.tool }}{% if row.tool %} · {% endif %}{{ t.n_jobs_one if row.jobs == 1 else t.n_jobs|format(row.jobs) }}</span>
       </a>
       <div class="board-scores">
         {% for key in ('agent', 'human', 'combined') %}
@@ -87,7 +87,7 @@
         {% if row.agent_estimated %}{{ t.agent_counts|format(row.agent_real, row.agent_estimated) }}{% elif row.agent_real %}{{ t.agent_real_only|format(row.agent_real) }}{% endif %}
         {% if row.human_count %} · {{ t.your_count|format(row.human_count) }}{% endif %}
         {% if row.fulfillment is not none %}<br>{{ t.fulfillment }} {{ score(row.fulfillment) }} · {{ t.correctness }} {{ score(row.correctness) }} · {{ t.rework }} {{ score(row.rework) }}{% endif %}
-        {% if row.tentative %}<br><span class="tentative">⚠ {{ t.few_samples }}</span>{% endif %}
+        {% if row.tentative %}<br><span class="tentative">{{ icon('warn') }} {{ t.few_samples }}</span>{% endif %}
       </div>
     </li>
     {% endfor %}
@@ -97,7 +97,7 @@
 <section id="jobs" class="jobs-section">
   <div class="jobs-head">
     <h2>{{ t.rank_entries }}{% if model is not none %} · {{ selected_label.name or t.unknown_model }}
-      <a class="small" href="{{ q({'model': none, 'page': none}) }}#jobs">✕ {{ t.clear_model }}</a>{% endif %}</h2>
+      <a class="small" href="{{ q({'model': none, 'page': none}) }}#jobs">{{ icon('x') }} {{ t.clear_model }}</a>{% endif %}</h2>
     <nav class="chips" aria-label="{{ t.rank_entries }}">
       <a class="chip" href="{{ q({'tab': 'all', 'page': none}) }}#jobs"{% if tab == 'all' %} aria-current="true"{% endif %}>{{ t.all_jobs }}</a>
       <a class="chip" href="{{ q({'tab': 'pending', 'page': none}) }}#jobs"{% if tab == 'pending' %} aria-current="true"{% endif %}>{{ t.pending_jobs }} <span class="count">{{ pending_count }}</span></a>

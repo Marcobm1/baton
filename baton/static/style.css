@@ -729,3 +729,49 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 
 
 
+
+/* ---- RV-C visual cleanup (general review, 2026-11-29) ---------------------- */
+/* Icons inside buttons, chips and inline text follow the text size. */
+.btn .icon, .chip .icon, .badge .icon, summary .icon, .stale .icon, .tentative .icon,
+.ok-mark .icon, .c-last .icon, .inline-form .icon { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -.16em; }
+.ok-mark { color: var(--ok); }
+
+/* Sidebar: a long title keeps to one line; work pages, a rule, system pages. */
+.brand-text { min-width: 0; }
+.brand-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-sep { border: 0; border-top: 1px solid var(--line); margin: .45rem .55rem; }
+.sidebar .side-theme-cycle { display: flex; align-items: center; justify-content: flex-start; gap: .65rem;
+  width: 100%; height: auto; padding: .46rem .65rem; border-radius: 8px; font: inherit; font-size: .9rem;
+  background: transparent; border: 0; color: var(--muted) !important; cursor: pointer; }
+.sidebar .side-theme-cycle:hover { background: var(--panel-2); color: var(--ink) !important; }
+@media (min-width: 960px) {
+  :root[data-sidebar="collapsed"] .sidebar .side-theme-cycle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+  :root[data-sidebar="collapsed"] .side-sep { width: 22px; margin: .35rem auto; }
+}
+
+/* Phone tab bar: four tabs and "More", each a fifth of the width. */
+.tab-bar { overflow: visible; }
+.tab-bar > a, .tab-more { flex: 1 1 0; min-width: 0; }
+.tab-more { position: relative; display: flex; }
+.tab-more > summary { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: .18rem; padding: .25rem .45rem; list-style: none; cursor: pointer;
+  color: var(--muted); font-size: .68rem; font-weight: 550; }
+.tab-more > summary::-webkit-details-marker { display: none; }
+.tab-more > summary .icon { width: 19px; height: 19px; }
+.tab-more > summary[aria-current="page"], .tab-more[open] > summary { color: var(--ink); font-weight: 650; }
+.tab-more-sheet { position: absolute; right: .3rem; bottom: calc(100% + .45rem); min-width: 12rem; padding: .35rem;
+  display: grid; gap: .1rem; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
+  box-shadow: var(--shadow); }
+.tab-bar .tab-more-sheet a { flex-direction: row; justify-content: flex-start; gap: .65rem; min-width: 0;
+  padding: .6rem .7rem; border-radius: 8px; font-size: .9rem; }
+.tab-bar .tab-more-sheet a[aria-current="page"] { background: var(--selected); }
+.tab-bar .tab-more-sheet a[aria-current="page"]::after { content: none; }
+
+/* Labels read as labels, not as code: sentence case in the text face.
+   Uppercase stays for state chips (badges, pills). */
+.task-form label, .th-form label, .th-picker-label, .tm-dp-label, .project-detail h3, h3.group, .eyebrow,
+.label, .q-label, .kpi-label, .tok-table th, .tok-nums .muted, .mach-stat dt, .cc-pop-title, .cc-pop-group {
+  font-family: var(--sans); font-size: .8rem; font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.attn-tag { white-space: nowrap; flex: none; }
+.sidebar .side-logout { margin: 0; }
+.sidebar .side-logout .btn-link { width: 100%; gap: .65rem; padding: .46rem .65rem; font-size: .9rem; }

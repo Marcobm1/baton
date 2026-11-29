@@ -919,7 +919,7 @@
         btn.innerHTML = "";
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
-        btn.appendChild(mk("span", "cc-chip-caret", locked ? "🔒" : "▾"));
+        btn.appendChild(mk("span", "cc-chip-caret", locked ? "" : "▾"));
         btn.title = locked ? ((cfg.title || "") + " · " + (labels.locked || "Locked")) : (cfg.title || text);
         if (locked && openId === cfg.id) close(false);
       });

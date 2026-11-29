@@ -11,12 +11,12 @@
     <input type="hidden" name="line" value="{{ item.line }}">
     <input type="hidden" name="sha" value="{{ p.status_sha }}">
     <input type="hidden" name="back" value="/p/{{ p.id }}?tab=next">
-    <button type="submit" class="{{ cls }}"{% if title %} title="{{ title }}" aria-label="{{ title }}: {{ item.title }}"{% endif %}>{{ label }}</button>
+    <button type="submit" class="{{ cls }}"{% if title %} title="{{ title }}" aria-label="{{ title }}: {{ item.title }}"{% endif %}>{{ icon('check') }}{% if label %} {{ label }}{% endif %}</button>
   </form>
 {%- endmacro %}
 <div class="page-head page-head-back">
   <a class="back-link" href="/">← {{ t.back }}</a>
-  <a class="btn ghost small" href="/tasks/new?repo={{ p.repo|urlencode }}">＋ {{ t.task_button }}</a>
+  <a class="btn ghost small" href="/tasks/new?repo={{ p.repo|urlencode }}">{{ icon('plus') }} {{ t.task_button }}</a>
 </div>
 <article class="detail project-detail prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}">
   <header class="project-head{% if tab == 'map' %} compact{% endif %}">
@@ -107,7 +107,7 @@
     {% if next_detail %}<div class="next-up-detail md">{{ next_detail|repo_md(p)|safe }}</div>{% endif %}
     <div class="next-up-actions">
       <a class="btn" href="{{ m.draft_href(p, next_title, next_detail, next_rec, first.repo if first else '') }}">{{ t.launch_next }} →</a>
-      {% if first %}{{ check_form(first, '✓ ' ~ t.mark_item_done, 'btn ghost') }}{% endif %}
+      {% if first %}{{ check_form(first, t.mark_item_done, 'btn ghost') }}{% endif %}
     </div>
   </section>
   {% endif %}
@@ -118,7 +118,7 @@
         {% else %}<span>{{ item.title }}</span>{% endif %}
         {{ m.rec_badge(item.recommended) }} {{ m.repo_badge(p, item.repo) }}</div>
       <div class="row-actions">
-        {{ check_form(item, '✓', 'btn ghost small icon', t.mark_item_done) }}
+        {{ check_form(item, '', 'btn ghost small icon', t.mark_item_done) }}
         <a class="btn small" href="{{ m.draft_href(p, item.title, item.detail, item.recommended, item.repo) }}">{{ t.launch_task }}</a>
       </div>
     </li>
@@ -152,7 +152,7 @@
       <aside class="tm-panel" id="tm-panel" hidden></aside>
       <dialog class="tm-mdp" id="tm-mdp" aria-labelledby="tm-md-title">
         <div class="tm-p-head"><strong id="tm-md-title">STATUS.md · ## Next</strong><span class="tm-spacer"></span>
-          <button type="button" class="tm-ibtn" id="tm-md-close" aria-label="{{ t.tm_close }}">✕</button></div>
+          <button type="button" class="tm-ibtn" id="tm-md-close" aria-label="{{ t.tm_close }}">{{ icon('x') }}</button></div>
         <textarea id="tm-md-text" aria-labelledby="tm-md-title" spellcheck="false"></textarea>
         <p id="tm-md-error" role="alert" hidden></p>
         <div class="tm-md-actions">
@@ -170,7 +170,7 @@
       </dialog>
       <dialog class="tm-help" id="tm-help" aria-labelledby="tm-help-title">
         <div class="tm-p-head"><strong id="tm-help-title">{{ t.tm_shortcuts }}</strong><span class="tm-spacer"></span>
-          <form method="dialog"><button class="tm-ibtn" aria-label="{{ t.tm_close }}">✕</button></form></div>
+          <form method="dialog"><button class="tm-ibtn" aria-label="{{ t.tm_close }}">{{ icon('x') }}</button></form></div>
         <dl>{% for keys, label in [('↑ ↓ ← →', t.tm_navigate), ('Enter', t.tm_focus_panel), ('/', t.tm_filter),
           ('N', t.tm_new_task), ('Ctrl/⌘ Z', t.tm_undo), ('Ctrl/⌘ Shift Z', t.tm_redo),
           ('Delete', t.tm_unlink), ('L', t.tm_orient), ('M', t.tm_order), ('[ ]', t.tm_spacing),
@@ -340,7 +340,7 @@
     {% else %}<p class="muted">{{ t.nothing_done }}</p>{% endif %}</section>
   <dialog id="artifact-lightbox" class="lightbox">
     <div class="lightbox-body">
-      <button type="button" class="btn ghost small lightbox-close" data-lb-close>{{ t.close_label }} ✕</button>
+      <button type="button" class="btn ghost small lightbox-close" data-lb-close>{{ t.close_label }} {{ icon('x') }}</button>
       <img data-lb-img alt="">
       <p class="small muted" data-lb-cap hidden></p>
     </div>

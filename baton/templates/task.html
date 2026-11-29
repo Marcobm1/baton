@@ -38,7 +38,7 @@
       <input type="hidden" name="line" value="{{ pending.item.line }}">
       <input type="hidden" name="sha" value="{{ pending.project.status_sha }}">
       <input type="hidden" name="back" value="/tasks/{{ task.id|urlencode }}">
-      <button type="submit" class="btn">✓ {{ t.mark_item_done }}</button>
+      <button type="submit" class="btn">{{ icon('check') }} {{ t.mark_item_done }}</button>
       <a class="btn ghost" href="/tasks/new?followup={{ task.id|urlencode }}">{{ t.continue_task }}</a>
     </form>
   </div>
@@ -132,7 +132,7 @@
 {% if task.artifacts %}
 <dialog id="artifact-lightbox" class="lightbox">
   <div class="lightbox-body">
-    <button type="button" class="btn ghost small lightbox-close" data-lb-close>{{ t.close_label }} ✕</button>
+    <button type="button" class="btn ghost small lightbox-close" data-lb-close>{{ t.close_label }} {{ icon('x') }}</button>
     <img data-lb-img alt="">
     <p class="small muted" data-lb-cap hidden></p>
   </div>

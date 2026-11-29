@@ -308,7 +308,7 @@ def test_web_queue_priority_and_cancel(tmp_path, monkeypatch):
     gates = tmp_path / "gates"
     c = _web(tmp_path, monkeypatch, work, gates)
     form = c.get("/tasks/new?repo=x/demo").text
-    assert 'name="priority"' in form and "at most 3 local tasks" in form
+    assert 'name="priority"' in form and "at most 3 at a time" in form
     token = re.search(r'name="csrf" value="([^"]+)"', form).group(1)
     store = TaskStore(tmp_path / "data")
 

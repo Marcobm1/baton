@@ -128,7 +128,7 @@
 
   <div class="mach-drawers">
     <details class="mach-drawer"{% if error %} open{% endif %}>
-      <summary>＋ {{ t.mach_add_title }}</summary>
+      <summary>{{ icon('plus') }} {{ t.mach_add_title }}</summary>
       <form method="post" action="/machines/add" class="mach-add-row">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <label>
@@ -142,7 +142,7 @@
     <details class="mach-drawer" data-notify-box{% if notify_result %} open{% endif %}>
       <summary>
         <span>{{ t.ntf_title }}</span>
-        <span class="muted small">{% if notifier and notifier.configured %}{{ notifier.channels|join(' · ') }} ✓{% else %}—{% endif %}</span>
+        <span class="muted small">{% if notifier and notifier.configured %}{{ notifier.channels|join(' · ') }}{% else %}—{% endif %}</span>
       </summary>
       <div class="mach-drawer-body">
         {% if notify_result %}

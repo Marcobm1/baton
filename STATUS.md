@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Sync task-map instructions to townhall
 updated: 2026-11-29
-updated_by: human
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -90,6 +90,31 @@ links:
   and verify groups, IDs, dependency suffixes and subtask indentation.
   Repo: Marcobm1/proyectos
   Recommended: codex, gpt-6.2-sol, low
+- [ ] [GN-46] Make Chat settings editable and enable full-permission Windows workspace edits
+  In `/chat`, investigate which providers and local models support changing model (including model family where feasible) and permission mode after the first message. Prefer updates between turns. Where the backend needs a new session, assess how to carry forward context and make the transition visible. Verify the effective settings on the next turn and after reload.
+  Make **All permissions** usable for editing real files in the selected Windows workspace. Diagnose why the option is disabled, check Docker/image/provider readiness and the writable workspace mount, and explain missing setup in Chat. If the container cannot support required Windows-native edits, assess a separate opt-in host mode and document its permission boundary.
+  Verify on Windows with Docker unavailable and configured, and with a temporary file whose edit is visible from Windows. Cover permission changes during an active turn and unsupported provider combinations.
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [GN-47] Rescue PR #99: Town Hall audit and its follow-up tasks
+  [PR #99](https://github.com/Marcobm1/baton/pull/99) (task "Revision discusion townhall", 2026-11-28) adds
+  `docs/townhall-audit-2026-11-28.md` and tasks, but its review stopped (exit code 1) and it now conflicts
+  with `main`. Rebase it, keep the audit doc, renumber its task ids (it used GN-41?GN-43, since reused), merge.
+  Verify: `baton check STATUS.md` and the audit doc linked from the new tasks.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-48] Rescue or close PR #91: Town Hall resilience, guest filtering and live SSE UX
+  [PR #91](https://github.com/Marcobm1/baton/pull/91) (2026-11-27, 12 files with tests) was never merged and
+  conflicts with `main`. Compare with what already landed (#90 and townhall #4), rebase what is still
+  missing, run `pytest -q`, then merge, or close it with a note saying where each part went.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-49] Retry: make the pages faster, with before/after timings
+  Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
+  `/api` response times, static asset size), fix the slowest parts, and report a before/after table.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-50] Remove leftover task worktrees and stop leaving them behind
+  `~/.baton/worktrees` holds 28 folders from finished, failed and cancelled tasks (all clean on 2026-11-29).
+  Find which task endings skip the cleanup, fix them with a test, and add a safe prune for existing ones
+  (only clean worktrees whose task is finished).
+  Recommended: codex, gpt-6.2-sol, medium
 - [x] [GN-31] 2026-11-28 TM-2: Task map commit coalescing, 3-way conflict merge & live SSE sync
   [Save and live-update behavior](docs/project-detail.md). Verified in Edge and with pytest (335 passed, 2 skipped).
 - [x] [GN-32] 2026-11-28 TM-3: Task map ergonomics (context menus, keyboard/deep-links, Kanban board view, editable STATUS.md drawer)
@@ -132,6 +157,8 @@ links:
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Audited unpushed work and Baton tasks: committed Codex's GN-46 (its dates said 2026-08-12), and added GN-47?GN-50 for the two conflicting PRs, the failed page-optimisation task and leftover worktrees.
+- 2026-11-29 (codex): Added GN-46 to investigate live Chat settings and verify full-permission edits in a Windows workspace.
 - 2026-11-28 (codex): Compared the Baton map with Kanvas v0.5.0 and documented how to make Map the project landing view and evaluate direct renderer reuse.
 - 2026-11-28 (codex): Shipped TM-4 with persisted map bindings, dependency-ordered queue previews, owner checkpoints, merge verification and downstream cancellation. Split GN-30 by destination worktree.
 - 2026-11-28 (codex): Added the opt-in `/chat` browser smoke test with a fake Gemini, four screenshots and a 3:1 button contrast check. Verified the skip path and the historical CSS regression.

@@ -91,10 +91,9 @@ process the agent left behind when it ends. A folder task gets none, so a
 program the agent was asked to open can stay open after the task. Cancelling
 still stops the agent's whole process tree.
 
-Not yet checked on a real desktop: whether a window opened by a task is visible
-depends on how Baton itself was started (a scheduled task that runs only while
-the user is signed in shares his desktop; one that runs "whether signed in or
-not" does not).
+Whether the window is visible depends on how Baton itself was started. A
+scheduled task that runs only while the user is signed in shares his desktop;
+one that runs "whether signed in or not" does not.
 
 ## Checked
 
@@ -105,3 +104,14 @@ cancelling stops the agent and leaves every file; OpenCode, local models and a
 missing folder are refused before anything runs; Codex gets
 `--skip-git-repo-check`; the form offers the folder with its warning, and the
 server refuses a path, an unknown key, a cloud task and a map task.
+
+On the PC (2026-11-29, Windows, Baton as a scheduled task that runs only while
+the user is signed in), with the real CLIs on the whole Desktop:
+
+- Codex, a read-only task: ran in the Desktop with `--skip-git-repo-check`.
+- Claude Code, "open Character Map and leave it open": the task ended as
+  "no changes" with `Files changed: none` after listing 165,008 files in two
+  seconds, and `charmap.exe` was still running afterwards, with a window, in
+  the same session as the desktop.
+- Not run: a Gemini task, and a task that writes files on the real Desktop
+  (covered by the tests only).

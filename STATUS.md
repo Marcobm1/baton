@@ -181,7 +181,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
-- 2026-11-29 (claude-code): CH-04: context meter for the four agents and a "Compact and continue" button. Each agent's figures and its own compaction were run on the PC first (Codex, Claude Code, Gemini); OpenCode's were not.
+- 2026-11-29 (claude-code): CH-04: context meter for the four agents and a "Compact and continue" button. Checked in the chat on the PC with Codex, Claude Code and Gemini (meter, compaction, memory kept); not with OpenCode.
 - 2026-11-29 (claude-code): CH-09: notes that start every new conversation (global and per folder), a Notes page, and proposal cards. Nothing is written without a click; a file changed outside Baton is not used until accepted.
 - 2026-11-29 (claude-code): An agent reading back a file attached to its own conversation is no longer asked for approval (found with a real PDF and Claude Code on the PC). Anything else outside the folder still asks.
 - 2026-11-29 (claude-code): Codex's plan tool works in Baton's chat on the PC when named; the thread now carries one sentence saying when to use it, because the model ignored it otherwise.

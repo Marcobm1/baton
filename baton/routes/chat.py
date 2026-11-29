@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
+from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
 from ..chat_queue import QueueError
@@ -37,7 +38,7 @@ _AGENT_LABELS = {
 }
 
 
-def _agent_error(ctx: AppContext, exc: ChatError | QueueError | CompactError, status: int = 409) -> HTTPException:
+def _agent_error(ctx: AppContext, exc: ChatError | QueueError | CompactError | GoalError, status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
 
@@ -65,6 +66,7 @@ def _chat_payload(chat) -> dict:
     info["plan"] = list(getattr(chat, "plan", []))   # the agent's current plan (CH-03)
     # How full its context is and whether it can compact (CH-04).
     info["context"] = chat.context_state()
+    info["goal"] = chat.goal_state()                 # a goal that keeps the agent going (CH-05)
     return info
 
 
@@ -91,6 +93,17 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
         last_persisted = start
         plan = None          # the latest plan seen, saved once at the end
 
+        def flush(meta: str = "") -> None:
+            """Save what the agent has said so far in this turn as one message."""
+            content = "".join(buf_text).strip()
+            thought = "".join(buf_thought).strip()
+            if content or thought or buf_tools:
+                ctx.chat_history.append_message(
+                    tid, "assistant", content, reasoning=thought, meta=meta, tools=list(buf_tools.values()))
+            buf_text.clear()
+            buf_thought.clear()
+            buf_tools.clear()
+
         for idx in range(start, len(events)):
             ev = events[idx]
             kind = ev.get("type")
@@ -98,15 +111,11 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 if ev.get("queued"):
                     # A queued message is saved when it is delivered, not when it was
                     # written. One steered into a running turn splits that turn's text.
-                    content = "".join(buf_text).strip()
-                    thought = "".join(buf_thought).strip()
-                    if content or thought or buf_tools:
-                        ctx.chat_history.append_message(
-                            tid, "assistant", content, reasoning=thought, tools=list(buf_tools.values()))
-                    buf_text.clear()
-                    buf_thought.clear()
-                    buf_tools.clear()
-                    ctx.chat_history.append_message(tid, "user", str(ev.get("note") or ev.get("text") or ""))
+                    flush()
+                    # A goal's automatic message is saved as "<n>/<max>"; the page words it.
+                    ctx.chat_history.append_message(
+                        tid, "user", str(ev.get("note") or ev.get("text") or ""),
+                        meta="goal-continue" if ev.get("goal") == "continue" else "")
                 # Other user turns are already saved on POST /prompt; advance marker.
                 last_persisted = idx + 1
             elif kind == "text":
@@ -119,30 +128,23 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 plan = ev.get("entries")
             elif kind == "compacted":
                 # A line in the saved history, so a reload shows where the context was compacted.
+                flush()
                 ctx.chat_history.append_message(
                     tid, "system", f"{int(ev.get('before') or 0)} {int(ev.get('after') or 0)}", meta="compacted")
                 last_persisted = idx + 1
+            elif kind == "goal" and ev.get("state") == "ended":
+                # Why a goal ended, as "<reason> <detail>". It can end in the middle of a
+                # turn (the owner wrote): what the agent had said so far is saved first.
+                flush()
+                ctx.chat_history.append_message(
+                    tid, "system", f"{ev.get('reason') or ''} {ev.get('detail') or ''}".strip(), meta="goal-end")
+                last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
-                content = "".join(buf_text).strip()
-                thought = "".join(buf_thought).strip()
-                if content or thought or buf_tools:
-                    ctx.chat_history.append_message(
-                        tid, "assistant", content, reasoning=thought,
-                        meta=str(ev.get("reason") or "") if kind == "done" else "",
-                        tools=list(buf_tools.values()),
-                    )
-                buf_text.clear()
-                buf_thought.clear()
-                buf_tools.clear()
+                flush(str(ev.get("reason") or "") if kind == "done" else "")
                 last_persisted = idx + 1
 
         if force_partial and (buf_text or buf_thought or buf_tools):
-            content = "".join(buf_text).strip()
-            thought = "".join(buf_thought).strip()
-            if content or thought or buf_tools:
-                ctx.chat_history.append_message(
-                    tid, "assistant", content, reasoning=thought, tools=list(buf_tools.values()),
-                )
+            flush()
             last_persisted = len(events)
 
         if plan is not None:
@@ -295,6 +297,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
             "ctx_compacted_to": t["ctx_compacted_to"], "ctx_compact_failed": t["ctx_compact_failed"],
+            **{key: t[key] for key in (
+                "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
+                "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
+                "goal_end_done", "goal_end_blocked", "goal_end_cap", "goal_end_message", "goal_end_stopped",
+                "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed")},
         })
     else:
         base.update({
@@ -569,6 +576,13 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
             or len(text) > MAX_PROMPT_CHARS):
         raise HTTPException(400, f"Write a message of up to {MAX_PROMPT_CHARS} characters.")
     clean = text.strip()
+    # A goal: this message starts a loop of up to `cap` automatic "continue" messages (CH-05).
+    cap = goal_turns(body.get("goal"))
+    if body.get("goal") and (not cap or not clean):
+        raise HTTPException(400, ctx.t["goal_err_turns" if not cap else "goal_err_text"])
+    if cap and (chat.busy or chat.queue_state()["items"]):
+        # Refused before anything is saved: a goal is never queued.
+        raise _agent_error(ctx, GoalError("goal_err_busy"))
     attached_paths: list[Path] = []
     if raw_images:
         try:
@@ -592,14 +606,19 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     if documents:
         saved_note = "\n".join(filter(None, [saved_note, *(f"[{d.name}]" for d in documents)]))
     try:
-        # Starts a turn, or waits in the conversation's queue while one is running.
-        outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths) + len(doc_paths))
-    except (ChatError, QueueError) as exc:
+        if cap:
+            chat.start_goal(goal_rules(prompt_text, cap), note=saved_note, cap=cap)
+            outcome = "started"
+        else:
+            # Starts a turn, or waits in the conversation's queue while one is running.
+            outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths) + len(doc_paths))
+    except (ChatError, QueueError, GoalError) as exc:
         raise _agent_error(ctx, exc) from exc
     chat._notes_sent = True       # with the notes or, if the owner turned them off, without: never later
     tid = getattr(chat, "_thread_id", "")
     if tid and outcome == "started":
-        await asyncio.to_thread(ctx.chat_history.append_message, tid, "user", saved_note)
+        await asyncio.to_thread(
+            ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "")
     return JSONResponse({**_chat_payload(chat), "queued": outcome == "queued"}, status_code=202)
 
 
@@ -670,6 +689,15 @@ async def agents_compact(request: Request, chat_id: str, ctx: AppContext = CTX):
     except CompactError as exc:
         raise _agent_error(ctx, exc) from exc
     return JSONResponse(_chat_payload(chat), status_code=202)
+
+
+@router.post("/api/agents/{chat_id}/goal/stop")
+async def agents_goal_stop(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """End the goal: nothing automatic is sent any more. The turn that is running goes on."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    await asyncio.to_thread(chat.stop_goal, "ended")
+    return JSONResponse(_chat_payload(chat))
 
 
 @router.post("/api/agents/{chat_id}/queue/{item_id}/{action}")

@@ -184,7 +184,8 @@
         <div class="chat-dock-inner">
           <button type="button" class="scroll-bottom" data-scroll-bottom hidden aria-label="{{ t.chat_scroll_bottom }}">↓</button>
           <div class="cc-plan" data-plan hidden></div>
-          {% if is_agent %}<div class="cc-queue" data-queue hidden aria-live="polite"></div>{% endif %}
+          {% if is_agent %}<div class="cc-goal" data-goal hidden aria-live="polite"></div>
+          <div class="cc-queue" data-queue hidden aria-live="polite"></div>{% endif %}
           <form class="chat-input composer" data-form>
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
             <div class="attach-bar" data-attach-bar hidden></div>
@@ -199,6 +200,7 @@
                 <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_folder }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_mode }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" title="{{ t.notes_nav }}"></button>
+                <button type="button" class="cc-chip" data-cc-chip="goal" aria-haspopup="dialog" aria-expanded="false" title="{{ t.goal }}"></button>
                 {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_resume }}"></button>{% endif %}
                 {% else %}
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" title="{{ t.lh_mode }}"></button>

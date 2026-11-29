@@ -123,6 +123,12 @@ session received the brief, and a failure leaves the old session attached.
 
 #### CH-05 Goal: keep going, with limits
 
+Done on 2026-11-29 ([how](agents-chat.md#a-goal-keep-going-with-limits-ch-05-2026-11-29)).
+The quota threshold is 10 % left. "An approval waiting" became "an approval
+nobody answered": one the owner answers does not stop the goal. Codex's own
+goals were weighed and not used; the link says why. Agents only: the local
+chat has no conversation on the server to loop on (see CH-13).
+
 A goal for the chat and a cap ("up to 3 more turns"). When a turn ends without
 the goal being declared done, Baton sends one "continue" message, counts it and
 shows it. It stops on the cap, on Stop, on an approval waiting, on any queued

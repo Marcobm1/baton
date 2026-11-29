@@ -170,3 +170,22 @@ everything after it. So:
 - The meter keeps numbers only: tokens in use and the window's size. From
   Claude Code's `result`, which also carries `credential_expires_at`, nothing
   else is read ([how](agents-chat.md#context-meter-and-compact-and-continue-ch-04-2026-11-29)).
+
+## A goal that keeps an agent going (CH-05, 2026-11-29)
+
+A goal makes Baton send messages nobody typed, so its limits are the point:
+
+- It only starts with the owner's own message (behind the CSRF token), with a
+  cap from 1 to 10 that the server checks. Nothing an agent writes can start
+  one, raise the cap or restart one that ended.
+- The automatic message is fixed text from `baton/chat_goal.py` plus two
+  numbers. Nothing the agent wrote is copied into it.
+- It is never an approval and never answers one. Permission mode does not
+  change: in Confirm mode every write and command still waits for the owner,
+  and an approval left unanswered stops the goal.
+- What the agent can do is end it early (`GOAL-DONE`, `GOAL-BLOCKED`). A page
+  or file that tricks the agent into writing those lines stops the goal; it
+  cannot extend it.
+- A message from the owner, Stop, an error, a closed conversation or a quota
+  window under 10 % all end it ([every way out](agents-chat.md#every-way-out)).
+

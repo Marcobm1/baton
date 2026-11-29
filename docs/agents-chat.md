@@ -659,3 +659,80 @@ Two things the figures taught:
 
 Not run: OpenCode (its key answered 403), and a conversation long enough to be
 near its limit.
+
+## A goal: keep going, with limits (CH-05, 2026-11-29)
+
+An agent's turn ends when the agent stops talking, not when the work is done.
+In a long job that means coming back again and again to type "continue". A
+goal does that for the owner, a fixed number of times.
+
+The idea is a *loop around the agent*: when a turn ends, something decides
+whether to send another message. All of it is in `baton/chat_goal.py`, a mixin
+the three chat classes share. It hooks into the one place where every turn of
+every agent ends, `PromptQueue._finish_turn`.
+
+### How it is used
+
+- The **Goal** chip in the composer picks a cap: up to 1, 3, 5 or 10 more
+  turns. The next message sent is then the goal. The chip goes back to "off"
+  by itself: one message, one goal.
+- The agent gets the message with a short block of rules after it: this is a
+  goal; an automatic "continue" may follow up to N times; write a line
+  `GOAL-DONE` when it is met, or `GOAL-BLOCKED: <what you need>` when it cannot
+  go on without the owner.
+- While it runs, a band above the composer shows the goal, the count
+  ("automatic 2 of 3") and **End goal**. Each automatic message is drawn in the
+  conversation as such, and a line says why the goal ended. All of it is saved
+  with the thread.
+
+### Every way out
+
+After each turn, in this order:
+
+| The turn… | The goal |
+|---|---|
+| did not end normally (error, stopped, closed) | stops |
+| ended with `GOAL-DONE` | ends: met |
+| ended with `GOAL-BLOCKED: …` | stops, and shows what the agent needs |
+| had an approval nobody answered until it timed out | stops: nobody is there to approve |
+| ended while a message of the owner's waits | stops; his message goes next |
+| was the last one the cap allows | stops |
+| ended with under 10 % of the agent's quota window left | stops |
+| anything else | one "continue" is sent and counted |
+
+And at any moment: the owner writing a message, pressing Stop or pressing End
+goal ends it at once. End goal lets the running turn finish; Stop does not.
+
+Things worth knowing:
+
+- Only a line of its own counts as a declaration, and the last one wins. An
+  agent that repeats the rules ("I will write GOAL-DONE when…") has declared
+  nothing. Decoration is tolerated (`**GOAL-DONE**`), because agents add it.
+- The automatic message never answers an approval: it is only sent between
+  turns, and an approval belongs to a turn that is still running. An approval
+  the owner answers, allowing or denying, does not stop the goal. One that
+  times out does. So in Confirm mode a goal still waits for every write and
+  command; it saves typing "continue", not approving.
+- A goal is never queued. It starts only on an idle agent with nothing waiting.
+- The quota is the least that is left among the agent's windows on the Quotas
+  page (Claude, Codex, Gemini, OpenCode Go). No reading means no quota check;
+  the cap still holds. A local model through OpenCode uses no quota.
+- The cap counts automatic messages, so "up to 3" is at most four turns.
+
+### Why not the agents' own goals
+
+Codex has `thread/goal/set` (objective, status and a token budget; read from
+its schema on Marco's PC, 2026-11-29), and OpenCode and Gemini list a `/goal`
+command. They were weighed first, as the plan asked, and not used: Codex's only
+limit is a token budget and it starts its turns by itself, so "at most N turns"
+and the ways out above could not be the same for the four agents, or be
+checked by Baton. Typing `/goal` to an agent still reaches the agent's own
+feature, outside these limits.
+
+### Verified
+
+`tests/test_chat_goal.py` (what counts as a declaration; the cap; done and
+blocked; a message, Stop and End goal; an unanswered approval; the quota;
+nothing sent after close; the refusals; Claude Code and Codex on the same
+loop) and the browser test (chip, band, automatic messages, reload).
+

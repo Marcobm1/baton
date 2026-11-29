@@ -56,6 +56,7 @@ from .sandbox import (
     stop_container,
 )
 from .chat_documents import is_own_upload
+from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
@@ -310,7 +311,7 @@ class Permission:
 
 
 @dataclass
-class AgentChat(PromptQueue, PlanState, ContextState):
+class AgentChat(PromptQueue, PlanState, ContextState, GoalState):
     id: str
     folder: Path
     folder_label: str
@@ -340,6 +341,7 @@ class AgentChat(PromptQueue, PlanState, ContextState):
         self._queue_init()
         self._plan_init()
         self._context_init()
+        self._goal_init()
         self._plan_calls: set[str] = set()   # tool call ids that carry the plan
         self._stopped = False
         self._early: list[dict] = []         # session updates that arrived before the session id
@@ -418,8 +420,9 @@ class AgentChat(PromptQueue, PlanState, ContextState):
         return options
 
     # -------------------------------------------------------------- turns
-    def prompt(self, text: str, note: str = "") -> None:
+    def prompt(self, text: str, note: str = "", **flags) -> None:
         # `note` is what the owner typed; `text` may add his notes and attachment paths.
+        # `flags` mark the message on the page (a goal's first message).
         with self.cond:
             if not self.alive:
                 raise ChatError("ag_err_closed")
@@ -427,7 +430,7 @@ class AgentChat(PromptQueue, PlanState, ContextState):
                 raise ChatError("ag_err_busy")
             self.busy = True
             self.last_active = time.time()
-        self.emit("user", text=text, note=note or text)
+        self.emit("user", text=text, note=note or text, **flags)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
     def _turn(self, text: str) -> None:
@@ -659,7 +662,8 @@ class AgentChats:
                  agents_sandbox_image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,
                  agent_sandbox_command: Callable[[str, Path, str, list[str]], list[str] | None] | None = None,
                  on_permission_wait: Callable[[dict[str, Any]], None] | None = None,
-                 permission_notify_after: float = 30.0):
+                 permission_notify_after: float = 30.0,
+                 quota_left: Callable[[str, str], float | None] | None = None):
         self.command = command                  # OpenCode
         self.gemini_command = gemini_command
         self.claude_command = claude_command
@@ -675,6 +679,7 @@ class AgentChats:
         self.agent_sandbox_command = agent_sandbox_command  # optional override for fake CLI sandbox tests
         self.on_permission_wait = on_permission_wait
         self.permission_notify_after = max(0.0, float(permission_notify_after))
+        self.quota_left = quota_left            # (agent, model) -> % left of its quota window, if known
         self._chats: dict[str, Any] = {}
         self._lock = threading.Lock()
         self._stop_reaper = threading.Event()
@@ -683,6 +688,11 @@ class AgentChats:
     def _set_upload_dir(self, chat: Any) -> None:
         """Where the routes save what the owner attaches to this conversation."""
         chat.upload_dir = Path(self.data_dir) / "chat-uploads" / chat.id if self.data_dir else None
+
+    def _attach_goal_quota(self, chat: Any) -> None:
+        """A goal stops when the agent's quota window is nearly used up (CH-05)."""
+        if self.quota_left is not None:
+            chat.goal_quota = lambda: self.quota_left(chat.agent, chat.model)
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""
@@ -926,6 +936,7 @@ class AgentChats:
                 )
             self._attach_permission_notifier(chat)
             self._set_upload_dir(chat)
+            self._attach_goal_quota(chat)
             try:
                 chat.start(command, env)
             except (AcpError, OSError) as exc:
@@ -992,6 +1003,7 @@ class AgentChats:
                          turn_timeout=self.turn_timeout)
         self._attach_permission_notifier(chat)
         self._set_upload_dir(chat)
+        self._attach_goal_quota(chat)
         try:
             chat.start(command, env)
         except (AcpError, OSError) as exc:

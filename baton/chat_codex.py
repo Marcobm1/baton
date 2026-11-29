@@ -42,6 +42,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
+from .chat_goal import GoalState
 from .chat_context import ContextState
 from .chat_plan import PlanState
 from .chat_queue import PromptQueue
@@ -120,7 +121,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat(PromptQueue, PlanState, ContextState):
+class CodexChat(PromptQueue, PlanState, ContextState, GoalState):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -159,6 +160,7 @@ class CodexChat(PromptQueue, PlanState, ContextState):
         self._queue_init()
         self._plan_init()
         self._context_init()
+        self._goal_init()
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -246,8 +248,9 @@ class CodexChat(PromptQueue, PlanState, ContextState):
             self.emit("notice", key="ag_resumed", session=sid[:12])
 
     # -------------------------------------------------------------- turns
-    def prompt(self, text: str, note: str = "") -> None:
+    def prompt(self, text: str, note: str = "", **flags) -> None:
         # `note` is what the owner typed; `text` may add his notes and attachment paths.
+        # `flags` mark the message on the page (a goal's first message).
         with self.cond:
             if not self.alive:
                 raise ChatError("ag_err_closed")
@@ -257,7 +260,7 @@ class CodexChat(PromptQueue, PlanState, ContextState):
             self.last_active = time.time()
             if not self._title:
                 self._title = " ".join((note or text).split())[:100]
-        self.emit("user", text=text, note=note or text)
+        self.emit("user", text=text, note=note or text, **flags)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
     def _turn(self, text: str) -> None:

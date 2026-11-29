@@ -112,11 +112,21 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         app_name=settings.title,
     )
     alerts = AlertEngine(settings.data_dir, on_opened=notifier.notify_alert, app_name=settings.title)
+    def chat_quota_left(agent: str, model: str) -> float | None:
+        """The least % left among the agent's quota windows, if any is known (for chat goals)."""
+        provider = {"claude-code": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
+        if agent == "opencode" and model.startswith("opencode-go/"):
+            provider = "opencode"      # a local model through OpenCode uses no quota
+        left = [v["left"] for v in quotas.all_windows(settings.data_dir, settings.codex_home)
+                if v["provider"] == provider]
+        return min(left, default=None)
+
     agent_chats = AgentChats(
         data_dir=settings.data_dir,
         sandbox_image=settings.sandbox_image,
         agents_sandbox_image=settings.agents_sandbox_image,
         on_permission_wait=notifier.notify_permission,
+        quota_left=chat_quota_left,
     )
     # The owner's own tools: off until he enables each one on /tools.
     user_tools = UserTools(settings.data_dir, builtin=HARNESS_TOOLS.names())

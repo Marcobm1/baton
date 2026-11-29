@@ -42,6 +42,7 @@ from .agent_chat import (
     _clip,
 )
 from .chat_documents import is_own_upload
+from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
@@ -214,7 +215,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat(PromptQueue, PlanState, ContextState):
+class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -252,6 +253,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState):
         self._queue_init()
         self._plan_init()
         self._context_init()
+        self._goal_init()
         self._plan_calls: set[str] = set()   # tool call ids that belong to the plan
 
     # ------------------------------------------------------------ events
@@ -305,8 +307,9 @@ class ClaudeChat(PromptQueue, PlanState, ContextState):
             self.emit("notice", key="ag_resumed", session=self.resume_id[:12])
 
     # -------------------------------------------------------------- turns
-    def prompt(self, text: str, note: str = "") -> None:
+    def prompt(self, text: str, note: str = "", **flags) -> None:
         # `note` is what the owner typed; `text` may add his notes and attachment paths.
+        # `flags` mark the message on the page (a goal's first message).
         with self.cond:
             if not self.alive:
                 raise ChatError("ag_err_closed")
@@ -316,7 +319,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState):
             self.last_active = time.time()
             if not self._title:
                 self._title = " ".join((note or text).split())[:100]
-        self.emit("user", text=text, note=note or text)
+        self.emit("user", text=text, note=note or text, **flags)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
     def _turn(self, text: str) -> None:

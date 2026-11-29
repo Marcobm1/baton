@@ -112,7 +112,7 @@ def _silent_handlers(path: Path) -> list[str]:
             isinstance(s, ast.Pass) or (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant))
             for s in node.body)
         if broad and does_nothing and "# silent:" not in lines[node.lineno - 1]:
-            found.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+            found.append(f"{path.relative_to(ROOT).as_posix()}:{node.lineno}")
     return found
 
 

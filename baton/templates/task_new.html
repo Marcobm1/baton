@@ -11,7 +11,8 @@
   {% if followup %}<input type="hidden" name="followup" value="{{ followup }}">{% endif %}
   <label class="wide">{{ t.repo }}
     {% if repo_missing %}<p class="warn small">{{ t.repo_unavailable|format(repo_missing) }}</p>{% endif %}
-    <select name="repo" required>{% for r in repos %}<option value="{{ r }}" {% if r == selected %}selected{% endif %}>{{ r }}{% if not local[r] %} ({{ t.no_clone }}){% endif %}</option>{% endfor %}</select>
+    <select name="repo" required>{% for r in repos %}<option value="{{ r }}" {% if r == selected %}selected{% endif %}>{{ r }}{% if not local[r] %} ({{ t.no_clone }}){% endif %}</option>{% endfor %}{% if folders %}<optgroup label="{{ t.work_folders }}">{% for f in folders %}<option value="{{ f.key }}" {% if f.key == selected %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</optgroup>{% endif %}</select>
+    {% if folders %}<p class="warn small" id="folder-note" data-agents="{{ folder_agents|join(',') }}" hidden>{{ t.folder_task_note }}</p>{% endif %}
   </label>
   <label class="wide">{{ t.task_name }}
     <input name="title" required maxlength="200" autofocus value="{{ draft_title }}">

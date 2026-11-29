@@ -63,3 +63,23 @@ Executing a `.cmd` or `.bat` npm wrapper on Windows implicitly invokes `cmd.exe`
 3. When `PATH` resolves to an npm wrapper (`codex.cmd` / `codex.ps1` / `codex.bat`), the native `codex.exe` shipped inside the adjacent `node_modules/@openai/codex*` package for the host architecture (`x64` / `arm64`), matching how `find_opencode()` resolves `opencode.exe`.
 4. Only if no native binary exists anywhere does `find_codex()` fall back to the `.cmd` wrapper so custom installations keep working.
 
+## Work folders: agents outside a repository (2026-11-29)
+
+Marco chose to let agents work on his whole Desktop, in chat and in tasks. What
+that changes, and what limits it:
+
+- **Chat:** Confirm mode only. Every write and command waits for Allow or Deny;
+  reads do not ask, so an agent there can read anything in the folder,
+  including the `.env` files of the clones kept on the Desktop.
+- **Tasks:** full permissions, like every task by Claude Code, Codex and
+  Gemini, but in the real folder: no worktree, no pull request, no undo. The
+  only record is the list of files created, changed and deleted
+  ([work-folders.md](work-folders.md)).
+- The browser can only name a folder by a key from `BATON_WORK_FOLDERS`. A path
+  is refused.
+- The folder is never passed to worktree or clean-up code, so cancelling a task
+  cannot remove it.
+- Agents whose work needs a review (OpenCode, local models) cannot run a task
+  there, and Town Hall does not offer these folders.
+- `agent_env()` applies as everywhere: Baton's own settings and tokens are not
+  in the agent's environment.

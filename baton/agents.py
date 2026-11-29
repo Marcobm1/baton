@@ -27,6 +27,15 @@ AGENTS = {
 # Agents whose work Claude Code reviews (and rates) before it is merged. The
 # others (Claude Code, Codex, Gemini) run with full permissions and merge alone.
 REVIEWED_AGENTS = ("opencode", "local")
+# A work folder has no diff to review, so only the agents whose work Baton
+# accepts without a review may run a task there.
+FOLDER_AGENTS = ("claude-code", "codex", "gemini")
+FOLDER_PREFIX = "folder:"
+
+
+def is_folder_task(task: Task) -> bool:
+    """True for a task that works in one of the owner's folders, not in a repository."""
+    return task.repo.startswith(FOLDER_PREFIX)
 
 # OpenCode has no OS sandbox, so Baton gives it its own agents with rules
 # (OpenCode 2.x format: a list of {action, resource, effect}; last match wins).
@@ -260,6 +269,43 @@ Task: {title}
 """
 
 
+FOLDER_SUMMARY_REQUEST = (
+    "Finish with a report for the owner, in the language of the task. Explain in plain "
+    "language what you did or found, what you actually verified, any problems you ran "
+    "into, and anything the owner needs to know or do next. Use clean labeled sections: "
+    "\"Summary:\" (one sentence), \"Changes:\" (every file you created, changed, moved or "
+    "deleted, and every program you started or left open), \"Checks:\" (the checks you ran "
+    "and their results), and \"Next:\" (only if the owner needs to decide or do something). "
+    "Include no secrets. Put BATON_SUMMARY_BEGIN on its own line before the report and "
+    "BATON_SUMMARY_END on its own line after it."
+)
+
+FOLDER_PROMPT = """You are working on the task below directly in a folder on the owner's computer:
+{path}
+This is the owner's own folder, not a copy. It is not a git repository and nothing
+here can be undone: every file you create, change or delete stays that way.
+
+Rules:
+- Do the task and only the task. Leave every file it does not need exactly as it is.
+- Never delete, overwrite or move a file unless the task asks for that file.
+  When in doubt, stop and ask in your report instead.
+- Do not create a git repository here and do not commit anything.
+- If the task is unclear, needs secrets or passwords, or needs something risky that
+  it does not ask for, stop and explain why instead of doing it.
+- Prefix progress updates with "Progress:".
+- {summary_request}
+
+Task: {title}
+
+{details}
+"""
+
+
+def build_folder_prompt(task: Task, path: Path | str) -> str:
+    return FOLDER_PROMPT.format(path=path, title=task.title, summary_request=FOLDER_SUMMARY_REQUEST,
+                                details=task.details or "(no more details)")
+
+
 def available_agents(
     *,
     local_model: str,
@@ -360,6 +406,8 @@ def build_agent_cmd(
         # No sandbox and no approvals: network and live web search included.
         cmd = [codex, "--search", "exec", "--dangerously-bypass-approvals-and-sandbox",
                "--color", "never", "-C", str(wt)]
+        if is_folder_task(task):
+            cmd.append("--skip-git-repo-check")   # Codex refuses a folder without git otherwise
     else:
         cmd = [codex, "exec", "-s", "workspace-write", "--color", "never", "-C", str(wt)]
     if task.agent == "local":

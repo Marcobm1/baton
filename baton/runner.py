@@ -29,6 +29,7 @@ import shutil as shutil  # re-exported for tests patching runner.shutil.which
 import subprocess
 import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Callable
 
@@ -42,6 +43,7 @@ from .agents import (
     READ_RULES as READ_RULES,
     RECOMMEND_REQUEST as RECOMMEND_REQUEST,
     REVIEW_PROMPT as REVIEW_PROMPT,
+    FOLDER_AGENTS,
     REVIEWED_AGENTS as REVIEWED_AGENTS,
     SUMMARY_REQUEST as SUMMARY_REQUEST,
     TASK_RULES as TASK_RULES,
@@ -49,14 +51,17 @@ from .agents import (
     agy_events as agy_events,
     available_agents,
     build_agent_cmd,
+    build_folder_prompt,
     build_prompt,
     cached_opencode_models as cached_opencode_models,
     extract_summary as extract_summary,
     find_opencode as find_opencode,
     format_model_choices,
+    is_folder_task,
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
+from . import folder_changes
 from .artifacts import collect_worktree_artifacts
 from .git_lock import GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
@@ -103,8 +108,11 @@ class Runner:
                  quota_left: Callable[[str], float | None] | None = None,
                  max_parallel: int = 3,
                  review_models: dict[str, tuple[str, str]] | None = None,
-                 owner_tag: str = "(Owner)"):
+                 owner_tag: str = "(Owner)",
+                 folders: Callable[[], dict[str, Path]] | None = None):
         self.store = store
+        # Work folders outside any repository: key ("folder:<slug>") -> path.
+        self.folders = folders or dict
         # Reviewer -> (model, effort); "" keeps the CLI's own default.
         self.review_models = review_models or {}
         self.owner_tag = owner_tag
@@ -465,7 +473,7 @@ class Runner:
         return build_agent_cmd(
             task,
             wt,
-            prompt_fn=self._prompt,
+            prompt_fn=self._folder_prompt if is_folder_task(task) else self._prompt,
             local_provider=self.local_provider,
             restricted=restricted,
             claude_bin=find_claude,
@@ -489,7 +497,125 @@ class Runner:
             self._log(task, f"== Could not list models to recommend for the next task ({type(exc).__name__})")
         return build_prompt(task, choices=choices, owner_tag=self.owner_tag)
 
+    def _folder_prompt(self, task: Task) -> str:
+        return build_folder_prompt(task, self.folders().get(task.repo, ""))
+
     # --------------------------------------------------------- execution loop
+    def _run_agent(self, task: Task, cwd: Path, step) -> subprocess.Popen:
+        """Run the task's agent in `cwd` until it ends; its report goes to task.summary."""
+        folder = is_folder_task(task)
+        if task.agent == "local" and not task.model and self.local_model:
+            task.model = self.local_model
+        label = AGENTS.get(task.agent, task.agent) + (f" ({task.model})" if task.model else "")
+        step(f"Running {label}…")
+        env = agent_env()
+        if task.agent == "opencode":
+            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_CONFIG)
+        # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
+        # it as an argument, and their stdin is closed so they never wait.
+        stdin_text = ("" if task.agent in ("opencode", "gemini")
+                      else self._folder_prompt(task) if folder else self._prompt(task))
+        # Popen (not run) so that cancel() can reach the process while it works.
+        group = {} if os.name == "nt" else {"start_new_session": True}
+        log_path = self.store.log_path(task.id)
+        start = log_path.stat().st_size if log_path.exists() else 0
+        # Built before taking the lock: the prompt lists the models, which may
+        # run `opencode models` / `agy models` when their cache has expired.
+        cmd = self._agent_cmd(task, cwd)
+        # A work folder is the owner's own: nothing of Baton's is created in it.
+        delegations = nullcontext(env) if folder else Ranking(self.store.dir).worktree_env(env, cwd, task.agent)
+        with open(log_path, "a", encoding="utf-8") as log, delegations as env:
+            with self._lock:
+                if task.id in self._cancelled:
+                    raise Cancelled()
+                proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                                        stdout=log, stderr=subprocess.STDOUT, text=True,
+                                        encoding="utf-8", errors="replace", cwd=str(cwd),
+                                        env=env, **group, **_NO_WINDOW)
+                if not folder:
+                    # The job closes every leftover process when the agent ends. A
+                    # folder task may be asked to leave a program open, so it gets
+                    # none; cancelling still stops the whole process tree.
+                    attach_job(proc)
+                self._procs[task.id] = proc
+            try:
+                proc.communicate(input=stdin_text, timeout=self.timeout)
+            except subprocess.TimeoutExpired:
+                kill_tree(proc)
+                raise
+            except OSError:
+                # The pipe broke: the agent was killed while reading its prompt.
+                proc.wait()
+            finally:
+                with self._lock:
+                    self._procs.pop(task.id, None)
+                    cancelled = task.id in self._cancelled
+                if cancelled:
+                    # Serialized with cancel(): guarantees full process-tree
+                    # teardown finishes before _discard() removes the worktree.
+                    kill_tree(proc)
+                else:
+                    close_job(proc)
+        # Only the end of this agent run can contain its final report.
+        # agy's JSON lines: the whole run, so the first (`init`) and the
+        # last (`result`, with the full answer) lines are both complete.
+        output = self._read_output(log_path, start, 16 * 2**20 if task.agent == "gemini" else 65536)
+        if task.agent == "gemini":
+            model, result = agy_events(output)
+            if model and not task.model:
+                task.model = model
+            task.summary = extract_summary(str(result.get("response") or "")) or extract_summary(output)
+            if record_gemini(self.store.dir, task.model or model, result.get("usage") or {}, "task"):
+                self._log(task, "== Gemini tokens recorded for the Quotas page")
+        else:
+            task.summary = extract_summary(output)
+        return proc
+
+    def _run_in_folder(self, task: Task, step) -> None:
+        """A task in a work folder: the agent works in the folder itself.
+
+        There is no branch, commit or pull request, and nothing to undo with.
+        What Baton adds is a record: it lists the folder before and after, and
+        writes down which files were created, changed or deleted.
+        """
+        folder = self.folders().get(task.repo)
+        if not folder or not Path(folder).is_dir():
+            raise RuntimeError("This work folder is not available (check BATON_WORK_FOLDERS).")
+        if task.agent not in FOLDER_AGENTS:
+            raise RuntimeError("Only Claude Code, Codex and Gemini can work in a folder without a repository.")
+        folder = Path(folder)
+        step(f"Work folder: {folder} (no repository: changes cannot be undone)")
+        before, before_complete = folder_changes.snapshot(folder)
+        self._check_cancelled(task)
+
+        def record() -> tuple[str, bool]:
+            """Log what changed. The flag is False only when it is certain nothing did."""
+            after, after_complete = folder_changes.snapshot(folder)
+            complete = before_complete and after_complete
+            changes = folder_changes.compare(before, after)
+            headline, lines = folder_changes.describe(changes, complete=complete)
+            for line in lines:
+                self._log(task, line)
+            return f"Files changed: {headline}.", not complete or any(changes.values())
+
+        try:
+            proc = self._run_agent(task, folder, step)
+            self._check_cancelled(task)
+        except (Cancelled, subprocess.TimeoutExpired) as exc:
+            cancelled = isinstance(exc, Cancelled)
+            stopped = "Cancelled" if cancelled else f"Stopped after {self.timeout // 60} minutes"
+            step(f"{stopped}: the agent and its subprocesses were stopped")
+            task.status = "cancelled" if cancelled else "failed"
+            task.message = f"{stopped}. What the agent had already done stays in the folder. {record()[0]}"
+            self._log(task, f"!! {task.message}")
+            return
+        step(f"Agent finished (exit code {proc.returncode})")
+        files, changed = record()
+        if proc.returncode != 0:
+            raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log. {files}")
+        task.status = "done" if changed else "no-changes"
+        task.message = f"Done in the folder itself: no branch or pull request. {files}"
+
     def _run(self, task: Task) -> None:
         def step(msg: str) -> None:
             task.steps.append(f"{time.strftime('%H:%M:%S')} {msg}")
@@ -501,6 +627,11 @@ class Runner:
         repo_dir: Path | None = None
         wt: Path | None = None          # set once the worktree exists
         try:
+            if is_folder_task(task):
+                # Its folder is the owner's own, never a worktree: no git command
+                # runs and no clean-up code is ever given that path.
+                self._run_in_folder(task, step)
+                return
             repo_dir = self.repos.get(task.repo)
             if not repo_dir:
                 raise RuntimeError("No local clone of this repository (check BATON_LOCAL_ROOT).")
@@ -514,65 +645,7 @@ class Runner:
             task.worktree = str(wt)
             step(f"Worktree on branch {task.branch} (from origin/{task.base})")
 
-            if task.agent == "local" and not task.model and self.local_model:
-                task.model = self.local_model
-            label = AGENTS.get(task.agent, task.agent) + (f" ({task.model})" if task.model else "")
-            step(f"Running {label}…")
-            env = agent_env()
-            if task.agent == "opencode":
-                env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_CONFIG)
-            # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
-            # it as an argument, and their stdin is closed so they never wait.
-            stdin_text = "" if task.agent in ("opencode", "gemini") else self._prompt(task)
-            # Popen (not run) so that cancel() can reach the process while it works.
-            group = {} if os.name == "nt" else {"start_new_session": True}
-            log_path = self.store.log_path(task.id)
-            start = log_path.stat().st_size if log_path.exists() else 0
-            # Built before taking the lock: the prompt lists the models, which may
-            # run `opencode models` / `agy models` when their cache has expired.
-            cmd = self._agent_cmd(task, wt)
-            with (open(log_path, "a", encoding="utf-8") as log,
-                  Ranking(self.store.dir).worktree_env(env, wt, task.agent) as env):
-                with self._lock:
-                    if task.id in self._cancelled:
-                        raise Cancelled()
-                    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
-                                            stdout=log, stderr=subprocess.STDOUT, text=True,
-                                            encoding="utf-8", errors="replace", cwd=str(wt),
-                                            env=env, **group, **_NO_WINDOW)
-                    attach_job(proc)
-                    self._procs[task.id] = proc
-                try:
-                    proc.communicate(input=stdin_text, timeout=self.timeout)
-                except subprocess.TimeoutExpired:
-                    kill_tree(proc)
-                    raise
-                except OSError:
-                    # The pipe broke: the agent was killed while reading its prompt.
-                    proc.wait()
-                finally:
-                    with self._lock:
-                        self._procs.pop(task.id, None)
-                        cancelled = task.id in self._cancelled
-                    if cancelled:
-                        # Serialized with cancel(): guarantees full process-tree
-                        # teardown finishes before _discard() removes the worktree.
-                        kill_tree(proc)
-                    else:
-                        close_job(proc)
-            # Only the end of this agent run can contain its final report.
-            # agy's JSON lines: the whole run, so the first (`init`) and the
-            # last (`result`, with the full answer) lines are both complete.
-            output = self._read_output(log_path, start, 16 * 2**20 if task.agent == "gemini" else 65536)
-            if task.agent == "gemini":
-                model, result = agy_events(output)
-                if model and not task.model:
-                    task.model = model
-                task.summary = extract_summary(str(result.get("response") or "")) or extract_summary(output)
-                if record_gemini(self.store.dir, task.model or model, result.get("usage") or {}, "task"):
-                    self._log(task, "== Gemini tokens recorded for the Quotas page")
-            else:
-                task.summary = extract_summary(output)
+            proc = self._run_agent(task, wt, step)
             self._check_cancelled(task)
             task.artifacts = collect_worktree_artifacts(wt, self.store.dir, task.id, task.summary)
             if task.artifacts:

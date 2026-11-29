@@ -201,6 +201,28 @@ def parse(text: str, fallback_name: str = "", *, owner_tag: str = DEFAULT_OWNER_
     )
 
 
+# Every agent reads STATUS.md before it starts, so its size is paid on every task.
+MAX_BYTES = 20_000
+MAX_LINE = 300
+
+
+def size_warnings(text: str) -> list[str]:
+    """Advice on a STATUS.md that is growing into a diary. Never an error."""
+    warnings = []
+    size = len(text.encode("utf-8"))
+    if size > MAX_BYTES:
+        warnings.append(
+            f"{size / 1000:.0f} KB (limit {MAX_BYTES // 1000} KB): keep one line per finished entry "
+            "and move older ones to docs/history.md")
+    long = [i for i, line in enumerate(text.splitlines(), 1) if len(line) > MAX_LINE]
+    if long:
+        where = ", ".join(str(i) for i in long[:5]) + (", ..." if len(long) > 5 else "")
+        noun = "line" if len(long) == 1 else "lines"
+        warnings.append(f"{len(long)} {noun} over {MAX_LINE} characters ({noun} {where}): "
+                        "put the detail in a doc and link it")
+    return warnings
+
+
 TEMPLATE = """---
 name: {name}
 status: active        # active | planned | paused | done

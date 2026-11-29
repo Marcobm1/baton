@@ -259,3 +259,35 @@ def test_task_endpoint_csrf_and_issue(tmp_path, monkeypatch):
         assert c.get("/quotas").status_code == 200 and c.get("/tasks").status_code == 200
     finally:
         github.Hub.load, github.Hub.create_issue = orig
+
+
+def test_check_warns_about_a_status_that_grew_into_a_diary(tmp_path, capsys):
+    """RV-E: size is advice (exit status 0), because every agent reads the file first."""
+    from baton.__main__ import main
+    from baton.status import MAX_BYTES, MAX_LINE, size_warnings
+
+    short = template("Demo", "test")
+    assert size_warnings(short) == []
+
+    long_line = short + "- " + "x" * MAX_LINE + "\n"
+    assert size_warnings(long_line) == [
+        f"1 line over {MAX_LINE} characters (line {len(long_line.splitlines())}): put the detail in a doc and link it"]
+
+    big = short + "".join(f"- 2026-01-01 (test): entry {i} " + "y" * 60 + "\n" for i in range(MAX_BYTES // 80 + 1))
+    (warning,) = size_warnings(big)
+    assert "limit 20 KB" in warning and "docs/history.md" in warning
+
+    path = tmp_path / "STATUS.md"
+    path.write_text(big, encoding="utf-8")
+    assert main(["check", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert ": ok (" in out and ": warning: " in out
+
+
+def test_this_repository_status_stays_within_the_limits():
+    """Guard: the file was 45 KB four days after its previous clean-up."""
+    from baton.status import size_warnings
+
+    text = (Path(__file__).resolve().parents[1] / "STATUS.md").read_text(encoding="utf-8")
+    assert size_warnings(text) == []
+

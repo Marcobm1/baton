@@ -131,7 +131,7 @@ def cmd_index(args) -> int:
 
 
 def cmd_check(args) -> int:
-    from .status import parse
+    from .status import parse, size_warnings
 
     bad = 0
     for path in args.files:
@@ -143,6 +143,9 @@ def cmd_check(args) -> int:
                 print(f"{path}: {p}")
         else:
             print(f"{path}: ok ({st.name}, {st.status}, {st.priority}, updated {st.updated})")
+        # Size is advice: it never changes the exit status.
+        for w in size_warnings(text):
+            print(f"{path}: warning: {w}")
     return 1 if bad else 0
 
 

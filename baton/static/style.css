@@ -592,16 +592,30 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .repo-chips { margin: .5rem 0 .2rem; }
 
 /* Project page: header, owner box and tabs */
-.project-head { display: grid; gap: .35rem; }
+.project-head { display: grid; gap: .3rem; }
 .project-head h2, .project-head p { margin: 0; }
-.owner-box { margin-top: 1rem; padding: .75rem .95rem; border-radius: var(--radius-sm);
-  border: 1px solid var(--line); border-left: 3px solid var(--warn);
-  background: color-mix(in srgb, var(--warn) 5%, var(--panel)); }
-.owner-box h3 { margin: 0 0 .3rem; }
+/* Name and progress share one row; on the map the summary keeps to one line
+   so the canvas starts near the top of the screen. */
+.ph-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem 1.2rem; flex-wrap: wrap; }
+.ph-row h2 { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; min-width: 0; }
+.project-head .project-progress { display: flex; align-items: center; gap: .6rem; margin: 0; white-space: nowrap; }
+.project-head .project-progress progress { width: 9rem; }
+.project-head.compact .c-summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-head .c-meta { margin-top: .1rem; }
+.ph-strip { display: grid; gap: .4rem; margin-top: .75rem; }
+.owner-box, .now-box { padding: .3rem .8rem; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.owner-box { border-left: 3px solid var(--warn); background: color-mix(in srgb, var(--warn) 5%, var(--panel)); }
+.ph-strip > details > summary { display: flex; align-items: baseline; gap: .5rem; cursor: pointer; font-size: .86rem; }
+.ph-label { font-weight: 600; }
+.ph-first { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-strip > details[open] > summary .ph-first { visibility: hidden; }
 .owner-row { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; }
 .owner-text { flex: 1; min-width: 0; }
-.now-box { margin-top: 1rem; }
-.project-tabs { margin: 1.2rem 0 .2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.project-tabs { margin: .8rem 0 .2rem; padding-top: .8rem; border-top: 1px solid var(--line); }
+@media (max-width: 599px) {
+  .project-head .project-progress { width: 100%; }
+  .project-head .project-progress progress { flex: 1; width: auto; }
+}
 .next-up-detail.md p { margin: .2rem 0; }
 .draft-main .md { margin: .35rem 0 .2rem; color: var(--muted); }
 details.more { margin-top: .4rem; }

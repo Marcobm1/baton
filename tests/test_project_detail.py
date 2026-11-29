@@ -85,7 +85,7 @@ def test_dashboard_without_token(tmp_path, monkeypatch, lang):
     save("foreign-job", "done", repo="u/other")
     for n in range(10):
         save(f"older-job-{n}", "no-changes", finished_at=1600000000+n)
-    response = client.get("/p/u/demo")
+    response = client.get("/p/u/demo?tab=next")
     assert response.status_code == 200
     page = response.text
     assert '<progress value="1" max="3">' in page
@@ -129,7 +129,7 @@ def test_hub_project_with_only_front_matter_next(tmp_path, monkeypatch):
     monkeypatch.setattr(Hub, "open_pulls", lambda self, repo: asyncio.sleep(0, result=[]))
     client = TestClient(create_app(Settings(data_dir=tmp_path)))
     assert 'href="/p/u/hub/report"' in client.get("/").text
-    page = client.get("/p/u/hub/report").text
+    page = client.get("/p/u/hub/report?tab=next").text
     url = re.search(r'href="(/tasks/new\?[^"]+)">Launch next task →</a>', page)[1]
     form = client.get(html.unescape(url)).text
     assert '<option value="u/hub" selected>' in form and 'value="Export CSV"' in form
@@ -213,7 +213,7 @@ def test_owner_actions(tmp_path, monkeypatch, agent_task):
     monkeypatch.setattr(Hub, "_client", lambda self: httpx.AsyncClient(
         base_url="https://api.github.com", transport=httpx.MockTransport(github)))
     client = TestClient(create_app(Settings(data_dir=tmp_path, lang="es")))
-    for page in (client.get("/").text, client.get("/p/u/hub/sub").text):
+    for page in (client.get("/").text, client.get("/p/u/hub/sub?tab=next").text):
         assert "Te toca" in page
         links = re.findall(r'href="(/tasks/new[^"]*)"', page)
         assert not any("Owner" in url for url in links)
@@ -289,7 +289,7 @@ def test_mark_agent_task_done(tmp_path, monkeypatch):
     assert parsed_written.updated.isoformat() == today and parsed_written.updated_by == "human"
 
     # The project page offers it too, for the featured task and the rest.
-    page = client.get("/p/u/hub").text
+    page = client.get("/p/u/hub?tab=next").text
     assert page.count('action="/p/u/hub/check"') == 2
 
 
@@ -314,7 +314,7 @@ def test_task_done_in_another_repository(tmp_path, monkeypatch):
                                   agent="codex", where="local", created_at=1.0, status="done", finished_at=2.0))
     client = TestClient(create_app(Settings(data_dir=tmp_path, lang="es")))
 
-    page = client.get("/p/u/baton").text
+    page = client.get("/p/u/baton?tab=next").text
     assert "↗ u/hub" in page
     url = html.unescape(re.search(r'href="(/tasks/new\?[^"]+)">Lanzar siguiente tarea', page)[1])
     assert "repo=u%2Fhub" in url and "De+la+lista+Siguiente+de+Baton" in url
@@ -325,3 +325,37 @@ def test_task_done_in_another_repository(tmp_path, monkeypatch):
     # Finished in the hub, the task page offers to tick it in Baton's STATUS.md.
     page = client.get("/tasks/t1").text
     assert "sigue sin marcar en el STATUS.md de Baton" in page and 'action="/p/u/baton/check"' in page
+
+
+def test_project_opens_on_the_map_without_asking_github(tmp_path, monkeypatch):
+    # RV-B: the map is the first view of every project, and opening it must
+    # not wait for GitHub: merge checks run after the first paint.
+    from test_task_map import MAP_STATUS, _make_project
+
+    project = _make_project(MAP_STATUS, owner_tag="(Marco)")
+
+    async def load(self, force=False):
+        return [project], []
+
+    monkeypatch.setattr(Hub, "load", load)
+    client = TestClient(create_app(Settings(data_dir=tmp_path, lang="es", owner_tag="(Marco)", self_update=False)))
+    ctx = client.app.state.ctx
+    ctx.store.save(Task(id="run-1", repo="me/demo", title="Implement handlers", details="", agent="codex", where="local",
+                        created_at=1.0, status="done", finished_at=2.0, pr_url="https://github.com/me/demo/pull/7",
+                        status_project_id="me/demo", status_task_id="AP-02"))
+    calls = []
+    monkeypatch.setattr(ctx.runner.github, "pr_merged", lambda repo, number: calls.append(number) or True)
+
+    page = client.get("/p/me/demo").text
+    assert "/static/task-map.css" in page and '"merge_checks_pending": true' in page
+    assert calls == []
+    tabs = page[page.index('class="chips project-tabs"'):]
+    assert tabs.index("?tab=map") < tabs.index("?tab=next") < tabs.index("?tab=done")
+    # Owner actions fold into one line above the map and stay open elsewhere.
+    assert '<details class="owner-box" id="owner-actions">' in page
+    assert '<details class="owner-box" id="owner-actions" open>' in client.get("/p/me/demo?tab=next").text
+    assert 'href="/p/me/demo?tab=next#owner-actions"' in client.get("/").text
+
+    # The follow-up request does the check and reports the manual merge.
+    data = client.get("/api/projects/me/demo/map").json()
+    assert calls == [7] and data["merged_items"] == ["AP-02"] and data["merge_checks_pending"] is False

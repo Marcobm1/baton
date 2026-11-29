@@ -31,7 +31,7 @@ def _active_tasks_for(repo: str, ctx: AppContext):
     return tasks, active
 
 
-def _map_payload(p, ctx: AppContext) -> dict:
+def _map_payload(p, ctx: AppContext, check_merges: bool = True) -> dict:
     parsed = task_map.parse_status_map(p.status.source, owner_tag=p.status.owner_tag)
     active = ctx.store.map_activity(p.id, p.repo)
     running = task_map.match_running_tasks(parsed.tasks, active)
@@ -39,9 +39,13 @@ def _map_payload(p, ctx: AppContext) -> dict:
     history = ctx.store.all()
     latest = ctx.store.latest_map_runs(history, p.id)
     merged = []
+    unchecked_merges = False  # an open PR that may have been merged by hand
     for run in history:
         if run.status_task_id in unchecked and latest.get(run.status_task_id) == run.id:
-            ctx.runner.refresh_map_merge(run)
+            if check_merges:
+                ctx.runner.refresh_map_merge(run)
+            elif run.status == "done" and not run.merged and run.pr_url:
+                unchecked_merges = True
             if run.merged:
                 merged.append(run.status_task_id)
     return {
@@ -60,6 +64,7 @@ def _map_payload(p, ctx: AppContext) -> dict:
         "problems": parsed.problems,
         "running": running,
         "merged_items": merged,
+        "merge_checks_pending": unchecked_merges,
         "next_markdown": task_map.next_markdown(p.status.source),
         "provisional_details": ctx.t["provisional_details"],
         "from_project_fmt": ctx.t["from_project"],
@@ -101,7 +106,7 @@ async def projects_page(
                 "project": p.status.name,
                 "label": actions[0].display_title,
                 "count": len(actions),
-                "href": f"/p/{p.id}#owner-actions",
+                "href": f"/p/{p.id}?tab=next#owner-actions",
             })
     seen_repos: set[str] = set()
     for t in all_tasks:
@@ -139,7 +144,7 @@ async def projects_page(
 
 
 @router.get("/p/{pid:path}", response_class=HTMLResponse)
-async def project(request: Request, pid: str, tab: Literal["next", "map", "done", "notes"] = "next",
+async def project(request: Request, pid: str, tab: Literal["next", "map", "done", "notes"] = "map",
                   page_number: int = Query(1, alias="page"), ctx: AppContext = CTX):
     projects, _ = await ctx.hub.load()
     for p in projects:
@@ -147,7 +152,8 @@ async def project(request: Request, pid: str, tab: Literal["next", "map", "done"
             content = p.status.sections
             tasks, active = _active_tasks_for(p.repo, ctx)
             finished = finished_items(content, tasks)
-            map_data = await asyncio.to_thread(_map_payload, p, ctx) if tab == "map" else None
+            # No GitHub calls on the first paint: the page asks for merge checks afterwards.
+            map_data = await asyncio.to_thread(_map_payload, p, ctx, False) if tab == "map" else None
             return ctx.page(
                 request, "project.html", "projects", p=p, content=content, tab=tab,
                 upcoming=content.upcoming, checked=sum(item.checked for item in content.checklist),

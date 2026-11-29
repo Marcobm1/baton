@@ -187,3 +187,17 @@ For the proposed Map-first view and direct renderer reuse options, see
 With Playwright and Chromium installed, run
 `pytest -q tests/test_task_map_browser.py` to check both layouts against an
 in-memory project. Set `PLAYWRIGHT_CHANNEL=msedge` to use an installed Edge.
+
+## Map first (RV-B, 2026-11-29)
+
+`/p/{id}` opens on **Map**; `?tab=next`, `?tab=done` and `?tab=notes` still
+work, and so does `?tab=map#AP-02`. The header is one block: name, badges and
+progress on one row, the summary on one line (full text in its tooltip), and
+blockers as a link next to the other links. **Your turn** and **Right now**
+are `<details>`: one line each above the map, open on the other tabs.
+"Your turn" links from Projects go to `?tab=next#owner-actions`.
+
+The page is rendered without asking GitHub whether an open PR was merged by
+hand. The payload says `merge_checks_pending`, and the map then requests
+`/api/projects/{id}/map`, which does the check and updates the card.
+

@@ -359,6 +359,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-29 (claude-code): CH-11: the owner's own tools for local models in `~/.baton/tools`, read without running, off until turned on at `/tools`, run in their own process; three explained examples.
 - 2026-11-29 (claude-code): GN-63: tasks in a work folder run in the folder itself with Claude Code, Codex or Gemini: no git, no undo, and a record of the files created, changed and deleted.
 - 2026-11-29 (claude-code): Work folders (`BATON_WORK_FOLDERS`) for the chat: Confirm mode only, a notice that nothing can be undone, not offered to Town Hall. Tasks there are GN-63.
 - 2026-11-29 (claude-code): Recorded Marco's request to work outside a repository (idea 7) with its options and risks; GN-61 holds the two decisions it needs.

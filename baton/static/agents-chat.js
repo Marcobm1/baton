@@ -212,6 +212,7 @@
   [modelSel, effortSel, folderSel].forEach(function (s) {
     s.addEventListener("change", function () {
       if (s === modelSel) setEfforts();
+      if (s === folderSel) notes.refresh(folderSel.value);
       savePrefs(); showPayg(); updateFullMode(); syncHeaderContext(); syncComposer();
     });
   });
@@ -283,6 +284,7 @@
   // reload and show on the phone too). This only draws what the server says.
   var queueBox = $("[data-queue]");
   var planView = BC.createPlanView($("[data-plan]"), T);
+  var notes = BC.createNotes({ csrf: csrf, T: T, onChange: function () { syncComposer(); } });
   function queueApi(id, action) {
     return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action);
   }
@@ -378,6 +380,10 @@
           });
         }
       },
+      {
+        id: "notes", title: T.notes, label: function () { return notes.label(); }, tone: function () { return notes.tone(); },
+        renderPopover: function (body, close) { notes.renderPopover(body, close); }
+      },
       { id: "resume", title: T.lbl_resume, select: resumeSel, label: function () { return selectedLabel(resumeSel); }, isHidden: function () { return !resumeSel; }, isLocked: function () { return !!chat; } }
     ],
     isBusy: function () { return !!busy; },
@@ -432,6 +438,7 @@
     }
     syncHeaderContext();
     syncComposer();
+    notes.refresh(folderSel.value);
     (th.messages || []).forEach(function (m) {
       if (m.role === "user") {
         add(el("article", "msg msg-user")).appendChild(el("div", "msg-body", m.content || ""));
@@ -447,7 +454,9 @@
           var saved = BC.createToolsView(b.tools, { T: T, showToolName: true });
           m.tools.forEach(function (ev) { saved.onTool(ev); });
         }
-        b.body.innerHTML = md(m.content || "");
+        var savedParts = notes.split(m.content || "");
+        b.body.innerHTML = md(savedParts.text);
+        notes.renderProposals(b.body, savedParts.proposals);
         if (m.content) b.attachCopy(function () { return m.content; });
       }
     });
@@ -529,7 +538,10 @@
     requestAnimationFrame(function () {
       m.queued = false;
       if (m.thought) { m.bubble.think.hidden = false; m.bubble.thinkText.textContent = m.thought; }
-      m.bubble.body.innerHTML = md(m.text);
+      // A line the agent wrote as a proposed note becomes a card, not text.
+      var parts = notes.split(m.text);
+      m.bubble.body.innerHTML = md(parts.text);
+      notes.renderProposals(m.bubble.body, parts.proposals);
       if (m.text) m.bubble.attachCopy(function () { return m.text; });
       scroller.follow(false);
     });
@@ -640,7 +652,7 @@
         try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
         lock(chat);
       }
-      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs });
+      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, notes: notes.include() });
       text.value = "";
       attachments.clear();
       autosize();
@@ -660,7 +672,7 @@
   function enqueue(content, imgs, docs) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, notes: notes.include() })
       .then(function (res) {
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);
@@ -696,6 +708,7 @@
   showPayg();
   syncHeaderContext();
   setStatus("");
+  notes.refresh(folderSel.value);
   if (boot.active_thread && boot.active_thread.agent === agent) {
     renderSavedThread(boot.active_thread);
   } else {

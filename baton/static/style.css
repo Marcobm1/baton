@@ -809,3 +809,13 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 .pill.tool-on { color: var(--ok); } .pill.tool-off { color: var(--muted); }
 .pill.tool-changed { color: var(--warn); } .pill.tool-error { color: var(--bad); }
 .badge.risk-write, .badge.risk-command { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); }
+
+/* Notes page (CH-09) */
+.note-card { margin: .8rem 0; padding: 1rem 1.15rem; }
+.note-card h3 { margin: 0 0 .6rem; font-size: 1rem; }
+.note-card textarea { width: 100%; min-height: 9rem; resize: vertical; font: .9rem/1.5 var(--mono); padding: .6rem .7rem;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); }
+.note-foot { display: flex; justify-content: space-between; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin-top: .6rem; }
+.note-foot code { word-break: break-all; }
+.note-pick { margin: 1.2rem 0 .2rem; }
+.note-pick label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; max-width: 28rem; }

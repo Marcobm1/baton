@@ -244,6 +244,42 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator("[data-log]")).to_contain_text("doc_01_notes.md")
         expect(page.locator("[data-attach-bar]")).to_be_hidden()
 
+        # CH-09: a line the agent writes as a proposed note becomes a card; only a click keeps it.
+        expect(page.locator('[data-cc-chip="notes"]')).to_contain_text("Notes")
+        composer.fill("propose")
+        composer.press("Enter")
+        cards = page.locator(".note-proposal")
+        expect(cards).to_have_count(2)
+        expect(page.locator("[data-log]")).not_to_contain_text("NOTE-PROPOSAL")
+        assert page.evaluate("fetch('/api/chat-notes').then(r => r.json()).then(j => j.global.chars)") == 0
+        cards.nth(0).locator("textarea").fill("Tests run with pytest -q")          # reworded before keeping
+        failures += contrast_failures(page, "notes")
+        page.screenshot(path=ARTIFACTS / f"chat-notes-{layout}-{theme}.png", animations="disabled")
+        cards.nth(0).get_by_role("button", name="Keep for every conversation").click()
+        expect(cards.nth(0)).to_contain_text("Kept in your notes.")
+        cards.nth(1).get_by_role("button", name="Discard").click()
+        expect(page.locator(".note-proposal textarea")).to_have_count(0)
+        kept = page.evaluate("fetch('/api/chat-notes').then(r => r.json()).then(j => j.global.text)")
+        assert kept == "- Tests run with pytest -q\n"
+        # Neither the kept one (reworded) nor the discarded one is offered again.
+        page.reload()
+        expect(page.locator("[data-log]")).to_contain_text("Hecho.")
+        expect(page.locator(".note-proposal")).to_have_count(0)
+        # An answer arrives in pieces: a proposal that is still growing stays one card.
+        grown = page.evaluate("""() => {
+            const notes = window.BatonChat.createNotes({ T: {} });
+            const host = document.createElement("div"), anchor = document.createElement("div");
+            host.appendChild(anchor);
+            document.body.appendChild(host);
+            for (const text of ["NOTE-PROPOSAL: Use", "NOTE-PROPOSAL: Use ruff", "NOTE-PROPOSAL: Use ruff before pushing\\nDone."]) {
+                notes.renderProposals(anchor, notes.split(text).proposals);
+            }
+            const cards = [...host.querySelectorAll(".note-proposal textarea")].map(box => box.value);
+            host.remove();
+            return cards;
+        }""")
+        assert grown == ["Use ruff before pushing"]
+
         assert not failures, f"{layout}/{theme} buttons below 3:1 contrast:\n" + "\n".join(failures)
     finally:
         context.close()

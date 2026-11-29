@@ -138,3 +138,24 @@ and only one shows Codex's plan (`baton/plan_mcp.py`).
   own conversation's upload folder (what the owner attached there). The path is
   resolved first, so a link pointing elsewhere, another conversation's folder
   or any other file outside the working folder still waits for the owner.
+
+## Notes sent to every conversation (CH-09, 2026-11-29)
+
+Text that every future conversation reads is the most valuable thing an
+attacker (or a confused agent) could write: one poisoned line would steer
+everything after it. So:
+
+- No code path writes a note except two actions of the owner, both behind the
+  CSRF token: Save on the Notes page, and Keep on a proposal card.
+- A proposal is model output, and may have been shaped by a web page or a
+  document the model read. It is shown as plain text in an editable box and
+  does nothing until the owner keeps it. Read it as you would read any
+  suggestion from a stranger.
+- A notes file that changed outside Baton is not sent to any conversation
+  until the owner has read and accepted it (its hash is compared with the one
+  recorded at his last save). A task with full permissions can write to the
+  file; it cannot make Baton use what it wrote. The record of accepted hashes
+  is a file too: something able to rewrite both can already run code as the
+  owner.
+- Each file is limited to 6,000 characters, and a kept proposal to one line of
+  300.

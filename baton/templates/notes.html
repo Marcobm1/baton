@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ t.notes_nav }} · {{ title }}{% endblock %}
+{% block main %}
+<section class="notes-page">
+<div class="page-head page-head-back"><a class="back-link" href="/chat">← {{ t.chat_nav }}</a></div>
+<div class="page-head">
+  <div>
+    <h2>{{ t.notes_nav }}</h2>
+    <p class="muted small">{{ t.notes_intro }}</p>
+  </div>
+</div>
+{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+{% if saved %}<p class="ok-msg small" role="status">{{ t.notes_saved }}</p>{% endif %}
+
+{% macro editor(scope, note, heading, path, folder_key) %}
+<article class="detail note-card" id="{{ scope }}">
+  <h3>{{ heading }}</h3>
+  {% if not note.accepted %}<p class="warn small" role="alert">{{ t.notes_changed }}</p>{% endif %}
+  <form method="post" action="/notes/save">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="scope" value="{{ scope }}">
+    <input type="hidden" name="folder" value="{{ folder_key }}">
+    <textarea name="text" rows="10" maxlength="{{ limit }}" aria-label="{{ heading }}" placeholder="{{ t.notes_placeholder }}">{{ note.text }}</textarea>
+    <div class="note-foot">
+      <span class="muted small">{{ t.notes_size|format(note.text|trim|length, limit) }} · <code>{{ path }}</code></span>
+      <button type="submit" class="btn">{{ t.notes_accept if not note.accepted else t.notes_save }}</button>
+    </div>
+  </form>
+</article>
+{% endmacro %}
+
+{{ editor('global', everywhere, t.notes_global, global_path, chosen.key if chosen else '') }}
+
+<form method="get" action="/notes" class="note-pick">
+  <label>{{ t.notes_folder }}
+    <select name="folder" data-autosubmit>
+      <option value="">{{ t.notes_no_folder }}</option>
+      {% for f in folders %}<option value="{{ f.key }}" {% if chosen and f.key == chosen.key %}selected{% endif %}>{{ f.label }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit" class="btn ghost small">{{ t.notes_open }}</button></noscript>
+</form>
+{% if chosen %}{{ editor('project', here, t.notes_project|format(chosen.label), here_path, chosen.key) }}{% endif %}
+</section>
+<script src="/static/notes.js?v={{ css_v }}" defer></script>
+{% endblock %}

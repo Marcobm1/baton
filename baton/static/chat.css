@@ -538,3 +538,18 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .attach-doc.is-error .attach-doc-meta { color: var(--bad); white-space: normal; }
 .msg-docs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .4rem; }
 .msg-docs .attach-doc { padding-right: .65rem; }
+
+/* Notes (CH-09): the chip's popover and the card for a proposed note */
+.cc-pop-check-row { display: flex; align-items: flex-start; gap: .5rem; padding: .35rem .2rem .5rem; font-size: .86rem; cursor: pointer; }
+.cc-pop-check-row input { margin-top: .2rem; }
+.cc-pop-note { margin: .15rem .2rem; }
+.cc-pop-note.warn { padding: .3rem .5rem; }
+.cc-pop-link { display: inline-flex; margin: .55rem .2rem .2rem; }
+.note-proposals { display: flex; flex-direction: column; gap: .5rem; margin: .55rem 0 .2rem; }
+.note-proposal { border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); border-radius: var(--radius-sm);
+  background: var(--panel); padding: .6rem .7rem; display: flex; flex-direction: column; gap: .45rem; }
+.note-proposal-head { font-size: .78rem; color: var(--muted); font-weight: 600; }
+.note-proposal-text { width: 100%; resize: vertical; font: inherit; font-size: .9rem; padding: .4rem .5rem;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); }
+.note-proposal-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.note-proposal-error { margin: 0; }

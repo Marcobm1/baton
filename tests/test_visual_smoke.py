@@ -21,7 +21,7 @@ from baton.web import create_app
 from test_task_map import MAP_STATUS, _make_project
 
 PAGES = ("/", "/p/me/demo", "/p/me/demo?tab=map", "/tasks", "/tasks/new", "/tasks/demo-failed",
-         "/quotas", "/models", "/machines", "/chat", "/ranking", "/townhall")
+         "/quotas", "/models", "/tools", "/machines", "/chat", "/notes", "/ranking", "/townhall")
 
 # Lowest contrast of the text inside each visible button against the first
 # opaque background behind it (WCAG relative luminance). 3:1 is the floor for

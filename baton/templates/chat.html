@@ -198,10 +198,12 @@
                 {% if is_agent %}
                 <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_folder }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_mode }}"></button>
+                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" title="{{ t.notes_nav }}"></button>
                 {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_resume }}"></button>{% endif %}
                 {% else %}
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" title="{{ t.lh_mode }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" title="{{ t.ag_folder }}" hidden></button>
+                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" title="{{ t.notes_nav }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" title="{{ t.chat_preset }}"></button>
                 {% endif %}
               </div>

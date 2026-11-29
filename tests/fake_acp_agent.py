@@ -137,6 +137,9 @@ def prompt(sid, text):
             update(sid, sessionUpdate="tool_call_update", toolCallId="t-run", status="completed",
                    rawOutput={"output": f"ran: {cmd}"})
         say(sid, f"Command {choice}.")
+    elif text == "propose":
+        # An agent that was told how suggests a note; it cannot save one.
+        say(sid, "Hecho.\nNOTE-PROPOSAL: Las pruebas se ejecutan con pytest -q\n- NOTE-PROPOSAL: Responder en español")
     elif text == "steps":
         # What agy 1.5 did on 2026-11-29: no `plan` update, a tool call of its own.
         call = {"toolCallId": "t-steps", "name": "update_steps", "title": "Run update_steps", "kind": "other"}

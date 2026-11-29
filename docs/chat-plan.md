@@ -169,6 +169,11 @@ the machine. Limits on size and count; type checked by content, as images are.
 
 #### CH-09 Notes that carry over
 
+Done on 2026-11-29 ([how](agents-chat.md#notes-that-carry-over-ch-09-2026-11-29)).
+Two things beyond the plan below: a notes file changed outside Baton is not
+used until Marco accepts it, and proposals are a line of text any agent can
+write, so no agent needed a new tool.
+
 Notes are Markdown files Marco can read and edit: one global and one per
 project (`~/.baton/notes/`). A chip in the composer shows whether they are
 included and opens them. They go into the start of a new conversation, within

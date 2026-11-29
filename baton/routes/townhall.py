@@ -51,12 +51,18 @@ _DEMO_MODELS: dict[str, list[dict[str, str]]] = {
 }
 
 
+def _debate_folders(ctx: AppContext) -> list[dict]:
+    """Folders a Town Hall may read: the chat's, without the owner's work folders.
+    A debate lets several models read freely, and a work folder can be a whole Desktop."""
+    return [f for f in ctx.chat_folders() if f.get("kind") != "folder"]
+
+
 def _resolve_folder(ctx: AppContext, folder_key: str) -> tuple[str, str]:
     """Resolve an allowlisted folder key (`owner/repo` or `scratch`) to `(key, path_str)`."""
     key = (folder_key or "").strip()
     if not key:
         return "", ""
-    for item in ctx.chat_folders():
+    for item in _debate_folders(ctx):
         if item["key"] == key:
             p: Path = item["path"]
             return key, str(p) if p.is_dir() else ""
@@ -70,7 +76,7 @@ def _folder_key_for_workspace(ctx: AppContext, workspace: str) -> str:
         target = Path(workspace).resolve()
     except OSError:
         return ""
-    for item in ctx.chat_folders():
+    for item in _debate_folders(ctx):
         try:
             if Path(item["path"]).resolve() == target:
                 return item["key"]
@@ -202,7 +208,7 @@ async def _resolve_guest_pool(
 @router.get("/townhall", response_class=HTMLResponse)
 async def townhall_page(request: Request, ctx: AppContext = CTX):
     choices = await _load_model_choices(ctx)
-    folders = ctx.chat_folders()
+    folders = _debate_folders(ctx)
     sessions = await asyncio.to_thread(ctx.townhall.store.list_sessions, limit=30)
     schedules = await asyncio.to_thread(ctx.townhall.store.list_schedules)
     picker_i18n = {

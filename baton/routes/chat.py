@@ -265,6 +265,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "queue_title": t["ag_queue_title"], "queue_held": t["ag_queue_held"],
             "queue_now": t["ag_queue_now"], "queue_edit": t["chat_edit"], "queue_remove": t["ag_queue_remove"],
             "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
+            "ag_work_folder": t["ag_work_folder"],
         })
     else:
         base.update({
@@ -432,6 +433,10 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     path = folder["path"]
     if folder["key"] == "scratch":
         path.mkdir(parents=True, exist_ok=True)
+    if mode == "full" and folder.get("kind") == "folder":
+        # All permissions mounts the folder writable in the container. A work folder
+        # (a whole Desktop) is too much to hand over that way; Confirm asks per action.
+        raise HTTPException(403, ctx.t["ag_full_folder"])
     # The canonical folder (junctions and links resolved) is what the agent gets.
     path = Path(os.path.realpath(path))
     try:
@@ -461,6 +466,9 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         )
         tid = created["id"]
     _attach_thread(chat, tid)
+    if folder.get("kind") == "folder":
+        # Outside a repository there is no branch to go back to: say so once, at the start.
+        chat.emit("notice", key="ag_work_folder")
     return JSONResponse(_chat_payload(chat))
 
 

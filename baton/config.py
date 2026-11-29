@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -39,6 +40,35 @@ def configured_data_dir() -> Path:
 
 def _csv(name: str) -> list[str]:
     return [x.strip() for x in os.environ.get(name, "").split(",") if x.strip()]
+
+
+def parse_work_folders(raw: str) -> list[tuple[str, str]]:
+    """`Name=Path;Name=Path` -> [(name, path)]. Folders outside any repository where
+    the owner lets agents work. A bare path takes its last part as the name."""
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for part in (raw or "").split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        # Split on the first "=" only when what is before it is not part of a path.
+        name, sep, path = part.partition("=")
+        if not sep or any(ch in name for ch in "\\/:"):
+            name, path = "", part
+        name, path = name.strip(), path.strip().strip('"')
+        if not path:
+            continue
+        name = name or re.split(r"[\\/]", path.rstrip("\\/"))[-1] or path
+        slug = work_folder_slug(name)
+        if slug and slug not in seen:
+            seen.add(slug)
+            out.append((name, path))
+    return out
+
+
+def work_folder_slug(name: str) -> str:
+    """Lower-case letters, digits and dashes: the part of the key the browser sends."""
+    return re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-")[:40]
 
 
 def _gh_cli_token() -> str:
@@ -94,6 +124,8 @@ class Settings:
     owner_tag: str = "(Owner)"
     # Scratch folder offered by the Agents chat next to the local repositories.
     chat_scratch: str = ""
+    # Folders outside any repository where agents may work (BATON_WORK_FOLDERS), as (name, path).
+    work_folders: list[tuple[str, str]] = field(default_factory=list)
     # Windows Task Scheduler name restarted after native self-updates.
     scheduled_task: str = "Baton"
     claude_home: Path = Path.home() / ".claude"
@@ -167,6 +199,7 @@ class Settings:
             review_claude_effort=os.environ.get("BATON_REVIEW_CLAUDE_EFFORT", "medium").strip().lower(),
             owner_tag=normalize_owner_tag(os.environ.get("BATON_OWNER_TAG", "")),
             chat_scratch=os.environ.get("BATON_CHAT_SCRATCH", "").strip(),
+            work_folders=parse_work_folders(os.environ.get("BATON_WORK_FOLDERS", "")),
             scheduled_task=os.environ.get("BATON_SCHEDULED_TASK", "Baton").strip() or "Baton",
             claude_home=Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"),
             opencode_db=Path(os.environ.get("BATON_OPENCODE_DB")

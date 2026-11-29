@@ -20,7 +20,7 @@ from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
 from ..auth import LoginRateLimiter
 from ..chat_history import ChatHistory
-from ..config import Settings
+from ..config import Settings, work_folder_slug
 from ..local_harness import LocalHarnessManager
 from ..machines import MachineStore
 from ..models import LocalModels
@@ -234,14 +234,28 @@ class AppContext:
         parts.append(f"{self.t['your_reply']}\n")
         return "\n\n".join(parts)
 
+    def work_folders(self) -> list[dict]:
+        """Folders outside any repository that the owner listed in BATON_WORK_FOLDERS
+        (his Desktop, for example). Only the ones that exist; the key is what the
+        browser sends, never a path."""
+        out = []
+        for name, raw in self.settings.work_folders:
+            path = Path(raw).expanduser()
+            if path.is_dir():
+                out.append({"key": "folder:" + work_folder_slug(name), "name": name, "path": path,
+                            "label": f"{name} ({path})", "branch": "", "kind": "folder"})
+        return out
+
     def chat_folders(self) -> list[dict]:
-        """Where an agent conversation may work: Baton's local clones and the
-        scratch folder. The browser only ever sends one of these keys."""
+        """Where an agent conversation may work: Baton's local clones, the
+        scratch folder and the owner's work folders. The browser only ever
+        sends one of these keys."""
         out = [
             {"key": repo, "label": repo, "path": path, "branch": _git_branch(path)}
             for repo, path in sorted(self.runner.repos.all().items())
             if path.is_dir()
         ]
+        out.extend(self.work_folders())
         if self.settings.chat_scratch:
             scratch = Path(self.settings.chat_scratch)
             out.append({

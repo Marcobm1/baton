@@ -1006,6 +1006,8 @@
       var parts = txt.split(/[\\/]/);
       return parts[parts.length - 1] || txt;
     }
+    // A work folder is listed as "Name (path)": the chip shows the name.
+    if (sel.value.indexOf("folder:") === 0) return txt.replace(/\s*\(.*\)\s*$/, "") || txt;
     return txt;
   }
 

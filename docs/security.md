@@ -105,3 +105,19 @@ nothing runs by surprise:
   Anything able to write into `~/.baton/tools` still needs the owner to turn
   the tool on; anything able to write `~/.baton/tools.json` could turn one on,
   and such a process can already run code as the owner.
+
+## A tool server for agents: the plan tool for Codex (2026-11-29)
+
+Marco's decision: Baton may give a terminal agent a tool of its own. The first
+and only one shows Codex's plan (`baton/plan_mcp.py`).
+
+- It is a separate process started by Codex, speaking MCP over its standard
+  input and output. No port is opened.
+- Nothing flows from it into Baton. Baton reads the plan from the tool call
+  that Codex reports to every client, the same stream it already parses.
+- It has one tool, which displays. It reads no file, starts no process, uses
+  no network and gets none of Baton's settings. A test checks its imports.
+- A plan is data: at most 50 items of 300 characters, shown as text. Nothing
+  in it is run or followed.
+- Any further tool for agents (a "step for you" card, for example) is a new
+  decision, because a tool that does something is a different risk.

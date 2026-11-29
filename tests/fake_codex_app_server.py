@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import uuid
 from pathlib import Path
@@ -24,9 +25,32 @@ def read_msg() -> dict | None:
         return {}
 
 
+def mcp_tool_call(server: dict, tool: str, arguments: dict) -> tuple[list, dict]:
+    """Start the configured MCP server as Codex does, list its tools and call one."""
+    proc = subprocess.Popen([server["command"], *server.get("args", [])], stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, text=True, encoding="utf-8")
+
+    def rpc(number: int, method: str, params: dict | None = None) -> dict:
+        proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": number, "method": method, "params": params or {}}) + "\n")
+        proc.stdin.flush()
+        return json.loads(proc.stdout.readline())
+
+    try:
+        rpc(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                              "clientInfo": {"name": "fake-codex", "version": "0"}})
+        proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+        tools = rpc(2, "tools/list")["result"]["tools"]
+        result = rpc(3, "tools/call", {"name": tool, "arguments": arguments})["result"]
+    finally:
+        proc.stdin.close()
+        proc.wait(timeout=10)
+    return tools, result
+
+
 def main() -> None:
     cwd = Path.cwd()
     thread_id = ""
+    mcp_servers: dict = {}
     approval_policy = "untrusted"
     next_srv_id = 100
     active_turn = ""
@@ -73,6 +97,7 @@ def main() -> None:
         elif method == "turn/steer":
             send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "no active turn"}})
         elif method == "thread/start":
+            mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
             approval_policy = str(pair[1])
@@ -80,6 +105,7 @@ def main() -> None:
             send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id}}})
         elif method == "thread/resume":
             assert params.get("excludeTurns") is True
+            mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
             approval_policy = str(pair[1])
@@ -105,6 +131,26 @@ def main() -> None:
                 val = state_file.read_text(encoding="utf-8").strip() if state_file.exists() else "nothing"
                 send({"jsonrpc": "2.0", "method": "item/agentMessage/delta",
                       "params": {"delta": f"Recalled: {val}."}})
+                send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+            elif text == "plan tool":
+                # Real Codex 0.171.0 (2026-11-29): its models have no plan tool, but a tool from an
+                # MCP server the client configured is called and reported as an `mcpToolCall` item.
+                steps = [{"step": "Read the code", "status": "completed"},
+                         {"step": "Write the fix", "status": "in_progress"},
+                         {"step": "Run the tests", "status": "pending"}]
+                server = mcp_servers.get("huo")
+                if not server:
+                    reply = "No plan tool."
+                else:
+                    tools, result = mcp_tool_call(server, "update_plan", {"steps": steps})
+                    item = {"type": "mcpToolCall", "id": f"exec-{uuid.uuid4().hex[:6]}", "server": "huo",
+                            "tool": "update_plan", "arguments": {"steps": steps},
+                            "readOnlyHint": tools[0]["annotations"]["readOnlyHint"], "result": None}
+                    send({"jsonrpc": "2.0", "method": "item/started", "params": {"item": {**item, "status": "inProgress"}}})
+                    send({"jsonrpc": "2.0", "method": "item/completed",
+                          "params": {"item": {**item, "status": "completed", "result": result}}})
+                    reply = "Planned with " + ",".join(t["name"] for t in tools) + "."
+                send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": reply}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
             elif text == "plan":
                 # The shape in the schema of codex 0.171.0 (TurnPlanUpdatedNotification).

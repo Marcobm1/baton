@@ -1,10 +1,11 @@
 """CH-03: every agent's plan arrives in one shape, is shown in the panel and is saved with the thread."""
 import sqlite3
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import chat_plan, db, github, local_harness, models, web
+from baton import chat_plan, db, github, local_harness, models, plan_mcp, web
 from baton.chat_history import ChatHistory
 from baton.config import Settings
 from baton.local_harness import LocalHarnessManager, ToolError
@@ -97,6 +98,55 @@ def test_codex_reports_its_plan_with_turn_plan_updated(tmp_path, monkeypatch):
         tid = client.get(f"/api/agents/{made['id']}").json()["thread_id"]
         _events(client, made["id"])
         assert client.get(f"/api/chat-threads/{tid}").json()["plan"] == PLAN
+
+
+def test_codex_gets_a_plan_tool_from_baton_and_its_calls_fill_the_panel(tmp_path, monkeypatch):
+    app, scratch = _make_app(tmp_path, monkeypatch)
+    scratch.mkdir(parents=True, exist_ok=True)
+    with TestClient(app) as client:
+        headers = {"X-Baton-CSRF": app.state.ctx.csrf_token}
+        made = start(client, headers, "codex", "gpt-6.2-sol")
+        # The fake starts the server Baton configured, as Codex does, and calls its one tool.
+        chat = ask(client, headers, app, made["id"], "plan tool")
+        events = _events(client, made["id"])
+        assert "".join(e["text"] for e in events if e["type"] == "text") == "Planned with update_plan."
+        assert chat.plan == PLAN
+        assert not [e for e in events if e["type"] == "tool"]          # the panel, not a row
+        assert not [e for e in events if e["type"] == "permission"]    # a read-only tool: nothing to ask
+        tid = client.get(f"/api/agents/{made['id']}").json()["thread_id"]
+        sid = chat.session_id
+        assert client.get(f"/api/chat-threads/{tid}").json()["plan"] == PLAN
+        client.post(f"/api/agents/{made['id']}/close", headers=headers)
+        # A resumed thread gets the tool again.
+        again = start(client, headers, "codex", "gpt-6.2-sol", resume=sid, thread_id=tid)
+        ask(client, headers, app, again["id"], "plan tool")
+        assert "Planned with update_plan." in "".join(
+            e["text"] for e in _events(client, again["id"]) if e["type"] == "text")
+
+
+def test_the_plan_server_speaks_mcp_and_does_nothing_else():
+    def call(method, params=None, number=1):
+        return plan_mcp.answer({"jsonrpc": "2.0", "id": number, "method": method, "params": params or {}})
+
+    hello = call("initialize", {"protocolVersion": "2025-03-26"})["result"]
+    assert hello["protocolVersion"] == "2025-03-26" and hello["capabilities"] == {"tools": {}}
+    tool, = call("tools/list")["result"]["tools"]
+    assert tool["name"] == "update_plan" and tool["inputSchema"]["required"] == ["steps"]
+    # Declared read-only, which is why Codex runs it without asking (seen on the PC, 2026-11-29).
+    assert tool["annotations"] == {"readOnlyHint": True, "destructiveHint": False,
+                                   "idempotentHint": True, "openWorldHint": False}
+    good = call("tools/call", {"name": "update_plan", "arguments": {"steps": [{"step": "a", "status": "pending"}]}})
+    assert good["result"] == {"content": [{"type": "text", "text": "Plan shown to the owner."}], "isError": False}
+    assert call("tools/call", {"name": "update_plan", "arguments": {"steps": []}})["result"]["isError"] is True
+    assert call("tools/call", {"name": "run_command", "arguments": {"command": "x"}})["result"]["isError"] is True
+    assert call("resources/list")["error"]["code"] == -32601
+    assert call("ping")["result"] == {}
+    assert plan_mcp.answer({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+    # Standard library only, and nothing that touches files, the network or other processes.
+    source = Path(plan_mcp.__file__).read_text(encoding="utf-8")
+    imports = {line.split()[1].split(".")[0] for line in source.splitlines() if line.startswith(("import ", "from "))}
+    assert imports == {"__future__", "json", "sys", "typing"}
+    assert not any(word in source for word in ("open(", "subprocess", "socket", "os.environ"))
 
 
 def test_claude_code_builds_its_plan_from_list_tool_calls(tmp_path, monkeypatch):

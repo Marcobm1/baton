@@ -46,7 +46,7 @@ Not copied: the ChatGPT browser transport, pets, plugins, desktop control.
 
 | | Message during a turn | Plan | Compact | Checked how |
 |---|---|---|---|---|
-| Codex 0.171.0 | `turn/steer` adds input to the running turn | `turn/plan/updated` exists, but the installed models have no plan tool (2026-11-29) | `thread/compact/start`; also `thread/goal/set`, `thread/tokenUsage/updated` | Schema generated on Marco's PC with `codex app-server generate-json-schema`, 2026-11-29 |
+| Codex 0.171.0 | `turn/steer` adds input to the running turn | Baton's `update_plan` through MCP (its own models have no plan tool; `turn/plan/updated` is read if it comes) | `thread/compact/start`; also `thread/goal/set`, `thread/tokenUsage/updated` | Schema generated on Marco's PC with `codex app-server generate-json-schema`, 2026-11-29 |
 | OpenCode 2.4.1, Gemini (ACP) | No steering method in the protocol pages read; `session/cancel` ends the turn | `session/update` of kind `plan` (Baton already receives it) | Nothing in the protocol; a handoff brief is needed | [ACP prompt turn](https://agentclientprotocol.com/protocol/prompt-turn), [schema](https://agentclientprotocol.com/protocol/schema) |
 | Claude Code | Streaming input accepts more messages while it runs, processed in order, and an interrupt; the model and permission mode can change during a session | `TaskCreate` / `TaskUpdate` tool calls, only with `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (run on the PC with 2.1.331, 2026-11-29) | To verify: whether `/compact` works over `stream-json` | [Streaming input](https://code.claude.com/docs/en/agent-sdk/streaming-vs-single-mode); not run on the PC yet |
 | Local model | Baton owns the loop, so anything | Needs a tool | Baton already shortens old tool output | `baton/local_harness.py` |
@@ -230,6 +230,10 @@ is easier after CH-02, since both touch a running session.
 
 ## Open questions
 
+- **Decided 2026-11-29 (Marco), first use done:** Baton may give agents a tool
+  of its own. The plan tool for Codex is the first, and it only displays
+  ([how](agents-chat.md#the-plan-panel-ch-03-2026-11-29)). What follows is the
+  original question, still open for tools that would *do* something.
 - **A Baton tool for the CLI agents.** CH-06 and plan updates from Claude Code
   would be cleaner if Baton offered the agents a small MCP server of its own.
   That is new attack surface (the agent calls into Baton), so it needs its own

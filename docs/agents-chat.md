@@ -444,7 +444,9 @@ Found by checking the real agents instead of assuming:
   without asking. It is not added inside the "All permissions" container.
   In Baton's own chat the model called the tool when asked for it by name and
   ignored it when only asked to "show a plan", so the thread now starts with
-  one sentence of developer instructions saying when to use it.
+  one sentence of developer instructions saying when to use it. That sentence
+  has to use the name the model sees, `mcp__huo__update_plan`: told only
+  "update_plan", the model answered that no such tool was available.
 
 Claude Code's and Gemini's list calls feed the panel and are not drawn as tool
 rows. If one of Claude Code's ever asks for permission it is allowed without a

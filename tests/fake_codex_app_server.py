@@ -142,7 +142,7 @@ def main() -> None:
                          {"step": "Write the fix", "status": "in_progress"},
                          {"step": "Run the tests", "status": "pending"}]
                 server = mcp_servers.get("huo")
-                if not server or "update_plan" not in developer_instructions:
+                if not server or "mcp__huo__update_plan" not in developer_instructions:   # the name the model sees
                     reply = "No plan tool."
                 else:
                     tools, result = mcp_tool_call(server, "update_plan", {"steps": steps})

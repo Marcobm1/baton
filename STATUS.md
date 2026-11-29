@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-29: A restart no longer waits for pages with an open event stream ([why](docs/self-update.md#restarting-with-pages-open)).
 - 2026-11-29: Background failures are logged and no longer skip the rest of the minute tick ([what changed](docs/townhall-audit-2026-11-28.md#15-done-on-2026-11-29-gn-58)).
 - 2026-11-29: Town Hall audit from PR #99 checked against `main` and merged ([audit](docs/townhall-audit-2026-11-28.md)); three tasks added.
 - 2026-11-29: Town Hall resilience from PR #91 merged ([docs/townhall.md](docs/townhall.md)); self-update reinstalls a git-pinned dependency when its commit moves.
 - 2026-11-29: RV-E: `STATUS.md` cut to one line per finished entry; `baton check` warns when it grows.
-- 2026-11-29: RV-D: Town Hall opens on the short form beside the latest sessions.
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -145,6 +145,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-29 (claude-code): Fixed a restart that hung while a page kept an event stream open (5-second limit on shutdown). Found when the GN-58 update left Baton down for three minutes.
 - 2026-11-29 (claude-code): GN-58: the minute tick runs isolated, logged steps; unknown GPU state no longer counts as idle; silent broad `except` handlers are gone and a test rejects new ones.
 - 2026-11-29 (claude-code): Rescued PR #99: the 2026-11-28 Town Hall audit is in docs, checked against main (section 4 was already done by TM-4), with GN-58 to GN-60 as its tasks.
 - 2026-11-29 (claude-code): Rescued PR #91 (Town Hall guest filtering, SSE resume, live status; library pinned to bc8ba08). Self-update now reinstalls a git pin whose commit moved, because pip keeps the old copy.
@@ -152,4 +153,3 @@ links:
 - 2026-11-29 (claude-code): RV-D: Town Hall opens on the short form beside the latest sessions; advanced options, older sessions and the schedule form are folded. Idea 5 (chat ideas from chat-on-steroids) added to docs/ideas.md as a future plan.
 - 2026-11-29 (claude-code): RV-C: grouped sidebar with one theme button, four phone tabs plus More, SVG icons instead of symbols in templates, sentence-case labels, shorter help texts. Left-overs in GN-57.
 - 2026-11-29 (claude-code): RV-B: projects open on the map, one-row header, owner actions and running work fold into one line each, merge checks after the first paint.
-- 2026-11-29 (claude-code): General review and RV-A: templates load once, restart notice, dated and rotated log, compressed and cached static files, visual smoke test for every page. Added RV-B…RV-E and GN-56.

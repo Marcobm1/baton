@@ -79,3 +79,18 @@ By hand, after a manual `git pull`:
 python -m pip install --force-reinstall --no-deps "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@<commit>"
 ```
 
+## Restarting with pages open
+
+Several pages keep an event stream open: the task map, a running task, a chat,
+a Town Hall session. When the server is told to stop, uvicorn waits for open
+connections to close, and a stream never does. On 2026-11-29 a tab left on a
+project's map kept Baton down for three minutes after an update, until the tab
+was closed. Since every project now opens on its map, that would have happened
+on most updates.
+
+The server now gives open connections `SHUTDOWN_GRACE` seconds (5) and then
+closes them (`timeout_graceful_shutdown` in `baton/__main__.py`). The pages
+reconnect by themselves once the new process is up. The log shows one
+`CancelledError ... timeout graceful shutdown exceeded` line per stream that
+was cut; that is expected.
+

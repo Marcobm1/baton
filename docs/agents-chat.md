@@ -638,3 +638,24 @@ Tests (`tests/test_chat_context.py`, and the browser test in
 sends, a compaction per agent in the same session, the line in the saved
 thread, a failing and a do-nothing compaction, the refusals (busy, no
 `compact` command, no page token), and the button at 80 %.
+
+In Baton's own chat on the PC, after the update (2026-11-29), with a word to
+remember, a compaction and a question about the word:
+
+| Agent | Meter | Compaction | Remembered |
+|---|---|---|---|
+| Claude Code (Haiku) | 22.6k / 1M | "22.6k → 3.7k tokens", same session | yes |
+| Codex (`gpt-6-luna`) | 14.9k / 258k | done, same thread; no figures | yes |
+| Gemini (`gemini-3.8-flash`) | 9.9k / 1M | done, same session; no figures | yes |
+
+Two things the figures taught:
+
+- A short conversation does not shrink. Most of those tokens are the agent's
+  fixed part (its instructions and tools), which every request carries. Codex
+  and Gemini reported slightly *more* after compacting, so Baton shows figures
+  only when they went down and otherwise just says it compacted.
+- Claude Code's "after" counts the summary alone. Its next request adds the
+  fixed part again (23.4k in this run), and the meter follows.
+
+Not run: OpenCode (its key answered 403), and a conversation long enough to be
+near its limit.

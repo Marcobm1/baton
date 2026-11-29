@@ -416,7 +416,7 @@ one list of `{content, status}` with `pending`, `in_progress` or `completed`:
 | Agent | How the plan arrives | With the real agent on the PC (2026-11-29) |
 |---|---|---|
 | Claude Code | Tool calls: `TaskCreate {subject}` (the id comes back in `tool_use_result.task.id`), `TaskUpdate {taskId, status}`, status `deleted` removes it. `TodoWrite {todos}` on versions that still have it | Works (2.1.331, Haiku): three items, two updates, saved with the thread, no permission card |
-| Gemini (agy) | Its own tool call `update_steps` with `steps: [{title, status}]`, `done` for a finished step. Not an ACP `plan` update | Seen in a real chat (Gemini 3.8 Flash); support added from that. The panel with the real agent was not run again afterwards |
+| Gemini (agy) | Its own tool call `update_steps` with `steps: [{title, status}]`, `done` for a finished step. Not an ACP `plan` update | Works (Gemini 3.8 Flash): seen first as a tool row, then run again after the change: three items in the panel, saved with the thread, no row |
 | Codex | `turn/plan/updated`: `plan: [{step, status}]`, status `pending`, `inProgress`, `completed` | Read correctly from a fake. **No plan appears with the real Codex**: with 0.171.0, `gpt-6-luna` and `gpt-6.2-astra` say they have no plan tool, in the chat and in `codex exec`, also with `include_plan_tool=true` |
 | OpenCode (ACP) | `session/update` of kind `plan`, the whole list | Not run: the OpenCode Go key answers 403 |
 | Local model | Baton's own `update_plan` tool, the whole list | Fake llama server only |

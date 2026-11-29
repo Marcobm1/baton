@@ -1,4 +1,5 @@
 """Folders outside any repository where the owner lets agents work (BATON_WORK_FOLDERS)."""
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -214,13 +215,59 @@ def test_the_folder_prompt_and_command_fit_a_folder_without_git(tmp_path, monkey
 def test_a_listing_that_could_not_finish_is_not_compared(tmp_path):
     for n in range(5):
         (tmp_path / f"f{n}.txt").write_text("x")
-    files, complete = folder_changes.snapshot(tmp_path, max_files=3)
-    assert len(files) == 3 and not complete
-    headline, lines = folder_changes.describe(folder_changes.compare(files, {}), complete=False)
-    assert headline.startswith("not recorded") and len(lines) == 1
-    many = {"created": [f"n{i}" for i in range(folder_changes.MAX_LISTED + 5)], "modified": [], "deleted": []}
-    headline, lines = folder_changes.describe(many, complete=True)
-    assert headline == "205 created, 0 modified, 0 deleted" and lines[-1] == "   … and 5 more"
+    partial = folder_changes.snapshot(tmp_path, max_files=3)
+    assert not partial.complete
+    # Two partial pictures would differ by accident, so nothing is claimed.
+    changes = folder_changes.changes_since(partial, tmp_path)
+    headline, lines = folder_changes.describe(changes)
+    assert not changes.complete and headline.startswith("not recorded") and len(lines) == 1
+    # The same when the folder grows past the limit while the agent works.
+    whole = folder_changes.snapshot(tmp_path)
+    assert whole.complete and whole.files == 5
+    assert not folder_changes.changes_since(whole, tmp_path, max_files=3).complete
+
+
+def test_the_record_follows_folders_and_stays_small(tmp_path, monkeypatch):
+    (tmp_path / "docs" / "viejo").mkdir(parents=True)
+    (tmp_path / "docs" / "a.txt").write_text("a")
+    (tmp_path / "docs" / "viejo" / "b.txt").write_text("b")
+    (tmp_path / "docs" / "viejo" / "c.txt").write_text("c")
+    (tmp_path / "igual").mkdir()
+    (tmp_path / "igual" / "d.txt").write_text("d")
+    # A Unity project: its caches are rebuilt by Unity and are not listed.
+    for name in ("Assets", "ProjectSettings", "Library"):
+        (tmp_path / "juego" / name).mkdir(parents=True)
+    (tmp_path / "juego" / "Library" / "cache.bin").write_text("x")
+    (tmp_path / "juego" / "Assets" / "nivel.unity").write_text("x")
+    # A folder that merely happens to be called Library is listed.
+    (tmp_path / "Library").mkdir()
+    (tmp_path / "Library" / "libro.txt").write_text("x")
+    before = folder_changes.snapshot(tmp_path)
+    assert before.complete and before.files == 6
+    assert folder_changes.changes_since(before, tmp_path).any is False
+
+    shutil.rmtree(tmp_path / "docs" / "viejo")                 # a whole folder goes away
+    (tmp_path / "docs" / "a.txt").write_text("a, y mas")
+    (tmp_path / "nueva" / "dentro").mkdir(parents=True)
+    (tmp_path / "nueva" / "dentro" / "e.txt").write_text("e")
+    (tmp_path / "juego" / "Library" / "otra.bin").write_text("x")
+    (tmp_path / "Library" / "libro2.txt").write_text("x")
+    changes = folder_changes.changes_since(before, tmp_path)
+    assert changes.created == ["Library/libro2.txt", "nueva/dentro/e.txt"]
+    assert changes.modified == ["docs/a.txt"]
+    assert changes.deleted == ["docs/viejo/b.txt", "docs/viejo/c.txt"]
+    assert folder_changes.describe(changes)[0] == "2 created, 1 modified, 2 deleted"
+
+    # Thousands of new files: every one is counted, a few are kept and fewer are written.
+    monkeypatch.setattr(folder_changes, "MAX_KEPT", 300)
+    (tmp_path / "muchos").mkdir()
+    for n in range(450):
+        (tmp_path / "muchos" / f"{n:04}.txt").write_text("")
+    many = folder_changes.changes_since(before, tmp_path)
+    assert many.counts["created"] == 452 and len(many.created) == 300
+    headline, lines = folder_changes.describe(many)
+    assert headline == "452 created, 1 modified, 2 deleted"
+    assert len(lines) == folder_changes.MAX_LISTED + 2 and lines[-1] == "   … and 255 more"
 
 
 def test_the_task_form_offers_the_folder_and_the_server_checks_everything(env):

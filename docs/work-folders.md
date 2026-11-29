@@ -59,12 +59,30 @@ difference to the task log and the task's message:
 It is a record, not a backup. Limits, stated rather than hidden:
 
 - `.git`, `node_modules`, `.venv`, `venv`, `__pycache__`, `.cache` and
-  `.baton-artifacts` are not listed.
-- A folder with more than 200,000 files, or one that takes more than 30
+  `.baton-artifacts` are not listed. Neither are the caches of a Unity project
+  (`Library`, `Temp`, `Logs`, `obj` in a folder that also holds `Assets` and
+  `ProjectSettings`); a folder that is merely called `Library` is listed.
+- A folder with more than 2,000,000 files, or one that takes more than 60
   seconds to list, is not compared: the task says "not recorded" instead of
   showing a partial list that would report changes that never happened.
+- Empty folders are not counted, only files.
+- At most 200 paths are written to the log; the three counts are always whole.
 - A change outside the folder is not seen. The agent runs with full
   permissions, as in every task, and its report is the only record of that.
+
+### Why it is built this way
+
+The first real work folder, Marco's Desktop, held 908,798 files, 740,000 of
+them in one Unity project's `Library`. The first version asked the disk about
+every file separately and kept two full lists in memory: 117 seconds per
+listing, so the record said "not recorded". Now:
+
+- `os.scandir` returns each file's size and time with the directory listing
+  itself on Windows: the same 908,798 files in 11.7 seconds, and 1.5 seconds
+  once the Unity caches are left out (164,974 files).
+- The "before" picture is one digest and one compressed listing per directory.
+  The "after" pass is compared while it is walked and never stored. Only
+  directories whose digest changed are unpacked and compared file by file.
 
 ## Programs
 

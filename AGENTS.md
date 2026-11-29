@@ -16,6 +16,10 @@ Baton is a small FastAPI app (`baton/`) plus a CLI. Read `README.md` first.
   `docs/auto-merge.md`): Claude `--dangerously-skip-permissions`, Codex
   `--dangerously-bypass-approvals-and-sandbox`, Gemini (`agy`)
   `--dangerously-skip-permissions`, and their work merges without a review.
+  One exception (Marco's decision, 2026-11-29): a task in a work folder from
+  `BATON_WORK_FOLDERS` runs in that folder itself, with no git and no undo. It
+  is limited to those three agents, and the folder must never be handed to
+  worktree or clean-up code (`docs/work-folders.md`).
   OpenCode (its `baton` agent: deny everything first, then allow) and local AI
   (Codex `workspace-write`) keep limited modes and are reviewed by Claude Code,
   which reviews in its limited `auto` mode. Abliterated models never get full

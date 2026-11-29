@@ -36,7 +36,7 @@ from .alerts import AlertEngine, local_gpu_busy
 from .background import Steps, secret_values
 from .auth import COOKIE_NAME, LoginRateLimiter, safe_next_path, verify_session_token
 from .chat_history import ChatHistory
-from .config import Settings
+from .config import Settings, work_folder_slug
 from .github import Hub
 from .i18n import ordinal, strings
 from .local_harness import LocalHarnessManager
@@ -152,6 +152,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         max_parallel=settings.max_parallel,
         review_models={"claude-code": (settings.review_claude_model, settings.review_claude_effort)},
         owner_tag=settings.owner_tag,
+        folders=lambda: {"folder:" + work_folder_slug(name): Path(raw).expanduser()
+                         for name, raw in settings.work_folders},
     )
     runner.on_finished = notifier.notify_task
 
@@ -187,6 +189,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.filters["tok"] = usage.human
     # {**a, **b} for query strings: a None value drops that parameter.
     templates.env.filters["combine"] = lambda base, changes: {**base, **changes}
+    # A task in a work folder stores "folder:<slug>" where others store owner/repo.
+    folder_names = {"folder:" + work_folder_slug(name): name for name, _ in settings.work_folders}
+    templates.env.filters["repo_label"] = lambda repo: folder_names.get(
+        repo, repo.removeprefix("folder:") if isinstance(repo, str) else repo)
     templates.env.filters["when"] = lambda ts: time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "—"
     # Load every template now and never re-read them. Python code and strings
     # stay in memory until a restart; templates re-read from disk after a

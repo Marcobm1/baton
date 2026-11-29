@@ -14,7 +14,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 
 from .. import ranking_view, task_defaults
-from ..agents import AGENTS, SUMMARY_REQUEST, extract_summary, next_task_request
+from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
 from ..github import GitHubError
@@ -124,11 +124,13 @@ async def task_new(
     # A draft can name another repository (Repo: line); match its letter case
     # to the listed one, or warn instead of silently picking another.
     listed = {r.casefold(): r for r in repos}
+    folders = ctx.work_folders()
+    folder_keys = {f["key"] for f in folders}
     repo_missing = ""
-    if repo and repo not in repos:
+    if repo and repo not in repos and repo not in folder_keys:
         repo = listed.get(repo.casefold(), repo)
         repo_missing = "" if repo in repos else repo
-    if original and original.repo not in repos:
+    if original and original.repo not in repos and original.repo not in folder_keys:
         raise HTTPException(409, "The original repository is unavailable. Refresh the projects list.")
     if original and original.where == "cloud":
         initial = {"agent": "cloud", "model": "", "effort": "", "source": "", "missing": ""}
@@ -141,6 +143,7 @@ async def task_new(
                   else (oc_groups[0]["models"][0] if oc_groups and oc_groups[0]["models"] else ""))
     return ctx.page(
         request, "task_new.html", "tasks", repos=repos, selected=repo,
+        folders=[] if status_task_id else folders, folder_agents=FOLDER_AGENTS,
         local=local, available=available, oc_models=oc_list, oc_groups=oc_groups,
         oc_selected=oc_default, oc_payg_initial=oc_default.startswith("opencode/"),
         catalogs=catalogs,
@@ -325,7 +328,14 @@ async def task_create(
         raise HTTPException(400, "Unknown priority")
     projects, _ = await ctx.hub.load()
     by_repo = {p.repo: p for p in projects}
-    if repo not in by_repo:
+    # A work folder is chosen by its key; the path never comes from the browser.
+    in_folder = repo.startswith(FOLDER_PREFIX)
+    if in_folder:
+        if repo not in {f["key"] for f in ctx.work_folders()}:
+            raise HTTPException(400, "Unknown work folder")
+        if where == "cloud" or status_project_id or status_task_id:
+            raise HTTPException(400, "A work folder only takes local tasks that are not on a project map.")
+    elif repo not in by_repo:
         raise HTTPException(400, "Unknown repository")
     original = None
     details_limit = 5000
@@ -382,7 +392,10 @@ async def task_create(
     reason = ctx.runner.agents_available().get(agent, "unknown agent")
     if reason:
         return back(reason)
-    if not ctx.runner.repos.get(repo):
+    if in_folder:
+        if agent not in FOLDER_AGENTS:
+            return back(ctx.t["folder_agents_only"])
+    elif not ctx.runner.repos.get(repo):
         return back("There is no local clone of this repository on this computer.")
     if agent in ("codex", "claude-code", "gemini") and (model or effort):
         options = await asyncio.to_thread(ctx.catalog_fn, agent)
@@ -400,8 +413,10 @@ async def task_create(
     if status_task_id:
         task_id += "-" + uuid4().hex[:12]
     task = Task(id=task_id, repo=repo, title=title, details=details, agent=agent,
-                where="local", created_at=time.time(), branch=f"baton/{task_id}",
-                base=by_repo[repo].branch, model=model, effort=effort,  # always ends in a PR
+                where="local", created_at=time.time(),
+                # In a repository it always ends in a PR; a work folder has no branch at all.
+                branch="" if in_folder else f"baton/{task_id}",
+                base="" if in_folder else by_repo[repo].branch, model=model, effort=effort,
                 priority=priority, status_task_id=status_task_id, status_project_id=status_project_id)
     # Queued; it starts now if its repository and a slot are free.
     try:

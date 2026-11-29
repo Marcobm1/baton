@@ -202,6 +202,26 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator(".msg-user")).to_have_count(3)
         expect(page.locator("[data-log]")).to_contain_text("Also bump the retry count (previous: run echo Preview ready")
 
+        # CH-03: the agent's plan sits above the composer, folded to one line...
+        plan = page.locator("[data-plan]")
+        expect(plan).to_be_hidden()
+        composer.fill("plan")
+        composer.press("Enter")
+        expect(plan.locator("summary")).to_contain_text("1 of 3")
+        expect(plan.locator("summary")).to_contain_text("Write the fix")
+        expect(page.locator("[data-log]")).not_to_contain_text("Plan:")       # no grey line in the conversation
+        plan.locator("summary").click()
+        expect(plan.locator(".cc-plan-item")).to_have_count(3)
+        expect(plan.locator(".cc-plan-item.is-in_progress")).to_have_text("Write the fix (running)")
+        page.screenshot(path=ARTIFACTS / f"chat-plan-{layout}-{theme}.png", animations="disabled")
+        # ...follows the agent, and a reload brings it back.
+        composer.fill("plan more")
+        composer.press("Enter")
+        expect(plan.locator("summary")).to_contain_text("2 of 3")
+        page.reload()
+        expect(page.locator("[data-plan] summary")).to_contain_text("2 of 3")
+        expect(page.locator("[data-plan] summary")).to_contain_text("Run the tests")
+
         assert not failures, f"{layout}/{theme} buttons below 3:1 contrast:\n" + "\n".join(failures)
     finally:
         context.close()

@@ -55,6 +55,7 @@ from .sandbox import (
     sandbox_opencode_config,
     stop_container,
 )
+from .chat_plan import PlanState
 from .chat_queue import PromptQueue
 from .usage import record_gemini
 
@@ -307,7 +308,7 @@ class Permission:
 
 
 @dataclass
-class AgentChat(PromptQueue):
+class AgentChat(PromptQueue, PlanState):
     id: str
     folder: Path
     folder_label: str
@@ -335,6 +336,7 @@ class AgentChat(PromptQueue):
         self.client: AcpClient | None = None
         self.profile = PROFILES[self.agent]
         self._queue_init()
+        self._plan_init()
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -487,9 +489,7 @@ class AgentChat(PromptQueue):
         elif kind in ("tool_call", "tool_call_update"):
             self.emit("tool", **self._tool(u))
         elif kind == "plan":
-            entries = [{"content": str(e.get("content", ""))[:300], "status": str(e.get("status", ""))}
-                       for e in u.get("entries") or [] if isinstance(e, dict)]
-            self.emit("plan", entries=entries[:50])
+            self.set_plan(u.get("entries"))
 
     def _tool(self, u: dict) -> dict:
         tid = str(u.get("toolCallId") or "")

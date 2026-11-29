@@ -154,7 +154,8 @@ _SCHEMA_SQL = (
         session_id TEXT NOT NULL,
         title TEXT NOT NULL,
         created_at REAL NOT NULL,
-        updated_at REAL NOT NULL
+        updated_at REAL NOT NULL,
+        plan TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -305,6 +306,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # Tool calls of an assistant turn (JSON list), so a reopened chat
         # shows the same tool rows and diffs it showed live (UI-6).
         conn.execute("ALTER TABLE chat_messages ADD COLUMN tools TEXT NOT NULL DEFAULT ''")
+    thread_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_threads)")}
+    if thread_cols and "plan" not in thread_cols:
+        # The agent's latest plan (JSON list), so a reopened chat shows its panel again (CH-03).
+        conn.execute("ALTER TABLE chat_threads ADD COLUMN plan TEXT NOT NULL DEFAULT ''")
 
 
 def migrate_legacy_tasks(data_dir: Path, conn: sqlite3.Connection) -> int:

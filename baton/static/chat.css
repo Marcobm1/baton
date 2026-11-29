@@ -494,3 +494,33 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 }
 
 
+
+
+/* Plan panel above the composer (CH-03) */
+.cc-plan { margin: 0 0 .45rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+  font-size: .86rem; }
+.cc-plan-line { display: flex; align-items: baseline; gap: .55rem; padding: .5rem .8rem; cursor: pointer;
+  list-style: none; min-width: 0; }
+.cc-plan-line::-webkit-details-marker { display: none; }
+.cc-plan-label { font-weight: 620; color: var(--ink); }
+.cc-plan-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cc-plan-now { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cc-plan-line::after { content: ""; width: .42rem; height: .42rem; border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); align-self: center; flex-shrink: 0;
+  transition: transform .15s; }
+.cc-plan-fold[open] .cc-plan-line::after { transform: rotate(-135deg); }
+.cc-plan-list { list-style: none; margin: 0; padding: .1rem .8rem .6rem; max-height: 14rem; overflow-y: auto;
+  border-top: 1px solid var(--line); }
+.cc-plan-item { display: flex; align-items: flex-start; gap: .55rem; padding: .28rem 0; color: var(--ink); }
+.cc-plan-mark { flex-shrink: 0; width: .82rem; height: .82rem; margin-top: .22rem; border-radius: 50%;
+  border: 1.5px solid var(--muted); position: relative; }
+.cc-plan-item.is-in_progress .cc-plan-mark { border-color: var(--accent); }
+.cc-plan-item.is-in_progress .cc-plan-mark::after { content: ""; position: absolute; inset: 2px; border-radius: 50%;
+  background: var(--accent); }
+.cc-plan-item.is-in_progress .cc-plan-text { font-weight: 600; }
+.cc-plan-item.is-completed .cc-plan-mark { border-color: var(--ok); background: var(--ok); }
+.cc-plan-item.is-completed .cc-plan-mark::after { content: ""; position: absolute; left: 3px; top: 1px; width: 3px;
+  height: 6px; border-right: 1.5px solid var(--panel); border-bottom: 1.5px solid var(--panel); transform: rotate(45deg); }
+.cc-plan-item.is-completed .cc-plan-text { color: var(--muted); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

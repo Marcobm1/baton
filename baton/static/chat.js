@@ -31,6 +31,7 @@
   var attachCopyButton = BC.attachCopyButton, createAssistantBubble = BC.createAssistantBubble;
   var scroller = BC.createScroller(scrollBtn, scrollEl);
   var attachments = BC.createAttachments(root, text);
+  var planView = BC.createPlanView(root.querySelector("[data-plan]"), T);
 
   var header = BC.initHeader({
     root: root,
@@ -153,7 +154,8 @@
         return { role: m.role, content: m.content || "", reasoning: m.reasoning || "", meta: m.meta || "", tools: m.tools || [] };
       }),
       model: modelSel.value,
-      effort: effortSel.value
+      effort: effortSel.value,
+      plan: planView.get()
     };
     if (threadId) {
       return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/messages", "POST", payload)
@@ -210,6 +212,7 @@
       return { role: m.role, content: m.content || "", reasoning: m.reasoning || "", meta: m.meta || "", tools: m.tools || [] };
     });
     sidebar.setActive(threadId);
+    planView.set(th.plan);
     renderAll();
     showState();
     syncHarnessUi();
@@ -226,6 +229,7 @@
     attachments.clear();
     header.setThread("", "");
     messages = [];
+    planView.set([]);
     sidebar.setActive("");
     renderAll();
     updateContextMeter();
@@ -494,6 +498,8 @@
               m.meta = j.status === "in_progress" ? (T.lh_running_tools || T.thinking) : T.thinking;
               setStatus(m.meta);
               schedulePaint();
+            } else if (j.type === "plan") {
+              planView.set(j.entries);
             } else if (j.type === "permission") {
               var sec3 = thinkTimer.stop();
               if (sec3) m.thinkSec = sec3;

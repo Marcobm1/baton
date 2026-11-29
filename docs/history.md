@@ -359,6 +359,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-29 (claude-code): CH-02: server-side message queue for the ACP, Claude Code and Codex chats (hold after Stop, Send now, `turn/steer` on Codex), and rejoining a running agent. Local models moved to CH-13.
 - 2026-11-29 (claude-code): Planned the chat project after reading chat-on-steroids and checking what Codex, ACP and Claude Code allow. Added the Chat (CH) group.
 - 2026-11-29 (claude-code): Fixed a restart that hung while a page kept an event stream open (5-second limit on shutdown). Found when the GN-58 update left Baton down for three minutes.
 - 2026-11-29 (claude-code): GN-58: the minute tick runs isolated, logged steps; unknown GPU state no longer counts as idle; silent broad `except` handlers are gone and a test rejects new ones.

@@ -282,6 +282,7 @@
   // Messages written during a turn wait on the server (so they survive a
   // reload and show on the phone too). This only draws what the server says.
   var queueBox = $("[data-queue]");
+  var planView = BC.createPlanView($("[data-plan]"), T);
   function queueApi(id, action) {
     return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action);
   }
@@ -408,6 +409,7 @@
     attachments.clear();
     text.disabled = send.disabled = false;
     renderQueue(null);
+    planView.set([]);
     setBusy(false);
     lock(null);
     sidebar.setActive("");
@@ -451,6 +453,8 @@
     });
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
+    // The plan saved with the thread; a running agent's own copy is newer.
+    planView.set(th.live && th.live.alive && (th.live.plan || []).length ? th.live.plan : th.plan);
     // Its agent is still running (a reload, or the same thread on another
     // device): join it. Events before `after` are the saved messages above.
     if (th.live && th.live.alive) {
@@ -558,9 +562,7 @@
       toolsView.settlePerm(ev.id, ev.outcome);
       refused = refused || ev.outcome !== "allowed";
     } else if (ev.type === "plan") {
-      stopCurrentThink();
-      current = null;
-      note("muted small", T.plan + ": " + ev.entries.map(function (e) { return (e.status === "completed" ? "☑ " : "☐ ") + e.content; }).join(" · "));
+      planView.set(ev.entries); return;
     } else if (ev.type === "notice") {
       note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || ""));
     } else if (ev.type === "error") {

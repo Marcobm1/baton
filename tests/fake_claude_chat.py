@@ -188,6 +188,29 @@ def main() -> None:
                     {"type": "tool_result", "tool_use_id": tid, "content": "denied", "is_error": True},
                 ]}})
                 send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Command denied."}]}})
+        elif text in ("plan", "plan more"):
+            # As Claude Code 2.1.331 did on 2026-11-29: the list tools exist only when the
+            # client asks for them, a new task's id comes back in `tool_use_result`, and
+            # the model's raw key for the id is not always `taskId`.
+            def list_call(name, inp, result):
+                tid = f"toolu_{uuid.uuid4().hex[:6]}"
+                send({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": inp}]}})
+                send({"type": "user", "tool_use_result": result, "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": tid, "content": "ok"}]}})
+
+            if os.environ.get("CLAUDE_CODE_ENABLE_TODO_TOOLS") != "1":
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": "No to-do tools here."}]}})
+            elif text == "plan":
+                for number, subject in enumerate(("Read the code", "Write the fix", "Run the tests"), 1):
+                    list_call("TaskCreate", {"subject": subject, "description": subject},
+                              {"task": {"id": str(number), "subject": subject}})
+                list_call("TaskUpdate", {"taskId": "1", "status": "completed"}, {"success": True, "taskId": "1"})
+                list_call("TaskUpdate", {"task_id": "2", "status": "in_progress"}, {"success": True, "taskId": "2"})
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Planned."}]}})
+            else:
+                list_call("TaskUpdate", {"taskId": "2", "status": "completed"}, {"success": True, "taskId": "2"})
+                list_call("TaskUpdate", {"taskId": "3", "status": "deleted"}, {"success": True, "taskId": "3"})
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Updated."}]}})
         elif text == "env":
             leaked = sorted(k for k in os.environ
                             if k.upper().startswith("BATON_") or k.upper() in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"))

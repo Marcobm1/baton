@@ -125,6 +125,15 @@ def prompt(sid, text):
             update(sid, sessionUpdate="tool_call_update", toolCallId="t-run", status="completed",
                    rawOutput={"output": f"ran: {cmd}"})
         say(sid, f"Command {choice}.")
+    elif text in ("plan", "plan more"):
+        # ACP sends the whole plan each time (entries with content, priority, status).
+        later = text == "plan more"
+        update(sid, sessionUpdate="plan", entries=[
+            {"content": "Read the code", "priority": "high", "status": "completed"},
+            {"content": "Write the fix", "priority": "high", "status": "completed" if later else "in_progress"},
+            {"content": "Run the tests", "priority": "medium", "status": "in_progress" if later else "pending"},
+        ])
+        say(sid, "Planned.")
     elif text == "env":
         leaked = sorted(k for k in os.environ if k.startswith("BATON_") or k == "GITHUB_TOKEN")
         say(sid, "leaked: " + (",".join(leaked) or "none"))

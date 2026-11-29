@@ -41,6 +41,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
+from .chat_plan import PlanState
 from .chat_queue import PromptQueue
 from .ping import find_codex
 from .sandbox import stop_container
@@ -117,7 +118,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat(PromptQueue):
+class CodexChat(PromptQueue, PlanState):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -154,6 +155,7 @@ class CodexChat(PromptQueue):
         self._cancelled = False
         self._title = ""
         self._queue_init()
+        self._plan_init()
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -356,6 +358,9 @@ class CodexChat(PromptQueue):
             delta = str(params.get("delta") or "")
             if delta:
                 self.emit("thought", text=delta)
+        elif method == "turn/plan/updated":
+            # {plan: [{step, status: pending | inProgress | completed}], explanation}
+            self.set_plan(params.get("plan"))
         elif method in ("item/started", "item/completed"):
             self._handle_item(method, params)
         elif method == "item/commandExecution/outputDelta":

@@ -176,6 +176,32 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
 
         ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=ARTIFACTS / f"chat-{layout}-{theme}.png", animations="disabled")
+
+        # CH-02: a message written while the agent waits goes to the queue...
+        send = page.locator("[data-send]")
+        expect(send).to_have_attribute("aria-label", "Stop")
+        composer.fill("Also bump the retry count")
+        expect(send).to_have_attribute("aria-label", "Add to queue")
+        composer.press("Enter")
+        queued = page.locator(".cc-queue-item")
+        expect(queued).to_have_count(1)
+        expect(composer).to_have_value("")
+        expect(approval.get_by_role("button", name="Allow")).to_be_visible()   # it answered nothing
+        failures += contrast_failures(page, "queue")
+        page.screenshot(path=ARTIFACTS / f"chat-queue-{layout}-{theme}.png", animations="disabled")
+        # ...survives a reload, which also rejoins the running agent...
+        page.reload()
+        expect(page.locator(".cc-queue-item")).to_contain_text("Also bump the retry count")
+        expect(page.locator(".msg-user")).to_have_count(2)                    # no message drawn twice
+        # ...and is held, not sent, when the turn is stopped.
+        page.locator("[data-send]").click()
+        expect(page.locator(".cc-queue.is-held")).to_be_visible()
+        expect(page.locator(".msg-user")).to_have_count(2)
+        page.locator(".cc-queue-now").click()
+        expect(page.locator(".cc-queue")).to_be_hidden()
+        expect(page.locator(".msg-user")).to_have_count(3)
+        expect(page.locator("[data-log]")).to_contain_text("Also bump the retry count (previous: run echo Preview ready")
+
         assert not failures, f"{layout}/{theme} buttons below 3:1 contrast:\n" + "\n".join(failures)
     finally:
         context.close()

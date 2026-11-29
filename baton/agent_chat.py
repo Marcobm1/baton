@@ -55,6 +55,7 @@ from .sandbox import (
     sandbox_opencode_config,
     stop_container,
 )
+from .chat_queue import PromptQueue
 from .usage import record_gemini
 
 _log = logging.getLogger(__name__)
@@ -306,7 +307,7 @@ class Permission:
 
 
 @dataclass
-class AgentChat:
+class AgentChat(PromptQueue):
     id: str
     folder: Path
     folder_label: str
@@ -333,6 +334,7 @@ class AgentChat:
         self.tools: dict[str, dict] = {}
         self.client: AcpClient | None = None
         self.profile = PROFILES[self.agent]
+        self._queue_init()
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -434,10 +436,7 @@ class AgentChat:
                 self.emit("error", text=str(exc)[:1000])
         finally:
             self._resolve_all("cancelled")
-            with self.cond:
-                self.busy = False
-                self.last_active = time.time()
-                self.cond.notify_all()
+            self._finish_turn()
 
     def cancel(self) -> None:
         if self.client and self.busy:
@@ -449,6 +448,7 @@ class AgentChat:
         with self.cond:
             was = self.alive
             self.alive = False
+        self._queue_clear()
         self._resolve_all("cancelled")
         if self.client:
             self.client.close()
@@ -741,6 +741,14 @@ class AgentChats:
     def get(self, chat_id: str) -> Any | None:
         with self._lock:
             return self._chats.get(chat_id)
+
+    def for_thread(self, thread_id: str) -> Any | None:
+        """The live conversation behind a saved thread, if its agent is still running."""
+        if not thread_id:
+            return None
+        with self._lock:
+            live = [c for c in self._chats.values() if getattr(c, "_thread_id", "") == thread_id and c.alive]
+        return max(live, key=lambda c: c.created, default=None)
 
     def reap_idle(self) -> int:
         """Close ended chats and idle chats older than `idle_seconds`. Returns count closed."""

@@ -16,6 +16,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_history import VALID_AGENTS
+from ..chat_queue import QueueError
 from ..local_harness import ToolError, run_harness_stream
 from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_data_url
 from ..sandbox import is_local_opencode_model
@@ -33,7 +34,7 @@ _AGENT_LABELS = {
 }
 
 
-def _agent_error(ctx: AppContext, exc: ChatError, status: int = 409) -> HTTPException:
+def _agent_error(ctx: AppContext, exc: ChatError | QueueError, status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
 
@@ -56,6 +57,8 @@ def _chat_payload(chat) -> dict:
     tid = getattr(chat, "_thread_id", "")
     if tid:
         info["thread_id"] = tid
+    # Messages waiting for the running turn (CH-02), so a reload shows them again.
+    info["queue"] = chat.queue_state()
     return info
 
 
@@ -85,7 +88,19 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
             ev = events[idx]
             kind = ev.get("type")
             if kind == "user":
-                # User turns are already saved on POST /prompt; advance marker.
+                if ev.get("queued"):
+                    # A queued message is saved when it is delivered, not when it was
+                    # written. One steered into a running turn splits that turn's text.
+                    content = "".join(buf_text).strip()
+                    thought = "".join(buf_thought).strip()
+                    if content or thought or buf_tools:
+                        ctx.chat_history.append_message(
+                            tid, "assistant", content, reasoning=thought, tools=list(buf_tools.values()))
+                    buf_text.clear()
+                    buf_thought.clear()
+                    buf_tools.clear()
+                    ctx.chat_history.append_message(tid, "user", str(ev.get("note") or ev.get("text") or ""))
+                # Other user turns are already saved on POST /prompt; advance marker.
                 last_persisted = idx + 1
             elif kind == "text":
                 buf_text.append(str(ev.get("text") or ""))
@@ -119,6 +134,23 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
         chat._persisted_seq = last_persisted
 
 
+def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
+    """A saved thread, plus the live conversation behind it when its agent still runs.
+
+    A reload, or the same thread opened on the phone, used to show the saved
+    history only and lose the running agent (and now its queue). `live.after`
+    is where the page continues reading events: everything before it is
+    already in the saved messages, so nothing is drawn twice.
+    """
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if chat is not None:
+        _sync_agent_thread(ctx, chat)
+    thread = ctx.chat_history.get_thread(thread_id)
+    if thread is not None and chat is not None:
+        thread["live"] = {**_chat_payload(chat), "after": int(getattr(chat, "_persisted_seq", 0))}
+    return thread
+
+
 async def _json_body(request: Request) -> dict:
     try:
         body = await request.json()
@@ -139,7 +171,7 @@ async def chat_page(
     folder: str = "",
     ctx: AppContext = CTX,
 ):
-    active_thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread) if thread else None
+    active_thread = await asyncio.to_thread(_load_thread, ctx, thread) if thread else None
     if agent is None:
         if active_thread and active_thread["agent"] in VALID_AGENTS:
             agent = active_thread["agent"]
@@ -230,6 +262,9 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "full_badge": t["ag_full_badge"], "confirm_label": t["ag_confirm"], "full_label": t["ag_full"],
             "confirm_help": t["ag_confirm_help" + suffix],
             "lbl_mode": t["ag_mode"], "lbl_resume": t["ag_resume"],
+            "queue_title": t["ag_queue_title"], "queue_held": t["ag_queue_held"],
+            "queue_now": t["ag_queue_now"], "queue_edit": t["chat_edit"], "queue_remove": t["ag_queue_remove"],
+            "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
         })
     else:
         base.update({
@@ -282,7 +317,7 @@ async def chat_threads_create(request: Request, ctx: AppContext = CTX):
 
 @router.get("/api/chat-threads/{thread_id}")
 async def chat_threads_get(thread_id: str, ctx: AppContext = CTX):
-    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    thread = await asyncio.to_thread(_load_thread, ctx, thread_id)
     if thread is None:
         raise HTTPException(404, "Unknown thread")
     return JSONResponse(thread)
@@ -472,15 +507,16 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     if attached_paths:
         refs = "\n".join(f"[Attached image: {p}]" for p in attached_paths)
         prompt_text = f"{clean}\n\n{refs}".strip()
+    saved_note = clean or f"[{len(attached_paths)} image(s)]"
     try:
-        chat.prompt(prompt_text)
-    except ChatError as exc:
+        # Starts a turn, or waits in the conversation's queue while one is running.
+        outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths))
+    except (ChatError, QueueError) as exc:
         raise _agent_error(ctx, exc) from exc
     tid = getattr(chat, "_thread_id", "")
-    if tid:
-        saved_note = clean or f"[{len(attached_paths)} image(s)]"
+    if tid and outcome == "started":
         await asyncio.to_thread(ctx.chat_history.append_message, tid, "user", saved_note)
-    return JSONResponse(_chat_payload(chat), status_code=202)
+    return JSONResponse({**_chat_payload(chat), "queued": outcome == "queued"}, status_code=202)
 
 
 @router.get("/api/agents/{chat_id}/events")
@@ -533,9 +569,31 @@ async def agents_permission(request: Request, chat_id: str, ctx: AppContext = CT
 async def agents_cancel(request: Request, chat_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
-    await asyncio.to_thread(chat.cancel)
+    # Stop also holds the queue: messages written for a turn that was stopped wait for the owner.
+    await asyncio.to_thread(chat.user_stop)
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
-    return JSONResponse({"ok": True})
+    return JSONResponse({"ok": True, "queue": chat.queue_state()})
+
+
+@router.post("/api/agents/{chat_id}/queue/{item_id}/{action}")
+async def agents_queue(request: Request, chat_id: str, item_id: str, action: str, ctx: AppContext = CTX):
+    """Act on one message waiting in the queue: `send` it now or `remove` it.
+
+    `remove` returns the text, so the page can put it back in the composer to edit.
+    """
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    if action not in ("send", "remove"):
+        raise HTTPException(404, "Unknown queue action.")
+    try:
+        if action == "send":
+            result = {"outcome": await asyncio.to_thread(chat.queue_send_now, item_id)}
+        else:
+            item = await asyncio.to_thread(chat.queue_remove, item_id)
+            result = {"outcome": "removed", "text": item["note"], "attachments": item["attachments"]}
+    except (ChatError, QueueError) as exc:
+        raise _agent_error(ctx, exc) from exc
+    return JSONResponse({**_chat_payload(chat), **result})
 
 
 @router.post("/api/agents/{chat_id}/close")

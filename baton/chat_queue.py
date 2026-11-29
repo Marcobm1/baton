@@ -1,0 +1,207 @@
+"""Messages written while an agent is working (CH-02).
+
+A chat used to refuse a second message until the turn ended. Now the message
+waits in a queue that belongs to the conversation on the server, so it survives
+a page reload and looks the same from the phone.
+
+Rules, in one place:
+
+- A queued message is delivered when a turn ends normally, oldest first.
+- If the turn was stopped by the owner or ended in an error, the queue is
+  *held*: nothing is sent until the owner sends one item on purpose. Messages
+  written for a turn that went wrong should not fire by themselves.
+- "Send now" on an item: an agent that can take input during a turn gets it
+  there (`steer`); otherwise the running turn is interrupted and the item is
+  delivered as the next turn.
+- A queued message is only ever text for the agent. It never answers a pending
+  approval; delivering it waits for the turn, and with it the approval, to end.
+
+The three chat classes (ACP, Claude Code, Codex) share this as a mixin. Each
+calls `_queue_init()` when created, `_finish_turn()` where it used to clear
+`busy`, and `_queue_clear()` when it closes.
+"""
+
+from __future__ import annotations
+
+import secrets
+import threading
+import time
+
+QUEUE_MAX = 10
+
+
+class QueueError(RuntimeError):
+    """The queue cannot take or find a message. `key` names the translated text."""
+
+    def __init__(self, key: str):
+        super().__init__(key)
+        self.key = key
+        self.detail = ""
+
+
+class PromptQueue:
+    """Mixin for a chat with `cond`, `busy`, `alive`, `events`, `emit`, `prompt`, `cancel` and `_turn`."""
+
+    def _queue_init(self) -> None:
+        self.queue: list[dict] = []
+        self.queue_held = False
+        self._send_next = ""     # id of the item to deliver once the interrupted turn ends
+
+    # ---------------------------------------------------------------- views
+    def queue_state(self) -> dict:
+        with self.cond:
+            return {
+                "items": [{"id": q["id"], "text": q["note"], "attachments": q["attachments"]} for q in self.queue],
+                "held": self.queue_held and bool(self.queue),
+            }
+
+    def _queue_changed(self) -> None:
+        self.emit("queue", **self.queue_state())
+
+    # --------------------------------------------------------------- intake
+    def submit(self, text: str, *, note: str = "", attachments: int = 0) -> str:
+        """Start a turn with `text`, or queue it if one is running.
+
+        Returns "started" or "queued". `note` is what the owner typed (shown and
+        saved); `text` may also carry the paths of attached files for the agent.
+        """
+        item = {"id": secrets.token_hex(6), "text": text, "note": note or text,
+                "attachments": int(attachments), "at": time.time()}
+        for _attempt in range(2):
+            with self.cond:
+                if not self.alive:
+                    raise QueueError("ag_err_closed")
+                running = self.busy
+                if running:
+                    if len(self.queue) >= QUEUE_MAX:
+                        raise QueueError("ag_err_queue_full")
+                    self.queue.append(item)
+            if running:
+                self._queue_changed()
+                return "queued"
+            try:
+                self.prompt(text)
+                return "started"
+            except RuntimeError as exc:
+                # Two messages at the same instant: the other one started the turn.
+                if getattr(exc, "key", "") != "ag_err_busy":
+                    raise
+        raise QueueError("ag_err_busy")
+
+    def queue_remove(self, item_id: str) -> dict:
+        """Take an item out and return it (its text goes back to the composer to edit)."""
+        with self.cond:
+            item = next((q for q in self.queue if q["id"] == item_id), None)
+            if item is None:
+                raise QueueError("ag_err_queue_gone")
+            self.queue.remove(item)
+            if not self.queue:
+                self.queue_held = False
+            if self._send_next == item_id:
+                self._send_next = ""
+        self._queue_changed()
+        return item
+
+    def queue_send_now(self, item_id: str) -> str:
+        """Deliver one item without waiting. Returns "steered", "interrupting" or "started"."""
+        with self.cond:
+            item = next((q for q in self.queue if q["id"] == item_id), None)
+            if item is None:
+                raise QueueError("ag_err_queue_gone")
+            if not self.alive:
+                raise QueueError("ag_err_closed")
+            running = self.busy
+            if not running:
+                # A held queue and no turn running: start one with this item.
+                self.queue.remove(item)
+                self.queue_held = False
+                self.busy = True
+        if not running:
+            self._queue_changed()
+            self._deliver(item)
+            return "started"
+        if self.steer(item["text"]):
+            with self.cond:
+                if item in self.queue:
+                    self.queue.remove(item)
+            self.emit("user", text=item["text"], note=item["note"], queued=True, steered=True)
+            self._queue_changed()
+            return "steered"
+        with self.cond:
+            self._send_next = item_id
+        self.cancel()
+        return "interrupting"
+
+    def steer(self, text: str) -> bool:
+        """Give `text` to the turn that is running. False when this agent cannot."""
+        return False
+
+    def user_stop(self) -> None:
+        """The owner pressed Stop: end the turn and hold whatever is queued."""
+        with self.cond:
+            if self.busy and self.queue:
+                self.queue_held = True
+            self._send_next = ""
+        self.cancel()
+        if self.queue_held:
+            self._queue_changed()
+
+    # ------------------------------------------------------------- delivery
+    def _turn_ended_well(self) -> bool:
+        """Whether the turn that just finished ended normally (call with `cond` held)."""
+        ended = False
+        for event in reversed(self.events):
+            kind = event.get("type")
+            if kind == "user" and not event.get("steered"):
+                break
+            if kind in ("error", "closed") or (kind == "done" and event.get("reason") == "cancelled"):
+                return False
+            if kind == "done":
+                ended = True
+        return ended
+
+    def _finish_turn(self) -> None:
+        """End of a turn: deliver the next queued message or mark the chat idle.
+
+        `busy` stays set while a queued message takes over, so the event stream
+        of the page does not close between the two turns.
+        """
+        item = None
+        with self.cond:
+            self.last_active = time.time()
+            if not self.alive:
+                self.queue.clear()
+                self.queue_held = False
+            if self.alive and self.queue:
+                wanted = next((q for q in self.queue if q["id"] == self._send_next), None)
+                if wanted is not None:
+                    item = wanted
+                    self.queue_held = False
+                elif self.queue_held or not self._turn_ended_well():
+                    self.queue_held = True
+                else:
+                    item = self.queue[0]
+                if item is not None:
+                    self.queue.remove(item)
+            self._send_next = ""
+            if item is None:
+                self.busy = False
+            self.cond.notify_all()
+        if self.queue or item is not None:
+            self._queue_changed()
+        if item is not None:
+            self._deliver(item)
+
+    def _deliver(self, item: dict) -> None:
+        """Start a turn with a queued item. `busy` is already set."""
+        self.emit("user", text=item["text"], note=item["note"], queued=True)
+        threading.Thread(target=self._turn, args=(item["text"],), daemon=True).start()
+
+    def _queue_clear(self) -> None:
+        with self.cond:
+            had = bool(self.queue)
+            self.queue.clear()
+            self.queue_held = False
+            self._send_next = ""
+        if had:
+            self._queue_changed()

@@ -302,3 +302,61 @@ baton sandbox-login gemini
   and prompts you trust, and revoke/delete a volume anytime with
   `docker volume rm baton-sandbox-<agent>-auth`.
 
+## Messages while the agent works (CH-02, 2026-11-29)
+
+A second message during a turn used to be refused. Now it waits in a queue.
+
+**Where the queue lives.** On the server, in the conversation
+(`baton/chat_queue.py`, a mixin shared by the ACP, Claude Code and Codex
+chats). A queue kept in the page would be lost on reload and invisible from
+the phone. Every change is sent to the page as a `queue` event, and
+`GET /api/agents/{id}` returns the current queue.
+
+**Rules.**
+
+| Situation | What happens | Why |
+|---|---|---|
+| The turn ends normally | The oldest queued message starts the next turn | The usual case: "when you finish, also do this" |
+| The owner presses Stop, or the turn ends in an error | The queue is held; nothing is sent | A message written for a turn that went wrong should not fire by itself |
+| **Send now** on Codex | `turn/steer` adds the text to the running turn | Codex accepts input mid-turn, so nothing is lost |
+| **Send now** on the others | The turn is interrupted and that message starts the next one | ACP has only `session/cancel`; Claude Code is interrupted the same way |
+| **Send now** on a held queue | That message starts a turn and the rest follow | The owner resumed the queue on purpose |
+| **Edit** | The message returns to the composer and leaves the queue | Simpler than editing in place. Not offered for a message with images: they could not come back |
+
+Limits: ten messages per conversation. A queued message is only text for the
+agent: it never answers a pending approval, because it is delivered when the
+turn, and the approval with it, has ended.
+
+**No gap between turns.** `busy` stays set while a queued message takes over
+(`_finish_turn()`), so the page's event stream does not close between the two
+turns and there is no moment in which a third message could slip in ahead.
+
+**History.** A queued message is saved when it is delivered, in the order the
+agent received it. One steered into a running Codex turn splits that turn's
+saved answer in two, with the message between.
+
+**The send button** stops the turn while the composer is empty and adds to the
+queue once something is written or attached.
+
+### Rejoining a running agent
+
+Opening a saved thread (a reload, or the same thread on the phone) showed the
+saved messages only. The agent kept running on the server, unseen, and the next
+message started a second one; for OpenCode and Gemini, which do not resume a
+session, that lost the conversation's context.
+
+`GET /api/chat-threads/{id}` and the page's bootstrap now add `live` when the
+thread's agent is still running: its state, its queue, and `after`, the event
+number to continue from. Baton saves what is finished first, so the saved
+messages end exactly where the live events begin and nothing is drawn twice.
+
+### Verified
+
+`tests/test_chat_queue.py` (fake ACP, Claude Code and Codex agents: order,
+hold after Stop, Send now on each transport, limit, history, rejoin) and the
+opt-in browser test `tests/test_chat_browser.py` (queue, reload, hold, Send
+now, button contrast, desktop and phone, light and dark).
+
+Not covered yet: the local-model chat, which keeps its conversation in the
+page and needs its own design (CH-13).
+

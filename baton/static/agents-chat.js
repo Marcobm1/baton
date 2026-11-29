@@ -267,7 +267,74 @@
   }
   function setBusy(on) {
     busy = on;
-    BC.setSendState(send, on, T);
+    syncSend();
+  }
+  // While the agent works the button stops it, unless something is written:
+  // then it adds the message to the queue.
+  function hasDraft() { return !!(text.value.trim() || attachments.list().length); }
+  function syncSend() {
+    var queueing = busy && hasDraft();
+    BC.setSendState(send, busy && !queueing, T);
+    if (queueing) { send.title = T.queue_add; send.setAttribute("aria-label", T.queue_add); }
+  }
+
+  // ------------------------------------------------------------- queue
+  // Messages written during a turn wait on the server (so they survive a
+  // reload and show on the phone too). This only draws what the server says.
+  var queueBox = $("[data-queue]");
+  function queueApi(id, action) {
+    return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action);
+  }
+  function renderQueue(state) {
+    if (!queueBox) return;
+    var items = (state && state.items) || [];
+    queueBox.replaceChildren();
+    queueBox.hidden = !items.length;
+    if (!items.length) return;
+    queueBox.classList.toggle("is-held", !!state.held);
+    queueBox.appendChild(el("div", "cc-queue-head", state.held ? T.queue_held : T.queue_title));
+    items.forEach(function (item) {
+      var row = el("div", "cc-queue-item");
+      var body = el("div", "cc-queue-text", item.text);
+      if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
+      row.appendChild(body);
+      var actions = el("div", "cc-queue-actions");
+      function button(label, cls, run) {
+        var b = el("button", "btn ghost small" + (cls ? " " + cls : ""), label);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          actions.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+          run().catch(function (e) { note("warn", T.error + " " + e.message); renderQueue(state); });
+        });
+        actions.appendChild(b);
+      }
+      button(T.queue_now, "cc-queue-now", function () {
+        return queueApi(item.id, "send").then(function (res) {
+          renderQueue(res.queue);
+          // A held queue had no turn running: one starts now, so follow it.
+          if (res.outcome === "started") { setBusy(true); listen(); }
+        });
+      });
+      // Editing takes the message back to the composer. Its images cannot come back, so no Edit then.
+      if (!item.attachments) button(T.queue_edit, "", function () {
+        return queueApi(item.id, "remove").then(function (res) {
+          renderQueue(res.queue);
+          text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
+          autosize(); syncSend(); text.focus();
+        });
+      });
+      button(T.queue_remove, "", function () {
+        return queueApi(item.id, "remove").then(function (res) { renderQueue(res.queue); });
+      });
+      row.appendChild(actions);
+      queueBox.appendChild(row);
+    });
+  }
+  function stopTurn() {
+    if (!(busy && chat)) return;
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/cancel")
+      .then(function (res) { if (res.queue) renderQueue(res.queue); })
+      .catch(function () {});
   }
 
   composer = window.BatonChat.initComposerControls({
@@ -313,9 +380,7 @@
       { id: "resume", title: T.lbl_resume, select: resumeSel, label: function () { return selectedLabel(resumeSel); }, isHidden: function () { return !resumeSel; }, isLocked: function () { return !!chat; } }
     ],
     isBusy: function () { return !!busy; },
-    onCancel: function () {
-      if (busy && chat) api("/api/agents/" + encodeURIComponent(chat.id) + "/cancel").catch(function () {});
-    },
+    onCancel: stopTurn,
     onCycleMode: function (openChip) {
       if (chat) return;
       if (fullRadio && !fullRadio.disabled) {
@@ -342,6 +407,7 @@
     after = 0; current = null;
     attachments.clear();
     text.disabled = send.disabled = false;
+    renderQueue(null);
     setBusy(false);
     lock(null);
     sidebar.setActive("");
@@ -385,6 +451,17 @@
     });
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
+    // Its agent is still running (a reload, or the same thread on another
+    // device): join it. Events before `after` are the saved messages above.
+    if (th.live && th.live.alive) {
+      chat = th.live;
+      after = th.live.after || 0;
+      try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
+      lock(chat);
+      setBusy(chat.busy);
+      renderQueue(chat.queue);
+      listen();
+    }
   }
 
   var sidebar = BC.initSidebar({
@@ -457,8 +534,11 @@
     after = ev.seq + 1;
     if (ev.type === "user") {
       stopCurrentThink(); current = null; toolsView.resetGroup(); refused = false;
-      add(el("article", "msg msg-user")).appendChild(el("div", "msg-body", ev.text));
+      // A queued message shows what was typed (`note`); `text` may add attachment paths.
+      add(el("article", "msg msg-user")).appendChild(el("div", "msg-body", ev.note || ev.text));
       setStatus(T.thinking); scroller.follow(true); return;
+    } else if (ev.type === "queue") {
+      renderQueue(ev); return;
     } else if (ev.type === "text") {
       var m = assistant(); m.thinkTimer.stop(); m.text += ev.text; paint(m); return;
     } else if (ev.type === "thought") {
@@ -501,6 +581,7 @@
   }
   function closed() {
     note("warn", T.closed);
+    renderQueue(null);
     setBusy(false);
     setStatus("");
     text.disabled = true;
@@ -534,7 +615,8 @@
   async function ask() {
     var content = text.value.trim();
     var imgs = attachments.list();
-    if ((!content && !imgs.length) || busy) return;
+    if (!content && !imgs.length) return;
+    if (busy) { enqueue(content, imgs); return; }
     setBusy(true);
     try {
       if (!chat) {
@@ -559,6 +641,7 @@
       text.value = "";
       attachments.clear();
       autosize();
+      syncSend();
       sidebar.refresh(threadId);
       listen();
     } catch (e) {
@@ -569,14 +652,34 @@
     }
   }
 
+  // The agent is working: the message waits in the conversation's queue.
+  var enqueueing = false;
+  function enqueue(content, imgs) {
+    if (!chat || enqueueing) return;
+    enqueueing = true;
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs })
+      .then(function (res) {
+        text.value = ""; attachments.clear(); autosize();
+        renderQueue(res.queue);
+        // The turn ended in between and this message started the next one.
+        if (!res.queued) { setBusy(true); listen(); }
+      })
+      .catch(function (e) { note("warn", T.error + " " + e.message); })
+      .then(function () { enqueueing = false; syncSend(); });
+  }
+
   // -------------------------------------------------------------- events
   var autosize = BC.bindAutosize(text);
+  text.addEventListener("input", syncSend);
+  // Attaching or removing an image changes what the button does, like typing.
+  var attachBar = $("[data-attach-bar]");
+  if (attachBar && window.MutationObserver) new MutationObserver(syncSend).observe(attachBar, { childList: true });
   text.addEventListener("keydown", function (e) {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); }
   });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (busy && chat) api("/api/agents/" + encodeURIComponent(chat.id) + "/cancel").catch(function () {});
+    if (busy && chat && !hasDraft()) stopTurn();
     else ask();
   });
   root.querySelectorAll("[data-new]").forEach(function (btn) {
@@ -608,6 +711,7 @@
           }
           lock(info);
           setBusy(info.busy);
+          renderQueue(info.queue);
           listen();
         }).catch(function () {});
     }

@@ -29,6 +29,8 @@ def main() -> None:
     thread_id = ""
     approval_policy = "untrusted"
     next_srv_id = 100
+    active_turn = ""
+    steered: list[str] = []   # input added to the running turn with turn/steer
 
     def ask_approval(method: str, params: dict) -> str:
         nonlocal next_srv_id
@@ -41,6 +43,15 @@ def main() -> None:
                 return "cancel"
             if reply.get("method") == "turn/interrupt":
                 return "cancel"
+            if reply.get("method") == "turn/steer":
+                p = reply.get("params") or {}
+                if p.get("threadId") != thread_id or p.get("expectedTurnId") != active_turn:
+                    send({"jsonrpc": "2.0", "id": reply.get("id"),
+                          "error": {"code": -32600, "message": "expected turn is not active"}})
+                    continue
+                steered.append("".join(i.get("text", "") for i in p.get("input") or [] if i.get("type") == "text"))
+                send({"jsonrpc": "2.0", "id": reply.get("id"), "result": {"turnId": active_turn}})
+                continue
             if reply.get("id") == rid and "result" in reply:
                 return str((reply.get("result") or {}).get("decision") or "decline")
 
@@ -59,6 +70,8 @@ def main() -> None:
                   "params": {"planType": "SECRET_PLAN_PRO", "email": "SECRET_CODEX@example.com"}})
         elif method == "initialized":
             continue
+        elif method == "turn/steer":
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "no active turn"}})
         elif method == "thread/start":
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
@@ -75,6 +88,8 @@ def main() -> None:
         elif method == "turn/start":
             assert params.get("approvalPolicy") == approval_policy
             turn_id = f"turn-{uuid.uuid4().hex[:6]}"
+            active_turn = turn_id
+            steered.clear()
             send({"jsonrpc": "2.0", "id": rid, "result": {"turn": {"id": turn_id}}})
             items = params.get("input") or []
             text = "".join(i.get("text", "") for i in items if isinstance(i, dict) and i.get("type") == "text").strip()
@@ -111,7 +126,7 @@ def main() -> None:
                           "params": {"item": {"id": item_id, "type": "commandExecution", "command": cmd,
                                               "status": "completed", "exitCode": 0}}})
                     send({"jsonrpc": "2.0", "method": "item/agentMessage/delta",
-                          "params": {"delta": f"Executed: {cmd}."}})
+                          "params": {"delta": f"Executed: {cmd}." + "".join(f" Steered: {s}." for s in steered)}})
                     send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
                 else:
                     send({"jsonrpc": "2.0", "method": "item/completed",

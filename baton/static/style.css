@@ -775,3 +775,21 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 .attn-tag { white-space: nowrap; flex: none; }
 .sidebar .side-logout { margin: 0; }
 .sidebar .side-logout .btn-link { width: 100%; gap: .65rem; padding: .46rem .65rem; font-size: .9rem; }
+
+/* CH-02: messages waiting for the running turn, above the composer. */
+.cc-queue { margin: 0 0 .45rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--panel); font-size: .86rem; }
+.cc-queue.is-held { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.cc-queue-head { margin-bottom: .2rem; color: var(--muted); font-size: .78rem; }
+.cc-queue.is-held .cc-queue-head { color: var(--warn); }
+.cc-queue-item { display: flex; align-items: center; gap: .6rem; padding: .32rem 0; border-top: 1px solid var(--line); }
+.cc-queue-head + .cc-queue-item { border-top: 0; }
+.cc-queue-text { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cc-queue-more { color: var(--muted); }
+.cc-queue-actions { display: flex; flex: none; gap: .3rem; }
+@media (max-width: 600px) {
+  .cc-queue-item { flex-direction: column; align-items: stretch; gap: .3rem; }
+  .cc-queue-actions { justify-content: flex-end; }
+}
+

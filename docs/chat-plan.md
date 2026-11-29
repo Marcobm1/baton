@@ -55,14 +55,20 @@ Not copied: the ChatGPT browser transport, pets, plugins, desktop control.
 
 ## The plan
 
-Eleven tasks in three blocks. Each is one pull request with tests. The blocks
+Twelve tasks in three blocks. Each is one pull request with tests. The blocks
 can advance in parallel; inside a block the order matters.
 
 ### Block A: driving a long piece of work
 
 #### CH-02 Message while the agent works
 
-Today the composer is useless until the turn ends. After this:
+**Done for the agents on 2026-11-29**; how it works is in
+[agents-chat.md](agents-chat.md#messages-while-the-agent-works-ch-02-2026-11-29).
+It also made a reload, or the phone, rejoin a running agent. The local-model
+chat is CH-13: its conversation lives in the page, so its queue needs a
+different design.
+
+The original scope: today the composer is useless until the turn ends. After this:
 
 - Sending during a turn **queues** the message. It shows above the composer,
   can be edited or removed, and is delivered when the turn ends. The person's
@@ -75,6 +81,14 @@ Today the composer is useless until the turn ends. After this:
 
 Verify with the fake agents in `tests/`: order kept, edit and remove, Send now
 on each transport, nothing delivered after Stop or close.
+
+#### CH-13 Message while a local model works
+
+The local chat sends the whole conversation with each request and keeps it in
+the page, so there is no server-side conversation to hold a queue. Options to
+weigh first: a queue in the page (simple, lost on reload) or giving the harness
+run a small inbox that it reads before each model round (true "Send now", and
+the natural place for it once CH-10 exists). Verify with the fake llama server.
 
 #### CH-03 Plan panel
 
@@ -161,8 +175,9 @@ accumulates by itself becomes text nobody has read and every chat obeys.
 
 ### Block C: your own tools
 
-This block is the learning project. Claude builds the frame; Marco writes the
-tools.
+This block is the learning project. Marco's decision (2026-11-29): Claude
+writes the tools as well and explains each one, instead of leaving them as
+exercises.
 
 #### CH-10 Tool registry
 
@@ -180,8 +195,9 @@ proof. After this, a tool is one function with a decorator.
   Baton or GitHub secrets) and a time limit. `write` and `command` tools always
   ask Allow or Deny, exactly like the built-in ones.
 - `docs/build-your-own-tool.md`: how one round of the loop works, then three
-  exercises of growing difficulty: a read-only tool (`git_status`), one that
-  needs approval (`add_todo`), and one that reads Baton's own tasks.
+  worked examples of growing difficulty, each explained line by line: a
+  read-only tool (`git_status`), one that needs approval (`add_todo`), and one
+  that reads Baton's own tasks.
 
 #### CH-12 See the loop
 
@@ -207,9 +223,6 @@ is easier after CH-02, since both touch a running session.
   would be cleaner if Baton offered the agents a small MCP server of its own.
   That is new attack surface (the agent calls into Baton), so it needs its own
   design and Marco's decision before any code.
-- **How hands-on block C should be.** The plan assumes Marco writes the three
-  exercise tools himself. If he prefers to read finished examples, CH-11 says
-  so and Claude writes them.
 
 ## Security rules that do not change
 

@@ -381,7 +381,7 @@
   });
   var planView = BC.createPlanView($("[data-plan]"), T, {
     itemAction: function (entry, li) {
-      li.appendChild(workers.button(function () { return entry.content; }, "plan-worker"));
+      li.appendChild(workers.button(function () { return entry.content; }, "plan-worker", false));
     }
   });
   var newWorker = document.querySelector("[data-new-worker]");

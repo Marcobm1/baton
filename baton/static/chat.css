@@ -611,6 +611,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .plan-worker { margin-left: auto; flex-shrink: 0; padding: .05rem .45rem; font-size: .72rem; background: transparent;
   color: var(--muted); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .plan-worker:hover { color: var(--ink); background: var(--panel-2); filter: none; }
+.plan-worker::before { content: attr(data-label); }
 .worker-card { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
   background: var(--panel); padding: .6rem .75rem; display: flex; flex-direction: column; gap: .3rem; margin: .5rem 0; }
 .worker-card.is-finished, .worker-card.is-result { border-left-color: var(--muted); }

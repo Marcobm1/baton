@@ -56,6 +56,10 @@
           if (w.finished) ensureResult(w);
           else open = true;
         });
+        // A card whose task is no longer listed (deleted from the database by hand).
+        log.querySelectorAll(".worker-card:not(.is-result)").forEach(function (c) {
+          if (!byId[c.dataset.worker]) c.querySelector(".worker-meta").textContent = T.worker_gone || "";
+        });
         // Only while one is still working, and not while the page is hidden.
         if (open) timer = setTimeout(function () { if (!document.hidden) refresh(); else timer = null; }, POLL_MS);
       }).catch(function () { timer = setTimeout(refresh, POLL_MS * 3); });
@@ -164,10 +168,14 @@
 
     // -------------------------------------------------------------- launch
     // A button that opens the form with `source()` as the instructions.
-    function button(source, cls) {
-      var b = el("button", "worker-launch " + (cls || ""), T.worker_btn || "Worker");
+    // `label: false` draws the word with CSS, so it is not part of the text it
+    // sits in (a plan item reads as the step alone); the name stays for screen readers.
+    function button(source, cls, label) {
+      var name = T.worker_btn || "Worker";
+      var b = el("button", "worker-launch " + (cls || ""), label === false ? null : name);
       b.type = "button";
       b.title = T.worker_btn_help || "";
+      if (label === false) { b.dataset.label = name; b.setAttribute("aria-label", name); }
       b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); open(source()); });
       return b;
     }

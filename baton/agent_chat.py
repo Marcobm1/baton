@@ -45,11 +45,10 @@ from .sandbox import (
     DEFAULT_AGENTS_SANDBOX_IMAGE,
     DEFAULT_SANDBOX_IMAGE,
     FULL_RULES as FULL_RULES,
-    agent_sandbox_available,
-    docker_available,
     find_hardlinks,
     is_local_opencode_model,
     safe_container_name,
+    sandbox_setup,
     sandbox_agent_docker_command,
     sandbox_docker_command,
     sandbox_opencode_config,
@@ -60,6 +59,7 @@ from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
+from .chat_settings import SETTINGS_TIMEOUT, SettingsChange
 from .usage import record_gemini
 
 _log = logging.getLogger(__name__)
@@ -311,7 +311,7 @@ class Permission:
 
 
 @dataclass
-class AgentChat(PromptQueue, PlanState, ContextState, GoalState):
+class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange):
     # ACP has no system prompt: how to hand the owner a step (CH-06) goes at the end of
     # the first message of a new session instead.
     steps_in_prompt = True
@@ -350,6 +350,8 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState):
         self._stopped = False
         self._early: list[dict] = []         # session updates that arrived before the session id
         self.commands: set[str] = set()      # the slash commands the agent says it has
+        self._options: list[dict] = []       # the session's config options, as last reported
+        self._default_effort: str | None = None   # the effort the agent chose itself (GN-46)
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -398,25 +400,40 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState):
         else:
             session_mode = self.profile.mode
         options = self._set("mode", session_mode, new.get("configOptions"))
-        options = self._set("model", self.model, options)
-        effort_id = self.profile.effort_option
-        effort = next((o for o in options if o.get("id") == effort_id), None)
-        values = [str(v.get("value")) for v in (effort or {}).get("options") or []]
-        if self.effort != "default":
-            if self.effort in values:
-                self._set(effort_id, self.effort, options)
-            else:
-                self.emit("notice", key="ag_effort_missing", effort=self.effort)
-                self.effort = "default"
+        self._options = self._set("model", self.model, options)
+        # What "default" means later, when the owner goes back to it (GN-46).
+        current = (self._effort_option() or {}).get("currentValue")
+        self._default_effort = str(current) if current is not None else None
+        self.effort = self._use_effort(self.effort)
 
-    def _set(self, option: str, value: str, options: Any) -> list[dict]:
+    def _effort_option(self) -> dict | None:
+        return next((o for o in self._options if o.get("id") == self.profile.effort_option), None)
+
+    def _use_effort(self, effort: str) -> str:
+        """Set the reasoning effort if this model offers it; returns the one in force."""
+        option = self._effort_option()
+        values = [str(v.get("value")) for v in (option or {}).get("options") or []]
+        want = self._default_effort if effort == "default" else effort
+        if effort != "default" and effort not in values:
+            self.emit("notice", key="ag_effort_missing", effort=effort)
+            effort, want = "default", self._default_effort
+        if option is not None and want in values and option.get("currentValue") != want:
+            self._options = self._set(self.profile.effort_option, want, self._options)
+        return effort
+
+    def _apply_settings(self, model: str, effort: str) -> dict:
+        if model != self.model:
+            self._options = self._set("model", model, self._options, timeout=SETTINGS_TIMEOUT)
+        return {"model": model, "effort": self._use_effort(effort)}
+
+    def _set(self, option: str, value: str, options: Any, timeout: float = START_TIMEOUT) -> list[dict]:
         known = {o.get("id"): o for o in options or [] if isinstance(o, dict)}
         if option in ("mode", "model"):
             allowed = [str(v.get("value")) for v in (known.get(option) or {}).get("options") or []]
             if value not in allowed:
                 raise AcpError(f"{self.profile.label} does not offer {option} '{value}'.")
         result = self.client.request("session/set_config_option", {
-            "sessionId": self.session_id, "configId": option, "value": value}, START_TIMEOUT)
+            "sessionId": self.session_id, "configId": option, "value": value}, timeout)
         options = [o for o in result.get("configOptions") or [] if isinstance(o, dict)]
         current = next((o.get("currentValue") for o in options if o.get("id") == option), None)
         if current != value:
@@ -762,15 +779,19 @@ class AgentChats:
 
     def sandbox_ready(self, agent: str = "opencode") -> bool:
         """True if an isolated Docker sandbox (or injected test sandbox) can launch for `agent`."""
+        return not self.sandbox_setup(agent)
+
+    def sandbox_setup(self, agent: str = "opencode") -> list[dict[str, str]]:
+        """What is missing before All permissions can start (empty when ready)."""
         if agent == "opencode":
             if self.sandbox_command is not None:
-                return True
-            return docker_available(self.sandbox_image)
+                return []
+            return sandbox_setup(agent, self.sandbox_image)
         if agent in ("claude-code", "codex", "gemini"):
             if self.agent_sandbox_command is not None:
-                return True
-            return agent_sandbox_available(agent, self.agents_sandbox_image)
-        return False
+                return []
+            return sandbox_setup(agent, self.agents_sandbox_image)
+        return [{"step": "unsupported", "command": ""}]
 
     def sessions(self, agent: str, *, limit: int = 15) -> list[dict]:
         """Recent resumable sessions saved for `agent` in baton.sqlite3."""

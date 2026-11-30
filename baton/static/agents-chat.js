@@ -82,7 +82,7 @@
     fullRadio.disabled = !allowed;
     if (!allowed && fullRadio.checked && confirmRadio) confirmRadio.checked = true;
     if (fullNote) {
-      if (!sandboxReady) fullNote.textContent = isOC ? T.full_off : (T.full_off_agent || T.full_off);
+      if (!sandboxReady) fullNote.textContent = root.dataset.sandboxSetup || (isOC ? T.full_off : (T.full_off_agent || T.full_off));
       else if (isAbliteratedName(m)) fullNote.textContent = T.full_abliterated;
       else if (isOC && !isLocalModel(m)) fullNote.textContent = T.full_local_only;
       else fullNote.textContent = isOC ? T.full_help : (T.full_help_agent || T.full_help);
@@ -212,6 +212,7 @@
   [modelSel, effortSel, folderSel].forEach(function (s) {
     s.addEventListener("change", function () {
       if (s === modelSel) setEfforts();
+      if (chat && s !== folderSel) { changeSettings(s === modelSel); return; }
       if (s === folderSel) notes.refresh(folderSel.value);
       savePrefs(); showPayg(); updateFullMode(); syncHeaderContext(); syncComposer();
     });
@@ -237,8 +238,9 @@
     r.addEventListener("change", function () { updateFullMode(); syncComposer(); });
   });
   function lock(info) {
-    [modelSel, effortSel, folderSel, resumeSel].forEach(function (s) { if (s) s.disabled = !!info; });
-    buttons.forEach(function (button) { button.disabled = !!info; });
+    // The model and effort can change between turns (GN-46); the folder, the mode
+    // and a resumed session stay what the conversation started with.
+    [folderSel, resumeSel].forEach(function (s) { if (s) s.disabled = !!info; });
     root.querySelectorAll("[data-mode]").forEach(function (r) {
       if (info) r.disabled = true;
       else if (r.value === "confirm") r.disabled = false;
@@ -269,10 +271,56 @@
     renderContext();
     renderGoal(info ? info.goal : null);
   }
+  // A new model or effort for a running conversation (GN-46). It is asked between
+  // turns; the agent switches and says what is now in force, and the line it adds
+  // to the conversation arrives with the next events.
+  var changing = false;
+  function changeSettings(modelChanged) {
+    if (!chat || busy || changing) { lock(chat); return; }
+    var body = modelChanged ? { model: modelSel.value, effort: effortSel.value } : { effort: effortSel.value };
+    changing = true;
+    syncComposer();
+    syncSend();
+    setStatus(T.settings_changing);
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/settings", body)
+      .then(function (info) {
+        chat = Object.assign(chat, info);
+        listen();
+      })
+      .catch(function (e) {
+        note("warn", T.settings_failed.replace("{error}", e.message || ""));
+        if (e.status === 404) { forget(); lock(null); }
+      })
+      .then(function () {
+        changing = false;
+        if (chat) lock(chat);
+        setStatus("");
+        syncSend();
+      });
+  }
+  // A model's name as its option shows it, even when another family is on the list.
+  function modelLabel(m) {
+    for (var i = 0; i < groups.length; i++) {
+      var opt = Array.from(groups[i].children).find(function (o) { return o.value === m; });
+      if (opt) return (opt.textContent || "").trim() || m;
+    }
+    return m;
+  }
+  function settingsText(ev) {
+    // The effort as its chip names it ("Alto", "Por defecto").
+    var option = allEfforts.find(function (o) { return o.value === ev.effort; });
+    var effort = option ? (option.textContent || "").trim() : (ev.effort === "default" ? T.settings_effort_default : ev.effort);
+    var msg = T.settings_changed.replace("{model}", modelLabel(ev.model)).replace("{effort}", effort);
+    return ev.resolved ? msg + " (" + ev.resolved + ")" : msg;
+  }
+
   function setBusy(on) {
+    var was = busy;
     busy = on;
     syncSend();
     renderContext();
+    // The model and effort chips open and close with the turn (GN-46).
+    if (was !== on) syncComposer();
   }
 
   // --------------------------------------------------------------- goal
@@ -453,8 +501,8 @@
     labels: { locked: T.locked, filterModels: T.filter_models },
     chips: [
       { id: "agent", title: T.lbl_agent, select: agentSel, label: function () { return selectedLabel(agentSel); }, isLocked: function () { return !!chat; } },
-      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return selectedLabel(modelSel); }, isLocked: function () { return !!chat; }, selectExtra: function () { return { catalogTabs: catalogTabs() }; } },
-      { id: "effort", title: T.lbl_effort, select: effortSel, label: function () { return selectedLabel(effortSel); }, isHidden: function () { return effortSel.options.length <= 1; }, isLocked: function () { return !!chat; } },
+      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs() }; } },
+      { id: "effort", title: T.lbl_effort, select: effortSel, label: function () { return selectedLabel(effortSel); }, isHidden: function () { return effortSel.options.length <= 1; }, isLocked: function () { return !!chat && (busy || changing); } },
       { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; } },
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
@@ -593,6 +641,8 @@
         if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
         // Why a goal ended: "<reason> <detail>".
         if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
+        // The model or effort changed between turns: "<model> <effort>" (GN-46).
+        if (m.meta === "settings") note("muted small ag-settings", settingsText({ model: counts[0], effort: counts[1] || "default" }));
       } else {
         var b = createAssistantBubble(T);
         add(b.el);
@@ -759,6 +809,9 @@
       if (compactNote && compactNote.isConnected) compactNote.textContent = compactedText(ev.before, ev.after);
       else note("muted small", compactedText(ev.before, ev.after));
       compactNote = null;
+    } else if (ev.type === "settings") {
+      chat.model = ev.model; chat.effort = ev.effort;
+      note("muted small ag-settings", settingsText(ev));
     } else if (ev.type === "notice") {
       note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || ""));
     } else if (ev.type === "error") {

@@ -47,6 +47,7 @@ from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
+from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .ping import _NO_WINDOW, find_claude
 from .proc import attach_job, close_job, kill_tree
 from .sandbox import stop_container
@@ -218,7 +219,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState):
+class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -308,6 +309,22 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState):
             self.resumed = True
             self._record_session(self.resume_id)
             self.emit("notice", key="ag_resumed", session=self.resume_id[:12])
+
+    # ----------------------------------------------------------- settings
+    def _apply_settings(self, model: str, effort: str) -> dict:
+        req = self.client.control_request
+        if model != self.model:
+            req("set_model", {"model": model}, SETTINGS_TIMEOUT)
+        # Always sent with a new model too: each model has its own default effort.
+        # None takes the `--effort` of the start away, back to the model's own default.
+        level = None if effort == "default" else effort
+        req("apply_flag_settings", {"settings": {"effortLevel": level}}, SETTINGS_TIMEOUT)
+        applied = req("get_settings", None, SETTINGS_TIMEOUT).get("applied") or {}
+        got = str(applied.get("effort") or "")
+        if level is not None and got and got != level:
+            raise SettingsError("ag_settings_failed", f"Claude Code kept effort '{got}' instead of '{level}'.")
+        # An alias (`opus`) is applied as the full model name; the page shows both.
+        return {"model": model, "effort": effort, "resolved": str(applied.get("model") or "")}
 
     # -------------------------------------------------------------- turns
     def prompt(self, text: str, note: str = "", **flags) -> None:

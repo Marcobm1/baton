@@ -158,6 +158,58 @@ def docker_volume_exists(volume: str) -> bool:
         return False
 
 
+def docker_running() -> bool:
+    """True if the Docker engine answers (Docker Desktop is started), not just installed."""
+    exe = find_docker()
+    if not exe:
+        return False
+    try:
+        r = subprocess.run(
+            [exe, "version", "--format", "{{.Server.Version}}"],
+            capture_output=True, text=True, timeout=10,
+            stdin=subprocess.DEVNULL, **_NO_WINDOW,
+        )
+        return r.returncode == 0 and bool(r.stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def sandbox_setup(agent: str, image: str) -> list[dict[str, str]]:
+    """What is still missing before All permissions can start for `agent`, in the
+    order to fix it (GN-46). Empty when everything is ready.
+
+    Each step is `{"step": <name>, "command": <what to run>}`: `install` (no
+    Docker on this computer), `start` (Docker Desktop is not running), `image`
+    (the sandbox image is not built) and `login` (the agent was never logged in
+    inside the sandbox). Only the first missing ones are listed: without a running
+    Docker, the image and the login cannot be checked yet.
+    """
+    profile = AGENT_SANDBOX_PROFILES.get(agent)
+    if agent != "opencode" and profile is None:
+        return [{"step": "unsupported", "command": ""}]
+    if not find_docker():
+        return [{"step": "install", "command": ""}]
+    if not docker_running():
+        return [{"step": "start", "command": ""}]
+    steps: list[dict[str, str]] = []
+    if not image or not docker_available(image):
+        dockerfile = "opencode-sandbox" if agent == "opencode" else "agents-sandbox"
+        steps.append({"step": "image",
+                      "command": f"docker build -f docker/{dockerfile}.Dockerfile -t {image or 'IMAGE'} ."})
+    if profile is not None and not docker_volume_exists(profile.volume):
+        steps.append({"step": "login", "command": f"baton sandbox-login {agent}"})
+    return steps
+
+
+def setup_text(t: dict[str, str], steps: list[dict[str, str]]) -> str:
+    """The missing steps as one sentence each, in the page's language."""
+    lines = []
+    for item in steps:
+        text = t.get(f"ag_setup_{item['step']}", item["step"])
+        lines.append(text.replace("{command}", item.get("command") or ""))
+    return " ".join(lines)
+
+
 def agent_sandbox_available(agent: str, image: str = DEFAULT_AGENTS_SANDBOX_IMAGE) -> bool:
     """True when the multi-CLI Docker sandbox image AND this agent's auth volume exist."""
     profile = AGENT_SANDBOX_PROFILES.get(agent)

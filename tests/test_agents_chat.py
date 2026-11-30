@@ -29,6 +29,8 @@ def env(tmp_path, monkeypatch):
     # Must never reach the agent's environment.
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_secret")
     monkeypatch.setenv("BATON_TEST_SECRET", "x")
+    # The same on every computer: Docker installed but not running.
+    monkeypatch.setattr(agent_chat, "sandbox_setup", lambda agent, image: [{"step": "start", "command": ""}])
     scratch = tmp_path / "scratch"
     app = create_app(Settings(data_dir=tmp_path / "data", lang="es", self_update=False,
                               chat_scratch=str(scratch), sandbox_image=""))
@@ -99,7 +101,8 @@ def test_page_offers_opencode_models_folders_and_a_disabled_full_mode(env):
     assert 'value="opencode/gemini-4-neon" data-payg' in page
     assert f'<option value="scratch">{env["scratch"]} (pruebas)</option>' in page
     assert 'value="full" disabled data-mode' in page
-    assert "Necesita el contenedor aislado (siguiente tarea)" in page
+    # What is missing for All permissions, said step by step (GN-46).
+    assert ES["ag_setup_start"] in page
     assert 'value="confirm" checked data-mode' in page
     # The local-model chat is still the default agent.
     assert 'value="local" selected' in env["client"].get("/chat").text
@@ -225,7 +228,7 @@ def test_stop_cancels_a_pending_request(env):
 
 def test_full_permissions_is_refused_on_the_server(env, monkeypatch):
     r = create(env, mode="full", model="opencode-go/glm-5.3")
-    assert r.status_code == 403 and r.json()["detail"] == ES["ag_full_off"]
+    assert r.status_code == 403 and r.json()["detail"] == ES["ag_setup_start"]
     r = create(env, mode="full", model="local-test/inkling-abliterated")
     assert r.status_code == 403 and r.json()["detail"] == ES["ag_full_abliterated"]
     assert not env["chats"]._chats

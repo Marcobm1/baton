@@ -43,6 +43,7 @@ from .agent_chat import (
     _clip,
 )
 from . import chat_steps
+from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .chat_goal import GoalState
 from .chat_context import ContextState
 from .chat_plan import PlanState
@@ -122,7 +123,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat(PromptQueue, PlanState, ContextState, GoalState):
+class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -158,6 +159,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState):
         self._saw_delta = False
         self._cancelled = False
         self._title = ""
+        self._default_effort = ""   # the effort Codex started with (its config)
+        self._turn_effort = ""      # sent when the owner went back to "default" (GN-46)
         self._queue_init()
         self._plan_init()
         self._context_init()
@@ -240,6 +243,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState):
             if self.model:
                 params["model"] = self.model
             res = req("thread/start", params, START_TIMEOUT)
+        # The effort Codex chose itself (its config): what "default" goes back to (GN-46).
+        self._default_effort = str(res.get("reasoningEffort") or "") if not self.resumed else ""
         thread = res.get("thread") if isinstance(res.get("thread"), dict) else {}
         sid = str(thread.get("id") or res.get("threadId") or self.resume_id or "")
         if not sid:
@@ -247,6 +252,25 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState):
         self._record_session(sid)
         if self.resumed:
             self.emit("notice", key="ag_resumed", session=sid[:12])
+
+    # ----------------------------------------------------------- settings
+    def _apply_settings(self, model: str, effort: str) -> dict:
+        # Nothing to send now: `turn/start` carries both. Only "default" needs a value,
+        # because leaving `effort` out keeps the one set before.
+        if effort == "default" and effort != self.effort:
+            back = self._default_effort or self._model_default(model)
+            if not back:
+                raise SettingsError("ag_settings_failed", "Codex did not say its default reasoning effort.")
+            self._turn_effort = back
+        return {"model": model, "effort": effort}
+
+    def _model_default(self, model: str) -> str:
+        """The default reasoning effort Codex lists for `model` (`model/list`)."""
+        res = self.client.request("model/list", {}, SETTINGS_TIMEOUT)
+        for entry in res.get("data") or []:
+            if isinstance(entry, dict) and model in (entry.get("id"), entry.get("model")):
+                return str(entry.get("defaultReasoningEffort") or "")
+        return ""
 
     # -------------------------------------------------------------- turns
     def prompt(self, text: str, note: str = "", **flags) -> None:
@@ -277,8 +301,14 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState):
                 "approvalPolicy": approval,
                 "cwd": cwd,
             }
+            # Both hold "for this turn and subsequent turns": a change between turns (GN-46)
+            # reaches Codex here, and stays in the thread when it is resumed.
+            if self.model:
+                params["model"] = self.model
             if self.effort and self.effort != "default":
                 params["effort"] = self.effort
+            elif self._turn_effort:
+                params["effort"] = self._turn_effort
             res = self.client.request("turn/start", params, START_TIMEOUT)
             turn = res.get("turn") if isinstance(res.get("turn"), dict) else {}
             self._turn_id = str(turn.get("id") or res.get("turnId") or "")

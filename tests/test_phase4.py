@@ -144,3 +144,17 @@ def test_agent_env_strips_phase4_vars(monkeypatch):
     assert "BATON_OWNER_TAG" not in env
     assert "BATON_CHAT_SCRATCH" not in env
     assert "BATON_SCHEDULED_TASK" not in env
+
+
+def test_finished_task_checks_the_rest_of_the_map():
+    """GN-68: the agent that finishes a task also closes tasks its work made done or obsolete."""
+    req = next_task_request(owner_tag="Alice")
+    assert "compare the other unchecked tasks" in req
+    assert "instead of deleting it" in req
+    assert "Leave (Alice) tasks and tasks unrelated to your work alone" in req
+    assert '"Map:" bullet under "Changes:"' in req
+    task = Task(
+        id="t2", repo="u/demo", title="Fix map", details="",
+        agent="claude", where="local", created_at=1.0, branch="baton/t2", base="main",
+    )
+    assert "compare the other unchecked tasks" in build_prompt(task)

@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_steps, chat_workers
+from .. import chat_handover, chat_steps, chat_workers
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
@@ -146,6 +146,12 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 flush()
                 ctx.chat_history.append_message(
                     tid, "system", f"{ev.get('reason') or ''} {ev.get('detail') or ''}".strip(), meta="goal-end")
+                last_persisted = idx + 1
+            elif kind == "mode":
+                # The permission mode changed, with a new session (GN-46): "<before> <after>".
+                flush()
+                ctx.chat_history.append_message(
+                    tid, "system", f"{ev.get('before') or ''} {ev.get('mode') or ''}", meta="mode")
                 last_persisted = idx + 1
             elif kind == "settings":
                 # The model or effort changed between turns (GN-46): "<model> <effort>", plus
@@ -317,6 +323,9 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "ag_work_folder": t["ag_work_folder"],
             "settings_changing": t["ag_settings_changing"], "settings_failed": t["ag_settings_failed_line"],
             "settings_changed": t["ag_settings_changed"], "settings_effort_default": t["ag_settings_effort_default"],
+            "mode_changing": t["ag_mode_changing"], "mode_failed": t["ag_mode_failed"],
+            "mode_changed_full": t["ag_mode_changed_full"], "mode_changed_confirm": t["ag_mode_changed_confirm"],
+            "mode_switch_help": t["ag_mode_switch_help"],
             "ctx_label": t["chat_ctx_label"], "ctx_compact": t["ctx_compact"], "ctx_compact_go": t["ctx_compact_go"],
             "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
@@ -663,6 +672,10 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         key, label = getattr(chat, "_notes_folder", ("", ""))
         block = await asyncio.to_thread(ctx.notes.block, key, label)
         prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
+    carry = getattr(chat, "_carry", "")
+    if carry:
+        # A new session after a change of mode (GN-46): what was said before, once.
+        prompt_text = f"{carry}\n\n{prompt_text}"
     if first and getattr(chat, "steps_in_prompt", False):
         # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
         prompt_text = f"{prompt_text}\n\n{chat_steps.HINT}"
@@ -679,6 +692,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     except (ChatError, QueueError, GoalError) as exc:
         raise _agent_error(ctx, exc) from exc
     chat._notes_sent = True       # with the notes or, if the owner turned them off, without: never later
+    chat._carry = ""
     tid = getattr(chat, "_thread_id", "")
     if tid and outcome == "started":
         await asyncio.to_thread(
@@ -796,6 +810,61 @@ async def agents_settings(request: Request, chat_id: str, ctx: AppContext = CTX)
         await asyncio.to_thread(ctx.chat_history.update_settings, tid, chat.model, chat.effort)
         await asyncio.to_thread(_sync_agent_thread, ctx, chat)
     return JSONResponse(_chat_payload(chat))
+
+
+@router.post("/api/agents/{chat_id}/mode")
+async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """Switch between Confirm and All permissions between turns (GN-46).
+
+    The agent runs on this computer in one and in its container in the other, so a
+    session cannot follow: a new one starts in the other mode and gets the saved
+    conversation with the next message. It is started before the old one is closed,
+    so a failure leaves the conversation as it was.
+    """
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    body = await _json_body(request)
+    mode = str(body.get("mode") or "")
+    if mode not in MODES:
+        raise HTTPException(400, "Unknown permission mode")
+    if mode == chat.mode:
+        return JSONResponse(_chat_payload(chat))
+    if chat.busy or chat.queue_state()["items"]:
+        raise _agent_error(ctx, SettingsError("ag_settings_busy"))
+    folder_key, folder_label = getattr(chat, "_notes_folder", ("", chat.folder_label))
+    local_models: list[dict] | None = None
+    if mode == "full":
+        # The same checks as at the start: model, container, folder.
+        local_models = await _check_full_model(ctx, chat.agent, chat.model, setup=True)
+        folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
+        if (folders.get(folder_key) or {}).get("kind") == "folder":
+            raise HTTPException(403, ctx.t["ag_full_folder"])
+    tid = getattr(chat, "_thread_id", "")
+    await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, tid) if tid else None
+    try:
+        new = await asyncio.to_thread(
+            ctx.agent_chats.create, chat.folder, folder_label, chat.model, chat.effort, mode,
+            chat.agent, local_models=local_models, folder_key=folder_key,
+        )
+    except ChatError as exc:
+        status = 403 if exc.key.startswith("ag_full") else (502 if exc.key == "ag_err_start" else 409)
+        raise _agent_error(ctx, exc, status) from exc
+    await asyncio.to_thread(ctx.agent_chats.close, chat.id)
+    if tid:
+        _attach_thread(new, tid)
+        if hasattr(new, "restore_plan") and thread:
+            new.restore_plan(thread.get("plan"))
+    # The next message carries the notes and the step format again, as a first message
+    # does, and the conversation so far.
+    new._notes_folder = (folder_key, folder_label)
+    new._notes_sent = False
+    new._carry = chat_handover.transcript((thread or {}).get("messages") or [], chat.mode, mode)
+    new.emit("mode", before=chat.mode, mode=mode)
+    if tid:
+        await asyncio.to_thread(ctx.chat_history.update_mode, tid, mode, str(getattr(new, "session_id", "") or ""))
+        await asyncio.to_thread(_sync_agent_thread, ctx, new)
+    return JSONResponse(_chat_payload(new))
 
 
 @router.post("/api/agents/{chat_id}/compact")

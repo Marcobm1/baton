@@ -25,7 +25,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from graphlib import CycleError, TopologicalSorter
-from itertools import combinations
+from itertools import combinations, dropwhile
 from textwrap import dedent
 from typing import Any
 from urllib.parse import quote
@@ -382,6 +382,8 @@ def parse_status_map(source: str, *, owner_tag: str = DEFAULT_OWNER_TAG, strict:
                      existing_titles: dict[str, str] | None = None) -> TaskMap:
     """Parse the ``## Next`` section of a ``STATUS.md`` into a ``TaskMap``."""
     tag = normalize_owner_tag(owner_tag)
+    if strict:
+        source = "".join(dropwhile(lambda line: not line.strip(), source.splitlines(keepends=True)))
     span = _find_next_span(source)
     if strict and (not span or span[:3] != (0, 1, len(source.splitlines())) or span[3].strip() != "## Next"):
         raise ValueError("Submit only the ## Next section, starting with its heading.")

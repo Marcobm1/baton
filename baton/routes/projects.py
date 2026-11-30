@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from uuid import uuid4
 from typing import Literal
@@ -20,6 +21,7 @@ from ..task_store import Task, UpdateInProgress, new_id, queue_key
 from .deps import CTX, AppContext
 
 router = APIRouter()
+_log = logging.getLogger(__name__)
 
 
 def _active_tasks_for(repo: str, ctx: AppContext):
@@ -288,10 +290,12 @@ async def api_project_map_stream(request: Request, pid: str, ctx: AppContext = C
                 yield ": keepalive\n\n"
                 last_sent = time.monotonic()
             await asyncio.sleep(max(0.02, ctx.task_sse_poll))
-            projects, _ = await ctx.hub.load()
-            current = next((p for p in projects if p.id == pid), None)
-            if current is None:
-                return
+            try:
+                projects, _ = await ctx.hub.load()
+            except Exception as exc:
+                _log.warning("Task map stream project refresh failed (%s)", type(exc).__name__)
+            else:
+                current = next((p for p in projects if p.id == pid), current)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

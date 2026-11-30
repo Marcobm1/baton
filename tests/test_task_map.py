@@ -387,6 +387,47 @@ def test_map_stream_emits_status_transitions_and_sha(tmp_path, monkeypatch):
     assert project.status_sha != original_sha
 
 
+@pytest.mark.parametrize("refresh_raises", [False, True], ids=["missing-project", "load-error"])
+def test_map_stream_keeps_last_project_during_refresh_failure(tmp_path, monkeypatch, refresh_raises):
+    original = _make_project(MAP_STATUS)
+    recovered = _make_project(MAP_STATUS.replace("Define endpoints", "Define API"))
+    refreshes = iter([original, None, None, recovered, recovered])
+
+    async def load(self, force=False):
+        project = next(refreshes)
+        if project is None:
+            if refresh_raises:
+                raise httpx.ReadTimeout("GitHub timed out")
+            return [], ["GitHub timed out"]
+        return [project], []
+
+    monkeypatch.setattr(Hub, "load", load)
+    app = create_app(Settings(data_dir=tmp_path, self_update=False))
+    ctx = app.state.ctx
+    ctx.task_sse_poll = 0.02
+    ctx.task_sse_keepalive = 0
+    steps = iter(["initial", "queued", "idle", "recovered", "disconnect"])
+
+    async def disconnected(request):
+        step = next(steps)
+        if step == "queued":
+            task = Task("run", "me/demo", "[AP-02] Implement handlers", "", "codex", "local", 1)
+            ctx.store.save(task)
+        return step == "disconnect"
+
+    monkeypatch.setattr(Request, "is_disconnected", disconnected)
+    response = TestClient(app).get("/api/projects/me/demo/map/stream")
+    assert response.status_code == 200
+    initial, queued, keepalive, refreshed = response.text.strip().split("\n\n")
+    assert keepalive == ": keepalive"
+    events = [json.loads(event.removeprefix("event: status\ndata: "))
+              for event in (initial, queued, refreshed)]
+    assert [e["sha"] for e in events] == [original.status_sha, original.status_sha, recovered.status_sha]
+    assert events[0]["running"] == {}
+    assert events[1]["running"]["AP-02"]["status"] == "queued"
+    assert events[2]["running"] == events[1]["running"]
+
+
 def test_map_tab_and_enable_and_save_endpoints(tmp_path, monkeypatch):
     historical_title = "Define endpoints " + "and publish their specifications " * 7
     historical_title = historical_title.rstrip()
@@ -511,8 +552,10 @@ def test_map_tab_and_enable_and_save_endpoints(tmp_path, monkeypatch):
 
     section = saved["next_markdown"]
     for invalid in (
+        "\n  ## Next" + section.removeprefix("## Next"),
+        "\nDraft preface\n" + section,
+        "\n" + section + "\n## Blockers\n- Remove this section",
         section.replace("## Next", "## Log"),
-        section + "\n## Blockers\n- Remove this section",
         section + "\nText outside a task",
         section + "\n- [ ] [GN-02] Duplicate ID",
         section.replace(historical_title, historical_title + " again"),
@@ -521,7 +564,8 @@ def test_map_tab_and_enable_and_save_endpoints(tmp_path, monkeypatch):
     ):
         assert apply_markdown(invalid).status_code == 400
         assert len(writes) == 2
-    result = apply_markdown(section.replace("Implement handlers", "Implement routes"))
+    draft = "\n \t\r\n\r\n" + section.replace("Implement handlers", "Implement routes")
+    result = apply_markdown(draft)
     assert result.status_code == 200
     assert "[GN-02] Implement routes" in current_source[0]
     assert historical_title in current_source[0]

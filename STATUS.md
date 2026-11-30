@@ -89,6 +89,12 @@ links:
   Find which task endings skip the cleanup, fix them with a test, and add a safe prune for existing ones
   (only clean worktrees whose task is finished).
   Recommended: codex, gpt-6.2-sol, medium
+- [ ] [GN-72] Select queued tasks on /tasks and reorder them by hand
+  Today each queued task has a priority (high, normal, low) changed one at a time from its own page, and `queue_key` orders by priority, then creation time. On /tasks, add a checkbox on every queued task and "Select all queued".
+  For the selection: set priority, move to top, move to bottom and cancel. For one task: ↑/↓ buttons (they work on the phone) and drag and drop on desktop. Store a manual position per task (`queue_rank`) that `queue_key` uses before creation time.
+  Rules: only queued tasks move; a chain task (`predecessor_runs`) never goes ahead of the run it waits for, and moving a predecessor carries its chain; changes under the runner lock; a stale page gets 409 and reloads; CSRF on every action.
+  Verify: tests for reorder, bulk priority and cancel, the chain guard, a task starting while the list is reordered, and `queue_info` positions; check /tasks on desktop and at 360 px.
+  Recommended: claude-code, opus, medium
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
 - [x] [GN-08] 2026-11-26 UX-2: Remodel Projects and Tasks views with automatic git diff stats
@@ -190,6 +196,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): added GN-72 (Marco): select queued tasks on /tasks, bulk priority/top/bottom/cancel and manual order.
 - 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 - 2026-11-30 (claude-code): map reorganised: the 70 General tasks moved into six themed groups, finished ones by date, open ones last by priority; `next` is GN-64.
@@ -197,4 +204,3 @@ links:
 - 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
 - 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
-- 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.

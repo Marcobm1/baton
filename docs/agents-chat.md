@@ -373,7 +373,7 @@ of subtype `error_during_execution`, which Baton showed as "Error" after every
 Stop. An interrupt Baton asked for is no longer reported as an error.
 
 Not covered yet: the local-model chat, which keeps its conversation in the
-page and needs its own design (CH-13).
+page; it has its own design since CH-13 ([how](local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).
 
 ## Work folders: a chat outside any repository (2026-11-29)
 
@@ -895,7 +895,8 @@ after a restart. A lock and a check on the meta keep it to one line.
 
 - Agent conversations only. The local model's chat keeps its messages in the
   page and saves them whole, so a line added by the server would be
-  overwritten. It goes with CH-13.
+  overwritten. CH-13 kept that chat's conversation in the page (Marco's
+  choice), so workers there would need the server to keep it first.
 - Where the conversation works decides where its workers do: a repository
   Baton tracks and has cloned here, or a work folder (then only Claude Code,
   Codex and Gemini, as for any folder task). Not the scratch folder.

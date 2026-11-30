@@ -77,6 +77,36 @@ The trace is not saved with the conversation: it repeats the whole
 conversation every round, and it exists to watch. After a reload only the
 answer and its tool rows remain.
 
+## Messages while the model works (CH-13, 2026-11-30)
+
+The composer stays usable while a local model answers. Writing and pressing
+Enter puts the message in a queue above the composer; when the answer ends,
+the next one is sent by itself. **Stop**, or an answer that fails, puts the
+queue on hold: nothing goes by itself until a message is sent from it.
+
+This chat keeps its conversation in the page (each request carries the whole
+of it), so the queue lives in the page too. A reload loses it, as it already
+loses the answer in progress. Marco chose this over a mailbox on the server
+(2026-11-30): it needs no new state on the server for a chat that has none.
+
+**Send now** depends on Tools:
+
+- **With tools** there is a loop on the server to join. The message goes to
+  the run's inbox (`POST /api/chat-harness/{run}/steer`, `HarnessRun.steer`),
+  and the loop reads it before its next request to the model, as a user
+  message after the tool results. If the model had already written its final
+  answer, that answer stays in the conversation and the model is asked again,
+  so it reads the message now instead of in a new turn. The page splits the
+  reply around it: what the model said before, the message, the rest. Once the
+  loop has given its last answer the inbox closes under the same lock, so a
+  message is never caught in between: a late one gets 409 and the page sends
+  it as the next message. Messages with images or documents are not steered:
+  they go as the next message.
+- **Without tools** the answer is one request with no loop to join, so Send
+  now stops it and sends this message.
+
+Limits: 10 messages waiting, in the page and in a run's inbox.
+
 ## How a tool is defined (CH-10, 2026-11-29)
 
 A model cannot do anything by itself: it can only write text. A **tool** is a

@@ -340,6 +340,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "lbl_mode": t["lh_mode"], "lbl_preset": t["chat_preset"],
             # See the loop (CH-12).
             **{key: t[key] for key in t if key.startswith("loop")},
+            # Messages while the model works (CH-13).
+            "queue_title": t["lh_queue_title"], "queue_held": t["lh_queue_held"], "queue_now": t["ag_queue_now"],
+            "queue_now_help": t["lh_queue_now_help"], "queue_edit": t["chat_edit"],
+            "queue_remove": t["ag_queue_remove"], "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
+            "queue_steering": t["lh_queue_steering"], "queue_full": t["lh_queue_full"],
         })
     return base
 
@@ -915,6 +920,27 @@ async def chat_harness_step(request: Request, run_id: str, ctx: AppContext = CTX
     if not await asyncio.to_thread(run.answer_step, str(body.get("id") or ""), outcome):
         raise HTTPException(404, ctx.t["ag_expired"])
     return JSONResponse({"ok": True})
+
+
+QUEUE_ITEM_ID = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+@router.post("/api/chat-harness/{run_id}/steer")
+async def chat_harness_steer(request: Request, run_id: str, ctx: AppContext = CTX):
+    """"Send now" while a local model works (CH-13): the running loop reads the
+    message before it next asks the model. 409 once the turn is over: the page
+    then sends it as the next message."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    item_id, text = body.get("id"), body.get("text")
+    if not isinstance(item_id, str) or not QUEUE_ITEM_ID.match(item_id):
+        raise HTTPException(400, "id is required")
+    if not isinstance(text, str) or not text.strip() or len(text) > MAX_PROMPT_CHARS:
+        raise HTTPException(400, f"Write a message of up to {MAX_PROMPT_CHARS} characters.")
+    run = ctx.local_harness.get(run_id)
+    if run is None or not run.steer(item_id, text.strip()):
+        raise HTTPException(409, ctx.t["lh_steer_late"])
+    return JSONResponse({"ok": True}, status_code=202)
 
 
 @router.post("/api/chat-harness/{run_id}/cancel")

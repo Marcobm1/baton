@@ -54,6 +54,7 @@ import httpx
 from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
 from . import chat_steps
+from .harness_trace import Tracer
 from .tool_registry import Tool, ToolContext, ToolRegistry
 from .chat_plan import normalize as normalize_plan
 from .user_tools import UserToolError
@@ -1638,8 +1639,13 @@ async def run_harness_stream(
     is_disconnected: Callable[[], Awaitable[bool]],
     max_rounds: int = MAX_TOOL_ROUNDS,
     keepalive_seconds: float = 15.0,
+    trace: bool = False,
+    secrets: list[str] | tuple[str, ...] = (),
 ) -> AsyncIterator[str]:
-    """Stream a multi-round local tool-calling turn as Baton harness SSE events."""
+    """Stream a multi-round local tool-calling turn as Baton harness SSE events.
+
+    With `trace`, each round is also described as it happens (CH-12): what was
+    sent, what the model answered, and what each tool gave back (`harness_trace`)."""
     has_workspace = run.workspace is not None
     tools = tool_schemas(has_workspace=has_workspace, tools=run.tools)
     conv_messages = _prepare_messages(
@@ -1650,6 +1656,12 @@ async def run_harness_stream(
     last_timings: dict[str, Any] | None = None
     total_rounds = 0
     shown_plan = run.plan
+    tracer = Tracer(secrets) if trace else None
+
+    def tool_result(round_num: int, call_id: str, name: str, content: str) -> str | None:
+        """Give a tool's result back to the model, and say so in the trace."""
+        conv_messages.append({"role": "tool", "tool_call_id": call_id, "name": name, "content": content})
+        return _sse(tracer.tool(round_num, call_id, name, content)) if tracer else None
 
     yield _sse({"type": "run", "run_id": run.id})
 
@@ -1708,6 +1720,8 @@ async def run_harness_stream(
                                 "message": f"llama-server returned HTTP {upstream.status_code}: {raw_err}{hint}",
                             })
                             return
+                        if tracer:
+                            yield _sse(tracer.sent(round_num, req_body, conv_messages, synthesis=synthesis_only))
 
                         async for line in upstream.aiter_lines():
                             if run.cancelled.is_set() or await is_disconnected():
@@ -1768,10 +1782,16 @@ async def run_harness_stream(
                 yield _sse({"type": "timings", "timings": round_timings})
 
             ordered_calls = [tool_acc[k] for k in sorted(tool_acc) if tool_acc[k].get("name")]
+            fallback = False
             if not synthesis_only and not ordered_calls and tc_filter.blocks:
                 ordered_calls = parse_fallback_tool_calls(tc_filter.blocks)
+                fallback = bool(ordered_calls)
+            round_text = "".join(round_text_parts)
 
             if not ordered_calls or synthesis_only:
+                if tracer:
+                    yield _sse(tracer.answer(round_num, round_text, [] if synthesis_only else ordered_calls,
+                                             round_timings, fallback=fallback))
                 if synthesis_only and not "".join(round_text_parts).strip() and (tc_filter.blocks or tc_filter.had_truncated_block):
                     yield _sse({
                         "type": "notice",
@@ -1792,9 +1812,11 @@ async def run_harness_stream(
                 })
             conv_messages.append({
                 "role": "assistant",
-                "content": "".join(round_text_parts) or None,
+                "content": round_text or None,
                 "tool_calls": asst_tool_calls,
             })
+            if tracer:
+                yield _sse(tracer.answer(round_num, round_text, ordered_calls, round_timings, fallback=fallback))
 
             for tc in ordered_calls:
                 if run.cancelled.is_set() or await is_disconnected():
@@ -1806,6 +1828,8 @@ async def run_harness_stream(
                 raw_args = tc["arguments"] or "{}"
                 known = run.tools.get(name)
                 kind = _tool_kind(name, run.tools)
+                if tracer:
+                    tracer.hide_call(call_id, name, raw_args)
 
                 try:
                     parsed_args = json.loads(raw_args) if raw_args.strip() else {}
@@ -1817,7 +1841,9 @@ async def run_harness_stream(
                         "type": "tool", "id": call_id, "name": name, "kind": kind,
                         "title": name, "input": raw_args[:1000], "status": "failed", "output": err_msg,
                     })
-                    conv_messages.append({"role": "tool", "tool_call_id": call_id, "name": name, "content": err_msg})
+                    traced = tool_result(round_num, call_id, name, err_msg)
+                    if traced:
+                        yield traced
                     continue
 
                 title = _tool_title(name, parsed_args, run.tools)
@@ -1835,8 +1861,9 @@ async def run_harness_stream(
                         err_msg = "Say the step in 'what'."
                         yield _sse({"type": "tool", "id": call_id, "name": name, "kind": kind, "title": title,
                                     "input": pretty_input, "status": "failed", "output": err_msg})
-                        conv_messages.append({"role": "tool", "tool_call_id": call_id, "name": name,
-                                              "content": f"Error: {err_msg}"})
+                        traced = tool_result(round_num, call_id, name, f"Error: {err_msg}")
+                        if traced:
+                            yield traced
                         continue
                     perm = run.register_permission(f"Step for you: {card['what']}", kind="step")
                     yield _sse({"type": "step", "id": perm.id, "run_id": run.id, "tool_id": call_id,
@@ -1852,8 +1879,9 @@ async def run_harness_stream(
                     yield _sse({"type": "tool", "id": call_id, "name": name, "kind": kind, "title": title,
                                 "input": pretty_input, "status": "completed", "output": answer_text,
                                 "step": {**card, "outcome": outcome}})
-                    conv_messages.append({"role": "tool", "tool_call_id": call_id, "name": name,
-                                          "content": answer_text})
+                    traced = tool_result(round_num, call_id, name, answer_text)
+                    if traced:
+                        yield traced
                     continue
 
                 # Check workspace requirement & permission requirement.
@@ -1879,7 +1907,9 @@ async def run_harness_stream(
                         "type": "tool", "id": call_id, "name": name, "kind": kind,
                         "title": title, "input": pretty_input, "status": "failed", "output": err_msg,
                     })
-                    conv_messages.append({"role": "tool", "tool_call_id": call_id, "name": name, "content": f"Error: {err_msg}"})
+                    traced = tool_result(round_num, call_id, name, f"Error: {err_msg}")
+                    if traced:
+                        yield traced
                     continue
 
                 if needs_confirm:
@@ -1910,7 +1940,9 @@ async def run_harness_stream(
                             "title": title, "input": pretty_input, "status": "failed",
                             "output": deny_msg, "diffs": preview_diffs,
                         })
-                        conv_messages.append({"role": "tool", "tool_call_id": call_id, "name": name, "content": deny_msg})
+                        traced = tool_result(round_num, call_id, name, deny_msg)
+                        if traced:
+                            yield traced
                         continue
 
                 # Execute the tool in a worker thread with periodic SSE keepalives.
@@ -1952,12 +1984,10 @@ async def run_harness_stream(
                     "output": clipped_out,
                     "diffs": preview_diffs,
                 })
-                conv_messages.append({
-                    "role": "tool",
-                    "tool_call_id": call_id,
-                    "name": name,
-                    "content": f"Error: {clipped_out}" if status == "failed" else clipped_out,
-                })
+                traced = tool_result(round_num, call_id, name,
+                                     f"Error: {clipped_out}" if status == "failed" else clipped_out)
+                if traced:
+                    yield traced
 
             if round_num == max_rounds:
                 yield _sse({"type": "notice", "text": f"Reached tool limit ({max_rounds} rounds); finishing answer."})

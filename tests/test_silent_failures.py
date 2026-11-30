@@ -45,6 +45,8 @@ def test_secret_values_come_from_the_hidden_settings(tmp_path):
     settings = Settings(data_dir=tmp_path, access_key="an-access-key", opencode_go_key="go-key-123", lang="en")
     values = secret_values(settings)
     assert "an-access-key" in values and "go-key-123" in values and "en" not in values
+    # The GitHub token is a visible field, but a secret all the same (it may come from `gh auth token`).
+    assert "ghp_from_the_cli_123" in secret_values(Settings(data_dir=tmp_path, github_token="ghp_from_the_cli_123"))
 
 
 def test_the_minute_tick_still_runs_the_scheduler_when_usage_fails(tmp_path, monkeypatch, caplog):

@@ -22,6 +22,7 @@ from .. import chat_steps, chat_workers
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
+from ..background import secret_values
 from ..chat_queue import QueueError
 from ..local_harness import ToolError, run_harness_stream
 from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_data_url
@@ -337,6 +338,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "lh_running_tools": t["lh_running_tools"], "lh_waiting_perm": t["lh_waiting_perm"],
             "lh_rounds": t["lh_rounds"],
             "lbl_mode": t["lh_mode"], "lbl_preset": t["chat_preset"],
+            # See the loop (CH-12).
+            **{key: t[key] for key in t if key.startswith("loop")},
         })
     return base
 
@@ -871,6 +874,9 @@ async def chat_harness_api(request: Request, model_id: str, ctx: AppContext = CT
         run=run,
         manager=ctx.local_harness,
         is_disconnected=request.is_disconnected,
+        # See the loop (CH-12): each round described as it happens, Baton's secrets masked.
+        trace=body.get("trace") is True,
+        secrets=secret_values(ctx.settings) if body.get("trace") is True else (),
     )
     return StreamingResponse(
         stream,

@@ -17,6 +17,9 @@ from typing import Callable, Iterable
 def secret_values(settings) -> list[str]:
     """Configured secrets, so they can be removed from anything that is logged."""
     values = [getattr(settings, f.name, "") for f in dataclasses.fields(settings) if not f.repr]
+    # The GitHub token is shown (repr) as a field on purpose elsewhere, but it is a
+    # secret too, and it may come from `gh auth token` rather than the environment.
+    values.append(getattr(settings, "github_token", ""))
     values += [os.environ.get(name, "") for name in ("GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT")]
     return [v for v in values if isinstance(v, str) and len(v) >= 6]
 

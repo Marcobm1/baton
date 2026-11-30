@@ -818,3 +818,16 @@ refusals (bad id, bad outcome, no page token); a goal stopping; the local tool
 waiting, answered once, timing out. The browser test draws, answers and reloads
 a card, and checks the local model's card and the page's reader.
 
+In Baton's own chat on the PC (2026-11-30), asked in Spanish for help to push a
+folder to GitHub with `gh`, which has no session and which the agent must not
+sign in to:
+
+| Agent | What happened |
+|---|---|
+| Claude Code (Haiku) | a well-formed block (`gh auth login --web`, where and why); after Done it went on, asking whether the repository should be public, and ran nothing |
+| Codex (`gpt-6-luna`) | a well-formed block. Skip pressed on the card in the page: saved as `step-skipped:<id>`, still shown as skipped after a reload, and the agent answered that it cannot go on without the sign-in |
+| Gemini (`gemini-3.8-flash`) | a well-formed block from the instructions at the end of its first message; the saved message does not contain them |
+
+Not run: OpenCode (its key answered 403) and a real local model with
+`step_for_you`.
+

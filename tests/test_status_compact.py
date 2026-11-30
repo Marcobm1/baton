@@ -5,7 +5,7 @@ from __future__ import annotations
 from baton import status as status_mod
 from baton import task_map
 from baton.__main__ import main
-from baton.status_compact import CAPS, compact, compact_file, section_warnings
+from baton.status_compact import CAPS, compact, section_warnings
 
 STATUS = """---
 name: Demo

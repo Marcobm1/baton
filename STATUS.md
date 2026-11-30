@@ -48,11 +48,6 @@ links:
   remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the quota poll, behind one
   setting; keep the interactive chat. Verify: each place says why it is off.
   Recommended: claude-code, claude-opus-5-5, high
-- [ ] [GN-50] Remove leftover task worktrees and stop leaving them behind
-  `~/.baton/worktrees` holds 28 folders from finished, failed and cancelled tasks (all clean on 2026-11-29).
-  Find which task endings skip the cleanup, fix them with a test, and add a safe prune for existing ones
-  (only clean worktrees whose task is finished).
-  Recommended: codex, gpt-6.2-sol, medium
 - [ ] [GN-72] Select queued tasks on /tasks and reorder them by hand
   Bulk priority, top, bottom and cancel; ↑/↓ and drag with a stored `queue_rank`; chains keep their order.
   Spec and checks: [docs/task-queue.md](docs/task-queue.md#planned-select-and-reorder-queued-tasks-gn-72).
@@ -87,9 +82,9 @@ links:
 - 2026-11-26 (Marco): The UI reference is the Claude Code desktop app, with a near-black dark theme ([docs/design.md](docs/design.md)).
 
 ## Log
+- 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
 - 2026-11-30 (claude-code): GN-64: `baton status compact` and per-section caps; ran here, 21.6 KB -> 8 KB. GN-71/72 specs moved to their docs.
 - 2026-11-30 (claude-code): added GN-72 (Marco): select queued tasks on /tasks, bulk priority/top/bottom/cancel and manual order.
 - 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 - 2026-11-30 (claude-code): map reorganised: the 70 General tasks moved into six themed groups, finished ones by date, open ones last by priority; `next` is GN-64.
-- 2026-11-30 (claude-code): GN-70: self-update to 40a48b8 rolled back on the PC: two chat tests asked the real Docker, which now has the signed-in sandbox. `tests/conftest.py` hides it; checked on the PC (15 passed).

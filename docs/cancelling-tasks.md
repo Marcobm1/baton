@@ -16,9 +16,9 @@ Decided 2026-11-23.
      (`git worktree remove --force`, retried for a few seconds because Windows
      can keep files of killed processes open) and the local branch deleted
      (`git branch -D`);
-   - if the branch *is* on GitHub, or the check fails (no network), both are
-     kept and the message says so. Losing work by mistake is worse than
-     leaving a folder behind.
+   - if the branch *is* on GitHub, or the check fails (no network), the
+     local branch stays. The task's normal cleanup can still remove a clean
+     worktree.
 4. Status `cancelled`, `finished_at` = the time of the cancel.
 
 ## Why these choices
@@ -59,3 +59,38 @@ Decided 2026-11-23.
   queue, under the same lock the queue uses to start tasks: a task is either
   still queued (and is cancelled) or already started (and is cancelled as a
   running task), never half of each.
+
+## Cleaning up leftover worktrees
+
+Previously an agent error, timeout, temperature stop, or error after committing
+could skip cleanup. The success and no-changes paths also cleared the saved
+path even when Git failed to remove the worktree. Now the task thread checks
+the worktree at the end, before it records completion and releases its queue
+slot. It leaves local branches available after failures and preserves
+uncommitted work, including any edits from an interrupted review. A failed
+removal leaves the worktree path on the task and logs the cleanup failure.
+
+Use the same `BATON_DATA_DIR` and clone settings (`BATON_LOCAL_ROOT` or
+`BATON_LOCAL_PATHS`) as the service.
+
+```text
+baton prune-worktrees
+baton prune-worktrees --apply
+```
+
+The first command lists candidates. The second checks them again and removes
+eligible worktrees while keeping their branches. Baton matches a finished
+local task to its expected path under `BATON_DATA_DIR/worktrees`, then asks the
+configured clone to confirm the Git registration and task branch. This also
+finds old worktrees whose task no longer has a saved path. Git checks tracked,
+untracked and ignored files and removes the worktree without `--force`. Locked
+worktrees, paths outside the task worktree directory, folders without a matching
+task, and configured work folders stay in place.
+
+A restart marks interrupted tasks failed. Run the prune after any processes
+from the previous server have stopped. The new server has no process handles
+for those runs, so it leaves their worktrees for this explicit cleanup.
+
+The regression tests use temporary Git repositories and fake agents. They
+exercise clean and dirty endings, a failed Git removal, a restart, and a
+worktree that becomes dirty between preview and apply.

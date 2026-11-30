@@ -831,3 +831,80 @@ sign in to:
 Not run: OpenCode (its key answered 403) and a real local model with
 `step_for_you`.
 
+
+## Workers from the chat (CH-07, 2026-11-30)
+
+A long piece of work often has parts that can run on their own: "write the
+tests for this module", "check the other repository". Now a plan item or an
+answer can be sent to a **worker**, and the conversation goes on while it runs.
+
+### What a worker is
+
+A worker is an ordinary task of Baton's queue: its own worktree, its own agent
+and model, a pull request at the end (or, in a work folder, the folder itself,
+as any folder task). The only new thing is a link: the task remembers the
+conversation that launched it (`tasks.chat_thread_id`).
+
+Why the queue and not sub-sessions inside the chat: the queue already isolates
+the work, limits what runs at once, respects quotas, reviews OpenCode's and
+local models' output and survives a restart. A second system would have to
+earn all of that again. The worker also follows exactly the rules of
+**New task**: the same agents, the same model check (`local_choice` in
+`routes/tasks.py`, now shared by both), the same work-folder limits.
+
+### How it looks
+
+- **Launch:** a **Worker** button on each plan item and under each answer, and
+  **New worker** in the conversation's menu. It opens a form in the chat:
+  title, instructions (the item or the answer, editable), an optional block
+  with the end of the conversation (a worker starts cold in its own worktree),
+  and agent, model and effort, starting from the conversation's own.
+- **A card per worker** where it was launched, with its state, the step it is
+  on, and links to the task and its pull request. The page asks
+  `GET /api/chat-threads/{id}/workers` every 4 s while a worker runs, and not
+  while the page is hidden.
+- **The result** arrives as a card when the worker ends: its report, or why
+  it failed.
+- **Give to the agent** puts the result in the composer, framed as a report
+  from another task (`Report from the worker "…" (Baton task …), status: …`).
+  Marco reads it, edits it if he wants, and sends it.
+
+### Nothing reaches the agent by itself
+
+A worker's report is text written by another agent. Whether it reaches the
+conversation's agent is Marco's decision, the same rule as notes (CH-09) and
+steps (CH-06). That is also why the result is not delivered to a running goal
+(CH-05): a goal keeps going only on its own "continue" messages.
+
+### Where the lines are saved
+
+Two system messages in the conversation, written only by the server (the page
+cannot write them: one forged result would hide the real one):
+
+| meta | content | when |
+|---|---|---|
+| `worker:<task id>` | the title | at launch, so a reload draws the card in the same place |
+| `worker-result:<task id>` | the report | when the task ends |
+
+The result is saved by the runner's end-of-task hook and again, if missing,
+whenever the page asks for the workers. The second path covers the ends the
+runner does not announce: a task cancelled while queued, one marked failed
+after a restart. A lock and a check on the meta keep it to one line.
+
+### Limits
+
+- Agent conversations only. The local model's chat keeps its messages in the
+  page and saves them whole, so a line added by the server would be
+  overwritten. It goes with CH-13.
+- Where the conversation works decides where its workers do: a repository
+  Baton tracks and has cloned here, or a work folder (then only Claude Code,
+  Codex and Gemini, as for any folder task). Not the scratch folder.
+- Up to 5 unfinished workers per conversation; the queue still runs them in
+  turn with everything else.
+- If the agent's turn is still streaming when a result arrives, the result
+  shows below the answer while live, and above it after a reload (the answer
+  is saved when its turn ends).
+
+Code: `baton/chat_workers.py`, `baton/routes/workers.py`,
+`baton/static/chat-workers.js`. Tests: `tests/test_chat_workers.py` and, with
+`BATON_VISUAL_SMOKE=1`, `tests/test_chat_workers_browser.py`.

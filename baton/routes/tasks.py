@@ -195,12 +195,18 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
                 pending = {"project": project, "item": item}
                 break
     rendered_log = format_task_log(task.agent, log)
+    # A worker launched from a chat conversation links back to it (CH-07).
+    chat_thread = None
+    if task.chat_thread_id:
+        th = await asyncio.to_thread(ctx.chat_history.get_thread, task.chat_thread_id)
+        if th:
+            chat_thread = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
     return ctx.page(
         request, "task.html", "tasks", task=task, report=task_report(task, log), pending=pending,
         structured=parse_structured_report(task.summary),
         log="\n".join(rendered_log.splitlines()[-200:]), can_cancel=ctx.runner.can_cancel(task.id),
         report_error=report_error, ranking_job=ctx.store.record_task(task),
-        queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES,
+        queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
     )
 
 
@@ -306,6 +312,38 @@ async def task_cancel(request: Request, task_id: str, csrf: str = Form(""),
     return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
 
 
+class Refused(ValueError):
+    """A local task that cannot start as asked; the message says why, for the owner."""
+
+
+async def local_choice(ctx: AppContext, repo: str, agent: str, model: str, effort: str,
+                       oc_model: str = "", original: Task | None = None) -> tuple[str, str]:
+    """Check that `agent` can take a local task in `repo` with this model and
+    effort, and return the model and effort to save. Shared by the task form
+    and by workers launched from the chat (CH-07), so both follow one set of rules."""
+    reason = ctx.runner.agents_available().get(agent, "unknown agent")
+    if reason:
+        raise Refused(reason)
+    if repo.startswith(FOLDER_PREFIX):
+        if agent not in FOLDER_AGENTS:
+            raise Refused(ctx.t["folder_agents_only"])
+    elif not ctx.runner.repos.get(repo):
+        raise Refused("There is no local clone of this repository on this computer.")
+    if agent in ("codex", "claude-code", "gemini") and (model or effort):
+        options = await asyncio.to_thread(ctx.catalog_fn, agent)
+        if model not in options or (effort and effort not in options[model]["efforts"]):
+            raise Refused(ctx.t["invalid_model"])
+        return model, effort
+    if agent == "opencode":
+        # Only a model OpenCode itself lists is accepted.
+        if oc_model not in await asyncio.to_thread(ctx.opencode_models_fn):
+            raise Refused("Choose one of the models OpenCode lists.")
+        return oc_model, ""
+    if agent == "local":
+        return (original.model if original and original.agent == agent else ""), ""
+    return model, effort
+
+
 @router.post("/tasks")
 async def task_create(
     request: Request,
@@ -389,26 +427,10 @@ async def task_create(
     agent = where.removeprefix("local:")
     if not where.startswith("local:") or agent not in AGENTS:
         raise HTTPException(400, "Unknown destination")
-    reason = ctx.runner.agents_available().get(agent, "unknown agent")
-    if reason:
-        return back(reason)
-    if in_folder:
-        if agent not in FOLDER_AGENTS:
-            return back(ctx.t["folder_agents_only"])
-    elif not ctx.runner.repos.get(repo):
-        return back("There is no local clone of this repository on this computer.")
-    if agent in ("codex", "claude-code", "gemini") and (model or effort):
-        options = await asyncio.to_thread(ctx.catalog_fn, agent)
-        if model not in options or (effort and effort not in options[model]["efforts"]):
-            return back(ctx.t["invalid_model"])
-    elif agent == "opencode":
-        # Only a model OpenCode itself lists is accepted.
-        if oc_model not in await asyncio.to_thread(ctx.opencode_models_fn):
-            return back("Choose one of the models OpenCode lists.")
-        model, effort = oc_model, ""
-    else:
-        model = original.model if original and original.agent == agent == "local" else ""
-        effort = ""
+    try:
+        model, effort = await local_choice(ctx, repo, agent, model, effort, oc_model, original)
+    except Refused as exc:
+        return back(str(exc))
     task_id = new_id(title)
     if status_task_id:
         task_id += "-" + uuid4().hex[:12]

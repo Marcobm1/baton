@@ -369,7 +369,27 @@
   // Messages written during a turn wait on the server (so they survive a
   // reload and show on the phone too). This only draws what the server says.
   var queueBox = $("[data-queue]");
-  var planView = BC.createPlanView($("[data-plan]"), T);
+  // Workers (CH-07): a plan item or an answer sent to a task of the queue.
+  // A result reaches the agent only through the composer, after a click.
+  var workers = BC.createWorkers({
+    root: root, log: log, csrf: csrf, T: T,
+    onInsert: function () { empty.hidden = true; scroller.follow(false); },
+    onGive: function (result) {
+      text.value = text.value.trim() ? text.value.replace(/\s+$/, "") + "\n\n" + result : result;
+      autosize(); syncSend(); text.focus();
+    }
+  });
+  var planView = BC.createPlanView($("[data-plan]"), T, {
+    itemAction: function (entry, li) {
+      li.appendChild(workers.button(function () { return entry.content; }, "plan-worker", false));
+    }
+  });
+  var newWorker = document.querySelector("[data-new-worker]");
+  if (newWorker) newWorker.addEventListener("click", function () {
+    var menu = newWorker.closest("details");
+    if (menu) menu.open = false;
+    workers.open("");
+  });
   var notes = BC.createNotes({ csrf: csrf, T: T, onChange: function () { syncComposer(); } });
   function queueApi(id, action) {
     return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action);
@@ -530,6 +550,7 @@
     text.disabled = send.disabled = false;
     renderQueue(null);
     planView.set([]);
+    workers.reset();
     setBusy(false);
     lock(null);
     sidebar.setActive("");
@@ -565,6 +586,8 @@
           userMessage(m.content || "", "", 0, 0, stepped[1]);
         } else userMessage(m.content || "", m.meta === "goal" ? "start" : "");
       } else if (m.role === "system") {
+        // A worker launched here, or its result (CH-07).
+        if (workers.renderSaved(m)) return;
         // Where the context was compacted: "<tokens before> <tokens after>".
         var counts = (m.content || "").split(" ");
         if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
@@ -587,9 +610,13 @@
         b.body.innerHTML = md(savedSteps.text);
         notes.renderProposals(b.body, savedParts.proposals);
         BC.renderStepCards(b.body, savedSteps.steps, stepOpts);
-        if (m.content) b.attachCopy(function () { return m.content; });
+        if (m.content) {
+          b.attachCopy(function () { return m.content; });
+          workers.attach(b.meta, function () { return m.content; });
+        }
       }
     });
+    workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
     // The plan saved with the thread; a running agent's own copy is newer.
@@ -675,7 +702,10 @@
       m.bubble.body.innerHTML = md(stepped.text);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
-      if (m.text) m.bubble.attachCopy(function () { return m.text; });
+      if (m.text) {
+        m.bubble.attachCopy(function () { return m.text; });
+        workers.attach(m.bubble.meta, function () { return m.text; });
+      }
       scroller.follow(false);
     });
   }
@@ -794,6 +824,7 @@
     });
     var s = log.querySelector(".ag-starting"); if (s) s.remove();
     if (chat.thread_id) {
+      if (chat.thread_id !== threadId) workers.setThread(chat.thread_id);
       threadId = chat.thread_id;
       header.setThread(threadId, undefined);
       history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
@@ -911,6 +942,7 @@
             threadId = info.thread_id;
             header.setThread(threadId, undefined);
             sidebar.refresh(threadId);
+            workers.setThread(threadId);
           }
           lock(info);
           setBusy(info.busy);

@@ -50,6 +50,7 @@
             <summary class="chat-menu-trigger" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
             <div class="chat-menu-pop" role="menu">
               <a class="chat-menu-item" role="menuitem" data-to-task hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
+              {% if is_agent %}<button type="button" class="chat-menu-item worker-menu" role="menuitem" data-new-worker>{{ t.worker_form_title }}</button>{% endif %}
               <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
               <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
             </div>
@@ -238,6 +239,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder}|tojson }}</script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+    {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>
 </div>

@@ -68,6 +68,8 @@ class Task:
     status_project_id: str = ""
     status_task_id: str = ""
     predecessor_runs: list[str] = field(default_factory=list)
+    # The chat conversation that launched it as a worker (CH-07); "" for other tasks.
+    chat_thread_id: str = ""
 
     @property
     def finished(self) -> bool:
@@ -148,6 +150,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         status_task_id=row["status_task_id"] or "",
         predecessor_runs=json.loads(row["predecessor_runs"] or "[]"),
         artifacts=artifacts if isinstance(artifacts, list) else [],
+        chat_thread_id=(row["chat_thread_id"] if "chat_thread_id" in row.keys() else "") or "",
     )
 
 
@@ -155,8 +158,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -190,7 +193,8 @@ ON CONFLICT(id) DO UPDATE SET
     artifacts = excluded.artifacts,
     status_project_id = excluded.status_project_id,
     status_task_id = excluded.status_task_id,
-    predecessor_runs = excluded.predecessor_runs"""
+    predecessor_runs = excluded.predecessor_runs,
+    chat_thread_id = excluded.chat_thread_id"""
 
 
 class TaskStore:
@@ -247,6 +251,14 @@ class TaskStore:
             ).fetchall()
         return [_task_from_row(row) for row in rows]
 
+    def for_thread(self, thread_id: str) -> list[Task]:
+        """The workers a chat conversation launched (CH-07), oldest first."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute("SELECT * FROM tasks WHERE chat_thread_id = ? ORDER BY created_at ASC",
+                                (thread_id,)).fetchall()
+        return [_task_from_row(r) for r in rows]
+
     def save(self, task: Task) -> None:
         self.save_many([task])
 
@@ -269,6 +281,7 @@ class TaskStore:
             json.dumps(task.diff_stat) if task.diff_stat is not None else None,
             json.dumps(task.artifacts) if task.artifacts else None,
             task.status_project_id, task.status_task_id, json.dumps(task.predecessor_runs),
+            task.chat_thread_id,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

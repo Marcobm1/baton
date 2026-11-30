@@ -30,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
 
-from . import __version__, quotas, usage
+from . import __version__, chat_workers, quotas, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .background import Steps, secret_values
@@ -170,7 +170,16 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         folders=lambda: {"folder:" + work_folder_slug(name): Path(raw).expanduser()
                          for name, raw in settings.work_folders},
     )
-    runner.on_finished = notifier.notify_task
+    worker_finished = chat_workers.on_task_finished(chat_history)
+
+    def task_finished(task):
+        """Everything that follows the end of a task: the phone notice, and the
+        result of a worker in the chat conversation that launched it (CH-07).
+        The worker's hook goes first: it never raises, so the notice always follows."""
+        worker_finished(task)
+        notifier.notify_task(task)
+
+    runner.on_finished = task_finished
 
     # Tasks that were running when Baton stopped can't be resumed: mark them
     # failed. Queued tasks keep their place and start when the server is up.
@@ -333,7 +342,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             loop = asyncio.get_running_loop()
 
             def finished(task):
-                notifier.notify_task(task)
+                task_finished(task)
                 if updater.reason == "busy" or (task.merged and task.repo.lower() == updater.repo):
                     loop.call_soon_threadsafe(update_requested.set)
 
@@ -350,7 +359,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         await asyncio.to_thread(agent_chats.close_all)   # no OpenCode left behind
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)
-        runner.on_finished = notifier.notify_task
+        runner.on_finished = task_finished
         if update_task:
             update_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

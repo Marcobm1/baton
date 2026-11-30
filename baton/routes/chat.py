@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_steps
+from .. import chat_steps, chat_workers
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
@@ -313,6 +313,13 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "goal_end_done", "goal_end_blocked", "goal_end_cap", "goal_end_message", "goal_end_stopped",
                 "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed",
                 "goal_end_step")},
+            # Workers launched from the chat (CH-07).
+            **{key: t[key] for key in (
+                "worker_btn", "worker_btn_help", "worker_form_title", "worker_where_repo", "worker_where_folder",
+                "worker_f_title", "worker_f_details", "worker_f_agent", "worker_f_model", "worker_f_effort",
+                "worker_f_default", "worker_f_context", "worker_launch", "worker_close", "worker_open_task",
+                "worker_open_pr", "worker_merged", "worker_result", "worker_give", "worker_give_help",
+                "worker_given", "worker_no_result", "worker_gone")},
         })
     else:
         base.update({
@@ -399,6 +406,10 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         not content.strip() and not reasoning.strip() and not tools
     ):
         raise HTTPException(400, "Valid role and content are required.")
+    if meta.startswith((chat_workers.LAUNCH + ":", chat_workers.RESULT + ":")):
+        # Only the server writes a worker's lines (CH-07): one written here would
+        # stand in for the real result, which is then never saved.
+        raise HTTPException(400, "A worker's lines are written by the server.")
     msg = await asyncio.to_thread(
         ctx.chat_history.append_message, thread_id, role, content,
         reasoning=reasoning, meta=meta, tools=tools,

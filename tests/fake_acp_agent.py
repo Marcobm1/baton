@@ -6,6 +6,8 @@ Prompts it understands:
   run <command>          asks permission for a command (never runs it)
   env                    says whether GITHUB_TOKEN / BATON_* reached it
   /compact               compacts (it lists `compact` among its commands): no text, less context
+  step <what>            hands the owner a step (CH-06), only if Baton told it how (<huo-steps>)
+  hints                  says how many messages carried Baton's <huo-steps> block
   a goal (CH-05) with "finish in N" or "blocked in N" in it: on its Nth turn from
                          there it ends its answer with GOAL-DONE or GOAL-BLOCKED: <why>
   anything else          answers "turn N: <text> (previous: <last text>)"
@@ -50,6 +52,15 @@ else:
 history = []
 next_id = [1000]
 context = {"used": 0, "size": 10000}
+hints = []        # one entry per message that carried <huo-steps>
+STEP_REPLY = """I need you for this one.
+
+```step-for-you
+what: {what}
+why: It needs your account, and I must not handle credentials.
+where: the scratch folder
+run: gh auth login
+```"""
 goal = {"kind": "", "left": 0}
 
 
@@ -94,9 +105,21 @@ def ask(sid, call):
 
 
 def prompt(sid, text):
+    # Baton's block on how to hand over a step comes after the message; read it, then echo the rest.
+    hint = re.search(r"\n*<huo-steps>.*?</huo-steps>", text, re.DOTALL)
+    if hint:
+        hints.append(1)
+        text = (text[:hint.start()] + text[hint.end():]).strip()
     history.append(text)
     words = text.split(" ", 2)
     if text == "/compact":
+        return {"stopReason": "end_turn"}
+    if words[0] == "step":
+        what = text.split(" ", 1)[1].split("\n")[0]
+        say(sid, STEP_REPLY.format(what=what) if hints else "No step format.")
+        return {"stopReason": "end_turn"}
+    if text == "hints":
+        say(sid, f"hints: {len(hints)}")
         return {"stopReason": "end_turn"}
     if words[0] == "read":
         path = CWD / words[1]

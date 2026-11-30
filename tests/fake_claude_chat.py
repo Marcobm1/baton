@@ -10,6 +10,16 @@ import uuid
 from pathlib import Path
 
 
+STEP_REPLY = """I need you for this one.
+
+```step-for-you
+what: {what}
+why: It needs your account, and I must not handle credentials.
+where: the scratch folder
+run: gh auth login
+```"""
+
+
 def send(obj: dict) -> None:
     sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
     sys.stdout.flush()
@@ -36,6 +46,7 @@ def main() -> None:
     ap.add_argument("--strict-mcp-config", action="store_true")
     ap.add_argument("--setting-sources", default="local")
     ap.add_argument("--disallowedTools", default="")
+    ap.add_argument("--append-system-prompt", default="")
     ap.add_argument("--model", default="claude-sonnet-4-6")
     ap.add_argument("--effort", default="default")
     ap.add_argument("--resume", default="")
@@ -235,6 +246,11 @@ def main() -> None:
                 list_call("TaskUpdate", {"taskId": "2", "status": "completed"}, {"success": True, "taskId": "2"})
                 list_call("TaskUpdate", {"taskId": "3", "status": "deleted"}, {"success": True, "taskId": "3"})
                 send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Updated."}]}})
+        elif text.startswith("step "):
+            # It only knows the block if Baton appended it to the system prompt (CH-06).
+            known = "```step-for-you" in args.append_system_prompt
+            reply = STEP_REPLY.format(what=text.split(" ", 1)[1]) if known else "No step format."
+            send({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
         elif text == "env":
             leaked = sorted(k for k in os.environ
                             if k.upper().startswith("BATON_") or k.upper() in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"))

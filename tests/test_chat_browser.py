@@ -316,6 +316,27 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator(".msg-auto")).to_have_count(3)
         expect(page.locator(".msg-tag")).to_have_text("Goal")
         expect(page.locator("[data-log]")).to_contain_text("Goal stopped: it used its 3 automatic turns.")
+        # CH-06: a step for the owner is a card, not a code block. Copy, Done and Skip; nothing runs it.
+        composer.fill("step Sign in to the GitHub CLI")
+        composer.press("Enter")
+        card = page.locator(".step-card").last
+        expect(card).to_contain_text("Sign in to the GitHub CLI")
+        expect(card.locator(".step-run")).to_have_text("gh auth login")
+        expect(card).to_contain_text("never runs it")
+        expect(page.locator("[data-log] pre", has_text="what: Sign in")).to_have_count(0)    # the block is not shown raw
+        expect(card.get_by_role("button", name="Done")).to_be_enabled()
+        failures += contrast_failures(page, "step")
+        card.scroll_into_view_if_needed()
+        page.screenshot(path=ARTIFACTS / f"chat-step-{layout}-{theme}.png", animations="disabled")
+        card.get_by_role("button", name="Done").click()
+        expect(card.locator(".step-state")).to_have_text("Done")
+        expect(card.get_by_role("button", name="Done")).to_have_count(0)
+        expect(page.locator(".msg-auto").last).to_contain_text("Done: Sign in to the GitHub CLI")
+        expect(page.locator("[data-log]")).to_contain_text("turn ")          # the agent got it and answered
+        page.reload()
+        expect(page.locator(".step-card").last.locator(".step-state")).to_have_text("Done")
+        expect(page.locator(".step-card").last.get_by_role("button", name="Done")).to_have_count(0)
+        expect(page.locator(".msg-auto").last).to_contain_text("Done: Sign in to the GitHub CLI")
         # An answer arrives in pieces: a proposal that is still growing stays one card.
         grown = page.evaluate("""() => {
             const notes = window.BatonChat.createNotes({ T: {} });
@@ -330,6 +351,35 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
             return cards;
         }""")
         assert grown == ["Use ruff before pushing"]
+        # A local model's step (CH-06): drawn from the `step` event while the harness waits,
+        # answered once, not drawn twice when its tool row arrives, and redrawn answered from
+        # the saved row after a reload. The page's reader keeps the server's grammar.
+        local = page.evaluate("""async () => {
+            const BC = window.BatonChat, host = document.createElement("div"), sent = [];
+            document.body.appendChild(host);
+            const view = BC.createToolsView(host, { T: {} });
+            const card = { what: "Sign in", why: "", where: "", run: "gh auth login" };
+            view.onTool({ id: "t1", name: "step_for_you", status: "in_progress", title: "step_for_you: Sign in" });
+            const before = host.querySelectorAll(".step-card, .ag-tool").length;
+            view.onStep({ id: "p1", tool_id: "t1", step: card }, outcome => { sent.push(outcome); return Promise.resolve(); });
+            host.querySelector(".step-answer").click();
+            await new Promise(r => setTimeout(r, 50));
+            view.onTool({ id: "t1", name: "step_for_you", status: "completed", step: { ...card, outcome: "done" } });
+            const live = [host.querySelectorAll(".step-card").length, host.querySelector(".step-state").textContent];
+            const saved = document.createElement("div");
+            BC.createToolsView(saved, { T: {} }).onTool({ id: "t1", name: "step_for_you", status: "completed",
+                                                           step: { ...card, outcome: "skipped" } });
+            const reloaded = [saved.querySelectorAll(".step-card").length, saved.querySelectorAll(".step-answer").length,
+                              saved.querySelector(".step-state").textContent];
+            const parsed = BC.splitSteps("A\\n````Step-For-You\\n**What**: Open it\\n- run: `ssh x`\\n````\\nB", false);
+            const open = BC.splitSteps("A\\n```step-for-you\\nwhat: Half", false);
+            const ended = BC.splitSteps("A\\n```step-for-you\\nwhat: Half", true);
+            host.remove();
+            return { before, sent, live, reloaded, parsed: [parsed.text, parsed.steps[0].what, parsed.steps[0].run],
+                     open: [open.text, open.steps.length], ended: ended.steps.map(s => s.what) };
+        }""")
+        assert local == {"before": 0, "sent": ["done"], "live": [1, "done"], "reloaded": [1, 0, "skipped"],
+                         "parsed": ["A\nB", "Open it", "ssh x"], "open": ["A", 0], "ended": ["Half"]}
 
         assert not failures, f"{layout}/{theme} buttons below 3:1 contrast:\n" + "\n".join(failures)
     finally:

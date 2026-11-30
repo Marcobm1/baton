@@ -42,6 +42,7 @@ from .agent_chat import (
     _clip,
 )
 from .chat_documents import is_own_upload
+from . import chat_steps
 from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
@@ -81,6 +82,8 @@ def claude_chat_command(
         "--strict-mcp-config",
         "--setting-sources", "local",
         "--disallowedTools", "AskUserQuestion",
+        # How to hand the owner a step it must not do itself (CH-06): a block in the answer.
+        "--append-system-prompt", chat_steps.HINT,
     ])
     if model:
         cmd.extend(["--model", model])

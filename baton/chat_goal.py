@@ -6,7 +6,7 @@ met, and counts it. It is a small loop around the agent, with every way out
 written here:
 
 - the agent says the goal is met (a line `GOAL-DONE`) or that it needs the
-  owner (`GOAL-BLOCKED: <what>`);
+  owner (`GOAL-BLOCKED: <what>`, or a step for him, `chat_steps.py`);
 - the cap of automatic messages the owner chose (1 to 10) is used up;
 - the owner writes a message, presses Stop or ends the goal;
 - an approval went unanswered until it timed out: nobody is there to approve;
@@ -31,6 +31,8 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any, Callable
+
+from . import chat_steps
 
 _log = logging.getLogger(__name__)
 
@@ -183,6 +185,11 @@ class GoalState:
             return None
         ended, timed_out, text = self._goal_turn()
         said, detail = verdict(text) if ended else ("", "")
+        if ended and not said:
+            steps = chat_steps.parse(text)
+            if steps:
+                # A step for the owner: nobody does it by continuing (CH-06).
+                said, detail = "step", steps[0].what
         if not ended:
             reason = "error"
         elif said:

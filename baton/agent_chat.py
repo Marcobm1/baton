@@ -312,6 +312,10 @@ class Permission:
 
 @dataclass
 class AgentChat(PromptQueue, PlanState, ContextState, GoalState):
+    # ACP has no system prompt: how to hand the owner a step (CH-06) goes at the end of
+    # the first message of a new session instead.
+    steps_in_prompt = True
+
     id: str
     folder: Path
     folder_label: str

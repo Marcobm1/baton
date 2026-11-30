@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from baton import db, github, web
+from baton import chat_steps
 from baton.chat_claude import claude_chat_command
 from baton.chat_codex import codex_chat_command
 from baton.config import Settings
@@ -70,6 +71,8 @@ def _make_app(tmp_path: Path, monkeypatch, *, unsafe_claude: bool = False):
     chats = app.state.agent_chats
     chats.claude_command = lambda model, effort, resume: (
         [sys.executable, str(FAKE_CLAUDE), "--model", model, "--effort", effort]
+        # What the real command adds to the system prompt (CH-06).
+        + ["--append-system-prompt", chat_steps.HINT]
         + (["--resume", resume] if resume else [])
         + (["--unsafe-mode"] if unsafe_claude else [])
     )

@@ -53,7 +53,8 @@ class PromptQueue:
     def queue_state(self) -> dict:
         with self.cond:
             return {
-                "items": [{"id": q["id"], "text": q["note"], "attachments": q["attachments"]} for q in self.queue],
+                "items": [{"id": q["id"], "text": q["note"], "attachments": q["attachments"],
+                           "step": q.get("flags", {}).get("step", "")} for q in self.queue],
                 "held": self.queue_held and bool(self.queue),
             }
 
@@ -61,7 +62,7 @@ class PromptQueue:
         self.emit("queue", **self.queue_state())
 
     # --------------------------------------------------------------- intake
-    def submit(self, text: str, *, note: str = "", attachments: int = 0) -> str:
+    def submit(self, text: str, *, note: str = "", attachments: int = 0, flags: dict | None = None) -> str:
         """Start a turn with `text`, or queue it if one is running.
 
         Returns "started" or "queued". `note` is what the owner typed (shown and
@@ -69,6 +70,8 @@ class PromptQueue:
         """
         item = {"id": secrets.token_hex(6), "text": text, "note": note or text,
                 "attachments": int(attachments), "at": time.time()}
+        if flags:
+            item["flags"] = dict(flags)   # what the page marks on the message (a step's answer)
         self._owner_spoke("message")
         for _attempt in range(2):
             with self.cond:
@@ -83,7 +86,7 @@ class PromptQueue:
                 self._queue_changed()
                 return "queued"
             try:
-                self.prompt(text, note=item["note"])
+                self.prompt(text, note=item["note"], **item.get("flags", {}))
                 return "started"
             except RuntimeError as exc:
                 # Two messages at the same instant: the other one started the turn.

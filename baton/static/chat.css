@@ -580,3 +580,26 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); }
 .note-proposal-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
 .note-proposal-error { margin: 0; }
+
+/* Step for you (CH-06): a step the agent hands over. Nothing runs it; the card
+   says so, offers Copy, and records Done or Skip. */
+.step-cards { display: flex; flex-direction: column; gap: .5rem; margin: .55rem 0 .2rem; }
+.step-card { border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm); background: var(--panel); padding: .65rem .75rem; display: flex;
+  flex-direction: column; gap: .35rem; margin: .4rem 0; }
+.step-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+.step-title { font-size: .78rem; color: var(--muted); font-weight: 650; }
+.step-state { font-size: .78rem; font-weight: 600; color: var(--muted); }
+.step-what { margin: 0; font-weight: 620; color: var(--ink); }
+.step-why, .step-where { margin: 0; font-size: .86rem; color: var(--ink); }
+.step-label { color: var(--muted); }
+.step-run { margin: .15rem 0 0; padding: .5rem .6rem; border-radius: var(--radius-sm); background: var(--panel-2);
+  border: 1px solid var(--line); overflow-x: auto; font-size: .84rem; white-space: pre-wrap; word-break: break-word; }
+.step-note { margin: 0; font-size: .76rem; color: var(--muted); }
+.step-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .2rem; }
+.step-actions .btn { min-width: 5.2rem; min-height: 2.1rem; }
+.step-error { margin: 0; font-size: .8rem; color: var(--bad); }
+.step-card.is-settled { border-left-color: var(--muted); }
+.step-card.is-done { border-left-color: var(--ok); }
+.step-card.is-done .step-state { color: var(--ok); }
+.step-card.is-settled .step-note { display: none; }

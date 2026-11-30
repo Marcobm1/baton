@@ -10,6 +10,16 @@ import uuid
 from pathlib import Path
 
 
+
+STEP_REPLY = """I need you for this one.
+
+```step-for-you
+what: {what}
+why: It needs your account, and I must not handle credentials.
+where: the scratch folder
+run: gh auth login
+```"""
+
 def send(obj: dict) -> None:
     sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
     sys.stdout.flush()
@@ -149,6 +159,12 @@ def main() -> None:
                 val = state_file.read_text(encoding="utf-8").strip() if state_file.exists() else "nothing"
                 send({"jsonrpc": "2.0", "method": "item/agentMessage/delta",
                       "params": {"delta": f"Recalled: {val}."}})
+                send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+            elif text.startswith("step "):
+                # It only knows the block from its developer instructions (CH-06).
+                known = "```step-for-you" in developer_instructions
+                reply = STEP_REPLY.format(what=text.split(" ", 1)[1]) if known else "No step format."
+                send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": reply}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
             elif text == "plan tool":
                 # Real Codex 0.171.0 (2026-11-29): its models have no plan tool, but a tool from an

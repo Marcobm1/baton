@@ -906,6 +906,25 @@ after a restart. A lock and a check on the meta keep it to one line.
   shows below the answer while live, and above it after a reload (the answer
   is saved when its turn ends).
 
+### Checked with the real agents (CH-14, 2026-11-30)
+
+On Marco's PC, in a Codex chat (GPT-6-Luna, low) on `Marcobm1/baton`:
+
+- The Worker button under an answer opened the form with the conversation's
+  agent, model and effort. A read-only worker ("count the `.py` files directly
+  in `baton/`") ran in its own worktree and ended with no changes; its card
+  went from running to "no changes" and the result card arrived.
+- "Give to the agent" filled the composer; sent with a request to check it,
+  the chat's Codex listed the folder (one approval) and said the worker was
+  wrong. The worker had answered 12; the chat's agent 57; the folder holds 58.
+  Both numbers are the models' mistakes, not Huo's, and the case is the reason
+  a result reaches the agent only through the owner.
+- After a reload both cards were drawn once; the task page links back to the
+  conversation. The repository stayed clean.
+
+Not checked: Claude Code, Gemini and OpenCode as workers, a worker that opens a
+pull request, and one in the Desktop work folder.
+
 Code: `baton/chat_workers.py`, `baton/routes/workers.py`,
 `baton/static/chat-workers.js`. Tests: `tests/test_chat_workers.py` and, with
 `BATON_VISUAL_SMOKE=1`, `tests/test_chat_workers_browser.py`.

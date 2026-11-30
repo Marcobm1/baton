@@ -107,6 +107,25 @@ loses the answer in progress. Marco chose this over a mailbox on the server
 
 Limits: 10 messages waiting, in the page and in a run's inbox.
 
+### Checked with a real model (CH-14, 2026-11-30)
+
+On Marco's PC with Inkling 2 Mini (official), tools on, in the scratch folder:
+
+- **See the loop:** asked to use `calculate` and `list_files`, it took two
+  rounds: round 1 sent 2 messages (2,012 tokens in, 110 out) and asked for
+  both tools; round 2 sent 5 and read only 114 new tokens, because llama-server
+  served 2,008 from its cache. What `list_files` gave back matched the folder.
+- **Send now with tools:** a message sent while the model worked joined the
+  loop after its first round (`list_files`); round 2 carried the tool result
+  and then the message, and the answer ended with the line it asked for. The
+  saved conversation keeps that order after a reload.
+- **Send now without tools:** a long list was stopped and the waiting message
+  answered at once ("OK"). With the real llama-server there is no busy error
+  between the two; the fake server in the tests needs threads to behave alike.
+
+Not checked: Qwen or the abliterated models, a steered message during a tool
+approval, and Stop with messages waiting (covered by the browser tests).
+
 ## How a tool is defined (CH-10, 2026-11-29)
 
 A model cannot do anything by itself: it can only write text. A **tool** is a

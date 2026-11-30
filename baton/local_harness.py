@@ -1194,6 +1194,9 @@ class _PendingPermission:
     kind: str = "permission"     # or "step": answered with Done or Skip, never with Allow
 
 
+MAX_INBOX = 10              # messages waiting for the running loop (CH-13)
+
+
 class HarnessRun:
     """State for one active local-model harness turn (permissions + cancellation)."""
 
@@ -1226,6 +1229,39 @@ class HarnessRun:
         self._lock = threading.Lock()
         self._pending: dict[str, _PendingPermission] = {}
         self._active_proc: subprocess.Popen | None = None
+        # Messages the owner sent with "Send now" while the turn runs (CH-13).
+        # The loop reads them before its next request to the model.
+        self._inbox: list[tuple[str, str]] = []
+        self._closed = False                 # the loop has given its final answer
+
+    def steer(self, item_id: str, text: str) -> bool:
+        """Hand the running loop a message of the owner's. False once the turn is
+        over (or stopped), or when too many are waiting: the page then sends it
+        as an ordinary next message."""
+        with self._lock:
+            if self._closed or self.cancelled.is_set() or len(self._inbox) >= MAX_INBOX:
+                return False
+            self._inbox.append((item_id, text))
+            return True
+
+    def close(self) -> None:
+        with self._lock:
+            self._closed = True
+
+    def take_inbox(self) -> list[tuple[str, str]]:
+        with self._lock:
+            items, self._inbox = self._inbox, []
+            return items
+
+    def close_unless_steered(self) -> bool:
+        """The model just answered without tools. If a message arrived meanwhile the
+        loop goes on to read it (False); otherwise the turn is over and nothing
+        more is accepted (True). One lock, so a message is never caught in between."""
+        with self._lock:
+            if self._inbox and not self.cancelled.is_set():
+                return False
+            self._closed = True
+            return True
 
     def set_active_proc(self, proc: subprocess.Popen | None) -> None:
         with self._lock:
@@ -1674,6 +1710,11 @@ async def run_harness_stream(
 
             synthesis_only = round_num > max_rounds
             total_rounds = round_num
+            # The owner's "Send now" messages (CH-13) join the conversation before
+            # the model is asked again, in the order he sent them.
+            for item_id, steered in run.take_inbox():
+                conv_messages.append({"role": "user", "content": steered})
+                yield _sse({"type": "user", "id": item_id, "text": steered})
             req_messages = compact_tool_messages(conv_messages)
             if synthesis_only:
                 req_messages.append({"role": "user", "content": _SYNTHESIS_CLOSING_PROMPT})
@@ -1788,7 +1829,16 @@ async def run_harness_stream(
                 fallback = bool(ordered_calls)
             round_text = "".join(round_text_parts)
 
+            if not ordered_calls and not synthesis_only and not run.close_unless_steered():
+                # The model finished its answer, but the owner wrote meanwhile: keep the
+                # answer in the conversation and ask again, so it reads his message now.
+                conv_messages.append({"role": "assistant", "content": round_text})
+                if tracer:
+                    yield _sse(tracer.answer(round_num, round_text, [], round_timings, fallback=False))
+                continue
+
             if not ordered_calls or synthesis_only:
+                run.close()          # the last round: whatever arrives now goes back to the page's queue
                 if tracer:
                     yield _sse(tracer.answer(round_num, round_text, [] if synthesis_only else ordered_calls,
                                              round_timings, fallback=fallback))

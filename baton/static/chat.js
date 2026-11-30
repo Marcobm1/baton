@@ -36,6 +36,131 @@
     contextLimit: function () { var o = option(); return o ? parseInt(o.dataset.ctx || "0", 10) : 0; }
   });
   var sentDocs = [];   // put back in the composer if the message could not be sent
+
+  // ------------------------------------------------------------ queue
+  // Messages written while the model works (CH-13). This chat keeps its
+  // conversation in the page, so the queue lives here too (a reload loses it,
+  // as it loses the reply in progress). "Send now" hands a message to the
+  // running tool loop, which reads it before its next round; without tools
+  // there is no loop to join, so the reply stops and this message is sent.
+  var queue = [], steering = [], queueHeld = false, sendNext = null, queueSeq = 0;
+  var lastOutcome = "ok";          // how the last reply ended: ok | stopped | failed
+  var QUEUE_MAX = 10;
+  var queueBox = root.querySelector("[data-queue]");
+  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
+  function syncSend() {
+    var queueing = !!busy && hasDraft();
+    BC.setSendState(send, !!busy && !queueing, T);
+    if (queueing) { send.title = T.queue_add; send.setAttribute("aria-label", T.queue_add); }
+  }
+  function clearQueue() {
+    queue = []; steering = []; sendNext = null; queueHeld = false;
+    renderQueue();
+  }
+  function renderQueue() {
+    if (!queueBox) return;
+    queueBox.replaceChildren();
+    var all = steering.concat(queue);
+    queueBox.hidden = !all.length;
+    if (!all.length) return;
+    queueBox.classList.toggle("is-held", queueHeld && !busy);
+    queueBox.appendChild(mkEl("div", "cc-queue-head", queueHeld && !busy ? T.queue_held : T.queue_title));
+    all.forEach(function (item) {
+      var row = mkEl("div", "cc-queue-item" + (steering.indexOf(item) >= 0 ? " is-steering" : ""));
+      var bodyEl = mkEl("div", "cc-queue-text", item.text || "");
+      var extra = item.images.length + item.docs.length;
+      if (extra) bodyEl.appendChild(mkEl("span", "cc-queue-more", " " + T.queue_images.replace("%s", extra)));
+      row.appendChild(bodyEl);
+      var actions = mkEl("div", "cc-queue-actions");
+      if (steering.indexOf(item) >= 0) {
+        actions.appendChild(mkEl("span", "cc-queue-note", T.queue_steering));
+      } else {
+        var now = mkEl("button", "btn ghost small cc-queue-now", T.queue_now);
+        now.type = "button";
+        now.title = T.queue_now_help || "";
+        now.addEventListener("click", function () { sendNow(item); });
+        actions.appendChild(now);
+        // Images cannot go back into the composer, so a message with them is not edited.
+        if (!item.images.length) {
+          var edit = mkEl("button", "btn ghost small", T.queue_edit);
+          edit.type = "button";
+          edit.addEventListener("click", function () {
+            take(item);
+            text.value = item.text + (text.value.trim() ? "\n" + text.value : "");
+            if (item.docs.length) attachments.setDocs(item.docs);
+            autosize(); syncSend(); text.focus();
+          });
+          actions.appendChild(edit);
+        }
+        var remove = mkEl("button", "btn ghost small", T.queue_remove);
+        remove.type = "button";
+        remove.addEventListener("click", function () { take(item); });
+        actions.appendChild(remove);
+      }
+      row.appendChild(actions);
+      queueBox.appendChild(row);
+    });
+  }
+  function take(item) {
+    queue = queue.filter(function (x) { return x !== item; });
+    if (!queue.length && !steering.length) queueHeld = false;
+    renderQueue();
+  }
+  // The message as ask() would send it: the documents' text goes inside it.
+  function draftItem() {
+    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs();
+    if ((!content && !imgs.length && !docs.length) || attachments.busy()) return null;
+    var full = [content].concat(docs.map(BC.documentBlock)).filter(Boolean).join("\n\n");
+    if (full.length > 190000) { setStatus(T.doc_too_much); return null; }
+    return { id: "q" + (++queueSeq), text: content, full: full, images: imgs, docs: docs };
+  }
+  function enqueue() {
+    if (queue.length + steering.length >= QUEUE_MAX) { setStatus(T.queue_full); return; }
+    var item = draftItem();
+    if (!item) return;
+    queue.push(item);
+    text.value = "";
+    attachments.clear();
+    autosize(); syncSend(); renderQueue();
+  }
+  function deliver(item) {
+    queueHeld = false;
+    sentDocs = item.docs;
+    messages.push({ role: "user", content: item.full, images: item.images });
+    renderQueue();
+    renderAll();
+    streamReply(item.text);
+  }
+  function sendNow(item) {
+    take(item);
+    if (!busy) { deliver(item); return; }
+    // Text only: the loop reads it at its next round, and the turn goes on.
+    if (activeRunId && !item.images.length && !item.docs.length) {
+      var rid = activeRunId;
+      steering.push(item);
+      renderQueue();
+      api("/api/chat-harness/" + encodeURIComponent(rid) + "/steer", "POST", { id: item.id, text: item.full })
+        .catch(function () {
+          // The turn ended in between: send it as the next message instead.
+          if (steering.indexOf(item) < 0) return;
+          steering = steering.filter(function (x) { return x !== item; });
+          if (busy) { sendNext = item; abortActive(); }
+          else deliver(item);
+        });
+      return;
+    }
+    sendNext = item;
+    abortActive();
+  }
+  // A reply ended. Steered messages the loop never read go back to the front;
+  // then the next message is sent, unless the reply was stopped or failed.
+  function afterTurn() {
+    if (steering.length) { queue = steering.concat(queue); steering = []; }
+    if (sendNext) { var next = sendNext; sendNext = null; deliver(next); return; }
+    if (queue.length && lastOutcome === "ok" && !queueHeld) { deliver(queue.shift()); return; }
+    if (queue.length) queueHeld = true;
+    renderQueue();
+  }
   // The owner's notes start a local conversation as part of its system message (CH-09).
   var notes = BC.createNotes({ csrf: csrf, T: T, onChange: function () { if (composer) composer.sync(); updateContextMeter(); } });
   function notesFolder() { return harnessOn() && harnessFolderSel ? harnessFolderSel.value : ""; }
@@ -209,6 +334,7 @@
 
   function loadThread(id) {
     if (!id) return;
+    clearQueue();
     abortActive();
     fetch("/api/chat-threads/" + encodeURIComponent(id), { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -243,6 +369,7 @@
   }
 
   function startNew() {
+    clearQueue();
     abortActive();
     threadId = "";
     lastUsedTokens = 0;
@@ -429,7 +556,7 @@
       .catch(function () {});
   }
   function setBusy(on) {
-    BC.setSendState(send, on, T);
+    syncSend();
     modelSel.disabled = on;
     harnessRadios.forEach(function (r) { r.disabled = on; });
     if (harnessFolderSel) harnessFolderSel.disabled = on;
@@ -467,6 +594,24 @@
     setBusy(true);
     setStatus(T.thinking);
     var timings = null, rounds = 1, failed = false, queued = false, done = false;
+
+    function splitForUser(said) {
+      var sec = thinkTimer.stop();
+      if (sec) m.thinkSec = sec;
+      toolsView.clear();
+      m.meta = "";
+      if (m.content || m.reasoning || m.tools.length || m.notices.length) messages.push(m);
+      messages.push({ role: "user", content: said });
+      renderAll();
+      m = { role: "assistant", content: "", reasoning: "", meta: T.thinking, tools: [], notices: [],
+            trace: m.trace ? [] : null };
+      el = bubble("assistant");
+      thinkTimer = el._bubble.thinkTimer;
+      toolsView = BC.createToolsView(el._bubble.tools, { T: T });
+      fill(el, m, false);
+      setStatus(T.thinking);
+      scroller.follow(true);
+    }
 
     function schedulePaint() {
       if (queued || done) return;
@@ -510,6 +655,12 @@
             try { j = JSON.parse(data); } catch (e) { return; }
             if (j.type === "run" && j.run_id) {
               activeRunId = j.run_id;
+            } else if (j.type === "user") {
+              // A "Send now" message joined the loop (CH-13): what the model said so far
+              // stays as its own answer, then his message, then the rest of the turn.
+              steering = steering.filter(function (x) { return x.id !== j.id; });
+              splitForUser(j.text || "");
+              renderQueue();
             } else if (j.type === "thought") {
               thinkTimer.start();
               m.reasoning += j.text || "";
@@ -593,9 +744,10 @@
       if (rounds > 1 && T.lh_rounds) metaParts.push(T.lh_rounds.replace("{n}", String(rounds)));
       if (timings) metaParts.push(number(timings.predicted_n, 0) + " tokens · " + number(timings.predicted_per_second, 1) + " tok/s");
       m.meta = metaParts.join(" · ");
+      lastOutcome = "ok";
     } catch (e) {
-      if (e.name === "AbortError") { m.meta = T.stopped; }
-      else { failed = true; m.meta = T.error + " " + e.message; }
+      if (e.name === "AbortError") { m.meta = T.stopped; lastOutcome = "stopped"; }
+      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; }
     } finally {
       done = true;
       toolsView.clear();
@@ -622,7 +774,11 @@
   }
 
   async function streamReply(restoreOnFail) {
-    if (harnessOn()) return streamHarnessReply(restoreOnFail);
+    await (harnessOn() ? streamHarnessReply(restoreOnFail) : streamPlainReply(restoreOnFail));
+    afterTurn();
+  }
+
+  async function streamPlainReply(restoreOnFail) {
     var m = { role: "assistant", content: "", reasoning: "", meta: T.thinking };
     var el = bubble("assistant");
     var thinkTimer = el._bubble.thinkTimer;
@@ -688,9 +844,10 @@
         if (usedN > 0) lastUsedTokens = usedN;
       }
       m.meta = timings ? number(timings.predicted_n, 0) + " tokens · " + number(timings.predicted_per_second, 1) + " tok/s" : "";
+      lastOutcome = "ok";
     } catch (e) {
-      if (e.name === "AbortError") { m.meta = T.stopped; }
-      else { failed = true; m.meta = T.error + " " + e.message; }
+      if (e.name === "AbortError") { m.meta = T.stopped; lastOutcome = "stopped"; }
+      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; }
     } finally {
       done = true;
       var finalS = thinkTimer.stop();
@@ -831,11 +988,17 @@
 
   var autosize = BC.bindAutosize(text);
   text.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); }
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (busy) enqueue(); else ask(); }
   });
+  text.addEventListener("input", syncSend);
+  var attachBar = root.querySelector("[data-attach-bar]");
+  if (attachBar && window.MutationObserver) new MutationObserver(syncSend).observe(attachBar, { childList: true });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
-    if (busy) abortActive(); else ask();
+    // While the model works the button stops it, unless something is written: then it queues it.
+    if (busy && hasDraft()) enqueue();
+    else if (busy) abortActive();
+    else ask();
   });
   modelSel.addEventListener("change", function () {
     showState();

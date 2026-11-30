@@ -459,6 +459,8 @@ harness (`web_search`, SSRF-guarded `fetch_url`, `get_datetime`, safe AST
 with mandatory one-shot **Allow / Deny** confirmation on writes, commands, and
 `.env` reads. With **Loop** on, each round shows what was sent to the model,
 what it asked for, what each tool gave back and the tokens.
+Messages written while the model works wait in a queue; with tools, **Send now**
+joins the running loop at its next round.
 See [docs/models.md](docs/models.md) and [docs/local-harness.md](docs/local-harness.md).
 
 ### Agents chat (OpenCode and Gemini)

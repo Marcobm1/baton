@@ -224,6 +224,8 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-chip.is-locked.cc-chip-model:hover { color: var(--ink); }
 .cc-chip.is-locked.is-bad:hover { color: var(--bad); }
 .cc-chip.is-locked.is-warn:hover { color: var(--warn); }
+/* A coloured chip says something while it is locked (Tools on, All permissions): keep it readable. */
+.cc-chip.is-locked:is(.is-warn, .is-bad) { opacity: .9; }
 .cc-send { height: 1.95rem; padding: 0 .85rem; font-size: .82rem; border-radius: 8px; }
 .chat-input button[data-busy] { background: var(--panel-2); color: var(--bad) !important; border-color: var(--line); }
 
@@ -661,3 +663,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .loop-pre { margin: 0; padding: .4rem .5rem; max-height: 16rem; overflow: auto; font-size: .78rem; white-space: pre-wrap;
   word-break: break-word; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .loop-pre.is-hidden { color: var(--muted); font-style: italic; }
+
+/* Messages while a local model works (CH-13): one handed to the running loop. */
+.cc-queue-item.is-steering .cc-queue-text { color: var(--muted); }
+.cc-queue-note { font-size: .76rem; color: var(--accent); white-space: nowrap; }

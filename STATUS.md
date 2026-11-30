@@ -137,6 +137,15 @@ links:
 - [ ] [GN-56] Bring three Kanvas ideas to the native map (after: GN-52)
   [Kanvas decision, point 4](docs/review-2026-11-29.md#kanvas): upstream/downstream highlighting, group and state filters, long arrows routed around cards.
   Recommended: claude-code, opus, medium
+- [ ] [GN-64] Keep STATUS.md from growing: archive finished tasks and old decisions
+  On 2026-11-30 STATUS.md was 17.6 KB: `## Next` 9.7 KB, 5.9 KB of it finished tasks (70 done, 7 open); `## Decisions`
+  4.2 KB with no cap. Log and Done recently are already capped. Rule: what only grows does not stay in the file every agent reads.
+  Move finished tasks to `docs/tasks-done.md`; `(after: …)` and progress counts keep working with archived IDs (Baton reads
+  the archive, agents do not). Keep only the decisions that shape daily work (Marco confirms the list); the rest go to
+  `docs/decisions.md`, linked from their topic docs. Add `baton status compact` to move whatever passes the caps, warn per
+  section in `baton check`, lower `MAX_BYTES` to about 10 KB, and update the rule in AGENTS.md here, in townhall and in proyectos.
+  Verify: tests for compact, archived dependencies and progress; Baton's STATUS.md at 6–8 KB after one run.
+  Recommended: claude-code, opus, medium
 
 ## Blockers
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
@@ -166,6 +175,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): Added GN-64: a plan to keep STATUS.md from growing (archive finished tasks and old decisions, `baton status compact`).
 - 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).
 - 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).
 - 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.
@@ -173,4 +183,3 @@ links:
 - 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.
 - 2026-11-30 (claude-code): CH-07: workers from the agents chat (plan items, answers, menu). The task keeps `chat_thread_id`; launch and result are saved as lines of the conversation. Tested with a fake agent and in a browser; not yet with the real agents on the PC.
 - 2026-11-30 (claude-code): CH-06: step-for-you cards for the four agents (a block in the answer) and for local models (a handoff tool that waits for Done or Skip). Nothing runs. Checked on the PC with Claude Code, Codex and Gemini.
-- 2026-11-29 (claude-code): CH-05: a goal for agent chats. Baton sends "continue" after a turn that did not meet it, up to a cap of 1 to 10, and stops on a message, Stop, an unanswered approval, an error or low quota. Checked on the PC with Claude Code and Codex; Gemini stopped on its real quota.

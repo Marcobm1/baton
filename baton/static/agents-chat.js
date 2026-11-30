@@ -642,7 +642,7 @@
         // Why a goal ended: "<reason> <detail>".
         if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
         // The model or effort changed between turns: "<model> <effort>" (GN-46).
-        if (m.meta === "settings") note("muted small ag-settings", settingsText({ model: counts[0], effort: counts[1] || "default" }));
+        if (m.meta === "settings") note("muted small ag-settings", settingsText({ model: counts[0], effort: counts[1] || "default", resolved: counts[2] || "" }));
       } else {
         var b = createAssistantBubble(T);
         add(b.el);

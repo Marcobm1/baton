@@ -195,3 +195,16 @@ def test_the_chat_page_shows_the_missing_step(env):  # noqa: F811
     assert ES["ag_setup_start"] in env["page"]
     r = create(env, mode="full")
     assert r.status_code == 403 and r.json()["detail"] == ES["ag_setup_start"]
+
+
+def test_an_alias_keeps_the_full_name_it_was_given(tmp_path, monkeypatch):
+    app, _scratch = phase2._make_app(tmp_path, monkeypatch)
+    monkeypatch.setitem(phase2.CLAUDE_CATALOG, "opus", {"label": "Opus", "efforts": ["low", "high"]})
+    client, headers = _client(app)
+    try:
+        cid, tid = _start(client, headers, agent="claude-code", model="claude-sonnet-4-6", effort="low")
+        assert _change(client, headers, cid, model="opus").json()["model"] == "opus"
+        # Claude Code applies an alias as the full name; the saved line keeps both.
+        assert _saved(app, tid)[2] == ["opus low claude-opus-5-5"]
+    finally:
+        client.__exit__(None, None, None)

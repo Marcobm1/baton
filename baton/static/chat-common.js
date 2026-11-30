@@ -1275,6 +1275,7 @@
     }
 
     function onTool(ev, toolList) {
+      if (ev.name === "step_for_you") return onStepTool(ev, toolList);
       var cat = readToolCategory(ev);
       var card = toolMap[ev.id];
       var grp = card && card._group ? card._group : null;
@@ -1311,6 +1312,36 @@
         else toolList.push(ev);
       }
       return card;
+    }
+
+    // Step for you from a local model (CH-06). Live: `onStep` draws the card with
+    // Done and Skip while the harness waits. Saved: the tool's last event carries
+    // the step and its outcome, and draws the card already answered.
+    var stepMap = {};
+    function onStepTool(ev, toolList) {
+      if (toolList) {
+        var idx = toolList.findIndex(function (x) { return x.id === ev.id; });
+        if (idx >= 0) toolList[idx] = ev; else toolList.push(ev);
+      }
+      var card = stepMap["tool:" + ev.id];
+      if (card) {
+        if (ev.step && ev.step.outcome) settleStepCard(card, ev.step.outcome, T);
+      } else if (ev.step && ev.step.outcome) {
+        activeGroup = null;
+        container.appendChild(stepMap["tool:" + ev.id] = createStepCard(ev.step, { T: T }));
+      }
+      return card;
+    }
+    function onStep(ev, sendAnswer) {
+      activeGroup = null;
+      if (onInsert) onInsert("step");
+      var card = createStepCard(ev.step || {}, { T: T, onAnswer: function (outcome) { return sendAnswer(outcome); } });
+      stepMap[ev.id] = stepMap["tool:" + ev.tool_id] = card;
+      container.appendChild(card);
+      return card;
+    }
+    function settleStepById(id, outcome) {
+      if (stepMap[id]) settleStepCard(stepMap[id], outcome, T);
     }
 
     function settlePerm(id, outcome, detail) {
@@ -1383,6 +1414,7 @@
       Object.keys(permMap).forEach(unregisterPendingPerm);
       toolMap = {};
       permMap = {};
+      stepMap = {};
       activeGroup = null;
     }
 
@@ -1390,10 +1422,183 @@
       onTool: onTool,
       onPermission: onPermission,
       settlePerm: settlePerm,
+      onStep: onStep,
+      settleStep: settleStepById,
       onNotice: onNotice,
       resetGroup: resetGroup,
       clear: clear
     };
+  }
+
+  // ------------------------------------------------------------ steps
+  // Step for you (CH-06): one step the agent hands the owner, drawn as a card
+  // with Copy, Done and Skip. Nothing here runs it. An agent writes it as a
+  // fenced block (```step-for-you, read by splitSteps; the server reads the
+  // same grammar in baton/chat_steps.py), a local model through its tool.
+  var STEP_KEYS = ["what", "why", "where", "run"];
+  var STEP_LIMITS = { what: 200, why: 600, where: 300, run: 4000 };
+  var STEP_OPEN = /^[ \t]*(`{3,}|~{3,})[ \t]*step-for-you[ \t]*$/i;
+  var STEP_KEY = /^[ \t]*(?:[-*][ \t]+)?\**(what|why|where|run)\**[ \t]*:[ \t]?(.*)$/i;
+
+  function cleanStepValue(value, key) {
+    value = String(value || "").trim();
+    if (key === "run") {
+      if (value.indexOf("\n") < 0 && value.length > 1 && value[0] === "`" && value[value.length - 1] === "`") {
+        value = value.replace(/^`+|`+$/g, "").trim();
+      }
+    } else {
+      value = value.replace(/\s+/g, " ");
+    }
+    return value.slice(0, STEP_LIMITS[key]);
+  }
+  // A short id from what the step says, so its answer finds its card after a reload.
+  function stepHash(step) {
+    var str = [step.what, step.where, step.run].join("\n"), h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  // The answer without its step blocks, and the steps on their own. While the
+  // answer is still arriving (`final` false) a block that is not closed yet is
+  // hidden; once it has ended, it counts.
+  function splitSteps(text, final) {
+    var lines = String(text || "").split("\n"), kept = [], steps = [], i = 0;
+    while (i < lines.length) {
+      var opened = STEP_OPEN.exec(lines[i]);
+      if (!opened) { kept.push(lines[i]); i++; continue; }
+      var fence = opened[1];
+      var close = new RegExp("^[ \\t]*\\" + fence[0] + "{" + fence.length + ",}[ \\t]*$");
+      var body = [], closed = false;
+      for (i++; i < lines.length; i++) {
+        if (close.test(lines[i])) { closed = true; i++; break; }
+        body.push(lines[i]);
+      }
+      if (!closed && !final) break;            // still arriving: neither text nor card yet
+      var fields = { what: [], why: [], where: [], run: [] }, current = "what";
+      body.forEach(function (line) {
+        var m = current === "run" ? null : STEP_KEY.exec(line);
+        if (m) { current = m[1].toLowerCase(); fields[current].push(m[2]); }
+        else fields[current].push(line);
+      });
+      var step = {};
+      STEP_KEYS.forEach(function (k) { step[k] = cleanStepValue(fields[k].join("\n"), k); });
+      if (step.what && steps.length < 5) { step.hash = stepHash(step); steps.push(step); }
+    }
+    return { text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(), steps: steps };
+  }
+
+  function copyText(value) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(value);
+    return new Promise(function (resolve, reject) {   // plain http (a phone on the LAN)
+      var area = el("textarea");
+      area.value = value;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      area.remove();
+      if (ok) resolve(); else reject(new Error("copy"));
+    });
+  }
+
+  // One card. `onAnswer(outcome)` returns a promise; without it the card is
+  // only a record (a reload). `step.outcome` set: already answered.
+  function createStepCard(step, opts) {
+    var T = (opts && opts.T) || {};
+    var box = el("div", "step-card");
+    box.dataset.hash = step.hash || stepHash(step);
+    box._step = step;
+    var head = el("div", "step-head");
+    head.appendChild(el("strong", "step-title", T.step_title || "Step for you"));
+    var state = el("span", "step-state");
+    head.appendChild(state);
+    box.appendChild(head);
+    box.appendChild(el("p", "step-what", step.what));
+    if (step.why) box.appendChild(el("p", "step-why", step.why));
+    if (step.where) {
+      var where = el("p", "step-where");
+      where.appendChild(el("span", "step-label", (T.step_where || "Where") + ": "));
+      where.appendChild(document.createTextNode(step.where));
+      box.appendChild(where);
+    }
+    if (step.run) {
+      var pre = el("pre", "step-run");
+      pre.appendChild(el("code", "", step.run));
+      box.appendChild(pre);
+    }
+    box.appendChild(el("p", "step-note", T.step_note || "Asked by the agent. Nothing runs it for you: read it before you do it."));
+    var row = el("div", "step-actions");
+    var copy = el("button", "btn small ghost", T.step_copy || "Copy");
+    copy.type = "button";
+    copy.addEventListener("click", function () {
+      copyText(step.run || step.what).then(function () {
+        copy.textContent = T.step_copied || "Copied";
+        setTimeout(function () { copy.textContent = T.step_copy || "Copy"; }, 1500);
+      }).catch(function () { copy.textContent = T.step_copy_failed || "Could not copy"; });
+    });
+    row.appendChild(copy);
+    var err = el("p", "step-error");
+    err.hidden = true;
+    if (opts && opts.onAnswer && !step.outcome) {
+      [["done", T.step_done || "Done", "btn small"], ["skipped", T.step_skip || "Skip", "btn small ghost"]].forEach(function (b) {
+        var button = el("button", b[2] + " step-answer", b[1]);
+        button.type = "button";
+        button.addEventListener("click", function () {
+          box.querySelectorAll(".step-answer").forEach(function (x) { x.disabled = true; });
+          err.hidden = true;
+          Promise.resolve(opts.onAnswer(b[0], step)).then(function () {
+            settleStepCard(box, b[0], T);
+          }).catch(function (e) {
+            box.querySelectorAll(".step-answer").forEach(function (x) { x.disabled = false; });
+            err.textContent = (T.error || "Error:") + " " + ((e && e.message) || "");
+            err.hidden = false;
+          });
+        });
+        row.appendChild(button);
+      });
+    }
+    box.appendChild(row);
+    box.appendChild(err);
+    if (step.outcome) settleStepCard(box, step.outcome, T);
+    return box;
+  }
+  function settleStepCard(box, outcome, T) {
+    if (!box || box.classList.contains("is-settled")) return;
+    T = T || {};
+    box.classList.add("is-settled", "is-" + outcome);
+    box.querySelectorAll(".step-answer").forEach(function (b) { b.remove(); });
+    var label = { done: T.step_state_done, skipped: T.step_state_skipped, timeout: T.step_state_timeout,
+                  cancelled: T.step_state_cancelled }[outcome];
+    box.querySelector(".step-state").textContent = label || outcome;
+  }
+  // Cards for the steps of one agent answer, after `anchor` (its text). The cards
+  // already drawn stay, so a click or a half-typed answer survives each repaint.
+  function renderStepCards(anchor, steps, opts) {
+    if (!anchor || !anchor.parentNode) return;
+    var holder = anchor.parentNode.querySelector(":scope > .step-cards");
+    if (!steps.length) { if (holder) holder.remove(); return; }
+    if (!holder) {
+      holder = el("div", "step-cards");
+      var after = anchor.parentNode.querySelector(":scope > .note-proposals") || anchor;
+      anchor.parentNode.insertBefore(holder, after.nextSibling);
+    }
+    var drawn = holder.children;
+    steps.forEach(function (step, i) {
+      if (drawn[i] && drawn[i].dataset.hash === step.hash) return;
+      var card = createStepCard(step, opts);
+      if (drawn[i]) holder.replaceChild(card, drawn[i]); else holder.appendChild(card);
+    });
+    while (drawn.length > steps.length) holder.removeChild(holder.lastChild);
+  }
+  // The answer to a step reached the page (a reload, or a click on another
+  // device): the last open card for that step is answered.
+  function settleStep(root, hash, outcome, T) {
+    var open = Array.prototype.filter.call(root.querySelectorAll(".step-card"), function (c) {
+      return c.dataset.hash === hash && !c.classList.contains("is-settled");
+    });
+    if (open.length) settleStepCard(open[open.length - 1], outcome, T);
   }
 
   // The agent's plan above the composer (CH-03): one line when folded
@@ -1609,6 +1814,7 @@
 
   window.BatonChat = {
     esc: esc, el: el, md: md, createScroller: createScroller, formatTokens: formatTokens,
+    splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep,
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock,

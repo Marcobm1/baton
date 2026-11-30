@@ -304,11 +304,14 @@
     return (T["goal_end_" + reason] || T.goal_end_ended).replace("{detail}", detail || "").trim();
   }
   // What the owner wrote as a goal carries a small label; an automatic "continue" is drawn apart.
-  function userMessage(textShown, goal, n, max) {
-    var auto = goal === "continue";
+  function userMessage(textShown, goal, n, max, step) {
+    var auto = goal === "continue" || !!step;
     var box = add(el("article", "msg msg-user" + (auto ? " msg-auto" : "")));
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
-    box.appendChild(el("div", "msg-body", auto ? T.goal_continue.replace("{n}", n).replace("{max}", max) : textShown));
+    if (step) box.appendChild(el("div", "msg-tag", T.step_title));
+    var shown = goal === "continue" ? T.goal_continue.replace("{n}", n).replace("{max}", max)
+      : step ? (step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", textShown) : textShown;
+    box.appendChild(el("div", "msg-body", shown));
     return box;
   }
 
@@ -381,7 +384,8 @@
     queueBox.appendChild(el("div", "cc-queue-head", state.held ? T.queue_held : T.queue_title));
     items.forEach(function (item) {
       var row = el("div", "cc-queue-item");
-      var body = el("div", "cc-queue-text", item.text);
+      var shown = item.step ? (item.step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", item.text) : item.text;
+      var body = el("div", "cc-queue-text", shown);
       if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
       row.appendChild(body);
       var actions = el("div", "cc-queue-actions");
@@ -401,8 +405,9 @@
           if (res.outcome === "started") { setBusy(true); listen(); }
         });
       });
-      // Editing takes the message back to the composer. Its images cannot come back, so no Edit then.
-      if (!item.attachments) button(T.queue_edit, "", function () {
+      // Editing takes the message back to the composer. Its images cannot come back, so no Edit
+      // then; nor for the answer to a step, which is not something he wrote.
+      if (!item.attachments && !item.step) button(T.queue_edit, "", function () {
         return queueApi(item.id, "remove").then(function (res) {
           renderQueue(res.queue);
           text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
@@ -552,8 +557,13 @@
       if (m.role === "user") {
         // A goal's automatic message was saved as "<n>/<max>".
         var auto = m.meta === "goal-continue" ? (m.content || "").split("/") : null;
+        // The answer to a step was saved as "step-<outcome>:<id>" with the step's name.
+        var stepped = /^step-(done|skipped):(.*)$/.exec(m.meta || "");
         if (auto) userMessage("", "continue", auto[0], auto[1]);
-        else userMessage(m.content || "", m.meta === "goal" ? "start" : "");
+        else if (stepped) {
+          BC.settleStep(log, stepped[2], stepped[1], T);
+          userMessage(m.content || "", "", 0, 0, stepped[1]);
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "");
       } else if (m.role === "system") {
         // Where the context was compacted: "<tokens before> <tokens after>".
         var counts = (m.content || "").split(" ");
@@ -573,8 +583,10 @@
           m.tools.forEach(function (ev) { saved.onTool(ev); });
         }
         var savedParts = notes.split(m.content || "");
-        b.body.innerHTML = md(savedParts.text);
+        var savedSteps = BC.splitSteps(savedParts.text, true);
+        b.body.innerHTML = md(savedSteps.text);
         notes.renderProposals(b.body, savedParts.proposals);
+        BC.renderStepCards(b.body, savedSteps.steps, stepOpts);
         if (m.content) b.attachCopy(function () { return m.content; });
       }
     });
@@ -658,19 +670,27 @@
       if (m.thought) { m.bubble.think.hidden = false; m.bubble.thinkText.textContent = m.thought; }
       // A line the agent wrote as a proposed note becomes a card, not text.
       var parts = notes.split(m.text);
-      m.bubble.body.innerHTML = md(parts.text);
+      // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
+      var stepped = BC.splitSteps(parts.text, !!m.final);
+      m.bubble.body.innerHTML = md(stepped.text);
       notes.renderProposals(m.bubble.body, parts.proposals);
+      BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
       if (m.text) m.bubble.attachCopy(function () { return m.text; });
       scroller.follow(false);
     });
+  }
+  // The current answer has ended: a step block left open counts now.
+  function finishCurrent() {
+    if (current) { current.final = true; paint(current); }
   }
   var compactNote = null;
   function handle(ev) {
     after = ev.seq + 1;
     if (ev.type === "user") {
-      stopCurrentThink(); current = null; toolsView.resetGroup(); refused = false;
+      stopCurrentThink(); finishCurrent(); current = null; toolsView.resetGroup(); refused = false;
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
-      userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max);
+      if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
+      userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step);
       setStatus(T.thinking); scroller.follow(true); return;
     } else if (ev.type === "queue") {
       renderQueue(ev); return;
@@ -715,6 +735,7 @@
       stopCurrentThink(); current = null; note("warn", T.error + " " + ev.text);
     } else if (ev.type === "done") {
       stopCurrentThink();
+      finishCurrent();
       current = null;
       toolsView.resetGroup();
       if (ev.reason !== "end_turn" && ev.reason !== "completed" && !(ev.reason === "cancelled" && refused)) {
@@ -760,6 +781,47 @@
   }
 
   // ---------------------------------------------------------------- send
+  // The conversation's agent, started (or resumed for this thread) if there is none.
+  async function ensureChat() {
+    if (chat) return chat;
+    var mode = root.querySelector("[data-mode]:checked");
+    note("muted small ag-starting", T.starting);
+    chat = await api("/api/agents", {
+      agent: agent, model: modelSel.value, effort: effortSel.value,
+      folder: folderSel.value, mode: mode ? mode.value : "confirm",
+      resume: resumeSel ? resumeSel.value : "",
+      thread_id: threadId || ""
+    });
+    var s = log.querySelector(".ag-starting"); if (s) s.remove();
+    if (chat.thread_id) {
+      threadId = chat.thread_id;
+      header.setThread(threadId, undefined);
+      history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
+    }
+    try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
+    lock(chat);
+    return chat;
+  }
+  // Done or Skip on a step the agent handed over (CH-06). It reaches the agent as
+  // a message of the owner's, with fixed text; while a turn runs it waits in the queue.
+  async function answerStep(outcome, step) {
+    var wasBusy = busy;
+    if (!wasBusy) setBusy(true);
+    try {
+      await ensureChat();
+      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt",
+        { step: { id: step.hash, outcome: outcome, what: step.what } });
+      sidebar.refresh(threadId);
+      if (!wasBusy) listen();
+    } catch (e) {
+      var s = log.querySelector(".ag-starting"); if (s) s.remove();
+      if (!wasBusy) setBusy(false);
+      if (e.status === 404) { forget(); lock(null); }
+      throw e;
+    }
+  }
+  var stepOpts = { T: T, onAnswer: answerStep };
+
   async function ask() {
     var content = text.value.trim();
     var imgs = attachments.list();
@@ -773,24 +835,7 @@
     }
     setBusy(true);
     try {
-      if (!chat) {
-        var mode = root.querySelector("[data-mode]:checked");
-        note("muted small ag-starting", T.starting);
-        chat = await api("/api/agents", {
-          agent: agent, model: modelSel.value, effort: effortSel.value,
-          folder: folderSel.value, mode: mode ? mode.value : "confirm",
-          resume: resumeSel ? resumeSel.value : "",
-          thread_id: threadId || ""
-        });
-        var s = log.querySelector(".ag-starting"); if (s) s.remove();
-        if (chat.thread_id) {
-          threadId = chat.thread_id;
-          header.setThread(threadId, undefined);
-          history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
-        }
-        try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
-        lock(chat);
-      }
+      await ensureChat();
       await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", {
         text: content, images: imgs, documents: docs, notes: notes.include(), goal: goalTurns || undefined });
       goalTurns = 0;          // one message, one goal: the next message is ordinary again

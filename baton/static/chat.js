@@ -532,6 +532,23 @@
               setStatus((T.lh_waiting_perm || T.perm_title) + " · " + (T.perm_keys || "1 / 2"));
               fill(el, m, false);
               scroller.follow(true);
+            } else if (j.type === "step") {
+              // A step for the owner (CH-06): the harness waits for Done or Skip; nothing runs.
+              var sec4 = thinkTimer.stop();
+              if (sec4) m.thinkSec = sec4;
+              var stepRun = j.run_id || activeRunId;
+              toolsView.onStep(j, function (outcome) {
+                return api("/api/chat-harness/" + encodeURIComponent(stepRun) + "/step", "POST", { id: j.id, outcome: outcome });
+              });
+              m.meta = T.step_waiting;
+              setStatus(T.step_waiting);
+              fill(el, m, false);
+              scroller.follow(true);
+            } else if (j.type === "step_done") {
+              toolsView.settleStep(j.id, j.outcome);
+              m.meta = T.thinking;
+              setStatus(m.meta);
+              schedulePaint();
             } else if (j.type === "permission_done") {
               toolsView.settlePerm(j.id, j.outcome);
               m.meta = T.lh_running_tools || T.thinking;

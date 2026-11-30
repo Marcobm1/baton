@@ -31,6 +31,9 @@ What each field is for:
   offered, nor run, without one.
 - `confirm`: called before the tool runs. It returns what to show the owner
   (a diff, a command) or None to run without asking; it may raise to refuse.
+- `handoff`: nothing runs at all. The owner answers it (Done or Skip on a card,
+  CH-06), the harness waits for that like it waits for an approval, and the
+  function only turns his answer (`ctx.answer`) into text for the model.
 - the decorated function: runs the tool and returns text for the model.
 """
 
@@ -49,6 +52,7 @@ class ToolContext:
 
     run: Any
     manager: Any
+    answer: str = ""        # a handoff tool's answer from the owner: done, skipped or timeout
 
 
 Handler = Callable[[dict[str, Any], ToolContext], str]
@@ -67,6 +71,7 @@ class Tool:
     needs_workspace: bool = False
     confirm: Confirm | None = None
     title: Callable[[dict[str, Any]], str] | None = None
+    handoff: bool = False
 
     def schema(self) -> dict[str, Any]:
         """The function definition the model receives."""
@@ -97,6 +102,8 @@ class ToolRegistry:
             raise ValueError(f"Tool name {tool.name!r} is empty or already registered.")
         if tool.risk not in RISKS:
             raise ValueError(f"Tool {tool.name}: risk must be one of {', '.join(RISKS)}.")
+        if tool.handoff and (tool.risk != "read" or tool.confirm is not None):
+            raise ValueError(f"Tool {tool.name}: a handoff tool runs nothing, so it is read-only and asks nothing.")
         if tool.risk in ASKS_ALWAYS and tool.confirm is None:
             raise ValueError(f"Tool {tool.name}: a {tool.risk} tool must have a confirm step.")
         unknown = [key for key in tool.required if key not in tool.parameters]
@@ -107,14 +114,14 @@ class ToolRegistry:
 
     def tool(self, *, name: str, description: str, kind: str = "tool", risk: str = "read",
              parameters: dict[str, Any] | None = None, required: list[str] | tuple[str, ...] = (),
-             needs_workspace: bool = False, confirm: Confirm | None = None,
+             needs_workspace: bool = False, confirm: Confirm | None = None, handoff: bool = False,
              title_from: str = "", title_limit: int = 80, title_default: str = "") -> Callable[[Handler], Handler]:
         """Decorator: register the function below as a tool."""
         def register(handler: Handler) -> Handler:
             self.add(Tool(
                 name=name, description=description, handler=handler, kind=kind, risk=risk,
                 parameters=parameters or {}, required=tuple(required), needs_workspace=needs_workspace,
-                confirm=confirm,
+                confirm=confirm, handoff=handoff,
                 title=arg_title(name, title_from, title_limit, title_default) if title_from else None,
             ))
             return handler

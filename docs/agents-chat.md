@@ -754,3 +754,67 @@ message now says that running out is not a reason for `GOAL-BLOCKED`.
 Not run: OpenCode (its key answered 403), Gemini's loop beyond the first turn
 (its quota), a goal with real approvals in the middle, and a long real job.
 
+## Step for you (CH-06, 2026-11-30)
+
+Some steps an agent must not or cannot do: sign in, type a secret, approve
+something in a web page, run a command outside its folder. Asked in prose, such
+a step is easy to miss in a long answer. Now the agent hands it over as a card:
+what to do, why, where, and the command if there is one, with **Copy**,
+**Done** and **Skip**. Huo never runs it, and the card says so.
+
+### How each agent does it
+
+Marco chose (2026-11-30) a block in the answer for the CLI agents, the same
+idea as `NOTE-PROPOSAL:` and `GOAL-DONE`, instead of a tool of Baton's:
+
+    ```step-for-you
+    what: Sign in to the GitHub CLI
+    why: The push needs your account, and I must not handle credentials.
+    where: C:\IA\pruebas-opencode
+    run: gh auth login
+    ```
+
+`what` is required; `run` comes last and may take several lines. The server
+reads it in `baton/chat_steps.py` and the page in `chat-common.js`
+(`splitSteps`), with the same keys and limits; a test checks they agree. While
+the answer is still arriving, a block that is not closed yet is hidden rather
+than shown raw.
+
+The agents learn the format from a short block of instructions, `HINT` in
+`chat_steps.py`, given where each one takes instructions:
+
+| Agent | Where the format goes |
+|---|---|
+| Claude Code | `--append-system-prompt` (2.1.331 has it, checked on the PC) |
+| Codex | `developerInstructions`, with the plan tool's sentence |
+| Gemini, OpenCode | the end of the first message of a new session (ACP has no system prompt). The page and the saved thread show the message without it |
+
+A local model gets a real tool, `step_for_you`, because there Baton is the
+harness ([local-harness.md](local-harness.md#step_for_you-ch-06-2026-11-30)).
+The trade-off of the block: a model can get the format wrong and then the step
+is just text, and the agent's turn ends when it hands a step over. In exchange,
+nothing new can call into Baton, and the four agents work the same way.
+
+### What Done and Skip do
+
+They send the agent a message of the owner's with fixed text: `Done: <what>`,
+or `Skipped: <what>. Go on without it if you can, or say what is blocked.`
+Nothing else from the page reaches the agent. Like any message of his:
+
+- while the agent is working it waits in the queue (CH-02);
+- it never answers an approval that is waiting;
+- it ends a goal (CH-05). A goal also stops by itself when a turn hands over a
+  step, because nobody does it by continuing.
+
+The answer is saved with the thread (`step-done:<id>` on the message), so after
+a reload the card shows it was done or skipped. A card nobody answered can
+still be answered later, from any device. Copy only copies.
+
+### Verified
+
+`tests/test_chat_steps.py`: the grammar; each agent gets the format, once and
+only where it should; Done and Skip as messages, queued while busy, saved; the
+refusals (bad id, bad outcome, no page token); a goal stopping; the local tool
+waiting, answered once, timing out. The browser test draws, answers and reloads
+a card, and checks the local model's card and the page's reader.
+

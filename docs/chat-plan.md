@@ -141,6 +141,9 @@ close.
 
 #### CH-06 Step for you
 
+Done on 2026-11-30 ([how](agents-chat.md#step-for-you-ch-06-2026-11-30)). For
+the CLI agents Marco chose a block in the answer, not a tool of Baton's.
+
 A card the agent uses to hand Marco one step it must not or cannot do (a
 sign-in, a command outside its folder): what to run, where, why. Buttons: Copy,
 Done, Skip. Baton never runs it. First for the local harness, where Baton
@@ -253,8 +256,9 @@ is easier after CH-02, since both touch a running session.
   of its own. The plan tool for Codex is the first, and it only displays
   ([how](agents-chat.md#the-plan-panel-ch-03-2026-11-29)). What follows is the
   original question, still open for tools that would *do* something.
-- **A Baton tool for the CLI agents.** CH-06 and plan updates from Claude Code
-  would be cleaner if Baton offered the agents a small MCP server of its own.
+- **A Baton tool for the CLI agents.** Plan updates from Claude Code would be
+  cleaner if Baton offered the agents a small MCP server of its own (CH-06
+  went another way: a block in the answer, Marco's choice of 2026-11-30).
   That is new attack surface (the agent calls into Baton), so it needs its own
   design and Marco's decision before any code.
 

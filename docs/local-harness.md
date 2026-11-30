@@ -231,3 +231,24 @@ A tenth built-in tool. The model sends its whole list of steps with a status
 each, and the chat shows it in the plan panel above the composer. It is a
 `read` tool: it displays and runs nothing, so it never asks. See
 [agents-chat.md](agents-chat.md#the-plan-panel-ch-03-2026-11-29).
+
+## `step_for_you` (CH-06, 2026-11-30)
+
+An eleventh built-in tool, and the first of a new kind: a *handoff* tool. When
+the model needs the owner to do a step it must not or cannot do (sign in, type
+a secret, run a command outside the folder), it calls `step_for_you` with
+`what`, and optionally `why`, `where` and `run`.
+
+Nothing runs. The harness shows a card with Copy, Done and Skip and waits for
+the answer the same way it waits for an approval (same time limit, same
+reminder). Then the tool's function turns the answer into text for the model:
+"The owner says the step is done", "The owner skipped the step", or "did not
+answer in time; the step is not done".
+
+In the registry, `handoff=True` marks such a tool. It must be `read` and have
+no `confirm` step: the registry refuses anything else, because a tool the owner
+answers instead of running has nothing to approve. The two answers never mix:
+a step cannot be allowed or denied, and an approval cannot be marked done.
+See [agents-chat.md](agents-chat.md#step-for-you-ch-06-2026-11-30) for the card
+and for how the CLI agents do the same without a tool.
+

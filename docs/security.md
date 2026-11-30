@@ -189,3 +189,19 @@ A goal makes Baton send messages nobody typed, so its limits are the point:
 - A message from the owner, Stop, an error, a closed conversation or a quota
   window under 10 % all end it ([every way out](agents-chat.md#every-way-out)).
 
+## Step for you (CH-06, 2026-11-30)
+
+A step card shows a command an agent wants the owner to run himself. That is
+its purpose, and also its risk: an agent misled by a web page or a file could
+hand over a harmful command. So:
+
+- Huo never runs it. There is no Run button, only Copy, and the card says the
+  agent asked for it and that it should be read first.
+- The block is text in the agent's answer, so no new way into Baton exists for
+  the CLI agents. A local model's `step_for_you` tool runs nothing either.
+- Done and Skip send fixed text with the step's name, cut to 200 characters,
+  behind the page's token. They never answer an approval, and a step can never
+  be allowed (nor an approval marked done).
+- A goal stops when a step is handed over, so nothing continues on its own
+  past something only the owner can do.
+

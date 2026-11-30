@@ -5,10 +5,11 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import threading
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -17,6 +18,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
+from .. import chat_steps
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
@@ -112,10 +114,13 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                     # A queued message is saved when it is delivered, not when it was
                     # written. One steered into a running turn splits that turn's text.
                     flush()
-                    # A goal's automatic message is saved as "<n>/<max>"; the page words it.
+                    # A goal's automatic message is saved as "<n>/<max>", and the answer to a
+                    # step as the step's name; the page words both.
+                    meta = "goal-continue" if ev.get("goal") == "continue" else ""
+                    if ev.get("step") in chat_steps.OUTCOMES:
+                        meta = f"step-{ev['step']}:{ev.get('step_id') or ''}"
                     ctx.chat_history.append_message(
-                        tid, "user", str(ev.get("note") or ev.get("text") or ""),
-                        meta="goal-continue" if ev.get("goal") == "continue" else "")
+                        tid, "user", str(ev.get("note") or ev.get("text") or ""), meta=meta)
                 # Other user turns are already saved on POST /prompt; advance marker.
                 last_persisted = idx + 1
             elif kind == "text":
@@ -253,6 +258,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "history_empty": t["chat_history_empty"], "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
         "rename": t["chat_rename"], "del": t["chat_delete"], "del_confirm": t["chat_delete_confirm"],
         "perm_title": t["ag_perm_title"], "allow": t["ag_allow"], "deny": t["ag_deny"],
+        # Step for you (CH-06), on both chats.
+        **{key: t[key] for key in (
+            "step_title", "step_where", "step_copy", "step_copied", "step_copy_failed", "step_done", "step_skip",
+            "step_note", "step_state_done", "step_state_skipped", "step_state_timeout", "step_state_cancelled",
+            "step_msg_done", "step_msg_skipped", "step_waiting")},
         "expires": t["ag_perm_expires"], "allowed": t["ag_allowed"], "denied": t["ag_denied"],
         "timeout": t["ag_timeout"], "cancelled": t["ag_cancelled"], "expired": t["ag_expired"],
         "input": t["ag_input"], "output": t["ag_output"], "command": t["ag_command"],
@@ -301,7 +311,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
                 "goal_end_done", "goal_end_blocked", "goal_end_cap", "goal_end_message", "goal_end_stopped",
-                "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed")},
+                "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed",
+                "goal_end_step")},
         })
     else:
         base.update({
@@ -564,6 +575,8 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
     body = await _json_body(request)
+    if body.get("step") is not None:
+        return await _answer_step(ctx, chat, body.get("step"))
     text = body.get("text")
     raw_images = body.get("images") or []
     if not isinstance(raw_images, list):
@@ -602,6 +615,9 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         key, label = getattr(chat, "_notes_folder", ("", ""))
         block = await asyncio.to_thread(ctx.notes.block, key, label)
         prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
+    if first and getattr(chat, "steps_in_prompt", False):
+        # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
+        prompt_text = f"{prompt_text}\n\n{chat_steps.HINT}"
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents:
         saved_note = "\n".join(filter(None, [saved_note, *(f"[{d.name}]" for d in documents)]))
@@ -620,6 +636,34 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         await asyncio.to_thread(
             ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "")
     return JSONResponse({**_chat_payload(chat), "queued": outcome == "queued"}, status_code=202)
+
+
+STEP_ID = re.compile(r"^[a-z0-9]{1,16}(?:-[0-9]{1,3})?$")
+
+
+async def _answer_step(ctx: AppContext, chat: Any, step: Any) -> JSONResponse:
+    """The owner pressed Done or Skip on a step the agent handed him (CH-06).
+
+    The agent gets fixed text and the step's name, as a message of the owner's:
+    nothing runs, and like any of his messages it waits in the queue while a
+    turn is running and ends a goal."""
+    if not isinstance(step, dict):
+        raise HTTPException(400, "step must be an object")
+    outcome, sid, what = step.get("outcome"), step.get("id"), step.get("what")
+    if outcome not in chat_steps.OUTCOMES or not isinstance(sid, str) or not STEP_ID.match(sid) \
+            or not isinstance(what, str) or not what.strip():
+        raise HTTPException(400, "step needs an id, an outcome (done or skipped) and what")
+    note = " ".join(what.split())[:chat_steps.LIMITS["what"]]
+    try:
+        outcome_was = chat.submit(chat_steps.answer_text(outcome, note), note=note,
+                                  flags={"step": outcome, "step_id": sid})
+    except (ChatError, QueueError) as exc:
+        raise _agent_error(ctx, exc) from exc
+    tid = getattr(chat, "_thread_id", "")
+    if tid and outcome_was == "started":
+        await asyncio.to_thread(
+            ctx.chat_history.append_message, tid, "user", note, meta=f"step-{outcome}:{sid}")
+    return JSONResponse({**_chat_payload(chat), "queued": outcome_was == "queued"}, status_code=202)
 
 
 @router.get("/api/agents/{chat_id}/events")
@@ -836,6 +880,22 @@ async def chat_harness_permission(request: Request, run_id: str, ctx: AppContext
     if not isinstance(allow, bool):
         raise HTTPException(400, "allow must be true or false")
     if not await asyncio.to_thread(run.answer, str(body.get("id") or ""), allow):
+        raise HTTPException(404, ctx.t["ag_expired"])
+    return JSONResponse({"ok": True})
+
+
+@router.post("/api/chat-harness/{run_id}/step")
+async def chat_harness_step(request: Request, run_id: str, ctx: AppContext = CTX):
+    """Done or Skip on a step a local model handed the owner (CH-06). Nothing runs."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    run = ctx.local_harness.get(run_id)
+    if run is None:
+        raise HTTPException(404, ctx.t["ag_expired"])
+    body = await _json_body(request)
+    outcome = body.get("outcome")
+    if outcome not in chat_steps.OUTCOMES:
+        raise HTTPException(400, "outcome must be done or skipped")
+    if not await asyncio.to_thread(run.answer_step, str(body.get("id") or ""), outcome):
         raise HTTPException(404, ctx.t["ag_expired"])
     return JSONResponse({"ok": True})
 

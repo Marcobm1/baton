@@ -56,6 +56,20 @@ main:has(.tm-shell) { max-width: none; }
   background: transparent;
 }
 .tm-chip b { color: var(--ink); font-weight: 600; }
+button.tm-chip { font: inherit; font-size: 12px; cursor: pointer; }
+button.tm-chip:hover { color: var(--ink); background: var(--panel-2); }
+button.tm-chip[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* GN-56: upstream / downstream legend shown while a card is selected */
+.tm-legend { display: inline-flex; gap: 8px; font-size: 12px; color: var(--muted); }
+.tm-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.tm-legend span::before { content: ""; width: 14px; height: 3px; border-radius: 2px; }
+.tm-legend-up::before { background: var(--ok); }
+.tm-legend-down::before { background: var(--accent); }
 .tm-spacer { flex: 1; min-width: 8px; }
 
 .tm-btn {
@@ -270,6 +284,8 @@ main:has(.tm-shell) { max-width: none; }
   transition: none;
 }
 .tm-card.dim { opacity: .3; }
+.tm-card.up { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 60%, transparent); }
+.tm-card.down { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
 .tm-card.fout { opacity: .16; }
 .tm-card.drop-ok { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 55%, transparent); }
 .tm-card.drop-bad { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 55%, transparent); }
@@ -411,6 +427,8 @@ main:has(.tm-shell) { max-width: none; }
 .tm-edge-hit { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
 .tm-edge-arr { fill: color-mix(in srgb, var(--ink) 40%, transparent); }
 .tm-edge-arr-h { fill: var(--accent); }
+.tm-edge.hl.up, .tm-edge.transitive.hl.up { stroke: var(--ok); }
+.tm-edge-arr-u { fill: var(--ok); }
 .tm-edge-arr-s { fill: var(--bad); }
 
 .tm-edge-del {
@@ -616,6 +634,33 @@ main:has(.tm-shell) { max-width: none; }
 .tm-dp-range { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
 .tm-dp-checks { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
 .tm-dp-chk { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink); font-size: 12.5px; }
+
+/* GN-56: group filter and the empty result */
+.tm-groups-pop { width: 256px; display: flex; flex-direction: column; gap: 4px; max-height: 70vh; overflow: auto; }
+.tm-gf-row { display: flex; align-items: center; gap: 6px; }
+.tm-gf-row .tm-dp-chk { flex: 1; min-width: 0; }
+.tm-gf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-gf-row .tm-mono { color: var(--muted); font-size: 11px; }
+.tm-gf-only {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 5px;
+}
+.tm-gf-only:hover { color: var(--ink); background: var(--panel-2); }
+.tm-gf-foot { padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--line); }
+.tm-empty-filter {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
 
 .tm-lane-fold {
   border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--line));

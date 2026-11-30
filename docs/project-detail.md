@@ -217,3 +217,36 @@ The page is rendered without asking GitHub whether an open PR was merged by
 hand. The payload says `merge_checks_pending`, and the map then requests
 `/api/projects/{id}/map`, which does the check and updates the card.
 
+
+## Three ideas from Kanvas (GN-56, 2026-11-30)
+
+The [Kanvas decision](review-2026-11-29.md#kanvas) kept Baton's own map and
+brought over three of Kanvas's ideas. All three only change what the browser
+draws; `STATUS.md` and the saved map are untouched.
+
+- **Upstream and downstream.** Selecting (or hovering) a card splits its chain
+  in two: what it waits for is outlined in green, with green arrows, and what
+  waits for it is outlined in blue. The bar shows "2 before · 2 after" while a
+  card is selected. Before, the whole chain had one colour, so a long chain did
+  not say which side was which.
+- **Group and state filters.** The state counts in the bar (ready, blocked,
+  owner, running, done) are now toggles: pressing some shows only those states.
+  **Groups** opens a list with one checkbox per group and an **Only** button.
+  These filters *hide* cards and the map lays itself out again (empty lanes go
+  too); the text filter still only *fades* cards. The selected card always
+  stays, and opening a task by link shows its group again. Counts follow the
+  group filter. The board view applies the group filter only, since its
+  columns already are the states. Filters live in the page and are not saved.
+- **Long arrows around cards.** An arrow that skips levels (for example from a
+  level-0 task to a level-3 one) used to cut straight through the cards in
+  between. Now, for each skipped level, Baton finds where the straight line
+  would cross it, and if a card (or a lane title) is there it moves the arrow
+  to the nearest free gap at that level, at least 6 px from any card. Arrows
+  that already pass through free space keep their old curve. The same code
+  serves both orientations: it works with "along the flow" and "across the
+  flow" coordinates instead of x and y.
+
+`tests/test_task_map_browser.py::test_kanvas_ideas_highlight_filters_and_routing`
+checks the three in Edge or Chromium. For routing it samples a point every
+4 px along each arrow and fails if one lands inside a card the arrow does not
+join; with routing switched off it reports `DS-01->UI-01 crosses AP-03`.

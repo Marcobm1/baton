@@ -12,6 +12,8 @@
   var W = 216, H = 86, GY = 12;
   var LANE_HEAD = 30, LANE_PAD = 12, BAND_GAP = 14, LEFT = 20, TOP = 16, SUB_H = 22;
   var FOLD_DONE_MIN = 3;
+  var ROUTE_PAD = 6;
+  var CHIP_STATES = ["ready", "blocked", "owner", "running", "done"];
   var GAP_MIN = 34, GAP_MAX = 146, GAP_STEP = 16;
   var PREFS_KEY = "baton-tm-prefs";
   var NS = "http://www.w3.org/2000/svg";
@@ -72,6 +74,8 @@
     expanded: new Set(),
     unfoldedLanes: new Set(),
     filter: "",
+    states: new Set(),
+    hiddenGroups: new Set(),
     view: phone.matches ? "board" : "graph",
     syncState: "", // "", "saving", "saved", "err"
     armedDelete: false,
@@ -203,28 +207,50 @@
     }).map(function (t) { return t.id; });
   }
 
+  // Upstream: everything `id` waits for. Downstream: everything waiting for it.
   function chainOf(id) {
-    var set = new Set([id]);
-    function up(x) {
+    var up = new Set();
+    var down = new Set();
+    function climb(x) {
       var t = T(x);
       if (!t) return;
       (t.deps || []).forEach(function (d) {
-        if (!set.has(d)) { set.add(d); up(d); }
+        if (d !== id && !up.has(d)) { up.add(d); climb(d); }
       });
     }
-    function down(x) {
+    function descend(x) {
       dependents(x).forEach(function (d) {
-        if (!set.has(d)) { set.add(d); down(d); }
+        if (d !== id && !down.has(d)) { down.add(d); descend(d); }
       });
     }
-    up(id);
-    down(id);
-    return set;
+    climb(id);
+    descend(id);
+    return {
+      up: up,
+      down: down,
+      has: function (x) { return x === id || up.has(x) || down.has(x); },
+    };
   }
 
   function matchesFilter(t, q) {
     if (!q) return true;
     return (t.id + " " + t.title + " " + (t.desc || "")).toLowerCase().indexOf(q) !== -1;
+  }
+
+  // The state the chips count and filter by (queued counts as running).
+  function chipState(t) {
+    var st = statusOf(t);
+    return st === "queued" ? "running" : st;
+  }
+
+  function filtersOn() {
+    return ui.states.size > 0 || ui.hiddenGroups.size > 0;
+  }
+
+  // Group and state filters hide cards; the text filter only fades them.
+  function passesFilters(t) {
+    if (ui.hiddenGroups.has(t.group)) return false;
+    return !ui.states.size || ui.states.has(chipState(t));
   }
 
   // Exact DAG transitive-edge detection on the currently visible subgraph:
@@ -738,11 +764,12 @@
   // --------------------------------------------------------- TM-1 folding & barycenter layout
   function laneDoneInfo(gid) {
     var doneTasks = state.tasks.filter(function (t) { return t.group === gid && t.done; });
-    var foldable = !ui.hideDone && ui.foldDone && doneTasks.length >= FOLD_DONE_MIN;
+    var doneShown = !ui.states.size || ui.states.has("done");
+    var foldable = !ui.hideDone && ui.foldDone && doneShown && doneTasks.length >= FOLD_DONE_MIN;
     var q = ui.filter.trim().toLowerCase();
     var forceOpen = false;
     if (foldable) {
-      if (ui.unfoldedLanes.has(gid)) forceOpen = true;
+      if (ui.unfoldedLanes.has(gid) || ui.states.has("done")) forceOpen = true;
       else if (ui.selected) {
         var sel = T(ui.selected);
         if (sel && sel.group === gid && sel.done) forceOpen = true;
@@ -842,6 +869,8 @@
 
     var vis = state.tasks.filter(function (t) {
       if (ui.hideDone && t.done && t.id !== ui.selected) return false;
+      if (ui.hiddenGroups.has(t.group)) return false;
+      if (!passesFilters(t) && t.id !== ui.selected) return false;
       if (t.done && foldedByGroup[t.group] && foldedByGroup[t.group].folded) return false;
       return true;
     });
@@ -891,6 +920,10 @@
         max: max,
         doneInfo: foldedByGroup[g.id],
       };
+    }).filter(function (L) {
+      // A hidden group loses its lane; with a state filter, so does a lane left empty.
+      if (ui.hiddenGroups.has(L.g.id)) return false;
+      return !ui.states.size || L.ts.length > 0;
     });
 
     if (ui.autoOrder && vis.length > 1) {
@@ -1058,19 +1091,93 @@
     return "M" + x1 + "," + y1 + " C" + x1 + "," + (y1 + dy) + " " + x2 + "," + (y2 - dy) + " " + x2 + "," + y2;
   }
 
-  function edgePath(a, b) {
-    if (ui.orientation === "tb") {
-      return {
-        d: curveV(a.x + W / 2, a.y + a.h, b.x + W / 2, b.y - 2),
-        mx: (a.x + b.x) / 2 + W / 2,
-        my: (a.y + a.h + b.y) / 2,
-      };
+  // Space taken on each level by cards (and lane titles), measured across the
+  // flow: Y ranges in a left-to-right map, X ranges in a top-to-bottom one.
+  function occupancy(L) {
+    var occ = {};
+    var tb = ui.orientation === "tb";
+    function add(k, lo, hi) { (occ[k] = occ[k] || []).push([lo, hi]); }
+    state.tasks.forEach(function (t) {
+      var p = L.pos[t.id];
+      if (!p) return;
+      if (tb) add(p.depth, p.x, p.x + W);
+      else add(p.depth, p.y, p.y + p.h);
+    });
+    if (!tb) {
+      L.lanes.forEach(function (l) {
+        if (!l.ks.length) return;
+        for (var k = l.min; k <= l.max; k++) add(k, l.y, l.y + LANE_HEAD);
+      });
     }
-    return {
-      d: curveH(a.x + W, a.y + 42, b.x - 2, b.y + 42),
-      mx: (a.x + W + b.x) / 2,
-      my: (a.y + b.y) / 2 + 42,
-    };
+    Object.keys(occ).forEach(function (k) {
+      occ[k].sort(function (x, y) { return x[0] - y[0]; });
+    });
+    return occ;
+  }
+
+  // The point nearest to `want` that stays ROUTE_PAD away from every range.
+  function freeSpot(ranges, want) {
+    var gaps = [];
+    var from = -Infinity;
+    (ranges || []).forEach(function (r) {
+      if (r[0] - ROUTE_PAD >= from) gaps.push([from, r[0] - ROUTE_PAD]);
+      from = Math.max(from, r[1] + ROUTE_PAD);
+    });
+    gaps.push([from, Infinity]);
+    var best = want;
+    var dist = Infinity;
+    gaps.forEach(function (g) {
+      var c = Math.min(g[1], Math.max(g[0], want));
+      if (Math.abs(c - want) < dist) { dist = Math.abs(c - want); best = c; }
+    });
+    return best;
+  }
+
+  // An arrow that skips levels would cross the cards in between. Kanvas's idea:
+  // pass each skipped level through its nearest free gap. `m` runs along the
+  // flow (the depth axis) and `c` across it, so one routine serves both
+  // orientations.
+  function edgePath(a, b, L, occ) {
+    var tb = ui.orientation === "tb";
+    var m1, c1, m2, c2;
+    if (tb) { m1 = a.y + a.h; c1 = a.x + W / 2; m2 = b.y - 2; c2 = b.x + W / 2; }
+    else { m1 = a.x + W; c1 = a.y + 42; m2 = b.x - 2; c2 = b.y + 42; }
+    function xy(m, c) { return tb ? c + "," + m : m + "," + c; }
+    // Cubic curve that leaves and arrives along the flow; `min` keeps short
+    // single-level arrows as round as before.
+    function bend(fm, fc, tm, tc, min) {
+      var dm = Math.max(min || 0, Math.abs(tm - fm) * 0.5);
+      return " C" + xy(fm + dm, fc) + " " + xy(tm - dm, tc) + " " + xy(tm, tc);
+    }
+    function result(d, m, c) {
+      return { d: d, mx: tb ? c : m, my: tb ? m : c };
+    }
+    var plain = result("M" + xy(m1, c1) + bend(m1, c1, m2, c2, tb ? 26 : 30), (m1 + m2) / 2, (c1 + c2) / 2);
+    if (!occ || b.depth - a.depth < 2 || m2 <= m1) return plain;
+
+    var stops = [];
+    var moved = false;
+    for (var k = a.depth + 1; k < b.depth; k++) {
+      var s = tb ? L.levelTop[k] : LEFT + LANE_PAD + k * L.colStep;
+      var e = tb ? s + L.levelH[k] : s + W;
+      if (s == null || isNaN(e)) continue;
+      var want = c1 + (c2 - c1) * ((s + e) / 2 - m1) / (m2 - m1);
+      var c = freeSpot(occ[k], want);
+      if (Math.abs(c - want) > 0.5) moved = true;
+      stops.push([s, e, c]);
+    }
+    if (!moved) return plain;
+
+    var d = "M" + xy(m1, c1);
+    var cm = m1, cc = c1;
+    stops.forEach(function (st) {
+      d += bend(cm, cc, st[0], st[2]) + " L" + xy(st[1], st[2]);
+      cm = st[1];
+      cc = st[2];
+    });
+    d += bend(cm, cc, m2, c2);
+    var mid = stops[Math.floor(stops.length / 2)];
+    return result(d, (mid[0] + mid[1]) / 2, mid[2]);
   }
 
   // --------------------------------------------------------- render
@@ -1134,24 +1241,36 @@
   function renderBar() {
     var counts = { ready: 0, blocked: 0, owner: 0, running: 0, done: 0 };
     state.tasks.forEach(function (t) {
-      var st = statusOf(t);
-      if (st === "queued") st = "running";
+      if (ui.hiddenGroups.has(t.group)) return;
+      var st = chipState(t);
       counts[st] = (counts[st] || 0) + 1;
     });
     var focused = document.activeElement && document.activeElement.id === "tm-search";
+    var focusedChip = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.st : "";
     var editable = canEdit();
     var displayOpen = !!mainEl.querySelector(".tm-display-pop");
+    var groupsOpen = !!mainEl.querySelector(".tm-groups-pop");
+    var shownGroups = state.groups.length - state.groups.filter(function (g) { return ui.hiddenGroups.has(g.id); }).length;
+    var chain = ui.view === "graph" && ui.selected && T(ui.selected) ? chainOf(ui.selected) : null;
+
+    // Each count is a toggle: pressing some shows only the tasks in those states.
+    var chips = CHIP_STATES.filter(function (st) {
+      return counts[st] || ui.states.has(st) || st === "ready" || st === "blocked" || st === "done";
+    }).map(function (st) {
+      return '<button type="button" class="tm-chip tm-chip-' + st + '" data-st="' + st + '" aria-pressed="' + ui.states.has(st) +
+        '" title="' + esc(S.filter_state) + '"><b>' + counts[st] + "</b> " + esc(S[st + "_p"]) + "</button>";
+    }).join("");
 
     barEl.innerHTML =
       '<span class="tm-seg tm-view">' + ["graph", "board"].map(function (view) {
         return '<button type="button" data-view="' + view + '" aria-pressed="' + (ui.view === view) + '">' + esc(S[view]) + '</button>';
-      }).join("") + '</span><div class="tm-chips"' + (ui.view === "board" ? " hidden" : "") + '>' +
-        '<span class="tm-chip"><b>' + counts.ready + "</b> " + esc(S.ready_p) + "</span>" +
-        '<span class="tm-chip"><b>' + counts.blocked + "</b> " + esc(S.blocked_p) + "</span>" +
-        (counts.owner ? '<span class="tm-chip"><b>' + counts.owner + "</b> " + esc(S.owner_p) + "</span>" : "") +
-        (counts.running ? '<span class="tm-chip"><b>' + counts.running + "</b> " + esc(S.running_p) + "</span>" : "") +
-        '<span class="tm-chip"><b>' + counts.done + "</b> " + esc(S.done_p) + "</span>" +
-      "</div>" +
+      }).join("") + '</span><div class="tm-chips"' + (ui.view === "board" ? " hidden" : "") + '>' + chips + "</div>" +
+      '<button type="button" class="tm-btn' + (groupsOpen || ui.hiddenGroups.size ? " on" : "") + '" id="tm-groups" aria-haspopup="true">' +
+        esc(S.groups) + (ui.hiddenGroups.size ? " " + shownGroups + "/" + state.groups.length : "") + " ▾</button>" +
+      (filtersOn() ? '<button type="button" class="tm-btn" id="tm-clear-filters">' + esc(S.clear_filters) + "</button>" : "") +
+      (chain ? '<span class="tm-legend" id="tm-legend"><span class="tm-legend-up">' +
+        esc((S.chain_up || "%s before").replace("%s", String(chain.up.size))) + '</span><span class="tm-legend-down">' +
+        esc((S.chain_down || "%s after").replace("%s", String(chain.down.size))) + "</span></span>" : "") +
       '<div class="tm-spacer"></div>' +
       '<button type="button" class="tm-btn" id="tm-save-now" hidden>' + esc(S.save_now) + "</button>" +
       '<span id="tm-sync" class="tm-sync"></span>' +
@@ -1176,6 +1295,22 @@
     var s = document.getElementById("tm-search");
     s.oninput = function () { ui.filter = s.value; render(); };
     if (focused) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+
+    barEl.querySelectorAll("[data-st]").forEach(function (chip) {
+      chip.onclick = function () {
+        var st = chip.dataset.st;
+        if (ui.states.has(st)) ui.states.delete(st);
+        else ui.states.add(st);
+        render();
+      };
+    });
+    if (focusedChip) {
+      var again = barEl.querySelector('[data-st="' + focusedChip + '"]');
+      if (again) again.focus();
+    }
+    document.getElementById("tm-groups").onclick = function (e) { toggleGroupsPop(e.currentTarget); };
+    var clear = document.getElementById("tm-clear-filters");
+    if (clear) clear.onclick = clearFilters;
 
     document.getElementById("tm-display").onclick = function (e) { toggleDisplayPop(e.currentTarget); };
     document.getElementById("tm-zout").onclick = function () { setZoom(ui.zoom - 0.1); };
@@ -1305,6 +1440,64 @@
     renderBar();
   }
 
+  function clearFilters() {
+    ui.states.clear();
+    ui.hiddenGroups.clear();
+    var pop = mainEl.querySelector(".tm-groups-pop");
+    if (pop) pop.remove();
+    render();
+  }
+
+  // Group filter: one checkbox per group; "Only" keeps a single group.
+  function toggleGroupsPop(anchor) {
+    var existing = mainEl.querySelector(".tm-groups-pop");
+    if (existing) { existing.remove(); renderBar(); return; }
+    var other = mainEl.querySelector(".tm-pop");
+    if (other) other.remove();
+
+    var pop = document.createElement("div");
+    pop.className = "tm-pop tm-groups-pop";
+    var r = anchor.getBoundingClientRect();
+    var mr = mainEl.getBoundingClientRect();
+    pop.style.left = Math.max(8, Math.min(mr.width - 264, r.left - mr.left)) + "px";
+    pop.style.top = "8px";
+
+    function fillPop() {
+      pop.innerHTML = state.groups.map(function (g, idx) {
+        var all = state.tasks.filter(function (t) { return t.group === g.id; });
+        var open = all.filter(function (t) { return !t.done; }).length;
+        return '<div class="tm-gf-row"><label class="tm-dp-chk"><input type="checkbox" data-gf="' + esc(g.id) + '"' +
+          (ui.hiddenGroups.has(g.id) ? "" : " checked") + '><span class="tm-lane-dot c' + (idx % 6) + '"></span><span class="tm-gf-name">' +
+          esc(g.name) + '</span><span class="tm-mono">' + open + "/" + all.length + "</span></label>" +
+          '<button type="button" class="tm-gf-only" data-only="' + esc(g.id) + '">' + esc(S.only) + "</button></div>";
+      }).join("") +
+        '<div class="tm-gf-foot"><button type="button" class="tm-btn" id="tm-gf-all">' + esc(S.show_all) + "</button></div>";
+      pop.querySelectorAll("[data-gf]").forEach(function (box) {
+        box.onchange = function () {
+          if (box.checked) ui.hiddenGroups.delete(box.dataset.gf);
+          else ui.hiddenGroups.add(box.dataset.gf);
+          render();
+        };
+      });
+      pop.querySelectorAll("[data-only]").forEach(function (b) {
+        b.onclick = function () {
+          ui.hiddenGroups = new Set(state.groups.map(function (g) { return g.id; }).filter(function (id) { return id !== b.dataset.only; }));
+          fillPop();
+          render();
+        };
+      });
+      pop.querySelector("#tm-gf-all").onclick = function () {
+        ui.hiddenGroups.clear();
+        fillPop();
+        render();
+      };
+    }
+
+    fillPop();
+    mainEl.appendChild(pop);
+    renderBar();
+  }
+
   function setView(view) {
     var pop = mainEl.querySelector(".tm-pop");
     if (pop) pop.remove();
@@ -1330,7 +1523,8 @@
     var columns = {blocked: [], ready: [], owner: [], running: [], done: []};
     var q = ui.filter.trim().toLowerCase();
     state.tasks.forEach(function (t) {
-      if (!matchesFilter(t, q)) return;
+      // The board's columns already are the states, so only the group filter applies.
+      if (!matchesFilter(t, q) || ui.hiddenGroups.has(t.group)) return;
       var st = statusOf(t);
       columns[st === "queued" ? "running" : st].push(
         '<button type="button" class="tm-card tm-s-' + st + (ui.selected === t.id ? " sel" : "") +
@@ -1421,8 +1615,10 @@
     var svg = '<defs>' +
       '<marker id="tm-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="tm-edge-arr"/></marker>' +
       '<marker id="tm-arrH" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="tm-edge-arr-h"/></marker>' +
+      '<marker id="tm-arrU" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="tm-edge-arr-u"/></marker>' +
       '<marker id="tm-arrS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" class="tm-edge-arr-s"/></marker></defs>';
     var delBtn = "";
+    var occ = occupancy(L);
 
     state.tasks.forEach(function (t) {
       var b = L.pos[t.id];
@@ -1430,7 +1626,7 @@
       (t.deps || []).forEach(function (dId) {
         var a = L.pos[dId];
         if (!a) return;
-        var ep = edgePath(a, b);
+        var ep = edgePath(a, b, L, occ);
         var isSel = ui.selEdge && ui.selEdge.from === dId && ui.selEdge.to === t.id;
         var isTrans = ui.hideTransitive && L.transitive.has(dId + "->" + t.id);
         var depTask = T(dId);
@@ -1452,6 +1648,10 @@
     edgesEl.setAttribute("height", String(L.h));
     edgesEl.innerHTML = svg;
     if (delBtn) cardsEl.insertAdjacentHTML("beforeend", delBtn);
+    if (filtersOn() && !Object.keys(L.pos).length) {
+      cardsEl.insertAdjacentHTML("beforeend", '<div class="tm-empty-filter" style="left:' + LEFT + "px;top:" + TOP + 'px"><span>' +
+        esc(S.no_match) + '</span><button type="button" class="tm-btn" data-act="clear-filters">' + esc(S.clear_filters) + "</button></div>");
+    }
   }
 
   function applyHighlight() {
@@ -1462,24 +1662,39 @@
       var id = c.dataset.id;
       var t = T(id);
       c.classList.toggle("dim", !!(chain && !chain.has(id)));
+      c.classList.toggle("up", !!(chain && chain.up.has(id)));
+      c.classList.toggle("down", !!(chain && chain.down.has(id)));
       c.classList.toggle("fout", !!(q && t && !matchesFilter(t, q)));
     });
+    // Upstream arrows lead into the focused card, downstream ones lead out of it.
+    function direction(from, to) {
+      if (!chain) return "";
+      if (chain.up.has(from) && (to === focus || chain.up.has(to))) return "up";
+      if (chain.down.has(to) && (from === focus || chain.down.has(from))) return "down";
+      return "";
+    }
+    function marker(dir, on) {
+      return "url(#" + (!on ? "tm-arr" : dir === "up" ? "tm-arrU" : "tm-arrH") + ")";
+    }
     edgesEl.querySelectorAll("path.tm-edge").forEach(function (p) {
       if (p.classList.contains("sel")) return;
       var from = p.dataset.from;
       var to = p.dataset.to;
       var isTrans = p.dataset.trans === "1";
+      var dir = direction(from, to);
+      p.classList.toggle("up", dir === "up");
+      p.classList.toggle("down", dir === "down");
       if (isTrans) {
         var reveal = !!(focus && (focus === from || focus === to));
         p.classList.toggle("rev", reveal);
         p.classList.toggle("hl", reveal);
-        p.setAttribute("marker-end", reveal ? "url(#tm-arrH)" : "url(#tm-arr)");
+        p.setAttribute("marker-end", marker(dir, reveal));
         return;
       }
       var on = !!(chain && chain.has(from) && chain.has(to));
       p.classList.toggle("hl", on);
       p.classList.toggle("dim", !!(chain && !on));
-      p.setAttribute("marker-end", on ? "url(#tm-arrH)" : "url(#tm-arr)");
+      p.setAttribute("marker-end", marker(dir, on));
     });
     edgesEl.querySelectorAll("path.tm-edge-hit[data-trans='1']").forEach(function (h) {
       var reveal = !!(focus && (focus === h.dataset.from || focus === h.dataset.to)) ||
@@ -1810,6 +2025,8 @@
       unlink(ui.selEdge.from, ui.selEdge.to);
     } else if (act === "lane-del" && canEdit()) {
       deleteGroup(b.dataset.g);
+    } else if (act === "clear-filters") {
+      clearFilters();
     }
   });
 
@@ -2077,6 +2294,7 @@
     ui.selected = id;
     ui.selEdge = ui.hover = null;
     if (!matchesFilter(T(id), ui.filter.trim().toLowerCase())) ui.filter = "";
+    if (T(id)) ui.hiddenGroups.delete(T(id).group);
     render();
     focusCard(id);
     if (phone.matches) document.getElementById("tm-p-close").focus();

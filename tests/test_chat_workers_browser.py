@@ -2,7 +2,6 @@
 import os
 import socket
 import sys
-from pathlib import Path
 from threading import Thread
 
 import pytest
@@ -10,7 +9,10 @@ import uvicorn
 
 from baton import web
 from baton.config import Settings
-from test_chat_browser import ARTIFACTS, chromium, contrast_failures  # noqa: F401 (fixture)
+import test_chat_browser as visual
+from test_chat_browser import ARTIFACTS, contrast_failures
+
+chromium = visual.chromium   # the same browser fixture as the chat's visual checks
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Set BATON_VISUAL_SMOKE=1 to run chat visual checks"

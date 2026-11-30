@@ -173,6 +173,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.
 - 2026-11-30 (claude-code): Added GN-66: Google's terms for `agy` on consumer plans; Gemini's automated uses in Huo are reviewed again on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)).
 - 2026-11-30 (claude-code): GN-59: scheduled Town Hall runs start like Run now (live, Stop, counted, the tick no longer waits); finished sessions leave memory after 15 min or past 20.
 - 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.
@@ -180,4 +181,3 @@ links:
 - 2026-11-30 (claude-code): GN-46: Docker runs again on the PC; agents image built; a container edits Windows files, and git now works in a mounted repo (`safe.directory` for `/workspace` only). Added GN-65 (Marco): sign in the CLIs in the sandbox.
 - 2026-11-30 (claude-code): GN-46, part 1: model and effort change between turns in the agents chat, marked by a line that survives a reload; All permissions says what is missing. Mode switch to do ([docs](docs/agents-chat.md)).
 - 2026-11-30 (claude-code): Added GN-64: a plan to keep STATUS.md from growing (archive finished tasks and old decisions, `baton status compact`).
-- 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).

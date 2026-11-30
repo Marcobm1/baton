@@ -14,7 +14,10 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   body.page-chat main { padding: 0; height: 100vh; height: 100dvh; }
 }
 
+/* One row as tall as the screen: without it the row grew to the conversation list,
+   pushing the composer off the screen and leaving the list with nothing to scroll. */
 .chat-shell { flex: 1; min-height: 0; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr);
+              grid-template-rows: minmax(0, 1fr);
               gap: 0; position: relative; max-width: none; margin: 0; overflow: hidden; }
 .chat-pane { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .chat-sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 85vw); z-index: 40;
@@ -50,7 +53,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 
 @media (min-width: 960px) {
   .chat-shell { grid-template-columns: 260px minmax(0, 1fr); align-items: stretch; }
-  .chat-sidebar { position: static; top: auto; height: 100%; width: auto;
+  .chat-sidebar { position: static; top: auto; height: 100%; min-height: 0; width: auto;
                   transform: none; border: 0; border-right: 1px solid var(--line); border-radius: 0;
                   z-index: 1; box-shadow: none; background: var(--sidebar); }
   .chat-sidebar-backdrop, .sidebar-toggle { display: none; }

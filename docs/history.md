@@ -379,6 +379,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).
 - 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.
 - 2026-11-30 (claude-code): CH-13: a queue in the local chat (sent when the answer ends, held after Stop or an error) and Send now: steered into the harness loop with tools, stop-and-send without. Locked coloured chips keep readable contrast. The chat plan is complete.
 - 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.

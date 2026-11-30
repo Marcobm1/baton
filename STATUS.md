@@ -81,9 +81,17 @@ links:
 - [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
 - [ ] [GN-65] (Marco) Sign in Claude Code, Codex and Gemini inside the sandbox
   The image `baton-agents-sandbox:latest` was built on the PC on 2026-11-30, but no CLI has an auth
-  volume yet (GN-35 was ticked without them). Run `baton sandbox-login claude-code`, then `codex`
-  and `gemini`, from the Baton folder. Verify: All permissions is enabled for that agent in `/chat`,
-  and switching a running conversation to it keeps what was said (checked so far with OpenCode only).
+  volume yet (GN-35 was ticked without them). Run `baton sandbox-login claude-code`, then `codex`,
+  from the Baton folder (`gemini` waits for GN-66). Verify: All permissions is enabled for that agent
+  in `/chat`, and switching a running conversation to it keeps what was said (checked so far with
+  OpenCode only).
+- [ ] [GN-66] 2026-12-03: re-check Antigravity's terms; if unchanged, lock Gemini's automated uses
+  Google's FAQ and staff answers (Nov 2026) say a consumer plan may not run `agy` inside third-party
+  agents or apps, nor unattended (forum thread 200697; antigravity.google/docs/faq). Detail in
+  [docs/gemini-terms.md](docs/gemini-terms.md). On 2026-12-03 read them again. If unchanged, turn off
+  (do not remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the 5-minute
+  quota poll, behind one setting; keep the interactive chat. Verify: each place says why it is off.
+  Recommended: claude-code, claude-opus-5-5, high
 - [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
 - [x] [GN-58] 2026-11-29 Stop background work from failing silently (after: GN-47)
 - [x] [GN-59] 2026-11-30 Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
@@ -140,6 +148,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-30 (Marco): Gemini's uses that Google's terms may not allow stay as they are until 2026-12-03 (no Gemini quota until then); if the terms are unchanged, they are switched off, not removed (GN-66).
 - 2026-11-30 (Marco): the local chat's queue lives in the page; with tools, Send now joins the running loop through an inbox on the run ([how](docs/local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).
 - 2026-11-30: a chat worker is an ordinary task linked to its conversation; its result reaches the chat's agent only through the composer, after a click ([how](docs/agents-chat.md#nothing-reaches-the-agent-by-itself)).
 - 2026-11-30 (Marco): CLI agents hand over a step as a `step-for-you` block in their answer, not through a tool of Baton's; a local model uses a `step_for_you` tool ([how](docs/agents-chat.md#step-for-you-ch-06-2026-11-30)).
@@ -164,6 +173,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): Added GN-66: Google's terms for `agy` on consumer plans; Gemini's automated uses in Huo are reviewed again on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)).
 - 2026-11-30 (claude-code): GN-59: scheduled Town Hall runs start like Run now (live, Stop, counted, the tick no longer waits); finished sessions leave memory after 15 min or past 20.
 - 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.
 - 2026-11-30 (claude-code): GN-46: All permissions checked end to end on Windows: OpenCode with Inkling in its container edited a Windows file. The sandbox now passes llama-server's `--cors-origins localhost` check.
@@ -171,4 +181,3 @@ links:
 - 2026-11-30 (claude-code): GN-46, part 1: model and effort change between turns in the agents chat, marked by a line that survives a reload; All permissions says what is missing. Mode switch to do ([docs](docs/agents-chat.md)).
 - 2026-11-30 (claude-code): Added GN-64: a plan to keep STATUS.md from growing (archive finished tasks and old decisions, `baton status compact`).
 - 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).
-- 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).

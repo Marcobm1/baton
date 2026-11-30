@@ -392,7 +392,8 @@ async def task_create(
         if not project or where == "cloud":
             raise HTTPException(400, "Map tasks require a tracked project and local runner.")
         try:
-            items = execution_items(project.status.source, project.status.owner_tag)
+            items = execution_items(project.status.source, project.status.owner_tag,
+                                    project.status.archived_ids)
             order = execution_order(items, status_task_id)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc

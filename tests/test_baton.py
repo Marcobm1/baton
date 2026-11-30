@@ -274,8 +274,9 @@ def test_check_warns_about_a_status_that_grew_into_a_diary(tmp_path, capsys):
         f"1 line over {MAX_LINE} characters (line {len(long_line.splitlines())}): put the detail in a doc and link it"]
 
     big = short + "".join(f"- 2026-01-01 (test): entry {i} " + "y" * 60 + "\n" for i in range(MAX_BYTES // 80 + 1))
-    (warning,) = size_warnings(big)
-    assert "limit 20 KB" in warning and "docs/history.md" in warning
+    size, log = size_warnings(big)
+    assert "limit 10 KB" in size and "baton status compact" in size
+    assert log.startswith("Log: ") and "docs/history.md" in log
 
     path = tmp_path / "STATUS.md"
     path.write_text(big, encoding="utf-8")

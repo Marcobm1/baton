@@ -132,8 +132,10 @@ See [self-update and recovery](docs/self-update.md) for the handoff details.
    paste the block there too).
 
 3. Check the file with `baton check STATUS.md`. It also warns, without failing,
-   when the file passes 20 KB or has a line over 300 characters: every agent
-   reads `STATUS.md` before it starts, so keep one line per finished entry.
+   when the file passes 10 KB, a section passes its cap, or a line passes 300
+   characters: every agent reads `STATUS.md` before it starts. Then
+   `baton status compact` moves finished tasks, older decisions and older log
+   lines to archives in `docs/` ([why and how](docs/status-size.md)).
 
 That's all: the next time the page refreshes (every 5 minutes, or with the
 *Refresh* button) the project appears.

@@ -13,6 +13,10 @@ that there is still a single source of truth shared by humans and AI agents:
       Recommended: claude-code, opus, medium
       - [ ] GET /tasks
 
+A dependency on a task archived in ``docs/tasks-done.md`` (``archived`` IDs)
+is kept in the text as ``done_deps``: it is finished, so it never blocks, and
+the map does not draw it.
+
 Legacy ``STATUS.md`` files without ``### Group (PFX)`` headings or ``[ID]``
 prefixes are parsed into a read-only preview (provisional ``GN-01``… IDs) until
 the owner explicitly enables the map with one clean commit.
@@ -105,6 +109,7 @@ class MapTask:
     subs: list[Subtask] = field(default_factory=list)
     recommended: dict[str, str] = field(default_factory=dict)
     repo: str = ""
+    done_deps: list[str] = field(default_factory=list)  # archived prerequisites (finished)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -119,6 +124,7 @@ class MapTask:
             "subs": [s.to_dict() for s in self.subs],
             "recommended": dict(self.recommended),
             "repo": self.repo,
+            "done_deps": list(self.done_deps),
         }
 
 
@@ -379,8 +385,11 @@ def transitive_edges(tasks: list[MapTask]) -> list[tuple[str, str]]:
 
 
 def parse_status_map(source: str, *, owner_tag: str = DEFAULT_OWNER_TAG, strict: bool = False,
-                     existing_titles: dict[str, str] | None = None) -> TaskMap:
-    """Parse the ``## Next`` section of a ``STATUS.md`` into a ``TaskMap``."""
+                     existing_titles: dict[str, str] | None = None,
+                     archived: frozenset[str] | set[str] = frozenset()) -> TaskMap:
+    """Parse the ``## Next`` section of a ``STATUS.md`` into a ``TaskMap``.
+
+    ``archived`` holds the IDs of finished tasks moved to ``docs/tasks-done.md``."""
     tag = normalize_owner_tag(owner_tag)
     if strict:
         source = "".join(dropwhile(lambda line: not line.strip(), source.splitlines(keepends=True)))
@@ -515,7 +524,7 @@ def parse_status_map(source: str, *, owner_tag: str = DEFAULT_OWNER_TAG, strict:
         if problems:
             raise ValueError("; ".join(problems))
         groups, tasks = validate_map_payload([g.to_dict() for g in groups], [t.to_dict() for t in tasks],
-                                             existing_titles=existing_titles)
+                                             existing_titles=existing_titles, archived=archived)
         return TaskMap(groups=groups, tasks=tasks, enabled=True)
 
     if not groups:
@@ -529,6 +538,10 @@ def parse_status_map(source: str, *, owner_tag: str = DEFAULT_OWNER_TAG, strict:
         for dep in task.deps:
             if dep == task.id:
                 problems.append(f"{task.id} cannot depend on itself")
+                continue
+            if dep not in valid_ids and dep in archived:
+                if dep not in task.done_deps:
+                    task.done_deps.append(dep)
                 continue
             if dep not in valid_ids:
                 problems.append(f"{task.id} depends on unknown task {dep}")
@@ -560,8 +573,12 @@ def parse_status_map(source: str, *, owner_tag: str = DEFAULT_OWNER_TAG, strict:
 
 
 def validate_map_payload(groups_raw: Any, tasks_raw: Any, *,
-                         existing_titles: dict[str, str] | None = None) -> tuple[list[Group], list[MapTask]]:
-    """Strictly validate groups and tasks submitted by the browser before writing STATUS.md."""
+                         existing_titles: dict[str, str] | None = None,
+                         archived: frozenset[str] | set[str] = frozenset()) -> tuple[list[Group], list[MapTask]]:
+    """Strictly validate groups and tasks submitted by the browser before writing STATUS.md.
+
+    A dependency on an ``archived`` ID (or listed in ``done_deps``) is kept as a
+    finished prerequisite; any other unknown dependency is an error."""
     if not isinstance(groups_raw, list) or not groups_raw:
         raise ValueError("At least one group is required.")
     if len(groups_raw) > MAX_GROUPS:
@@ -639,10 +656,11 @@ def validate_map_payload(groups_raw: Any, tasks_raw: Any, *,
             subs.append(Subtask(text=text, done=bool(s.get("done", False))))
 
         raw_deps = item.get("deps") or []
-        if not isinstance(raw_deps, list):
+        raw_done = item.get("done_deps") or []
+        if not isinstance(raw_deps, list) or not isinstance(raw_done, list):
             raise ValueError(f"Task {tid} deps must be a list.")
         deps: list[str] = []
-        for d in raw_deps:
+        for d in raw_deps + raw_done:
             did = str(d or "").strip().upper()
             if not did:
                 continue
@@ -669,6 +687,9 @@ def validate_map_payload(groups_raw: Any, tasks_raw: Any, *,
         ))
 
     for task in tasks:
+        # An archived task is finished: the dependency stays in the text but never blocks.
+        task.done_deps = [d for d in task.deps if d not in task_ids and d in archived]
+        task.deps = [d for d in task.deps if d not in task.done_deps]
         missing = [d for d in task.deps if d not in task_ids]
         if missing:
             raise ValueError(f"Task {task.id} depends on unknown task(s): {', '.join(missing)}.")
@@ -724,7 +745,8 @@ def _merge_items(base, local, remote):
     return merged
 
 
-def merge_task_maps(base: TaskMap, local: TaskMap, remote: TaskMap) -> TaskMap:
+def merge_task_maps(base: TaskMap, local: TaskMap, remote: TaskMap,
+                    archived: frozenset[str] | set[str] = frozenset()) -> TaskMap:
     """Merge by stable ID, rejecting overlapping edits and invalid combined graphs."""
     if not remote.enabled or remote.problems:
         raise ValueError("The remote task map needs review.")
@@ -739,7 +761,7 @@ def merge_task_maps(base: TaskMap, local: TaskMap, remote: TaskMap) -> TaskMap:
         task_ids.extend(_merge_order(*lanes, {key for key, t in tasks.items() if t.group == gid}))
     checked_groups, checked_tasks = validate_map_payload(
         [groups[key].to_dict() for key in group_ids], [tasks[key].to_dict() for key in task_ids],
-        existing_titles={t.id: t.title for t in remote.tasks},
+        existing_titles={t.id: t.title for t in remote.tasks}, archived=archived,
     )
     return TaskMap(groups=checked_groups, tasks=checked_tasks, enabled=True)
 
@@ -770,7 +792,7 @@ def serialize_next_body(
             if t.owner:
                 parts.append(tag)
             parts.append(t.title)
-            deps = [d for d in t.deps if d in valid_ids]
+            deps = [d for d in t.deps if d in valid_ids] + [d for d in t.done_deps if d not in valid_ids]
             line = " ".join(parts)
             if deps:
                 line += f" (after: {', '.join(deps)})"
@@ -875,11 +897,15 @@ def apply_map_to_source(
     )
 
 
-def execution_items(source: str, owner_tag: str) -> dict[str, MapTask]:
-    """Reject ambiguous IDs or edges before using the map to launch agents."""
+def execution_items(source: str, owner_tag: str,
+                    archived: frozenset[str] | set[str] = frozenset()) -> dict[str, MapTask]:
+    """Reject ambiguous IDs or edges before using the map to launch agents.
+
+    Dependencies on ``archived`` (finished) tasks are satisfied, not missing."""
     section = next_markdown(source)
-    titles = {t.id: t.title for t in parse_status_map(section, owner_tag=owner_tag).tasks}
-    parsed = parse_status_map(section, owner_tag=owner_tag, strict=True, existing_titles=titles)
+    titles = {t.id: t.title for t in parse_status_map(section, owner_tag=owner_tag, archived=archived).tasks}
+    parsed = parse_status_map(section, owner_tag=owner_tag, strict=True, existing_titles=titles,
+                              archived=archived)
     return {t.id: t for t in parsed.tasks}
 
 

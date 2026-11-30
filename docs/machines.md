@@ -63,3 +63,24 @@ health heartbeats from extra computers or servers (over Tailscale or HTTPS).
   successful alert deliveries stamp `alerts.notified_at` in `baton.sqlite3`.
   (A conversational Telegram assistant using OpenCode models is intentionally
   kept as a separate project so it stays isolated from Baton's credentials.)
+
+## Planned: longer Telegram task reports (GN-71)
+
+Spec from Marco (2026-11-30), moved here from `STATUS.md` to keep it short.
+
+Today `notify.format_task` sends only the first line of the report, cut at 260
+characters. Build the message from the report's sections (`artifacts.py`
+already parses them) and keep the webhook as it is.
+
+- Content: the full Summary; Goals met (each Checks item as ✅/❌, and whether
+  the task's own "verify" criteria were met); main Changes (up to 5, then
+  "+N more"); `Map:` changes (GN-68); Next (what Marco must decide or do).
+- Also: agent, model and effort; duration; PR merged or waiting; the next task
+  of the chain if one starts; a link to the task page (Tailscale address when
+  set). Failed tasks: the error and the step where it stopped.
+- Stay under Telegram's 4096 characters (trim per section, never mid-word),
+  send with HTML parse mode and escape `<`, `>` and `&`; a "Short / Detailed"
+  choice in Settings, Detailed by default.
+- Verify: tests for done, merged, failed and chain-stopped tasks with long
+  reports, escaping, and the 4096 limit; then a real test message from
+  Settings to Marco's chat.

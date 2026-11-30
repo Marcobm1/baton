@@ -68,6 +68,7 @@ from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, review_verdict as review_verdict
 from .review_merge import finish_pr, pick_reviewer, resolve_reviewer_model, run_review, wait_for_tests
+from .status import archived_tasks, uses_archive
 from .task_map import execution_items, execution_order
 from .task_models import catalog
 from .task_store import (
@@ -231,7 +232,11 @@ class Runner:
         maps = {}
         for pid in {t.status_project_id for t in candidates if t.status_project_id}:
             try:
-                maps[pid] = execution_items(self.github.map_source(pid), self.owner_tag)
+                source = self.github.map_source(pid)
+                archived = frozenset()
+                if uses_archive(source):
+                    archived = archived_tasks(self.github.map_archive(pid))[0]
+                maps[pid] = execution_items(source, self.owner_tag, archived)
             except ValueError as exc:
                 maps[pid] = f"Waiting for a valid checklist: {exc}"
             except Exception:

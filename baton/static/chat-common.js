@@ -1604,8 +1604,10 @@
   // The agent's plan above the composer (CH-03): one line when folded
   // ("2 of 5 · running the tests"), the whole checklist when opened. It only
   // shows what the agent reported; nothing here runs anything.
-  function createPlanView(box, T) {
+  // `opts.itemAction(entry, li)` may add a control to each item (CH-07: send it to a worker).
+  function createPlanView(box, T, opts) {
     var entries = [];
+    var itemAction = opts && opts.itemAction;
     function render() {
       if (!box) return;
       var open = !!(box.firstChild && box.firstChild.open);
@@ -1631,6 +1633,7 @@
         item.appendChild(mark);
         item.appendChild(el("span", "cc-plan-text", e.content));
         item.appendChild(el("span", "sr-only", " (" + ((T["st_" + e.status]) || e.status) + ")"));
+        if (itemAction) itemAction(e, item);
         list.appendChild(item);
       });
       fold.appendChild(list);

@@ -258,6 +258,13 @@ class ChatHistory:
             "thread_title": new_title,
         }
 
+    def has_meta(self, thread_id: str, meta: str) -> bool:
+        """Whether the thread already has a message with this meta (a worker's result, CH-07)."""
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT 1 FROM chat_messages WHERE thread_id = ? AND meta = ? LIMIT 1",
+                               (thread_id, meta)).fetchone()
+        return row is not None
+
     def replace_messages(
         self,
         thread_id: str,

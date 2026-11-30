@@ -301,6 +301,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     for name in ("status_project_id", "status_task_id", "predecessor_runs"):
         if name not in cols:
             conn.execute(f"ALTER TABLE tasks ADD COLUMN {name} TEXT")
+    if "chat_thread_id" not in cols:
+        # The chat conversation that launched the task as a worker (CH-07).
+        conn.execute("ALTER TABLE tasks ADD COLUMN chat_thread_id TEXT NOT NULL DEFAULT ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_chat_thread ON tasks(chat_thread_id)")
     msg_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_messages)")}
     if msg_cols and "tools" not in msg_cols:
         # Tool calls of an assistant turn (JSON list), so a reopened chat

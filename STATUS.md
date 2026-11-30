@@ -86,6 +86,7 @@ links:
   show Marco a list of open tasks that work elsewhere finished or made obsolete, with a link to the evidence for each.
   Verify with two fake projects: list the stale task and its evidence, then write a change only after Marco accepts it.
   Recommended: claude-code, opus, medium
+- [x] [GN-70] 2026-11-30 Tests no longer depend on the PC's Docker sandbox (updates were rolled back)
 - [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
   `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
   existed after an unfinished `codex login --device-auth` (no `auth.json`): Huo offered All
@@ -151,6 +152,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-30: tests never depend on this computer's Docker images, volumes or logins; `tests/conftest.py` hides the host sandbox ([docs/self-update.md](docs/self-update.md#tests-that-pass-in-ci-but-fail-on-the-pc-gn-70-2026-11-30)).
 - 2026-11-30 (Marco): the agent that finishes a task also ticks, with a reason, the tasks its work made done, obsolete or duplicated; it never deletes them or touches owner tasks ([docs/map-upkeep.md](docs/map-upkeep.md)).
 - 2026-11-30 (Marco): Gemini's uses that Google's terms may not allow stay as they are until 2026-12-03 (no Gemini quota until then); if the terms are unchanged, they are switched off, not removed (GN-66).
 - 2026-11-30 (Marco): the local chat's queue lives in the page; with tools, Send now joins the running loop through an inbox on the run ([how](docs/local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).
@@ -177,6 +179,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-70: self-update to 40a48b8 rolled back on the PC: two chat tests asked the real Docker, which now has the signed-in sandbox. `tests/conftest.py` hides it; checked on the PC (15 passed).
 - 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
 - 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
@@ -184,4 +187,3 @@ links:
 - 2026-11-30 (claude-code): Added GN-66: Google's terms for `agy` on consumer plans; Gemini's automated uses in Huo are reviewed again on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)).
 - 2026-11-30 (claude-code): GN-59: scheduled Town Hall runs start like Run now (live, Stop, counted, the tick no longer waits); finished sessions leave memory after 15 min or past 20.
 - 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.
-- 2026-11-30 (claude-code): GN-46: All permissions checked end to end on Windows: OpenCode with Inkling in its container edited a Windows file. The sandbox now passes llama-server's `--cors-origins localhost` check.

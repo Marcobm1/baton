@@ -1069,6 +1069,18 @@ setting stays as it is, so a web page in the browser is still refused, and
 llama-server still listens on 127.0.0.1 only. Checked by hand first: with the
 header, OpenCode in the container answered through Inkling.
 
+**End to end through Huo** (2026-11-30): a `/chat` conversation with OpenCode,
+Inkling 2 Mini and All permissions in the scratch folder ran in its container
+(`isolated`). Asked to add a line to a file created on Windows, it did, keeping
+the file's CRLF line endings, and Windows showed the new line. No approval was
+asked, as All permissions intends.
+
+One limit: `safe.directory` covers exactly `/workspace`, the folder that was
+chosen. A repository in a *subfolder* of it (possible in the scratch folder) is
+still refused by git. The container's git (2.39, Debian 12) does not support
+`/workspace/*`, and `*` would trust every repository the container sees. In
+normal use the chosen folder is the repository itself, and that works.
+
 So the container can make Windows-native edits, and a separate host mode is not
 needed for that. This keeps the permission boundary simple: All permissions
 always means "inside the container, this folder only".

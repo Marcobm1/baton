@@ -359,6 +359,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.
 - 2026-11-30 (claude-code): CH-07: workers from the agents chat (plan items, answers, menu). The task keeps `chat_thread_id`; launch and result are saved as lines of the conversation. Tested with a fake agent and in a browser; not yet with the real agents on the PC.
 - 2026-11-30 (claude-code): CH-06: step-for-you cards for the four agents (a block in the answer) and for local models (a handoff tool that waits for Done or Skip). Nothing runs. Checked on the PC with Claude Code, Codex and Gemini.
 - 2026-11-29 (claude-code): CH-05: a goal for agent chats. Baton sends "continue" after a turn that did not meet it, up to a cap of 1 to 10, and stops on a message, Stop, an unanswered approval, an error or low quota. Checked on the PC with Claude Code and Codex; Gemini stopped on its real quota.

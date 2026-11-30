@@ -267,6 +267,19 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-26: UX-1/2/3 overhaul: global UI decluttering, Projects & Tasks remodel with automatic `git diff --cached --numstat`, structured agent reports, secure local `.baton-artifacts/` image gallery, and Telegram `sendPhoto` delivery.
 
 ### Finished tasks with their original detail
+
+- [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
+  In `/chat`, find which providers and local models allow changing the model (and the family, where
+  feasible) and the permission mode after the first message. Prefer updates between turns. Where the
+  backend needs a new session, carry the context forward and make the switch visible. Verify the
+  effective settings on the next turn and after reload.
+  Make **All permissions** usable for editing real files in the selected Windows workspace. Diagnose why
+  the option is disabled, check Docker, image and provider readiness and the writable workspace mount,
+  and explain missing setup in Chat. If the container cannot do Windows-native edits, assess a separate
+  opt-in host mode and document its permission boundary.
+  Verify on Windows with Docker unavailable and configured, and with a temporary file whose edit is
+  visible from Windows. Cover permission changes during an active turn and unsupported providers.
+  Recommended: codex, gpt-6.2-sol, high
 - [x] [GN-01] 2026-11-25 Hardening Phases 1–3 (security, auth, Job Objects, modularization, SQLite WAL, live task SSE, readable Gemini logs)
 - [x] [GN-02] 2026-11-25 Isolated Docker container for the All permissions mode (`baton/sandbox.py`, `docker/opencode-sandbox.Dockerfile`, hardlink guard)
 - [x] [GN-03] 2026-11-25 (Marco) Verify Phases 1–3 on Windows, enable BATON_ACCESS_KEY, sign in on desktop/phone, and build Docker sandbox image
@@ -359,6 +372,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-30 (claude-code): CH-13: a queue in the local chat (sent when the answer ends, held after Stop or an error) and Send now: steered into the harness loop with tools, stop-and-send without. Locked coloured chips keep readable contrast. The chat plan is complete.
 - 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.
 - 2026-11-30 (claude-code): CH-07: workers from the agents chat (plan items, answers, menu). The task keeps `chat_thread_id`; launch and result are saved as lines of the conversation. Tested with a fake agent and in a browser; not yet with the real agents on the PC.
 - 2026-11-30 (claude-code): CH-06: step-for-you cards for the four agents (a block in the answer) and for local models (a handoff tool that waits for Done or Skip). Nothing runs. Checked on the PC with Claude Code, Codex and Gemini.

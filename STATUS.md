@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Make Chat settings editable and enable full-permission Windows workspace edits"
+next: "Town Hall: drop finished sessions from memory and run schedules like live sessions"
 updated: 2026-11-30
 updated_by: claude-code
 open_source: true
@@ -78,22 +78,12 @@ links:
 - [x] [GN-41] 2026-11-29 Sync task-map instructions to honeypot-awareness
 - [x] [GN-42] 2026-11-30 Sync task-map instructions to townhall
 - [x] [GN-43] 2026-11-30 Sync task-map instructions to proyectos
-- [ ] [GN-46] Make Chat settings editable and enable full-permission Windows workspace edits
-  In `/chat`, find which providers and local models allow changing the model (and the family, where
-  feasible) and the permission mode after the first message. Prefer updates between turns. Where the
-  backend needs a new session, carry the context forward and make the switch visible. Verify the
-  effective settings on the next turn and after reload.
-  Make **All permissions** usable for editing real files in the selected Windows workspace. Diagnose why
-  the option is disabled, check Docker, image and provider readiness and the writable workspace mount,
-  and explain missing setup in Chat. If the container cannot do Windows-native edits, assess a separate
-  opt-in host mode and document its permission boundary.
-  Verify on Windows with Docker unavailable and configured, and with a temporary file whose edit is
-  visible from Windows. Cover permission changes during an active turn and unsupported providers.
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
 - [ ] [GN-65] (Marco) Sign in Claude Code, Codex and Gemini inside the sandbox
   The image `baton-agents-sandbox:latest` was built on the PC on 2026-11-30, but no CLI has an auth
   volume yet (GN-35 was ticked without them). Run `baton sandbox-login claude-code`, then `codex`
-  and `gemini`, from the Baton folder. Verify: All permissions is enabled for that agent in `/chat`.
+  and `gemini`, from the Baton folder. Verify: All permissions is enabled for that agent in `/chat`,
+  and switching a running conversation to it keeps what was said (checked so far with OpenCode only).
 - [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
 - [x] [GN-58] 2026-11-29 Stop background work from failing silently (after: GN-47)
 - [ ] [GN-59] Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
@@ -179,6 +169,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.
 - 2026-11-30 (claude-code): GN-46: All permissions checked end to end on Windows: OpenCode with Inkling in its container edited a Windows file. The sandbox now passes llama-server's `--cors-origins localhost` check.
 - 2026-11-30 (claude-code): GN-46: Docker runs again on the PC; agents image built; a container edits Windows files, and git now works in a mounted repo (`safe.directory` for `/workspace` only). Added GN-65 (Marco): sign in the CLIs in the sandbox.
 - 2026-11-30 (claude-code): GN-46, part 1: model and effort change between turns in the agents chat, marked by a line that survives a reload; All permissions says what is missing. Mode switch to do ([docs](docs/agents-chat.md)).
@@ -186,4 +177,3 @@ links:
 - 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).
 - 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).
 - 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.
-- 2026-11-30 (claude-code): CH-13: a queue in the local chat (sent when the answer ends, held after Stop or an error) and Send now: steered into the harness loop with tools, stop-and-send without. Locked coloured chips keep readable contrast. The chat plan is complete.

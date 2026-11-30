@@ -1028,6 +1028,17 @@ What the new session does not have is the old one's internal state: files it had
 read, tool output, its own compacted summary. It knows what was *said*, not
 everything that was *seen*. That is why the chip says so before the click.
 
+Checked on Marco's PC (2026-11-30) with OpenCode and Inkling 2 Mini in the scratch
+folder. In Confirm, the owner asked it to remember a keyword, GIRASOL. Inkling tried
+a command, which asked first and was denied. Between turns the mode chip
+switched to All permissions: a new session in the container, with the line in
+the conversation. Asked to add "the keyword from before" to a file, it did so
+without asking. Its reasoning names the earlier conversation as the source, and
+it even set aside an old test file in the folder that says "girasol 42". Windows
+showed the line. After a reload the line and the chip were still there, and
+switching back to Confirm worked. Claude Code, Codex and Gemini wait for their
+login in the sandbox (GN-65).
+
 `Shift+Tab` still cycles the mode before the first message, but not in a running
 conversation. Raising a running agent to All permissions takes a deliberate click
 in the chip, not a stray key.

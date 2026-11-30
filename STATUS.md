@@ -80,6 +80,12 @@ links:
 - [x] [GN-43] 2026-11-30 Sync task-map instructions to proyectos
 - [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
 - [x] [GN-65] 2026-11-30 (Marco) Sign in Claude Code and Codex inside the sandbox (Gemini waits for GN-66)
+- [x] [GN-68] 2026-11-30 The agent that finishes a task also closes tasks its work made done or obsolete
+- [ ] [GN-69] Later: periodic review of the task maps of every project (after: GN-68)
+  GN-68 only sees one repository. Add a weekly or on-demand run with a cheap model that reads every tracked STATUS.md and
+  proposes closing tasks already done or obsolete elsewhere, as a list Marco accepts; it changes nothing by itself.
+  Verify: a fake project with a task finished in another repo is listed, and nothing is written without the click.
+  Recommended: claude-code, opus, medium
 - [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
   `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
   existed after an unfinished `codex login --device-auth` (no `auth.json`): Huo offered All
@@ -149,6 +155,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-30 (Marco): the agent that finishes a task also ticks, with a reason, the tasks its work made done, obsolete or duplicated; it never deletes them or touches owner tasks ([docs/map-upkeep.md](docs/map-upkeep.md)).
 - 2026-11-30 (Marco): Gemini's uses that Google's terms may not allow stay as they are until 2026-12-03 (no Gemini quota until then); if the terms are unchanged, they are switched off, not removed (GN-66).
 - 2026-11-30 (Marco): the local chat's queue lives in the page; with tools, Send now joins the running loop through an inbox on the run ([how](docs/local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).
 - 2026-11-30: a chat worker is an ordinary task linked to its conversation; its result reaches the chat's agent only through the composer, after a click ([how](docs/agents-chat.md#nothing-reaches-the-agent-by-itself)).
@@ -174,6 +181,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
 - 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
 - 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.
 - 2026-11-30 (claude-code): Added GN-66: Google's terms for `agy` on consumer plans; Gemini's automated uses in Huo are reviewed again on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)).
@@ -181,4 +189,3 @@ links:
 - 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.
 - 2026-11-30 (claude-code): GN-46: All permissions checked end to end on Windows: OpenCode with Inkling in its container edited a Windows file. The sandbox now passes llama-server's `--cors-origins localhost` check.
 - 2026-11-30 (claude-code): GN-46: Docker runs again on the PC; agents image built; a container edits Windows files, and git now works in a mounted repo (`safe.directory` for `/workspace` only). Added GN-65 (Marco): sign in the CLIs in the sandbox.
-- 2026-11-30 (claude-code): GN-46, part 1: model and effort change between turns in the agents chat, marked by a line that survives a reload; All permissions says what is missing. Mode switch to do ([docs](docs/agents-chat.md)).

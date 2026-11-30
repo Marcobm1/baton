@@ -150,6 +150,11 @@ def agy_events(output: str) -> tuple[str, dict]:
 
 NEXT_TASK_REQUEST_TEMPLATE = (
     "When you finish a task, mark its checklist item complete in the project's STATUS.md. "
+    "Then compare the other unchecked tasks there with what you just did: tick any your work "
+    "finished, made obsolete or duplicated, with the date and a short reason (for example "
+    "`- [x] [AP-03] YYYY-MM-DD Obsolete: covered by AP-02`), instead of deleting it, and fix "
+    "dependencies your work made wrong. Leave {owner_tag} tasks and tasks unrelated to your work "
+    "alone, and list each such change in your report as a \"Map:\" bullet under \"Changes:\". "
     "Prefix owner-only actions with {owner_tag}. Find links in tasks.json or on GitHub yourself. "
     "Prepare the first unchecked agent task under ## Next so an agent can do it independently. Reuse or add "
     "a short title and an indented description of the work and how to check it. "

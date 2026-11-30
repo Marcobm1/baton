@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Review task maps across projects
+next: "Keep STATUS.md from growing: archive finished tasks and old decisions"
 updated: 2026-11-30
 updated_by: codex
 open_source: true
@@ -22,122 +22,20 @@ links:
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
-### Chat (CH)
-- [x] [CH-01] 2026-11-29 Plan the chat improvement project
-- [x] [CH-02] 2026-11-29 Message while the agent works: queue and Send now (after: CH-01)
-- [x] [CH-03] 2026-11-29 Plan panel above the composer (after: CH-02)
-- [x] [CH-04] 2026-11-29 Context meter for agents and "Compact and continue" (after: CH-02)
-- [x] [CH-05] 2026-11-29 Goal: keep going, with limits (after: CH-04)
-- [x] [CH-06] 2026-11-30 Step for you: a card for what only Marco can do (after: CH-10)
-- [x] [CH-07] 2026-11-30 Workers from the chat, as tasks in the queue (after: CH-03)
-- [x] [CH-08] 2026-11-29 Attach documents: text, code and PDF (after: CH-01)
-- [x] [CH-09] 2026-11-29 Notes that carry over, global and per project (after: CH-08)
-- [x] [CH-10] 2026-11-29 Tool registry for the local harness (after: CH-01)
-- [x] [CH-11] 2026-11-29 Tools folder and a guided first tool (after: CH-10)
-- [x] [CH-12] 2026-11-30 See the loop: each round shown as it happens (after: CH-10)
-- [x] [CH-13] 2026-11-30 Message while a local model works (after: CH-02)
-- [x] [CH-14] 2026-11-30 Check CH-07, CH-12 and CH-13 with the real agents and a local model (after: CH-13)
-### General (GN)
-- [x] [GN-61] 2026-11-29 (Marco) Decide how chat and tasks work in a folder outside a repository
-- [x] [GN-62] 2026-11-29 Chat in work folders outside a repository (after: GN-61)
-- [x] [GN-63] 2026-11-29 Tasks in a work folder, without a repository (after: GN-62)
-  [Idea 7](docs/ideas.md#7-work-in-a-folder-that-is-not-a-repository-chat-and-tasks), option 1: Claude Code, Codex and Gemini only,
-  one at a time per folder, with a record of the files that changed. Verify with a fake agent: no git commands run, the record is right.
-  Recommended: claude-code, opus, high
-- [x] [GN-01] 2026-11-25 Hardening Phases 1–3
-- [x] [GN-02] 2026-11-25 Isolated Docker container for the All permissions mode
-- [x] [GN-03] 2026-11-25 (Marco) Verify Phases 1–3 on Windows, enable the access key and build the sandbox image
-- [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
-- [x] [GN-05] 2026-11-25 Monitoring for other computers and servers, and alerts
-- [x] [GN-06] 2026-11-26 Hardening Phase 4: open-source release cleanup
-- [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
-- [x] [GN-08] 2026-11-26 UX-2: Remodel Projects and Tasks views with automatic git diff stats
-- [x] [GN-09] 2026-11-26 UX-3: Structured agent reports, image gallery and Telegram photo
-- [x] [GN-10] 2026-11-26 (Marco) Configure the Telegram bot, owner tag and chat scratch folder, and test notifications
-- [x] [GN-11] 2026-11-26 Chat-1: Persistent chat history, better Markdown, sticky scroll, regenerate and edit
-- [x] [GN-12] 2026-11-26 Chat-2: Tool grouping, Chat-to-Task bridge and Telegram approval alerts
-- [x] [GN-13] 2026-11-26 Chat-3: Image attachments, system prompt presets and context meter
-- [x] [GN-14] 2026-11-26 Local model tool-calling harness in `/chat`
-- [x] [GN-15] 2026-11-26 UI-0: Fix invisible buttons and the always-visible "Convert to task" link
-- [x] [GN-16] 2026-11-26 UI-1: Near-black dark theme
-- [x] [GN-17] 2026-11-26 UI-2: Full-height `/chat` layout like Claude Code desktop
-- [x] [GN-18] 2026-11-26 UI-3: Composer as the control centre
-- [x] [GN-19] 2026-11-26 UI-4: Claude Code-style messages
-- [x] [GN-20] 2026-11-27 UI-5: One chat component for local models and agents
-- [x] [GN-21] 2026-11-26 Fix the flaky Windows test in `tests/test_models.py`
-- [x] [GN-22] 2026-11-27 Local SearXNG running on Marco's PC, `web_search` verified
-- [x] [GN-23] 2026-11-27 UI-6: `/chat` polish after review
-- [x] [GN-24] 2026-11-27 UI-8: Claude Code desktop look across the whole app, sidebar rail and mobile PWA
-- [x] [GN-25] 2026-11-27 Multi-CLI Docker sandbox for All permissions in `/chat`
-- [x] [GN-26] 2026-11-27 Town Hall dynamic 2–4 participant picker with live provider quotas
+### Task map and STATUS.md (TM)
 - [x] [GN-27] 2026-11-27 Interactive per-project task map
 - [x] [GN-28] 2026-11-27 TM-1: Task map layout scaling
-- [x] [GN-29] 2026-11-28 UI-7: Visual smoke test for /chat (screenshots + button contrast)
-- [x] [GN-33] 2026-11-28 TM-4: Dependency-aware runner & safe chain execution ("Queue up to here")
-- [x] [GN-30] 2026-11-29 Sync task-map instructions to Cairn
-- [x] [GN-41] 2026-11-29 Sync task-map instructions to honeypot-awareness
-- [x] [GN-42] 2026-11-30 Sync task-map instructions to townhall
-- [x] [GN-43] 2026-11-30 Sync task-map instructions to proyectos
-- [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
-- [x] [GN-65] 2026-11-30 (Marco) Sign in Claude Code and Codex inside the sandbox (Gemini waits for GN-66)
-- [x] [GN-68] 2026-11-30 The agent that finishes a task also closes tasks its work made done or obsolete
-- [ ] [GN-69] Review task maps across projects (after: GN-68)
-  Extend [GN-68](docs/map-upkeep.md) with a weekly or on-demand review by a cheap model. Read each tracked `STATUS.md` and
-  show Marco a list of open tasks that work elsewhere finished or made obsolete, with a link to the evidence for each.
-  Verify with two fake projects: list the stale task and its evidence, then write a change only after Marco accepts it.
-  Recommended: claude-code, opus, medium
-- [x] [GN-70] 2026-11-30 Tests no longer depend on the PC's Docker sandbox (updates were rolled back)
-- [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
-  `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
-  existed after an unfinished `codex login --device-auth` (no `auth.json`): Huo offered All
-  permissions and the turn failed with 401. Ask the CLI itself (`codex login status`, the Claude
-  and agy equivalents) in a throwaway container, cached for a few minutes; never read the files.
-  Verify: an empty volume shows the login step on the page. Recommended: claude-code, claude-opus-5-5, medium
-- [ ] [GN-66] 2026-12-03: re-check Antigravity's terms; if unchanged, lock Gemini's automated uses
-  Google's FAQ and staff answers (Nov 2026) say a consumer plan may not run `agy` inside third-party
-  agents or apps, nor unattended (forum thread 200697; antigravity.google/docs/faq). Detail in
-  [docs/gemini-terms.md](docs/gemini-terms.md). On 2026-12-03 read them again. If unchanged, turn off
-  (do not remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the 5-minute
-  quota poll, behind one setting; keep the interactive chat. Verify: each place says why it is off.
-  Recommended: claude-code, claude-opus-5-5, high
-- [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
-- [x] [GN-58] 2026-11-29 Stop background work from failing silently (after: GN-47)
-- [x] [GN-59] 2026-11-30 Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
-- [x] [GN-60] 2026-11-30 Task map: accept leading blank lines in the Markdown drawer, keep the stream open (after: GN-47)
-- [x] [GN-48] 2026-11-29 Rescue PR #91: Town Hall resilience, guest filtering and live SSE UX
-- [ ] [GN-49] Retry: make the pages faster, with before/after timings
-  Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
-  `/api` response times, static asset size), fix the slowest parts, and report a before/after table.
-  Recommended: claude-code, opus, medium
-- [ ] [GN-50] Remove leftover task worktrees and stop leaving them behind
-  `~/.baton/worktrees` holds 28 folders from finished, failed and cancelled tasks (all clean on 2026-11-29).
-  Find which task endings skip the cleanup, fix them with a test, and add a safe prune for existing ones
-  (only clean worktrees whose task is finished).
-  Recommended: codex, gpt-6.2-sol, medium
 - [x] [GN-31] 2026-11-28 TM-2: Task map commit coalescing, 3-way conflict merge & live SSE sync
 - [x] [GN-32] 2026-11-28 TM-3: Task map ergonomics (context menus, keyboard/deep-links, Kanban board view, editable STATUS.md drawer)
-- [x] [GN-34] 2026-11-27 (Marco) Try `web_search` from `/chat` with a local model
-- [x] [GN-35] 2026-11-28 (Marco) Build the agents sandbox image and sign in the CLIs for All permissions
-- [x] [GN-36] 2026-11-28 (Marco) Decide the layout of the local chat without models
-- [x] [GN-37] 2026-11-28 (Marco) Install Huo as a PWA on your phone over Tailscale
-- [x] [GN-38] 2026-11-28 (Marco) Live smoke check of Claude Code and Codex in `/chat` (Confirm approvals + resume)
-- [x] [GN-39] 2026-11-28 (Marco) Send a first real Gemini task from Baton
-- [x] [GN-40] 2026-11-28 (Marco) Live smoke checks: two queued tasks on one repo and a blocked card
+- [x] [GN-33] 2026-11-28 TM-4: Dependency-aware runner & safe chain execution ("Queue up to here")
 - [x] [GN-44] 2026-11-28 Review the project map and Kanvas integration
+- [x] [GN-30] 2026-11-29 Sync task-map instructions to Cairn
+- [x] [GN-41] 2026-11-29 Sync task-map instructions to honeypot-awareness
 - [x] [GN-45] 2026-11-29 (Marco) Review the Map-first plan and decide whether to prototype Kanvas (after: GN-44)
-- [x] [GN-51] 2026-11-29 RV-A: Reliability after the general review
-- [x] [GN-52] 2026-11-29 RV-B: Map as the first view of every project, with a one-row header (after: GN-51)
-- [x] [GN-53] 2026-11-29 RV-C: Visual cleanup across the app (after: GN-52)
-- [ ] [GN-57] RV-C2: Remaining copy and language clean-up (after: GN-53)
-  Left out of RV-C: symbols drawn by scripts (`task-map.js`, `chat-common.js`), task messages and quota
-  errors stored in English, the cryptic refresh line on Quotas, the long statistics column on Ranking,
-  13 help texts over 160 characters, and Town Hall session status and mode shown untranslated.
-  Recommended: claude-code, opus, medium
-- [x] [GN-54] 2026-11-29 RV-D: Reorganise the Town Hall page (after: GN-53)
-- [x] [GN-55] 2026-11-29 RV-E: Trim STATUS.md and warn about its size in `baton check` (after: GN-54)
-- [ ] [GN-56] Bring three Kanvas ideas to the native map (after: GN-52)
-  [Kanvas decision, point 4](docs/review-2026-11-29.md#kanvas): upstream/downstream highlighting, group and state filters, long arrows routed around cards.
-  Recommended: claude-code, opus, medium
+- [x] [GN-42] 2026-11-30 Sync task-map instructions to townhall
+- [x] [GN-43] 2026-11-30 Sync task-map instructions to proyectos
+- [x] [GN-60] 2026-11-30 Task map: accept leading blank lines in the Markdown drawer, keep the stream open (after: GN-47)
+- [x] [GN-68] 2026-11-30 The agent that finishes a task also closes tasks its work made done or obsolete
 - [ ] [GN-64] Keep STATUS.md from growing: archive finished tasks and old decisions
   On 2026-11-30 STATUS.md was 17.6 KB: `## Next` 9.7 KB, 5.9 KB of it finished tasks (70 done, 7 open); `## Decisions`
   4.2 KB with no cap. Log and Done recently are already capped. Rule: what only grows does not stay in the file every agent reads.
@@ -147,11 +45,119 @@ links:
   section in `baton check`, lower `MAX_BYTES` to about 10 KB, and update the rule in AGENTS.md here, in townhall and in proyectos.
   Verify: tests for compact, archived dependencies and progress; Baton's STATUS.md at 6–8 KB after one run.
   Recommended: claude-code, opus, medium
+- [ ] [GN-56] Bring three Kanvas ideas to the native map (after: GN-52)
+  [Kanvas decision, point 4](docs/review-2026-11-29.md#kanvas): upstream/downstream highlighting, group and state filters, long arrows routed around cards.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-69] Review task maps across projects (after: GN-68)
+  Extend [GN-68](docs/map-upkeep.md) with a weekly or on-demand review by a cheap model. Read each tracked `STATUS.md` and
+  show Marco a list of open tasks that work elsewhere finished or made obsolete, with a link to the evidence for each.
+  Verify with two fake projects: list the stale task and its evidence, then write a change only after Marco accepts it.
+  Recommended: claude-code, opus, medium
+### Security and sandbox (SB)
+- [x] [GN-01] 2026-11-25 Hardening Phases 1–3
+- [x] [GN-02] 2026-11-25 Isolated Docker container for the All permissions mode
+- [x] [GN-03] 2026-11-25 (Marco) Verify Phases 1–3 on Windows, enable the access key and build the sandbox image
+- [x] [GN-06] 2026-11-26 Hardening Phase 4: open-source release cleanup
+- [x] [GN-25] 2026-11-27 Multi-CLI Docker sandbox for All permissions in `/chat`
+- [x] [GN-35] 2026-11-28 (Marco) Build the agents sandbox image and sign in the CLIs for All permissions
+- [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
+- [x] [GN-65] 2026-11-30 (Marco) Sign in Claude Code and Codex inside the sandbox (Gemini waits for GN-66)
+- [x] [GN-70] 2026-11-30 Tests no longer depend on the PC's Docker sandbox (updates were rolled back)
+- [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
+  `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
+  existed after an unfinished `codex login --device-auth` (no `auth.json`): Huo offered All
+  permissions and the turn failed with 401. Ask the CLI itself (`codex login status`, the Claude
+  and agy equivalents) in a throwaway container, cached for a few minutes; never read the files.
+  Verify: an empty volume shows the login step on the page. Recommended: claude-code, claude-opus-5-5, medium
+### Tasks, agents and providers (AG)
+- [x] [GN-21] 2026-11-26 Fix the flaky Windows test in `tests/test_models.py`
+- [x] [GN-39] 2026-11-28 (Marco) Send a first real Gemini task from Baton
+- [x] [GN-40] 2026-11-28 (Marco) Live smoke checks: two queued tasks on one repo and a blocked card
+- [x] [GN-61] 2026-11-29 (Marco) Decide how chat and tasks work in a folder outside a repository
+- [x] [GN-62] 2026-11-29 Chat in work folders outside a repository (after: GN-61)
+- [x] [GN-63] 2026-11-29 Tasks in a work folder, without a repository (after: GN-62)
+  [Idea 7](docs/ideas.md#7-work-in-a-folder-that-is-not-a-repository-chat-and-tasks), option 1: Claude Code, Codex and Gemini only,
+  one at a time per folder, with a record of the files that changed. Verify with a fake agent: no git commands run, the record is right.
+  Recommended: claude-code, opus, high
+- [ ] [GN-66] 2026-12-03: re-check Antigravity's terms; if unchanged, lock Gemini's automated uses
+  Google's FAQ and staff answers (Nov 2026) say a consumer plan may not run `agy` inside third-party
+  agents or apps, nor unattended (forum thread 200697; antigravity.google/docs/faq). Detail in
+  [docs/gemini-terms.md](docs/gemini-terms.md). On 2026-12-03 read them again. If unchanged, turn off
+  (do not remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the 5-minute
+  quota poll, behind one setting; keep the interactive chat. Verify: each place says why it is off.
+  Recommended: claude-code, claude-opus-5-5, high
+- [ ] [GN-50] Remove leftover task worktrees and stop leaving them behind
+  `~/.baton/worktrees` holds 28 folders from finished, failed and cancelled tasks (all clean on 2026-11-29).
+  Find which task endings skip the cleanup, fix them with a test, and add a safe prune for existing ones
+  (only clean worktrees whose task is finished).
+  Recommended: codex, gpt-6.2-sol, medium
+### Interface (UI)
+- [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
+- [x] [GN-08] 2026-11-26 UX-2: Remodel Projects and Tasks views with automatic git diff stats
+- [x] [GN-09] 2026-11-26 UX-3: Structured agent reports, image gallery and Telegram photo
+- [x] [GN-15] 2026-11-26 UI-0: Fix invisible buttons and the always-visible "Convert to task" link
+- [x] [GN-16] 2026-11-26 UI-1: Near-black dark theme
+- [x] [GN-24] 2026-11-27 UI-8: Claude Code desktop look across the whole app, sidebar rail and mobile PWA
+- [x] [GN-37] 2026-11-28 (Marco) Install Huo as a PWA on your phone over Tailscale
+- [x] [GN-51] 2026-11-29 RV-A: Reliability after the general review
+- [x] [GN-52] 2026-11-29 RV-B: Map as the first view of every project, with a one-row header (after: GN-51)
+- [x] [GN-53] 2026-11-29 RV-C: Visual cleanup across the app (after: GN-52)
+- [x] [GN-54] 2026-11-29 RV-D: Reorganise the Town Hall page (after: GN-53)
+- [x] [GN-55] 2026-11-29 RV-E: Trim STATUS.md and warn about its size in `baton check` (after: GN-54)
+- [ ] [GN-57] RV-C2: Remaining copy and language clean-up (after: GN-53)
+  Left out of RV-C: symbols drawn by scripts (`task-map.js`, `chat-common.js`), task messages and quota
+  errors stored in English, the cryptic refresh line on Quotas, the long statistics column on Ranking,
+  13 help texts over 160 characters, and Town Hall session status and mode shown untranslated.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-49] Retry: make the pages faster, with before/after timings
+  Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
+  `/api` response times, static asset size), fix the slowest parts, and report a before/after table.
+  Recommended: claude-code, opus, medium
+### Town Hall (TH)
+- [x] [GN-26] 2026-11-27 Town Hall dynamic 2–4 participant picker with live provider quotas
+- [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
+- [x] [GN-48] 2026-11-29 Rescue PR #91: Town Hall resilience, guest filtering and live SSE UX
+- [x] [GN-58] 2026-11-29 Stop background work from failing silently (after: GN-47)
+- [x] [GN-59] 2026-11-30 Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
+### Machines and alerts (MA)
+- [x] [GN-05] 2026-11-25 Monitoring for other computers and servers, and alerts
+- [x] [GN-10] 2026-11-26 (Marco) Configure the Telegram bot, owner tag and chat scratch folder, and test notifications
+### Chat (CH)
+- [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
+- [x] [GN-11] 2026-11-26 Chat-1: Persistent chat history, better Markdown, sticky scroll, regenerate and edit
+- [x] [GN-12] 2026-11-26 Chat-2: Tool grouping, Chat-to-Task bridge and Telegram approval alerts
+- [x] [GN-13] 2026-11-26 Chat-3: Image attachments, system prompt presets and context meter
+- [x] [GN-14] 2026-11-26 Local model tool-calling harness in `/chat`
+- [x] [GN-17] 2026-11-26 UI-2: Full-height `/chat` layout like Claude Code desktop
+- [x] [GN-18] 2026-11-26 UI-3: Composer as the control centre
+- [x] [GN-19] 2026-11-26 UI-4: Claude Code-style messages
+- [x] [GN-20] 2026-11-27 UI-5: One chat component for local models and agents
+- [x] [GN-22] 2026-11-27 Local SearXNG running on Marco's PC, `web_search` verified
+- [x] [GN-23] 2026-11-27 UI-6: `/chat` polish after review
+- [x] [GN-34] 2026-11-27 (Marco) Try `web_search` from `/chat` with a local model
+- [x] [GN-29] 2026-11-28 UI-7: Visual smoke test for /chat (screenshots + button contrast)
+- [x] [GN-36] 2026-11-28 (Marco) Decide the layout of the local chat without models
+- [x] [GN-38] 2026-11-28 (Marco) Live smoke check of Claude Code and Codex in `/chat` (Confirm approvals + resume)
+- [x] [CH-01] 2026-11-29 Plan the chat improvement project
+- [x] [CH-02] 2026-11-29 Message while the agent works: queue and Send now (after: CH-01)
+- [x] [CH-03] 2026-11-29 Plan panel above the composer (after: CH-02)
+- [x] [CH-04] 2026-11-29 Context meter for agents and "Compact and continue" (after: CH-02)
+- [x] [CH-05] 2026-11-29 Goal: keep going, with limits (after: CH-04)
+- [x] [CH-08] 2026-11-29 Attach documents: text, code and PDF (after: CH-01)
+- [x] [CH-09] 2026-11-29 Notes that carry over, global and per project (after: CH-08)
+- [x] [CH-10] 2026-11-29 Tool registry for the local harness (after: CH-01)
+- [x] [CH-11] 2026-11-29 Tools folder and a guided first tool (after: CH-10)
+- [x] [CH-06] 2026-11-30 Step for you: a card for what only Marco can do (after: CH-10)
+- [x] [CH-07] 2026-11-30 Workers from the chat, as tasks in the queue (after: CH-03)
+- [x] [CH-12] 2026-11-30 See the loop: each round shown as it happens (after: CH-10)
+- [x] [CH-13] 2026-11-30 Message while a local model works (after: CH-02)
+- [x] [CH-14] 2026-11-30 Check CH-07, CH-12 and CH-13 with the real agents and a local model (after: CH-13)
 
 ## Blockers
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-11-30 (Marco asked): the map is split by theme (TM, SB, AG, UI, TH, MA, CH) instead of one General group; task IDs keep their old prefix so links elsewhere still work.
 - 2026-11-30: tests never depend on this computer's Docker images, volumes or logins; `tests/conftest.py` hides the host sandbox ([docs/self-update.md](docs/self-update.md#tests-that-pass-in-ci-but-fail-on-the-pc-gn-70-2026-11-30)).
 - 2026-11-30 (Marco): the agent that finishes a task also ticks, with a reason, the tasks its work made done, obsolete or duplicated; it never deletes them or touches owner tasks ([docs/map-upkeep.md](docs/map-upkeep.md)).
 - 2026-11-30 (Marco): Gemini's uses that Google's terms may not allow stay as they are until 2026-12-03 (no Gemini quota until then); if the terms are unchanged, they are switched off, not removed (GN-66).
@@ -179,6 +185,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): map reorganised: the 70 General tasks moved into six themed groups, finished ones by date, open ones last by priority; `next` is GN-64.
 - 2026-11-30 (claude-code): GN-70: self-update to 40a48b8 rolled back on the PC: two chat tests asked the real Docker, which now has the signed-in sandbox. `tests/conftest.py` hides it; checked on the PC (15 passed).
 - 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
@@ -186,4 +193,3 @@ links:
 - 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.
 - 2026-11-30 (claude-code): Added GN-66: Google's terms for `agy` on consumer plans; Gemini's automated uses in Huo are reviewed again on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)).
 - 2026-11-30 (claude-code): GN-59: scheduled Town Hall runs start like Run now (live, Stop, counted, the tick no longer waits); finished sessions leave memory after 15 min or past 20.
-- 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.

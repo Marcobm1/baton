@@ -94,7 +94,7 @@
       var tok = [];
       if (t.prompt_n != null) tok.push((T.loop_in || "in") + " " + num(t.prompt_n) + (t.cache_n ? " (" + (T.loop_cache || "from cache") + " " + num(t.cache_n) + ")" : ""));
       if (t.predicted_n != null) tok.push((T.loop_out || "out") + " " + num(t.predicted_n));
-      if (t.predicted_per_second) tok.push(Number(t.predicted_per_second).toFixed(1) + " tok/s");
+      if (t.predicted_per_second) tok.push(Number(t.predicted_per_second).toLocaleString(LANG, { maximumFractionDigits: 1 }) + " tok/s");
       if (tok.length) a.appendChild(el("p", "loop-note", (T.loop_tokens || "Tokens") + ": " + tok.join(" · ")));
     }
     if (r.tools.length) {

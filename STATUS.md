@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Check CH-07, CH-12 and CH-13 with the real agents and a local model"
+next: "Sync task-map instructions to townhall"
 updated: 2026-11-30
 updated_by: claude-code
 open_source: true
@@ -36,9 +36,7 @@ links:
 - [x] [CH-11] 2026-11-29 Tools folder and a guided first tool (after: CH-10)
 - [x] [CH-12] 2026-11-30 See the loop: each round shown as it happens (after: CH-10)
 - [x] [CH-13] 2026-11-30 Message while a local model works (after: CH-02)
-- [ ] [CH-14] Check CH-07, CH-12 and CH-13 with the real agents and a local model (after: CH-13)
-  On the PC: launch a worker from a Codex or Claude Code chat in the test folder and give its result to the agent; see the loop with a real local model and tools; queue and Send now while it works. Record what was and was not checked in the docs.
-  Recommended: claude-code, opus, medium
+- [x] [CH-14] 2026-11-30 Check CH-07, CH-12 and CH-13 with the real agents and a local model (after: CH-13)
 ### General (GN)
 - [x] [GN-61] 2026-11-29 (Marco) Decide how chat and tasks work in a folder outside a repository
 - [x] [GN-62] 2026-11-29 Chat in work folders outside a repository (after: GN-61)
@@ -178,6 +176,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.
 - 2026-11-30 (claude-code): CH-13: a queue in the local chat (sent when the answer ends, held after Stop or an error) and Send now: steered into the harness loop with tools, stop-and-send without. Locked coloured chips keep readable contrast. The chat plan is complete.
 - 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.
 - 2026-11-30 (claude-code): CH-07: workers from the agents chat (plan items, answers, menu). The task keeps `chat_thread_id`; launch and result are saved as lines of the conversation. Tested with a fake agent and in a browser; not yet with the real agents on the PC.
@@ -185,4 +184,3 @@ links:
 - 2026-11-29 (claude-code): CH-05: a goal for agent chats. Baton sends "continue" after a turn that did not meet it, up to a cap of 1 to 10, and stops on a message, Stop, an unanswered approval, an error or low quota. Checked on the PC with Claude Code and Codex; Gemini stopped on its real quota.
 - 2026-11-29 (claude-code): CH-04: context meter for the four agents and a "Compact and continue" button. Checked in the chat on the PC with Codex, Claude Code and Gemini (meter, compaction, memory kept); not with OpenCode.
 - 2026-11-29 (claude-code): CH-09: notes that start every new conversation (global and per folder), a Notes page, and proposal cards. Nothing is written without a click; a file changed outside Baton is not used until accepted.
-- 2026-11-29 (claude-code): An agent reading back a file attached to its own conversation is no longer asked for approval (found with a real PDF and Claude Code on the PC). Anything else outside the folder still asks.

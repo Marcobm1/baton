@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Sync task-map instructions to townhall"
+next: "Sync task-map instructions to proyectos"
 updated: 2026-11-30
 updated_by: claude-code
 open_source: true
@@ -76,12 +76,7 @@ links:
 - [x] [GN-33] 2026-11-28 TM-4: Dependency-aware runner & safe chain execution ("Queue up to here")
 - [x] [GN-30] 2026-11-29 Sync task-map instructions to Cairn
 - [x] [GN-41] 2026-11-29 Sync task-map instructions to honeypot-awareness
-- [ ] [GN-42] Sync task-map instructions to townhall
-  Copy the task-map bullet and the "Keep it short" bullet into
-  [AGENTS.md](https://github.com/Marcobm1/townhall/blob/main/AGENTS.md) and verify groups, IDs,
-  dependency suffixes and subtask indentation.
-  Repo: Marcobm1/townhall
-  Recommended: codex, gpt-6.2-sol, low
+- [x] [GN-42] 2026-11-30 Sync task-map instructions to townhall
 - [ ] [GN-43] Sync task-map instructions to proyectos
   Copy the task-map bullet and the "Keep it short" bullet into
   [AGENTS.md](https://github.com/Marcobm1/proyectos/blob/main/AGENTS.md) and verify groups, IDs,
@@ -176,6 +171,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).
 - 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.
 - 2026-11-30 (claude-code): CH-13: a queue in the local chat (sent when the answer ends, held after Stop or an error) and Send now: steered into the harness loop with tools, stop-and-send without. Locked coloured chips keep readable contrast. The chat plan is complete.
 - 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.
@@ -183,4 +179,3 @@ links:
 - 2026-11-30 (claude-code): CH-06: step-for-you cards for the four agents (a block in the answer) and for local models (a handoff tool that waits for Done or Skip). Nothing runs. Checked on the PC with Claude Code, Codex and Gemini.
 - 2026-11-29 (claude-code): CH-05: a goal for agent chats. Baton sends "continue" after a turn that did not meet it, up to a cap of 1 to 10, and stops on a message, Stop, an unanswered approval, an error or low quota. Checked on the PC with Claude Code and Codex; Gemini stopped on its real quota.
 - 2026-11-29 (claude-code): CH-04: context meter for the four agents and a "Compact and continue" button. Checked in the chat on the PC with Codex, Claude Code and Gemini (meter, compaction, memory kept); not with OpenCode.
-- 2026-11-29 (claude-code): CH-09: notes that start every new conversation (global and per folder), a Notes page, and proposal cards. Nothing is written without a click; a file changed outside Baton is not used until accepted.

@@ -10,10 +10,13 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Callable
+from typing import TYPE_CHECKING, Callable, Iterator
 
-from .git_lock import GitLockError, is_lock_error
+from .git_lock import GitLockError, is_lock_error, run_locked
 from .ping import _NO_WINDOW
+
+if TYPE_CHECKING:
+    from .task_store import Task, TaskStore
 
 
 def _remote_repo(url: str) -> str:
@@ -85,6 +88,79 @@ def git_run(cwd: Path, *args: str, check: bool = True) -> str:
         if check:
             raise RuntimeError(message)
     return r.stdout.strip()
+
+
+def task_worktree_path(data_dir: Path, task: Task) -> Path | None:
+    """Derive the path even for old records that cleared it before removal."""
+    if (task.where != "local" or task.branch != f"baton/{task.id}"
+            or not re.fullmatch(r"[\w.-]+/[\w.-]+", task.repo)
+            or not re.fullmatch(r"[\w-]+", task.id)):
+        return None
+    root = data_dir.resolve() / "worktrees"
+    path = root / f"{task.repo.split('/')[1]}-{task.id}"
+    if path.resolve() != path or (task.worktree and Path(task.worktree).resolve() != path):
+        return None
+    return path
+
+
+def remove_clean_worktree(
+    repo_dir: Path, wt: Path, branch: str, *, preview: bool = False, git: Callable[..., str] = git_run,
+) -> str:
+    """Leave a reason when kept, or return an empty string on success."""
+    def remove() -> str:
+        if repo_dir.resolve() == wt:
+            return "the configured clone itself"
+        if wt.resolve() != wt or not (wt / ".git").is_file() or (wt / ".git").is_symlink():
+            return "not a linked Git worktree at the expected path"
+        for entry in git(repo_dir, "worktree", "list", "--porcelain", "-z").split("\0\0"):
+            path, *fields = entry.split("\0")
+            if not path.startswith("worktree ") or Path(path[len("worktree "):]) != wt:
+                continue
+            if f"branch refs/heads/{branch}" not in fields:
+                return "checked out on a different branch"
+            if any(field.split(" ", 1)[0] in ("locked", "prunable") for field in fields):
+                return "locked or marked prunable by Git"
+            break
+        else:
+            return "not registered with this repository"
+        if git(wt, "symbolic-ref", "HEAD") != f"refs/heads/{branch}":
+            return "the checkout does not match the registered branch"
+        if git(wt, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--ignored",
+               "--ignore-submodules=none"):
+            return "contains changes, untracked files, or ignored files"
+        if not preview:
+            if wt.resolve() != wt:
+                return "the worktree path changed during the check"
+            git(repo_dir, "worktree", "remove", str(wt))
+            if wt.exists():
+                return "Git left the folder in place"
+        return ""
+
+    return run_locked(repo_dir, remove)
+
+
+def prune_task_worktrees(store: TaskStore, repos: LocalRepos, *, apply: bool = False) -> Iterator[tuple[str, str]]:
+    """Yield the result for each existing worktree belonging to a finished local task."""
+    for task in store.all():
+        if not task.finished:
+            continue
+        try:
+            wt = task_worktree_path(store.dir, task)
+            if wt is None or not wt.is_dir():
+                continue
+            repo = repos.get(task.repo)
+            reason = (remove_clean_worktree(repo, wt, task.branch, preview=not apply)
+                      if repo else "local clone not configured")
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            yield task.id, f"Kept ({type(exc).__name__}): Git or the worktree could not be checked or removed"
+            continue
+        if reason:
+            yield task.id, f"Kept: {reason}"
+        elif apply:
+            store.clear_worktree(task)
+            yield task.id, "Removed"
+        else:
+            yield task.id, "Would remove"
 
 
 def parse_numstat(output: str, max_paths: int = 50) -> dict | None:
@@ -168,7 +244,7 @@ def discard_worktree(
     published = check_published(repo_dir, task.branch)
     if published is not False:
         why = "is on GitHub" if published else "could not be checked on GitHub"
-        return f"The branch {task.branch} {why}, so its worktree and branch were kept."
+        return f"The branch {task.branch} {why}, so the local branch was kept."
     # Windows may keep files of the killed processes open for a moment.
     for _ in range(10):
         write_git(task, repo_dir, "worktree", "remove", "--force", str(wt), check=False)

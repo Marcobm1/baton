@@ -23,6 +23,10 @@ A STATUS.md is Markdown with a YAML front matter block:
 
 Everything after the front matter is free Markdown. Check boxes in the body
 are counted to show a progress bar.
+
+Finished tasks may live in an archive next to the file, ``docs/tasks-done.md``
+(written by ``baton status compact``). Baton reads it for progress counts and
+for ``(after: ...)`` references to archived tasks; agents do not need to.
 """
 
 from __future__ import annotations
@@ -44,6 +48,29 @@ REQUIRED = ("name", "status", "updated")
 _FRONT_MATTER = re.compile(r"\A﻿?---\s*\r?\n(.*?)\r?\n---\s*(?:\r?\n|\Z)", re.S)
 # Only top-level checkboxes count toward project progress (indented subtasks do not).
 _BOX = re.compile(r"^[-*+]\s+\[( |x|X)\]\s", re.M)
+_ARCHIVED = re.compile(r"^[-*+]\s+\[[xX]\]\s+(?:\[([A-Z][A-Z0-9]{0,3}-\d{1,4})\])?", re.M)
+
+# Archives written by `baton status compact`, relative to the STATUS.md folder.
+TASKS_ARCHIVE = "docs/tasks-done.md"
+DECISIONS_ARCHIVE = "docs/decisions.md"
+HISTORY_ARCHIVE = "docs/history.md"
+
+
+def archive_path(status_path: str, name: str = TASKS_ARCHIVE) -> str:
+    """``STATUS.md`` -> ``docs/tasks-done.md``; ``projects/x/STATUS.md`` -> ``projects/x/docs/...``."""
+    folder = status_path.rsplit("/", 1)[0] if "/" in status_path else ""
+    return f"{folder}/{name}" if folder else name
+
+
+def uses_archive(source: str) -> bool:
+    """Baton fetches the archive only when STATUS.md links to it (compact adds the link)."""
+    return TASKS_ARCHIVE.rsplit("/", 1)[1] in source
+
+
+def archived_tasks(archive: str) -> tuple[frozenset[str], int]:
+    """IDs and count of the finished top-level tasks in an archive file."""
+    found = _ARCHIVED.findall(archive or "")
+    return frozenset(i for i in found if i), len(found)
 
 
 @dataclass
@@ -66,6 +93,9 @@ class Status:
     tasks_total: int = 0
     problems: list[str] = field(default_factory=list)
     owner_tag: str = DEFAULT_OWNER_TAG
+    archive: str = ""                       # text of docs/tasks-done.md, if any
+    archived_ids: frozenset[str] = frozenset()
+    archived_done: int = 0                  # already included in tasks_done/tasks_total
 
     @cached_property
     def sections(self):
@@ -127,8 +157,12 @@ def _as_date(value: Any) -> dt.date | None:
         return None
 
 
-def parse(text: str, fallback_name: str = "", *, owner_tag: str = DEFAULT_OWNER_TAG) -> Status:
-    """Parse a STATUS.md. Never raises: problems are collected in .problems."""
+def parse(text: str, fallback_name: str = "", *, owner_tag: str = DEFAULT_OWNER_TAG,
+          archive: str = "") -> Status:
+    """Parse a STATUS.md. Never raises: problems are collected in .problems.
+
+    ``archive`` is the text of ``docs/tasks-done.md``: its finished tasks count
+    toward progress, and its IDs satisfy ``(after: ...)`` dependencies."""
     problems: list[str] = []
     meta: dict[str, Any] = {}
     body = text
@@ -179,6 +213,7 @@ def parse(text: str, fallback_name: str = "", *, owner_tag: str = DEFAULT_OWNER_
         depends_on = []
 
     boxes = _BOX.findall(body)
+    archived_ids, archived_done = archived_tasks(archive)
     return Status(
         name=str(meta.get("name") or fallback_name or "Unnamed project"),
         status=status,
@@ -194,26 +229,33 @@ def parse(text: str, fallback_name: str = "", *, owner_tag: str = DEFAULT_OWNER_
         parent=str(meta.get("parent") or "").strip(),
         body=body,
         source=text,
-        tasks_done=sum(1 for b in boxes if b.lower() == "x"),
-        tasks_total=len(boxes),
+        tasks_done=sum(1 for b in boxes if b.lower() == "x") + archived_done,
+        tasks_total=len(boxes) + archived_done,
         problems=problems,
         owner_tag=normalize_owner_tag(owner_tag),
+        archive=archive or "",
+        archived_ids=archived_ids,
+        archived_done=archived_done,
     )
 
 
 # Every agent reads STATUS.md before it starts, so its size is paid on every task.
-MAX_BYTES = 20_000
+# Archived sections (`baton status compact`) leave about 6-8 KB.
+MAX_BYTES = 10_000
 MAX_LINE = 300
 
 
 def size_warnings(text: str) -> list[str]:
     """Advice on a STATUS.md that is growing into a diary. Never an error."""
+    from .status_compact import section_warnings
+
     warnings = []
     size = len(text.encode("utf-8"))
     if size > MAX_BYTES:
         warnings.append(
-            f"{size / 1000:.0f} KB (limit {MAX_BYTES // 1000} KB): keep one line per finished entry "
-            "and move older ones to docs/history.md")
+            f"{size / 1000:.1f} KB (limit {MAX_BYTES // 1000} KB): run `baton status compact`, "
+            "keep one line per finished entry and link the detail in docs/")
+    warnings.extend(section_warnings(text))
     long = [i for i, line in enumerate(text.splitlines(), 1) if len(line) > MAX_LINE]
     if long:
         where = ", ".join(str(i) for i in long[:5]) + (", ..." if len(long) > 5 else "")

@@ -117,6 +117,7 @@ def test_cancel_works_during_ci_wait(tmp_path):
     done = store.get("ci1")
     assert done.status == "cancelled"
     assert "on GitHub" in done.message
+    assert not done.worktree and not (store.dir / "worktrees" / "demo-ci1").exists()
 
 
 def test_models_save_skips_unchanged_and_retries_permission_error(tmp_path, monkeypatch):

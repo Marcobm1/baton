@@ -34,7 +34,8 @@ def _active_tasks_for(repo: str, ctx: AppContext):
 
 
 def _map_payload(p, ctx: AppContext, check_merges: bool = True) -> dict:
-    parsed = task_map.parse_status_map(p.status.source, owner_tag=p.status.owner_tag)
+    parsed = task_map.parse_status_map(p.status.source, owner_tag=p.status.owner_tag,
+                                       archived=p.status.archived_ids)
     active = ctx.store.map_activity(p.id, p.repo)
     running = task_map.match_running_tasks(parsed.tasks, active)
     unchecked = {item.id for item in parsed.tasks if not item.owner and not item.done}
@@ -187,7 +188,8 @@ async def map_chain(request: Request, pid: str, target: str, sha: str, confirm: 
     if sha != project.status_sha:
         raise HTTPException(409, "The checklist changed. Reload and preview again.")
     try:
-        items = task_map.execution_items(project.status.source, project.status.owner_tag)
+        items = task_map.execution_items(project.status.source, project.status.owner_tag,
+                                         project.status.archived_ids)
         order = task_map.execution_order(items, target)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
@@ -279,7 +281,8 @@ async def api_project_map_stream(request: Request, pid: str, ctx: AppContext = C
         while not await request.is_disconnected():
             sha = current.status_sha
             if sha != last_sha:
-                parsed = task_map.parse_status_map(current.status.source, owner_tag=current.status.owner_tag)
+                parsed = task_map.parse_status_map(current.status.source, owner_tag=current.status.owner_tag,
+                                                   archived=current.status.archived_ids)
             active = await asyncio.to_thread(ctx.store.map_activity, current.id, current.repo)
             running = task_map.match_running_tasks(parsed.tasks, active)
             if sha != last_sha or running != last_running:
@@ -321,7 +324,8 @@ async def api_project_map_enable(request: Request, pid: str, ctx: AppContext = C
     if proj is None:
         raise HTTPException(404, "Unknown project")
 
-    parsed = task_map.parse_status_map(proj.status.source, owner_tag=proj.status.owner_tag)
+    parsed = task_map.parse_status_map(proj.status.source, owner_tag=proj.status.owner_tag,
+                                       archived=proj.status.archived_ids)
     new_source = task_map.apply_map_to_source(
         proj.status.source, parsed.groups, parsed.tasks, owner_tag=proj.status.owner_tag
     )
@@ -362,7 +366,8 @@ async def api_project_map_save(request: Request, pid: str, ctx: AppContext = CTX
     if proj is None:
         raise HTTPException(404, "Unknown project")
 
-    stored = task_map.parse_status_map(proj.status.source, owner_tag=proj.status.owner_tag)
+    archived = proj.status.archived_ids
+    stored = task_map.parse_status_map(proj.status.source, owner_tag=proj.status.owner_tag, archived=archived)
     existing_titles = {t.id: t.title for t in stored.tasks}
     try:
         if "next_markdown" in body:
@@ -371,11 +376,12 @@ async def api_project_map_save(request: Request, pid: str, ctx: AppContext = CTX
             if not stored.enabled:
                 raise ValueError("Enable the task map before editing Markdown.")
             local = task_map.parse_status_map(body["next_markdown"], owner_tag=proj.status.owner_tag,
-                                              strict=True, existing_titles=existing_titles)
+                                              strict=True, existing_titles=existing_titles,
+                                              archived=archived)
             groups, tasks = local.groups, local.tasks
         else:
             groups, tasks = task_map.validate_map_payload(body.get("groups"), body.get("tasks"),
-                                                         existing_titles=existing_titles)
+                                                         existing_titles=existing_titles, archived=archived)
             local = task_map.TaskMap(groups=groups, tasks=tasks, enabled=True)
         base = body.get("base")
         if base is not None and not isinstance(base, dict):
@@ -394,14 +400,17 @@ async def api_project_map_save(request: Request, pid: str, ctx: AppContext = CTX
         # A following batch may have been edited on top of an in-flight save.
         # Its base still describes what the user actually saw.
         if base is not None and sha == proj.status_sha:
-            remote = task_map.parse_status_map(proj.status.source, owner_tag=proj.status.owner_tag)
+            archived = proj.status.archived_ids
+            remote = task_map.parse_status_map(proj.status.source, owner_tag=proj.status.owner_tag,
+                                               archived=archived)
             current = remote.to_dict()
             if attempt or any(base.get(key) != current[key] for key in ("groups", "tasks")):
                 try:
                     original = task_map.TaskMap(*task_map.validate_map_payload(
-                        base.get("groups"), base.get("tasks"), existing_titles=existing_titles
+                        base.get("groups"), base.get("tasks"), existing_titles=existing_titles,
+                        archived=archived,
                     ))
-                    merged = task_map.merge_task_maps(original, local, remote)
+                    merged = task_map.merge_task_maps(original, local, remote, archived)
                 except ValueError as exc:
                     return await conflict(str(exc))
                 merged_changes = True

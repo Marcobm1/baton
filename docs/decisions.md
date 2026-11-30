@@ -1,0 +1,26 @@
+# Decisions
+
+Decisions moved out of `STATUS.md` by `baton status compact`, newest first. The
+ones that still shape daily work stay in `STATUS.md`; the detail lives in the
+linked topic docs.
+
+- 2026-11-26 (Marco): The UI reference is the Claude Code desktop app, with a near-black dark theme ([docs/design.md](docs/design.md)).
+- 2026-11-30: tests never depend on this computer's Docker images, volumes or logins; `tests/conftest.py` hides the host sandbox ([docs/self-update.md](docs/self-update.md#tests-that-pass-in-ci-but-fail-on-the-pc-gn-70-2026-11-30)).
+- 2026-11-30 (Marco): the agent that finishes a task also ticks, with a reason, the tasks its work made done, obsolete or duplicated; it never deletes them or touches owner tasks ([docs/map-upkeep.md](docs/map-upkeep.md)).
+- 2026-11-30 (Marco): the local chat's queue lives in the page; with tools, Send now joins the running loop through an inbox on the run ([how](docs/local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).
+- 2026-11-30: a chat worker is an ordinary task linked to its conversation; its result reaches the chat's agent only through the composer, after a click ([how](docs/agents-chat.md#nothing-reaches-the-agent-by-itself)).
+- 2026-11-30 (Marco): CLI agents hand over a step as a `step-for-you` block in their answer, not through a tool of Baton's; a local model uses a `step_for_you` tool ([how](docs/agents-chat.md#step-for-you-ch-06-2026-11-30)).
+- 2026-11-29: a chat goal uses Baton's own loop for the four agents, not Codex's `thread/goal`: one cap in turns and the same ways out for all. An approval the owner answers does not stop it; an unanswered one does ([why](docs/agents-chat.md#why-not-the-agents-own-goals)).
+- 2026-11-29: "Compact and continue" uses each agent's own compaction, in the same session, and only on a click. The handoff brief of the plan was not built: all four agents compact by themselves ([why](docs/agents-chat.md#compacting)).
+- 2026-11-29: A note is sent to conversations only as Marco last saved it. A notes file changed outside Baton waits until he accepts it; agents can only propose ([docs/security.md](docs/security.md)).
+- 2026-11-29 (Marco): agents may work outside a repository, on his whole Desktop, in chat (Confirm mode) and in tasks; he was told that nothing there can be undone and that the Desktop holds every clone and its `.env`.
+- 2026-11-29 (Marco): in the chat project's tools block, Claude writes the example tools and explains them; Marco does not write them as exercises.
+- 2026-11-29 (Marco): the next large project is the chat ([plan](docs/chat-plan.md)): driving long work, documents and notes, and his own tools. Memory is never written without his click.
+- 2026-11-29: `STATUS.md` keeps one line per finished task, decision and log entry, and the last 8 log lines. Detail goes to the linked doc; older entries go to [docs/history.md](docs/history.md).
+- 2026-11-29 (Marco): after the [general review](docs/review-2026-11-29.md), a consolidation pass (RV-A…RV-E) comes before new sections. The map is the first view of every project; Kanvas's renderer is not adopted.
+- 2026-11-28: Map edits are grouped within 1.5 seconds, guarded by the blob SHA, and retried once when they merge by ID ([docs/project-detail.md](docs/project-detail.md)).
+- 2026-11-27 (Marco): Town Hall takes 2–4 participants with none pre-selected; the consensus guest is optional ([docs/townhall.md](docs/townhall.md)).
+- 2026-11-27 (Marco): **All permissions** in `/chat` runs each CLI in a disposable hardened container with its own auth volume. Baton never reads, stores or forwards credentials ([docs/agents-chat.md](docs/agents-chat.md)).
+- 2026-11-27: Chat tool rows are saved with each turn, clipped, and never with the output of anything touching an `.env` file.
+- 2026-11-26: The local tool harness is opt-in per conversation. Writes, commands and `.env` reads always need Allow or Deny ([docs/local-harness.md](docs/local-harness.md)).
+- 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).

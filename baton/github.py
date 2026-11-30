@@ -259,6 +259,9 @@ class Hub:
             text = await self._raw(client, full, path, branch)
             if text is None:
                 continue
+            archive = ""
+            if status_mod.uses_archive(text):
+                archive = await self._raw(client, full, status_mod.archive_path(path), branch) or ""
             fallback = repo["name"] if path == "STATUS.md" else path.split("/")[1]
             folder = path.rsplit("/", 1)[0] if "/" in path else ""
             html = repo["html_url"] + (f"/tree/{branch}/{folder}" if folder else "")
@@ -272,7 +275,7 @@ class Hub:
                     html_url=html,
                     pushed_at=_parse_time(repo.get("pushed_at")),
                     status=status_mod.parse(
-                        text, fallback_name=fallback, owner_tag=self.settings.owner_tag
+                        text, fallback_name=fallback, owner_tag=self.settings.owner_tag, archive=archive
                     ),
                 )
             )
@@ -352,7 +355,8 @@ class Hub:
             raise ValueError("STATUS.md changed. Reload the project.")
         await self._write_status(project, source, sha, message, keep_cache=True)
         project.status = status_mod.parse(
-            source, fallback_name=project.status.name, owner_tag=self.settings.owner_tag
+            source, fallback_name=project.status.name, owner_tag=self.settings.owner_tag,
+            archive=project.status.archive,
         )
         return project.status_sha
 
@@ -414,6 +418,17 @@ class Hub:
         path = f"projects/{project[0]}/STATUS.md" if project else "STATUS.md"
         headers = {**self._sync_headers(), "Accept": "application/vnd.github.raw"}
         response = httpx.get(f"{API}/repos/{owner}/{repo}/contents/{path}", headers=headers, timeout=10)
+        response.raise_for_status()
+        return response.text
+
+    def map_archive(self, pid: str) -> str:
+        """Read the finished-task archive next to the project's STATUS.md ("" if missing)."""
+        owner, repo, *project = pid.split("/")
+        path = status_mod.archive_path(f"projects/{project[0]}/STATUS.md" if project else "STATUS.md")
+        headers = {**self._sync_headers(), "Accept": "application/vnd.github.raw"}
+        response = httpx.get(f"{API}/repos/{owner}/{repo}/contents/{path}", headers=headers, timeout=10)
+        if response.status_code == 404:
+            return ""
         response.raise_for_status()
         return response.text
 

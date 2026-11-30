@@ -162,6 +162,31 @@ def cmd_check(args) -> int:
     return 1 if bad else 0
 
 
+def cmd_status_compact(args) -> int:
+    from .status import size_warnings
+    from .status_compact import compact_file
+
+    path = Path(args.path)
+    if not path.is_file():
+        print(f"{path}: not found", file=sys.stderr)
+        return 1
+    before = path.stat().st_size
+    result = compact_file(path, dry_run=args.dry_run)
+    if not result.changed:
+        print(f"{path}: nothing passes the caps ({before / 1000:.1f} KB)")
+        return 0
+    order = ("next", "decisions", "done recently", "log")
+    moved = ", ".join(f"{result.moved[key]} from {key.capitalize()}" for key in order if result.moved.get(key))
+    after = len(result.status.encode("utf-8"))
+    verb = "would move" if args.dry_run else "moved"
+    print(f"{path}: {verb} {moved}; {before / 1000:.1f} KB -> {after / 1000:.1f} KB")
+    for name in result.files:
+        print(f"  {'would write' if args.dry_run else 'wrote'} {path.parent / name}")
+    for w in size_warnings(result.status):
+        print(f"{path}: warning: {w}")
+    return 0
+
+
 def cmd_new(args) -> int:
     from .status import template
 
@@ -255,6 +280,21 @@ def cmd_monitor_agent(args) -> int:
     return run_agent(url, token, interval=args.interval, once=args.once)
 
 
+def cmd_prune_worktrees(args) -> int:
+    from .config import _load_dotenv, configured_data_dir
+    from .task_store import TaskStore
+    from .worktree import LocalRepos, prune_task_worktrees
+
+    env_file = Path(os.environ.get("BATON_ENV_FILE", ".env"))
+    for key in ("BATON_LOCAL_ROOT", "BATON_LOCAL_PATHS"):
+        _load_dotenv(env_file, only=key)
+    repos = LocalRepos(os.environ.get("BATON_LOCAL_ROOT", ""), os.environ.get("BATON_LOCAL_PATHS", ""))
+    print("Applying worktree cleanup." if args.apply else "Preview only. Use --apply to remove candidates.")
+    for task_id, result in prune_task_worktrees(TaskStore(configured_data_dir()), repos, apply=args.apply):
+        print(f"{task_id}: {result}")
+    return 0
+
+
 def cmd_sandbox_login(args) -> int:
     from .sandbox import AGENT_SANDBOX_PROFILES, docker_available, find_docker, sandbox_login_command
 
@@ -294,6 +334,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("check", help="validate STATUS.md files")
     p.add_argument("files", nargs="+")
     p.set_defaults(fn=cmd_check)
+
+    p = sub.add_parser("status", help="maintain a STATUS.md")
+    status_sub = p.add_subparsers(dest="status_cmd", required=True)
+    c = status_sub.add_parser(
+        "compact", help="move finished tasks, old decisions and old log lines to docs/ archives")
+    c.add_argument("path", nargs="?", default="STATUS.md")
+    c.add_argument("--dry-run", action="store_true", help="show what would move, write nothing")
+    c.set_defaults(fn=cmd_status_compact)
 
     p = sub.add_parser("new", help="create a STATUS.md from the template")
     p.add_argument("name")
@@ -339,6 +387,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--interval", type=float, default=30.0, help="seconds between heartbeats (default 30)")
     p.add_argument("--once", action="store_true", help="send one heartbeat and exit")
     p.set_defaults(fn=cmd_monitor_agent)
+
+    p = sub.add_parser("prune-worktrees", help="find clean worktrees left by finished local tasks")
+    p.add_argument("--apply", action="store_true", help="remove eligible worktrees (default: preview)")
+    p.set_defaults(fn=cmd_prune_worktrees)
 
     p = sub.add_parser(
         "sandbox-login",

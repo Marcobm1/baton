@@ -64,3 +64,23 @@ task when its repository already had one running.
 - No reordering by hand beyond the three priorities, and no "start now"
   button that skips the limit.
 - `BATON_MAX_PARALLEL` is read at start-up; changing it needs a restart.
+
+## Planned: select and reorder queued tasks (GN-72)
+
+Spec from Marco (2026-11-30), moved here from `STATUS.md` to keep it short.
+
+Today each queued task has a priority (high, normal, low) changed one at a time
+from its own page, and `queue_key` orders by priority, then creation time.
+
+- On /tasks, add a checkbox on every queued task and "Select all queued".
+- For the selection: set priority, move to top, move to bottom and cancel.
+- For one task: ↑/↓ buttons (they work on the phone) and drag and drop on
+  desktop. Store a manual position per task (`queue_rank`) that `queue_key`
+  uses before creation time.
+- Rules: only queued tasks move; a chain task (`predecessor_runs`) never goes
+  ahead of the run it waits for, and moving a predecessor carries its chain;
+  changes under the runner lock; a stale page gets 409 and reloads; CSRF on
+  every action.
+- Verify: tests for reorder, bulk priority and cancel, the chain guard, a task
+  starting while the list is reordered, and `queue_info` positions; check
+  /tasks on desktop and at 360 px.

@@ -407,3 +407,19 @@ def test_bound_dispatch_requires_merge_and_checked_dependency(tmp_path):
     runner.dispatch()
     finished = _wait_done(store, second.id)
     assert finished.merged and finished.started_at >= store.get(first.id).finished_at
+
+
+def test_bound_dispatch_accepts_a_dependency_on_an_archived_task(tmp_path):
+    """GN-64: AP-01 was moved to docs/tasks-done.md; AP-02 (after: AP-01) still runs."""
+    work, origin = make_repo(tmp_path)
+    gates = tmp_path / "gates"
+    gh = MergingGitHub(origin)
+    gh.map_source = lambda pid: ("## Done recently\n- Earlier: [finished tasks](docs/tasks-done.md).\n\n"
+                                 "## Next\n### API (AP)\n- [ ] [AP-02] Second (after: AP-01)\n")
+    gh.map_archive = lambda pid: "# Finished tasks\n\n### API (AP)\n- [x] [AP-01] 2026-11-01 First\n"
+    store, runner = _runner(tmp_path, {"x/demo": work}, gates, github=gh)
+    task = _task("second")
+    task.status_project_id, task.status_task_id = "x/demo", "AP-02"
+    runner.submit_batch([task])
+    _open(gates)
+    assert _wait_done(store, task.id).status == "done"

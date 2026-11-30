@@ -40,11 +40,11 @@ links:
 - [ ] [GN-64] Keep STATUS.md from growing: archive finished tasks and old decisions
   On 2026-11-30 STATUS.md was 17.6 KB: `## Next` 9.7 KB, 5.9 KB of it finished tasks (70 done, 7 open); `## Decisions`
   4.2 KB with no cap. Log and Done recently are already capped. Rule: what only grows does not stay in the file every agent reads.
-  Start in Baton: archive finished tasks in `docs/tasks-done.md` and preserve progress counts and `(after: …)` for archived IDs.
-  Add `baton status compact` for the section caps, per-section warnings in `baton check`, and a roughly 10 KB `MAX_BYTES`.
-  Draft the decision archive in `docs/decisions.md` with links from topic docs and a proposed list for (Marco) to review.
-  Update Baton's AGENTS.md and document the follow-up to sync the agreed rule to townhall and proyectos.
-  Verify compaction, archived dependencies, and progress with tests. Target 6–8 KB on a scratch copy of Baton's STATUS.md.
+  Move finished tasks to `docs/tasks-done.md`; `(after: …)` and progress counts keep working with archived IDs (Baton reads
+  the archive, agents do not). Keep only the decisions that shape daily work (Marco confirms the list); the rest go to
+  `docs/decisions.md`, linked from their topic docs. Add `baton status compact` to move whatever passes the caps, warn per
+  section in `baton check`, lower `MAX_BYTES` to about 10 KB, and update the rule in AGENTS.md here, in townhall and in proyectos.
+  Verify: tests for compact, archived dependencies and progress; Baton's STATUS.md at 6–8 KB after one run.
   Recommended: claude-code, opus, medium
 - [ ] [GN-69] Review task maps across projects (after: GN-68)
   Extend [GN-68](docs/map-upkeep.md) with a weekly or on-demand review by a cheap model. Read each tracked `STATUS.md` and
@@ -85,6 +85,12 @@ links:
   quota poll, behind one setting; keep the interactive chat. Verify: each place says why it is off.
   Recommended: claude-code, claude-opus-5-5, high
 - [x] [GN-50] 2026-11-30 Remove leftover task worktrees and stop leaving them behind
+- [ ] [GN-72] Select queued tasks on /tasks and reorder them by hand
+  Today each queued task has a priority (high, normal, low) changed one at a time from its own page, and `queue_key` orders by priority, then creation time. On /tasks, add a checkbox on every queued task and "Select all queued".
+  For the selection: set priority, move to top, move to bottom and cancel. For one task: ↑/↓ buttons (they work on the phone) and drag and drop on desktop. Store a manual position per task (`queue_rank`) that `queue_key` uses before creation time.
+  Rules: only queued tasks move; a chain task (`predecessor_runs`) never goes ahead of the run it waits for, and moving a predecessor carries its chain; changes under the runner lock; a stale page gets 409 and reloads; CSRF on every action.
+  Verify: tests for reorder, bulk priority and cancel, the chain guard, a task starting while the list is reordered, and `queue_info` positions; check /tasks on desktop and at 360 px.
+  Recommended: claude-code, opus, medium
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
 - [x] [GN-08] 2026-11-26 UX-2: Remodel Projects and Tasks views with automatic git diff stats
@@ -116,6 +122,13 @@ links:
 ### Machines and alerts (MA)
 - [x] [GN-05] 2026-11-25 Monitoring for other computers and servers, and alerts
 - [x] [GN-10] 2026-11-26 (Marco) Configure the Telegram bot, owner tag and chat scratch folder, and test notifications
+- [ ] [GN-71] Longer Telegram task reports: summary, goals met and key details
+  Today `notify.format_task` sends only the first line of the report, cut at 260 characters. Build the message from the report's sections (`artifacts.py` already parses them) and keep the webhook as it is.
+  Content: the full Summary; Goals met (each Checks item as ✅/❌, and whether the task's own "verify" criteria were met); main Changes (up to 5, then "+N more"); `Map:` changes (GN-68); Next (what Marco must decide or do).
+  Also: agent, model and effort; duration; PR merged or waiting; the next task of the chain if one starts; a link to the task page (Tailscale address when set). Failed tasks: the error and the step where it stopped.
+  Stay under Telegram's 4096 characters (trim per section, never mid-word), send with HTML parse mode and escape `<`, `>` and `&`; a "Short / Detailed" choice in Settings, Detailed by default.
+  Verify: tests for done, merged, failed and chain-stopped tasks with long reports, escaping, and the 4096 limit; then a real test message from Settings to Marco's chat.
+  Recommended: claude-code, opus, medium
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
 - [x] [GN-11] 2026-11-26 Chat-1: Persistent chat history, better Markdown, sticky scroll, regenerate and edit
@@ -180,10 +193,10 @@ links:
 
 ## Log
 - 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
+- 2026-11-30 (claude-code): added GN-72 (Marco): select queued tasks on /tasks, bulk priority/top/bottom/cancel and manual order.
+- 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 - 2026-11-30 (claude-code): map reorganised: the 70 General tasks moved into six themed groups, finished ones by date, open ones last by priority; `next` is GN-64.
 - 2026-11-30 (claude-code): GN-70: self-update to 40a48b8 rolled back on the PC: two chat tests asked the real Docker, which now has the signed-in sandbox. `tests/conftest.py` hides it; checked on the PC (15 passed).
 - 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
-- 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
-- 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.

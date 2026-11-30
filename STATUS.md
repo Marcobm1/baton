@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Sync task-map instructions to proyectos"
+next: "Make Chat settings editable and enable full-permission Windows workspace edits"
 updated: 2026-11-30
 updated_by: claude-code
 open_source: true
@@ -77,12 +77,7 @@ links:
 - [x] [GN-30] 2026-11-29 Sync task-map instructions to Cairn
 - [x] [GN-41] 2026-11-29 Sync task-map instructions to honeypot-awareness
 - [x] [GN-42] 2026-11-30 Sync task-map instructions to townhall
-- [ ] [GN-43] Sync task-map instructions to proyectos
-  Copy the task-map bullet and the "Keep it short" bullet into
-  [AGENTS.md](https://github.com/Marcobm1/proyectos/blob/main/AGENTS.md) and verify groups, IDs,
-  dependency suffixes and subtask indentation.
-  Repo: Marcobm1/proyectos
-  Recommended: codex, gpt-6.2-sol, low
+- [x] [GN-43] 2026-11-30 Sync task-map instructions to proyectos
 - [ ] [GN-46] Make Chat settings editable and enable full-permission Windows workspace edits
   In `/chat`, find which providers and local models allow changing the model (and the family, where
   feasible) and the permission mode after the first message. Prefer updates between turns. Where the
@@ -171,6 +166,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).
 - 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).
 - 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.
 - 2026-11-30 (claude-code): CH-13: a queue in the local chat (sent when the answer ends, held after Stop or an error) and Send now: steered into the harness loop with tools, stop-and-send without. Locked coloured chips keep readable contrast. The chat plan is complete.
@@ -178,4 +174,3 @@ links:
 - 2026-11-30 (claude-code): CH-07: workers from the agents chat (plan items, answers, menu). The task keeps `chat_thread_id`; launch and result are saved as lines of the conversation. Tested with a fake agent and in a browser; not yet with the real agents on the PC.
 - 2026-11-30 (claude-code): CH-06: step-for-you cards for the four agents (a block in the answer) and for local models (a handoff tool that waits for Done or Skip). Nothing runs. Checked on the PC with Claude Code, Codex and Gemini.
 - 2026-11-29 (claude-code): CH-05: a goal for agent chats. Baton sends "continue" after a turn that did not meet it, up to a cap of 1 to 10, and stops on a message, Stop, an unanswered approval, an error or low quota. Checked on the PC with Claude Code and Codex; Gemini stopped on its real quota.
-- 2026-11-29 (claude-code): CH-04: context meter for the four agents and a "Compact and continue" button. Checked in the chat on the PC with Codex, Claude Code and Gemini (meter, compaction, memory kept); not with OpenCode.

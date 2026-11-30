@@ -120,6 +120,13 @@ links:
 ### Machines and alerts (MA)
 - [x] [GN-05] 2026-11-25 Monitoring for other computers and servers, and alerts
 - [x] [GN-10] 2026-11-26 (Marco) Configure the Telegram bot, owner tag and chat scratch folder, and test notifications
+- [ ] [GN-71] Longer Telegram task reports: summary, goals met and key details
+  Today `notify.format_task` sends only the first line of the report, cut at 260 characters. Build the message from the report's sections (`artifacts.py` already parses them) and keep the webhook as it is.
+  Content: the full Summary; Goals met (each Checks item as ✅/❌, and whether the task's own "verify" criteria were met); main Changes (up to 5, then "+N more"); `Map:` changes (GN-68); Next (what Marco must decide or do).
+  Also: agent, model and effort; duration; PR merged or waiting; the next task of the chain if one starts; a link to the task page (Tailscale address when set). Failed tasks: the error and the step where it stopped.
+  Stay under Telegram's 4096 characters (trim per section, never mid-word), send with HTML parse mode and escape `<`, `>` and `&`; a "Short / Detailed" choice in Settings, Detailed by default.
+  Verify: tests for done, merged, failed and chain-stopped tasks with long reports, escaping, and the 4096 limit; then a real test message from Settings to Marco's chat.
+  Recommended: claude-code, opus, medium
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
 - [x] [GN-11] 2026-11-26 Chat-1: Persistent chat history, better Markdown, sticky scroll, regenerate and edit
@@ -183,6 +190,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 - 2026-11-30 (claude-code): map reorganised: the 70 General tasks moved into six themed groups, finished ones by date, open ones last by priority; `next` is GN-64.
 - 2026-11-30 (claude-code): GN-70: self-update to 40a48b8 rolled back on the PC: two chat tests asked the real Docker, which now has the signed-in sandbox. `tests/conftest.py` hides it; checked on the PC (15 passed).
@@ -190,4 +198,3 @@ links:
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
 - 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
 - 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.
-- 2026-11-30 (claude-code): Added GN-66: Google's terms for `agy` on consumer plans; Gemini's automated uses in Huo are reviewed again on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)).

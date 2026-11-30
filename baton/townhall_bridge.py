@@ -32,11 +32,17 @@ from townhall import (
     SessionEvent,
     SessionRecord,
     TownHallEngine,
-    TownHallScheduler,
     TownHallStore,
 )
+from townhall.scheduler import is_schedule_due
 
 _log = logging.getLogger(__name__)
+
+# Finished sessions kept in memory for pages still reading their events (GN-59). A
+# page that opens one later reads it from the store instead, so the limits only
+# bound memory: at most this many, and none older than this.
+KEEP_FINISHED = 20
+KEEP_FINISHED_SECONDS = 15 * 60
 
 
 DEFAULT_GUEST_POOL = (
@@ -77,22 +83,29 @@ class ActiveTownHall:
     session_id: str
     topic: str
     mode: str
+    schedule_id: str = ""         # the schedule it runs for, if any
     cancel_event: threading.Event = field(default_factory=threading.Event)
     events: list[dict[str, Any]] = field(default_factory=list)
     done: bool = False
+    finished_at: float = 0.0
     cond: threading.Condition = field(default_factory=threading.Condition)
 
     def push(self, ev: SessionEvent) -> None:
         with self.cond:
             self.events.append(ev.to_dict())
             if ev.type in ("session_completed", "session_cancelled", "session_failed"):
-                self.done = True
+                self._finish()
             self.cond.notify_all()
 
     def mark_done(self) -> None:
         with self.cond:
-            self.done = True
+            self._finish()
             self.cond.notify_all()
+
+    def _finish(self) -> None:
+        if not self.done:
+            self.done = True
+            self.finished_at = time.time()
 
 
 def pick_strong_model(catalog: dict[str, dict], preferred_tokens: tuple[str, ...]) -> str:
@@ -296,15 +309,31 @@ class TownHallService:
         with self._lock:
             return sum(1 for r in self._active.values() if not r.done)
 
+    def _prune(self, now: float | None = None) -> None:
+        """Drop finished sessions from memory (call with `_lock` held). Running ones stay.
+
+        Every session's events were kept for the life of the app, so memory only grew.
+        A page already reading one keeps its own reference; a page opened later falls
+        back to the saved record.
+        """
+        now = time.time() if now is None else now
+        finished = sorted((a.finished_at, sid) for sid, a in self._active.items() if a.done)
+        extra = len(finished) - KEEP_FINISHED
+        for i, (at, sid) in enumerate(finished):
+            if i < extra or now - at > KEEP_FINISHED_SECONDS:
+                del self._active[sid]
+
     def start_session(
         self,
         config: SessionConfig,
         *,
         demo: bool = False,
         schedule_name: str = "",
+        schedule_id: str = "",
     ) -> str:
         sid = uuid.uuid4().hex[:12]
-        active = ActiveTownHall(session_id=sid, topic=config.topic.strip(), mode=config.mode)
+        active = ActiveTownHall(session_id=sid, topic=config.topic.strip(), mode=config.mode,
+                                schedule_id=schedule_id)
         stub = SessionRecord(
             id=sid,
             topic=config.topic.strip(),
@@ -317,6 +346,7 @@ class TownHallService:
         )
         self.store.save(stub)
         with self._lock:
+            self._prune()
             self._active[sid] = active
 
         adapter = self._resolve_adapter(demo=demo)
@@ -335,6 +365,8 @@ class TownHallService:
                 rec = stub
             finally:
                 active.mark_done()
+                with self._lock:
+                    self._prune()
             if rec is not None and rec.status in ("completed", "failed") and self._on_finished is not None:
                 try:
                     self._on_finished(rec, schedule_name)
@@ -355,22 +387,41 @@ class TownHallService:
         spec = self.store.get_schedule(schedule_id)
         if spec is None:
             return None
+        return self._start_schedule(spec, time.time(), demo=demo)
+
+    def _start_schedule(self, spec: ScheduleSpec, now_ts: float, *, demo: bool = False) -> str:
+        """A schedule's run, as a live session: events, Cancel, the active count."""
         cfg = replace(spec.to_session_config(), isolate_workspace=not demo)
-        sid = self.start_session(cfg, demo=demo, schedule_name=spec.name)
-        self.store.mark_schedule_run(spec.id, time.time(), sid)
+        sid = self.start_session(cfg, demo=demo, schedule_name=spec.name, schedule_id=spec.id)
+        # Marked when it starts, not when it ends: the next minute must not start it again.
+        self.store.mark_schedule_run(spec.id, now_ts, sid)
         return sid
 
-    def tick_schedules(self) -> list[SessionRecord]:
-        """Run any due recurring schedules without blocking concurrent ticks."""
+    def _schedule_running(self, schedule_id: str) -> bool:
+        with self._lock:
+            return any(a.schedule_id == schedule_id and not a.done for a in self._active.values())
+
+    def tick_schedules(self, *, now_ts: float | None = None, now_dt: Any = None) -> list[str]:
+        """Start the schedules that are due; returns the new session ids (GN-59).
+
+        It used to run them through the library's scheduler, inside the minute tick,
+        one after another: up to `max_duration_seconds` each, with no live events, no
+        Cancel and an active count of 0. Now each one starts like **Run now** and the
+        tick returns at once. When a schedule is due is still the library's rule
+        (`is_schedule_due`: enabled, in its hours, interval elapsed).
+        """
         if not self._sched_lock.acquire(blocking=False):
             return []
         try:
-            sched = TownHallScheduler(
-                self.store,
-                self._resolve_adapter(demo=False),
-                on_finished=lambda sp, rec: self._on_finished(rec, sp.name) if self._on_finished else None,
-            )
-            return sched.tick()
+            ts = time.time() if now_ts is None else float(now_ts)
+            started: list[str] = []
+            for spec in self.store.list_schedules():
+                if not is_schedule_due(spec, now_ts=ts, now_dt=now_dt):
+                    continue
+                if self._schedule_running(spec.id):
+                    continue     # still running from last time (Run now, or a long one)
+                started.append(self._start_schedule(spec, ts))
+            return started
         finally:
             self._sched_lock.release()
 

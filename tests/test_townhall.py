@@ -8,11 +8,12 @@ import time
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from townhall import DemoAdapter, SessionConfig, TownHallEngine
+from townhall import CallableAdapter, DemoAdapter, SessionConfig, TownHallEngine
 
 from baton import github, web
 from baton.config import Settings
 from baton.notify import Notifier
+from baton import townhall_bridge
 from baton.townhall_bridge import (
     DEFAULT_GUEST_POOL,
     TownHallService,
@@ -267,10 +268,10 @@ def test_townhall_schedules_crud_toggle_run_and_tick(tmp_path, monkeypatch):
         allowed_hours="00:00-23:59",
     )
     svc.store.save_schedule(spec)
-    ran = svc.tick_schedules()
-    assert len(ran) == 1
-    assert ran[0].status == "completed"
-    assert finished == [("completed", "Nightly check")]
+    started = svc.tick_schedules()
+    assert len(started) == 1
+    _wait(lambda: svc.store.get(started[0]).status == "completed")
+    _wait(lambda: finished == [("completed", "Nightly check")])
 
 
 def test_townhall_telegram_notification_formatting_and_delivery():
@@ -591,3 +592,130 @@ def test_townhall_sse_resume_with_after_and_last_event_id(tmp_path, monkeypatch)
     assert "session_completed" in resumed_hdr.text
 
 
+
+
+def _wait(check, seconds: float = 15.0):
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if check():
+            return
+        time.sleep(0.02)
+    raise AssertionError("timed out waiting for condition")
+
+
+class _Slow:
+    """Participants that answer only when released, or stop when the session is cancelled."""
+
+    def __init__(self):
+        import threading
+        self.release = threading.Event()
+        self.calls = 0
+
+    def __call__(self, request):
+        self.calls += 1
+        deadline = time.time() + 30
+        while time.time() < deadline and not self.release.is_set():
+            if request.cancel_event is not None and request.cancel_event.is_set():
+                break
+            time.sleep(0.02)
+        return "ok"
+
+
+def _schedule(svc, name="Weekly review"):
+    spec = build_schedule_spec(
+        name=name, topic="Check open risks", participants=build_core_participants(),
+        guest_pool=list(DEFAULT_GUEST_POOL), interval_hours=1.0, allowed_hours="00:00-23:59",
+    )
+    svc.store.save_schedule(spec)
+    return spec
+
+
+def test_a_scheduled_run_is_live_counted_and_can_be_cancelled(tmp_path):
+    """GN-59: it used to run inside the minute tick, invisible and impossible to stop."""
+    slow = _Slow()
+    finished: list[tuple[str, str]] = []
+    svc = TownHallService(tmp_path / "svc", adapter=CallableAdapter(slow),
+                          on_finished=lambda rec, name: finished.append((rec.status, name)))
+    spec = _schedule(svc)
+
+    t0 = time.time()
+    started = svc.tick_schedules()
+    assert len(started) == 1 and time.time() - t0 < 2      # the tick does not wait for the session
+    sid = started[0]
+    assert svc.active_count() == 1
+    active = svc.get_active(sid)
+    assert active is not None and active.schedule_id == spec.id
+    _wait(lambda: slow.calls > 0 and active.events)        # live events, as with Run now
+    assert active.events[0]["type"] == "session_started"
+    # Marked when it starts: the next minute does not start it again.
+    assert svc.store.get_schedule(spec.id).last_session_id == sid
+    assert svc.tick_schedules() == []
+
+    assert svc.cancel_session(sid) is True
+    _wait(lambda: active.done)
+    _wait(lambda: svc.store.get(sid).status == "cancelled")
+    assert svc.active_count() == 0
+    assert finished == []                                   # a cancelled run sends no report
+
+
+def test_a_due_schedule_waits_while_its_last_run_is_still_going(tmp_path):
+    slow = _Slow()
+    svc = TownHallService(tmp_path / "svc", adapter=CallableAdapter(slow))
+    spec = _schedule(svc)
+    sid = svc.trigger_schedule_now(spec.id)                  # Run now
+    # Its interval has passed (one hour later), but the run from Run now is still going.
+    assert svc.tick_schedules(now_ts=time.time() + 3700) == []
+    slow.release.set()
+    _wait(lambda: svc.get_active(sid).done)
+    assert len(svc.tick_schedules(now_ts=time.time() + 3700)) == 1
+
+
+def test_finished_sessions_leave_memory_and_running_ones_stay(tmp_path, monkeypatch):
+    monkeypatch.setattr(townhall_bridge, "KEEP_FINISHED", 3)
+    slow = _Slow()
+    svc = TownHallService(tmp_path / "svc", adapter=CallableAdapter(slow))
+    cfg = SessionConfig(topic="Pick a name", participants=build_core_participants(),
+                        guest_pool=list(DEFAULT_GUEST_POOL), debate_rounds=0)
+    running = svc.start_session(cfg)                          # waits until released
+    _wait(lambda: slow.calls > 0)
+    done = [svc.start_session(cfg, demo=True) for _ in range(5)]   # the demo adapter answers at once
+    _wait(lambda: all(svc.store.get(sid).status == "completed" for sid in done))
+    # (Saved first, then marked done in memory: wait for both.)
+    _wait(lambda: all(svc.get_active(sid) is None or svc.get_active(sid).done for sid in done))
+    with svc._lock:
+        svc._prune()
+        kept = set(svc._active)
+    assert running in kept and not svc._active[running].done
+    finished = [sid for sid in kept if svc._active[sid].done]
+    assert len(finished) <= 3
+    # The oldest finished ones left first; a page opening one now reads the saved record.
+    assert done[-1] in kept and svc.get_active(done[0]) is None
+    assert svc.store.get(done[0]).status == "completed"
+
+    # And none stays longer than the grace period.
+    with svc._lock:
+        svc._prune(now=time.time() + townhall_bridge.KEEP_FINISHED_SECONDS + 1)
+        assert list(svc._active) == [running]
+    slow.release.set()
+    svc.stop_all()
+
+
+def test_the_page_follows_a_scheduled_run_live_and_can_stop_it(tmp_path, monkeypatch):
+    import threading
+    app = _make_app(tmp_path, monkeypatch, lang="es")
+    client = TestClient(app, follow_redirects=False)
+    svc = app.state.ctx.townhall
+    slow = _Slow()
+    svc._custom_adapter = CallableAdapter(slow)
+    _schedule(svc)
+    sid = svc.tick_schedules()[0]
+    _wait(lambda: slow.calls > 0)
+    # Counted as running on the page, like a session started by hand.
+    assert app.state.ctx.townhall.active_count() == 1
+    # The page's Stop button (POST) stops it; meanwhile its event stream is live.
+    threading.Timer(0.5, lambda: client.post(f"/townhall/{sid}/cancel",
+                                             data={"csrf": app.state.ctx.csrf_token})).start()
+    body = client.get(f"/api/townhall/{sid}/events").text
+    kinds = [json.loads(line[6:])["type"] for line in body.splitlines() if line.startswith("data: {")]
+    assert kinds[0] == "session_started" and kinds[-1] == "session_cancelled"
+    _wait(lambda: svc.store.get(sid).status == "cancelled")

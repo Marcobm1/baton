@@ -17,7 +17,7 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
    - **Open in Chat** (`/chat?folder=...`) jumps straight to `/chat` in the same allowlisted workspace.
    - **Download .md** (`/townhall/{id}.md`) exports a portable Markdown report.
    - **Telegram / Webhook notices:** `Notifier.notify_townhall()` sends a summary when a council finishes or fails (including scheduled runs).
-6. **Recurring schedules:** Weekly or interval-based debates (with custom 2–4 participant lineup, moderator, optional consensus guest, and `HH:MM-HH:MM` active window) are stored in `townhall.sqlite3` and ticked inside Huo's existing background loop (`_quota_tick`).
+6. **Recurring schedules:** Weekly or interval-based debates (with custom 2–4 participant lineup, moderator, optional consensus guest, and `HH:MM-HH:MM` active window) are stored in `townhall.sqlite3` and checked every minute by Huo's background loop (`_quota_tick`). A due schedule starts the same way as **Run now** (see "Sessions in memory and scheduled runs" below).
 
 ## Security invariants
 
@@ -44,3 +44,30 @@ instead of on a row of its own.
 
 If a folded field holds a value the browser rejects, the section opens on submit
 so the message can be seen (`townhall.js`).
+
+## Sessions in memory and scheduled runs (GN-59, 2026-11-30)
+
+From the [audit of 2026-11-28](townhall-audit-2026-11-28.md#2-town-hall-session-lifecycle--scheduled-sse-parity-gn-59).
+
+**Scheduled runs are live sessions.** `tick_schedules()` used to hand due schedules
+to the library's `TownHallScheduler`, which ran them one after another *inside*
+the minute tick. A run could take up to its `max_duration_seconds`, so it also
+held up the rest of the tick. While it ran, it had no live events on its page,
+no **Stop**, and the running count said 0. Now Huo asks the library only *when*
+a schedule is due (`is_schedule_due`: enabled, inside its hours, interval
+elapsed). It starts each due schedule through `start_session()`, the same path
+as **Run now**, and the tick returns at once. The run is then like any other
+session: live progress, **Stop**, counted as running, a report when it ends
+(none when it is stopped). Two rules keep it from repeating:
+
+- the schedule is marked as run when it **starts** (the library marked it at the
+  end; with a run that no longer blocks, the next minute would start it again);
+- a schedule whose previous run is still going (from **Run now**, or a long one)
+  waits for it to finish.
+
+**Finished sessions leave memory.** Every session kept its full list of events in
+`TownHallService._active` for as long as Huo ran. Now a finished session stays
+there for at most 15 minutes, and at most the 20 most recent ones, so a page that
+is following it gets the end. A running session is never dropped. A page opened
+later falls back to the saved record (the events route already did this). A page
+still reading a dropped session keeps working, because it holds its own reference.

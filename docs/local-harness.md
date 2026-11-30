@@ -38,6 +38,45 @@ A local LLM never executes code or makes HTTP requests itself. Instead:
 > without tool-template support, Baton surfaces `llama-server`'s error with a
 > hint to check `--jinja`.
 
+## See the loop (CH-12, 2026-11-30)
+
+The steps above are easy to read and hard to picture. With **Tools** on, the
+composer has a **Loop** chip; set to *See the loop*, each round of the turn is
+drawn above the answer as it happens, one fold per round:
+
+- **Sent to the model:** what this round's request carried. Round 1 shows every
+  message, including the system prompt Baton adds; later rounds show only what
+  is new (the model's own tool calls and the results), say how many earlier
+  messages went again, and how many old tool results were shortened first. Also
+  the tools offered, `tool_choice` and the size of the request.
+- **The model answered:** its text, the tool calls as it wrote them (name and
+  raw JSON arguments), whether Baton had to read them out of plain text, and
+  the tokens llama-server counted (`prompt_n` in, `predicted_n` out, `cache_n`
+  served from its cache).
+- **Given back to the model:** the exact text each tool returned.
+
+A small example of what it teaches: in round 2 the "in" tokens are often far
+fewer than the size of the request, because llama-server reuses the cache of
+round 1 (`cache_n`); every round still sends the whole conversation, which is
+why `compact_tool_messages` trims old tool outputs.
+
+How it is built: `run_harness_stream(trace=True)` builds the events with
+`baton/harness_trace.py` from the very objects it sends and appends, so the
+view is what the model saw. The page draws them with `static/chat-loop.js`.
+`tests/test_harness_trace.py` checks each event against what a fake
+llama-server actually received.
+
+What is never shown: Baton's own secrets (`background.secret_values`, now
+including the GitHub token, which can come from `gh auth token`) are replaced
+by `***`; a tool result that touched an `.env` file is replaced by a note, in
+the round it ran and in later requests, the same rule as saved tool rows;
+images appear as `[image]`. Long texts are cut at 4,000 characters in the view
+only; the model gets them whole.
+
+The trace is not saved with the conversation: it repeats the whole
+conversation every round, and it exists to watch. After a reload only the
+answer and its tool rows remain.
+
 ## How a tool is defined (CH-10, 2026-11-29)
 
 A model cannot do anything by itself: it can only write text. A **tool** is a

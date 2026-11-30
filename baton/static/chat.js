@@ -75,6 +75,14 @@
       if (customSys) customSys.value = localStorage.getItem("baton-chat-custom-sys") || "";
     } catch (e) {}
   }
+  // See the loop (CH-12): with tools on, each round is described as it happens.
+  // Only shown while it streams; it is not saved with the conversation.
+  var loopOn = false;
+  try { loopOn = localStorage.getItem("baton-chat-loop") === "1"; } catch (e) {}
+  function setLoop(on) {
+    loopOn = !!on;
+    try { localStorage.setItem("baton-chat-loop", loopOn ? "1" : "0"); } catch (e) {}
+  }
   function harnessOn() {
     var onRadio = root.querySelector('[data-harness-mode][value="on"]');
     return !!(onRadio && onRadio.checked);
@@ -331,6 +339,7 @@
       b.thinkText.textContent = m.reasoning;
     }
     // A line the model wrote as a proposed note becomes a card, not text.
+    if (m.trace) BC.renderLoop(b, m.trace, T);
     var parts = notes.split(m.content || "");
     b.body.innerHTML = md(parts.text);
     notes.renderProposals(b.body, parts.proposals);
@@ -446,7 +455,8 @@
 
   // --------------------------------------------------------------- send
   async function streamHarnessReply(restoreOnFail) {
-    var m = { role: "assistant", content: "", reasoning: "", meta: T.thinking, tools: [], notices: [] };
+    var m = { role: "assistant", content: "", reasoning: "", meta: T.thinking, tools: [], notices: [],
+              trace: loopOn ? [] : null };
     var el = bubble("assistant");
     var thinkTimer = el._bubble.thinkTimer;
     var toolsView = BC.createToolsView(el._bubble.tools, { T: T });
@@ -476,7 +486,8 @@
         body: JSON.stringify({
           messages: buildPayloadMessages(),
           reasoning_effort: effortSel.value,
-          folder: harnessFolderSel ? harnessFolderSel.value : ""
+          folder: harnessFolderSel ? harnessFolderSel.value : "",
+          trace: !!m.trace
         })
       });
       if (!r.ok) {
@@ -518,6 +529,9 @@
               toolsView.onTool(j, m.tools);
               m.meta = j.status === "in_progress" ? (T.lh_running_tools || T.thinking) : T.thinking;
               setStatus(m.meta);
+              schedulePaint();
+            } else if (j.type === "trace" && m.trace) {
+              m.trace.push(j);
               schedulePaint();
             } else if (j.type === "plan") {
               planView.set(j.entries);
@@ -753,6 +767,32 @@
             row.addEventListener("click", function () {
               item.radio.checked = true;
               syncHarnessUi();
+              composer.sync();
+              close(false);
+              if (!text.disabled) text.focus();
+            });
+            body.appendChild(row);
+          });
+        }
+      },
+      {
+        id: "loop", title: T.loop,
+        label: function () { return loopOn ? T.loop_chip_on : T.loop_chip_off; },
+        tone: function () { return loopOn ? "accent" : ""; },
+        isHidden: function () { return !harnessOn(); },
+        isLocked: function () { return !!busy; },
+        renderPopover: function (body, close) {
+          [[false, T.loop_off, ""], [true, T.loop_on, T.loop_help]].forEach(function (item) {
+            var active = loopOn === item[0];
+            var row = mkEl("button", "cc-pop-mode" + (active ? " is-active" : ""));
+            row.type = "button";
+            var top = mkEl("span", "cc-pop-mode-head");
+            top.appendChild(mkEl("span", "cc-pop-mode-title", item[1]));
+            if (active) top.appendChild(mkEl("span", "cc-pop-check", "✓"));
+            row.appendChild(top);
+            if (item[2]) row.appendChild(mkEl("span", "cc-pop-mode-desc", item[2]));
+            row.addEventListener("click", function () {
+              setLoop(item[0]);
               composer.sync();
               close(false);
               if (!text.disabled) text.focus();

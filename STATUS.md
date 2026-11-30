@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "See the loop: each round shown as it happens"
+next: "Message while a local model works"
 updated: 2026-11-30
 updated_by: claude-code
 open_source: true
@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-30: CH-12: with Loop on, the local chat shows each round as it happens: what was sent, what the model asked for, what tools gave back, tokens ([how](docs/local-harness.md#see-the-loop-ch-12-2026-11-30)).
 - 2026-11-30: CH-07: a plan item or an answer can be sent to a worker, a task of the queue linked to the conversation; its result comes back as a card ([how](docs/agents-chat.md#workers-from-the-chat-ch-07-2026-11-30)).
 - 2026-11-30: CH-06: an agent hands over a step only Marco can do as a card with Copy, Done and Skip; Huo never runs it ([how](docs/agents-chat.md#step-for-you-ch-06-2026-11-30)).
 - 2026-11-29: CH-05: a chat message can be a goal: the agent is told to continue up to a cap, with every way out listed ([how](docs/agents-chat.md#a-goal-keep-going-with-limits-ch-05-2026-11-29)).
 - 2026-11-29: CH-04: the chat shows how full each agent's context is and can compact it with a click, in the same session ([how](docs/agents-chat.md#context-meter-and-compact-and-continue-ch-04-2026-11-29)).
-- 2026-11-29: CH-09: notes that carry over between conversations; agents can only propose them ([how](docs/agents-chat.md#notes-that-carry-over-ch-09-2026-11-29)).
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -34,9 +34,7 @@ links:
 - [x] [CH-09] 2026-11-29 Notes that carry over, global and per project (after: CH-08)
 - [x] [CH-10] 2026-11-29 Tool registry for the local harness (after: CH-01)
 - [x] [CH-11] 2026-11-29 Tools folder and a guided first tool (after: CH-10)
-- [ ] [CH-12] See the loop: each round shown as it happens (after: CH-10)
-  [Plan](docs/chat-plan.md#ch-12-see-the-loop). Verify: the view matches what was sent and returned, with secrets never shown.
-  Recommended: claude-code, sonnet, medium
+- [x] [CH-12] 2026-11-30 See the loop: each round shown as it happens (after: CH-10)
 - [ ] [CH-13] Message while a local model works (after: CH-02)
   [Plan](docs/chat-plan.md#ch-13-message-while-a-local-model-works). Verify with the fake llama server: order kept, nothing sent after Stop.
   Recommended: claude-code, opus, medium
@@ -178,6 +176,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.
 - 2026-11-30 (claude-code): CH-07: workers from the agents chat (plan items, answers, menu). The task keeps `chat_thread_id`; launch and result are saved as lines of the conversation. Tested with a fake agent and in a browser; not yet with the real agents on the PC.
 - 2026-11-30 (claude-code): CH-06: step-for-you cards for the four agents (a block in the answer) and for local models (a handoff tool that waits for Done or Skip). Nothing runs. Checked on the PC with Claude Code, Codex and Gemini.
 - 2026-11-29 (claude-code): CH-05: a goal for agent chats. Baton sends "continue" after a turn that did not meet it, up to a cap of 1 to 10, and stops on a message, Stop, an unanswered approval, an error or low quota. Checked on the PC with Claude Code and Codex; Gemini stopped on its real quota.
@@ -185,4 +184,3 @@ links:
 - 2026-11-29 (claude-code): CH-09: notes that start every new conversation (global and per folder), a Notes page, and proposal cards. Nothing is written without a click; a file changed outside Baton is not used until accepted.
 - 2026-11-29 (claude-code): An agent reading back a file attached to its own conversation is no longer asked for approval (found with a real PDF and Claude Code on the PC). Anything else outside the folder still asks.
 - 2026-11-29 (claude-code): Codex's plan tool works in Baton's chat on the PC when named; the thread now carries one sentence saying when to use it, because the model ignored it otherwise.
-- 2026-11-29 (claude-code): CH-08: text, code and PDF files can be attached to a chat message; read on the PC (`pypdf`), type by content, a chip with size and tokens before sending. `.env` files are refused.

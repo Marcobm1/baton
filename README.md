@@ -457,7 +457,9 @@ switching **Tools** to **Internet + tools** enables Baton's native tool-calling
 harness (`web_search`, SSRF-guarded `fetch_url`, `get_datetime`, safe AST
 `calculate`, plus optional allowlisted-folder file tools and `run_command`),
 with mandatory one-shot **Allow / Deny** confirmation on writes, commands, and
-`.env` reads. See [docs/models.md](docs/models.md) and [docs/local-harness.md](docs/local-harness.md).
+`.env` reads. With **Loop** on, each round shows what was sent to the model,
+what it asked for, what each tool gave back and the tokens.
+See [docs/models.md](docs/models.md) and [docs/local-harness.md](docs/local-harness.md).
 
 ### Agents chat (OpenCode and Gemini)
 

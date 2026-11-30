@@ -52,6 +52,17 @@ links:
   Bulk priority, top, bottom and cancel; ↑/↓ and drag with a stored `queue_rank`; chains keep their order.
   Spec and checks: [docs/task-queue.md](docs/task-queue.md#planned-select-and-reorder-queued-tasks-gn-72).
   Recommended: claude-code, opus, medium
+- [ ] [GN-76] Resolve STATUS.md-only merge conflicts instead of leaving the PR open
+  On 2026-11-30 GN-50 and GN-71 stopped at "405: merge conflicts": STATUS.md and the archives changed on main while they ran.
+  When the only conflicts are STATUS.md and its archives, merge main into the branch, keep main's file, re-apply the task's own
+  lines (its tick, new tasks, decision, log), run `baton status compact`, push, wait for green CI, merge. Other conflicts: as today.
+  A new task ID that already exists on main gets the next free one (GN-71's GN-72 clashed). Verify with fake repos for each case.
+  Recommended: claude-code, opus, high
+- [ ] [GN-77] Flaky on Windows: after an approval times out, the goal sometimes sends one more turn
+  `test_an_unanswered_approval_low_quota_or_a_closed_chat_stop_it` failed on windows-latest (PR #164): `automatic` was [(1, 5)].
+  Find the race between the timeout and the goal's next-turn decision; fix the code if it is real, not only the test.
+  Verify: the test passes 50 runs in a row on Windows.
+  Recommended: codex, gpt-6.2-sol, high
 ### Interface (UI)
 - [ ] [GN-57] RV-C2: Remaining copy and language clean-up (after: GN-53)
   Left out of RV-C: symbols drawn by scripts (`task-map.js`, `chat-common.js`), task messages and quota
@@ -80,9 +91,9 @@ links:
 - 2026-11-27 (Marco): The visible brand is **Huo**. The package, CLI, `BATON_*` variables, `~/.baton` and the scheduled task keep the Baton name.
 
 ## Log
+- 2026-11-30 (claude-code): merged GN-50, GN-64 and GN-71 by hand (STATUS.md conflicts, a lint error); fixed a Town Hall test that failed near midnight; added GN-76 and GN-77.
 - 2026-11-30 (claude-code): GN-71: Telegram reports built from the report sections (HTML, escaped, under 4096); webhook unchanged; added GN-75 (Marco).
 - 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
 - 2026-11-30 (claude-code): GN-64: `baton status compact` and per-section caps; ran here, 21.6 KB -> 8 KB. GN-71/72 specs moved to their docs.
 - 2026-11-30 (claude-code): added GN-72 (Marco): select queued tasks on /tasks, bulk priority/top/bottom/cancel and manual order.
 - 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.
-- 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.

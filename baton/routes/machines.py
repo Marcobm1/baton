@@ -59,7 +59,9 @@ async def machines_page(request: Request, ctx: AppContext = CTX):
     await asyncio.to_thread(_evaluate, ctx, cards)
     active = await asyncio.to_thread(ctx.alerts.active_alerts)
     recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return _render_machines(request, ctx, cards=cards, active=active, recent=recent)
+    saved = request.query_params.get("notify") == "saved"
+    notify_result = {"ok": True, "msg": ctx.t["ntf_style_saved"]} if saved else None
+    return _render_machines(request, ctx, cards=cards, active=active, recent=recent, notify_result=notify_result)
 
 
 @router.post("/machines/add", response_class=HTMLResponse)
@@ -98,6 +100,22 @@ async def notify_test(
         request, ctx, cards=cards, active=active, recent=recent,
         notify_result={"ok": ok, "msg": msg},
     )
+
+
+@router.post("/machines/notify/style", response_class=HTMLResponse)
+async def notify_style(
+    request: Request,
+    style: str = Form(""),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """Short or Detailed Telegram task reports (GN-71)."""
+    ctx.check_post(request, csrf)
+    try:
+        await asyncio.to_thread(ctx.notifier.set_style, style)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return RedirectResponse("/machines?notify=saved#notify", status_code=303)
 
 
 @router.post("/machines/restart", response_class=HTMLResponse)

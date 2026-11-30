@@ -14,11 +14,11 @@ links:
 ---
 
 ## Done recently
+- 2026-11-30: GN-71: detailed Telegram task reports; Short / Detailed on /machines ([how](docs/machines.md#detailed-telegram-task-reports-gn-71-2026-11-30)).
 - 2026-11-30: GN-56: the map tells upstream from downstream, filters by group and state, and routes long arrows around cards ([how](docs/project-detail.md#three-ideas-from-kanvas-gn-56-2026-11-30)).
 - 2026-11-30: CH-13: messages written while a local model works wait in a queue; with tools, Send now joins the running loop at its next round ([how](docs/local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).
 - 2026-11-30: CH-12: with Loop on, the local chat shows each round as it happens: what was sent, what the model asked for, what tools gave back, tokens ([how](docs/local-harness.md#see-the-loop-ch-12-2026-11-30)).
 - 2026-11-30: CH-07: a plan item or an answer can be sent to a worker, a task of the queue linked to the conversation; its result comes back as a card ([how](docs/agents-chat.md#workers-from-the-chat-ch-07-2026-11-30)).
-- 2026-11-30: CH-06: an agent hands over a step only Marco can do as a card with Copy, Done and Skip; Huo never runs it ([how](docs/agents-chat.md#step-for-you-ch-06-2026-11-30)).
 - Earlier work: [docs/history.md](docs/history.md).
 
 ## Next
@@ -120,13 +120,9 @@ links:
 ### Machines and alerts (MA)
 - [x] [GN-05] 2026-11-25 Monitoring for other computers and servers, and alerts
 - [x] [GN-10] 2026-11-26 (Marco) Configure the Telegram bot, owner tag and chat scratch folder, and test notifications
-- [ ] [GN-71] Longer Telegram task reports: summary, goals met and key details
-  Today `notify.format_task` sends only the first line of the report, cut at 260 characters. Build the message from the report's sections (`artifacts.py` already parses them) and keep the webhook as it is.
-  Content: the full Summary; Goals met (each Checks item as ✅/❌, and whether the task's own "verify" criteria were met); main Changes (up to 5, then "+N more"); `Map:` changes (GN-68); Next (what Marco must decide or do).
-  Also: agent, model and effort; duration; PR merged or waiting; the next task of the chain if one starts; a link to the task page (Tailscale address when set). Failed tasks: the error and the step where it stopped.
-  Stay under Telegram's 4096 characters (trim per section, never mid-word), send with HTML parse mode and escape `<`, `>` and `&`; a "Short / Detailed" choice in Settings, Detailed by default.
-  Verify: tests for done, merged, failed and chain-stopped tasks with long reports, escaping, and the 4096 limit; then a real test message from Settings to Marco's chat.
-  Recommended: claude-code, opus, medium
+- [x] [GN-71] 2026-11-30 Longer Telegram task reports: summary, goals met and key details
+- [ ] [GN-72] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-71)
+  Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
 - [x] [GN-11] 2026-11-26 Chat-1: Persistent chat history, better Markdown, sticky scroll, regenerate and edit
@@ -190,6 +186,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-71: Telegram reports built from the report sections (HTML, escaped, under 4096); webhook unchanged; added GN-72 (Marco).
 - 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 - 2026-11-30 (claude-code): map reorganised: the 70 General tasks moved into six themed groups, finished ones by date, open ones last by priority; `next` is GN-64.
@@ -197,4 +194,3 @@ links:
 - 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
 - 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
-- 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.

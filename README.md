@@ -544,6 +544,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_TELEGRAM_BOT_TOKEN`, `BATON_TELEGRAM_CHAT_ID` | — | Optional Telegram Bot credentials for machine alerts and finished/failed task notices. |
 | `BATON_ALERT_WEBHOOK_URL` | — | Optional generic JSON Webhook or ntfy.sh URL for alerts and task notices. |
 | `BATON_NOTIFY_TASKS` | `1` | `1` sends task completion/failure notices via configured channels; `0` sends machine alerts only. |
+| `BATON_PUBLIC_URL` | — | Address that opens Baton from the phone (e.g. the Tailscale Serve HTTPS URL); used for task links in Telegram notices. Empty = `http://127.0.0.1:8787`. Short or Detailed Telegram reports are chosen on `/machines`. |
 
 ## CLI
 

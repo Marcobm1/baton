@@ -139,7 +139,7 @@
       </form>
     </details>
 
-    <details class="mach-drawer" data-notify-box{% if notify_result %} open{% endif %}>
+    <details class="mach-drawer" id="notify" data-notify-box{% if notify_result %} open{% endif %}>
       <summary>
         <span>{{ t.ntf_title }}</span>
         <span class="muted small">{% if notifier and notifier.configured %}{{ notifier.channels|join(' · ') }}{% else %}—{% endif %}</span>
@@ -151,6 +151,18 @@
         {% if notifier and notifier.configured %}
         <p class="small">{{ t.ntf_active }}: <strong>{{ notifier.channels|join(' · ') }}</strong>
           {% if notifier.notify_tasks %} · {{ t.ntf_tasks_on }}{% endif %}</p>
+        {% if notifier.telegram_ready %}
+        <form method="post" action="/machines/notify/style" class="ntf-style">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <fieldset>
+            <legend class="small">{{ t.ntf_style }}</legend>
+            <label class="small"><input type="radio" name="style" value="detailed"{% if notifier.style == 'detailed' %} checked{% endif %}> {{ t.ntf_style_detailed }}</label>
+            <label class="small"><input type="radio" name="style" value="short"{% if notifier.style == 'short' %} checked{% endif %}> {{ t.ntf_style_short }}</label>
+            <button type="submit" class="btn ghost small">{{ t.ntf_style_save }}</button>
+          </fieldset>
+          <p class="muted small">{{ t.ntf_style_hint }}</p>
+        </form>
+        {% endif %}
         <form method="post" action="/machines/notify/test">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <button type="submit" class="btn ghost small">{{ t.ntf_test_btn }}</button>

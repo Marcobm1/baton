@@ -340,6 +340,16 @@ class ChatHistory:
                 (str(model)[:120], str(effort)[:32], time.time(), thread_id),
             )
 
+    def update_mode(self, thread_id: str, mode: str, session_id: str = "") -> None:
+        """The permission mode a conversation runs with now, and its new session (GN-46)."""
+        if not thread_id:
+            return
+        with db.connect(self.data_dir) as conn:
+            conn.execute(
+                "UPDATE chat_threads SET mode = ?, session_id = ?, updated_at = ? WHERE id = ?",
+                (str(mode)[:16], str(session_id)[:120], time.time(), thread_id),
+            )
+
     def update_session(self, thread_id: str, session_id: str) -> None:
         if not thread_id or not session_id:
             return

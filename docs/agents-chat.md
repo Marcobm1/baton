@@ -1001,13 +1001,36 @@ On Marco's PC, through the page's own chips, each switch followed by a turn:
 - **Gemini**: not checked; its quota was out. It uses the same ACP path as
   OpenCode.
 
-### Not yet: Confirm ↔ All permissions
+### Confirm ↔ All permissions in a running conversation
 
-The permission mode stays locked. All permissions runs the agent in a Docker
-container and Confirm runs it on this computer. That is a different process with a
-different session, so the switch needs a new session that is handed the
-conversation so far. This is planned once Docker works on Marco's PC, so it can
-be checked for real.
+The mode chip also opens between turns. Changing the mode is different from
+changing the model. In Confirm the agent runs on this computer; in All
+permissions it runs in its Docker container, with its own login (an auth
+volume). A session cannot move from one to the other, so Baton:
+
+1. checks the switch as it checks a start: no turn running and nothing queued,
+   never an abliterated model, OpenCode only with local models, not in a work
+   folder, and the container ready (or what is missing, step by step);
+2. starts a **new session** in the other mode, before touching the old one, so a
+   failure leaves the conversation as it was;
+3. closes the old session, keeps the thread, the plan and the history, and marks
+   the switch with a line ("From here on: All permissions, in an isolated
+   container…"), saved like the others;
+4. gives the new session the conversation so far **with the next message**,
+   inside `<earlier-conversation>` (`baton/chat_handover.py`). That is the
+   owner's messages and the agent's answers, built from the saved history.
+   Tool results, reasoning and Baton's own lines stay behind. A long conversation
+   keeps its latest messages (40,000 characters) and says how many were left out.
+   The owner's notes and the step format go with that message again, as with any
+   first message. The page shows his message as he typed it.
+
+What the new session does not have is the old one's internal state: files it had
+read, tool output, its own compacted summary. It knows what was *said*, not
+everything that was *seen*. That is why the chip says so before the click.
+
+`Shift+Tab` still cycles the mode before the first message, but not in a running
+conversation. Raising a running agent to All permissions takes a deliberate click
+in the chip, not a stray key.
 
 ### All permissions says what is missing
 

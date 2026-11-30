@@ -70,23 +70,28 @@
   function isAbliteratedName(m) {
     return /abliterat|uncensor/i.test(m || "");
   }
+  // Why All permissions is not on offer, in the order the server checks it.
+  function fullOffText(m, isOC) {
+    if (!sandboxReady) return root.dataset.sandboxSetup || (isOC ? T.full_off : (T.full_off_agent || T.full_off));
+    if (isAbliteratedName(m)) return T.full_abliterated;
+    if (isOC && !isLocalModel(m)) return T.full_local_only;
+    return T.full_off;
+  }
   function updateFullMode() {
     if (!fullRadio) return;
+    var m = chat ? chat.model : (modelSel.value || "");
+    var isOC = agent === "opencode";
+    var allowed = sandboxReady && !isAbliteratedName(m) && (!isOC || isLocalModel(m));
+    // A running conversation already in All permissions keeps it on offer (to stay or leave).
+    fullRadio.disabled = !allowed && !(chat && chat.mode === "full");
     if (chat) {
+      if (fullNote && !allowed && chat.mode !== "full") fullNote.textContent = fullOffText(m, isOC);
+      else if (fullNote) fullNote.textContent = isOC ? T.full_help : (T.full_help_agent || T.full_help);
       if (fullWarn) fullWarn.hidden = chat.mode !== "full";
       return;
     }
-    var m = modelSel.value || "";
-    var isOC = agent === "opencode";
-    var allowed = sandboxReady && !isAbliteratedName(m) && (!isOC || isLocalModel(m));
-    fullRadio.disabled = !allowed;
     if (!allowed && fullRadio.checked && confirmRadio) confirmRadio.checked = true;
-    if (fullNote) {
-      if (!sandboxReady) fullNote.textContent = root.dataset.sandboxSetup || (isOC ? T.full_off : (T.full_off_agent || T.full_off));
-      else if (isAbliteratedName(m)) fullNote.textContent = T.full_abliterated;
-      else if (isOC && !isLocalModel(m)) fullNote.textContent = T.full_local_only;
-      else fullNote.textContent = isOC ? T.full_help : (T.full_help_agent || T.full_help);
-    }
+    if (fullNote) fullNote.textContent = allowed ? (isOC ? T.full_help : (T.full_help_agent || T.full_help)) : fullOffText(m, isOC);
     if (fullWarn) fullWarn.hidden = !(allowed && fullRadio.checked);
   }
 
@@ -241,10 +246,9 @@
     // The model and effort can change between turns (GN-46); the folder, the mode
     // and a resumed session stay what the conversation started with.
     [folderSel, resumeSel].forEach(function (s) { if (s) s.disabled = !!info; });
-    root.querySelectorAll("[data-mode]").forEach(function (r) {
-      if (info) r.disabled = true;
-      else if (r.value === "confirm") r.disabled = false;
-    });
+    // The mode can change between turns too (GN-46); updateFullMode decides whether
+    // All permissions is offered for this model and this computer.
+    if (confirmRadio) confirmRadio.disabled = false;
     root.classList.toggle("is-started", !!info);
     if (fixed) fixed.hidden = !info;
     if (info) {
@@ -306,6 +310,35 @@
     }
     return m;
   }
+  // Confirm <-> All permissions in a running conversation (GN-46): a new session in
+  // the other mode, given the conversation so far with the next message.
+  function changeMode(mode) {
+    if (!chat || busy || changing) return;
+    changing = true;
+    syncComposer();
+    setStatus(T.mode_changing);
+    if (source) { source.close(); source = null; }
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/mode", { mode: mode })
+      .then(function (info) {
+        chat = info;
+        after = 0;
+        try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
+        listen();
+      })
+      .catch(function (e) {
+        note("warn", T.mode_failed.replace("{error}", e.message || ""));
+        if (e.status === 404) { forget(); lock(null); }
+      })
+      .then(function () {
+        changing = false;
+        if (chat) lock(chat);
+        setStatus("");
+      });
+  }
+  function modeText(before, mode) {
+    return (mode === "full" ? T.mode_changed_full : T.mode_changed_confirm);
+  }
+
   function settingsText(ev) {
     // The effort as its chip names it ("Alto", "Por defecto").
     var option = allEfforts.find(function (o) { return o.value === ev.effort; });
@@ -508,7 +541,7 @@
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () { return fullRadio && fullRadio.checked ? T.full_label : T.confirm_label; },
         tone: function () { return fullRadio && fullRadio.checked ? "bad" : ""; },
-        isLocked: function () { return !!chat; },
+        isLocked: function () { return !!chat && (busy || changing); },
         renderPopover: function (body, close) {
           var modes = [
             { val: "confirm", radio: confirmRadio, title: T.confirm_label, desc: T.confirm_help, danger: false },
@@ -526,14 +559,17 @@
             row.appendChild(top);
             if (item.desc) row.appendChild(el("span", "cc-pop-mode-desc", item.desc));
             row.addEventListener("click", function () {
+              close(false);
+              // In a running conversation it is a new session in the other mode (GN-46).
+              if (chat) { if (chat.mode !== item.val) changeMode(item.val); return; }
               item.radio.checked = true;
               updateFullMode();
               syncComposer();
-              close(false);
               if (!text.disabled) text.focus();
             });
             body.appendChild(row);
           });
+          if (chat) body.appendChild(el("p", "cc-pop-note muted small", T.mode_switch_help));
         }
       },
       {
@@ -642,6 +678,7 @@
         // Why a goal ended: "<reason> <detail>".
         if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
         // The model or effort changed between turns: "<model> <effort>" (GN-46).
+        if (m.meta === "mode") note("muted small ag-settings", modeText(counts[0], counts[1]));
         if (m.meta === "settings") note("muted small ag-settings", settingsText({ model: counts[0], effort: counts[1] || "default", resolved: counts[2] || "" }));
       } else {
         var b = createAssistantBubble(T);
@@ -809,6 +846,8 @@
       if (compactNote && compactNote.isConnected) compactNote.textContent = compactedText(ev.before, ev.after);
       else note("muted small", compactedText(ev.before, ev.after));
       compactNote = null;
+    } else if (ev.type === "mode") {
+      note("muted small ag-settings", modeText(ev.before, ev.mode));
     } else if (ev.type === "settings") {
       chat.model = ev.model; chat.effort = ev.effort;
       note("muted small ag-settings", settingsText(ev));

@@ -59,6 +59,11 @@ def main() -> None:
     state_file = cwd / f".fake-claude-{session_id}.txt"
     skip_perms = bool(args.dangerously_skip_permissions)
     pmode = "bypassPermissions" if (args.unsafe_mode or skip_perms) else "default"
+    # What 2.1.331 reports in `get_settings` (seen 2026-11-30): an alias becomes the full
+    # name, and no effort level means the model's own default (medium).
+    aliases = {"opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5"}
+    applied = {"model": aliases.get(args.model, args.model),
+               "effort": "medium" if args.effort == "default" else args.effort}
 
     interrupted = False
 
@@ -116,6 +121,22 @@ def main() -> None:
                         },
                     },
                 })
+            elif req.get("subtype") in ("set_model", "apply_flag_settings", "get_settings"):
+                sub, reply = req["subtype"], {}
+                if sub == "set_model" and req.get("model") == "nope-model":
+                    send({"type": "control_response", "response": {
+                        "subtype": "error", "request_id": rid, "error": "Model 'nope-model' not found"}})
+                    continue
+                if sub == "set_model":
+                    applied["model"] = aliases.get(req["model"], req["model"])
+                    reply = {"model": applied["model"]}
+                elif sub == "apply_flag_settings":
+                    level = (req.get("settings") or {}).get("effortLevel")
+                    applied["effort"] = level or "medium"
+                else:
+                    reply = {"effective": {}, "applied": dict(applied)}
+                send({"type": "control_response",
+                      "response": {"subtype": "success", "request_id": rid, "response": reply}})
             elif req.get("subtype") == "interrupt":
                 send({
                     "type": "control_response",
@@ -133,7 +154,7 @@ def main() -> None:
             "subtype": "init",
             "session_id": session_id,
             "cwd": str(cwd),
-            "model": args.model,
+            "model": applied["model"],
             "permissionMode": pmode,
         })
 
@@ -153,6 +174,9 @@ def main() -> None:
         elif text == "recall":
             val = state_file.read_text(encoding="utf-8").strip() if state_file.exists() else "nothing"
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Recalled: {val}."}]}})
+        elif text == "settings?":
+            send({"type": "assistant", "message": {"model": applied["model"], "content": [
+                {"type": "text", "text": f"Using {applied['model']} at {applied['effort']}."}]}})
         elif text.startswith("read "):
             name = text.split(" ", 1)[1].strip()
             tid = f"toolu_{uuid.uuid4().hex[:6]}"

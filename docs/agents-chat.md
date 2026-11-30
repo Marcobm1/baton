@@ -928,3 +928,84 @@ pull request, and one in the Desktop work folder.
 Code: `baton/chat_workers.py`, `baton/routes/workers.py`,
 `baton/static/chat-workers.js`. Tests: `tests/test_chat_workers.py` and, with
 `BATON_VISUAL_SMOKE=1`, `tests/test_chat_workers_browser.py`.
+
+## Changing the model and effort between turns (GN-46, 2026-11-30)
+
+The model and effort chips used to lock after the first message. Now they stay
+open between turns: pick another model or effort and the agent switches without
+starting over. The conversation, its session and its context are kept. While a
+turn runs, or while messages wait in the queue, the chips are locked. A change in
+the middle of a turn would land halfway through the work. A line in the
+conversation marks the switch ("From here on: Sol · effort High"), and the
+history saves it, so a reload shows it at the same place.
+
+### How each agent switches
+
+Each one has its own way, checked on Marco's PC on 2026-11-30 before writing code:
+
+| Agent | How | What says it worked |
+| --- | --- | --- |
+| Claude Code 2.1.331 | Control requests `set_model` and `apply_flag_settings` with `{"effortLevel": ...}` | `get_settings` → `applied.model`, `applied.effort` |
+| Codex 0.171.0 | `turn/start` takes `model` and `effort`, which hold "for this turn and subsequent turns" (schema) | `thread/resume` in a new process reported the new pair |
+| OpenCode, Gemini (ACP) | `session/set_config_option`, the same call as at the start | Its answer carries the option's `currentValue` |
+
+What the checks found:
+
+- Claude Code takes an alias (`opus`) and applies the full name
+  (`claude-opus-5-5`). The line on the page shows both.
+- Claude Code with `effortLevel: null` goes back to the model's own default,
+  even when it was started with `--effort high`. Baton uses `null` for
+  **Default**.
+- Codex keeps an effort once one is sent. Leaving it out does not go back to the
+  default. For **Default**, Baton therefore sends the effort the thread started
+  with: Codex's own choice from its config, reported by `thread/start`. In a
+  resumed thread that is unknown, so Baton uses the model's
+  `defaultReasoningEffort` from `model/list`.
+- ACP: Baton remembers the effort the agent had before Baton touched it, and uses
+  that for **Default**. An effort the new model does not offer falls back to
+  **Default**, with the same notice as at the start.
+
+The change is checked on the server the same way as at the start: the model must
+be in this agent's catalogue, an abliterated model is refused, and in All
+permissions OpenCode stays on local models. If the agent refuses, the
+conversation keeps what it had and the page says why. The thread record
+(`chat_threads.model`, `.effort`) is updated, so a conversation that is reopened
+or resumed later starts with what was in force.
+
+During the switch the conversation counts as busy for a moment. A message
+written then waits in the queue and goes out right after the switch, so it never
+reaches an agent that is half switched (`baton/chat_settings.py`).
+
+**Family.** The model chip still has its family tabs (providers in OpenCode).
+Picking a model from another tab works the same way, because it is still the same
+agent. Changing the *agent* (Claude Code → Codex) is a new conversation: one
+agent cannot read another one's session.
+
+**Local chat.** The local chat already allowed changing model and effort between
+messages, because each request carries the whole conversation. Nothing changed
+there.
+
+### Not yet: Confirm ↔ All permissions
+
+The permission mode stays locked. All permissions runs the agent in a Docker
+container and Confirm runs it on this computer. That is a different process with a
+different session, so the switch needs a new session that is handed the
+conversation so far. This is planned once Docker works on Marco's PC, so it can
+be checked for real.
+
+### All permissions says what is missing
+
+The **All permissions** option used to be disabled with one fixed sentence. Now
+`sandbox_setup()` (`baton/sandbox.py`) lists what is missing, in order, and the
+page shows it:
+
+1. `install`: no `docker` on this computer.
+2. `start`: Docker is installed but its engine does not answer
+   (`docker version` has no server). Docker Desktop is closed or has crashed.
+3. `image`: the sandbox image is not built, with the exact `docker build` command.
+4. `login`: the agent never logged in inside the sandbox (its auth volume does
+   not exist), with the exact `baton sandbox-login <agent>` command.
+
+Without a running engine the image and the login cannot be checked, so only
+`start` is shown until Docker runs. Starting a conversation in All permissions
+anyway gets the same text in the 403.

@@ -67,6 +67,8 @@ def main() -> None:
     active_turn = ""
     steered: list[str] = []   # input added to the running turn with turn/steer
     turns: list[int] = []     # one per turn started; nothing to compact before the first
+    # What a thread runs with: `turn/start` overrides hold for later turns too (0.171.0).
+    thread_settings = {"model": "gpt-6.2-astra", "effort": "medium"}
 
     def ask_approval(method: str, params: dict) -> str:
         nonlocal next_srv_id
@@ -115,7 +117,13 @@ def main() -> None:
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
             approval_policy = str(pair[1])
             thread_id = f"codex-thread-{uuid.uuid4().hex[:8]}"
-            send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id}}})
+            thread_settings["model"] = params.get("model") or thread_settings["model"]
+            send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id},
+                  "model": thread_settings["model"], "reasoningEffort": thread_settings["effort"]}})
+        elif method == "model/list":
+            send({"jsonrpc": "2.0", "id": rid, "result": {"data": [
+                {"id": "gpt-6.2-astra", "model": "gpt-6.2-astra", "defaultReasoningEffort": "low"},
+                {"id": "gpt-6.2-sol", "model": "gpt-6.2-sol", "defaultReasoningEffort": "low"}]}})
         elif method == "thread/resume":
             assert params.get("excludeTurns") is True
             mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
@@ -140,6 +148,9 @@ def main() -> None:
             send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"id": turn_id, "status": "completed"}}})
         elif method == "turn/start":
             assert params.get("approvalPolicy") == approval_policy
+            for key in ("model", "effort"):
+                if params.get(key):
+                    thread_settings[key] = params[key]
             turns.append(1)
             turn_id = f"turn-{uuid.uuid4().hex[:6]}"
             active_turn = turn_id
@@ -154,6 +165,10 @@ def main() -> None:
                 state_file.write_text(word, encoding="utf-8")
                 send({"jsonrpc": "2.0", "method": "item/agentMessage/delta",
                       "params": {"delta": f"Remembered {word}."}})
+                send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+            elif text == "settings?":
+                send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {
+                    "delta": f"Using {thread_settings['model']} at {thread_settings['effort']}."}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
             elif text == "recall":
                 val = state_file.read_text(encoding="utf-8").strip() if state_file.exists() else "nothing"

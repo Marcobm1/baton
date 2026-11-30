@@ -33,7 +33,7 @@
 
   <div class="chat-pane">
     <section class="chat" data-chat-root data-agent="{{ agent }}" data-csrf="{{ csrf }}"
-             {% if is_agent %}data-agents data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}"{% else %}data-chat{% endif %}>
+             {% if is_agent %}data-agents data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
           <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('menu') }}</button>
@@ -88,7 +88,7 @@
         {% endif %}
         <input type="radio" name="ag-mode" value="confirm" checked data-mode>
         <input type="radio" name="ag-mode" value="full"{% if not oc.sandbox_ready %} disabled{% endif %} data-mode>
-        <span data-full-note>{% if agent == 'opencode' %}{{ t.ag_full_help if oc.sandbox_ready else t.ag_full_off }}{% else %}{{ t.ag_full_help_agent if oc.sandbox_ready else t.ag_full_off_agent }}{% endif %}</span>
+        <span data-full-note>{% if not oc.sandbox_ready and oc.sandbox_setup %}{{ oc.sandbox_setup }}{% elif agent == 'opencode' %}{{ t.ag_full_help if oc.sandbox_ready else t.ag_full_off }}{% else %}{{ t.ag_full_help_agent if oc.sandbox_ready else t.ag_full_off_agent }}{% endif %}</span>
         {% else %}
         <select data-model>
           {% if view.groups|length > 1 %}

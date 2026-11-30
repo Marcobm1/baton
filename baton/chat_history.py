@@ -327,6 +327,19 @@ class ChatHistory:
             )
             return cur.rowcount > 0
 
+    def update_settings(self, thread_id: str, model: str, effort: str) -> None:
+        """The model and effort a conversation uses now (changed between turns, GN-46).
+
+        A conversation that is reopened or resumed starts with these.
+        """
+        if not thread_id:
+            return
+        with db.connect(self.data_dir) as conn:
+            conn.execute(
+                "UPDATE chat_threads SET model = ?, effort = ?, updated_at = ? WHERE id = ?",
+                (str(model)[:120], str(effort)[:32], time.time(), thread_id),
+            )
+
     def update_session(self, thread_id: str, session_id: str) -> None:
         if not thread_id or not session_id:
             return

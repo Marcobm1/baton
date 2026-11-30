@@ -26,7 +26,8 @@ from ..background import secret_values
 from ..chat_queue import QueueError
 from ..local_harness import ToolError, run_harness_stream
 from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_data_url
-from ..sandbox import is_local_opencode_model
+from ..chat_settings import SettingsError
+from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import opencode_groups, readable_model_name
 from .deps import CTX, AppContext
 
@@ -41,7 +42,8 @@ _AGENT_LABELS = {
 }
 
 
-def _agent_error(ctx: AppContext, exc: ChatError | QueueError | CompactError | GoalError, status: int = 409) -> HTTPException:
+def _agent_error(ctx: AppContext, exc: ChatError | QueueError | CompactError | GoalError | SettingsError,
+                 status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
 
@@ -145,6 +147,12 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 ctx.chat_history.append_message(
                     tid, "system", f"{ev.get('reason') or ''} {ev.get('detail') or ''}".strip(), meta="goal-end")
                 last_persisted = idx + 1
+            elif kind == "settings":
+                # The model or effort changed between turns (GN-46): "<model> <effort>".
+                flush()
+                ctx.chat_history.append_message(
+                    tid, "system", f"{ev.get('model') or ''} {ev.get('effort') or ''}", meta="settings")
+                last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
                 flush(str(ev.get("reason") or "") if kind == "done" else "")
                 last_persisted = idx + 1
@@ -211,24 +219,25 @@ async def chat_page(
     selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
     oc: dict = {"available": False, "groups": [], "folders": [], "sandbox_ready": False, "sessions": [], "model_labels": {}}
     if agent == "opencode" and ctx.find_opencode_fn():
-        oc_list, folders, sandbox_ready = await asyncio.gather(
+        oc_list, folders, setup = await asyncio.gather(
             asyncio.to_thread(ctx.opencode_models_fn),
             asyncio.to_thread(ctx.chat_folders),
-            asyncio.to_thread(ctx.agent_chats.sandbox_ready),
+            asyncio.to_thread(ctx.agent_chats.sandbox_setup),
         )
         active_families = {m["family_key"] for m in view["models"] if m["uses_gpu"]}
         oc_groups = opencode_groups(oc_list, ctx.t, active_families=active_families)
         oc = {"available": True, "groups": oc_groups,
               "model_labels": {m: readable_model_name(m) for g in oc_groups for m in g["models"]},
-              "folders": folders, "sandbox_ready": sandbox_ready, "sessions": []}
+              "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
+              "sessions": []}
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
         if finder():
-            cat, folders, sessions, sandbox_ready = await asyncio.gather(
+            cat, folders, sessions, setup = await asyncio.gather(
                 asyncio.to_thread(ctx.catalog_fn, agent),
                 asyncio.to_thread(ctx.chat_folders),
                 asyncio.to_thread(ctx.agent_chats.sessions, agent),
-                asyncio.to_thread(ctx.agent_chats.sandbox_ready, agent),
+                asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent),
             )
             oc = {
                 "available": True,
@@ -237,7 +246,8 @@ async def chat_page(
                             "models": list(cat)}] if cat else [],
                 "model_labels": {m: readable_model_name(m, v.get("label", "")) for m, v in cat.items()},
                 "efforts": {m: v["efforts"] for m, v in cat.items()},
-                "sandbox_ready": sandbox_ready,
+                "sandbox_ready": not setup,
+                "sandbox_setup": setup_text(ctx.t, setup),
                 "sessions": sessions,
             }
     local_folders = await asyncio.to_thread(ctx.chat_folders) if agent == "local" else []
@@ -304,6 +314,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "queue_now": t["ag_queue_now"], "queue_edit": t["chat_edit"], "queue_remove": t["ag_queue_remove"],
             "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
             "ag_work_folder": t["ag_work_folder"],
+            "settings_changing": t["ag_settings_changing"], "settings_failed": t["ag_settings_failed_line"],
+            "settings_changed": t["ag_settings_changed"], "settings_effort_default": t["ag_settings_effort_default"],
             "ctx_label": t["chat_ctx_label"], "ctx_compact": t["ctx_compact"], "ctx_compact_go": t["ctx_compact_go"],
             "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
@@ -458,6 +470,36 @@ async def agents_sessions(
     return JSONResponse({"sessions": sessions})
 
 
+async def _check_model(ctx: AppContext, agent: str, model: str) -> None:
+    """The model must be one this agent offers on this computer now."""
+    if agent in ("gemini", "claude-code", "codex"):
+        err_key = {"gemini": "ag_err_model_gemini", "claude-code": "ag_err_model_claude", "codex": "ag_err_model_codex"}[agent]
+        if model not in await asyncio.to_thread(ctx.catalog_fn, agent):
+            raise HTTPException(400, ctx.t[err_key])
+    elif model not in await asyncio.to_thread(ctx.opencode_models_fn):
+        raise HTTPException(400, ctx.t["ag_err_model"])
+
+
+async def _check_full_model(ctx: AppContext, agent: str, model: str, *, setup: bool = False) -> list[dict]:
+    """A model that may run with All permissions. Returns the local models.
+
+    With `setup`, also what is missing for the container, step by step (GN-46),
+    instead of a plain "no".
+    """
+    view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
+    local_models = view["models"]
+    # Abliterated models never get All permissions, even inside Docker.
+    if is_abliterated(model, local_models):
+        raise HTTPException(403, ctx.t["ag_full_abliterated"])
+    if setup:
+        steps = await asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent)
+        if steps:
+            raise HTTPException(403, setup_text(ctx.t, steps))
+    if agent == "opencode" and not is_local_opencode_model(model):
+        raise HTTPException(403, ctx.t["ag_full_local_only"])
+    return local_models
+
+
 @router.post("/api/agents")
 async def agents_create(request: Request, ctx: AppContext = CTX):
     """Start a conversation. Agent, folder, model, effort and permission
@@ -472,12 +514,7 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         raise HTTPException(400, "Unknown agent")
     if mode not in MODES or effort not in EFFORTS:
         raise HTTPException(400, "Unknown permission mode or reasoning effort")
-    if agent in ("gemini", "claude-code", "codex"):
-        err_key = {"gemini": "ag_err_model_gemini", "claude-code": "ag_err_model_claude", "codex": "ag_err_model_codex"}[agent]
-        if model not in await asyncio.to_thread(ctx.catalog_fn, agent):
-            raise HTTPException(400, ctx.t[err_key])
-    elif model not in await asyncio.to_thread(ctx.opencode_models_fn):
-        raise HTTPException(400, ctx.t["ag_err_model"])
+    await _check_model(ctx, agent, model)
     if resume:
         if agent not in ("claude-code", "codex"):
             raise HTTPException(400, ctx.t["ag_err_resume"])
@@ -486,16 +523,7 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
             raise HTTPException(400, ctx.t["ag_err_resume"])
     local_models: list[dict] | None = None
     if mode == "full":
-        # Abliterated models never get All permissions, even inside Docker.
-        view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
-        local_models = view["models"]
-        if is_abliterated(model, local_models):
-            raise HTTPException(403, ctx.t["ag_full_abliterated"])
-        if not await asyncio.to_thread(ctx.agent_chats.sandbox_ready, agent):
-            err_key = "ag_full_off" if agent == "opencode" else "ag_full_off_agent"
-            raise HTTPException(403, ctx.t[err_key])
-        if agent == "opencode" and not is_local_opencode_model(model):
-            raise HTTPException(403, ctx.t["ag_full_local_only"])
+        local_models = await _check_full_model(ctx, agent, model, setup=True)
     folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
     folder = folders.get(str(body.get("folder") or ""))
     if folder is None:
@@ -739,6 +767,34 @@ async def agents_cancel(request: Request, chat_id: str, ctx: AppContext = CTX):
     await asyncio.to_thread(chat.user_stop)
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
     return JSONResponse({"ok": True, "queue": chat.queue_state()})
+
+
+@router.post("/api/agents/{chat_id}/settings")
+async def agents_settings(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """Change the model or reasoning effort between turns (GN-46). The same checks
+    as at the start; the agent is asked to switch and says what is now in force."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    body = await _json_body(request)
+    model = str(body.get("model") or chat.model)
+    effort = str(body.get("effort") or chat.effort)
+    if effort not in EFFORTS:
+        raise HTTPException(400, "Unknown reasoning effort")
+    if model != chat.model:
+        await _check_model(ctx, chat.agent, model)
+        if chat.mode == "full":
+            await _check_full_model(ctx, chat.agent, model)
+    try:
+        result = await asyncio.to_thread(chat.change_settings, model, effort)
+    except SettingsError as exc:
+        status = 502 if exc.key == "ag_settings_failed" else 409
+        raise _agent_error(ctx, exc, status) from exc
+    tid = getattr(chat, "_thread_id", "")
+    if result["changed"] and tid:
+        # A conversation that is reopened or resumed starts with what is in force now.
+        await asyncio.to_thread(ctx.chat_history.update_settings, tid, chat.model, chat.effort)
+        await asyncio.to_thread(_sync_agent_thread, ctx, chat)
+    return JSONResponse(_chat_payload(chat))
 
 
 @router.post("/api/agents/{chat_id}/compact")

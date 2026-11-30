@@ -68,6 +68,7 @@ to these IDs; agents do not need to read it.
 ### Machines and alerts (MA)
 - [x] [GN-05] 2026-11-25 Monitoring for other computers and servers, and alerts
 - [x] [GN-10] 2026-11-26 (Marco) Configure the Telegram bot, owner tag and chat scratch folder, and test notifications
+- [x] [GN-71] 2026-11-30 Longer Telegram task reports: summary, goals met and key details
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools

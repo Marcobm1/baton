@@ -64,23 +64,38 @@ health heartbeats from extra computers or servers (over Tailscale or HTTPS).
   (A conversational Telegram assistant using OpenCode models is intentionally
   kept as a separate project so it stays isolated from Baton's credentials.)
 
-## Planned: longer Telegram task reports (GN-71)
+## Detailed Telegram task reports (GN-71, 2026-11-30)
 
-Spec from Marco (2026-11-30), moved here from `STATUS.md` to keep it short.
+Before, a task notice carried only the first line of the agent's report, cut
+at 260 characters. Now Telegram gets one message built from the report's
+sections (`artifacts.parse_structured_report`) by `baton/notify_report.py`:
 
-Today `notify.format_task` sends only the first line of the report, cut at 260
-characters. Build the message from the report's sections (`artifacts.py`
-already parses them) and keep the webhook as it is.
+- **Summary** (whole when it fits), **Goals met** (each `Checks:` item as ✅/❌,
+  plus the task's own `Verify:` line from its STATUS.md description: ✅ only
+  when the task is done and every check passed, ❔ when no checks were
+  reported), up to five **Changes** then `+N more`, the `Map:` lines (GN-68)
+  in their own block, and **Next**.
+- Agent · model · effort, duration, PR merged or waiting, the next task of the
+  chain when one is running or queued after it, and a link to the task page.
+  The link uses `BATON_PUBLIC_URL` (the Tailscale Serve HTTPS address) and falls
+  back to `http://127.0.0.1:8787`.
+- Failed tasks add the error and the step where they stopped; chain-stopped
+  tasks say which task stopped the chain.
 
-- Content: the full Summary; Goals met (each Checks item as ✅/❌, and whether
-  the task's own "verify" criteria were met); main Changes (up to 5, then
-  "+N more"); `Map:` changes (GN-68); Next (what Marco must decide or do).
-- Also: agent, model and effort; duration; PR merged or waiting; the next task
-  of the chain if one starts; a link to the task page (Tailscale address when
-  set). Failed tasks: the error and the step where it stopped.
-- Stay under Telegram's 4096 characters (trim per section, never mid-word),
-  send with HTML parse mode and escape `<`, `>` and `&`; a "Short / Detailed"
-  choice in Settings, Detailed by default.
-- Verify: tests for done, merged, failed and chain-stopped tasks with long
-  reports, escaping, and the 4096 limit; then a real test message from
-  Settings to Marco's chat.
+**Why HTML parse mode and not MarkdownV2:** in HTML only `<`, `>` and `&` need
+escaping, so everything the agent wrote is safe after `html.escape`. MarkdownV2
+needs eighteen characters escaped and one miss makes Telegram refuse the whole
+message. If Telegram still refuses the markup (HTTP 400), Baton sends the short
+plain notice instead, so the notice is never lost.
+
+**The 4096 limit:** each section has its own room (`CAPS`); when the message is
+too long, all rooms shrink together and text is cut at a word boundary with
+`…`. As a last resort whole lines are dropped (each line is complete HTML, so
+tags stay balanced); the task link is kept. A task with images still gets the
+photo with the short caption, followed by the detailed message.
+
+**Short / Detailed:** a choice in the notifications panel on `/machines`
+(`POST /machines/notify/style`), saved in the `meta` table, Detailed by
+default. Short sends the old one-line notice. The webhook (ntfy) always gets the
+short plain notice. **Send test notification** shows a made-up detailed report
+when Detailed is on, so the format can be checked on the phone.

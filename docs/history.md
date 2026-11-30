@@ -473,6 +473,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-30: CH-06: an agent hands over a step only Marco can do as a card with Copy, Done and Skip; Huo never runs it ([how](docs/agents-chat.md#step-for-you-ch-06-2026-11-30)).
 
 ### Log
+- 2026-11-30 (claude-code): map reorganised: the 70 General tasks moved into six themed groups, finished ones by date, open ones last by priority; `next` is GN-64.
 - 2026-11-30 (claude-code): GN-70: self-update to 40a48b8 rolled back on the PC: two chat tests asked the real Docker, which now has the signed-in sandbox. `tests/conftest.py` hides it; checked on the PC (15 passed).
 - 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.

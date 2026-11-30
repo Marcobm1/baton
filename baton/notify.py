@@ -14,16 +14,22 @@ Security invariants:
 
 from __future__ import annotations
 
+import html
 import logging
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable
 
 import httpx
 
 from . import db
 from .config import DEFAULT_TITLE
+from .notify_report import DEFAULT_STYLE, STYLES, fit_task_html
+
+STYLE_KEY = "notify_style"
+LOCAL_URL = "http://127.0.0.1:8787"
 
 _log = logging.getLogger(__name__)
 
@@ -50,6 +56,8 @@ class Notifier:
         lang: str = "en",
         app_name: str = DEFAULT_TITLE,
         client_factory: Callable[[], httpx.Client] | None = None,
+        public_url: str = "",
+        next_in_chain: Callable[[Any], Any] | None = None,
     ):
         self.telegram_bot_token = (telegram_bot_token or "").strip()
         self.telegram_chat_id = (telegram_chat_id or "").strip()
@@ -59,6 +67,50 @@ class Notifier:
         self.lang = lang
         self.app_name = (app_name or DEFAULT_TITLE).strip() or DEFAULT_TITLE
         self._client_factory = client_factory or (lambda: httpx.Client(timeout=10.0))
+        # Where links in a message point: the Tailscale address when set.
+        self.public_url = (public_url or "").strip().rstrip("/")
+        # Finds the task of the chain that starts after this one (GN-71).
+        self.next_in_chain = next_in_chain
+        self._style: str | None = None
+
+    # ------------------------------------------------------------ settings
+    @property
+    def style(self) -> str:
+        """Telegram task reports: "detailed" (default) or "short" (GN-71)."""
+        if self._style is None:
+            saved = ""
+            if self.data_dir is not None:
+                try:
+                    saved = db.meta_value(self.data_dir, STYLE_KEY, DEFAULT_STYLE)
+                except Exception as exc:
+                    _log.warning("Could not read the notification style (%s)", type(exc).__name__)
+            self._style = saved if saved in STYLES else DEFAULT_STYLE
+        return self._style
+
+    def set_style(self, style: str) -> str:
+        if style not in STYLES:
+            raise ValueError(f"Unknown notification style: {style!r}")
+        if self.data_dir is not None:
+            db.set_meta_value(self.data_dir, STYLE_KEY, style)
+        self._style = style
+        return style
+
+    def task_url(self, task: Any) -> str:
+        task_id = str(getattr(task, "id", "") or "")
+        return f"{self.public_url or LOCAL_URL}/tasks/{task_id}" if task_id else ""
+
+    def format_task_html(self, task: Any) -> str:
+        """The detailed Telegram message (HTML) for a finished task."""
+        next_task = None
+        if self.next_in_chain is not None:
+            try:
+                next_task = self.next_in_chain(task)
+            except Exception as exc:
+                _log.warning("Could not find the next task of the chain (%s)", type(exc).__name__)
+        return fit_task_html(
+            task, lang=self.lang, app_name=self.app_name,
+            task_url=self.task_url(task), next_task=next_task,
+        )
 
     @property
     def telegram_ready(self) -> bool:
@@ -129,20 +181,23 @@ class Notifier:
         return title, "\n".join(lines)
 
     # ------------------------------------------------------------ delivery
-    def _send_telegram(self, client: httpx.Client, title: str, body: str) -> tuple[bool, str]:
+    def _send_telegram(
+        self, client: httpx.Client, title: str, body: str, html_text: str | None = None,
+    ) -> tuple[bool, str]:
         url = f"https://api.telegram.org/bot{self.telegram_bot_token}/sendMessage"
-        text = f"{title}\n{body}".strip()[:4000]
+        payload: dict[str, Any] = {"chat_id": self.telegram_chat_id, "disable_web_page_preview": True}
+        if html_text:
+            payload.update(text=html_text, parse_mode="HTML")
+        else:
+            payload["text"] = f"{title}\n{body}".strip()[:4000]
         try:
-            resp = client.post(
-                url,
-                json={
-                    "chat_id": self.telegram_chat_id,
-                    "text": text,
-                    "disable_web_page_preview": True,
-                },
-            )
+            resp = client.post(url, json=payload)
             if 200 <= resp.status_code < 300:
                 return True, "Telegram: ok"
+            if html_text and resp.status_code == 400:
+                # Telegram refused the markup: still deliver the short plain notice.
+                _log.warning("Telegram refused the HTML report (HTTP 400); sending the short one")
+                return self._send_telegram(client, title, body)
             return False, _mask(
                 f"Telegram HTTP {resp.status_code}: {resp.text[:160]}",
                 self.telegram_bot_token, self.webhook_url,
@@ -200,8 +255,12 @@ class Notifier:
         *,
         severity: str = "info",
         photo: tuple[Path, str] | None = None,
+        telegram_html: str | None = None,
     ) -> tuple[bool, list[str]]:
-        """Send to all configured channels synchronously. Returns `(any_ok, messages)`."""
+        """Send to all configured channels synchronously. Returns `(any_ok, messages)`.
+
+        `telegram_html` replaces title + body on Telegram only (HTML parse mode);
+        the webhook always gets the short plain title and body."""
         if not self.configured:
             return False, ["No notification channels configured."]
         results: list[str] = []
@@ -210,10 +269,12 @@ class Notifier:
             if self.telegram_ready:
                 if photo is not None:
                     ok, msg = self._send_telegram_photo(client, title, body, photo[0], photo[1])
-                    if not ok:
-                        ok, msg = self._send_telegram(client, title, body)
+                    if not ok or telegram_html:
+                        # Photo refused, or it carried the short notice and the
+                        # full report follows it as a message of its own.
+                        ok, msg = self._send_telegram(client, title, body, telegram_html)
                 else:
-                    ok, msg = self._send_telegram(client, title, body)
+                    ok, msg = self._send_telegram(client, title, body, telegram_html)
                 any_ok = any_ok or ok
                 results.append(msg)
             if self.webhook_ready:
@@ -230,13 +291,15 @@ class Notifier:
         severity: str = "info",
         photo: tuple[Path, str] | None = None,
         on_sent: Callable[[bool], None] | None = None,
+        telegram_html: str | None = None,
     ) -> None:
         if not self.configured:
             return
 
         def _worker() -> None:
             try:
-                ok, msgs = self.send_sync(title, body, severity=severity, photo=photo)
+                ok, msgs = self.send_sync(title, body, severity=severity, photo=photo,
+                                          telegram_html=telegram_html)
                 if not ok:
                     _log.warning("Notification delivery failed: %s", "; ".join(msgs))
                 if on_sent is not None:
@@ -303,7 +366,15 @@ class Notifier:
                 f"(+{extra} imágenes más en {self.app_name})" if self.lang == "es" else f"(+{extra} more in {self.app_name})"
             )
             body = f"{body}\n{note}".strip()
-        self.send_async(title, body, severity="bad" if status == "failed" else "info", photo=photo)
+        report = None
+        if self.telegram_ready and self.style == "detailed":
+            try:
+                report = self.format_task_html(task)
+            except Exception as exc:
+                _log.warning("Could not build the detailed task report (%s); sending the short one",
+                             type(exc).__name__)
+        self.send_async(title, body, severity="bad" if status == "failed" else "info", photo=photo,
+                        telegram_html=report)
 
     def format_permission(self, info: dict[str, Any]) -> tuple[str, str]:
         es = self.lang == "es"
@@ -342,7 +413,12 @@ class Notifier:
             if es else
             "Machine alerts and finished-task notifications are working properly."
         )
-        ok, msgs = self.send_sync(title, body, severity="info")
+        report = None
+        if self.telegram_ready and self.style == "detailed":
+            # Show what a detailed task report looks like, with a made-up task.
+            sample = self.format_task_html(sample_task(es))
+            report = f"<i>{html.escape(title, quote=False)}</i>\n{html.escape(body, quote=False)}\n\n{sample}"
+        ok, msgs = self.send_sync(title, body, severity="info", telegram_html=report)
         return ok, " · ".join(msgs)
 
     def format_townhall(self, record: Any, *, schedule_name: str = "") -> tuple[str, str]:
@@ -385,3 +461,30 @@ class Notifier:
             return
         title, body = self.format_townhall(record, schedule_name=schedule_name)
         self.send_async(title, body, severity="bad" if status == "failed" else "info")
+
+
+def sample_task(es: bool) -> Any:
+    """A made-up finished task, so the test message shows a detailed report."""
+    now = time.time()
+    if es:
+        report = (
+            "Resumen: los avisos de Telegram llevan ahora el informe entero, con <, > y & escapados.\n"
+            "Cambios:\n- Mensaje construido con las secciones del informe\n- Opción Corto / Detallado\n"
+            "- Map: GN-00 marcada\nComprobaciones:\n- pytest -q: 120 passed, 0 failed\n"
+            "- Mensaje real: llega ✅\nSiguiente:\n- Elige Corto o Detallado en /machines"
+        )
+    else:
+        report = (
+            "Summary: Telegram notices now carry the whole report, with <, > and & escaped.\n"
+            "Changes:\n- Built the message from the report sections\n- Added Short / Detailed\n"
+            "- Map: ticked GN-00\nChecks:\n- pytest -q: 120 passed, 0 failed\n- Real message: arrives ✅\n"
+            "Next:\n- Pick Short or Detailed on /machines"
+        )
+    return SimpleNamespace(
+        id="", repo="owner/repo", status="done", merged=True,
+        title="[GN-00] Tarea de ejemplo" if es else "[GN-00] Sample task",
+        agent="claude-code", model="opus", effort="medium",
+        started_at=now - 754, created_at=now - 800, finished_at=now,
+        summary=report, details="Verify: the message arrives in Telegram.",
+        message="", steps=[], pr_url="https://github.com/owner/repo/pull/1",
+    )

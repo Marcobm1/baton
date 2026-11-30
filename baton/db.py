@@ -240,6 +240,18 @@ def _meta_set(conn: sqlite3.Connection, key: str, value: str) -> None:
     )
 
 
+def meta_value(data_dir: Path, key: str, default: str = "") -> str:
+    """A small saved preference (the `meta` table), or `default`."""
+    with connect(data_dir) as conn:
+        value = _meta_get(conn, key)
+    return default if value is None else value
+
+
+def set_meta_value(data_dir: Path, key: str, value: str) -> None:
+    with connect(data_dir) as conn:
+        _meta_set(conn, key, value)
+
+
 def _row_from_legacy_dict(raw: dict) -> tuple | None:
     if not isinstance(raw, dict):
         return None

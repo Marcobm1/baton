@@ -91,6 +91,14 @@ def _duration(seconds: float | None) -> str:
     return f"{m}m"
 
 
+def next_in_chain(store: TaskStore, task):
+    """The chain task that starts after `task` (it lists `task` as a predecessor), if any."""
+    if not getattr(task, "status_task_id", ""):
+        return None
+    after = [t for t in store.all() if task.id in t.predecessor_runs and t.status in ("running", "queued")]
+    return min(after, key=lambda t: (t.status != "running", t.created_at), default=None)
+
+
 def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     settings = settings or Settings.from_env()
     hub = Hub(settings)
@@ -110,6 +118,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         data_dir=settings.data_dir,
         lang=settings.lang,
         app_name=settings.title,
+        public_url=settings.public_url,
+        next_in_chain=lambda task: next_in_chain(store, task),
     )
     alerts = AlertEngine(settings.data_dir, on_opened=notifier.notify_alert, app_name=settings.title)
     def chat_quota_left(agent: str, model: str) -> float | None:

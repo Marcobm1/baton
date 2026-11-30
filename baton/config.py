@@ -145,6 +145,9 @@ class Settings:
     telegram_chat_id: str = ""
     alert_webhook_url: str = field(default="", repr=False)
     notify_tasks: bool = True
+    # Address that opens Baton from the phone (e.g. the Tailscale Serve HTTPS
+    # URL), used for links in notifications. Empty = http://127.0.0.1:8787.
+    public_url: str = ""
     # Optional SearXNG-compatible JSON search URL or API keys for local chat harness
     # (all BATON_* vars are stripped from agent subprocesses by agent_env()).
     search_url: str = ""
@@ -212,6 +215,7 @@ class Settings:
             telegram_chat_id=os.environ.get("BATON_TELEGRAM_CHAT_ID", "").strip(),
             alert_webhook_url=os.environ.get("BATON_ALERT_WEBHOOK_URL", "").strip(),
             notify_tasks=os.environ.get("BATON_NOTIFY_TASKS", "1") != "0",
+            public_url=os.environ.get("BATON_PUBLIC_URL", "").strip(),
             search_url=os.environ.get("BATON_SEARCH_URL", "").strip(),
             brave_api_key=os.environ.get("BATON_BRAVE_API_KEY", "").strip(),
             tavily_api_key=os.environ.get("BATON_TAVILY_API_KEY", "").strip(),

@@ -65,6 +65,10 @@ def test_sandbox_opencode_config_maps_local_models_and_full_rules():
     cfg = sandbox.sandbox_opencode_config(local_models, mode="full")
     assert cfg["provider"]["local-inkling"]["options"]["baseURL"] == "http://host.docker.internal:18080/v1"
     assert cfg["provider"]["local-qwen"]["options"]["baseURL"] == "http://host.docker.internal:18081/v1"
+    # llama-server with `--cors-origins localhost` refuses another Host name with a 403.
+    assert cfg["provider"]["local-inkling"]["options"]["headers"] == {"Host": "localhost:18080"}
+    assert cfg["provider"]["local-qwen"]["options"]["headers"] == {"Host": "localhost:18081"}
+    assert "headers" not in sandbox.local_provider_config(local_models, host="127.0.0.1")["local-qwen"]["options"]
     assert sandbox.CHAT_AGENT_FULL in cfg["agents"]
 
     # FULL_RULES allow read/edit/shell inside /workspace, but still deny dangerous commands/external paths.

@@ -1057,6 +1057,18 @@ through `GIT_CONFIG_*` environment variables (`GIT_SAFE_WORKSPACE` in
 nothing into the folder. Checked: `git status` and a commit inside the
 container worked, and Windows' own git saw that commit.
 
+**OpenCode and the local model.** The first real All permissions conversation
+(OpenCode, Inkling 2 Mini) failed with "Authentication required". The container
+does reach llama-server: Docker Desktop forwards `host.docker.internal` to this
+computer's 127.0.0.1. But Marco's `~/.baton/models.json` starts llama-server with
+`--cors-origins localhost`, which answers 403 "Cross-origin request not allowed"
+to any request whose `Host` header is not localhost. OpenCode shows that 403 as an
+authentication error. The provider config Baton puts in the container now sends
+`Host: localhost:<port>` (`local_provider_config` in `baton/sandbox.py`). Marco's
+setting stays as it is, so a web page in the browser is still refused, and
+llama-server still listens on 127.0.0.1 only. Checked by hand first: with the
+header, OpenCode in the container answered through Inkling.
+
 So the container can make Windows-native edits, and a separate host mode is not
 needed for that. This keeps the permission boundary simple: All permissions
 always means "inside the container, this folder only".

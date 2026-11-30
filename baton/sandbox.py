@@ -233,10 +233,19 @@ def local_provider_config(local_models: list[dict[str, Any]], *,
         if family:
             keys.append(f"local-{family}")
         for key in keys:
+            options: dict[str, Any] = {"baseURL": f"http://{host}:{port}/v1"}
+            if host not in ("localhost", "127.0.0.1"):
+                # llama-server started with `--cors-origins localhost` (Marco's models.json)
+                # answers 403 "Cross-origin request not allowed" to any other Host name,
+                # which OpenCode reports as "Authentication required" (seen 2026-11-30).
+                # The request does reach this computer's own llama-server through Docker;
+                # saying so in the Host header passes that check and leaves it in place
+                # for web pages. llama-server still listens on 127.0.0.1 only.
+                options["headers"] = {"Host": f"localhost:{port}"}
             prov = providers.setdefault(key, {
                 "npm": "@ai-sdk/openai-compatible",
                 "name": key,
-                "options": {"baseURL": f"http://{host}:{port}/v1"},
+                "options": options,
                 "models": {},
             })
             prov["models"][mid] = {"name": name}

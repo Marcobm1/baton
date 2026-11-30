@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import time
 
@@ -268,7 +269,7 @@ def test_townhall_schedules_crud_toggle_run_and_tick(tmp_path, monkeypatch):
         allowed_hours="00:00-23:59",
     )
     svc.store.save_schedule(spec)
-    started = svc.tick_schedules()
+    started = svc.tick_schedules(now_dt=NOON)
     assert len(started) == 1
     _wait(lambda: svc.store.get(started[0]).status == "completed")
     _wait(lambda: finished == [("completed", "Nightly check")])
@@ -621,6 +622,12 @@ class _Slow:
         return "ok"
 
 
+# Schedules allow 00:00-23:59, so "is it due?" depends on the time of day; a run
+# near midnight (or one hour later, as some tests ask) fell outside the window and
+# failed in CI at 22:57 UTC. Every tick in these tests uses a fixed midday.
+NOON = datetime.datetime(2026, 1, 1, 12, 0)
+
+
 def _schedule(svc, name="Weekly review"):
     spec = build_schedule_spec(
         name=name, topic="Check open risks", participants=build_core_participants(),
@@ -639,7 +646,7 @@ def test_a_scheduled_run_is_live_counted_and_can_be_cancelled(tmp_path):
     spec = _schedule(svc)
 
     t0 = time.time()
-    started = svc.tick_schedules()
+    started = svc.tick_schedules(now_dt=NOON)
     assert len(started) == 1 and time.time() - t0 < 2      # the tick does not wait for the session
     sid = started[0]
     assert svc.active_count() == 1
@@ -649,7 +656,7 @@ def test_a_scheduled_run_is_live_counted_and_can_be_cancelled(tmp_path):
     assert active.events[0]["type"] == "session_started"
     # Marked when it starts: the next minute does not start it again.
     assert svc.store.get_schedule(spec.id).last_session_id == sid
-    assert svc.tick_schedules() == []
+    assert svc.tick_schedules(now_dt=NOON) == []
 
     assert svc.cancel_session(sid) is True
     _wait(lambda: active.done)
@@ -664,10 +671,10 @@ def test_a_due_schedule_waits_while_its_last_run_is_still_going(tmp_path):
     spec = _schedule(svc)
     sid = svc.trigger_schedule_now(spec.id)                  # Run now
     # Its interval has passed (one hour later), but the run from Run now is still going.
-    assert svc.tick_schedules(now_ts=time.time() + 3700) == []
+    assert svc.tick_schedules(now_ts=time.time() + 3700, now_dt=NOON) == []
     slow.release.set()
     _wait(lambda: svc.get_active(sid).done)
-    assert len(svc.tick_schedules(now_ts=time.time() + 3700)) == 1
+    assert len(svc.tick_schedules(now_ts=time.time() + 3700, now_dt=NOON)) == 1
 
 
 def test_finished_sessions_leave_memory_and_running_ones_stay(tmp_path, monkeypatch):
@@ -708,7 +715,7 @@ def test_the_page_follows_a_scheduled_run_live_and_can_stop_it(tmp_path, monkeyp
     slow = _Slow()
     svc._custom_adapter = CallableAdapter(slow)
     _schedule(svc)
-    sid = svc.tick_schedules()[0]
+    sid = svc.tick_schedules(now_dt=NOON)[0]
     _wait(lambda: slow.calls > 0)
     # Counted as running on the page, like a session started by hand.
     assert app.state.ctx.townhall.active_count() == 1

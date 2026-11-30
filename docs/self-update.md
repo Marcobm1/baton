@@ -94,3 +94,21 @@ reconnect by themselves once the new process is up. The log shows one
 `CancelledError ... timeout graceful shutdown exceeded` line per stream that
 was cut; that is expected.
 
+## Tests that pass in CI but fail on the PC (GN-70, 2026-11-30)
+
+The validation runs the whole suite on the PC that serves Huo, not on a clean
+runner. On 2026-11-30 two chat tests failed only there:
+`test_claude_chat_confirm_approvals_scrubbing_and_resume_across_restart` and
+`test_codex_chat_app_server_approvals_scrubbing_and_resume_across_restart`.
+They expect All permissions to be refused, and they asked the real Docker. Since
+GN-65 the PC has the agents' sandbox image and signed-in volumes, so All
+permissions was available, the request got 200 instead of 403, the update was
+rolled back, and every click on **Update now** ran the same ten minutes of tests
+to fail again.
+
+`tests/conftest.py` now replaces `agent_chat.sandbox_setup` in every test with
+"not ready" (as on a computer with Docker and no image). Tests that need a
+ready sandbox already inject `sandbox_command` / `agent_sandbox_command`, and
+tests of `baton.sandbox` itself are not affected. Rule in `AGENTS.md`: a test
+must not depend on what this computer has installed or signed in.
+

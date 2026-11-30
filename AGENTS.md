@@ -7,6 +7,9 @@ Baton is a small FastAPI app (`baton/`) plus a CLI. Read `README.md` first.
   (alternatives, trade-offs, new concepts with an example, what each part of a
   command does, the cause of any failure), and record important decisions in `docs/`.
 - Run the tests before finishing: `pip install -e ".[dev]" && pytest -q`.
+  Tests must not depend on this computer (Docker images, volumes, signed-in CLIs):
+  Huo runs them on Marco's PC before every update. `tests/conftest.py` hides the
+  host's agent sandbox; a test that needs it ready injects a fake command.
 - Keep dependencies pinned to exact versions in `pyproject.toml`.
 - `baton/statusline.py` and `baton/quotas.py` must stay standard-library only.
 - Baton must never read, store or send AI-provider credentials (Claude, OpenAI,

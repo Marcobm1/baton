@@ -262,6 +262,13 @@ class TaskStore:
     def save(self, task: Task) -> None:
         self.save_many([task])
 
+    def clear_worktree(self, task: Task) -> None:
+        """A separate maintenance process must not overwrite newer task fields."""
+        if task.worktree:
+            with self.lock, db_connect(self.dir) as conn:
+                conn.execute("UPDATE tasks SET worktree = '' WHERE id = ? AND status = ? AND worktree = ?",
+                             (task.id, task.status, task.worktree))
+
     def save_many(self, tasks: list[Task]) -> None:
         with self.lock, db_connect(self.dir) as conn:
             self._maybe_migrate(conn)

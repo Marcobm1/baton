@@ -138,11 +138,55 @@ def test_runner_no_changes_and_failure(tmp_path, monkeypatch):
     done = _wait(store, "t2")
     assert done.status == "no-changes"
     assert done.summary == "The setting was already enabled."
+    assert not done.worktree and not (store.dir / "worktrees" / "demo-t2").exists()
     r._agent_cmd = lambda task, wt: [sys.executable, "-c", "import sys; sys.exit(3)"]
     r.submit(Task(id="t3", repo="x/demo", title="Boom", details="", agent="codex", where="local",
                  created_at=time.time(), branch="baton/t3", base="main"))
     failed = _wait(store, "t3")
     assert failed.status == "failed" and "exit code 3" in failed.message
+    assert not failed.worktree and not (store.dir / "worktrees" / "demo-t3").exists()
+
+
+def test_runner_removes_clean_timeout_but_keeps_dirty_failure(tmp_path):
+    work, _ = make_repo(tmp_path)
+    store, r = _fake_agent_runner(tmp_path, work, "import time; time.sleep(60)", [])
+    r.repos.overrides["x/demo"] = work
+    r._prompt = lambda task: ""
+    r.timeout = 1
+    r.submit(Task("timeout", "x/demo", "Timeout", "", "codex", "local", 0,
+                  branch="baton/timeout", base="main"))
+    timed_out = _wait(store, "timeout")
+    assert timed_out.status == "failed" and "longer than" in timed_out.message
+    assert not timed_out.worktree and not (store.dir / "worktrees" / "demo-timeout").exists()
+
+    r.timeout = 60
+    r._agent_cmd = lambda task, wt: [sys.executable, "-c", "open('partial.txt','w').write('work'); raise SystemExit(3)"]
+    r.submit(Task("dirty", "x/demo", "Dirty failure", "", "codex", "local", 1,
+                  branch="baton/dirty", base="main"))
+    failed = _wait(store, "dirty")
+    assert failed.status == "failed" and "exit code 3" in failed.message
+    assert (Path(failed.worktree) / "partial.txt").read_text() == "work"
+
+
+def test_runner_keeps_worktree_path_when_git_cannot_remove_it(tmp_path, monkeypatch):
+    work, _ = make_repo(tmp_path)
+    store, r = _fake_agent_runner(tmp_path, work, "pass", [])
+    r.repos.overrides["x/demo"] = work
+    r._prompt = lambda task: ""
+    original_git = r._git
+
+    def blocked(cwd, *args, **kwargs):
+        if args[:2] == ("worktree", "remove"):
+            raise RuntimeError("access denied")
+        return original_git(cwd, *args, **kwargs)
+
+    monkeypatch.setattr(r, "_git", blocked)
+    r.submit(Task("blocked", "x/demo", "Blocked removal", "", "codex", "local", 0,
+                  branch="baton/blocked", base="main"))
+    done = _wait(store, "blocked")
+    assert done.status == "no-changes" and done.worktree
+    assert Path(done.worktree).is_dir()
+    assert "Worktree cleanup did not finish" in store.read_log(done.id)
 
 
 def test_opencode_is_launched_without_a_shell(tmp_path, monkeypatch):

@@ -308,8 +308,9 @@ remote; or `BATON_LOCAL_PATHS`), fetches, and creates a **git worktree** (a
 second working folder of the same repository) on a new branch `baton/<id>`, so
 the agent never touches the folder you work in. The agent is told to follow the
 repository's `AGENTS.md`/`CLAUDE.md` and update `STATUS.md`, but not to commit
-or push: Baton commits what changed, pushes the branch and opens a pull request,
-then removes the worktree. With **auto-merge** (`BATON_AUTO_MERGE=1`, the
+or push: Baton commits what changed, pushes the branch and opens a pull request.
+When the task ends, Baton removes its worktree if it is clean. With
+**auto-merge** (`BATON_AUTO_MERGE=1`, the
 default) Baton then merges the pull request by itself:
 
 - Claude Code, Codex and Gemini work is merged **without a review** once the
@@ -351,10 +352,14 @@ stops the agent *and every process it started* (on Windows with
 `taskkill /T /F`, elsewhere by killing its process group), commits and pushes
 nothing, removes the worktree and deletes the local branch, and marks the task
 **cancelled** with the time. If the branch is already on GitHub (or Baton
-can't check), the worktree and branch are kept and the page says so. Once Baton
+can't check), Baton keeps the branch and only removes a clean worktree. Once Baton
 has started committing the result (a matter of seconds) the task can no longer
 be cancelled. The button uses the same cross-site protection as the task form.
 See [`docs/cancelling-tasks.md`](docs/cancelling-tasks.md) for the details.
+
+For leftovers from finished tasks, run `baton prune-worktrees` to preview
+eligible folders. Use `baton prune-worktrees --apply` to remove them.
+See [worktree cleanup](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
 
 On Windows Baton calls `opencode.exe` directly, never npm's `opencode.cmd`
 wrapper, so a task's text never goes through `cmd.exe`.

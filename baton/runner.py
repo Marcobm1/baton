@@ -11,7 +11,7 @@ Flow for one task:
   4. Baton commits what changed, pushes the branch and opens a pull request;
   5. with auto-merge on (the default), Baton waits for the repository's tests
      on GitHub, reviews OpenCode/local-AI work with Claude Code, and merges;
-  6. the worktree is removed once the branch is safe on GitHub.
+  6. once the task ends, remove its worktree if it contains no local changes.
 
 Modularized responsibilities:
   - `baton/task_store.py`: Task dataclass, queue ordering, TaskStore, exceptions
@@ -90,6 +90,8 @@ from .worktree import (
     discard_worktree,
     git_run,
     parse_numstat,
+    remove_clean_worktree,
+    task_worktree_path,
 )
 
 
@@ -369,7 +371,8 @@ class Runner:
             if not thread:
                 task = self.store.get(task_id)
                 return bool(task and task.where == "local" and task.status == "queued")
-            return bool(thread.is_alive() and task_id not in self._committing
+            return bool(thread.is_alive() and self._active[task_id].status == "running"
+                        and task_id not in self._committing
                         and task_id not in self._cancelled)
 
     def _cancel_queued(self, task_id: str) -> bool:
@@ -394,7 +397,8 @@ class Runner:
             return True
         with self._lock:
             thread = self._threads.get(task_id)
-            if not thread or not thread.is_alive() or task_id in self._committing:
+            if (not thread or not thread.is_alive() or self._active[task_id].status != "running"
+                    or task_id in self._committing):
                 return False
             self._cancelled.add(task_id)
             ev = self._cancel_events.get(task_id)
@@ -417,6 +421,8 @@ class Runner:
         return branch_published(repo_dir, branch)
 
     def _discard(self, task: Task, repo_dir: Path | None, wt: Path | None) -> str:
+        if wt is not None and task_worktree_path(self.store.dir, task) != wt:
+            return "The worktree path could not be verified and was kept."
         return discard_worktree(
             task,
             repo_dir,
@@ -425,6 +431,28 @@ class Runner:
             check_published=self._branch_published,
             sleep=time.sleep,
         )
+
+    def _cleanup_worktree(self, task: Task, repo_dir: Path, wt: Path) -> None:
+        try:
+            if task_worktree_path(self.store.dir, task) != wt:
+                self._log(task, "== Worktree kept: its path could not be verified")
+                return
+            if not wt.exists():
+                task.worktree = ""
+                return
+            reason = remove_clean_worktree(repo_dir, wt, task.branch, git=self._git)
+            if reason:
+                self._log(task, f"== Worktree kept: {reason}")
+                return
+            task.worktree = ""
+            self._log(task, "== Clean worktree removed")
+            if task.status == "no-changes":
+                self._write_git(task, repo_dir, "branch", "-d", task.branch, check=False)
+            elif task.merged:
+                self._write_git(task, repo_dir, "branch", "-D", task.branch, check=False)
+                self._write_git(task, repo_dir, "remote", "prune", "origin", check=False)
+        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+            self._log(task, f"!! Worktree cleanup did not finish ({type(exc).__name__})")
 
     # --------------------------------------------------------------- logging
     def _log(self, task: Task, text: str) -> None:
@@ -625,7 +653,7 @@ class Runner:
         task.status = "running"         # dispatch() already saved it so
         task.started_at = task.started_at or time.time()
         repo_dir: Path | None = None
-        wt: Path | None = None          # set once the worktree exists
+        wt: Path | None = None          # candidate path, even if Git add fails
         try:
             if is_folder_task(task):
                 # Its folder is the owner's own, never a worktree: no git command
@@ -638,10 +666,11 @@ class Runner:
             step(f"Local clone: {repo_dir}")
             self._write_git(task, repo_dir, "fetch", "origin", task.base)
             self._check_cancelled(task)
-            path = self.store.dir / "worktrees" / f"{task.repo.split('/')[1]}-{task.id}"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            self._write_git(task, repo_dir, "worktree", "add", "-b", task.branch, str(path), f"origin/{task.base}")
-            wt = path
+            wt = task_worktree_path(self.store.dir, task)
+            if wt is None:
+                raise RuntimeError("The task worktree path could not be verified.")
+            wt.parent.mkdir(parents=True, exist_ok=True)
+            self._write_git(task, repo_dir, "worktree", "add", "-b", task.branch, str(wt), f"origin/{task.base}")
             task.worktree = str(wt)
             step(f"Worktree on branch {task.branch} (from origin/{task.base})")
 
@@ -657,9 +686,6 @@ class Runner:
             if not self._git(wt, "status", "--porcelain"):
                 task.status = "no-changes"
                 task.message = "The agent finished without changing anything."
-                self._write_git(task, repo_dir, "worktree", "remove", "--force", str(wt), check=False)
-                self._write_git(task, repo_dir, "branch", "-D", task.branch, check=False)
-                task.worktree = ""
                 return
             with self._lock:
                 if task.id in self._cancelled:
@@ -714,13 +740,8 @@ class Runner:
                         step(f"Not merged: {str(exc)[:300]}")
                 if not task.merged:
                     self._check_cancelled(task)
-                self._write_git(task, repo_dir, "worktree", "remove", "--force", str(wt), check=False)
-                task.worktree = ""
-                if task.merged and task.branch.startswith("baton/"):
-                    self._write_git(task, repo_dir, "branch", "-D", task.branch, check=False)
-                    self._write_git(task, repo_dir, "remote", "prune", "origin", check=False)
             else:
-                task.message = f"Done: the changes are on the local branch {task.branch} in {wt}."
+                task.message = f"Done: the changes are on the local branch {task.branch}."
             task.status = "done"
         except Cancelled:
             if task.id in self._thermal_stops:
@@ -743,6 +764,8 @@ class Runner:
             task.message = str(exc)[:500]
             self._log(task, f"!! {task.message}")
         finally:
+            if task.finished and wt is not None and repo_dir is not None:
+                self._cleanup_worktree(task, repo_dir, wt)
             task.finished_at = time.time()
             self.store.save(task)
             with self._lock:

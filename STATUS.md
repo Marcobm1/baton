@@ -90,6 +90,10 @@ links:
   Verify on Windows with Docker unavailable and configured, and with a temporary file whose edit is
   visible from Windows. Cover permission changes during an active turn and unsupported providers.
   Recommended: codex, gpt-6.2-sol, high
+- [ ] [GN-65] (Marco) Sign in Claude Code, Codex and Gemini inside the sandbox
+  The image `baton-agents-sandbox:latest` was built on the PC on 2026-11-30, but no CLI has an auth
+  volume yet (GN-35 was ticked without them). Run `baton sandbox-login claude-code`, then `codex`
+  and `gemini`, from the Baton folder. Verify: All permissions is enabled for that agent in `/chat`.
 - [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
 - [x] [GN-58] 2026-11-29 Stop background work from failing silently (after: GN-47)
 - [ ] [GN-59] Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
@@ -175,6 +179,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-46: Docker runs again on the PC; agents image built; a container edits Windows files, and git now works in a mounted repo (`safe.directory` for `/workspace` only). Added GN-65 (Marco): sign in the CLIs in the sandbox.
 - 2026-11-30 (claude-code): GN-46, part 1: model and effort change between turns in the agents chat, marked by a line that survives a reload; All permissions says what is missing. Mode switch to do ([docs](docs/agents-chat.md)).
 - 2026-11-30 (claude-code): Added GN-64: a plan to keep STATUS.md from growing (archive finished tasks and old decisions, `baton status compact`).
 - 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).
@@ -182,4 +187,3 @@ links:
 - 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.
 - 2026-11-30 (claude-code): CH-13: a queue in the local chat (sent when the answer ends, held after Stop or an error) and Send now: steered into the harness loop with tools, stop-and-send without. Locked coloured chips keep readable contrast. The chat plan is complete.
 - 2026-11-30 (claude-code): CH-12: a Loop chip in the local chat streams each harness round (sent, answered, returned, tokens), built from what is really sent; not saved. `secret_values` now includes the GitHub token, which `gh auth token` can supply.
-- 2026-11-30 (claude-code): CH-07: workers from the agents chat (plan items, answers, menu). The task keeps `chat_thread_id`; launch and result are saved as lines of the conversation. Tested with a fake agent and in a browser; not yet with the real agents on the PC.

@@ -270,6 +270,18 @@ def safe_container_name(chat_id: str) -> str:
     return f"baton-sandbox-{slug}"
 
 
+# Git refuses a repository owned by another user ("dubious ownership"). From inside
+# the container, a folder mounted from Windows belongs to root while the agent runs
+# as an ordinary user, so even `git status` failed (seen on Marco's PC, 2026-11-30).
+# Only the mounted folder, the one the owner chose, is marked safe. Passed as
+# environment, so it needs no image rebuild and no file in the folder.
+GIT_SAFE_WORKSPACE = (
+    "-e", "GIT_CONFIG_COUNT=1",
+    "-e", "GIT_CONFIG_KEY_0=safe.directory",
+    "-e", f"GIT_CONFIG_VALUE_0={CONTAINER_WORKSPACE}",
+)
+
+
 def sandbox_docker_command(
     folder: Path,
     image: str,
@@ -298,6 +310,7 @@ def sandbox_docker_command(
     args.extend([
         "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}",
         "-w", CONTAINER_WORKSPACE,
+        *GIT_SAFE_WORKSPACE,
         "-e", f"OPENCODE_CONFIG_CONTENT={config_json}",
         image,
         *(cmd or ["opencode", "acp"]),
@@ -335,6 +348,7 @@ def sandbox_agent_docker_command(
         "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}",
         "--mount", f"type=volume,src={profile.volume},dst={profile.mount_dst}",
         "-w", CONTAINER_WORKSPACE,
+        *GIT_SAFE_WORKSPACE,
     ]
     for k, v in profile.env.items():
         args.extend(["-e", f"{k}={v}"])

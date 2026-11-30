@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Town Hall: drop finished sessions from memory and run schedules like live sessions"
+next: "Task map: accept leading blank lines in the Markdown drawer, keep the stream open"
 updated: 2026-11-30
 updated_by: claude-code
 open_source: true
@@ -86,12 +86,7 @@ links:
   and switching a running conversation to it keeps what was said (checked so far with OpenCode only).
 - [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
 - [x] [GN-58] 2026-11-29 Stop background work from failing silently (after: GN-47)
-- [ ] [GN-59] Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
-  [Audit, section 2](docs/townhall-audit-2026-11-28.md#2-town-hall-session-lifecycle--scheduled-sse-parity-gn-59): evict finished entries
-  from `TownHallService._active`, and start due schedules through `start_session()` so they show live
-  progress, count as active, can be cancelled and do not block the minute tick.
-  Verify: tests in `tests/test_townhall.py` for eviction and for a scheduled run that streams and cancels.
-  Recommended: codex, gpt-6.2-sol, medium
+- [x] [GN-59] 2026-11-30 Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
 - [ ] [GN-60] Task map: accept leading blank lines in the Markdown drawer, keep the stream open (after: GN-47)
   [Audit, section 3](docs/townhall-audit-2026-11-28.md#3-task-map-tabmap-markdown-drawer--sse-stream-resilience-gn-60): strip leading blank
   lines before the strict `## Next` check, and keep the last project snapshot when a refresh fails.
@@ -169,6 +164,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-59: scheduled Town Hall runs start like Run now (live, Stop, counted, the tick no longer waits); finished sessions leave memory after 15 min or past 20.
 - 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.
 - 2026-11-30 (claude-code): GN-46: All permissions checked end to end on Windows: OpenCode with Inkling in its container edited a Windows file. The sandbox now passes llama-server's `--cors-origins localhost` check.
 - 2026-11-30 (claude-code): GN-46: Docker runs again on the PC; agents image built; a container edits Windows files, and git now works in a mounted repo (`safe.directory` for `/workspace` only). Added GN-65 (Marco): sign in the CLIs in the sandbox.
@@ -176,4 +172,3 @@ links:
 - 2026-11-30 (claude-code): Added GN-64: a plan to keep STATUS.md from growing (archive finished tasks and old decisions, `baton status compact`).
 - 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).
 - 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).
-- 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.

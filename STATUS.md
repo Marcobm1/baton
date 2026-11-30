@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Keep STATUS.md from growing: archive finished tasks and old decisions"
 updated: 2026-11-30
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -84,11 +84,7 @@ links:
   (do not remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the 5-minute
   quota poll, behind one setting; keep the interactive chat. Verify: each place says why it is off.
   Recommended: claude-code, claude-opus-5-5, high
-- [ ] [GN-50] Remove leftover task worktrees and stop leaving them behind
-  `~/.baton/worktrees` holds 28 folders from finished, failed and cancelled tasks (all clean on 2026-11-29).
-  Find which task endings skip the cleanup, fix them with a test, and add a safe prune for existing ones
-  (only clean worktrees whose task is finished).
-  Recommended: codex, gpt-6.2-sol, medium
+- [x] [GN-50] 2026-11-30 Remove leftover task worktrees and stop leaving them behind
 - [ ] [GN-72] Select queued tasks on /tasks and reorder them by hand
   Today each queued task has a priority (high, normal, low) changed one at a time from its own page, and `queue_key` orders by priority, then creation time. On /tasks, add a checkbox on every queued task and "Select all queued".
   For the selection: set priority, move to top, move to bottom and cancel. For one task: ↑/↓ buttons (they work on the phone) and drag and drop on desktop. Store a manual position per task (`queue_rank`) that `queue_key` uses before creation time.
@@ -196,6 +192,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
 - 2026-11-30 (claude-code): added GN-72 (Marco): select queued tasks on /tasks, bulk priority/top/bottom/cancel and manual order.
 - 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
@@ -203,4 +200,3 @@ links:
 - 2026-11-30 (claude-code): GN-70: self-update to 40a48b8 rolled back on the PC: two chat tests asked the real Docker, which now has the signed-in sandbox. `tests/conftest.py` hides it; checked on the PC (15 passed).
 - 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
-- 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.

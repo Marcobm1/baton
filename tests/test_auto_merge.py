@@ -7,6 +7,7 @@ pushes of the review's fixes are checked for real.
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from baton import runner as runner_mod
 from baton.runner import LocalRepos, Runner, Task, TaskStore, review_verdict
@@ -132,7 +133,8 @@ def test_thermal_stop_during_review_keeps_pr_open(tmp_path, monkeypatch):
         if task.status == "cancelled":
             break
         time.sleep(0.05)
-    assert task.status == "cancelled" and task.worktree and task.pr_url
+    assert task.status == "cancelled" and task.pr_url and not task.worktree
+    assert not (store.dir / "worktrees" / "demo-review").exists()
     assert not gh.merged
 
 
@@ -188,6 +190,7 @@ def test_reviewer_block_leaves_it_open(tmp_path, monkeypatch):
     job, = store.ranking.overview("task")[1]
     assert store.ranking.detail(job["id"])[1] == {}
     assert not t.merged and gh.merged == [] and "advised not to merge" in t.message
+    assert (Path(t.worktree) / "FIX.md").read_text() == "fixed by the reviewer"
     assert calls == ["opencode", "claude-code"]               # Claude Code always reviews
     assert gh.comments                                          # the reasons are on the PR
 

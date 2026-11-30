@@ -255,6 +255,21 @@ def cmd_monitor_agent(args) -> int:
     return run_agent(url, token, interval=args.interval, once=args.once)
 
 
+def cmd_prune_worktrees(args) -> int:
+    from .config import _load_dotenv, configured_data_dir
+    from .task_store import TaskStore
+    from .worktree import LocalRepos, prune_task_worktrees
+
+    env_file = Path(os.environ.get("BATON_ENV_FILE", ".env"))
+    for key in ("BATON_LOCAL_ROOT", "BATON_LOCAL_PATHS"):
+        _load_dotenv(env_file, only=key)
+    repos = LocalRepos(os.environ.get("BATON_LOCAL_ROOT", ""), os.environ.get("BATON_LOCAL_PATHS", ""))
+    print("Applying worktree cleanup." if args.apply else "Preview only. Use --apply to remove candidates.")
+    for task_id, result in prune_task_worktrees(TaskStore(configured_data_dir()), repos, apply=args.apply):
+        print(f"{task_id}: {result}")
+    return 0
+
+
 def cmd_sandbox_login(args) -> int:
     from .sandbox import AGENT_SANDBOX_PROFILES, docker_available, find_docker, sandbox_login_command
 
@@ -339,6 +354,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--interval", type=float, default=30.0, help="seconds between heartbeats (default 30)")
     p.add_argument("--once", action="store_true", help="send one heartbeat and exit")
     p.set_defaults(fn=cmd_monitor_agent)
+
+    p = sub.add_parser("prune-worktrees", help="find clean worktrees left by finished local tasks")
+    p.add_argument("--apply", action="store_true", help="remove eligible worktrees (default: preview)")
+    p.set_defaults(fn=cmd_prune_worktrees)
 
     p = sub.add_parser(
         "sandbox-login",

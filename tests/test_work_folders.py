@@ -200,8 +200,9 @@ def test_the_folder_prompt_and_command_fit_a_folder_without_git(tmp_path, monkey
     task = folder_task("p1")
     prompt = r._folder_prompt(task)
     assert str(tmp_path) in prompt and "nothing\nhere can be undone" in prompt and "Task: Ordena" in prompt
+    instructions = prompt.replace(str(tmp_path), "", 1)
     for word in ("STATUS.md", "pull request", "worktree", ".baton-artifacts"):
-        assert word not in prompt
+        assert word not in instructions
     # Codex refuses to start outside a repository unless told it is on purpose.
     assert "--skip-git-repo-check" in r._agent_cmd(task, tmp_path)
     repo_task = Task(id="p2", repo="x/demo", title="T", details="", agent="codex", where="local", created_at=0)

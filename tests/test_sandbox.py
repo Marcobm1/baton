@@ -53,6 +53,7 @@ def test_sandbox_docker_command_hardening_flags(tmp_path):
     assert "docker.sock" not in joined
     assert "GITHUB_TOKEN" not in joined
     assert "BATON_ACCESS_KEY" not in joined
+    assert "-e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workspace" in joined
     assert cmd[-3:] == ["baton-opencode-sandbox:latest", "opencode", "acp"]
 
 
@@ -285,6 +286,9 @@ def test_sandbox_agent_docker_command_and_login_isolation(tmp_path):
         assert f"type=volume,src={profile.volume},dst={profile.mount_dst}" in cmd
         assert cmd[cmd.index("-w") + 1] == "/workspace"
         joined = " ".join(cmd)
+        # Git works on a repository mounted from Windows, and trusts that folder only.
+        assert "-e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/workspace" in joined
+        assert "safe.directory=*" not in joined and "GIT_CONFIG_VALUE_0=*" not in joined
         assert "docker.sock" not in joined
         assert "GITHUB_TOKEN" not in joined
         assert "BATON_ACCESS_KEY" not in joined

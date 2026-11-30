@@ -1025,3 +1025,38 @@ page shows it:
 Without a running engine the image and the login cannot be checked, so only
 `start` is shown until Docker runs. Starting a conversation in All permissions
 anyway gets the same text in the 403.
+
+### All permissions on Windows: checked (2026-11-30)
+
+Docker Desktop on Marco's PC had stopped starting. Its engine failed to remove
+two old AF_UNIX socket files left from 2026-11-27, which Windows refused to
+delete even with WSL shut down (error 1920): `%LOCALAPPDATA%\Docker\run\dockerInference`
+and `%LOCALAPPDATA%\docker-secrets-engine\engine.sock`. Renaming the two folders
+to `*.old-20261130` let Docker create fresh ones, and the engine started (29.5.2).
+If it happens again, do the same. Avoid "Reset to factory defaults", which also
+deletes images and volumes.
+
+`baton-agents-sandbox:latest` was then built from `docker/agents-sandbox.Dockerfile`
+(Claude Code 2.1.332, Codex 0.172.0, agy 1.5.20). Logging the CLIs in is still
+the owner's step (GN-65): it is his account, and Baton never handles it.
+
+With Baton's own hardening flags (`--cap-drop=ALL`, `no-new-privileges`, user
+`agent`, only the folder mounted), a container:
+
+- created and edited files in `C:\IA\pruebas-opencode`, and Windows saw the
+  changes at once, including an edit to a file created on Windows;
+- **could not use git** in a repository mounted from Windows. Inside the
+  container the files belong to root while the agent runs as uid 1000, so git
+  stops with "detected dubious ownership". An agent in All permissions could
+  not even run `git status`.
+
+The fix: both containers (agents and OpenCode) get `safe.directory=/workspace`
+through `GIT_CONFIG_*` environment variables (`GIT_SAFE_WORKSPACE` in
+`baton/sandbox.py`). Only the mounted folder is trusted, the one the owner chose.
+`*` would trust every repository. The setting needs no image rebuild and writes
+nothing into the folder. Checked: `git status` and a commit inside the
+container worked, and Windows' own git saw that commit.
+
+So the container can make Windows-native edits, and a separate host mode is not
+needed for that. This keeps the permission boundary simple: All permissions
+always means "inside the container, this folder only".

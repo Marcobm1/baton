@@ -148,10 +148,11 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                     tid, "system", f"{ev.get('reason') or ''} {ev.get('detail') or ''}".strip(), meta="goal-end")
                 last_persisted = idx + 1
             elif kind == "settings":
-                # The model or effort changed between turns (GN-46): "<model> <effort>".
+                # The model or effort changed between turns (GN-46): "<model> <effort>", plus
+                # the full name the agent gave an alias ("opus" → "claude-opus-5-5").
                 flush()
-                ctx.chat_history.append_message(
-                    tid, "system", f"{ev.get('model') or ''} {ev.get('effort') or ''}", meta="settings")
+                line = f"{ev.get('model') or ''} {ev.get('effort') or ''} {ev.get('resolved') or ''}".strip()
+                ctx.chat_history.append_message(tid, "system", line, meta="settings")
                 last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
                 flush(str(ev.get("reason") or "") if kind == "done" else "")

@@ -985,6 +985,22 @@ agent cannot read another one's session.
 messages, because each request carries the whole conversation. Nothing changed
 there.
 
+### Checked with the real agents (2026-11-30)
+
+On Marco's PC, through the page's own chips, each switch followed by a turn:
+
+- **Claude Code** (Confirm, scratch folder): Haiku 5.5 at Low → Sonnet 5.5 at
+  High. Claude Code's own session log records `claude-haiku-5-5` for the first
+  answer and `claude-sonnet-5-5` for the second, in the same session. After a
+  reload, the two lines and the chips (Sonnet 5.5, High) were still there.
+- **Codex**: GPT-6-Luna at Default → Low → GPT-6.2-Sol. After closing the
+  conversation, a separate `codex app-server` resumed the thread and reported
+  `gpt-6.2-sol` / `low`. That is what a reopened conversation starts with.
+- **OpenCode**: DeepSeek V4.1 Flash at Default → Beam Free at High. OpenCode
+  confirmed each value in its `configOptions` answer, and the next turn answered.
+- **Gemini**: not checked; its quota was out. It uses the same ACP path as
+  OpenCode.
+
 ### Not yet: Confirm ↔ All permissions
 
 The permission mode stays locked. All permissions runs the agent in a Docker

@@ -188,6 +188,22 @@ With Playwright and Chromium installed, run
 `pytest -q tests/test_task_map_browser.py` to check both layouts against an
 in-memory project. Set `PLAYWRIGHT_CHANNEL=msedge` to use an installed Edge.
 
+### Drawer and live refresh (GN-60, 2026-11-30)
+
+The Markdown drawer ignores whitespace-only lines before `## Next`. The
+first nonblank line still has to be the unindented `## Next` heading, and
+**Apply** accepts only that section.
+
+An open map stream keeps its last project snapshot if a refresh fails or
+returns a list without that project. Baton keeps reporting local task
+changes and sending keepalives during the gap. When the project returns with
+a new blob SHA, the same connection reports it so the browser can reload the
+map.
+
+`pytest -q tests/test_task_map.py` checks drawer saves and rejections, plus
+local queue events, keepalives and recovery for both refresh failures.
+See [audit section 3](townhall-audit-2026-11-28.md#3-task-map-tabmap-markdown-drawer--sse-stream-resilience-gn-60).
+
 ## Map first (RV-B, 2026-11-29)
 
 `/p/{id}` opens on **Map**; `?tab=next`, `?tab=done` and `?tab=notes` still

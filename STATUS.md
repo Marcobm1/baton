@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Task map: accept leading blank lines in the Markdown drawer, keep the stream open"
+next: Review task maps across projects
 updated: 2026-11-30
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -81,10 +81,10 @@ links:
 - [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
 - [x] [GN-65] 2026-11-30 (Marco) Sign in Claude Code and Codex inside the sandbox (Gemini waits for GN-66)
 - [x] [GN-68] 2026-11-30 The agent that finishes a task also closes tasks its work made done or obsolete
-- [ ] [GN-69] Later: periodic review of the task maps of every project (after: GN-68)
-  GN-68 only sees one repository. Add a weekly or on-demand run with a cheap model that reads every tracked STATUS.md and
-  proposes closing tasks already done or obsolete elsewhere, as a list Marco accepts; it changes nothing by itself.
-  Verify: a fake project with a task finished in another repo is listed, and nothing is written without the click.
+- [ ] [GN-69] Review task maps across projects (after: GN-68)
+  Extend [GN-68](docs/map-upkeep.md) with a weekly or on-demand review by a cheap model. Read each tracked `STATUS.md` and
+  show Marco a list of open tasks that work elsewhere finished or made obsolete, with a link to the evidence for each.
+  Verify with two fake projects: list the stale task and its evidence, then write a change only after Marco accepts it.
   Recommended: claude-code, opus, medium
 - [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
   `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
@@ -102,11 +102,7 @@ links:
 - [x] [GN-47] 2026-11-29 Rescue PR #99: Town Hall audit and its follow-up tasks
 - [x] [GN-58] 2026-11-29 Stop background work from failing silently (after: GN-47)
 - [x] [GN-59] 2026-11-30 Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
-- [ ] [GN-60] Task map: accept leading blank lines in the Markdown drawer, keep the stream open (after: GN-47)
-  [Audit, section 3](docs/townhall-audit-2026-11-28.md#3-task-map-tabmap-markdown-drawer--sse-stream-resilience-gn-60): strip leading blank
-  lines before the strict `## Next` check, and keep the last project snapshot when a refresh fails.
-  Verify: tests in `tests/test_task_map.py`.
-  Recommended: codex, gpt-6.2-sol, low
+- [x] [GN-60] 2026-11-30 Task map: accept leading blank lines in the Markdown drawer, keep the stream open (after: GN-47)
 - [x] [GN-48] 2026-11-29 Rescue PR #91: Town Hall resilience, guest filtering and live SSE UX
 - [ ] [GN-49] Retry: make the pages faster, with before/after timings
   Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
@@ -181,6 +177,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (codex): GN-60: the Markdown drawer accepts leading blank lines and live map updates keep the last project during refresh failures. [Behavior and checks](docs/project-detail.md#drawer-and-live-refresh-gn-60-2026-11-30).
 - 2026-11-30 (claude-code): GN-68: the end-of-task instructions and the agent rules ask to close tasks the work made done or obsolete (ticked with a reason, reported as `Map:`); added GN-69 for a later cross-project review.
 - 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
 - 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.
@@ -188,4 +185,3 @@ links:
 - 2026-11-30 (claude-code): GN-59: scheduled Town Hall runs start like Run now (live, Stop, counted, the tick no longer waits); finished sessions leave memory after 15 min or past 20.
 - 2026-11-30 (claude-code): GN-46 done: Confirm ↔ All permissions in a running conversation (new session, given the conversation so far); checked on the PC with OpenCode and Inkling.
 - 2026-11-30 (claude-code): GN-46: All permissions checked end to end on Windows: OpenCode with Inkling in its container edited a Windows file. The sandbox now passes llama-server's `--cors-origins localhost` check.
-- 2026-11-30 (claude-code): GN-46: Docker runs again on the PC; agents image built; a container edits Windows files, and git now works in a mounted repo (`safe.directory` for `/workspace` only). Added GN-65 (Marco): sign in the CLIs in the sandbox.

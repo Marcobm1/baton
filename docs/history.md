@@ -268,6 +268,13 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 
 ### Finished tasks with their original detail
 
+- [x] [GN-65] 2026-11-30 (Marco) Sign in Claude Code, Codex and Gemini inside the sandbox
+  The image `baton-agents-sandbox:latest` was built on the PC on 2026-11-30, but no CLI has an auth
+  volume yet (GN-35 was ticked without them). Run `baton sandbox-login claude-code`, then `codex`,
+  from the Baton folder (`gemini` waits for GN-66). Verify: All permissions is enabled for that agent
+  in `/chat`, and switching a running conversation to it keeps what was said (checked so far with
+  OpenCode only).
+
 - [x] [GN-59] 2026-11-30 Town Hall: drop finished sessions from memory and run schedules like live sessions (after: GN-47)
   [Audit, section 2](docs/townhall-audit-2026-11-28.md#2-town-hall-session-lifecycle--scheduled-sse-parity-gn-59): evict finished entries
   from `TownHallService._active`, and start due schedules through `start_session()` so they show live
@@ -379,6 +386,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-25: Phase 1–3 hardening, isolated Docker sandbox (`baton/sandbox.py`, hardlink guard), Windows verification fixes, and auto-merge policy ([docs/security.md](docs/security.md), [docs/auto-merge.md](docs/auto-merge.md), [docs/history.md](docs/history.md)).
 
 ### Log (2026-11-25 – 2026-11-29)
+- 2026-11-30 (claude-code): Added GN-64: a plan to keep STATUS.md from growing (archive finished tasks and old decisions, `baton status compact`).
 - 2026-11-30 (claude-code): GN-43: the proyectos hub's AGENTS.md has Baton's task-map and keep-it-short rules, in Spanish (Marcobm1/proyectos#5).
 - 2026-11-30 (claude-code): GN-42: townhall's AGENTS.md has Baton's task-map and keep-it-short rules; its STATUS.md now passes `baton check` with no long lines (Marcobm1/townhall#5).
 - 2026-11-30 (claude-code): CH-14: checked on the PC with Codex and Inkling 2 Mini: a worker from the chat and its result given to the agent, the loop with real tokens and cache, Send now with and without tools. Loop speeds use the page's decimal comma.

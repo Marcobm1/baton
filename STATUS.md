@@ -79,12 +79,13 @@ links:
 - [x] [GN-42] 2026-11-30 Sync task-map instructions to townhall
 - [x] [GN-43] 2026-11-30 Sync task-map instructions to proyectos
 - [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
-- [ ] [GN-65] (Marco) Sign in Claude Code, Codex and Gemini inside the sandbox
-  The image `baton-agents-sandbox:latest` was built on the PC on 2026-11-30, but no CLI has an auth
-  volume yet (GN-35 was ticked without them). Run `baton sandbox-login claude-code`, then `codex`,
-  from the Baton folder (`gemini` waits for GN-66). Verify: All permissions is enabled for that agent
-  in `/chat`, and switching a running conversation to it keeps what was said (checked so far with
-  OpenCode only).
+- [x] [GN-65] 2026-11-30 (Marco) Sign in Claude Code and Codex inside the sandbox (Gemini waits for GN-66)
+- [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
+  `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
+  existed after an unfinished `codex login --device-auth` (no `auth.json`): Huo offered All
+  permissions and the turn failed with 401. Ask the CLI itself (`codex login status`, the Claude
+  and agy equivalents) in a throwaway container, cached for a few minutes; never read the files.
+  Verify: an empty volume shows the login step on the page. Recommended: claude-code, claude-opus-5-5, medium
 - [ ] [GN-66] 2026-12-03: re-check Antigravity's terms; if unchanged, lock Gemini's automated uses
   Google's FAQ and staff answers (Nov 2026) say a consumer plan may not run `agy` inside third-party
   agents or apps, nor unattended (forum thread 200697; antigravity.google/docs/faq). Detail in
@@ -173,6 +174,7 @@ links:
 - 2026-11-25: Claude Code, Codex and Gemini tasks merge without review; OpenCode and local models are reviewed first ([docs/auto-merge.md](docs/auto-merge.md), [docs/security.md](docs/security.md)).
 
 ## Log
+- 2026-11-30 (claude-code): GN-65 checked on the PC: Claude Code and Codex in All permissions, switched from Confirm mid-conversation, recalled a word from the earlier session and wrote it to a Windows file without asking.
 - 2026-11-30 (claude-code): Chat fix: with a long conversation list the page's grid row grew to the list, so the composer went off screen and the list did not scroll. One row now fills the screen.
 - 2026-11-30 (claude-code): Added GN-66: Google's terms for `agy` on consumer plans; Gemini's automated uses in Huo are reviewed again on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)).
 - 2026-11-30 (claude-code): GN-59: scheduled Town Hall runs start like Run now (live, Stop, counted, the tick no longer waits); finished sessions leave memory after 15 min or past 20.
@@ -180,4 +182,3 @@ links:
 - 2026-11-30 (claude-code): GN-46: All permissions checked end to end on Windows: OpenCode with Inkling in its container edited a Windows file. The sandbox now passes llama-server's `--cors-origins localhost` check.
 - 2026-11-30 (claude-code): GN-46: Docker runs again on the PC; agents image built; a container edits Windows files, and git now works in a mounted repo (`safe.directory` for `/workspace` only). Added GN-65 (Marco): sign in the CLIs in the sandbox.
 - 2026-11-30 (claude-code): GN-46, part 1: model and effort change between turns in the agents chat, marked by a line that survives a reload; All permissions says what is missing. Mode switch to do ([docs](docs/agents-chat.md)).
-- 2026-11-30 (claude-code): Added GN-64: a plan to keep STATUS.md from growing (archive finished tasks and old decisions, `baton status compact`).

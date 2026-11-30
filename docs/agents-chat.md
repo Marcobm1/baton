@@ -1036,8 +1036,18 @@ the conversation. Asked to add "the keyword from before" to a file, it did so
 without asking. Its reasoning names the earlier conversation as the source, and
 it even set aside an old test file in the folder that says "girasol 42". Windows
 showed the line. After a reload the line and the chip were still there, and
-switching back to Confirm worked. Claude Code, Codex and Gemini wait for their
+switching back to Confirm worked. Claude Code, Codex and Gemini waited for their
 login in the sandbox (GN-65).
+
+Then, once Marco had signed them in (2026-11-30), the same test with
+**Claude Code** (Haiku 5.5) and **Codex** (GPT-6-Luna, low): each was started in
+Confirm and given a keyword, then switched to All permissions. Each wrote the
+keyword into a file created on Windows, from its container, without asking, and
+Windows showed it. Codex's first try failed with "401 Unauthorized". Its login
+had not finished: the volume held only `auth.json.lock`. Huo had still offered
+All permissions, because it checks only that the volume exists (GN-67). A second
+`baton sandbox-login codex` fixed it (`codex login status`: "Logged in using
+ChatGPT"). Gemini waits for GN-66.
 
 `Shift+Tab` still cycles the mode before the first message, but not in a running
 conversation. Raising a running agent to All permissions takes a deliberate click

@@ -482,6 +482,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-01 (baton status compact)
 
 ### Log
+- 2026-12-01 (antigravity): HU-01 added `PolicyExecutionBridge` on Huo's queue and Docker sandbox (DS-03 checks 3–6, AttemptKey dedup, cancellation, CH-07 thread fence, no auto-merge) and bumped `ai-townhall` pin to `6d162dd`.
 - 2026-12-01 (antigravity): closed GN-73 (`townhall` PR #16) and GN-74 (`proyectos` PR #9) in STATUS.md and compacted finished tasks.
 - 2026-12-01 (codex): GN-69: on-demand cross-project review lists linked evidence and asks before ticking a task. Verified preview, acceptance and stale proposals with two fake projects ([usage](docs/map-upkeep.md)).
 - 2026-12-01 (claude-code): GN-49 (retried after power loss): reviewed the WIP, measured every page and API (`scripts/bench_pages.py`); cached CLI lookups off the event loop, stale-while-revalidate model lists, no second nvidia-smi per poll.
@@ -495,6 +496,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 
 ### Done recently
+- 2026-12-01: Town Hall HU-01: policy-aware execution bridge (`PolicyExecutionBridge`) on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6 ([docs](docs/orchestration-bridge.md)).
 - 2026-12-01: GN-49: `/tasks/new` and `/townhall` 115 -> 9 ms, no 1.6 s wait when model lists expire, `/machines` poll 137 -> 79 ms ([table](docs/performance.md)).
 - 2026-11-30: GN-64: `baton status compact` moves finished tasks, old decisions and old log lines to `docs/`; `baton check` warns per section ([how](status-size.md)).
 - 2026-11-30: GN-56: the map tells upstream from downstream, filters by group and state, and routes long arrows around cards ([how](docs/project-detail.md#three-ideas-from-kanvas-gn-56-2026-11-30)).

@@ -51,9 +51,13 @@ that both dark blocks match, and the contrast below.
 - **Meaning:** green = fine, amber = attention (quota burning fast, queued,
   running), red = problem (exhausted, failed, high priority). States also
   carry a text label, never colour alone.
-- **Providers:** Claude orange, OpenAI/Codex blue, OpenCode yellow, used for
-  quota bars and token sparklines. A window burning fast or exhausted switches
-  to amber or red instead.
+- **Providers:** Claude orange, OpenAI/Codex blue, OpenCode yellow, for
+  provider marks elsewhere (model badges, task map). Not on `/quotas` (see
+  below).
+- **Quotas (Marco, 2026-12-01):** every quota bar and token sparkline uses the
+  one accent colour. Four provider colours plus amber/red overrides and a
+  coloured stripe beside each window were tiring to read. Only the verdict
+  text turns amber (burning fast) or red (exhausted), and it says so in words.
 
 ## Components
 
@@ -61,8 +65,16 @@ that both dark blocks match, and the contrast below.
 - Labels and table heads: monospace, uppercase, letter-spaced, small.
 - Numbers: tabular figures so columns don't jump.
 - Pills: monospace uppercase with a status dot.
-- Bars: 6 px (4 px on project cards), rounded, with the elapsed-time tick on
-  quota windows.
+- Bars: 6 px (4 px on project cards), rounded. Quota bars show what is *left*,
+  like the number above them (they used to show what was used next to a "% left"
+  label). The elapsed-time tick was dropped (2026-12-01): the pace verdict
+  ("on pace", "burning fast") already says what it showed.
+- Quota countdown: each provider card shows, under its name, a live counter to
+  the reset that matters: the soonest one, or, when a window is exhausted, the
+  one that frees the provider again (a fresh 5-hour window does not help while
+  the week is used up). It counts on the server's clock (the page carries the
+  server's time) and reloads once when a window resets, so the card shows it
+  full. Days with no tokens draw no sparkline bar instead of a flat stub.
 - Fonts: system sans and system monospace only. No web fonts, icon fonts or
   CDNs: icons are inline SVG drawn for Baton.
 - `prefers-reduced-motion` turns transitions off; focus is a visible 2 px

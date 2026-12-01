@@ -26,6 +26,8 @@ async def quotas_page(request: Request, ctx: AppContext = CTX):
             quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
         ),
         sched=ctx.scheduler,
+        # The countdowns run in the browser against the server's clock (a phone's may be off).
+        now=time.time(),
         tokens=ctx.token_usage(),
         usage_error=ctx.usage_error,
         sched_results={

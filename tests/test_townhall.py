@@ -684,8 +684,34 @@ def test_a_due_schedule_waits_while_its_last_run_is_still_going(tmp_path):
     assert len(svc.tick_schedules(now_ts=time.time() + 3700, now_dt=NOON)) == 1
 
 
-def test_finished_sessions_leave_memory_and_running_ones_stay(tmp_path, monkeypatch):
+class _FrozenClock:
+    """The bridge's clock on a coarse timer: every call returns the same time."""
+
+    def __getattr__(self, name):
+        return getattr(time, name)
+
+    def time(self):
+        return 1000.0
+
+
+@pytest.mark.parametrize("same_time", [False, True], ids=["real-clock", "windows-ties"])
+def test_finished_sessions_leave_memory_and_running_ones_stay(tmp_path, monkeypatch, same_time):
     monkeypatch.setattr(townhall_bridge, "KEEP_FINISHED", 3)
+    if same_time:
+        # On Windows time.time() moves in ~15 ms steps, so sessions that end together
+        # share a timestamp; the finish order must still decide which ones leave.
+        monkeypatch.setattr(townhall_bridge, "time", _FrozenClock())
+    # They run in parallel, so the first started is not always the first to end:
+    # note the real order in which they finish.
+    by_end: list[str] = []
+    real_finish = townhall_bridge.ActiveTownHall._finish
+
+    def _noting_finish(self):
+        if not self.done:
+            by_end.append(self.session_id)
+        real_finish(self)
+
+    monkeypatch.setattr(townhall_bridge.ActiveTownHall, "_finish", _noting_finish)
     slow = _Slow()
     svc = TownHallService(tmp_path / "svc", adapter=CallableAdapter(slow))
     cfg = SessionConfig(topic="Pick a name", participants=build_core_participants(),
@@ -696,6 +722,9 @@ def test_finished_sessions_leave_memory_and_running_ones_stay(tmp_path, monkeypa
     _wait(lambda: all(svc.store.get(sid).status == "completed" for sid in done))
     # (Saved first, then marked done in memory: wait for both.)
     _wait(lambda: all(svc.get_active(sid) is None or svc.get_active(sid).done for sid in done))
+    # (Threads left by earlier tests may finish meanwhile: keep only these five.)
+    by_end = [sid for sid in by_end if sid in done]
+    assert sorted(by_end) == sorted(done)
     with svc._lock:
         svc._prune()
         kept = set(svc._active)
@@ -703,12 +732,12 @@ def test_finished_sessions_leave_memory_and_running_ones_stay(tmp_path, monkeypa
     finished = [sid for sid in kept if svc._active[sid].done]
     assert len(finished) <= 3
     # The oldest finished ones left first; a page opening one now reads the saved record.
-    assert done[-1] in kept and svc.get_active(done[0]) is None
-    assert svc.store.get(done[0]).status == "completed"
+    assert set(by_end[-3:]) <= kept and svc.get_active(by_end[0]) is None
+    assert svc.store.get(by_end[0]).status == "completed"
 
     # And none stays longer than the grace period.
     with svc._lock:
-        svc._prune(now=time.time() + townhall_bridge.KEEP_FINISHED_SECONDS + 1)
+        svc._prune(now=townhall_bridge.time.time() + townhall_bridge.KEEP_FINISHED_SECONDS + 1)
         assert list(svc._active) == [running]
     slow.release.set()
     svc.stop_all()

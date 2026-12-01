@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Tick a map task in its own project when its PR merges in another repo
+next: Update the task list and the project inbox in place instead of reloading the page
 updated: 2026-12-01
 updated_by: claude-code
 open_source: true
@@ -14,21 +14,12 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: GN-80: a map task merged in another repository is ticked (with its PR link) and archived in its own project; relaunching merged work needs "Run again" ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).
 - 2026-12-01: Queue: drag any queued row (mouse, or hold on a phone); the others slide aside and refused places show why ([how](docs/task-queue.md#dragging-a-row-2026-12-01)).
 - 2026-12-01: GN-79: a blocked map task whose prerequisites are all queued or running offers "Queue after X" ([docs](docs/task-map-roadmap.md#tm-4-dependency-aware-runner--safe-chain-execution)).
-- 2026-12-01: GN-78: the new-task form and the task page of a map task link "Back to map", focused on its card.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
-### Task map and STATUS.md (TM)
-- [ ] [GN-80] Tick a map task in its own project when its PR merges in another repo
-  HU-03 (Town Hall's map) was done in Marcobm1/baton (#171, #173) but stayed unticked, so it ran three times (#172).
-  When a task with `status_project_id` merges, tick `status_task_id` in that project's STATUS.md with the date and PR
-  link (reuse "Mark done", `github._tick_line`), and archive with `status compact`. On failure keep the button and say why.
-  Refuse to launch a map task whose earlier run merged a PR, unless the owner confirms "Run again".
-  Verify: tests with a fake second repo for the tick, a failed tick and the refused relaunch.
-  Recommended: claude-code, opus, high
-
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-81] Update the task list and the project inbox in place instead of reloading the page
   Fetch `data-live` parts, pause while typing/dragging, "Updated X ago · Retry" ([#1 of the review](docs/orca-t3code-review.md)). Verify: typed text survives.
@@ -95,6 +86,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-12-01 (claude-code): GN-80: Baton itself ticks (and archives) a map task in its project's STATUS.md when the task's PR merged in another repository, in one commit; a private source repo is not linked ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).
 - 2026-12-01 (claude-code): HU-03 records every orchestration decision as the server-side owner; mandates grant exactly the plan's capabilities, and those that change files stay locked until HU-04 (`BATON_ORCHESTRATION_WRITES=1`) ([docs](docs/orchestration-interface.md)).
 - 2026-12-01 (antigravity): Town Hall HU-01 reuses Huo's single `TaskStore`/`Runner`, CH-07 thread links, and hardened Docker sandbox with `tasks.policy_key`, enforcing DS-03 checks 3–6 against `host_mandates` and unconditionally disabling auto-merge ([docs](docs/orchestration-bridge.md)).
 - 2026-11-30: GN-71: detailed Telegram task reports; Short / Detailed on /machines ([how](docs/machines.md#detailed-telegram-task-reports-gn-71-2026-11-30)).
@@ -102,12 +94,11 @@ links:
 - 2026-11-30 (Marco asked): the map is split by theme (TM, SB, AG, UI, TH, MA, CH) instead of one General group; task IDs keep their old prefix so links elsewhere still work.
 - 2026-11-30 (Marco): Gemini's uses that Google's terms may not allow stay as they are until 2026-12-03 (no Gemini quota until then); if the terms are unchanged, they are switched off, not removed (GN-66).
 - 2026-11-29 (Marco): Baton may give a terminal agent a tool of its own through MCP. The first one only shows Codex's plan; a tool that does something needs a new decision ([docs/security.md](docs/security.md)).
-- 2026-11-27 (Marco): The task map lives in `STATUS.md` under `## Next` (groups, IDs, `(after: …)`, indented subtasks). No stored coordinates; progress counts top-level tasks, archived ones included.
 
 ## Log
+- 2026-12-01 (claude-code): GN-80: `Hub.tick_map_task` (one Git-data commit: tick + PR link + `compact`), `review_merge.tick_in_project` after a merge, `Runner.merged_map_run` guard + "Run again" on the form and map dialog; 9 tests in `tests/test_map_tick.py`.
 - 2026-12-01 (claude-code): added GN-81 to GN-95 from a Town Hall review of Orca and T3 Code ([review](docs/orca-t3code-review.md)).
 - 2026-12-01 (claude-code): whole-row drag for the task queue with Pointer Events, live preview and the server's rules shown before the drop (Marco's request).
 - 2026-12-01 (claude-code): GN-79: `task_map.queue_after()` + `queue_after` in the map payload and stream; "Queue after X" on card, panel and menu reuses `/map/chain`; 3 tests in `tests/test_task_map.py`.
 - 2026-12-01 (claude-code): GN-78: "Back to map" link (`/p/<project>?tab=map#<task>`) on `/tasks/new` and `/tasks/<id>` for map tasks; test in `tests/test_project_detail.py`.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
-- 2026-12-01 (claude-code): `/quotas`: uniform bar colour, stripes/ticks removed, `quotas.next_reset()` + `quotas.js` live countdown per provider, empty sparkline days hidden; 7 tests in `tests/test_quotas_page.py`.

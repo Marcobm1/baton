@@ -25,6 +25,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-69] 2026-12-01 Review task maps across projects (after: GN-68)
 - [x] [GN-78] 2026-12-01 A way back to the map after launching a task from it
 - [x] [GN-79] 2026-12-01 Queue a blocked task behind the running or queued tasks it waits for
+- [x] [GN-80] 2026-12-01 Tick a map task in its own project when its PR merges in another repo
 
 ### Security and sandbox (SB)
 - [x] [GN-01] 2026-11-25 Hardening Phases 1–3

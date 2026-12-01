@@ -482,6 +482,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-01 (baton status compact)
 
 ### Log
+- 2026-12-01 (claude-code): `/quotas`: uniform bar colour, stripes/ticks removed, `quotas.next_reset()` + `quotas.js` live countdown per provider, empty sparkline days hidden; 7 tests in `tests/test_quotas_page.py`.
 - 2026-12-01 (claude-code): added GN-78 (back to the map after launching) and GN-79 (queue a blocked task behind running ones) under a new TM group.
 - 2026-12-01 (codex): GN-72 added persistent manual queue order and bulk actions with chain and stale-page checks; tested desktop drag and phone arrows ([docs](docs/task-queue.md)).
 - 2026-12-01 (claude-code): GN-67: `sandbox_setup()` asks each CLI in a throwaway container whether it is signed in (5 min cache for yes, 20 s for no); a new `signin_check` step when it cannot ask; 19 tests in `tests/test_sandbox_signin.py`.
@@ -501,6 +502,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 
 ### Done recently
+- 2026-12-01: GN-78: the new-task form and the task page of a map task link "Back to map", focused on its card.
 - 2026-12-01: Quotas page: one colour for every bar, no stripes or ticks, bars show what is left, and a live countdown to each provider's next reset ([docs](docs/design.md)).
 - 2026-12-01: GN-67: All permissions asks the agent's CLI whether it is signed in (`codex login status`, `claude auth status`, `agy models`) in a throwaway container, cached ([docs](docs/agents-chat.md#is-the-agent-signed-in-gn-67-2026-12-01)).
 - 2026-12-01: Town Hall HU-03: orchestration interface on `/townhall` (objective and workspace, lead confirmation, mandate approval, live DAG, evidence, handoffs, override, Stop) ([docs](docs/orchestration-interface.md)).

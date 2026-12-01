@@ -18,13 +18,14 @@ import re
 import json
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, NoReturn
 from urllib.parse import quote
 
 import httpx
 
 from . import status as status_mod
 from .project_detail import sections
+from .status_compact import compact
 from .config import Settings
 
 API = "https://api.github.com"
@@ -329,9 +330,25 @@ class Hub:
         items = [item for item in status.sections.upcoming if item.line == line]
         if sha != project.status_sha or not items:
             raise ValueError("This task changed. Reload the project.")
+        source = self._ticked(status, line, dt.date.today().isoformat(), "human")
+        message = f"Mark done in STATUS.md: {items[0].title[:60]}"
+        if evidence:
+            message += f"\n\nCross-project review: {evidence}"
+        await self._write_status(project, source, sha, message)
+
+    @classmethod
+    def _ticked(cls, status: status_mod.Status, line: int, today: str, by: str, link: str = "") -> str:
+        """STATUS.md with the Next task on body line `line` ticked, as "Mark done" does it:
+        today's date after its ID, `next` moved to the next agent task, `updated`/`updated_by`
+        stamped. `link` (a Markdown link) goes at the end of the title, before `(after: ...)`."""
         lines = status.body.splitlines(keepends=True)
-        today = dt.date.today().isoformat()
-        lines[line] = self._tick_line(lines[line], today)
+        ticked = cls._tick_line(lines[line], today)
+        if link:
+            text = ticked.rstrip("\r\n")
+            after = re.search(r"\s*\(after:[^)]*\)\s*$", text, re.I)
+            at = after.start() if after else len(text.rstrip())
+            ticked = f"{text[:at]} ({link}){text[at:]}{ticked[len(text):]}"
+        lines[line] = ticked
         body = "".join(lines)
         remaining = [item.title for item in sections(body, owner_tag=status.owner_tag).upcoming]
         nxt = remaining[0] if remaining else ""
@@ -339,11 +356,7 @@ class Hub:
             nxt = json.dumps(nxt, ensure_ascii=False)        # keep the YAML valid
         head = status.source.removesuffix(status.body)
         head = re.sub(r"(?m)^next:[^\r\n]*", lambda _: f"next: {nxt}".rstrip(), head, count=1)
-        head = self._stamp_frontmatter(head, today, "human")
-        message = f"Mark done in STATUS.md: {items[0].title[:60]}"
-        if evidence:
-            message += f"\n\nCross-project review: {evidence}"
-        await self._write_status(project, head + body, sha, message)
+        return cls._stamp_frontmatter(head, today, by) + body
 
     async def save_task_map(self, project: Project, source: str, sha: str, message: str) -> str:
         """Commit an updated STATUS.md produced by the interactive task map.
@@ -422,6 +435,85 @@ class Hub:
         response = httpx.get(f"{API}/repos/{owner}/{repo}/contents/{path}", headers=headers, timeout=10)
         response.raise_for_status()
         return response.text
+
+    def _sync_client(self) -> httpx.Client:
+        return httpx.Client(base_url=API, headers=self._sync_headers(), timeout=30)
+
+    def tick_map_task(self, pid: str, task_id: str, pr_url: str, note: str = "") -> bool:
+        """Tick map task `task_id` in project `pid`'s STATUS.md and archive it, in one commit (GN-80).
+
+        For a task whose pull request `pr_url` merged in another repository, where its agent could
+        not tick it. Like "Mark done" (`_ticked`) with a link to the PR after the title, then
+        `status compact` moves it to docs/tasks-done.md. Reads and writes one commit of the default
+        branch through Git's own objects, so STATUS.md and its archives change together; if the
+        branch moves in between, it starts again once. False when the task is no longer unchecked
+        there. Raises GitHubError (or httpx errors) saying why it could not."""
+        owner, repo, *project = pid.split("/")
+        full, path = f"{owner}/{repo}", (f"projects/{project[0]}/STATUS.md" if project else "STATUS.md")
+        match = re.match(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)$", pr_url)
+        archive_names = (status_mod.TASKS_ARCHIVE, status_mod.DECISIONS_ARCHIVE, status_mod.HISTORY_ARCHIVE)
+
+        def fail(response: httpx.Response, what: str) -> NoReturn:
+            try:
+                why = str(response.json().get("message", ""))[:200]
+            except ValueError:
+                why = ""
+            raise GitHubError(f"GitHub could not {what} in {full} ({response.status_code}"
+                              f"{': ' + why if why else ''}).")
+
+        def need(response: httpx.Response, ok: int, what: str) -> dict:
+            if response.status_code != ok:
+                fail(response, what)
+            return response.json()
+
+        with self._sync_client() as client:
+            branch = need(client.get(f"/repos/{full}"), 200, "read the repository")["default_branch"]
+            link = ""
+            if match and match.group(1).casefold() != full.casefold():
+                # As in the cross-project review (GN-69): a different repository may have a
+                # different audience, so a private one (or one we cannot see) is not linked.
+                source = client.get(f"/repos/{match.group(1)}")
+                if source.status_code == 200 and source.json().get("private") is False:
+                    link = f"[{match.group(1)}#{match.group(2)}]({pr_url})"
+                    note = f"{note}\n\nMerged in {pr_url}".strip()
+            ref = f"heads/{quote(branch, safe='/')}"
+            for _ in range(2):
+                head = need(client.get(f"/repos/{full}/git/ref/{ref}"), 200, "read the branch")["object"]["sha"]
+                tree = need(client.get(f"/repos/{full}/git/commits/{head}"), 200, "read the commit")["tree"]["sha"]
+                texts = {}
+                for name in (path, *(status_mod.archive_path(path, a) for a in archive_names)):
+                    r = client.get(f"/repos/{full}/contents/{quote(name)}", params={"ref": head},
+                                   headers={"Accept": "application/vnd.github.raw"})
+                    if r.status_code == 404 and name != path:
+                        texts[name] = ""          # no archive yet: compact creates it
+                        continue
+                    if r.status_code != 200:
+                        fail(r, f"read {name}")
+                    texts[name] = r.text
+                status = status_mod.parse(texts[path], owner_tag=self.settings.owner_tag)
+                item = next((i for i in status.sections.upcoming if i.task_id == task_id), None)
+                if item is None:
+                    return False
+                today = dt.date.today().isoformat()
+                source = self._ticked(status, item.line, today, "baton", link)
+                archives = {a: texts[status_mod.archive_path(path, a)] for a in archive_names}
+                done = compact(source, archives, today=today)
+                files = {path: done.status, **{status_mod.archive_path(path, a): text
+                                               for a, text in done.files.items()}}
+                message = f"Mark done in STATUS.md: [{task_id}] {item.title[:60]}" + (f"\n\n{note}" if note else "")
+                blobs = [{"path": p, "mode": "100644", "type": "blob", "content": text} for p, text in files.items()]
+                new_tree = need(client.post(f"/repos/{full}/git/trees", json={"base_tree": tree, "tree": blobs}),
+                                201, "save STATUS.md")["sha"]
+                commit = need(client.post(f"/repos/{full}/git/commits",
+                                          json={"message": message, "tree": new_tree, "parents": [head]}),
+                              201, "save STATUS.md")["sha"]
+                moved = client.patch(f"/repos/{full}/git/refs/{ref}", json={"sha": commit, "force": False})
+                if moved.status_code == 200:
+                    self._cache = None
+                    return True
+                if moved.status_code != 422:      # 422: the branch moved meanwhile (or is protected)
+                    break
+        fail(moved, f"update {branch} (check Contents: write and branch protection)")
 
     def map_archive(self, pid: str) -> str:
         """Read the finished-task archive next to the project's STATUS.md ("" if missing)."""

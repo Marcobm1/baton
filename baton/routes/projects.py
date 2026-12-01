@@ -185,7 +185,7 @@ async def api_project_map(pid: str, refresh: int = 0, ctx: AppContext = CTX):
 
 @router.post("/api/projects/{pid:path}/map/chain")
 async def map_chain(request: Request, pid: str, target: str, sha: str, confirm: bool = False,
-                    ctx: AppContext = CTX):
+                    run_again: bool = False, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     projects, _ = await ctx.hub.load()
     project = next((p for p in projects if p.id == pid), None)
@@ -248,7 +248,12 @@ async def map_chain(request: Request, pid: str, target: str, sha: str, confirm: 
                           agent=agent, model=model, effort=effort, where="local", created_at=time.time(),
                           branch=f"baton/{run}", base=dest.branch, status_project_id=pid,
                           status_task_id=item.id, predecessor_runs=parents))
-        preview.append({"title": title, "repo": dest.repo, "agent": agent, "model": model, "effort": effort})
+        step = {"title": title, "repo": dest.repo, "agent": agent, "model": model, "effort": effort}
+        # GN-80: an earlier run already merged this item's work; the dialog asks to "Run again".
+        merged = await asyncio.to_thread(ctx.runner.merged_map_run, pid, item.id)
+        if merged:
+            step["merged"] = merged.pr_url
+        preview.append(step)
     previous = {key: latest.get(key, "") for key in ancestors if not items[key].done}
     plan = {"tasks": preview, "checkpoint": checkpoint, "sha": sha, "previous": previous}
     if confirm:
@@ -258,6 +263,9 @@ async def map_chain(request: Request, pid: str, target: str, sha: str, confirm: 
             raise HTTPException(400, "Missing confirmed plan.") from exc
         if confirmed != plan:
             raise HTTPException(409, "Execution plan changed. Preview again.")
+        again = next((step for step in preview if step.get("merged")), None)
+        if again and not run_again:
+            raise HTTPException(409, ctx.t["map_run_merged"].format(item=again["title"], pr=again["merged"]))
         try:
             source = await asyncio.to_thread(ctx.hub.map_source, pid)
         except (GitHubError, httpx.HTTPError) as exc:

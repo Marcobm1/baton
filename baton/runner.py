@@ -67,7 +67,9 @@ from .git_lock import GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, review_verdict as review_verdict
-from .review_merge import finish_pr, pick_reviewer, resolve_reviewer_model, run_review, wait_for_tests
+from .review_merge import (
+    finish_pr, pick_reviewer, resolve_reviewer_model, run_review, tick_in_project, wait_for_tests,
+)
 from .status import archived_tasks, uses_archive
 from .task_map import execution_items, execution_order
 from .task_queue import StaleQueue, move_tasks, ordered_queue, queue_version
@@ -232,6 +234,18 @@ class Runner:
         if merged:
             task.merged = True
             self.store.save(task)
+            task.message = (task.message or "") + tick_in_project(self.github, task,
+                                                                   lambda text: self._log(task, text))
+            self.store.save(task)
+
+    def merged_map_run(self, pid: str, item: str) -> Task | None:
+        """The newest run of map task `item` whose PR merged (GN-80): launching it again would
+        redo merged work. The newest run is checked on GitHub first (it may have been merged by hand)."""
+        runs = [t for t in self.store.all() if t.status_project_id == pid and t.status_task_id == item]
+        if runs:
+            self.refresh_map_merge(runs[0])
+            runs[0] = self.store.get(runs[0].id) or runs[0]
+        return next((t for t in runs if t.merged), None)
 
     def dispatch(self) -> None:
         """Start queued tasks while there are free slots. Called when a task

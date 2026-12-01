@@ -52,3 +52,44 @@ projects, then uses the usual version-checked GitHub write to date the tick
 and advance `next`. This requires Contents write access to the target.
 The commit records the verdict and evidence link, omitting the link when
 it leads to a different private repository.
+
+## A task that runs in another repository (GN-80)
+
+Decision, 2026-12-01.
+
+**Need.** Town Hall's HU-03 lived on Town Hall's map but its work belonged in
+`Marcobm1/baton` (`Repo:` line). Its agent worked in a worktree of Baton, so it
+could only edit Baton's `STATUS.md`: HU-03 merged (#171, #173) yet stayed
+unticked on Town Hall's map, so it came up as next and ran three times (#172).
+
+**What changed.**
+
+- When a map task's pull request merges and its project's `STATUS.md` is in
+  another repository, Baton ticks it there itself (`tick_in_project` in
+  `baton/review_merge.py`, `Hub.tick_map_task` in `baton/github.py`). This
+  happens after Baton's own merge and also when Baton finds that the owner
+  merged a PR it left open. Same-repository tasks tick themselves in their PR,
+  as before.
+- The tick is the one "Mark done" makes (date after the ID, `next` moved on,
+  `updated_by: baton`), plus a link to the PR after the title, e.g.
+  `- [x] [HU-03] 2026-12-01 Map ([Marcobm1/baton#171](…)) (after: HU-02)`.
+  `status compact` then moves it to `docs/tasks-done.md`.
+- If the tick fails (no write access, branch protection, the branch keeps
+  moving), the merge stands; the task's result says why ("Could not tick HU-03
+  in the STATUS.md of …: … Use Mark done.") and the **Mark done** button stays
+  on the task page and on the map.
+- Launching a map task again when an earlier run already merged a PR is
+  refused unless the owner confirms **Run again**: a required checkbox on the
+  new-task form, and the map's queue dialog names the merged PR and turns its
+  button into "Run again". The server checks it too (409 without it).
+
+**Why one commit through Git's objects.** The tick and the archive change up to
+four files (`STATUS.md` and the three archives). The Contents API writes one
+file per commit, so a failure halfway would leave a ticked task in the archive
+and still open in `STATUS.md`. Building a tree and a commit, then moving the
+branch only if nobody pushed meanwhile (`force: false`), changes all or
+nothing. If the branch moved, Baton reads it again and retries once.
+
+**Why the link is sometimes missing.** As in the cross-project review (GN-69),
+a different repository may have a different audience: a PR in a private
+repository (or one Baton cannot see) is not linked; the tick keeps the date.

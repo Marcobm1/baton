@@ -19,7 +19,7 @@ dependencies = [
   "python-multipart==0.0.34",
   "psutil==7.2.2",
   "pypdf==7.2.0",
-  "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@bc8ba08e0fc2b5085891d13e2b58700874278a56",
+  "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@6d162dd691bbded90e3ede22e30b3e7039952379",
 ]
 
 [project.optional-dependencies]

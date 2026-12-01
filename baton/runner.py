@@ -112,10 +112,13 @@ class Runner:
                  max_parallel: int = 3,
                  review_models: dict[str, tuple[str, str]] | None = None,
                  owner_tag: str = "(Owner)",
-                 folders: Callable[[], dict[str, Path]] | None = None):
+                 folders: Callable[[], dict[str, Path]] | None = None,
+                 policy_bridge=None):
         self.store = store
         # Work folders outside any repository: key ("folder:<slug>") -> path.
         self.folders = folders or dict
+        # Optional PolicyExecutionBridge (HU-01) enforcing DS-03 checks 3-6 for managed tasks.
+        self.policy_bridge = policy_bridge
         # Reviewer -> (model, effort); "" keeps the CLI's own default.
         self.review_models = review_models or {}
         self.owner_tag = owner_tag
@@ -149,6 +152,7 @@ class Runner:
         self._threads: dict[str, threading.Thread] = {}
         self._active: dict[str, Task] = {}          # running tasks by id
         self._procs: dict[str, subprocess.Popen] = {}
+        self._containers: dict[str, str] = {}
         self._cancelled: set[str] = set()
         self._cancel_events: dict[str, threading.Event] = {}
         self._committing: set[str] = set()
@@ -421,6 +425,9 @@ class Runner:
             if ev is not None:
                 ev.set()
             proc = self._procs.get(task_id)
+            container = self._containers.get(task_id, "")
+        if container and self.policy_bridge is not None:
+            self.policy_bridge.stop_container_fn(container)
         if proc:
             kill_tree(proc)
         # The task's own thread cleans up and saves the "cancelled" status
@@ -512,6 +519,18 @@ class Runner:
     def _git(self, cwd: Path, *args: str, check: bool = True) -> str:
         return git_run(cwd, *args, check=check)
 
+    @staticmethod
+    def _git_status_z(cwd: Path) -> str:
+        """Raw `git status --porcelain -z -uall` without stripping leading status spaces."""
+        r = subprocess.run(
+            ["git", "-C", str(cwd), "status", "--porcelain", "-z", "-uall"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=300, **_NO_WINDOW,
+        )
+        if r.returncode:
+            raise RuntimeError(f"git status failed: {r.stderr.strip()[:300]}")
+        return r.stdout
+
     # ---------------------------------------------------------------- agents
     def _agent_cmd(self, task: Task, wt: Path, restricted: bool = False) -> list[str]:
         return build_agent_cmd(
@@ -548,26 +567,40 @@ class Runner:
     def _run_agent(self, task: Task, cwd: Path, step) -> subprocess.Popen:
         """Run the task's agent in `cwd` until it ends; its report goes to task.summary."""
         folder = is_folder_task(task)
+        managed = bool(task.policy_key)
         if task.agent == "local" and not task.model and self.local_model:
             task.model = self.local_model
         label = AGENTS.get(task.agent, task.agent) + (f" ({task.model})" if task.model else "")
         step(f"Running {label}…")
-        env = agent_env()
-        if task.agent == "opencode":
-            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_CONFIG)
-        # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
-        # it as an argument, and their stdin is closed so they never wait.
-        stdin_text = ("" if task.agent in ("opencode", "gemini")
-                      else self._folder_prompt(task) if folder else self._prompt(task))
+        container_name = ""
+        run_timeout = self.timeout
+        if managed:
+            if self.policy_bridge is None:
+                raise RuntimeError("Managed policy task cannot run without a policy bridge.")
+            spec = self.policy_bridge.build_sandbox_run(task, cwd)
+            cmd = spec.cmd
+            stdin_text = spec.stdin_text
+            env = spec.env
+            run_timeout = spec.timeout
+            container_name = spec.container_name
+            delegations = nullcontext(env)
+        else:
+            env = agent_env()
+            if task.agent == "opencode":
+                env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_CONFIG)
+            # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
+            # it as an argument, and their stdin is closed so they never wait.
+            stdin_text = ("" if task.agent in ("opencode", "gemini")
+                          else self._folder_prompt(task) if folder else self._prompt(task))
+            # Built before taking the lock: the prompt lists the models, which may
+            # run `opencode models` / `agy models` when their cache has expired.
+            cmd = self._agent_cmd(task, cwd)
+            # A work folder is the owner's own: nothing of Baton's is created in it.
+            delegations = nullcontext(env) if folder else Ranking(self.store.dir).worktree_env(env, cwd, task.agent)
         # Popen (not run) so that cancel() can reach the process while it works.
         group = {} if os.name == "nt" else {"start_new_session": True}
         log_path = self.store.log_path(task.id)
         start = log_path.stat().st_size if log_path.exists() else 0
-        # Built before taking the lock: the prompt lists the models, which may
-        # run `opencode models` / `agy models` when their cache has expired.
-        cmd = self._agent_cmd(task, cwd)
-        # A work folder is the owner's own: nothing of Baton's is created in it.
-        delegations = nullcontext(env) if folder else Ranking(self.store.dir).worktree_env(env, cwd, task.agent)
         with open(log_path, "a", encoding="utf-8") as log, delegations as env:
             with self._lock:
                 if task.id in self._cancelled:
@@ -582,9 +615,13 @@ class Runner:
                     # none; cancelling still stops the whole process tree.
                     attach_job(proc)
                 self._procs[task.id] = proc
+                if container_name:
+                    self._containers[task.id] = container_name
             try:
-                proc.communicate(input=stdin_text, timeout=self.timeout)
+                proc.communicate(input=stdin_text, timeout=run_timeout)
             except subprocess.TimeoutExpired:
+                if container_name and self.policy_bridge is not None:
+                    self.policy_bridge.stop_container_fn(container_name)
                 kill_tree(proc)
                 raise
             except OSError:
@@ -593,8 +630,11 @@ class Runner:
             finally:
                 with self._lock:
                     self._procs.pop(task.id, None)
+                    self._containers.pop(task.id, None)
                     cancelled = task.id in self._cancelled
                 if cancelled:
+                    if container_name and self.policy_bridge is not None:
+                        self.policy_bridge.stop_container_fn(container_name)
                     # Serialized with cancel(): guarantees full process-tree
                     # teardown finishes before _discard() removes the worktree.
                     kill_tree(proc)
@@ -622,10 +662,19 @@ class Runner:
         What Baton adds is a record: it lists the folder before and after, and
         writes down which files were created, changed or deleted.
         """
+        if task.policy_key:
+            if self.policy_bridge is None:
+                raise RuntimeError("Managed policy task cannot run without a policy bridge.")
+            allowed, q_status, reason = self.policy_bridge.before_start(task)
+            if not allowed:
+                task.status = q_status
+                task.message = reason
+                self._log(task, f"!! {reason}")
+                return
         folder = self.folders().get(task.repo)
         if not folder or not Path(folder).is_dir():
             raise RuntimeError("This work folder is not available (check BATON_WORK_FOLDERS).")
-        if task.agent not in FOLDER_AGENTS:
+        if not task.policy_key and task.agent not in FOLDER_AGENTS:
             raise RuntimeError("Only Claude Code, Codex and Gemini can work in a folder without a repository.")
         folder = Path(folder)
         step(f"Work folder: {folder} (no repository: changes cannot be undone)")
@@ -634,13 +683,13 @@ class Runner:
                   else "== The folder is too large to list: file changes will not be recorded")
         self._check_cancelled(task)
 
-        def record() -> tuple[str, bool]:
+        def record() -> tuple[str, bool, folder_changes.Changes]:
             """Log what changed. The flag is False only when it is certain nothing did."""
             changes = folder_changes.changes_since(before, folder)
             headline, lines = folder_changes.describe(changes)
             for line in lines:
                 self._log(task, line)
-            return f"Files changed: {headline}.", not changes.complete or changes.any
+            return f"Files changed: {headline}.", not changes.complete or changes.any, changes
 
         try:
             proc = self._run_agent(task, folder, step)
@@ -654,9 +703,22 @@ class Runner:
             self._log(task, f"!! {task.message}")
             return
         step(f"Agent finished (exit code {proc.returncode})")
-        files, changed = record()
+        files, changed, changes = record()
         if proc.returncode != 0:
             raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log. {files}")
+        if task.policy_key and self.policy_bridge is not None:
+            ok, reason = self.policy_bridge.verify_completion(
+                task,
+                changed_paths=changes.created + changes.modified,
+                deleted_paths=changes.deleted,
+                complete=changes.complete,
+                root=folder,
+            )
+            if not ok:
+                task.status = "failed"
+                task.message = reason
+                self._log(task, f"!! {reason}")
+                return
         task.status = "done" if changed else "no-changes"
         task.message = f"Done in the folder itself: no branch or pull request. {files}"
 
@@ -670,12 +732,22 @@ class Runner:
         task.started_at = task.started_at or time.time()
         repo_dir: Path | None = None
         wt: Path | None = None          # candidate path, even if Git add fails
+        head_sha = ""
         try:
             if is_folder_task(task):
                 # Its folder is the owner's own, never a worktree: no git command
                 # runs and no clean-up code is ever given that path.
                 self._run_in_folder(task, step)
                 return
+            if task.policy_key:
+                if self.policy_bridge is None:
+                    raise RuntimeError("Managed policy task cannot run without a policy bridge.")
+                allowed, q_status, reason = self.policy_bridge.before_start(task)
+                if not allowed:
+                    task.status = q_status
+                    task.message = reason
+                    self._log(task, f"!! {reason}")
+                    return
             repo_dir = self.repos.get(task.repo)
             if not repo_dir:
                 raise RuntimeError("No local clone of this repository (check BATON_LOCAL_ROOT).")
@@ -699,6 +771,20 @@ class Runner:
             if proc.returncode != 0:
                 raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log.")
 
+            if task.policy_key and self.policy_bridge is not None:
+                from .workflow_bridge import parse_git_porcelain_z
+                changed, deleted = parse_git_porcelain_z(self._git_status_z(wt))
+                ok, reason = self.policy_bridge.verify_completion(
+                    task, changed_paths=changed, deleted_paths=deleted, complete=True, root=wt,
+                )
+                if not ok:
+                    self._discard(task, repo_dir, wt)
+                    wt = None
+                    task.status = "failed"
+                    task.message = reason
+                    self._log(task, f"!! {reason}")
+                    return
+
             if not self._git(wt, "status", "--porcelain"):
                 task.status = "no-changes"
                 task.message = "The agent finished without changing anything."
@@ -717,6 +803,7 @@ class Runner:
                     ident = ["-c", f"user.name={self.git_name}", "-c", f"user.email={self.git_email}"]
                 body = f"Task from Baton, done by {AGENTS.get(task.agent, task.agent)}.\n\n{task.details}".strip()
                 self._write_git(task, repo_dir, *ident, "commit", "-m", f"{task.title}\n\n{body}", cwd=wt)
+                head_sha = self._git(wt, "rev-parse", "HEAD", check=False)
                 step("Changes committed")
                 self._check_cancelled(task)
 
@@ -724,7 +811,7 @@ class Runner:
                     self._write_git(task, repo_dir, "push", "-u", "origin", task.branch, cwd=wt)
                     step("Branch pushed to GitHub")
                     self._check_cancelled(task)
-                    if not self.auto_merge:
+                    if not self.auto_merge or task.policy_key:
                         after = "Review it before merging."
                     elif task.agent in REVIEWED_AGENTS:
                         after = ("Baton merges it when the repository's tests pass, after a review "
@@ -741,7 +828,8 @@ class Runner:
                     self._committing.discard(task.id)
 
             if task.open_pr:
-                if self.auto_merge:
+                # Policy-governed tasks (HU-01) NEVER auto-merge regardless of host defaults.
+                if self.auto_merge and not task.policy_key:
                     try:
                         self._finish_pr(task, repo_dir, wt, ident, step)
                     except Cancelled:
@@ -784,11 +872,17 @@ class Runner:
                 self._cleanup_worktree(task, repo_dir, wt)
             task.finished_at = time.time()
             self.store.save(task)
+            if task.policy_key and self.policy_bridge is not None:
+                try:
+                    self.policy_bridge.reconcile_task(task, commit_sha=head_sha)
+                except Exception as exc:
+                    self._log(task, f"!! Could not reconcile policy attempt ({type(exc).__name__})")
             with self._lock:
                 self._cancelled.discard(task.id)
                 self._cancel_events.pop(task.id, None)
                 self._thermal_stops.discard(task.id)
                 self._committing.discard(task.id)
+                self._containers.pop(task.id, None)
                 self._threads.pop(task.id, None)
                 self._active.pop(task.id, None)
             # Only now (tests, review and merge all done) is the repository

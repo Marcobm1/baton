@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from .. import chat_workers
 from ..agents import AGENTS, FOLDER_PREFIX
+from ..db import managed_thread_objective
 from ..task_store import Task, UpdateInProgress, new_id
 from .deps import CTX, AppContext
 from .tasks import Refused, local_choice
@@ -124,6 +125,12 @@ async def workers_launch(request: Request, thread_id: str, ctx: AppContext = CTX
     if not isinstance(body, dict):
         raise HTTPException(400, "A JSON object is needed.")
     thread = await _thread(ctx, thread_id)
+    managed_obj = await asyncio.to_thread(managed_thread_objective, ctx.store.dir, thread_id)
+    if managed_obj:
+        raise HTTPException(
+            409,
+            f"This conversation is managed by Town Hall objective {managed_obj!r}; ad hoc worker launches are disabled.",
+        )
     repo, base, reason = await _where(ctx, thread)
     if reason:
         raise HTTPException(409, reason)

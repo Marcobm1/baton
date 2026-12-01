@@ -1,0 +1,1384 @@
+"""Policy-aware execution bridge on Huo's existing task queue (HU-01).
+
+Reuses Baton's single `TaskStore`, `Runner`, CH-07 thread link (`chat_thread_id`),
+Docker sandbox (`baton.sandbox`) and folder-change observer (`baton.folder_changes`)
+instead of creating a second runner.
+
+Enforces DS-03 host checks 3 through 6 against the host's own durable mandate copy:
+  - Check 3 (Enqueue): active mandate + epoch fence in `host_mandates`, capability
+    coverage, single-use owner gates, server-side resource resolution, provider
+    eligibility + live readiness/automation/quota/cost-unit signals, write-scope
+    isolation, atomic AttemptKey deduplication and persisted no-job refusals.
+  - Check 4 (Start): repeats Check 3 against the current fence inside `Runner._run`
+    before creating a worktree or starting any agent; revoked/expired mandates or
+    stale epochs cancel the queued job cleanly.
+  - Check 5 (Running): hardened Docker sandbox command with read-only mount when
+    no write/delete grant applies, explicit egress policy (`--network=none` by
+    default), allowlisted environment (no `BATON_*`/GitHub tokens), hardlink
+    refusal, PID/memory limits, per-attempt timeout and turn cap. Never uses
+    unrestricted host routes.
+  - Check 6 (Completion): inspects observed changed/deleted paths (repo `git
+    status --porcelain -z -uall` or work-folder `folder_changes`) against the
+    host's own mandate copy before committing or marking done. Any out-of-scope
+    write/delete or incomplete folder listing becomes `policy_violation`.
+    Auto-merge is unconditionally disabled for policy-governed tasks.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import os
+import re
+import sqlite3
+import threading
+import time
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable
+
+from townhall.workflow import (
+    AttemptKey,
+    AttemptRequest,
+    Capability,
+    Mandate,
+    Operation,
+    Resource,
+    ResourceKind,
+    Task as WorkflowTask,
+    new_id as new_uuid,
+)
+from townhall.workflow_policy import (
+    GateDecision,
+    _scope as validate_policy_scope,
+    covers as policy_covers,
+    needs_attempt_gate,
+    request_digest,
+    requires_mandate_gate,
+    task_capabilities,
+    write_conflict,
+)
+from townhall.workflow_store import AttemptSettlement, HostOutcome
+
+from .agents import FOLDER_PREFIX, READ_RULES
+from .db import connect as db_connect
+from .sandbox import (
+    AGENT_SANDBOX_PROFILES,
+    CONTAINER_WORKSPACE,
+    DEFAULT_AGENTS_SANDBOX_IMAGE,
+    DEFAULT_SANDBOX_IMAGE,
+    FULL_RULES,
+    find_hardlinks,
+    safe_container_name,
+    sandbox_policy_docker_command,
+    sandbox_setup,
+    stop_container,
+)
+from .task_store import Task as QueueTask, UpdateInProgress, new_id as new_queue_task_id
+
+if TYPE_CHECKING:
+    from .runner import Runner
+
+log = logging.getLogger(__name__)
+
+DEFAULT_HOST_ID = "huo-local"
+_BRANCH_OPERATIONS = frozenset({Operation.COMMIT, Operation.OPEN_PR})
+_DEFAULT_BRANCHES = frozenset({"main", "master"})
+_WRITE_OPERATIONS = frozenset({Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT})
+_BRANCH_SCOPE_RE = re.compile(r"^[a-zA-Z0-9._/*-]+$")
+_ACTIVE_ATTEMPT_STATUSES = ("queued", "running")
+_TERMINAL_OUTCOMES = frozenset({
+    HostOutcome.SUCCEEDED,
+    HostOutcome.FAILED,
+    HostOutcome.CANCELLED,
+    HostOutcome.REFUSED,
+    HostOutcome.POLICY_VIOLATION,
+})
+
+
+class AttemptConflictError(ValueError):
+    """Raised when an AttemptKey is re-submitted with a different request or task spec."""
+
+
+class PolicyViolationError(RuntimeError):
+    """Raised when observed execution effects violate the host's mandate copy."""
+
+
+@dataclass(frozen=True)
+class ResolvedWorkspace:
+    """Server-side resolved execution target for a repository or work folder."""
+
+    resource: Resource
+    repo_key: str        # "owner/repo" for repositories, "folder:<slug>" for work folders
+    base_branch: str     # target base branch for repositories, "" for work folders
+    path: Path
+
+
+@dataclass(frozen=True)
+class HostMandateRecord:
+    """Durable host copy of an owner-approved mandate and its live epoch/revocation fence."""
+
+    mandate: Mandate
+    active_epoch: int
+    revoked: bool
+    revoked_reason: str
+    registered_by: str
+    registered_at: str
+    updated_at: str
+
+
+@dataclass(frozen=True)
+class SandboxRunSpec:
+    """Hardened sandbox launch specification returned by DS-03 Check 5."""
+
+    cmd: list[str]
+    stdin_text: str
+    env: dict[str, str]
+    timeout: int
+    container_name: str
+    read_only: bool
+    egress_mode: str
+    max_turns: int
+
+
+@dataclass(frozen=True)
+class HostAttemptRecord:
+    """Durable state of one policy-governed AttemptKey on the Huo host."""
+
+    key: AttemptKey
+    policy_key: str
+    request: AttemptRequest
+    mandate_id: str
+    mandate_revision: int
+    queue_task_id: str | None
+    status: str
+    outcome: HostOutcome | None
+    observation_id: str
+    result_id: str | None
+    reason: str
+    usage: dict[str, int] | None
+    evidence: tuple[dict[str, Any], ...]
+    container_name: str
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.outcome in _TERMINAL_OUTCOMES
+
+    def to_settlement(self) -> AttemptSettlement | None:
+        if self.outcome is None:
+            return None
+        if self.outcome == HostOutcome.REFUSED:
+            return AttemptSettlement(
+                key=self.key,
+                outcome=HostOutcome.REFUSED,
+                observation_id=self.observation_id,
+                usage=dict.fromkeys(self.request.reservation, 0),
+                job_id=None,
+                result_id=None,
+                reason=self.reason,
+            )
+        return AttemptSettlement(
+            key=self.key,
+            outcome=self.outcome,
+            observation_id=self.observation_id,
+            usage=dict(self.usage) if self.usage is not None else None,
+            job_id=self.queue_task_id,
+            result_id=self.result_id,
+            reason=self.reason,
+        )
+
+
+def make_policy_key(key: AttemptKey) -> str:
+    """Canonical unique text key binding a `tasks.policy_key` row to an AttemptKey."""
+    return f"{key.objective_id}:{key.task_id}:{key.number}"
+
+
+def _canonical_json(payload: Any) -> str:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _spec_digest(request: AttemptRequest, task_spec: WorkflowTask) -> str:
+    raw = _canonical_json({"request": asdict(request), "task": asdict(task_spec)})
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _normalize_rel_path(path: str) -> str:
+    norm = path.replace("\\", "/").strip()
+    while norm.startswith("./"):
+        norm = norm[2:]
+    return norm
+
+
+def _validate_host_capability(cap: Capability) -> None:
+    """Validate one capability on the branch-aware Huo host."""
+    if cap.operation in _BRANCH_OPERATIONS:
+        if cap.resource.kind != ResourceKind.REPOSITORY:
+            raise ValueError(f"{cap.operation.value} is only valid for repository resources")
+        if not cap.scope or not _BRANCH_SCOPE_RE.fullmatch(cap.scope) or ".." in cap.scope:
+            raise ValueError(f"invalid branch scope for {cap.operation.value}")
+        if cap.operation == Operation.COMMIT and cap.scope.strip().casefold() in _DEFAULT_BRANCHES:
+            raise ValueError("direct commit to default branch is not permitted")
+        return
+    validate_policy_scope(cap)
+
+
+def _host_covers(grant: Capability, requested: Capability) -> bool:
+    """Check whether `grant` covers `requested` on the branch-aware Huo host."""
+    if requested.operation in _BRANCH_OPERATIONS:
+        if (grant.operation, grant.resource) != (requested.operation, requested.resource):
+            return False
+        _validate_host_capability(grant)
+        _validate_host_capability(requested)
+        return grant.scope == requested.scope or (
+            grant.scope.endswith("*") and requested.scope.startswith(grant.scope[:-1])
+        )
+    if grant.operation in _BRANCH_OPERATIONS:
+        return False
+    return policy_covers(grant, requested)
+
+
+def parse_git_porcelain_z(raw: str) -> tuple[list[str], list[str]]:
+    """Parse `git status --porcelain -z -uall` into `(changed_paths, deleted_paths)`."""
+    changed: list[str] = []
+    deleted: list[str] = []
+    if not raw:
+        return changed, deleted
+    tokens = raw.split("\0")
+    i = 0
+    while i < len(tokens):
+        entry = tokens[i]
+        i += 1
+        if not entry or len(entry) < 4:
+            continue
+        code = entry[:2]
+        path = _normalize_rel_path(entry[3:])
+        if "R" in code or "C" in code:
+            orig = _normalize_rel_path(tokens[i]) if i < len(tokens) else ""
+            i += 1
+            if "R" in code and orig:
+                deleted.append(orig)
+            if path:
+                changed.append(path)
+        elif code in ("D ", " D", "DD"):
+            if path:
+                deleted.append(path)
+        else:
+            if path:
+                changed.append(path)
+    return changed, deleted
+
+
+def _minimal_docker_host_env() -> dict[str, str]:
+    """Allowlisted minimal host environment for launching the `docker` CLI itself."""
+    env: dict[str, str] = {}
+    for key in ("PATH", "SystemRoot", "COMSPEC", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE",
+                "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH"):
+        val = os.environ.get(key)
+        if val:
+            env[key] = val
+    return env
+
+
+def _build_scoped_prompt(task_spec: WorkflowTask, workspace: ResolvedWorkspace, mandate: Mandate) -> str:
+    """Build a bounded, mandate-scoped prompt (never asks for unrelated STATUS edits)."""
+    caps = "\n".join(
+        f"- {cap.operation.value} on {cap.resource.kind.value}:{cap.resource.key} ({cap.scope})"
+        for cap in task_capabilities(task_spec)
+    )
+    criteria = "\n".join(f"- {c.criterion_id} ({c.output_id}): {c.verify}" for c in task_spec.criteria)
+    return (
+        f"You are executing managed workflow task `{task_spec.task_id}` "
+        f"for objective `{task_spec.objective_id}` inside `{CONTAINER_WORKSPACE}`.\n"
+        f"Workspace: {workspace.resource.kind.value}:{workspace.resource.key}.\n"
+        f"Mandate: {mandate.mandate_id} rev {mandate.revision} "
+        f"(max turns: {mandate.limits.max_turns_per_attempt}, "
+        f"max seconds: {mandate.limits.max_seconds_per_attempt}).\n\n"
+        f"Rules:\n"
+        f"- Work strictly within the granted capabilities and scopes below.\n"
+        f"- Do NOT modify files outside your granted write scopes.\n"
+        f"- Do NOT run git commit, git push, or merge commands.\n"
+        f"- Do NOT read or modify secrets, credentials, or `.git` internals.\n\n"
+        f"Granted capabilities:\n{caps or '- (none)'}\n\n"
+        f"Instruction:\n{task_spec.instruction}\n\n"
+        f"Acceptance criteria:\n{criteria}\n"
+    )
+
+
+def _build_container_agent_cmd(
+    agent: str,
+    *,
+    prompt: str,
+    model: str,
+    effort: str,
+    max_turns: int,
+    read_only: bool,
+    is_folder: bool,
+) -> tuple[list[str], str]:
+    """Return `(inner_cmd, stdin_text)` to execute inside the hardened Docker container."""
+    if agent == "claude-code":
+        perm = ["--permission-mode", "plan"] if read_only else ["--dangerously-skip-permissions"]
+        cmd = ["claude", "-p", *perm, "--max-turns", str(max_turns)]
+        if model:
+            cmd.extend(["--model", model])
+        if effort:
+            cmd.extend(["--effort", effort])
+        return cmd, prompt
+    if agent == "codex":
+        sandbox_mode = "read-only" if read_only else "workspace-write"
+        cmd = ["codex", "exec", "-s", sandbox_mode, "--color", "never", "-C", CONTAINER_WORKSPACE]
+        if is_folder:
+            cmd.append("--skip-git-repo-check")
+        if model:
+            cmd.extend(["-m", model])
+        if effort:
+            cmd.extend(["-c", f"model_reasoning_effort={json.dumps(effort)}"])
+        cmd.append("-")
+        return cmd, prompt
+    if agent == "gemini":
+        cmd = ["agy", "-p", prompt, "--output-format", "stream-json"]
+        if not read_only:
+            cmd.append("--dangerously-skip-permissions")
+        if model:
+            cmd.extend(["--model", model])
+        if effort:
+            cmd.extend(["--effort", effort])
+        return cmd, ""
+    if agent == "opencode":
+        agent_profile = "baton-policy-ro" if read_only else "baton-policy-rw"
+        cmd = ["opencode", "run", "--standalone", "--auto", "--agent", agent_profile]
+        if model:
+            cmd.extend(["-m", model])
+        cmd.append(prompt)
+        return cmd, ""
+    raise ValueError(f"Unsupported policy sandbox agent: {agent!r}")
+
+
+class PolicyExecutionBridge:
+    """DS-03 Checks 3–6 enforcement bridge mounted on Huo's existing Runner and TaskStore."""
+
+    def __init__(
+        self,
+        runner: Runner,
+        *,
+        host_id: str = DEFAULT_HOST_ID,
+        clock: Callable[[], datetime] | None = None,
+        automation_allowed: Callable[[str], bool | None] | None = None,
+        sandbox_ready: Callable[[str], bool | None] | None = None,
+        quota_available: Callable[[str], bool | None] | None = None,
+        cost_unit: Callable[[str], str | None] | None = None,
+        resource_class: Callable[[Resource], str | None] | None = None,
+        repo_base_branch: Callable[[str], str] | None = None,
+        sandbox_image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,
+        opencode_sandbox_image: str = DEFAULT_SANDBOX_IMAGE,
+        sandbox_command_builder: Callable[..., list[str]] | None = None,
+        stop_container_fn: Callable[[str], None] | None = None,
+        egress_for_provider: Callable[[str, Mandate, WorkflowTask], str] | None = None,
+    ) -> None:
+        self.runner = runner
+        self.store = runner.store
+        self.host_id = host_id
+        self.clock = clock or (lambda: datetime.now(UTC))
+        self.automation_allowed = automation_allowed or self._default_automation_allowed
+        self.sandbox_ready = sandbox_ready or self._default_sandbox_ready
+        self.quota_available = quota_available or self._default_quota_available
+        self.cost_unit = cost_unit or self._default_cost_unit
+        self.resource_class = resource_class or (lambda _res: "public")
+        self.repo_base_branch = repo_base_branch or (lambda _repo: "main")
+        self.sandbox_image = sandbox_image
+        self.opencode_sandbox_image = opencode_sandbox_image
+        self.sandbox_command_builder = sandbox_command_builder or sandbox_policy_docker_command
+        self.stop_container_fn = stop_container_fn or stop_container
+        self.egress_for_provider = egress_for_provider or self._default_egress_mode
+        self._lock = threading.Lock()
+        self.runner.policy_bridge = self
+
+    # ------------------------------------------------------------ default probes
+    @staticmethod
+    def _default_automation_allowed(agent: str) -> bool | None:
+        # Fail closed for unknown agents; Gemini automation requires explicit opt-in until GN-66 settles.
+        if agent in ("claude-code", "codex", "opencode"):
+            return True
+        if agent == "gemini":
+            return False
+        return None
+
+    def _default_sandbox_ready(self, agent: str) -> bool | None:
+        image = self.opencode_sandbox_image if agent == "opencode" else self.sandbox_image
+        if agent != "opencode" and agent not in AGENT_SANDBOX_PROFILES:
+            return False
+        return len(sandbox_setup(agent, image)) == 0
+
+    def _default_quota_available(self, agent: str) -> bool | None:
+        if self.runner.quota_left is None:
+            return None
+        try:
+            left = self.runner.quota_left(agent)
+        except Exception as exc:
+            log.warning("Could not read quota for %s: %s", agent, type(exc).__name__)
+            return None
+        if left is None:
+            return None
+        return left > 0
+
+    @staticmethod
+    def _default_cost_unit(agent: str) -> str | None:
+        if agent in ("claude-code", "codex", "gemini", "opencode"):
+            return f"quota_percent:{agent}"
+        return None
+
+    @staticmethod
+    def _default_egress_mode(_agent: str, mandate: Mandate, task_spec: WorkflowTask) -> str:
+        has_network = any(
+            cap.operation == Operation.NETWORK_FETCH
+            for cap in task_capabilities(task_spec)
+        ) and any(
+            grant.operation == Operation.NETWORK_FETCH
+            for grant in mandate.grants
+        )
+        return "provider" if has_network else "none"
+
+    # ---------------------------------------------------------- mandate registry
+    def register_mandate(
+        self,
+        mandate: Mandate,
+        *,
+        registered_by: str,
+        active_epoch: int = 1,
+        gate: GateDecision | None = None,
+    ) -> HostMandateRecord:
+        """Install an authenticated owner-approved mandate into the host's own registry."""
+        if not isinstance(registered_by, str) or not registered_by.strip():
+            raise ValueError("registered_by must be a non-empty owner ID")
+        if registered_by != mandate.approved_by:
+            raise ValueError("registered_by must match mandate.approved_by")
+        if active_epoch <= 0:
+            raise ValueError("active_epoch must be a positive integer")
+        if not mandate.grants:
+            raise ValueError("mandate must declare at least one grant")
+        for grant in mandate.grants:
+            _validate_host_capability(grant)
+
+        now = self.clock()
+        if now >= datetime.fromisoformat(mandate.expires_at):
+            raise ValueError("cannot register an already expired mandate")
+
+        now_iso = now.isoformat()
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            prev_row = conn.execute(
+                """SELECT * FROM host_mandates
+                   WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
+                (mandate.objective_id,),
+            ).fetchone()
+            previous = self._mandate_from_row(prev_row) if prev_row is not None else None
+            if previous is not None:
+                if mandate.revision <= previous.mandate.revision:
+                    raise ValueError("new mandate revision must exceed the latest host mandate revision")
+                if active_epoch < previous.active_epoch:
+                    raise ValueError("active_epoch cannot move backwards")
+
+            if requires_mandate_gate(previous.mandate if previous else None, mandate):
+                if gate is None:
+                    raise ValueError("mandate expansion or CI grant requires an owner GateDecision")
+                self._consume_gate(conn, gate, mandate, now)
+
+            conn.execute(
+                """INSERT INTO host_mandates(
+                       objective_id, mandate_id, revision, mandate_json, active_epoch,
+                       revoked, revoked_reason, registered_by, registered_at, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, 0, '', ?, ?, ?)""",
+                (
+                    mandate.objective_id,
+                    mandate.mandate_id,
+                    mandate.revision,
+                    _canonical_json(asdict(mandate)),
+                    active_epoch,
+                    registered_by,
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            row = conn.execute(
+                """SELECT * FROM host_mandates
+                   WHERE objective_id = ? AND mandate_id = ? AND revision = ?""",
+                (mandate.objective_id, mandate.mandate_id, mandate.revision),
+            ).fetchone()
+        return self._mandate_from_row(row)
+
+    def get_mandate(self, objective_id: str, revision: int | None = None) -> HostMandateRecord | None:
+        with db_connect(self.store.dir) as conn:
+            if revision is None:
+                row = conn.execute(
+                    """SELECT * FROM host_mandates
+                       WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
+                    (objective_id,),
+                ).fetchone()
+            else:
+                row = conn.execute(
+                    """SELECT * FROM host_mandates
+                       WHERE objective_id = ? AND revision = ? LIMIT 1""",
+                    (objective_id, revision),
+                ).fetchone()
+        return self._mandate_from_row(row) if row is not None else None
+
+    def revoke_mandate(self, objective_id: str, *, reason: str, actor_id: str) -> int:
+        """Revoke all host mandate copies for `objective_id` and cancel queued jobs."""
+        if not reason.strip() or not actor_id.strip():
+            raise ValueError("revocation requires non-empty reason and actor_id")
+        now_iso = self.clock().isoformat()
+        queued_ids: list[str] = []
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            cur = conn.execute(
+                """UPDATE host_mandates
+                   SET revoked = 1, revoked_reason = ?, updated_at = ?
+                   WHERE objective_id = ? AND revoked = 0""",
+                (f"{reason} (by {actor_id})", now_iso, objective_id),
+            )
+            updated = cur.rowcount
+            rows = conn.execute(
+                """SELECT queue_task_id FROM host_attempts
+                   WHERE objective_id = ? AND status = 'queued' AND queue_task_id IS NOT NULL""",
+                (objective_id,),
+            ).fetchall()
+            queued_ids = [str(r["queue_task_id"]) for r in rows]
+        for task_id in queued_ids:
+            if self.runner.cancel(task_id):
+                task = self.store.get(task_id)
+                if task is not None:
+                    self.reconcile_task(task, forced_reason=f"Mandate revoked: {reason}")
+        return updated
+
+    def advance_epoch(self, objective_id: str, new_epoch: int, *, actor_id: str) -> None:
+        """Advance the host's epoch fence for `objective_id` after an agreed handoff or override."""
+        if not actor_id.strip():
+            raise ValueError("actor_id is required")
+        now_iso = self.clock().isoformat()
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                """SELECT active_epoch FROM host_mandates
+                   WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
+                (objective_id,),
+            ).fetchone()
+            if row is None:
+                raise ValueError(f"No host mandate registered for objective {objective_id!r}")
+            current = int(row["active_epoch"])
+            if new_epoch <= current:
+                raise ValueError(f"new_epoch ({new_epoch}) must exceed current epoch ({current})")
+            conn.execute(
+                """UPDATE host_mandates SET active_epoch = ?, updated_at = ?
+                   WHERE objective_id = ?""",
+                (new_epoch, now_iso, objective_id),
+            )
+
+    # --------------------------------------------------- CH-07 thread ownership
+    def bind_chat_thread(self, thread_id: str, objective_id: str) -> None:
+        """Bind a CH-07 chat thread to a managed objective so ad hoc launches are refused."""
+        if not thread_id.strip() or not objective_id.strip():
+            raise ValueError("thread_id and objective_id must be non-empty")
+        now_iso = self.clock().isoformat()
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT objective_id FROM host_managed_threads WHERE thread_id = ?",
+                (thread_id,),
+            ).fetchone()
+            if existing is not None and str(existing["objective_id"]) != objective_id:
+                raise ValueError(f"Thread {thread_id!r} is already bound to objective {existing['objective_id']!r}")
+            conn.execute(
+                """INSERT OR REPLACE INTO host_managed_threads(thread_id, objective_id, bound_at)
+                   VALUES (?, ?, ?)""",
+                (thread_id, objective_id, now_iso),
+            )
+
+    def unbind_chat_thread(self, thread_id: str) -> None:
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("DELETE FROM host_managed_threads WHERE thread_id = ?", (thread_id,))
+
+    def is_managed_thread(self, thread_id: str) -> str | None:
+        with db_connect(self.store.dir) as conn:
+            row = conn.execute(
+                "SELECT objective_id FROM host_managed_threads WHERE thread_id = ?",
+                (thread_id,),
+            ).fetchone()
+        return str(row["objective_id"]) if row is not None else None
+
+    # ---------------------------------------------------- resource & policy eval
+    def resolve_resource(self, resource: Resource) -> ResolvedWorkspace | None:
+        """Resolve a typed DS-02 Resource server-side against Huo's registered repos or folders."""
+        if resource.kind == ResourceKind.REPOSITORY:
+            repo_dir = self.runner.repos.get(resource.key)
+            if repo_dir is None or not Path(repo_dir).is_dir():
+                return None
+            return ResolvedWorkspace(
+                resource=resource,
+                repo_key=resource.key,
+                base_branch=self.repo_base_branch(resource.key),
+                path=Path(repo_dir).resolve(),
+            )
+        if resource.kind == ResourceKind.WORK_FOLDER:
+            folders = self.runner.folders()
+            key = resource.key if resource.key.startswith(FOLDER_PREFIX) else f"{FOLDER_PREFIX}{resource.key}"
+            folder_path = folders.get(key) or folders.get(resource.key)
+            if not folder_path or not Path(folder_path).is_dir():
+                return None
+            return ResolvedWorkspace(
+                resource=resource,
+                repo_key=key,
+                base_branch="",
+                path=Path(folder_path).resolve(),
+            )
+        return None
+
+    def _evaluate_policy(
+        self,
+        conn: sqlite3.Connection,
+        request: AttemptRequest,
+        task_spec: WorkflowTask,
+        *,
+        gate: GateDecision | None,
+        checking_start: bool,
+        ignore_policy_key: str = "",
+    ) -> tuple[HostMandateRecord | None, ResolvedWorkspace | None, str | None, bool]:
+        """Run DS-03 Check 3 (enqueue) or Check 4 (start) against the host's own mandate copy.
+
+        Returns `(mandate_record, primary_workspace, denial_reason, cancel_on_denial)`.
+        """
+        if request.host_id != self.host_id:
+            return None, None, f"Attempt targets host {request.host_id!r}, not {self.host_id!r}.", False
+        if task_spec.objective_id != request.key.objective_id or task_spec.task_id != request.key.task_id:
+            return None, None, "Task specification does not match attempt key.", False
+
+        latest_row = conn.execute(
+            """SELECT * FROM host_mandates
+               WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
+            (request.key.objective_id,),
+        ).fetchone()
+        if latest_row is None:
+            return None, None, "No owner-approved mandate registered on host.", True
+        latest = self._mandate_from_row(latest_row)
+        if latest.revoked:
+            return latest, None, f"Host mandate revoked: {latest.revoked_reason or 'revoked'}.", True
+        if latest.mandate.revision != request.mandate_revision:
+            return latest, None, (
+                f"Attempt mandate revision {request.mandate_revision} does not match "
+                f"active host mandate revision {latest.mandate.revision}."
+            ), True
+        if request.lead_epoch != latest.active_epoch:
+            return latest, None, (
+                f"Stale lead epoch {request.lead_epoch}; host requires epoch {latest.active_epoch}."
+            ), True
+
+        mandate = latest.mandate
+        now = self.clock()
+        if now >= datetime.fromisoformat(mandate.expires_at):
+            return latest, None, "Host mandate expired.", True
+
+        # Validate every task capability against the host's own mandate copy.
+        caps = task_capabilities(task_spec)
+        if not caps:
+            return latest, None, "Task declares no capabilities.", False
+        try:
+            for cap in caps:
+                _validate_host_capability(cap)
+                if not any(_host_covers(grant, cap) for grant in mandate.grants):
+                    return latest, None, (
+                        f"Capability {cap.operation.value} on {cap.resource.kind.value}:{cap.resource.key} "
+                        f"({cap.scope}) is not granted by the host mandate."
+                    ), False
+        except ValueError as exc:
+            return latest, None, f"Invalid or forbidden capability: {exc}.", False
+
+        # Mandatory gate check (enqueue only; at start the gate was already consumed at enqueue).
+        if not checking_start and needs_attempt_gate(mandate, task_spec):
+            if gate is None or not gate.matches(request, now):
+                return latest, None, "Mandatory owner GateDecision missing or invalid.", False
+            if self._gate_already_consumed(conn, gate.decision_id):
+                return latest, None, f"GateDecision {gate.decision_id!r} was already consumed.", False
+
+        # Resolve all referenced resources server-side.
+        resources = tuple(dict.fromkeys(cap.resource for cap in caps))
+        resolved_map: dict[Resource, ResolvedWorkspace] = {}
+        for res in resources:
+            ws = self.resolve_resource(res)
+            if ws is None:
+                return latest, None, f"Resource {res.kind.value}:{res.key} could not be resolved on host.", False
+            resolved_map[res] = ws
+
+        if len(resolved_map) != 1:
+            return latest, None, "One queue attempt must target a single resolved workspace resource.", False
+        primary = next(iter(resolved_map.values()))
+
+        # Work folders must be free of hardlinks before sandbox mounting.
+        if primary.resource.kind == ResourceKind.WORK_FOLDER:
+            hardlinks = find_hardlinks(primary.path)
+            if hardlinks:
+                return latest, primary, (
+                    f"Workspace contains hardlinks and cannot be mounted safely: {', '.join(hardlinks)}."
+                ), False
+
+        # Check provider eligibility in the host's own mandate copy.
+        eligible = next(
+            (p for p in mandate.eligible_providers if p.role == "worker" and p.provider_id == request.worker_id),
+            None,
+        )
+        if eligible is None:
+            return latest, primary, f"Provider {request.worker_id!r} is not an eligible worker in host mandate.", False
+
+        for res in resources:
+            data_cls = self.resource_class(res)
+            if not data_cls or data_cls not in eligible.data_classes:
+                return latest, primary, (
+                    f"Provider {request.worker_id!r} is not permitted for resource data class {data_cls!r}."
+                ), False
+
+        # Live host provider signals — fail closed whenever False or None.
+        if self.automation_allowed(request.worker_id) is not True:
+            return latest, primary, f"Provider automation is disabled or unavailable for {request.worker_id!r}.", False
+        if self.sandbox_ready(request.worker_id) is not True:
+            return latest, primary, f"Docker sandbox isolation is not ready for {request.worker_id!r}.", False
+        if self.quota_available(request.worker_id) is not True:
+            return latest, primary, f"Provider quota unavailable or unknown for {request.worker_id!r}.", False
+        unit = self.cost_unit(request.worker_id)
+        if not unit or unit not in mandate.limits.cost:
+            return latest, primary, f"Provider cost unit {unit!r} has no declared limit in host mandate.", False
+
+        # Prevent overlapping write scopes among active attempts of the same objective.
+        if not checking_start:
+            active_rows = conn.execute(
+                """SELECT policy_key, task_spec_json FROM host_attempts
+                   WHERE objective_id = ? AND status IN ('queued', 'running')""",
+                (request.key.objective_id,),
+            ).fetchall()
+            for row in active_rows:
+                if row["policy_key"] == ignore_policy_key:
+                    continue
+                other_spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+                if write_conflict(other_spec, task_spec):
+                    return latest, primary, (
+                        f"Overlapping write scope with active attempt {row['policy_key']}."
+                    ), False
+
+        return latest, primary, None, False
+
+    # ---------------------------------------------------- DS-03 Check 3: Enqueue
+    def submit_attempt(
+        self,
+        request: AttemptRequest,
+        task_spec: WorkflowTask,
+        *,
+        gate: GateDecision | None = None,
+        chat_thread_id: str = "",
+        model: str = "",
+        effort: str = "",
+    ) -> HostAttemptRecord:
+        """Admit a policy-checked attempt onto Huo's queue or persist a refusal (DS-03 Check 3)."""
+        pkey = make_policy_key(request.key)
+        digest = _spec_digest(request, task_spec)
+        now_iso = self.clock().isoformat()
+
+        queue_task: QueueTask | None = None
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = self._find_attempt(conn, request.key)
+            if existing is not None:
+                if existing["request_digest"] != digest:
+                    raise AttemptConflictError(
+                        f"Attempt {pkey} is already bound to a different request or task specification."
+                    )
+                return self._attempt_from_row(existing)
+
+            mandate_rec, primary, denial, _ = self._evaluate_policy(
+                conn, request, task_spec, gate=gate, checking_start=False,
+            )
+            obs_id = f"obs:{new_uuid()}"
+            if denial is not None or mandate_rec is None or primary is None:
+                mandate_id = mandate_rec.mandate.mandate_id if mandate_rec else ""
+                conn.execute(
+                    """INSERT INTO host_attempts(
+                           objective_id, task_id, number, policy_key, request_json, request_digest,
+                           mandate_id, mandate_revision, task_spec_json, queue_task_id, status,
+                           outcome, observation_id, result_id, reason, usage_json, evidence_json,
+                           container_name, created_at, updated_at
+                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 'refused', ?, ?, NULL, ?, ?, '[]', '', ?, ?)""",
+                    (
+                        request.key.objective_id,
+                        request.key.task_id,
+                        request.key.number,
+                        pkey,
+                        _canonical_json(asdict(request)),
+                        digest,
+                        mandate_id,
+                        request.mandate_revision,
+                        _canonical_json(asdict(task_spec)),
+                        HostOutcome.REFUSED.value,
+                        obs_id,
+                        denial or "Refused by host policy.",
+                        _canonical_json(dict.fromkeys(request.reservation, 0)),
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+                row = self._find_attempt(conn, request.key)
+                return self._attempt_from_row(row)
+
+            # Consume mandatory attempt gate atomically with admission.
+            if needs_attempt_gate(mandate_rec.mandate, task_spec) and gate is not None:
+                self._consume_gate(conn, gate, request, self.clock())
+
+            # Only allow opening a PR when explicitly granted by the host's mandate copy.
+            allow_open_pr = (
+                primary.resource.kind == ResourceKind.REPOSITORY
+                and any(
+                    cap.operation == Operation.OPEN_PR
+                    for cap in task_capabilities(task_spec)
+                )
+                and any(
+                    grant.operation == Operation.OPEN_PR and grant.resource == primary.resource
+                    for grant in mandate_rec.mandate.grants
+                )
+            )
+            in_folder = primary.resource.kind == ResourceKind.WORK_FOLDER
+            q_id = new_queue_task_id(f"{request.key.task_id}-{request.key.number}")
+            queue_task = QueueTask(
+                id=q_id,
+                repo=primary.repo_key,
+                title=f"[{request.key.objective_id}] {request.key.task_id} #{request.key.number}",
+                details=task_spec.instruction,
+                agent=request.worker_id,
+                where="local",
+                created_at=time.time(),
+                branch="" if in_folder else f"baton/{q_id}",
+                base=primary.base_branch,
+                open_pr=allow_open_pr,
+                model=model,
+                effort=effort,
+                chat_thread_id=chat_thread_id,
+                policy_key=pkey,
+            )
+            conn.execute(
+                """INSERT INTO host_attempts(
+                       objective_id, task_id, number, policy_key, request_json, request_digest,
+                       mandate_id, mandate_revision, task_spec_json, queue_task_id, status,
+                       outcome, observation_id, result_id, reason, usage_json, evidence_json,
+                       container_name, created_at, updated_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', NULL, ?, ?, '', NULL, '[]', '', ?, ?)""",
+                (
+                    request.key.objective_id,
+                    request.key.task_id,
+                    request.key.number,
+                    pkey,
+                    _canonical_json(asdict(request)),
+                    digest,
+                    mandate_rec.mandate.mandate_id,
+                    mandate_rec.mandate.revision,
+                    _canonical_json(asdict(task_spec)),
+                    q_id,
+                    obs_id,
+                    f"result:{q_id}",
+                    now_iso,
+                    now_iso,
+                ),
+            )
+
+        # Submit to Huo's single Runner outside the DB transaction so Runner's own lock/dispatch runs cleanly.
+        assert queue_task is not None
+        try:
+            self.runner.submit(queue_task)
+        except (UpdateInProgress, ValueError) as exc:
+            reason = f"Queue rejected submission: {exc}"
+            self._mark_refused_after_queue_error(request.key, reason)
+        return self.get_attempt(request.key)  # type: ignore[return-value]
+
+    def _mark_refused_after_queue_error(self, key: AttemptKey, reason: str) -> None:
+        now_iso = self.clock().isoformat()
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_attempt(conn, key)
+            if row is None:
+                return
+            req = AttemptRequest.from_dict(json.loads(row["request_json"]))
+            conn.execute(
+                """UPDATE host_attempts
+                   SET queue_task_id = NULL, result_id = NULL, status = 'refused',
+                       outcome = ?, reason = ?, usage_json = ?, updated_at = ?
+                   WHERE objective_id = ? AND task_id = ? AND number = ?""",
+                (
+                    HostOutcome.REFUSED.value,
+                    reason,
+                    _canonical_json(dict.fromkeys(req.reservation, 0)),
+                    now_iso,
+                    key.objective_id,
+                    key.task_id,
+                    key.number,
+                ),
+            )
+
+    # ------------------------------------------------------ DS-03 Check 4: Start
+    def before_start(self, task: QueueTask) -> tuple[bool, str, str]:
+        """Re-verify the host's mandate copy and epoch fence right before execution starts.
+
+        Returns `(allowed, terminal_task_status, reason)`.
+        When `allowed` is False, `Runner._run` aborts before creating a worktree or running an agent.
+        """
+        if not task.policy_key:
+            return True, "", ""
+        now_iso = self.clock().isoformat()
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None:
+                return False, "failed", f"Unknown policy attempt binding {task.policy_key!r}."
+            if row["outcome"] is not None:
+                existing = HostOutcome(row["outcome"])
+                q_status = "cancelled" if existing == HostOutcome.CANCELLED else "failed"
+                return False, q_status, row["reason"] or f"Attempt already terminal ({existing.value})."
+
+            request = AttemptRequest.from_dict(json.loads(row["request_json"]))
+            task_spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+            _, _, denial, cancel_job = self._evaluate_policy(
+                conn, request, task_spec, gate=None, checking_start=True, ignore_policy_key=task.policy_key,
+            )
+            if denial is not None:
+                outcome = HostOutcome.CANCELLED if cancel_job else HostOutcome.FAILED
+                q_status = "cancelled" if cancel_job else "failed"
+                conn.execute(
+                    """UPDATE host_attempts
+                       SET status = ?, outcome = ?, reason = ?, updated_at = ?
+                       WHERE policy_key = ?""",
+                    (outcome.value, outcome.value, denial, now_iso, task.policy_key),
+                )
+                return False, q_status, denial
+
+            conn.execute(
+                """UPDATE host_attempts SET status = 'running', updated_at = ?
+                   WHERE policy_key = ?""",
+                (now_iso, task.policy_key),
+            )
+            return True, "", ""
+
+    # ---------------------------------------------------- DS-03 Check 5: Sandbox
+    def build_sandbox_run(self, task: QueueTask, cwd: Path) -> SandboxRunSpec:
+        """Build the hardened Docker sandbox command and caps for a running managed task."""
+        with self._lock, db_connect(self.store.dir) as conn:
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None:
+                raise PolicyViolationError(f"Missing policy binding for task {task.id!r}")
+            mandate_rec = self._load_mandate_for_row(conn, row)
+            if mandate_rec is None or mandate_rec.revoked:
+                raise PolicyViolationError("Host mandate is missing or revoked before sandbox launch.")
+            task_spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+
+            caps = task_capabilities(task_spec)
+            has_writes = any(cap.operation in _WRITE_OPERATIONS for cap in caps)
+            read_only = not has_writes
+            egress_mode = self.egress_for_provider(task.agent, mandate_rec.mandate, task_spec)
+            primary_res = caps[0].resource
+            ws = self.resolve_resource(primary_res)
+            if ws is None:
+                raise PolicyViolationError(f"Workspace {primary_res.kind.value}:{primary_res.key} disappeared.")
+
+            # Enforce hardlink safety on the actual execution directory (worktree or folder).
+            hardlinks = find_hardlinks(cwd)
+            if hardlinks:
+                raise PolicyViolationError(
+                    f"Refusing sandbox mount with hardlinks in workspace: {', '.join(hardlinks)}"
+                )
+
+            prompt = _build_scoped_prompt(task_spec, ws, mandate_rec.mandate)
+            max_turns = mandate_rec.mandate.limits.max_turns_per_attempt
+            timeout = min(self.runner.timeout, mandate_rec.mandate.limits.max_seconds_per_attempt)
+            inner_cmd, stdin_text = _build_container_agent_cmd(
+                task.agent,
+                prompt=prompt,
+                model=task.model,
+                effort=task.effort,
+                max_turns=max_turns,
+                read_only=read_only,
+                is_folder=(primary_res.kind == ResourceKind.WORK_FOLDER),
+            )
+            container_name = safe_container_name(f"policy-{task.id}")
+            opencode_cfg = ""
+            if task.agent == "opencode":
+                agent_name = "baton-policy-ro" if read_only else "baton-policy-rw"
+                opencode_cfg = json.dumps({
+                    "$schema": "https://opencode.ai/config.json",
+                    "agents": {
+                        agent_name: {
+                            "mode": "primary",
+                            "description": "Policy-governed Town Hall worker inside Docker sandbox",
+                            "permissions": READ_RULES if read_only else FULL_RULES,
+                        }
+                    },
+                })
+            image = self.opencode_sandbox_image if task.agent == "opencode" else self.sandbox_image
+            cmd = self.sandbox_command_builder(
+                task.agent,
+                cwd,
+                inner_cmd,
+                container_name=container_name,
+                read_only=read_only,
+                egress_mode=egress_mode,
+                image=image,
+                opencode_config_json=opencode_cfg,
+                extra_env={"TOWNHALL_MAX_TURNS": str(max_turns)},
+            )
+            conn.execute(
+                """UPDATE host_attempts SET container_name = ?, updated_at = ?
+                   WHERE policy_key = ?""",
+                (container_name, self.clock().isoformat(), task.policy_key),
+            )
+        return SandboxRunSpec(
+            cmd=cmd,
+            stdin_text=stdin_text,
+            env=_minimal_docker_host_env(),
+            timeout=timeout,
+            container_name=container_name,
+            read_only=read_only,
+            egress_mode=egress_mode,
+            max_turns=max_turns,
+        )
+
+    # ------------------------------------------------- DS-03 Check 6: Completion
+    def verify_completion(
+        self,
+        task: QueueTask,
+        *,
+        changed_paths: list[str],
+        deleted_paths: list[str],
+        complete: bool = True,
+        root: Path | None = None,
+        usage: dict[str, int] | None = None,
+    ) -> tuple[bool, str]:
+        """Verify observed workspace changes against the host's mandate copy (DS-03 Check 6).
+
+        Returns `(ok, message)`. Any out-of-scope write/delete or incomplete observation
+        persists `HostOutcome.POLICY_VIOLATION` so `Runner` rejects the attempt.
+        """
+        if not task.policy_key:
+            return True, ""
+        now_iso = self.clock().isoformat()
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None:
+                return False, f"Policy violation: missing host record for {task.policy_key!r}."
+            mandate_rec = self._load_mandate_for_row(conn, row)
+            if mandate_rec is None:
+                return False, "Policy violation: missing host mandate record at completion."
+            task_spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+            caps = task_capabilities(task_spec)
+            resource = caps[0].resource
+            grants = mandate_rec.mandate.grants
+
+            violations: list[str] = []
+            if not complete:
+                violations.append("incomplete workspace change listing (cannot verify write scope)")
+
+            norm_changed = sorted({_normalize_rel_path(p) for p in changed_paths if _normalize_rel_path(p)})
+            norm_deleted = sorted({_normalize_rel_path(p) for p in deleted_paths if _normalize_rel_path(p)})
+
+            for rel in norm_changed:
+                if not self._path_allowed(grants, caps, resource, Operation.WRITE_ARTIFACT, rel):
+                    violations.append(f"write outside granted scope: {rel}")
+            for rel in norm_deleted:
+                if not self._path_allowed(grants, caps, resource, Operation.DELETE_ARTIFACT, rel):
+                    violations.append(f"delete outside granted scope: {rel}")
+
+            evidence: list[dict[str, Any]] = []
+            if root is not None:
+                resolved_root = Path(root).resolve()
+                for rel in norm_changed:
+                    entry: dict[str, Any] = {"kind": "artifact", "path": rel, "action": "write"}
+                    try:
+                        target = (resolved_root / rel).resolve()
+                        target.relative_to(resolved_root)
+                        if target.is_file():
+                            entry["sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
+                            entry["bytes"] = target.stat().st_size
+                    except (OSError, ValueError):
+                        entry["unreadable"] = True
+                    evidence.append(entry)
+            for rel in norm_deleted:
+                evidence.append({"kind": "artifact", "path": rel, "action": "delete"})
+
+            if violations:
+                reason = "Policy violation: " + "; ".join(violations)
+                conn.execute(
+                    """UPDATE host_attempts
+                       SET status = 'policy_violation', outcome = ?, reason = ?,
+                           usage_json = ?, evidence_json = ?, updated_at = ?
+                       WHERE policy_key = ?""",
+                    (
+                        HostOutcome.POLICY_VIOLATION.value,
+                        reason,
+                        _canonical_json(usage) if usage is not None else None,
+                        _canonical_json(evidence),
+                        now_iso,
+                        task.policy_key,
+                    ),
+                )
+                return False, reason
+
+            conn.execute(
+                """UPDATE host_attempts
+                   SET usage_json = ?, evidence_json = ?, updated_at = ?
+                   WHERE policy_key = ?""",
+                (
+                    _canonical_json(usage) if usage is not None else None,
+                    _canonical_json(evidence),
+                    now_iso,
+                    task.policy_key,
+                ),
+            )
+            return True, ""
+
+    @staticmethod
+    def _path_allowed(
+        mandate_grants: tuple[Capability, ...],
+        task_caps: tuple[Capability, ...],
+        resource: Resource,
+        op: Operation,
+        rel_path: str,
+    ) -> bool:
+        try:
+            observed = Capability(op, resource, rel_path)
+            validate_policy_scope(observed)
+        except ValueError:
+            return False
+        return (
+            any(_host_covers(grant, observed) for grant in mandate_grants)
+            and any(_host_covers(cap, observed) for cap in task_caps)
+        )
+
+    # ---------------------------------------------- terminal reconciliation / stop
+    def reconcile_task(
+        self,
+        task: QueueTask,
+        *,
+        commit_sha: str = "",
+        forced_reason: str = "",
+    ) -> HostAttemptRecord | None:
+        """Persist final terminal outcome for a managed queue task (preserving prior policy_violation)."""
+        if not task.policy_key:
+            return None
+        now_iso = self.clock().isoformat()
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None:
+                return None
+            # Never overwrite an already-recorded terminal outcome (e.g. policy_violation or refusal).
+            if row["outcome"] is not None:
+                return self._attempt_from_row(row)
+
+            if task.status in ("done", "no-changes"):
+                outcome = HostOutcome.SUCCEEDED
+            elif task.status == "cancelled":
+                outcome = HostOutcome.CANCELLED
+            elif task.status == "failed":
+                outcome = HostOutcome.FAILED
+            else:
+                return self._attempt_from_row(row)
+
+            evidence = json.loads(row["evidence_json"] or "[]")
+            if commit_sha:
+                evidence.append({"kind": "commit", "sha": commit_sha, "branch": task.branch})
+            if task.pr_url:
+                evidence.append({"kind": "pull_request", "url": task.pr_url})
+            reason = forced_reason or task.message or ""
+            conn.execute(
+                """UPDATE host_attempts
+                   SET status = ?, outcome = ?, reason = ?, evidence_json = ?, updated_at = ?
+                   WHERE policy_key = ?""",
+                (
+                    outcome.value,
+                    outcome.value,
+                    reason,
+                    _canonical_json(evidence),
+                    now_iso,
+                    task.policy_key,
+                ),
+            )
+            updated = self._find_by_policy_key(conn, task.policy_key)
+        return self._attempt_from_row(updated)
+
+    def cancel_attempt(
+        self,
+        key: AttemptKey,
+        *,
+        request: AttemptRequest | None = None,
+        task_spec: WorkflowTask | None = None,
+        reason: str = "Cancelled by owner or coordinator.",
+        wait: float = 30.0,
+    ) -> HostAttemptRecord:
+        """Cancel a live/queued attempt or fence an absent key against delayed delivery (DS-02)."""
+        pkey = make_policy_key(key)
+        now_iso = self.clock().isoformat()
+        queue_task_id: str | None = None
+        container_name = ""
+
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_attempt(conn, key)
+            if row is None:
+                if request is None or task_spec is None:
+                    raise ValueError("Cancelling an unseen AttemptKey requires request and task_spec to fence it.")
+                digest = _spec_digest(request, task_spec)
+                conn.execute(
+                    """INSERT INTO host_attempts(
+                           objective_id, task_id, number, policy_key, request_json, request_digest,
+                           mandate_id, mandate_revision, task_spec_json, queue_task_id, status,
+                           outcome, observation_id, result_id, reason, usage_json, evidence_json,
+                           container_name, created_at, updated_at
+                       ) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, NULL, 'refused', ?, ?, NULL, ?, ?, '[]', '', ?, ?)""",
+                    (
+                        key.objective_id,
+                        key.task_id,
+                        key.number,
+                        pkey,
+                        _canonical_json(asdict(request)),
+                        digest,
+                        request.mandate_revision,
+                        _canonical_json(asdict(task_spec)),
+                        HostOutcome.REFUSED.value,
+                        f"obs:{new_uuid()}",
+                        reason,
+                        _canonical_json(dict.fromkeys(request.reservation, 0)),
+                        now_iso,
+                        now_iso,
+                    ),
+                )
+                return self._attempt_from_row(self._find_attempt(conn, key))
+
+            if request is not None and task_spec is not None:
+                if row["request_digest"] != _spec_digest(request, task_spec):
+                    raise AttemptConflictError(f"Attempt {pkey} is bound to a different request.")
+            if row["outcome"] is not None:
+                return self._attempt_from_row(row)
+            queue_task_id = row["queue_task_id"]
+            container_name = row["container_name"] or ""
+
+        if container_name:
+            self.stop_container_fn(container_name)
+        if queue_task_id:
+            self.runner.cancel(queue_task_id, wait=wait)
+            q_task = self.store.get(queue_task_id)
+            if q_task is not None and q_task.finished:
+                self.reconcile_task(q_task, forced_reason=reason)
+        rec = self.get_attempt(key)
+        assert rec is not None
+        return rec
+
+    def get_attempt(self, key: AttemptKey) -> HostAttemptRecord | None:
+        with db_connect(self.store.dir) as conn:
+            row = self._find_attempt(conn, key)
+        if row is None:
+            return None
+        rec = self._attempt_from_row(row)
+        # Reconcile crash/restart recovery (e.g. Runner.recover() marked task failed).
+        if not rec.is_terminal and rec.queue_task_id:
+            q_task = self.store.get(rec.queue_task_id)
+            if q_task is not None and q_task.finished:
+                reconciled = self.reconcile_task(q_task)
+                if reconciled is not None:
+                    return reconciled
+        return rec
+
+    def lookup(self, key: AttemptKey) -> str | AttemptSettlement | None:
+        """DS-02 host lookup: return `None`, active `queue_task_id`, or terminal `AttemptSettlement`."""
+        rec = self.get_attempt(key)
+        if rec is None:
+            return None
+        settlement = rec.to_settlement()
+        if settlement is not None:
+            return settlement
+        return rec.queue_task_id
+
+    # ------------------------------------------------------------ internal SQL
+    @staticmethod
+    def _gate_already_consumed(conn: sqlite3.Connection, decision_id: str) -> bool:
+        row = conn.execute(
+            "SELECT 1 FROM host_consumed_gates WHERE decision_id = ?", (decision_id,)
+        ).fetchone()
+        return row is not None
+
+    def _consume_gate(
+        self,
+        conn: sqlite3.Connection,
+        gate: GateDecision,
+        record: Mandate | AttemptRequest,
+        now: datetime,
+    ) -> None:
+        if not gate.matches(record, now):
+            raise ValueError("GateDecision is expired or does not match the request digest.")
+        if self._gate_already_consumed(conn, gate.decision_id):
+            raise ValueError(f"GateDecision {gate.decision_id!r} was already consumed.")
+        conn.execute(
+            """INSERT INTO host_consumed_gates(
+                   decision_id, objective_id, mandate_revision, request_digest, consumed_at
+               ) VALUES (?, ?, ?, ?, ?)""",
+            (gate.decision_id, gate.objective_id, gate.mandate_revision, request_digest(record), now.isoformat()),
+        )
+
+    @staticmethod
+    def _find_attempt(conn: sqlite3.Connection, key: AttemptKey) -> sqlite3.Row | None:
+        return conn.execute(
+            """SELECT * FROM host_attempts
+               WHERE objective_id = ? AND task_id = ? AND number = ?""",
+            (key.objective_id, key.task_id, key.number),
+        ).fetchone()
+
+    @staticmethod
+    def _find_by_policy_key(conn: sqlite3.Connection, policy_key: str) -> sqlite3.Row | None:
+        return conn.execute(
+            "SELECT * FROM host_attempts WHERE policy_key = ?", (policy_key,)
+        ).fetchone()
+
+    @classmethod
+    def _load_mandate_for_row(cls, conn: sqlite3.Connection, attempt_row: sqlite3.Row) -> HostMandateRecord | None:
+        row = conn.execute(
+            """SELECT * FROM host_mandates
+               WHERE objective_id = ? AND mandate_id = ? AND revision = ?""",
+            (attempt_row["objective_id"], attempt_row["mandate_id"], attempt_row["mandate_revision"]),
+        ).fetchone()
+        return cls._mandate_from_row(row) if row is not None else None
+
+    @staticmethod
+    def _mandate_from_row(row: sqlite3.Row) -> HostMandateRecord:
+        return HostMandateRecord(
+            mandate=Mandate.from_dict(json.loads(row["mandate_json"])),
+            active_epoch=int(row["active_epoch"]),
+            revoked=bool(row["revoked"]),
+            revoked_reason=str(row["revoked_reason"] or ""),
+            registered_by=str(row["registered_by"]),
+            registered_at=str(row["registered_at"]),
+            updated_at=str(row["updated_at"]),
+        )
+
+    @staticmethod
+    def _attempt_from_row(row: sqlite3.Row) -> HostAttemptRecord:
+        key = AttemptKey(str(row["objective_id"]), str(row["task_id"]), int(row["number"]))
+        request = AttemptRequest.from_dict(json.loads(row["request_json"]))
+        outcome = HostOutcome(row["outcome"]) if row["outcome"] else None
+        usage = json.loads(row["usage_json"]) if row["usage_json"] is not None else None
+        evidence = tuple(json.loads(row["evidence_json"] or "[]"))
+        return HostAttemptRecord(
+            key=key,
+            policy_key=str(row["policy_key"]),
+            request=request,
+            mandate_id=str(row["mandate_id"]),
+            mandate_revision=int(row["mandate_revision"]),
+            queue_task_id=str(row["queue_task_id"]) if row["queue_task_id"] else None,
+            status=str(row["status"]),
+            outcome=outcome,
+            observation_id=str(row["observation_id"]),
+            result_id=str(row["result_id"]) if row["result_id"] else None,
+            reason=str(row["reason"] or ""),
+            usage=usage,
+            evidence=evidence,
+            container_name=str(row["container_name"] or ""),
+        )

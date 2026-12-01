@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Sync the STATUS.md size rule to townhall
+next: "All permissions: check that the agent is signed in, not only that its volume exists"
 updated: 2026-12-01
-updated_by: codex
+updated_by: antigravity
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -20,17 +20,6 @@ links:
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
-### Task map and STATUS.md (TM)
-- [ ] [GN-73] Sync the STATUS.md size rule to townhall (after: GN-64)
-  Copy the "Keep it short" rule from [Baton's agent instructions](https://github.com/Marcobm1/baton/blob/main/docs/AGENT_INSTRUCTIONS.md) into townhall's AGENTS.md,
-  run `baton status compact`, commit the archives. Verify: `baton check STATUS.md` has no warnings.
-  Repo: Marcobm1/townhall
-  Recommended: claude-code, sonnet, low
-- [ ] [GN-74] Sync the STATUS.md size rule to proyectos (after: GN-64)
-  As GN-73, for every STATUS.md and copy of the agent block there.
-  Repo: Marcobm1/proyectos
-  Recommended: claude-code, sonnet, low
-- [x] [GN-69] 2026-12-01 Review task maps across projects (after: GN-68)
 ### Security and sandbox (SB)
 - [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
   `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
@@ -77,9 +66,9 @@ links:
 - 2026-11-27 (Marco): The visible brand is **Huo**. The package, CLI, `BATON_*` variables, `~/.baton` and the scheduled task keep the Baton name.
 
 ## Log
+- 2026-12-01 (antigravity): closed GN-73 (`townhall` PR #16) and GN-74 (`proyectos` PR #9) in STATUS.md and compacted finished tasks.
 - 2026-12-01 (codex): GN-69: on-demand cross-project review lists linked evidence and asks before ticking a task. Verified preview, acceptance and stale proposals with two fake projects ([usage](docs/map-upkeep.md)).
 - 2026-12-01 (claude-code): GN-49 (retried after power loss): reviewed the WIP, measured every page and API (`scripts/bench_pages.py`); cached CLI lookups off the event loop, stale-while-revalidate model lists, no second nvidia-smi per poll.
 - 2026-12-01 (claude-code): GN-57: `icons.js` for scripts, `stored_text.py` translates task messages and quota errors on display, readable Quotas check line, Ranking criteria folded, Town Hall status/mode translated, 15 long texts shortened.
 - 2026-11-30 (claude-code): merged GN-50, GN-64 and GN-71 by hand (STATUS.md conflicts, a lint error); fixed a Town Hall test that failed near midnight; added GN-76 and GN-77.
 - 2026-11-30 (claude-code): GN-71: Telegram reports built from the report sections (HTML, escaped, under 4096); webhook unchanged; added GN-75 (Marco).
-- 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).

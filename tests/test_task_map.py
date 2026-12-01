@@ -727,3 +727,126 @@ def test_checked_intermediate_cannot_hide_an_owner_checkpoint():
     order = task_map.execution_order(items, "RL-03")
     assert [item.id for item in order if not item.done] == ["AP-02", "RL-01", "RL-03"]
     assert next(item.id for item in order if item.owner and not item.done) == "RL-01"
+
+
+def test_queue_after_needs_every_unchecked_prerequisite_queued_or_running():
+    def tasks(*specs):
+        return [task_map.MapTask(tid, "GN", tid, done=done, owner=owner, deps=list(deps))
+                for tid, done, owner, deps in specs]
+
+    simple = tasks(("A", False, False, []), ("B", False, False, ["A"]), ("C", False, False, ["B"]))
+    assert task_map.queue_after(simple, set()) == {}
+    assert task_map.queue_after(simple, {"A"}) == {"B": ["A"]}
+    assert task_map.queue_after(simple, {"A", "B"}) == {"C": ["B"]}
+    # Only unchecked prerequisites are named; a done one needs no run.
+    mixed = tasks(("A", False, False, []), ("D", True, False, []), ("B", False, False, ["D", "A"]))
+    assert task_map.queue_after(mixed, {"A"}) == {"B": ["A"]}
+    # One prerequisite with no run: the chain would start it, so no offer.
+    split = tasks(("A", False, False, []), ("X", False, False, []), ("B", False, False, ["A", "X"]))
+    assert task_map.queue_after(split, {"A"}) == {}
+    # An unchecked owner action above a checked step still blocks, as in the chain preview.
+    hidden = tasks(("W", False, True, []), ("Y", True, False, ["W"]), ("V", False, False, []),
+                   ("Z", False, False, ["Y", "V"]))
+    assert task_map.queue_after(hidden, {"V"}) == {}
+    # Owner actions and done tasks are never offered.
+    owner = tasks(("A", False, False, []), ("O", False, True, ["A"]), ("F", True, False, ["A"]))
+    assert task_map.queue_after(owner, {"A"}) == {}
+
+
+CHAIN4_STATUS = MAP_STATUS.replace("## Blockers", """### Chain (CH)
+- [ ] [CH-01] Start
+- [ ] [CH-02] Second (after: CH-01)
+- [ ] [CH-03] Third (after: CH-02)
+- [ ] [CH-04] Fourth (after: CH-03)
+- [ ] [CH-05] Side (after: CH-01, CH-06)
+- [ ] [CH-06] Not started yet
+
+## Blockers""")
+
+
+def test_queue_after_down_a_chain_of_four(tmp_path, monkeypatch):
+    """GN-79: a blocked task whose prerequisites run waits behind them, one link at a time."""
+    project = _make_project(CHAIN4_STATUS, owner_tag="(Marco)")
+
+    async def load(self, force=False):
+        return [project], []
+
+    monkeypatch.setattr(Hub, "load", load)
+    monkeypatch.setattr(Hub, "map_source", lambda self, pid: CHAIN4_STATUS)
+    app = create_app(Settings(data_dir=tmp_path, owner_tag="(Marco)", self_update=False))
+    ctx = app.state.ctx
+    monkeypatch.setattr(ctx.runner, "agents_available", lambda: {"codex": "", "claude-code": ""})
+    monkeypatch.setattr(ctx.runner.repos, "get", lambda repo: tmp_path)
+    monkeypatch.setattr(ctx, "catalog_fn", lambda agent: {})
+    ctx.runner.set_overheated(True)  # nothing starts: the test only reads the queue
+    client = TestClient(app)
+    headers = {"X-Baton-CSRF": ctx.csrf_token}
+
+    def map_state():
+        return client.get("/api/projects/me/demo/map").json()
+
+    def chain(target, confirm=False, plan=None):
+        url = f"/api/projects/me/demo/map/chain?target={target}&sha={project.status_sha}"
+        if confirm:
+            return client.post(url + "&confirm=true", headers=headers, json=plan)
+        return client.post(url, headers=headers)
+
+    assert map_state()["queue_after"] == {}
+    # A run with the ID only in its title is not bound to this map: /map/chain would not reuse it.
+    stray = Task(id="stray", repo=project.repo, title="[CH-06] Not started yet", details="",
+                 agent="codex", where="local", status="running", created_at=1.0, started_at=1.0)
+    first = Task(id="ch01-run", repo=project.repo, title="[CH-01] Start", details="", agent="codex",
+                 where="local", status="running", created_at=2.0, started_at=2.0,
+                 status_project_id=project.id, status_task_id="CH-01")
+    ctx.store.save_many([stray, first])
+    state = map_state()
+    assert set(state["running"]) >= {"CH-01", "CH-06"}
+    assert state["queue_after"] == {"CH-02": ["CH-01"]}
+
+    runs = {"CH-01": first.id}
+    for previous, target in (("CH-01", "CH-02"), ("CH-02", "CH-03"), ("CH-03", "CH-04")):
+        plan = chain(target).json()
+        assert [(step["title"][:7], step.get("existing")) for step in plan["tasks"]] == [
+            *[(f"[{tid}]", runs[tid]) for tid in runs], (f"[{target}]", None)]
+        assert plan["checkpoint"] is None
+        assert chain(target, confirm=True, plan=plan).status_code == 200
+        run = next(t for t in ctx.store.all() if t.status_task_id == target)
+        assert run.status == "queued" and run.status_project_id == project.id
+        # It waits for every run before it, so it starts only after they finish and merge.
+        assert run.predecessor_runs == list(runs.values())
+        runs[target] = run.id
+        state = map_state()
+        assert state["running"][target]["status"] == "queued"
+        assert previous not in state["queue_after"] and target not in state["queue_after"]
+        nxt = f"CH-0{int(target[-1]) + 1}"
+        assert state["queue_after"] == ({nxt: [target]} if nxt != "CH-05" else {})
+    # CH-05 waits for CH-06 too, which only has an unbound run: still blocked, no offer.
+    assert "CH-05" not in map_state()["queue_after"]
+    # The queued runs wait for their predecessors instead of starting.
+    ctx.runner.set_overheated(False)
+    ctx.runner.dispatch()
+    for tid in ("CH-02", "CH-03", "CH-04"):
+        assert ctx.store.get(runs[tid]).status == "queued"
+
+
+def test_map_stream_sends_queue_after(tmp_path, monkeypatch):
+    project = _make_project(CHAIN4_STATUS, owner_tag="(Marco)")
+
+    async def load(self, force=False):
+        return [project], []
+
+    monkeypatch.setattr(Hub, "load", load)
+    app = create_app(Settings(data_dir=tmp_path, owner_tag="(Marco)", self_update=False))
+    ctx = app.state.ctx
+    ctx.task_sse_poll = 0.02
+    ctx.store.save(Task("ch01-run", project.repo, "[CH-01] Start", "", "codex", "local", 1, status="running",
+                        status_project_id=project.id, status_task_id="CH-01"))
+    steps = iter([False, True])
+
+    async def disconnected(request):
+        return next(steps)
+
+    monkeypatch.setattr(Request, "is_disconnected", disconnected)
+    text = TestClient(app).get("/api/projects/me/demo/map/stream").text.strip()
+    event = json.loads(text.removeprefix("event: status\ndata: "))
+    assert event["queue_after"] == {"CH-02": ["CH-01"]}

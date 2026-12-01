@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Queue a blocked task behind the running or queued tasks it waits for
+next: Tick a map task in its own project when its PR merges in another repo
 updated: 2026-12-01
 updated_by: claude-code
 open_source: true
@@ -14,18 +14,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: GN-79: a blocked map task whose prerequisites are all queued or running offers "Queue after X" ([docs](docs/task-map-roadmap.md#tm-4-dependency-aware-runner--safe-chain-execution)).
 - 2026-12-01: GN-78: the new-task form and the task page of a map task link "Back to map", focused on its card.
 - 2026-12-01: Quotas page: one colour for every bar, no stripes or ticks, bars show what is left, and a live countdown to each provider's next reset ([docs](docs/design.md)).
-- 2026-12-01: GN-67: All permissions asks the agent's CLI whether it is signed in (`codex login status`, `claude auth status`, `agy models`) in a throwaway container, cached ([docs](docs/agents-chat.md#is-the-agent-signed-in-gn-67-2026-12-01)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Task map and STATUS.md (TM)
-- [ ] [GN-79] Queue a blocked task behind the running or queued tasks it waits for
-  Today a task stays "blocked" until its `(after: …)` tasks are ticked. If every unfinished dependency is running or
-  queued, offer "Queue after X": reuse `/map/chain` (it already links active runs as predecessors) so it starts only
-  when they finish and merge. Repeat down a chain of 4. Verify: tests for chain preview/confirm and the map state.
-  Recommended: claude-code, opus, high
 - [ ] [GN-80] Tick a map task in its own project when its PR merges in another repo
   HU-03 (Town Hall's map) was done in Marcobm1/baton (#171, #173) but stayed unticked, so it ran three times (#172).
   When a task with `status_project_id` merges, tick `status_task_id` in that project's STATUS.md with the date and PR
@@ -70,9 +65,9 @@ links:
 - 2026-11-27 (Marco): The task map lives in `STATUS.md` under `## Next` (groups, IDs, `(after: …)`, indented subtasks). No stored coordinates; progress counts top-level tasks, archived ones included.
 
 ## Log
+- 2026-12-01 (claude-code): GN-79: `task_map.queue_after()` + `queue_after` in the map payload and stream; "Queue after X" on card, panel and menu reuses `/map/chain`; 3 tests in `tests/test_task_map.py`.
 - 2026-12-01 (claude-code): GN-78: "Back to map" link (`/p/<project>?tab=map#<task>`) on `/tasks/new` and `/tasks/<id>` for map tasks; test in `tests/test_project_detail.py`.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 - 2026-12-01 (claude-code): `/quotas`: uniform bar colour, stripes/ticks removed, `quotas.next_reset()` + `quotas.js` live countdown per provider, empty sparkline days hidden; 7 tests in `tests/test_quotas_page.py`.
 - 2026-12-01 (claude-code): added GN-78 (back to the map after launching) and GN-79 (queue a blocked task behind running ones) under a new TM group.
 - 2026-12-01 (codex): GN-72 added persistent manual queue order and bulk actions with chain and stale-page checks; tested desktop drag and phone arrows ([docs](docs/task-queue.md)).
-- 2026-12-01 (claude-code): GN-67: `sandbox_setup()` asks each CLI in a throwaway container whether it is signed in (5 min cache for yes, 20 s for no); a new `signin_check` step when it cannot ask; 19 tests in `tests/test_sandbox_signin.py`.

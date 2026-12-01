@@ -24,6 +24,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-74] 2026-12-01 Sync the STATUS.md size rule to proyectos (after: GN-64)
 - [x] [GN-69] 2026-12-01 Review task maps across projects (after: GN-68)
 - [x] [GN-78] 2026-12-01 A way back to the map after launching a task from it
+- [x] [GN-79] 2026-12-01 Queue a blocked task behind the running or queued tasks it waits for
 
 ### Security and sandbox (SB)
 - [x] [GN-01] 2026-11-25 Hardening Phases 1–3

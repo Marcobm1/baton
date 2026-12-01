@@ -970,3 +970,37 @@ def match_running_tasks(map_tasks: list[MapTask], active_tasks: list[Any]) -> di
                 "url": f"/tasks/{quote(bt_id, safe='')}",
             }
     return matched
+
+
+def queue_after(tasks: list[MapTask], active: set[str] | frozenset[str]) -> dict[str, list[str]]:
+    """Blocked agent tasks that can be queued behind runs already in the queue (GN-79).
+
+    ``active`` holds the IDs of checklist items with a queued or running run bound to this
+    project, the same runs ``/map/chain`` links as predecessors. A task qualifies when it is
+    unchecked, not an owner action, not itself active, and every unchecked item it waits for,
+    directly or further up, is active: queuing it then adds no other run. The value lists its
+    direct unchecked dependencies, the "X" in "Queue after X".
+    """
+    by_id = {t.id: t for t in tasks}
+
+    def unfinished_ancestors(task: MapTask) -> set[str]:
+        # Climb through checked items too: the chain preview does, so an unchecked item
+        # above a checked one would still be queued (or stop the chain if it is an owner's).
+        seen: set[str] = set()
+        stack = list(task.deps)
+        while stack:
+            dep = by_id.get(stack.pop())
+            if dep is None or dep.id in seen:
+                continue
+            seen.add(dep.id)
+            stack.extend(dep.deps)
+        return {d for d in seen if not by_id[d].done}
+
+    offers: dict[str, list[str]] = {}
+    for t in tasks:
+        if t.done or t.owner or t.id in active:
+            continue
+        waiting = unfinished_ancestors(t)
+        if waiting and waiting <= active:
+            offers[t.id] = [d for d in t.deps if d in waiting]
+    return offers

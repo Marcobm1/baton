@@ -33,6 +33,11 @@ def _active_tasks_for(repo: str, ctx: AppContext):
     return tasks, active
 
 
+def _bound_active(active, pid: str) -> set[str]:
+    """Checklist IDs with a queued or running run of this project: what /map/chain reuses."""
+    return {t.status_task_id for t in active if t.status_project_id == pid and t.status_task_id}
+
+
 def _map_payload(p, ctx: AppContext, check_merges: bool = True) -> dict:
     parsed = task_map.parse_status_map(p.status.source, owner_tag=p.status.owner_tag,
                                        archived=p.status.archived_ids)
@@ -66,6 +71,7 @@ def _map_payload(p, ctx: AppContext, check_merges: bool = True) -> dict:
         "transitive_edges": [list(edge) for edge in task_map.transitive_edges(parsed.tasks)],
         "problems": parsed.problems,
         "running": running,
+        "queue_after": task_map.queue_after(parsed.tasks, _bound_active(active, p.id)),
         "merged_items": merged,
         "merge_checks_pending": unchecked_merges,
         "next_markdown": task_map.next_markdown(p.status.source),
@@ -286,7 +292,9 @@ async def api_project_map_stream(request: Request, pid: str, ctx: AppContext = C
             active = await asyncio.to_thread(ctx.store.map_activity, current.id, current.repo)
             running = task_map.match_running_tasks(parsed.tasks, active)
             if sha != last_sha or running != last_running:
-                yield f"event: status\ndata: {json.dumps({'sha': sha, 'running': running})}\n\n"
+                offers = task_map.queue_after(parsed.tasks, _bound_active(active, current.id))
+                event = {"sha": sha, "running": running, "queue_after": offers}
+                yield f"event: status\ndata: {json.dumps(event)}\n\n"
                 last_sha, last_running = sha, running
                 last_sent = time.monotonic()
             elif time.monotonic() - last_sent >= ctx.task_sse_keepalive:

@@ -8,6 +8,7 @@ task by hand and lets the bridge and coordinator reconcile it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -44,11 +45,12 @@ def _git_repo(path: Path) -> Path:
 
 
 def plan_json(*, kind="repository", key=REPO, write=False, instruction="Review src/app.py.",
-              rationale="Two small read-only steps.", first_id="review", second_id="summarise") -> str:
+              rationale="Two small read-only steps.", first_id="review", second_id="summarise",
+              scope="src/") -> str:
     res = {"kind": kind, "key": key}
-    caps = [{"operation": "read_artifact", "resource": res, "scope": "src/"}]
+    caps = [{"operation": "read_artifact", "resource": res, "scope": scope}]
     if write:
-        caps.append({"operation": "write_artifact", "resource": res, "scope": "src/"})
+        caps.append({"operation": "write_artifact", "resource": res, "scope": scope})
     return json.dumps({
         "rationale": rationale,
         "tasks": [
@@ -495,6 +497,80 @@ def test_a_work_folder_objective_shows_its_files_to_the_lead(tmp_path, monkeypat
     approve(client, ctx, oid)
     task = next(t for t in ctx.store.all() if t.policy_key.startswith(oid))
     assert task.repo == "folder:briefs" and task.branch == ""
+
+
+def test_a_work_folder_objective_runs_to_the_end_with_file_evidence(tmp_path, monkeypatch):
+    """The work-folder twin of the full repository flow: file evidence, XSS, SSE end and Stop."""
+    app, _ = make_app(tmp_path, monkeypatch, work_folder=True, allow_writes=True,
+                      answer=plan_json(kind="work_folder", key="folder:briefs", write=True, scope="drafts/"))
+    ctx = app.state.ctx
+    svc = ctx.orchestration
+    client = TestClient(app, follow_redirects=False)
+    folder = tmp_path / "briefs"
+    oid = create(client, ctx, goal="Draft a summary", workspace="folder:briefs")
+    confirm(client, ctx, oid)
+    approve(client, ctx, oid)
+    assert svc.load(oid).state == WorkflowState.ACTIVE
+
+    # The colleague writes in the folder itself; the host hashes what changed.
+    task = next(t for t in ctx.store.all() if t.policy_key == f"{oid}:review:1")
+    (folder / "drafts" / "summary.md").write_text("# Summary\n", encoding="utf-8")
+    ok, reason = svc.bridge.verify_completion(task, changed_paths=["drafts/summary.md"],
+                                              deleted_paths=[], root=folder)
+    assert ok, reason
+    finish(ctx, oid)
+    finish(ctx, oid)
+    assert svc.load(oid).state == WorkflowState.COMPLETED
+
+    snap = client.get(f"/api/townhall/orchestrations/{oid}").json()
+    evidence = snap["plan"]["tasks"][0]["attempts"][0]["evidence"]
+    digest = hashlib.sha256((folder / "drafts" / "summary.md").read_bytes()).hexdigest()
+    assert evidence == [{"kind": "artifact", "path": "drafts/summary.md", "action": "write", "sha256": digest}]
+    for url in (f"/townhall/orchestrations/{oid}", f"/townhall/orchestrations/{oid}/live"):
+        html = client.get(url).text
+        assert "<code>drafts/summary.md</code>" in html and f"sha256 {digest[:12]}" in html, url
+    with client.stream("GET", f"/api/townhall/orchestrations/{oid}/events") as res:
+        assert "event: end" in "".join(res.iter_text())
+
+    # Nothing turned the folder into a repository or left a worktree in it.
+    assert not (folder / ".git").exists()
+    assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*")) == [
+        "drafts", "drafts/intro.md", "drafts/summary.md"]
+
+    # A file name the model chose is a policy violation (never a path, never markup); Stop ends it.
+    other = create(client, ctx, goal="Another draft", workspace="folder:briefs")
+    confirm(client, ctx, other)
+    approve(client, ctx, other)
+    task = next(t for t in ctx.store.all() if t.policy_key == f"{other}:review:1")
+    evil = "drafts/<img src=x onerror=alert(7)>.md"
+    ok, reason = svc.bridge.verify_completion(task, changed_paths=[evil], deleted_paths=[], root=folder)
+    assert not ok and "outside granted scope" in reason
+    finish(ctx, other, status="failed")
+    html = client.get(f"/townhall/orchestrations/{other}").text
+    assert "<img src=x" not in html and "&lt;img src=x onerror=alert(7)&gt;" in html
+    client.post(f"/townhall/orchestrations/{other}/stop", data={"csrf": ctx.csrf_token})
+    assert svc.load(other).state == WorkflowState.CANCELLED
+    assert svc.bridge.get_mandate(other).revoked
+    assert not [t for t in ctx.store.all() if t.policy_key.startswith(other + ":") and t.status == "queued"]
+    assert not (folder / ".git").exists()
+
+
+def test_a_work_folder_objective_needs_the_key_and_csrf(tmp_path, monkeypatch):
+    app, _ = make_app(tmp_path, monkeypatch, work_folder=True, access_key="top-secret-key")
+    ctx = app.state.ctx
+    client = TestClient(app, follow_redirects=False)
+    data = {"csrf": ctx.csrf_token, "goal": "x", "criteria": "y", "workspace": "folder:briefs"}
+    # Signed out: even the right CSRF token creates nothing.
+    assert client.post("/townhall/orchestrations", data=data).status_code in (303, 401)
+    login_csrf = ctx.login_csrf
+    assert client.post("/login", data={"key": "top-secret-key", "csrf": login_csrf}).status_code == 303
+    assert client.post("/townhall/orchestrations", data=data | {"csrf": "wrong"}).status_code == 403
+    # A folder outside BATON_WORK_FOLDERS is refused, by key or by path.
+    for workspace in ("folder:other", str(tmp_path / "briefs")):
+        assert client.post("/townhall/orchestrations", data=data | {"workspace": workspace}).status_code == 400
+    assert ctx.orchestration.list_objectives() == []
+    assert client.post("/townhall/orchestrations", data=data).status_code == 303
+    assert len(ctx.orchestration.list_objectives()) == 1
 
 
 def test_the_page_works_in_spanish(tmp_path, monkeypatch):

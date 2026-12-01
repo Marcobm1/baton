@@ -82,3 +82,11 @@ task IDs and PR links, SSE ids, resume and end, writes lock, stale approvals,
 per-attempt approval, override and Stop on the host, handoffs, work folders,
 Spanish, and a phone/desktop browser test (Playwright; set
 `PLAYWRIGHT_CHANNEL=msedge` if Chromium is not installed).
+
+A work folder has its own end-to-end check (2026-12-01, second HU-03 pass):
+the objective runs to completion with file evidence (path and SHA-256, no
+commit or PR), the SSE stream ends, a model-chosen file name such as
+`<img src=x onerror=…>` is refused by the path validator and shown escaped,
+Stop revokes and cancels, and the folder never gains a `.git` or a worktree.
+Signed-out, wrong-CSRF and unlisted-folder (by key or by path) requests create
+nothing.

@@ -37,7 +37,7 @@ def local_gpu_busy(models, lang: str) -> bool | None:
     Unknown must not count as idle: "idle" is what lets the unusual-GPU alert fire.
     """
     try:
-        return any(m.get("uses_gpu") for m in models.overview(lang).get("models") or [])
+        return bool(models.uses_gpu())
     except Exception as exc:
         _log.warning("Could not read the local models' GPU use (%s)", type(exc).__name__)
         return None

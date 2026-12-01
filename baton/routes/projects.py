@@ -197,7 +197,7 @@ async def map_chain(request: Request, pid: str, target: str, sha: str, confirm: 
     latest = ctx.store.latest_map_runs(history, pid)
     active = {t.status_task_id: t for t in history if t.status_project_id == pid and t.status in ("queued", "running")}
     destinations = {p.repo.casefold(): p for p in projects}
-    available = ctx.runner.agents_available()
+    available = await asyncio.to_thread(ctx.runner.agents_available)
     tasks, preview, ancestors = [], [], {}
     checkpoint = None
     for item in order:

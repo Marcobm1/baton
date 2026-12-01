@@ -152,16 +152,27 @@ class Runner:
         self._cancelled: set[str] = set()
         self._cancel_events: dict[str, threading.Event] = {}
         self._committing: set[str] = set()
+        self._available_cache: tuple[float, dict[str, str]] | None = None
 
     # ---------------------------------------------------------- availability
+    # Finding the five CLIs walks every PATH folder x PATHEXT extension: about
+    # 2,000 file checks and ~100 ms on Windows. Pages ask on every load, so the
+    # answer is kept briefly; a CLI installed meanwhile shows up within this time.
+    AVAILABLE_TTL = 30.0
+
     def agents_available(self) -> dict[str, str]:
-        return available_agents(
+        cached = self._available_cache
+        if cached and time.monotonic() - cached[0] < self.AVAILABLE_TTL:
+            return dict(cached[1])
+        found = available_agents(
             local_model=self.local_model,
             claude_bin=find_claude,
             codex_bin=find_codex,
             agy_bin=find_agy,
             opencode_bin=find_opencode,
         )
+        self._available_cache = (time.monotonic(), found)
+        return dict(found)
 
     # ----------------------------------------------------------------- queue
     def queued(self) -> list[Task]:

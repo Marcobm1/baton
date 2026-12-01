@@ -58,6 +58,10 @@ to these IDs; agents do not need to read it.
 - [x] [GN-54] 2026-11-29 RV-D: Reorganise the Town Hall page (after: GN-53)
 - [x] [GN-55] 2026-11-29 RV-E: Trim STATUS.md and warn about its size in `baton check` (after: GN-54)
 - [x] [GN-57] 2026-12-01 RV-C2: Remaining copy and language clean-up (after: GN-53)
+- [x] [GN-49] 2026-12-01 Retry: make the pages faster, with before/after timings
+  Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
+  `/api` response times, static asset size), fix the slowest parts, and report a before/after table.
+  Recommended: claude-code, opus, medium
 
 ### Town Hall (TH)
 - [x] [GN-26] 2026-11-27 Town Hall dynamic 2–4 participant picker with live provider quotas

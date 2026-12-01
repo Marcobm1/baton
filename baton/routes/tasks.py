@@ -110,7 +110,7 @@ async def task_new(
     projects, _ = await ctx.hub.load()
     repos = sorted({p.repo for p in projects})
     local = {r: bool(ctx.runner.repos.get(r)) for r in repos}
-    available = ctx.runner.agents_available()
+    available = await asyncio.to_thread(ctx.runner.agents_available)
     agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
     oc_list, *choices = await asyncio.gather(
         asyncio.to_thread(ctx.opencode_models_fn) if not available["opencode"] else asyncio.sleep(0, result=[]),
@@ -321,7 +321,7 @@ async def local_choice(ctx: AppContext, repo: str, agent: str, model: str, effor
     """Check that `agent` can take a local task in `repo` with this model and
     effort, and return the model and effort to save. Shared by the task form
     and by workers launched from the chat (CH-07), so both follow one set of rules."""
-    reason = ctx.runner.agents_available().get(agent, "unknown agent")
+    reason = (await asyncio.to_thread(ctx.runner.agents_available)).get(agent, "unknown agent")
     if reason:
         raise Refused(reason)
     if repo.startswith(FOLDER_PREFIX):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -20,6 +20,7 @@ from ..chat_history import thread_task_draft
 from ..github import GitHubError
 from ..task_models import opencode_groups
 from ..task_report import format_task_log, task_report
+from ..task_queue import StaleQueue, ordered_queue, queue_version
 from ..task_store import PRIORITIES, Task, UpdateInProgress, new_id
 from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
@@ -37,7 +38,8 @@ async def tasks_page(
     ctx: AppContext = CTX,
 ):
     tasks = ctx.store.all()
-    active = [x for x in tasks if x.status in ("queued", "running")]
+    queue = ordered_queue(tasks)
+    active = [x for x in tasks if x.status == "running" or (x.status == "queued" and x.where != "local")] + queue
     history = [x for x in tasks if x.status not in ("queued", "running")]
     repos: dict[str, int] = {}
     for x in history:
@@ -55,8 +57,22 @@ async def tasks_page(
         repo=repo, repos=dict(sorted(repos.items(), key=lambda kv: -kv[1])),
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
         history=ranking_view.paginate(history, page_number, ranking_view.PER_PAGE_TASKS),
-        queue=ctx.runner.queue_info(), any_running=bool(active),
+        queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), priorities=PRIORITIES, any_running=bool(active),
     )
+
+
+@router.post("/tasks/queue")
+async def edit_queue(request: Request, ids: Annotated[list[str], Form()],
+                     csrf: str = Form(""), version: str = Form(""), action: str = Form(""), priority: str = Form(""),
+                     target: str = Form(""), ctx: AppContext = CTX):
+    ctx.check_post(request, csrf)
+    try:
+        await asyncio.to_thread(ctx.runner.edit_queue, version, ids, action, priority, target)
+    except StaleQueue as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return {"ok": True}
 
 
 @router.get("/tasks/new", response_class=HTMLResponse)

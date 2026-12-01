@@ -338,8 +338,10 @@ while its repository is busy (or all slots are taken) is saved as **queued**
 and starts by itself when the one before it has finished *completely*, review
 and merge included. Each task chooses a priority when it is created: *high*,
 *normal* (the default) or *low*. The queue starts the highest priority first
-and, between equal priorities, the oldest; a task that has started is never
-interrupted. Fetching and creating the worktree happen when a task **starts**,
+and, between equal priorities, follows manual order, then creation time. On
+**Tasks**, select waiting tasks to change priority, move them or cancel them.
+Use the arrows or drag handle to move one task and its dependent chain.
+Fetching and creating the worktree happen when a task **starts**,
 not when it is created, so it begins from the `origin/<base>` that already
 contains what the previous task merged. While a task is queued, the task list
 and its page show its priority, its place in its repository's queue

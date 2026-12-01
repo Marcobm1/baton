@@ -10,7 +10,7 @@ task when its repository already had one running.
 2. **One task at a time per repository**, and at most `BATON_MAX_PARALLEL`
    (default 3) local tasks on the whole computer. Cloud tasks don't count.
 3. **Order:** priority (`high`, `normal`, `low`; `normal` by default), then
-   creation time, oldest first (`runner.queue_key`). A started task is never
+   manual rank, then creation time and ID. Queued predecessors come first. A started task is never
    interrupted: priority only matters while a task is waiting.
 4. A slot is freed only when the task's thread ends, which is after the
    tests on GitHub, the review and the auto-merge. `dispatch()` runs at that
@@ -21,7 +21,7 @@ task when its repository already had one running.
 6. A queued task's priority can be changed, and it can be cancelled, from its
    page (POST with the same CSRF token + `Origin` check as the task form).
    Cancelling a queued task creates nothing: no worktree, no branch.
-7. **Restart:** tasks still `running` in `tasks.json` are marked `failed`
+7. **Restart:** tasks still `running` in SQLite are marked `failed`
    (their processes died with the old Baton); `queued` tasks keep their place
    and start when the server is up (FastAPI's lifespan start-up).
 8. The list and the task page show, for a queued task: its priority, its place
@@ -31,10 +31,8 @@ task when its repository already had one running.
 
 ## Why these choices
 
-- **The queue is `tasks.json` itself**, not a separate list in memory. The
-  status (`queued`), `priority` and `created_at` are enough to rebuild the
-  order at any time, so a restart keeps the queue for free and there is no
-  second copy that could disagree with the first.
+- **SQLite is the queue.** Status, priority, manual rank, creation time and
+  predecessor IDs reconstruct the queue after a restart.
 - **One lock for the queue and for cancelling.** Starting a task (status
   `queued` → `running` plus creating its thread), changing its priority and
   cancelling a queued task all happen under `Runner._lock`. So a cancel or a
@@ -43,17 +41,12 @@ task when its repository already had one running.
   per task" rule from docs/cancelling-tasks.md: while queued, the queue writes
   the task; once running, only its own thread does.
 - **Running repositories are counted from memory** (`Runner._active`, the
-  threads of this run), not from `tasks.json`. After a crash the file may say
+  threads of this run), not from SQLite. After a crash the file may say
   `running` for a task nobody runs; counting it would block its repository
   forever. `recover()` fixes those records at start-up.
 - **Position per repository**, not global: with one task per repository, the
   global order says little about when *this* task will start, while its
   place in its own repository's queue does.
-- **Reads of `tasks.json` take the store's lock.** The queue reads the file
-  more often, which exposed a Windows race: `os.replace()` of the new file
-  fails with "Access denied" while another thread has the old one open for
-  reading. Reads now wait for writes, and the replace retries for up to a
-  second if another program (antivirus, indexer) holds the file.
 - **Start-up dispatch in the lifespan**, not in `create_app()`, so building
   the app (as the tests do) doesn't launch agents; the real server does.
 
@@ -61,26 +54,38 @@ task when its repository already had one running.
 
 - No resuming: a task that was running when Baton stopped is failed, not
   restarted (its half-done worktree may be inconsistent).
-- No reordering by hand beyond the three priorities, and no "start now"
-  button that skips the limit.
+- Manual moves respect the repository and global concurrency limits.
 - `BATON_MAX_PARALLEL` is read at start-up; changing it needs a restart.
 
-## Planned: select and reorder queued tasks (GN-72)
+<a id="planned-select-and-reorder-queued-tasks-gn-72"></a>
 
-Spec from Marco (2026-11-30), moved here from `STATUS.md` to keep it short.
+## Select and reorder queued tasks (GN-72)
 
-Today each queued task has a priority (high, normal, low) changed one at a time
-from its own page, and `queue_key` orders by priority, then creation time.
+On **Tasks**, select individual waiting tasks or **Select all queued**. The
+toolbar changes priority, moves the selection to either end, or cancels it
+after confirmation. The arrows move one place. On a desktop, drag the grip
+onto the upper or lower half of a row to insert before or after it.
 
-- On /tasks, add a checkbox on every queued task and "Select all queued".
-- For the selection: set priority, move to top, move to bottom and cancel.
-- For one task: ↑/↓ buttons (they work on the phone) and drag and drop on
-  desktop. Store a manual position per task (`queue_rank`) that `queue_key`
-  uses before creation time.
-- Rules: only queued tasks move; a chain task (`predecessor_runs`) never goes
-  ahead of the run it waits for, and moving a predecessor carries its chain;
-  changes under the runner lock; a stale page gets 409 and reloads; CSRF on
-  every action.
-- Verify: tests for reorder, bulk priority and cancel, the chain guard, a task
-  starting while the list is reordered, and `queue_info` positions; check
-  /tasks on desktop and at 360 px.
+Moving a predecessor carries all its queued descendants, including indirect
+ones. Selected rows keep their relative order. Dropping a child before a
+queued parent is refused. When crossing priority groups, the moved block takes
+the destination row's priority. If priorities and dependencies make that
+position impossible, the edit leaves the queue intact. A priority-only edit
+changes the selected rows. Each time the queue is read, the highest-priority
+eligible row is chosen after its queued predecessors.
+
+Manual positions live in the nullable SQLite column `tasks.queue_rank`.
+Existing and new unranked rows follow ranked rows within their priority and
+retain creation order. The list, per-repository positions and dispatcher
+use the same dependency-aware ordering. Dispatch reads the ranks again under
+the runner lock after fetching checklist information.
+
+Every list edit posts the usual CSRF token and a digest of the displayed queue.
+Under the runner lock, Baton compares the digest and saves the changed rows in
+one transaction. If a task starts or another edit changes the queue first,
+the server returns HTTP 409 and the browser reloads for a fresh selection.
+Automatic refresh pauses during selection or dragging.
+
+`tests/test_queue_edits.py` covers persisted ranks, chain moves, bulk edits
+and stale submissions. Set `BATON_VISUAL_SMOKE=1` to run
+`tests/test_queue_edits_browser.py` for desktop drag and 360 px touch controls.

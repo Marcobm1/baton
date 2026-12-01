@@ -23,6 +23,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-73] 2026-12-01 Sync the STATUS.md size rule to townhall (after: GN-64)
 - [x] [GN-74] 2026-12-01 Sync the STATUS.md size rule to proyectos (after: GN-64)
 - [x] [GN-69] 2026-12-01 Review task maps across projects (after: GN-68)
+- [x] [GN-78] 2026-12-01 A way back to the map after launching a task from it
 
 ### Security and sandbox (SB)
 - [x] [GN-01] 2026-11-25 Hardening Phases 1–3

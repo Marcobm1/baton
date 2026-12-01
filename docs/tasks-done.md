@@ -20,6 +20,9 @@ to these IDs; agents do not need to read it.
 - [x] [GN-68] 2026-11-30 The agent that finishes a task also closes tasks its work made done or obsolete
 - [x] [GN-56] 2026-11-30 Bring three Kanvas ideas to the native map (after: GN-52)
 - [x] [GN-64] 2026-11-30 Keep STATUS.md from growing: archive finished tasks and old decisions
+- [x] [GN-73] 2026-12-01 Sync the STATUS.md size rule to townhall (after: GN-64)
+- [x] [GN-74] 2026-12-01 Sync the STATUS.md size rule to proyectos (after: GN-64)
+- [x] [GN-69] 2026-12-01 Review task maps across projects (after: GN-68)
 
 ### Security and sandbox (SB)
 - [x] [GN-01] 2026-11-25 Hardening Phases 1–3

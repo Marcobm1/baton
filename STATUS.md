@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "A way back to the map after launching a task from it"
+next: A way back to the map after launching a task from it
 updated: 2026-12-01
-updated_by: claude-code
+updated_by: human
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -38,6 +38,7 @@ links:
   Refuse to launch a map task whose earlier run merged a PR, unless the owner confirms "Run again".
   Verify: tests with a fake second repo for the tick, a failed tick and the refused relaunch.
   Recommended: claude-code, opus, high
+
 ### Tasks, agents and providers (AG)
 - [ ] [GN-76] Resolve STATUS.md-only merge conflicts instead of leaving the PR open
   On 2026-11-30 GN-50 and GN-71 stopped at "405: merge conflicts": STATUS.md and the archives changed on main while they ran.
@@ -55,8 +56,9 @@ links:
   Find the race between the timeout and the goal's next-turn decision; fix the code if it is real, not only the test.
   Verify: the test passes 50 runs in a row on Windows.
   Recommended: codex, gpt-6.2-sol, high
+
 ### Machines and alerts (MA)
-- [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-71)
+- [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 
 ## Blockers

@@ -82,3 +82,10 @@ task IDs and PR links, SSE ids, resume and end, writes lock, stale approvals,
 per-attempt approval, override and Stop on the host, handoffs, work folders,
 Spanish, and a phone/desktop browser test (Playwright; set
 `PLAYWRIGHT_CHANNEL=msedge` if Chromium is not installed).
+
+Auth, CSRF/origin and the phone/desktop browser test run for both a repository
+and a work folder. A work folder also runs on its own from plan to Stop
+(2026-12-01): its evidence is the files an attempt wrote (path and SHA-256),
+never a branch, commit or pull request. A write outside the mandate (here, a
+file named like an HTML tag) is refused by the host, the objective pauses for
+the owner, the name shows as text, and the SSE stream ends once Stop closes it.

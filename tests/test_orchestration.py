@@ -8,6 +8,7 @@ task by hand and lets the bridge and coordinator reconcile it.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -219,8 +220,9 @@ def test_full_flow_lead_plan_mandate_dag_evidence_and_completion(tmp_path, monke
     assert all(not t.merged for t in ctx.store.all())
 
 
-def test_pages_api_and_stream_need_the_access_key(tmp_path, monkeypatch):
-    app, _ = make_app(tmp_path, monkeypatch, access_key="top-secret-key")
+@pytest.mark.parametrize("workspace", [REPO, "folder:briefs"])
+def test_pages_api_and_stream_need_the_access_key(tmp_path, monkeypatch, workspace):
+    app, _ = make_app(tmp_path, monkeypatch, access_key="top-secret-key", work_folder=True)
     client = TestClient(app, follow_redirects=False)
     for url in ("/townhall/orchestrations/abc", "/townhall/orchestrations/abc/live"):
         res = client.get(url)
@@ -229,18 +231,23 @@ def test_pages_api_and_stream_need_the_access_key(tmp_path, monkeypatch):
                 "/api/townhall/orchestrations/abc/events"):
         assert client.get(url).status_code == 401
     res = client.post("/townhall/orchestrations", data={"csrf": app.state.ctx.csrf_token, "goal": "x",
-                                                        "criteria": "y", "workspace": REPO})
+                                                        "criteria": "y", "workspace": workspace})
     assert res.status_code in (303, 401)
     assert app.state.ctx.orchestration.list_objectives() == []
 
 
-def test_every_decision_checks_csrf_and_origin(tmp_path, monkeypatch):
-    app, _ = make_app(tmp_path, monkeypatch)
+@pytest.mark.parametrize("workspace", [REPO, "folder:briefs"])
+def test_every_decision_checks_csrf_and_origin(tmp_path, monkeypatch, workspace):
+    app, _ = make_app(tmp_path, monkeypatch, work_folder=True)
     ctx = app.state.ctx
     client = TestClient(app, follow_redirects=False)
     assert client.post("/townhall/orchestrations", data={
-        "csrf": "wrong", "goal": "x", "criteria": "y", "workspace": REPO}).status_code == 403
-    oid = create(client, ctx)
+        "csrf": "wrong", "goal": "x", "criteria": "y", "workspace": workspace}).status_code == 403
+    assert client.post("/townhall/orchestrations", data={
+        "csrf": ctx.csrf_token, "goal": "x", "criteria": "y", "workspace": workspace},
+        headers={"origin": "https://evil.example"}).status_code == 403
+    assert ctx.orchestration.list_objectives() == []
+    oid = create(client, ctx, workspace=workspace)
     before = ctx.orchestration.load(oid).sequence
     rec = ctx.orchestration.load(oid).lead_recommendation.recommendation_id
     posts = {
@@ -497,6 +504,73 @@ def test_a_work_folder_objective_shows_its_files_to_the_lead(tmp_path, monkeypat
     assert task.repo == "folder:briefs" and task.branch == ""
 
 
+def test_a_work_folder_objective_runs_with_file_evidence_and_stop(tmp_path, monkeypatch):
+    """The flow in a work folder: no git, so the evidence is the files an attempt
+    wrote (SHA-256), never a branch, commit or PR."""
+    from baton.routes import orchestration as routes
+
+    monkeypatch.setattr(routes, "SSE_POLL", 0.01)
+    folder_plan = plan_json(kind="work_folder", key="folder:briefs", write=True)
+    app, _ = make_app(tmp_path, monkeypatch, work_folder=True, allow_writes=True, answer=folder_plan)
+    ctx = app.state.ctx
+    client = TestClient(app, follow_redirects=False)
+    oid = create(client, ctx, goal="<script>alert(1)</script> brief", workspace="folder:briefs")
+    confirm(client, ctx, oid)
+    html = client.get(f"/townhall/orchestrations/{oid}").text
+    assert "<code>Briefs (" in html and "work folder" in html
+    assert "write_artifact src/" in html and "Writes stay locked" not in html
+    approve(client, ctx, oid)
+    assert ctx.orchestration.load(oid).state == WorkflowState.ACTIVE
+    assert ctx.orchestration.bridge.get_mandate(oid) is not None
+
+    folder = tmp_path / "briefs"
+    (folder / "src").mkdir()
+    (folder / "src" / "notes.md").write_text("Notes\n", encoding="utf-8")
+    task = next(t for t in ctx.store.all() if t.policy_key == f"{oid}:review:1")
+    assert task.repo == "folder:briefs" and task.branch == ""
+    ok, reason = ctx.orchestration.bridge.verify_completion(
+        task, changed_paths=["src/notes.md"], deleted_paths=[], root=folder)
+    assert ok, reason
+    finish(ctx, oid)
+
+    # The read-only summary writes a file it may not touch, under a name an agent
+    # chose: the host refuses the attempt, the objective waits for the owner, and
+    # the page shows the name as text. Stop then closes the objective.
+    task = next(t for t in ctx.store.all() if t.policy_key == f"{oid}:summarise:1")
+    evil_name = "src/<img src=x onerror=alert(7)>.md"
+    ok, reason = ctx.orchestration.bridge.verify_completion(
+        task, changed_paths=[evil_name], deleted_paths=[], root=folder)
+    assert not ok and "outside granted scope" in reason
+    start = ctx.orchestration.load(oid).sequence
+    with client.stream("GET", f"/api/townhall/orchestrations/{oid}/events?after={start}") as res:
+        finish(ctx, oid)
+        view = ctx.orchestration.load(oid)
+        assert view.state == WorkflowState.PAUSED and view.task_states["summarise"].value == "unsuccessful"
+        assert client.post(f"/townhall/orchestrations/{oid}/stop",
+                           data={"csrf": ctx.csrf_token}).status_code == 303
+        stream = "".join(res.iter_text())   # ends by itself once the objective is closed
+    ids = [int(m) for m in re.findall(r"^id: (\d+)$", stream, re.M)]
+    assert ids and ids[0] == start + 1 and ids == sorted(ids)
+    assert stream.rstrip().endswith('data: {"state": "cancelled"}')
+    assert ctx.orchestration.bridge.get_mandate(oid).revoked
+
+    snap = client.get(f"/api/townhall/orchestrations/{oid}").json()
+    tasks = {t["id"]: t for t in snap["plan"]["tasks"]}
+    digest = hashlib.sha256((folder / "src" / "notes.md").read_bytes()).hexdigest()
+    written = tasks["review"]["attempts"][0]["evidence"]
+    assert written == [{"kind": "artifact", "path": "src/notes.md", "action": "write", "sha256": digest}]
+    refused = tasks["summarise"]["attempts"][0]
+    assert refused["outcome"] == "policy_violation" and refused["evidence"][0]["path"] == evil_name
+    kinds = {e["kind"] for t in tasks.values() for a in t["attempts"] for e in a["evidence"]}
+    assert kinds == {"artifact"}                         # a folder has no commit or pull request
+    for url in (f"/townhall/orchestrations/{oid}", f"/townhall/orchestrations/{oid}/live"):
+        page = client.get(url).text
+        assert f"sha256 {digest[:12]}" in page and "<code>src/notes.md</code>" in page, url
+        assert "<img src=x" not in page and "&lt;img src=x onerror=alert(7)&gt;" in page, url
+        assert "<script>alert" not in page, url
+    assert all(not t.merged for t in ctx.store.all())
+
+
 def test_the_page_works_in_spanish(tmp_path, monkeypatch):
     app, _ = make_app(tmp_path, monkeypatch, lang="es")
     ctx = app.state.ctx
@@ -515,12 +589,16 @@ def test_mobile_layout_rules():
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b|rgb\(", css[css.index("Town Hall orchestration"):])
 
 
-def test_mobile_page_has_no_sideways_scroll(tmp_path, monkeypatch):
+@pytest.mark.parametrize("workspace", [REPO, "folder:briefs"])
+def test_mobile_page_has_no_sideways_scroll(tmp_path, monkeypatch, workspace):
     pw = pytest.importorskip("playwright.sync_api")
-    app, _ = make_app(tmp_path, monkeypatch)
+    folder = workspace != REPO
+    answer = plan_json(kind="work_folder", key=workspace) if folder else None
+    app, _ = make_app(tmp_path, monkeypatch, work_folder=True, answer=answer)
     ctx = app.state.ctx
     client = TestClient(app, follow_redirects=False)
-    oid = create(client, ctx, goal="A long objective " * 12)
+    oid = create(client, ctx, goal="A long objective " * 12, workspace=workspace)
+    shot = "orchestration-folder" if folder else "orchestration"
     confirm(client, ctx, oid)
 
     def serve(route):
@@ -542,7 +620,7 @@ def test_mobile_page_has_no_sideways_scroll(tmp_path, monkeypatch):
         page.goto(f"http://testserver/townhall/orchestrations/{oid}")
         pw.expect(page.locator("#or-worker")).to_be_visible()   # the mandate form fits a phone
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
-        page.screenshot(path=str(out / "orchestration-mandate-mobile.png"), full_page=True)
+        page.screenshot(path=str(out / f"{shot}-mandate-mobile.png"), full_page=True)
         approve(client, ctx, oid)
         page.reload()
         pw.expect(page.locator('[data-orch-node="summarise"]')).to_be_visible()
@@ -551,11 +629,11 @@ def test_mobile_page_has_no_sideways_scroll(tmp_path, monkeypatch):
         second = page.locator('[data-orch-node="summarise"]').bounding_box()
         assert second["y"] > first["y"] + first["height"] - 1     # layers stack on a phone
         assert page.locator("[data-orch-edges] path").count() == 1
-        page.screenshot(path=str(out / "orchestration-mobile.png"), full_page=True)
+        page.screenshot(path=str(out / f"{shot}-mobile.png"), full_page=True)
         page.set_viewport_size({"width": 1280, "height": 800})
         page.reload()
         first = page.locator('[data-orch-node="review"]').bounding_box()
         second = page.locator('[data-orch-node="summarise"]').bounding_box()
         assert second["x"] > first["x"] + first["width"] - 1      # left to right on a wide screen
-        page.screenshot(path=str(out / "orchestration-desktop.png"), full_page=True)
+        page.screenshot(path=str(out / f"{shot}-desktop.png"), full_page=True)
         browser.close()

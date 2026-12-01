@@ -269,8 +269,9 @@ baton sandbox-login gemini
   - `gemini` → `baton-sandbox-gemini-auth` → `/home/agent/.gemini` (`XDG_CONFIG_HOME` and `XDG_DATA_HOME` routed inside the volume)
 - **Strict per-agent volume separation:** a Claude Code container never mounts
   Codex's or Gemini's auth volume (and vice versa). Baton checks readiness with
-  `docker image inspect` + `docker volume inspect` only — it never inspects the
-  files inside any volume.
+  `docker image inspect` + `docker volume inspect`, then asks the CLI itself
+  whether it is signed in (below, GN-67) — it never inspects the files inside
+  any volume.
 - **Hardened runtime (`sandbox_agent_docker_command()`):**
   `docker run --rm -i --init --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=256 --memory=4g`,
   bind-mounting **only** the canonical selected workspace folder at `/workspace`
@@ -301,6 +302,41 @@ baton sandbox-login gemini
   it over the internet. Only point All-permissions containers at repositories
   and prompts you trust, and revoke/delete a volume anytime with
   `docker volume rm baton-sandbox-<agent>-auth`.
+
+### Is the agent signed in? (GN-67, 2026-12-01)
+
+**Why.** A volume can exist without a sign-in. On 2026-11-30 an unfinished
+`codex login --device-auth` left `baton-sandbox-codex-auth` behind with no
+credentials; Baton offered All permissions and the turn failed with 401.
+
+**How.** When Docker runs, the image is built and the volume exists,
+`agent_signed_in()` (`baton/sandbox.py`) asks the CLI in a throwaway container
+that mounts only that agent's volume (same hardening as the login container,
+no host folder, no terminal):
+
+| Agent | Command | Signed in | Not signed in |
+|---|---|---|---|
+| Claude Code | `claude auth status --text` | exit 0 | exit 1 ("Not logged in") |
+| Codex | `codex login status` | exit 0 | exit 1 ("Not logged in") |
+| Gemini (`agy`) | `agy models` | lists `gemini-*` models | lists none |
+
+agy 1.5 has no status command. Without a sign-in it skips fetching models
+("Auth mode is unspecified" in its log), so an empty list means "not signed
+in". Claude's and Codex's output can name the account, so Baton discards it
+and reads only the exit code; it reads agy's model names and nothing else.
+
+Any other result (Docker error, exit 125–127, a timeout after 60 s, which also
+removes the container) is "could not ask": the page says so (`signin_check`)
+instead of guessing. A "not signed in" shows the usual login step.
+
+**Cache.** A "yes" is kept 5 minutes; after that the page still gets it at
+once while a background thread asks again, so no page waits for Docker more
+than the first time (GN-49). A "no" or "could not ask" is kept 20 seconds, so
+a sign-in just finished with `baton sandbox-login <agent>` shows up after a
+reload. The trade-off: a sign-in revoked in the last 5 minutes can still be
+offered once; the turn then fails as before.
+
+**Tests.** `tests/test_sandbox_signin.py` (fake `docker run`, no Docker needed).
 
 ## Messages while the agent works (CH-02, 2026-11-29)
 

@@ -171,6 +171,9 @@ def test_the_page_lets_the_chips_change_after_the_start():
     ({"running": False}, ["start"]),
     ({"image": False, "volume": False}, ["image", "login"]),
     ({"volume": False}, ["login"]),
+    # GN-67: a volume left by an unfinished login, and a CLI that could not be asked.
+    ({"signed_in": False}, ["login"]),
+    ({"signed_in": None}, ["signin_check"]),
     ({}, []),
 ])
 def test_all_permissions_says_what_is_missing(monkeypatch, state, expected):
@@ -178,6 +181,7 @@ def test_all_permissions_says_what_is_missing(monkeypatch, state, expected):
     monkeypatch.setattr(sandbox, "docker_running", lambda: state.get("running", True))
     monkeypatch.setattr(sandbox, "docker_available", lambda image: state.get("image", True))
     monkeypatch.setattr(sandbox, "docker_volume_exists", lambda volume: state.get("volume", True))
+    monkeypatch.setattr(sandbox, "agent_signed_in", lambda agent, image: state.get("signed_in", True))
     steps = sandbox.sandbox_setup("codex", "baton-agents-sandbox:latest")
     assert [s["step"] for s in steps] == expected
     text = sandbox.setup_text(EN, steps)

@@ -9,9 +9,9 @@
     <a href="/townhall" class="back-link">← {{ t.th_back }}</a>
     <h1>{{ session.topic }}</h1>
     <div class="muted small">
-      <span class="th-pill is-{{ session.status }}">{{ session.status }}</span>
+      <span class="th-pill is-{{ session.status }}">{{ t.get('th_st_' ~ session.status, session.status) }}</span>
       {% if session.budget_reached %}<span class="th-pill is-running">{{ t.th_budget_hit }}</span>{% endif %}
-      · {{ session.mode }} · {{ session.started_at|when }}
+      · {{ t.get('th_mode_name_' ~ session.mode, session.mode) }} · {{ session.started_at|when }}
       · {% for p in session.participants %}{{ p.name }}{% if p.model %} (<code>{{ p.model }}</code>){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
     </div>
   </div>

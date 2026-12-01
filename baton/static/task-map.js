@@ -7,6 +7,8 @@
   if (!root || !dataEl || !strEl) return;
 
   var S = JSON.parse(strEl.textContent || "{}");
+  // Drawn icons from static/icons.js (loaded first by base.html), not text symbols.
+  function ic(name) { return window.HuoIcon ? window.HuoIcon.html(name) : ""; }
   var csrf = root.dataset.csrf || "";
 
   var W = 216, H = 86, GY = 12;
@@ -1213,7 +1215,7 @@
     if (!el) return;
     el.className = "tm-sync" + (ui.syncState ? " " + ui.syncState : "");
     if (ui.syncState === "saving") el.textContent = S.saving;
-    else if (ui.syncState === "saved") el.textContent = "✓ " + S.saved;
+    else if (ui.syncState === "saved") el.innerHTML = ic("check") + " " + esc(S.saved);
     else if (ui.syncState === "err") el.textContent = "!";
     else el.textContent = "";
   }
@@ -1266,7 +1268,7 @@
         return '<button type="button" data-view="' + view + '" aria-pressed="' + (ui.view === view) + '">' + esc(S[view]) + '</button>';
       }).join("") + '</span><div class="tm-chips"' + (ui.view === "board" ? " hidden" : "") + '>' + chips + "</div>" +
       '<button type="button" class="tm-btn' + (groupsOpen || ui.hiddenGroups.size ? " on" : "") + '" id="tm-groups" aria-haspopup="true">' +
-        esc(S.groups) + (ui.hiddenGroups.size ? " " + shownGroups + "/" + state.groups.length : "") + " ▾</button>" +
+        esc(S.groups) + (ui.hiddenGroups.size ? " " + shownGroups + "/" + state.groups.length : "") + " " + ic("down") + "</button>" +
       (filtersOn() ? '<button type="button" class="tm-btn" id="tm-clear-filters">' + esc(S.clear_filters) + "</button>" : "") +
       (chain ? '<span class="tm-legend" id="tm-legend"><span class="tm-legend-up">' +
         esc((S.chain_up || "%s before").replace("%s", String(chain.up.size))) + '</span><span class="tm-legend-down">' +
@@ -1275,16 +1277,16 @@
       '<button type="button" class="tm-btn" id="tm-save-now" hidden>' + esc(S.save_now) + "</button>" +
       '<span id="tm-sync" class="tm-sync"></span>' +
       '<input class="tm-search" id="tm-search" aria-label="' + esc(S.filter) + '" placeholder="' + esc(S.filter) + '" value="' + esc(ui.filter) + '">' +
-      '<button type="button" class="tm-btn' + (displayOpen ? " on" : "") + '" id="tm-display"' + (ui.view === "board" ? " hidden" : "") + '>' + esc(S.display) + " ▾</button>" +
+      '<button type="button" class="tm-btn' + (displayOpen ? " on" : "") + '" id="tm-display"' + (ui.view === "board" ? " hidden" : "") + '>' + esc(S.display) + " " + ic("down") + "</button>" +
       '<span class="tm-seg"' + (ui.view === "board" ? " hidden" : "") + '>' +
-        '<button type="button" id="tm-zout" aria-label="Zoom out">−</button>' +
+        '<button type="button" id="tm-zout" aria-label="' + esc(S.zoom_out) + '" title="' + esc(S.zoom_out) + '">' + ic("minus") + '</button>' +
         '<span class="tm-zoomv">' + Math.round(ui.zoom * 100) + "%</span>" +
-        '<button type="button" id="tm-zin" aria-label="Zoom in">+</button>' +
+        '<button type="button" id="tm-zin" aria-label="' + esc(S.zoom_in) + '" title="' + esc(S.zoom_in) + '">' + ic("plus") + '</button>' +
         '<button type="button" id="tm-fit" title="' + esc(S.fit_title) + '">' + esc(S.fit) + "</button>" +
       "</span>" +
-      (editable ? '<button type="button" class="tm-btn" id="tm-undo"' + (undoStack.length ? "" : " disabled") + ' title="' + esc(S.undo) + ' (Ctrl+Z)">↶</button>' : "") +
-      (editable ? '<button type="button" class="tm-btn" id="tm-redo"' + (redoStack.length ? "" : " disabled") + ' title="' + esc(S.redo) + ' (Ctrl+Shift+Z)">↷</button>' : "") +
-      '<button type="button" class="tm-btn" id="tm-reload" title="' + esc(S.reload) + '">↻</button>' +
+      (editable ? '<button type="button" class="tm-btn" id="tm-undo"' + (undoStack.length ? "" : " disabled") + ' title="' + esc(S.undo) + ' (Ctrl+Z)" aria-label="' + esc(S.undo) + '">' + ic("undo") + '</button>' : "") +
+      (editable ? '<button type="button" class="tm-btn" id="tm-redo"' + (redoStack.length ? "" : " disabled") + ' title="' + esc(S.redo) + ' (Ctrl+Shift+Z)" aria-label="' + esc(S.redo) + '">' + ic("redo") + '</button>' : "") +
+      '<button type="button" class="tm-btn" id="tm-reload" title="' + esc(S.reload) + '" aria-label="' + esc(S.reload) + '">' + ic("reload") + '</button>' +
       '<button type="button" class="tm-btn" id="tm-shortcuts" aria-label="' + esc(S.shortcuts) + '" title="' + esc(S.shortcuts) + '">?</button>' +
       '<button type="button" class="tm-btn" id="tm-md">' + esc(S.source) + "</button>" +
       (editable ? '<button type="button" class="tm-btn" id="tm-group">' + esc(S.new_group) + "</button>" : "") +
@@ -1563,12 +1565,12 @@
       if (di && di.foldable) {
         var label = (S.done_stub || "%s done").replace("%s", String(di.doneCount));
         var title = di.folded ? S.fold_toggle_show : S.fold_toggle_hide;
-        foldPill = '<button type="button" class="tm-lane-fold" data-act="fold-toggle" data-g="' + esc(l.g.id) + '" title="' + esc(title) + '">✓ ' + esc(label) + " " + (di.folded ? "▸" : "▾") + "</button>";
+        foldPill = '<button type="button" class="tm-lane-fold" data-act="fold-toggle" data-g="' + esc(l.g.id) + '" title="' + esc(title) + '">' + ic("check") + " " + esc(label) + " " + ic(di.folded ? "right" : "down") + "</button>";
       }
       if (di && di.folded && !l.ts.length) {
         var stubLabel = (S.done_stub || "%s done").replace("%s", String(di.doneCount));
         stubsHtml += '<button type="button" class="tm-done-stub" data-act="fold-toggle" data-g="' + esc(l.g.id) +
-          '" style="left:' + (l.x + LANE_PAD) + "px;top:" + (l.y + LANE_HEAD + LANE_PAD) + "px;width:" + W + 'px;height:44px">✓ ' + esc(stubLabel) + " ▸</button>";
+          '" style="left:' + (l.x + LANE_PAD) + "px;top:" + (l.y + LANE_HEAD + LANE_PAD) + "px;width:" + W + 'px;height:44px">' + ic("check") + " " + esc(stubLabel) + " " + ic("right") + "</button>";
       }
       return '<div class="tm-lane" data-g="' + esc(l.g.id) + '" style="left:' + l.x + "px;top:" + l.y + "px;width:" + l.w + "px;height:" + l.hh + 'px">' +
         '<div class="tm-lane-head">' +
@@ -1578,8 +1580,8 @@
           '<span class="tm-lane-count">' + done + "/" + all.length + "</span>" +
           '<span class="tm-lane-bar"><i style="width:' + pct + '%"></i></span>' +
           foldPill +
-          (editable ? '<button type="button" class="tm-ibtn" data-act="add-lane" data-g="' + esc(l.g.id) + '" title="' + esc(S.add_in_group) + '">+</button>' : "") +
-          (editable && !all.length && state.groups.length > 1 ? '<button type="button" class="tm-ibtn" data-act="lane-del" data-g="' + esc(l.g.id) + '" title="' + esc(S.del_group) + '">✕</button>' : "") +
+          (editable ? '<button type="button" class="tm-ibtn" data-act="add-lane" data-g="' + esc(l.g.id) + '" title="' + esc(S.add_in_group) + '" aria-label="' + esc(S.add_in_group) + '">' + ic("plus") + '</button>' : "") +
+          (editable && !all.length && state.groups.length > 1 ? '<button type="button" class="tm-ibtn" data-act="lane-del" data-g="' + esc(l.g.id) + '" title="' + esc(S.del_group) + '" aria-label="' + esc(S.del_group) + '">' + ic("x") + '</button>' : "") +
         "</div></div>";
     }).join("");
 
@@ -1598,7 +1600,7 @@
           (editable && !t.done && !t.owner && (state.merged_items || []).includes(t.id) ?
             '<button type="button" class="tm-c-subs" data-act="merged-done" data-id="' + esc(t.id) + '" title="' +
             esc(S.merged_pending) + '">' + esc(S.mark_done) + '</button>' : "") +
-          (subs.length ? '<button type="button" class="tm-c-subs" data-act="subs" data-id="' + esc(t.id) + '" title="' + esc(S.toggle_subs) + '">☑ ' + subsDone + "/" + subs.length + " " + (open ? "▴" : "▾") + "</button>" : "") +
+          (subs.length ? '<button type="button" class="tm-c-subs" data-act="subs" data-id="' + esc(t.id) + '" title="' + esc(S.toggle_subs) + '">' + ic("box-on") + " " + subsDone + "/" + subs.length + " " + ic(open ? "up" : "down") + "</button>" : "") +
           (t.owner ? "<span>" + esc(state.owner_tag || "(Owner)") + "</span>" : "") +
           (ag ? '<span class="tm-c-agent">· ' + esc(ag) + "</span>" : "") +
           (t.done && t.date ? "<span>" + esc(t.date) + "</span>" : "") +
@@ -1639,7 +1641,7 @@
             '" data-from="' + esc(dId) + '" data-to="' + esc(t.id) + '"' +
             (isTrans ? ' data-trans="1"' : "") + ' d="' + ep.d + '"/>';
         if (isSel && editable) {
-          delBtn = '<button type="button" class="tm-edge-del" data-act="edge-del" style="left:' + ep.mx + "px;top:" + ep.my + 'px">✕ ' + esc(S.unlink) + " " + esc(dId) + " → " + esc(t.id) + "</button>";
+          delBtn = '<button type="button" class="tm-edge-del" data-act="edge-del" style="left:' + ep.mx + "px;top:" + ep.my + 'px">' + ic("x") + " " + esc(S.unlink) + " " + esc(dId) + " → " + esc(t.id) + "</button>";
         }
       });
     });
@@ -1722,7 +1724,7 @@
     var subsDone = subs.filter(function (x) { return x.done; }).length;
 
     panelEl.innerHTML =
-      '<div class="tm-p-head"><span class="tm-c-id">' + esc(t.id) + '</span><span class="tm-badge st-' + st + '">' + esc(statusLabel(st)) + '</span><span class="tm-spacer"></span><button type="button" class="tm-ibtn" id="tm-p-close" aria-label="' + esc(S.close) + '">✕</button></div>' +
+      '<div class="tm-p-head"><span class="tm-c-id">' + esc(t.id) + '</span><span class="tm-badge st-' + st + '">' + esc(statusLabel(st)) + '</span><span class="tm-spacer"></span><button type="button" class="tm-ibtn" id="tm-p-close" aria-label="' + esc(S.close) + '">' + ic("x") + '</button></div>' +
       '<label class="tm-f"><span>' + esc(S.title) + '</span><input type="text" id="tm-p-title" maxlength="200" value="' + esc(t.title) + '"' + dis + "></label>" +
       '<label class="tm-chk"><input type="checkbox" id="tm-p-owner"' + (t.owner ? " checked" : "") + dis + "><span>" + esc((S.owner_chk || "%s").replace("%s", state.owner_tag || "(Owner)")) + "</span></label>" +
       '<label class="tm-f"><span>' + esc(S.group) + '</span><select id="tm-p-group"' + dis + ">" +
@@ -1735,7 +1737,7 @@
         ((t.deps || []).length ? t.deps.map(function (d) {
           var dt = T(d);
           return '<span class="tm-dep"><span title="' + esc(dt ? dt.title : d) + '"><b class="tm-mono">' + esc(d) + "</b> " + esc(dt ? dt.title : "") + "</span>" +
-            (editable ? '<button type="button" data-undep="' + esc(d) + '" title="' + esc(S.unlink) + '">✕</button>' : "") + "</span>";
+            (editable ? '<button type="button" data-undep="' + esc(d) + '" title="' + esc(S.unlink) + '" aria-label="' + esc(S.unlink) + '">' + ic("x") + '</button>' : "") + "</span>";
         }).join("") : '<span class="tm-muted">' + esc(S.deps_none) + "</span>") +
       "</div>" +
         (editable ? '<select id="tm-p-add-dep"><option value="">' + esc(S.dep_add) + "</option>" +
@@ -1747,13 +1749,13 @@
         (blocks.length ? blocks.map(function (d) {
           var dt = T(d);
           return '<span class="tm-dep"><span><b class="tm-mono">' + esc(d) + "</b> " + esc(dt ? dt.title : "") + "</span>" +
-            (editable ? '<button type="button" data-unblock="' + esc(d) + '" title="' + esc(S.unlink) + '">✕</button>' : "") + "</span>";
+            (editable ? '<button type="button" data-unblock="' + esc(d) + '" title="' + esc(S.unlink) + '" aria-label="' + esc(S.unlink) + '">' + ic("x") + '</button>' : "") + "</span>";
         }).join("") : '<span class="tm-muted">' + esc(S.blocks_none) + "</span>") +
       "</div></div>" +
       '<div class="tm-f"><span>' + esc(S.subs) + (subs.length ? " · " + subsDone + "/" + subs.length : "") + "</span>" +
         subs.map(function (x, i) {
           return '<div class="tm-subrow ' + (x.done ? "done" : "") + '"><input type="checkbox" data-subchk="' + i + '"' + (x.done ? " checked" : "") + dis + '><input type="text" data-subtxt="' + i + '" value="' + esc(x.text) + '"' + dis + ">" +
-            (editable ? '<button type="button" class="tm-ibtn" data-subdel="' + i + '">✕</button>' : "") + "</div>";
+            (editable ? '<button type="button" class="tm-ibtn" data-subdel="' + i + '" title="' + esc(S.del) + '" aria-label="' + esc(S.del) + '">' + ic("x") + '</button>' : "") + "</div>";
         }).join("") +
         (editable ? '<div class="tm-subrow"><span style="width:13px"></span><input type="text" id="tm-p-subnew" placeholder="' + esc(S.sub_add) + '"></div>' : "") +
       "</div>" +

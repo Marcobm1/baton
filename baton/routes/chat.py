@@ -298,7 +298,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "plan": t["ag_plan"], "plan_of": t["ag_plan_of"], "plan_done": t["ag_plan_done"],
         "doc_reading": t["doc_reading"], "doc_cut": t["doc_cut"], "doc_pages": t["doc_pages"],
         "doc_of_context": t["doc_of_context"], "doc_tokens": t["doc_tokens"], "doc_err_broken": t["doc_err_broken"],
-        "doc_too_much": t["doc_too_much"],
+        "doc_too_much": t["doc_too_much"], "remove": t["tm_unlink"],
         "notes": t["notes_nav"], "notes_off": t["notes_off"], "notes_review": t["notes_review"],
         "notes_include": t["notes_include"], "notes_open": t["notes_open"], "notes_global": t["notes_global"],
         "notes_here": t["notes_here"], "notes_chars": t["notes_chars"], "notes_proposed": t["notes_proposed"],

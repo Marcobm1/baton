@@ -918,7 +918,7 @@
             row.disabled = !!item.radio.disabled;
             var top = mkEl("span", "cc-pop-mode-head");
             top.appendChild(mkEl("span", "cc-pop-mode-title", item.title));
-            if (active) top.appendChild(mkEl("span", "cc-pop-check", "✓"));
+            if (active && window.HuoIcon) top.appendChild(mkEl("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));
             row.appendChild(top);
             if (item.desc) row.appendChild(mkEl("span", "cc-pop-mode-desc", item.desc));
             row.addEventListener("click", function () {
@@ -945,7 +945,7 @@
             row.type = "button";
             var top = mkEl("span", "cc-pop-mode-head");
             top.appendChild(mkEl("span", "cc-pop-mode-title", item[1]));
-            if (active) top.appendChild(mkEl("span", "cc-pop-check", "✓"));
+            if (active && window.HuoIcon) top.appendChild(mkEl("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));
             row.appendChild(top);
             if (item[2]) row.appendChild(mkEl("span", "cc-pop-mode-desc", item[2]));
             row.addEventListener("click", function () {

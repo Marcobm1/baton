@@ -13,6 +13,10 @@
     return STR[key] || fallback;
   }
 
+  // Drawn icons from static/icons.js (loaded first by base.html), not text symbols.
+  function iconHtml(name) { return window.HuoIcon ? window.HuoIcon.html(name) : ""; }
+  function icon(name) { return window.HuoIcon ? window.HuoIcon.el(name) : document.createTextNode(""); }
+
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -117,7 +121,7 @@
         var item = (ul || ol)[1];
         var chk = ul && item.match(/^\[([ xX])\]\s+(.*)$/);
         if (chk) {
-          var mark = chk[1].toLowerCase() === "x" ? "☑" : "☐";
+          var mark = iconHtml(chk[1].toLowerCase() === "x" ? "box-on" : "box");
           out.push('<li class="md-check">' + mark + " " + inline(chk[2]) + "</li>");
         } else {
           out.push("<li>" + inline(item) + "</li>");
@@ -143,7 +147,7 @@
     var original = btn.textContent;
     try {
       navigator.clipboard.writeText(code.textContent || "").then(function () {
-        btn.textContent = "✓";
+        btn.replaceChildren(icon("check"));
         setTimeout(function () { btn.textContent = original; }, 1400);
       });
     } catch (e) {}
@@ -272,7 +276,8 @@
         ren.type = "button";
         ren.className = "thread-act";
         ren.title = labels.rename || "Rename";
-        ren.textContent = "✎";
+        ren.setAttribute("aria-label", ren.title);
+        ren.appendChild(icon("edit"));
         ren.addEventListener("click", function (ev) {
           ev.stopPropagation();
           var next = window.prompt(labels.rename || "Rename", th.title || "");
@@ -293,7 +298,8 @@
         del.type = "button";
         del.className = "thread-act danger";
         del.title = labels.del || "Delete";
-        del.textContent = "✕";
+        del.setAttribute("aria-label", del.title);
+        del.appendChild(icon("x"));
         del.addEventListener("click", function (ev) {
           ev.stopPropagation();
           if (!window.confirm(labels.delConfirm || "Delete this conversation?")) return;
@@ -435,7 +441,8 @@
         folderBadge.hidden = !folder;
       }
       if (branchBadge) {
-        branchBadge.textContent = branch ? "⎇ " + branch : "";
+        branchBadge.replaceChildren();
+        if (branch) branchBadge.append(icon("branch"), " " + branch);
         branchBadge.title = branch || "";
         branchBadge.hidden = !branch;
       }
@@ -546,8 +553,10 @@
       var limit = !doc.error && !doc.pending && opts.contextLimit ? opts.contextLimit() : 0;
       if (limit && doc.tokens > limit * 0.8) chip.classList.add("is-warn");
       if (onRemove) {
-        var rm = el("button", "attach-rm", "✕");
+        var rm = el("button", "attach-rm");
         rm.type = "button";
+        rm.setAttribute("aria-label", T.remove || "Remove");
+        rm.appendChild(icon("x"));
         rm.addEventListener("click", onRemove);
         chip.appendChild(rm);
       }
@@ -565,7 +574,8 @@
         var rm = document.createElement("button");
         rm.type = "button";
         rm.className = "attach-rm";
-        rm.textContent = "✕";
+        rm.setAttribute("aria-label", T.remove || "Remove");
+        rm.appendChild(icon("x"));
         rm.addEventListener("click", function () { items.splice(idx, 1); renderBar(); changed(); });
         wrap.appendChild(img);
         wrap.appendChild(rm);
@@ -938,8 +948,12 @@
           row.appendChild(main);
           var right = mk("span", "cc-pop-opt-right");
           if (opt.hasAttribute("data-payg")) right.appendChild(mk("span", "cc-pop-tag warn", "PAYG"));
-          if (opt.dataset && opt.dataset.branch) right.appendChild(mk("span", "cc-pop-tag", "⎇ " + opt.dataset.branch));
-          if (active) right.appendChild(mk("span", "cc-pop-check", "✓"));
+          if (opt.dataset && opt.dataset.branch) {
+            var tag = mk("span", "cc-pop-tag");
+            tag.append(icon("branch"), " " + opt.dataset.branch);
+            right.appendChild(tag);
+          }
+          if (active) right.appendChild(mk("span", "cc-pop-check")).appendChild(icon("check"));
           row.appendChild(right);
           row.addEventListener("click", function () {
             selectEl.value = opt.value;
@@ -1024,7 +1038,8 @@
         btn.innerHTML = "";
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
-        btn.appendChild(mk("span", "cc-chip-caret", locked ? "" : "▾"));
+        var caret = btn.appendChild(mk("span", "cc-chip-caret"));
+        if (!locked) caret.appendChild(icon("down"));
         btn.title = locked ? ((cfg.title || "") + " · " + (labels.locked || "Locked")) : (cfg.title || text);
         if (locked && openId === cfg.id) close(false);
       });
@@ -1121,7 +1136,7 @@
     if (!btn) return;
     var label = busy ? (T.stop || "Stop") : (T.send || "Send");
     var icon = btn.querySelector(".cc-send-icon"), text = btn.querySelector(".cc-send-text");
-    if (icon && text) { icon.textContent = busy ? "■" : "↑"; text.textContent = label; }
+    if (icon && text) { icon.innerHTML = iconHtml(busy ? "stop" : "send"); text.textContent = label; }
     else btn.textContent = label;
     btn.setAttribute("aria-label", label);
     btn.title = label;

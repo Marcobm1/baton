@@ -274,3 +274,28 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   case in the text face. Uppercase monospace stays for state chips only.
 - **Copy:** "New task"; shorter queue, merge, token and map hints; "1 job".
 
+
+## Copy and language clean-up (RV-C2 / GN-57, 2026-12-01)
+
+- **Icons in scripts:** `static/icons.js` (loaded in `<head>` before every page
+  script) gives scripts the same SVG set as the `icon()` macro:
+  `HuoIcon.html(name)` for HTML strings, `HuoIcon.el(name)` for DOM nodes. The
+  task map and the chat no longer write ✓ ✕ ☑ ☐ ▾ ▸ ↶ ↷ ↻ ✎ ⎇ ■ −. Icon-only
+  buttons carry an `aria-label`. `tests/test_copy_cleanup.py` checks that both
+  sets draw the same paths and that the scripts hold none of those symbols.
+- **Stored English, shown translated:** task messages and quota errors stay in
+  English where they are stored (logs, API, notifications, and old tasks keep
+  working). `baton/stored_text.py` translates them when a page shows them (the
+  `stored` template filter), sentence by sentence; text Baton did not write (an
+  exception, a git error) is left as it is. *Alternative not taken:* storing an
+  i18n key plus arguments on each task. It would need a migration for every
+  saved task and changes to every place that writes a message, for the same
+  result on screen.
+- **Quotas:** "Claude /30m · Codex /60m (8-24h)" became "Automatic check:
+  Claude every 30 min, Codex every 60 min, from 8:00 to 24:00 · last: …".
+- **Ranking:** the statistics column keeps one line of counts; the three
+  per-criterion scores open under **By criterion**.
+- **Help texts:** none over 160 characters (`test_no_ui_text_over_160_characters`).
+- **Town Hall:** session status (running, completed, failed, cancelled) and
+  mode (council, open floor) are shown in the page's language, also when the
+  list repaints a finished session.

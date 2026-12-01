@@ -183,6 +183,13 @@ def test_townhall_demo_council_end_to_end_sse_markdown_and_task_bridge(tmp_path,
     assert "/chat?folder=u/demo" in html
     assert f"/townhall/{sid}.md" in html
 
+    # GN-57: status and mode are shown in the page's language, not as stored ("completed", "council").
+    assert '<span class="th-pill is-completed">Terminada</span>' in html
+    assert "· Consejo ·" in html
+    listing = client.get("/townhall").text
+    assert '<span class="th-pill is-completed">Terminada</span>' in listing
+    assert ">completed<" not in listing
+
     # Markdown export endpoint.
     md = client.get(f"/townhall/{sid}.md")
     assert md.status_code == 200

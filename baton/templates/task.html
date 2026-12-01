@@ -49,7 +49,7 @@
     <p><strong>{{ t.last_step }}</strong> · <span id="task-last-step">{{ task.steps|last or t.no_step }}</span></p>
     <p id="task-progress">{{ report.progress|truncate(240) if report.progress else t.no_progress }}</p>
   {% elif task.status == 'queued' %}
-    {% if task.message %}<p>{{ task.message }}</p>{% elif queue %}
+    {% if task.message %}<p>{{ task.message|stored }}</p>{% elif queue %}
     <p class="queue-info"><span class="pill prio-{{ task.priority }}">{{ t.priority }} · {{ t['prio_' ~ task.priority] }}</span>
       <strong>{{ t.queue_pos|format(queue.position|ordinal) }}</strong> · {{ t.waiting_for }}
       {% if queue.waiting_for %}<a href="/tasks/{{ queue.waiting_for.id }}">{{ queue.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(queue.running, queue.max) }}{% endif %}</p>
@@ -67,7 +67,7 @@
     <p class="muted">{{ t.cloud_after }}</p>
   {% else %}
     {% if report.failure or task.message or task.status != 'done' %}
-    <p><strong>{{ t.result }}</strong> · {{ t['failure_' ~ report.failure] if report.failure else task.message or t['st_' ~ task.status] }}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
+    <p><strong>{{ t.result }}</strong> · {{ t['failure_' ~ report.failure] if report.failure else task.message|stored or t['st_' ~ task.status] }}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
     {% endif %}
     {% if report.reason %}<p>{{ t.oc_cli_reason if task.agent == 'opencode' else t.cli_reason }} · {{ report.reason }}</p>{% endif %}
     {% if not task.summary and report.summary %}<p><strong>{{ t.agent_summary }}</strong> · {{ report.summary|truncate(240) }}</p>{% endif %}

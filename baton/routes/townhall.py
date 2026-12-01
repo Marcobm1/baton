@@ -222,6 +222,8 @@ async def townhall_page(request: Request, ctx: AppContext = CTX):
         "add_model": ctx.t["th_add_model"],
         "moderator_pick": ctx.t["th_moderator_pick"],
         "slot_label": ctx.t["th_slot_label"],
+        # The list repaints a running session's pill when it ends.
+        "statuses": {st: ctx.t["th_st_" + st] for st in ("running", "completed", "failed", "cancelled")},
     }
     return ctx.page(
         request,

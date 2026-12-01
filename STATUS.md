@@ -4,7 +4,7 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Sync the STATUS.md size rule to townhall
-updated: 2026-11-30
+updated: 2026-12-01
 updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: GN-57: scripts draw SVG icons, stored English messages shown translated, help texts ≤160 characters ([how](docs/design.md#copy-and-language-clean-up-rv-c2--gn-57-2026-12-01)).
 - 2026-11-30: GN-64: `baton status compact` moves finished tasks, old decisions and old log lines to `docs/`; `baton check` warns per section ([how](docs/status-size.md)).
 - 2026-11-30: GN-56: the map tells upstream from downstream, filters by group and state, and routes long arrows around cards ([how](docs/project-detail.md#three-ideas-from-kanvas-gn-56-2026-11-30)).
-- 2026-11-30: CH-13: messages written while a local model works wait in a queue; with tools, Send now joins the running loop at its next round ([how](docs/local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -64,11 +64,6 @@ links:
   Verify: the test passes 50 runs in a row on Windows.
   Recommended: codex, gpt-6.2-sol, high
 ### Interface (UI)
-- [ ] [GN-57] RV-C2: Remaining copy and language clean-up (after: GN-53)
-  Left out of RV-C: symbols drawn by scripts (`task-map.js`, `chat-common.js`), task messages and quota
-  errors stored in English, the cryptic refresh line on Quotas, the long statistics column on Ranking,
-  13 help texts over 160 characters, and Town Hall session status and mode shown untranslated.
-  Recommended: claude-code, opus, medium
 - [ ] [GN-49] Retry: make the pages faster, with before/after timings
   Two OpenCode attempts failed on 2026-11-25 (exit code 1) and nobody retried. Measure first (page load,
   `/api` response times, static asset size), fix the slowest parts, and report a before/after table.
@@ -91,9 +86,9 @@ links:
 - 2026-11-27 (Marco): The visible brand is **Huo**. The package, CLI, `BATON_*` variables, `~/.baton` and the scheduled task keep the Baton name.
 
 ## Log
+- 2026-12-01 (claude-code): GN-57: `icons.js` for scripts, `stored_text.py` translates task messages and quota errors on display, readable Quotas check line, Ranking criteria folded, Town Hall status/mode translated, 15 long texts shortened.
 - 2026-11-30 (claude-code): merged GN-50, GN-64 and GN-71 by hand (STATUS.md conflicts, a lint error); fixed a Town Hall test that failed near midnight; added GN-76 and GN-77.
 - 2026-11-30 (claude-code): GN-71: Telegram reports built from the report sections (HTML, escaped, under 4096); webhook unchanged; added GN-75 (Marco).
 - 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
 - 2026-11-30 (claude-code): GN-64: `baton status compact` and per-section caps; ran here, 21.6 KB -> 8 KB. GN-71/72 specs moved to their docs.
 - 2026-11-30 (claude-code): added GN-72 (Marco): select queued tasks on /tasks, bulk priority/top/bottom/cancel and manual order.
-- 2026-11-30 (claude-code): added GN-71 (Marco): longer Telegram task reports with summary, goals met, changes, map changes, next steps and a link.

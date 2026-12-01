@@ -10,12 +10,15 @@
 <div class="page-head">
   <h2>{{ t.quotas }}</h2>
   {% if sched.enabled %}
-  <span class="muted small">
-    {% if sched.claude_minutes %}Claude /{{ sched.claude_minutes }}m{% endif %}
-    {% if sched.claude_minutes and sched.codex_minutes %} · {% endif %}
-    {% if sched.codex_minutes %}Codex /{{ sched.codex_minutes }}m{% endif %}
-    {% if sched.hours %} ({{ sched.hours }}h){% endif %}
-    {% for name, r in sched_results.items() %} · {{ name|capitalize }} {% if r.ok %}<span class="ok-mark" title="{{ r.msg }}">{{ icon('check') }}</span>{% else %}<span class="stale" title="{{ r.msg }}">{{ icon('x') }}</span>{% endif %}{% endfor %}
+  {# Was "Claude /30m · Codex /60m (8-24h)": now a sentence, e.g.
+     "Automatic check: Claude every 30 min, Codex every 60 min, from 8:00 to 24:00". #}
+  {% set every = [] %}
+  {% if sched.claude_minutes %}{% set _ = every.append(t.sched_every|format('Claude', sched.claude_minutes)) %}{% endif %}
+  {% if sched.codex_minutes %}{% set _ = every.append(t.sched_every|format('Codex', sched.codex_minutes)) %}{% endif %}
+  {% set hours = sched.hours.split('-') if sched.hours else [] %}
+  <span class="muted small sched-line">
+    {{ t.sched_auto }}: {{ every|join(', ') }}{% if hours|length == 2 %}, {{ t.sched_hours|format(hours[0]|trim, hours[1]|trim) }}{% endif %}
+    {% if sched_results %} · {{ t.sched_last }}:{% for name, r in sched_results.items() %} {{ name|capitalize }} {% if r.ok %}<span class="ok-mark" title="{{ r.msg|stored }}">{{ icon('check') }}</span>{% else %}<span class="stale" title="{{ r.msg|stored }}">{{ icon('x') }}</span>{% endif %}{% endfor %}{% endif %}
   </span>
   {% endif %}
 </div>
@@ -51,8 +54,8 @@
 <p class="muted">{{ t.no_quotas }}</p>
 {% endif %}
 
-{% if go_error %}<p class="small"><span class="stale">OpenCode Go: {{ go_error }}</span></p>{% endif %}
-{% if gemini_error %}<p class="small"><span class="stale">Gemini: {{ gemini_error }}</span></p>{% endif %}
+{% if go_error %}<p class="small"><span class="stale">OpenCode Go: {{ go_error|stored }}</span></p>{% endif %}
+{% if gemini_error %}<p class="small"><span class="stale">Gemini: {{ gemini_error|stored }}</span></p>{% endif %}
 
 <h2 id="tokens" title="{{ t.tokens_help }}">{{ t.tokens_title }}</h2>
 {% if usage_error %}<p class="small"><span class="stale">{{ t.usage_failed % usage_error }}</span></p>{% endif %}

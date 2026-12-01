@@ -150,6 +150,53 @@
   </section>
 </div>
 
+{% if orch_enabled %}
+{# Orchestration (HU-03): an objective that colleagues carry out on Huo's queue. #}
+<section class="th-card" id="orchestrations">
+  <h2>{{ t.or_title }}</h2>
+  <p class="muted small">{{ t.or_sub }}</p>
+  {% if objectives %}
+  <ul class="th-list">
+    {% for ob in objectives[:8] %}
+    <li class="th-item">
+      <div>
+        <a href="/townhall/orchestrations/{{ ob.id }}"><strong class="orch-list-goal">{{ ob.goal[:160] }}</strong></a>
+        <div class="muted small">{{ ob.created_at|when }} · <code>{{ ob.workspace }}</code>{% if ob.lead %} · {{ ob.lead }}{% endif %}</div>
+      </div>
+      <span class="th-pill is-{{ ob.state }}">{{ t.get('or_st_' ~ ob.state, ob.state) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <details class="th-sched-new"{% if not objectives %} open{% endif %}>
+    <summary>{{ t.or_new }}</summary>
+    {% if orch_workspaces %}
+    <form class="th-form" method="post" action="/townhall/orchestrations">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="or-goal">{{ t.or_objective }}</label>
+      <textarea id="or-goal" name="goal" required maxlength="2000" placeholder="{{ t.or_goal_ph }}"></textarea>
+      <label for="or-criteria">{{ t.or_criteria }}</label>
+      <textarea id="or-criteria" name="criteria" required placeholder="{{ t.or_criteria_ph }}"></textarea>
+      <label for="or-constraints">{{ t.or_constraints }}</label>
+      <textarea id="or-constraints" name="constraints" placeholder="{{ t.or_constraints_ph }}"></textarea>
+      <label for="or-ws">{{ t.or_workspace }}</label>
+      <select id="or-ws" name="workspace" required>
+        {% for w in orch_workspaces %}
+        <option value="{{ w.key }}">{{ w.label }} · {{ t.get('or_ws_' ~ w.kind.value, w.kind.value) }}</option>
+        {% endfor %}
+      </select>
+      <div class="th-actions">
+        <span class="muted small">{{ t.or_new_help }}</span>
+        <button type="submit" class="btn primary">{{ t.or_create }}</button>
+      </div>
+    </form>
+    {% else %}
+    <p class="muted small">{{ t.or_no_workspaces }}</p>
+    {% endif %}
+  </details>
+</section>
+{% endif %}
+
 <section class="th-card">
   <h2>{{ t.th_schedules }}</h2>
   {% if schedules %}

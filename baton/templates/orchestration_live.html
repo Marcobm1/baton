@@ -1,0 +1,128 @@
+{# The live part of an orchestration page. Rendered with the page and again by
+   /townhall/orchestrations/{id}/live when the journal moves (orchestration.js).
+   Everything here is autoescaped server output: no model text reaches the page
+   as markup. `data-phase` changes when the decisions the owner can take change,
+   and then the script reloads the whole page instead of swapping this part. #}
+{% set a = o.actions %}
+<div class="orch-live-body" data-seq="{{ o.sequence }}"
+     data-phase="{{ o.state }}|{{ a.confirm_lead }}|{{ a.recommend_again }}|{{ a.retry_plan }}|{{ a.approve_mandate }}|{{ a.approve_attempt }}|{{ a.resume }}|{{ a.override|join(',') }}|{{ o.planning }}"
+     data-closed="{{ '1' if o.closed else '' }}">
+  <div class="orch-status">
+    <span class="th-pill is-{{ o.state }}">{{ t.get('or_st_' ~ o.state, o.state) }}</span>
+    <p class="orch-next">
+      {% if o.planning %}{{ t.or_next_planning }}
+      {% elif a.confirm_lead %}{{ t.or_next_confirm }}
+      {% elif a.recommend_again %}{{ t.or_next_no_lead }}
+      {% elif a.retry_plan %}{{ t.or_next_plan_failed }}
+      {% elif a.approve_mandate %}{{ t.or_next_mandate }}
+      {% elif a.approve_attempt %}{{ t.or_next_attempt }}
+      {% elif o.state == 'paused' %}{{ t.or_next_paused }}
+      {% elif o.state == 'active' %}{{ t.or_next_active }}
+      {% elif o.state == 'stopping' %}{{ t.or_next_stopping }}
+      {% else %}{{ t.or_next_closed }}{% endif %}
+    </p>
+    {% if o.status_reason and o.state in ('paused', 'failed', 'completed', 'cancelled') %}
+    <p class="muted small">{{ o.status_reason }}</p>
+    {% endif %}
+    {% if o.error %}<p class="orch-error small" role="status">{{ o.error }}</p>{% endif %}
+  </div>
+
+  <div class="orch-facts small">
+    <div><span class="muted">{{ t.or_lead }}</span>
+      {% if o.lead.id %}<strong>{{ labels.get(o.lead.id, o.lead.id) }}</strong>{% if o.lead.model %} <code>{{ o.lead.model }}</code>{% endif %} · {{ t.or_epoch }} {{ o.lead.epoch }}
+      {% elif o.lead.recommendation %}{{ t.or_recommended }}: <strong>{{ labels.get(o.lead.recommendation.lead_id, o.lead.recommendation.lead_id) }}</strong>
+      {% else %}—{% endif %}
+    </div>
+    {% if o.worker.id %}<div><span class="muted">{{ t.or_worker }}</span> <strong>{{ labels.get(o.worker.id, o.worker.id) }}</strong>{% if o.worker.model %} <code>{{ o.worker.model }}</code>{% endif %}</div>{% endif %}
+    {% if o.mandate %}<div><span class="muted">{{ t.or_mandate }}</span> m{{ o.mandate.revision }} · {{ t.or_expires }} {{ o.mandate.expires_at[:16]|replace('T', ' ') }} UTC{% if o.mandate.revoked %} · <strong>{{ t.or_revoked }}</strong>{% endif %}</div>{% endif %}
+    {% for unit, b in o.budgets.items() %}
+    <div><span class="muted">{{ unit }}</span> {{ b.spent }}{% if b.reserved %} (+{{ b.reserved }}){% endif %}{% if b.limit is not none %} / {{ b.limit }}{% endif %}</div>
+    {% endfor %}
+  </div>
+
+  {% if o.plan %}
+  <h3>{{ t.or_dag }} <span class="muted small">v{{ o.plan.revision }}</span></h3>
+  <div class="orch-dag" data-orch-dag style="--layers: {{ o.plan.layers }}">
+    <svg class="orch-edges" aria-hidden="true" data-orch-edges></svg>
+    {% for layer in range(o.plan.layers) %}
+    <div class="orch-layer">
+      {% for task in o.plan.tasks if task.layer == layer %}
+      <article class="orch-node is-{{ task.state }}" data-orch-node="{{ task.id }}" data-deps='{{ task.depends_on|tojson }}'>
+        <header>
+          <code class="orch-node-id">{{ task.id }}</code>
+          <span class="th-pill is-{{ task.state }}">{{ t.get('or_ts_' ~ task.state, task.state) }}</span>
+        </header>
+        <p class="orch-node-text">{{ task.instruction }}</p>
+        {% if task.depends_on %}<p class="muted small">{{ t.or_after }} {% for d in task.depends_on %}<code>{{ d }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+        <details class="orch-node-more">
+          <summary>{{ t.or_details }}{% if task.attempts %} · {{ task.attempts|length }} {{ t.or_attempts }}{% endif %}</summary>
+          {% if task.capabilities %}
+          <ul class="orch-caps small">{% for c in task.capabilities %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+          {% endif %}
+          {% for at in task.attempts %}
+          <div class="orch-attempt small">
+            <strong>#{{ at.number }}</strong>
+            {% if at.outcome %}<span class="th-pill is-{{ at.outcome }}">{{ t.get('or_out_' ~ at.outcome, at.outcome) }}</span>
+            {% elif at.status %}<span class="th-pill is-running">{{ at.status }}</span>{% endif %}
+            {% if at.job_id %}<a href="/tasks/{{ at.job_id|urlencode }}">{{ t.or_queue_task }}</a>{% endif %}
+            {% if at.usage %}<span class="muted">· {% for u, n in at.usage.items() %}{{ u }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+            {% if at.reason %}<div class="muted">{{ at.reason }}</div>{% endif %}
+            {% if at.evidence %}
+            <ul class="orch-evidence">
+              {% for ev in at.evidence %}
+              <li>
+                {% if ev.kind == 'artifact' %}{{ t.or_ev_file }} <code>{{ ev.path }}</code> ({{ ev.action }}){% if ev.sha256 %} <span class="muted">sha256 {{ ev.sha256[:12] }}</span>{% endif %}
+                {% elif ev.kind == 'commit' %}{{ t.or_ev_commit }} <code>{{ ev.sha[:10] }}</code>{% if ev.branch %} <span class="muted">{{ ev.branch }}</span>{% endif %}
+                {% elif ev.kind == 'pull_request' %}{{ t.or_ev_pr }} {% if ev.safe_url %}<a href="{{ ev.safe_url }}" rel="noopener noreferrer" target="_blank">{{ ev.safe_url }}</a>{% else %}<code>{{ ev.url }}</code>{% endif %}
+                {% else %}<code>{{ ev.kind }}</code>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+          </div>
+          {% else %}
+          <p class="muted small">{{ t.or_no_attempts }}</p>
+          {% endfor %}
+        </details>
+      </article>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if o.plan.rationale %}<p class="muted small orch-rationale"><strong>{{ t.or_rationale }}</strong> {{ o.plan.rationale }}</p>{% endif %}
+  {% endif %}
+
+  <div class="orch-two">
+    <section>
+      <h3>{{ t.or_handoffs }}</h3>
+      {% if o.handoffs %}
+      <ul class="th-list">
+        {% for h in o.handoffs %}
+        <li class="th-item">
+          <div>
+            <strong>{{ labels.get(h['from'], h['from']) }} → {{ labels.get(h.to, h.to) }}</strong>
+            <span class="th-pill is-{{ h.outcome }}">{{ t.get('or_ho_' ~ h.outcome, h.outcome) }}</span>
+            <div class="muted small">{{ t.or_epoch }} {{ h.epoch }}{% if h.new_epoch %} → {{ h.new_epoch }}{% endif %} · {{ h.reason }}{% if h.closed and h.closed != h.reason %} · {{ h.closed }}{% endif %}</div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted small">{{ t.or_no_handoffs }}</p>
+      {% endif %}
+    </section>
+    <section>
+      <h3>{{ t.or_journal }}</h3>
+      <ol class="orch-journal small">
+        {% for ev in o.events %}
+        <li>
+          <span class="muted">{{ ev.seq }} · {{ ev.at[11:19] }}</span>
+          <code>{{ ev.kind }}</code>
+          <span class="muted">{{ labels.get(ev.actor, ev.actor) }}</span>
+          {% if ev.reason %}<div>{{ ev.reason }}</div>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+  </div>
+</div>

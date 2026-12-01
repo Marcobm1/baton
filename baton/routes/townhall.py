@@ -211,6 +211,9 @@ async def townhall_page(request: Request, ctx: AppContext = CTX):
     folders = _debate_folders(ctx)
     sessions = await asyncio.to_thread(ctx.townhall.store.list_sessions, limit=30)
     schedules = await asyncio.to_thread(ctx.townhall.store.list_schedules)
+    orch = ctx.orchestration
+    objectives = await asyncio.to_thread(orch.list_objectives, 30) if orch else []
+    orch_workspaces = await asyncio.to_thread(orch.workspaces) if orch else []
     picker_i18n = {
         "choose_family": ctx.t["th_choose_family"],
         "choose_model": ctx.t["th_choose_model"],
@@ -240,6 +243,9 @@ async def townhall_page(request: Request, ctx: AppContext = CTX):
         go_count=len(choices["go_models"]),
         oc_count=len(choices["oc_models"]),
         active_count=ctx.townhall.active_count(),
+        objectives=objectives,
+        orch_workspaces=orch_workspaces,
+        orch_enabled=orch is not None,
     )
 
 

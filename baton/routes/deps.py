@@ -75,6 +75,7 @@ class AppContext:
     find_agy_fn: Callable[[], str | None]
     find_claude_fn: Callable[[], str | None] = lambda: None
     find_codex_fn: Callable[[], str | None] = lambda: None
+    orchestration: Any = None   # OrchestrationService (HU-03)
     usage_cache: dict = field(default_factory=dict)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0

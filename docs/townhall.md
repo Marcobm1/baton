@@ -19,6 +19,10 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
    - **Telegram / Webhook notices:** `Notifier.notify_townhall()` sends a summary when a council finishes or fails (including scheduled runs).
 6. **Recurring schedules:** Weekly or interval-based debates (with custom 2–4 participant lineup, moderator, optional consensus guest, and `HH:MM-HH:MM` active window) are stored in `townhall.sqlite3` and checked every minute by Huo's background loop (`_quota_tick`). A due schedule starts the same way as **Run now** (see "Sessions in memory and scheduled runs" below).
 
+## Orchestration (HU-03)
+
+The **Orchestration** card on `/townhall` turns an objective into work by colleagues on Huo's queue: lead confirmation, mandate approval, live DAG, evidence, handoffs, override and Stop. See [orchestration-interface.md](orchestration-interface.md).
+
 ## Security invariants
 
 - **Read-only deliberation by default:** `townhall`'s CLI adapters invoke each provider with read-only / no-write flags and run `sanitize_env()` so Huo secrets (such as `BATON_ACCESS_KEY`, Telegram tokens, or `GITHUB_TOKEN`) are not leaked into agent subprocesses.

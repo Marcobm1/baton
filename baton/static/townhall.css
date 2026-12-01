@@ -248,3 +248,88 @@
 .th-advanced[open] > summary, .th-sched-new[open] > summary, .th-older[open] > summary { color: var(--ink); margin-bottom: .5rem; }
 .th-sched-new { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid var(--line); }
 
+
+/* Town Hall orchestration (HU-03): objective page, live DAG, decisions. */
+.th-pill.is-active, .th-pill.is-in_flight, .th-pill.is-dispatching, .th-pill.is-reviewing,
+.th-pill.is-planning, .th-pill.is-stopping { color: var(--warn); }
+.th-pill.is-accepted, .th-pill.is-succeeded { color: var(--ok); }
+.th-pill.is-paused, .th-pill.is-blocked, .th-pill.is-unsuccessful, .th-pill.is-refused,
+.th-pill.is-declined, .th-pill.is-expired, .th-pill.is-unavailable { color: var(--warn); }
+.th-pill.is-policy_violation { color: var(--bad); }
+
+.orch-goal { overflow-wrap: anywhere; }
+.orch-flash, .orch-error {
+  color: var(--bad);
+  overflow-wrap: anywhere;
+}
+.orch-flash {
+  margin: 0 0 1rem;
+  padding: .7rem .9rem;
+  border: 1px solid color-mix(in srgb, var(--bad) 40%, var(--line));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bad) 8%, var(--panel));
+}
+.orch-objective summary, .orch-decide > summary { cursor: pointer; font-weight: 600; }
+.orch-decide { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.orch-leads { border: 0; padding: 0; margin: .7rem 0; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
+.orch-leads legend { color: var(--muted); margin-bottom: .3rem; }
+.orch-approve { margin-top: .8rem !important; color: var(--ink) !important; }
+.orch-status { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; margin-bottom: .6rem; }
+.orch-next { margin: 0; font-weight: 550; }
+.orch-facts {
+  display: flex; flex-wrap: wrap; gap: .3rem 1.2rem;
+  padding: .55rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+}
+.orch-stale {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem;
+  margin-bottom: .6rem; color: var(--warn);
+}
+.orch-stale[hidden] { display: none; }
+
+.orch-dag {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--layers, 1), minmax(13rem, 1fr));
+  gap: 1rem 2.2rem;
+  overflow-x: auto;
+  padding: .4rem .1rem 1rem;
+}
+.orch-layer { display: flex; flex-direction: column; gap: .8rem; justify-content: center; }
+.orch-edges {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; overflow: visible;
+}
+.orch-edges path { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+.orch-node {
+  position: relative; z-index: 1;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: .55rem .7rem;
+  min-width: 0;
+}
+.orch-node header { display: flex; justify-content: space-between; align-items: center; gap: .4rem; }
+.orch-node-id { overflow-wrap: anywhere; }
+.orch-node-text { margin: .35rem 0; font-size: .86rem; overflow-wrap: anywhere; }
+.orch-node.is-accepted { border-left-color: var(--ok); }
+.orch-node.is-in_flight, .orch-node.is-dispatching, .orch-node.is-reviewing, .orch-node.is-ready { border-left-color: var(--warn); }
+.orch-node.is-failed, .orch-node.is-blocked, .orch-node.is-cancelled, .orch-node.is-unsuccessful { border-left-color: var(--bad); }
+.orch-node-more summary { cursor: pointer; font-size: .8rem; color: var(--muted); }
+.orch-caps, .orch-evidence { margin: .35rem 0; padding-left: 1.1rem; }
+.orch-caps code, .orch-evidence code { overflow-wrap: anywhere; }
+.orch-attempt { margin-top: .45rem; padding-top: .4rem; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
+.orch-rationale { overflow-wrap: anywhere; }
+
+.orch-two { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: .6rem; }
+@media (min-width: 980px) { .orch-two { grid-template-columns: 1fr 1fr; } }
+.orch-journal { margin: 0; padding: 0; list-style: none; max-height: 22rem; overflow-y: auto; }
+.orch-journal li { margin-bottom: .35rem; overflow-wrap: anywhere; }
+.orch-list-goal { overflow-wrap: anywhere; }
+
+/* Phone: the DAG reads top to bottom, one layer under the other. */
+@media (max-width: 700px) {
+  .orch-dag { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; overflow-x: visible; }
+  .orch-head h1 { font-size: 1.2rem; }
+  .th-head-actions { width: 100%; }
+}

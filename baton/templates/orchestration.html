@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% block title %}{{ o.goal[:48] }} · {{ t.or_title }} · {{ title }}{% endblock %}
+{% block refresh %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
+
+{% block main %}
+{% set a = o.actions %}
+<div class="th-head orch-head">
+  <div>
+    <a href="/townhall#orchestrations" class="back-link">← {{ t.th_back }}</a>
+    <h1 class="orch-goal">{{ o.goal }}</h1>
+    <div class="muted small">
+      {{ t.or_workspace }}: <code>{{ o.workspace.label }}</code>
+      · {{ t.get('or_ws_' ~ o.workspace.kind, o.workspace.kind) }}
+      · {{ o.created_at|when }}
+    </div>
+  </div>
+  <div class="th-head-actions">
+    {% if a.resume %}
+    <form method="post" action="/townhall/orchestrations/{{ o.id }}/resume">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn small">{{ t.or_resume }}</button>
+    </form>
+    {% endif %}
+    {% if a.stop %}
+    <form method="post" action="/townhall/orchestrations/{{ o.id }}/stop" data-orch-confirm="{{ t.or_stop_confirm }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn danger small">{{ t.or_stop }}</button>
+    </form>
+    {% endif %}
+    <a class="btn ghost small" href="/api/townhall/orchestrations/{{ o.id }}">JSON</a>
+  </div>
+</div>
+
+{% if flash %}<div class="orch-flash" role="alert">{{ flash }}</div>{% endif %}
+
+<details class="th-card orch-objective">
+  <summary>{{ t.or_objective }}</summary>
+  <h3>{{ t.or_criteria }}</h3>
+  <ul class="small">{% for c in o.criteria %}<li>{{ c.text }}</li>{% endfor %}</ul>
+  {% if o.constraints %}
+  <h3>{{ t.or_constraints }}</h3>
+  <ul class="small">{% for c in o.constraints %}<li>{{ c }}</li>{% endfor %}</ul>
+  {% endif %}
+</details>
+
+{# Owner decisions. Shown only when the journal allows them; the server checks again. #}
+{% if a.confirm_lead %}
+{% set rec = o.lead.recommendation %}
+<section class="th-card orch-decide">
+  <h2>{{ t.or_confirm_title }}</h2>
+  <p class="small">{{ rec.reason }}</p>
+  <form class="th-form" method="post" action="/townhall/orchestrations/{{ o.id }}/lead">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="recommendation" value="{{ rec.id }}">
+    <div class="th-row">
+      <div>
+        <label for="or-lead">{{ t.or_lead }}</label>
+        <select id="or-lead" name="lead">
+          {% for c in rec.candidates %}
+          <option value="{{ c }}"{% if c == rec.lead_id %} selected{% endif %}>{{ labels.get(c, c) }}{% if c == rec.lead_id %} ({{ t.or_recommended }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="or-lead-model">{{ t.or_model }}</label>
+        <input id="or-lead-model" name="lead_model" type="text" maxlength="120" placeholder="{{ t.or_model_ph }}">
+      </div>
+    </div>
+    <p class="muted small">{{ t.or_confirm_help }}</p>
+    <div class="th-actions"><span></span><button type="submit" class="btn primary">{{ t.or_confirm }}</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if a.recommend_again or a.retry_plan %}
+<section class="th-card orch-decide">
+  <form method="post" action="/townhall/orchestrations/{{ o.id }}/{{ 'recommend' if a.recommend_again else 'plan' }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="btn">{{ t.or_recommend_again if a.recommend_again else t.or_plan_again }}</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="th-card" id="orch-live"
+         data-live-url="/townhall/orchestrations/{{ o.id }}/live"
+         data-events-url="/api/townhall/orchestrations/{{ o.id }}/events">
+  <div class="th-live-head">
+    <h2>{{ t.or_progress }}</h2>
+    <span class="th-pill" data-orch-conn>{{ t.th_live_connecting if not o.closed else t.get('or_st_' ~ o.state, o.state) }}</span>
+  </div>
+  <div class="orch-stale" data-orch-stale hidden>
+    <span>{{ t.or_stale }}</span>
+    <button type="button" class="btn small" data-orch-reload>{{ t.or_reload }}</button>
+  </div>
+  <div data-orch-body>{% include "orchestration_live.html" %}</div>
+</section>
+
+{# Approvals sit under the plan they approve. #}
+{% if a.approve_mandate and o.draft %}
+{% set d = o.draft %}
+<section class="th-card orch-decide">
+  <h2>{{ t.or_mandate_title }}</h2>
+  <p class="small">{{ t.or_mandate_help }}</p>
+  <h3>{{ t.or_grants }}</h3>
+  <ul class="orch-caps small">{% for g in d.grants %}<li><code>{{ g }}</code>{% if g in d.writes %} <span class="th-pill is-paused">{{ t.or_write }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% if d.writes_locked %}
+  <p class="orch-error small" role="status">{{ t.or_writes_locked }}</p>
+  {% else %}
+  <form class="th-form" method="post" action="/townhall/orchestrations/{{ o.id }}/mandate">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="plan_revision" value="{{ d.plan_revision }}">
+    <div class="th-row">
+      <div>
+        <label for="or-worker">{{ t.or_worker }}</label>
+        <select id="or-worker" name="worker">
+          {% for w in d.workers %}<option value="{{ w }}"{% if w == d.default_worker %} selected{% endif %}>{{ labels.get(w, w) }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="or-worker-model">{{ t.or_model }}</label>
+        <input id="or-worker-model" name="worker_model" type="text" maxlength="120" placeholder="{{ t.or_model_ph }}">
+      </div>
+    </div>
+    <fieldset class="orch-leads">
+      <legend class="small">{{ t.or_may_lead }}</legend>
+      {% for l in d.leads %}
+      <label class="th-check"><input type="checkbox" name="leads" value="{{ l }}" checked> <span>{{ labels.get(l, l) }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <div class="th-row">
+      <div><label for="or-att">{{ t.or_max_attempts }}</label><input id="or-att" name="max_attempts" type="number" min="1" max="5" value="{{ d.defaults.max_attempts }}"></div>
+      <div><label for="or-conc">{{ t.or_max_concurrent }}</label><input id="or-conc" name="max_concurrent" type="number" min="1" max="4" value="{{ d.defaults.max_concurrent }}"></div>
+      <div><label for="or-turns">{{ t.or_max_turns }}</label><input id="or-turns" name="max_turns" type="number" min="1" max="200" value="{{ d.defaults.max_turns }}"></div>
+    </div>
+    <div class="th-row">
+      <div><label for="or-min">{{ t.or_max_minutes }}</label><input id="or-min" name="max_minutes" type="number" min="1" max="240" value="{{ d.defaults.max_minutes }}"></div>
+      <div><label for="or-budget">{{ t.or_budget }}</label><input id="or-budget" name="budget" type="number" min="1" max="100000" value="{{ d.defaults.budget }}"></div>
+      <div><label for="or-hours">{{ t.or_hours }}</label><input id="or-hours" name="hours" type="number" min="1" max="72" value="{{ d.defaults.hours }}"></div>
+    </div>
+    <label class="th-check"><input type="checkbox" name="review_each_attempt" value="1"> <span>{{ t.or_review_each }}</span></label>
+    <label class="th-check"><input type="checkbox" name="allow_replanning" value="1"> <span>{{ t.or_replanning }}</span></label>
+    <label class="th-check orch-approve"><input type="checkbox" name="approve" value="1" required> <span>{{ t.or_approve_check }}</span></label>
+    <div class="th-actions"><span class="muted small">{{ t.or_no_merge }}</span><button type="submit" class="btn primary">{{ t.or_approve }}</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if a.approve_attempt and o.pending %}
+<section class="th-card orch-decide">
+  <h2>{{ t.or_attempt_title }}</h2>
+  <p class="small">{{ t.or_attempt_help }} <code>{{ o.pending.task }}</code> #{{ o.pending.number }}
+    · {% for u, n in o.pending.reservation.items() %}{{ u }} ≤ {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <form method="post" action="/townhall/orchestrations/{{ o.id }}/attempt">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="attempt" value="{{ o.pending.attempt }}">
+    <button type="submit" class="btn primary">{{ t.or_attempt_approve }}</button>
+  </form>
+</section>
+{% endif %}
+
+{% if a.override %}
+<details class="th-card orch-decide">
+  <summary>{{ t.or_override_title }}</summary>
+  <p class="small">{{ t.or_override_help }}</p>
+  <form class="th-form" method="post" action="/townhall/orchestrations/{{ o.id }}/override">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="th-row">
+      <div>
+        <label for="or-ov-lead">{{ t.or_new_lead }}</label>
+        <select id="or-ov-lead" name="lead">
+          {% for l in a.override %}<option value="{{ l }}">{{ labels.get(l, l) }}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="or-ov-model">{{ t.or_model }}</label>
+        <input id="or-ov-model" name="lead_model" type="text" maxlength="120" placeholder="{{ t.or_model_ph }}">
+      </div>
+    </div>
+    <label for="or-ov-reason">{{ t.or_reason }}</label>
+    <input id="or-ov-reason" name="reason" type="text" maxlength="500">
+    <div class="th-actions"><span></span><button type="submit" class="btn">{{ t.or_override }}</button></div>
+  </form>
+</details>
+{% endif %}
+
+<script type="application/json" id="orch-i18n">{{ {
+  "connected": t.th_live_connected, "reconnecting": t.th_live_reconnecting,
+  "connecting": t.th_live_connecting, "ended": t.or_live_ended
+}|tojson }}</script>
+<script src="/static/orchestration.js?v={{ css_v }}" defer></script>
+{% endblock %}

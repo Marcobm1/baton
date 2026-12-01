@@ -98,7 +98,12 @@ def test_all_permissions_is_refused_in_a_work_folder(env):
 
 def test_a_town_hall_does_not_read_work_folders(env):
     page = env["client"].get("/townhall").text
-    assert "folder:escritorio" not in page and 'value="scratch"' in page
+    # The debate forms (session and schedule) never offer a work folder. The
+    # orchestration form does on purpose (HU-03): its work runs under a mandate
+    # through the policy bridge, and its lead only gets a list of file names.
+    debate = page.split('id="orchestrations"')[0] + page.split('id="orchestrations"')[1].split("</section>", 1)[1]
+    assert "folder:escritorio" not in debate and 'value="scratch"' in debate
+    assert 'value="folder:escritorio"' in page.split('id="orchestrations"')[1].split("</section>", 1)[0]
 
 
 # ---------------------------------------------------------------- tasks (GN-63)

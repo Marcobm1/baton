@@ -1,0 +1,801 @@
+"""Town Hall orchestration inside Huo (HU-03).
+
+One owner-facing service over two pieces that already exist:
+
+- the `ai-townhall` workflow journal and coordinator (objective, lead, plan,
+  mandate, attempts, handoffs; an append-only SQLite log is the truth), and
+- Huo's `PolicyExecutionBridge` (HU-01), which runs each attempt on the normal
+  task queue inside the Docker sandbox and checks it against the host's own
+  copy of the mandate.
+
+The page in `routes/orchestration.py` only calls the methods here. Every
+decision the owner takes (confirm the lead, approve the mandate or one attempt,
+override the lead, resume, Stop) is recorded with the fixed owner identity
+`OWNER_ID`: Huo has one owner, and the routes are behind its access key and
+CSRF check, so the identity comes from the server, never from the browser.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sqlite3
+import threading
+import time
+from collections.abc import Callable, Iterable
+from contextlib import closing
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from townhall import Participant
+from townhall.workflow import (
+    AttemptKey,
+    BudgetLimits,
+    Capability,
+    Criterion,
+    Mandate,
+    Objective,
+    Operation,
+    ProviderEligibility,
+    Resource,
+    ResourceKind,
+    TaskState,
+    WorkflowState,
+    new_id,
+    validate_plan,
+)
+from townhall.workflow_coordinator import WorkflowCoordinator
+from townhall.workflow_host import HostRunnerAdapter, HuoBridgeClient
+from townhall.workflow_lead import ReadOnlyLeadAdapter
+from townhall.workflow_policy import GateDecision, request_digest, task_capabilities
+from townhall.workflow_store import EventKind, JournalConflict, WorkflowJournal, WorkflowView
+
+log = logging.getLogger(__name__)
+
+OWNER_ID = "owner"
+DATA_CLASS = "public"
+LEAD_PROVIDERS = ("claude-code", "codex", "gemini", "opencode")
+PROVIDER_LABELS = {
+    "claude-code": "Claude Code",
+    "codex": "Codex",
+    "gemini": "Gemini",
+    "opencode": "OpenCode",
+}
+# Operations that change the workspace. Locked until the HU-04 audit closes
+# (BATON_ORCHESTRATION_WRITES=1 unlocks them).
+WRITE_OPERATIONS = frozenset({
+    Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT, Operation.COMMIT, Operation.OPEN_PR,
+})
+CLOSED_STATES = frozenset({WorkflowState.COMPLETED, WorkflowState.FAILED, WorkflowState.CANCELLED})
+RUNNING_STATES = frozenset({WorkflowState.ACTIVE, WorkflowState.PAUSED, WorkflowState.STOPPING})
+GATE_MINUTES = 10
+MAX_GOAL = 2000
+MAX_LINE = 500
+MAX_LINES = 10
+OWNER_REVIEW_GATE = "owner-review"
+
+_META_SQL = """CREATE TABLE IF NOT EXISTS huo_objectives (
+    objective_id TEXT PRIMARY KEY,
+    workspace_kind TEXT NOT NULL,
+    workspace_key TEXT NOT NULL,
+    workspace_label TEXT NOT NULL,
+    lead_model TEXT NOT NULL DEFAULT '',
+    worker_id TEXT NOT NULL DEFAULT '',
+    worker_model TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+)"""
+
+
+class OrchestrationError(ValueError):
+    """A refusal the owner can read on the page (HTTP 400/409)."""
+
+
+@dataclass(frozen=True)
+class Workspace:
+    """Where an objective may work: a registered repository or a work folder."""
+
+    kind: ResourceKind
+    key: str
+    label: str
+    path: Path
+
+    @property
+    def resource(self) -> Resource:
+        return Resource(self.kind, self.key)
+
+
+def _lines(raw: str, field: str, *, required: bool) -> tuple[str, ...]:
+    items = tuple(line.strip() for line in (raw or "").splitlines() if line.strip())
+    if required and not items:
+        raise OrchestrationError(f"Write at least one {field}.")
+    if len(items) > MAX_LINES:
+        raise OrchestrationError(f"At most {MAX_LINES} {field} lines.")
+    if any(len(line) > MAX_LINE for line in items):
+        raise OrchestrationError(f"Each {field} line must be under {MAX_LINE} characters.")
+    return items
+
+
+def capability_text(cap: Capability) -> str:
+    return f"{cap.operation.value} {cap.scope}"
+
+
+def _bounded_listing(root: Path, *, limit: int = 200, depth: int = 3) -> str:
+    """A short list of relative file names, so a lead planning for a work folder
+    (which it cannot open: it is not a git repository) knows what is there."""
+    names: list[str] = []
+    base = len(root.parts)
+    for current, dirs, files in os.walk(root):
+        here = Path(current)
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))[:50]
+        if len(here.parts) - base >= depth:
+            dirs[:] = []
+        for name in sorted(files):
+            if name.startswith("."):
+                continue
+            names.append(here.joinpath(name).relative_to(root).as_posix())
+            if len(names) >= limit:
+                return "\n".join(names) + "\n…"
+    return "\n".join(names)
+
+
+class OrchestrationService:
+    """Objectives, their journal and their runs on Huo's queue."""
+
+    def __init__(
+        self,
+        data_dir: Path,
+        bridge: Any,
+        *,
+        workspaces: Callable[[], Iterable[Workspace]],
+        lead_adapters: Callable[[], Any],
+        allow_writes: bool = False,
+        clock: Callable[[], datetime] | None = None,
+        spawn: Callable[[Callable[[], None]], None] | None = None,
+        lead_timeout: float = 300.0,
+    ) -> None:
+        self.bridge = bridge
+        self.journal = WorkflowJournal(Path(data_dir) / "orchestration.sqlite3", clock=clock)
+        self.clock = self.journal.clock
+        self._workspaces = workspaces
+        self._lead_adapters = lead_adapters
+        self.allow_writes = allow_writes
+        self._spawn = spawn or self._thread
+        self.lead_timeout = lead_timeout
+        self._locks: dict[str, threading.RLock] = {}
+        self._locks_guard = threading.Lock()
+        self._planning: dict[str, float] = {}
+        with closing(self._connect()) as conn, conn:
+            conn.execute(_META_SQL)
+
+    # ------------------------------------------------------------------ plumbing
+    @staticmethod
+    def _thread(fn: Callable[[], None]) -> None:
+        threading.Thread(target=fn, name="huo-orchestration", daemon=True).start()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.journal.db_path, timeout=15.0)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _lock(self, objective_id: str) -> threading.RLock:
+        with self._locks_guard:
+            return self._locks.setdefault(objective_id, threading.RLock())
+
+    def _meta(self, objective_id: str) -> sqlite3.Row:
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT * FROM huo_objectives WHERE objective_id = ?", (objective_id,)).fetchone()
+        if row is None:
+            raise OrchestrationError("Unknown objective.")
+        return row
+
+    def _set_meta(self, objective_id: str, **values: str) -> None:
+        cols = ", ".join(f"{name} = ?" for name in values)
+        with closing(self._connect()) as conn, conn:
+            conn.execute(f"UPDATE huo_objectives SET {cols} WHERE objective_id = ?",  # noqa: S608 (fixed names)
+                         (*values.values(), objective_id))
+
+    def _coordinator(self, objective_id: str, worker_id: str = "") -> WorkflowCoordinator:
+        meta = self._meta(objective_id)
+        worker = worker_id or meta["worker_id"] or "claude-code"
+        worker_model = meta["worker_model"]
+        client = HuoBridgeClient(self.bridge, model_for_worker=lambda _w: (worker_model, ""))
+        host = HostRunnerAdapter(self.journal, client, worker)
+        return WorkflowCoordinator(host, actor_id="huo-coordinator")
+
+    def load(self, objective_id: str) -> WorkflowView:
+        view = self.journal.load(objective_id)
+        if view is None:
+            raise OrchestrationError("Unknown objective.")
+        return view
+
+    def _note(self, objective_id: str, payload: dict, reason: str, actor_id: str = "huo") -> None:
+        while True:
+            view = self.load(objective_id)
+            try:
+                self.journal.append(
+                    objective_id, EventKind.NOTE, payload, event_id=new_id(), actor_id=actor_id,
+                    expected_sequence=view.sequence, reason=reason[:2000],
+                )
+                return
+            except JournalConflict:
+                continue
+
+    def workspaces(self) -> list[Workspace]:
+        return list(self._workspaces())
+
+    def _workspace(self, key: str) -> Workspace:
+        for ws in self.workspaces():
+            if ws.key == key:
+                return ws
+        raise OrchestrationError("Unknown workspace.")
+
+    @staticmethod
+    def _candidates(providers: Iterable[str] = LEAD_PROVIDERS) -> tuple[ProviderEligibility, ...]:
+        return tuple(ProviderEligibility("lead", p, (DATA_CLASS,)) for p in providers)
+
+    # ---------------------------------------------------------- objective setup
+    def create_objective(self, goal: str, criteria: str, workspace_key: str, constraints: str = "") -> str:
+        goal = (goal or "").strip()
+        if not goal:
+            raise OrchestrationError("Write the objective.")
+        if len(goal) > MAX_GOAL:
+            raise OrchestrationError(f"The objective must be under {MAX_GOAL} characters.")
+        ws = self._workspace(workspace_key)
+        crit = _lines(criteria, "criterion", required=True)
+        cons = _lines(constraints, "constraint", required=False)
+        objective_id = new_id()
+        objective = Objective(
+            objective_id, OWNER_ID, goal,
+            tuple(Criterion(f"c{i + 1}", text) for i, text in enumerate(crit)),
+            (ws.resource,), cons,
+        )
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                """INSERT INTO huo_objectives(objective_id, workspace_kind, workspace_key, workspace_label, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (objective_id, ws.kind.value, ws.key, ws.label, self.clock().isoformat()),
+            )
+        self.journal.append(
+            objective_id, EventKind.OBJECTIVE_REGISTERED, asdict(objective), event_id=new_id(),
+            actor_id=OWNER_ID, expected_sequence=0, reason="Owner registered the objective in Huo.",
+        )
+        self.recommend_lead(objective_id)
+        return objective_id
+
+    def recommend_lead(self, objective_id: str) -> None:
+        """Ask the host which colleagues may lead and recommend the first eligible one.
+        No model is called: eligibility comes from Huo's own signals (automation
+        allowed, sandbox ready, quota left, cost unit)."""
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            if view.state != WorkflowState.NEW or view.lead_epoch is not None:
+                raise OrchestrationError("The lead is already confirmed.")
+            try:
+                self._coordinator(objective_id).recommend_lead(objective_id, self._candidates())
+            except ValueError as exc:
+                self._note(objective_id, {"lead_error": True}, str(exc))
+
+    def confirm_lead(self, objective_id: str, recommendation_id: str, lead_id: str, lead_model: str = "") -> None:
+        lead_model = (lead_model or "").strip()[:120]
+        if lead_id == "opencode" and not lead_model:
+            raise OrchestrationError("OpenCode needs a model (provider/model).")
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            rec = view.lead_recommendation
+            if rec is None or rec.recommendation_id != recommendation_id:
+                raise OrchestrationError("This recommendation is no longer current; reload the page.")
+            if rec.candidates and lead_id not in rec.candidates:
+                raise OrchestrationError("That colleague is not eligible to lead.")
+            try:
+                self._coordinator(objective_id).confirm_lead(
+                    objective_id, recommendation_id, owner_id=OWNER_ID, decision_id=new_id(),
+                    lead_id=lead_id, candidates=self._candidates((lead_id,)),
+                )
+            except ValueError as exc:
+                raise OrchestrationError(str(exc)) from exc
+            self._set_meta(objective_id, lead_model=lead_model)
+        self.request_plan(objective_id)
+
+    # ------------------------------------------------------------------ planning
+    def is_planning(self, objective_id: str) -> bool:
+        return objective_id in self._planning
+
+    def request_plan(self, objective_id: str) -> None:
+        """Ask the confirmed lead for the first plan, read-only, in the background."""
+        view = self.load(objective_id)
+        if view.state != WorkflowState.PLANNING or view.plan is not None:
+            raise OrchestrationError("The lead can only draft a plan before the mandate.")
+        with self._locks_guard:
+            if objective_id in self._planning:
+                return
+            self._planning[objective_id] = time.time()
+
+        def work() -> None:
+            try:
+                self._draft_plan(objective_id)
+            except Exception as exc:
+                log.warning("Plan drafting for %s failed: %s", objective_id, type(exc).__name__)
+                self._note(objective_id, {"plan_error": True}, f"The lead could not draft a plan: {exc}")
+            finally:
+                with self._locks_guard:
+                    self._planning.pop(objective_id, None)
+
+        self._spawn(work)
+
+    def _draft_plan(self, objective_id: str) -> None:
+        view = self.load(objective_id)
+        lead_id, epoch = view.active_lead_id, view.active_lead_epoch
+        if lead_id is None or epoch is None:
+            raise OrchestrationError("No confirmed lead.")
+        meta = self._meta(objective_id)
+        resource = view.objective.resources[0]
+        resolved = self.bridge.resolve_resource(resource)
+        workspace, context = "", ""
+        if resolved is not None and resource.kind == ResourceKind.REPOSITORY:
+            workspace = str(resolved.path)   # read in a disposable worktree
+        elif resolved is not None:
+            context = f"Files in work folder {resource.key!r}:\n" + _bounded_listing(resolved.path)
+        lead = Participant(lead_id, PROVIDER_LABELS.get(lead_id, lead_id), lead_id, meta["lead_model"])
+        adapter = ReadOnlyLeadAdapter(self._lead_adapters(), timeout_seconds=self.lead_timeout)
+        proposal = adapter.propose_plan(lead, view.objective, lead_epoch=epoch, workspace=workspace, context=context)
+        reason = (proposal.rationale or "Initial workflow plan.").strip()[:2000]
+        self._coordinator(objective_id).install_plan(proposal.plan, actor_id=lead_id, reason=reason)
+
+    # ------------------------------------------------------------------- mandate
+    def mandate_draft(self, view: WorkflowView) -> dict[str, Any] | None:
+        """What the owner approves: exactly the capabilities the plan needs."""
+        plan = view.plan
+        if plan is None or view.mandate is not None:
+            return None
+        grants = self._plan_grants(view)
+        writes = [capability_text(c) for c in grants if c.operation in WRITE_OPERATIONS]
+        rec = view.lead_recommendation
+        leads = list(rec.candidates) if rec and rec.candidates else [view.active_lead_id]
+        if view.active_lead_id and view.active_lead_id not in leads:
+            leads.append(view.active_lead_id)
+        n = len(plan.tasks)
+        return {
+            "plan_revision": plan.revision,
+            "grants": [capability_text(c) for c in grants],
+            "writes": writes,
+            "writes_locked": bool(writes) and not self.allow_writes,
+            "leads": leads,
+            "workers": [p for p in leads if p != "gemini"] or leads,
+            "default_worker": view.active_lead_id,
+            "defaults": {
+                "max_attempts": 2, "max_concurrent": 1, "max_turns": 30, "max_minutes": 30,
+                "budget": 30 * n * 2, "hours": 8,
+            },
+            "tasks": n,
+        }
+
+    @staticmethod
+    def _plan_grants(view: WorkflowView) -> tuple[Capability, ...]:
+        seen: dict[Capability, None] = {}
+        for task in view.plan.tasks if view.plan else ():
+            for cap in task_capabilities(task):
+                seen.setdefault(cap, None)
+        return tuple(seen)
+
+    def approve_mandate(
+        self,
+        objective_id: str,
+        *,
+        plan_revision: int,
+        worker_id: str,
+        worker_model: str = "",
+        leads: Iterable[str] = (),
+        max_attempts: int = 2,
+        max_concurrent: int = 1,
+        max_turns: int = 30,
+        max_minutes: int = 30,
+        budget: int = 120,
+        hours: int = 8,
+        allow_replanning: bool = False,
+        review_each_attempt: bool = False,
+    ) -> None:
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            draft = self.mandate_draft(view)
+            if draft is None or view.state != WorkflowState.PLANNING:
+                raise OrchestrationError("There is no plan waiting for a mandate.")
+            if plan_revision != draft["plan_revision"]:
+                raise OrchestrationError("The plan changed since you opened the page; reload it.")
+            if draft["writes_locked"]:
+                raise OrchestrationError(
+                    "This plan changes files. Writes stay locked until the HU-04 audit "
+                    "(BATON_ORCHESTRATION_WRITES=1)."
+                )
+            lead_ids = [p for p in dict.fromkeys(leads) if p in draft["leads"]]
+            if view.active_lead_id not in lead_ids:
+                lead_ids.insert(0, view.active_lead_id)
+            if worker_id not in draft["workers"]:
+                raise OrchestrationError("That colleague cannot be the worker.")
+            if worker_id == "opencode" and not worker_model.strip():
+                raise OrchestrationError("OpenCode needs a model (provider/model).")
+            limits = {
+                "max_attempts": (max_attempts, 1, 5), "max_concurrent": (max_concurrent, 1, 4),
+                "max_turns": (max_turns, 1, 200), "max_minutes": (max_minutes, 1, 240),
+                "budget": (budget, 1, 100_000), "hours": (hours, 1, 72),
+            }
+            for name, (value, low, high) in limits.items():
+                if type(value) is not int or not low <= value <= high:
+                    raise OrchestrationError(f"{name} must be between {low} and {high}.")
+            units: dict[str, int] = {}
+            for provider in dict.fromkeys([*lead_ids, worker_id]):
+                unit = self.bridge.cost_unit(provider)
+                if not unit:
+                    raise OrchestrationError(f"No cost unit for {provider}.")
+                units[unit] = budget
+            if max_turns > budget:
+                raise OrchestrationError("The budget must cover at least one attempt (max turns).")
+            now = self.clock()
+            n_tasks = draft["tasks"]
+            decision_id = new_id()
+            mandate = Mandate(
+                objective_id=objective_id,
+                mandate_id=new_id(),
+                revision=1,
+                plan_revision=plan_revision,
+                approved_by=OWNER_ID,
+                decision_id=decision_id,
+                expires_at=(now + timedelta(hours=hours)).astimezone(UTC).isoformat(),
+                limits=BudgetLimits(
+                    max_tasks=n_tasks + (5 if allow_replanning else 0),
+                    max_plan_revisions=3 if allow_replanning else 1,
+                    max_attempts_per_task=max_attempts,
+                    max_concurrent_attempts=max_concurrent,
+                    max_turns_per_attempt=max_turns,
+                    max_seconds_per_attempt=max_minutes * 60,
+                    cost=units,
+                ),
+                grants=self._plan_grants(view),
+                eligible_providers=(
+                    *(ProviderEligibility("lead", p, (DATA_CLASS,)) for p in lead_ids),
+                    ProviderEligibility("worker", worker_id, (DATA_CLASS,)),
+                ),
+                allowed_replanning=allow_replanning,
+                mandatory_gates=(OWNER_REVIEW_GATE,) if review_each_attempt else (),
+            )
+            gate = GateDecision(
+                decision_id, OWNER_ID, objective_id, mandate.revision, request_digest(mandate),
+                (now + timedelta(minutes=GATE_MINUTES)).astimezone(UTC).isoformat(),
+            )
+            try:
+                self.bridge.register_mandate(
+                    mandate, registered_by=OWNER_ID, active_epoch=view.active_lead_epoch or 1, gate=gate,
+                )
+            except ValueError as exc:
+                raise OrchestrationError(f"Huo refused the mandate: {exc}") from exc
+            self._set_meta(objective_id, worker_id=worker_id, worker_model=worker_model.strip()[:120])
+            try:
+                self._coordinator(objective_id, worker_id).approve_mandate(mandate, gate, owner_id=OWNER_ID)
+            except ValueError as exc:
+                # The host copy must never outlive a mandate the journal refused.
+                self.bridge.revoke_mandate(objective_id, reason="Journal refused the mandate", actor_id=OWNER_ID)
+                raise OrchestrationError(f"The mandate was refused: {exc}") from exc
+        self.kick(objective_id)
+
+    def approve_attempt(self, objective_id: str, attempt: str) -> None:
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            pending = view.pending_gate
+            if pending is None or attempt != f"{pending.key.task_id}#{pending.key.number}":
+                raise OrchestrationError("That attempt is no longer waiting; reload the page.")
+            now = self.clock()
+            decision = GateDecision(
+                new_id(), OWNER_ID, objective_id, pending.mandate_revision, request_digest(pending),
+                (now + timedelta(minutes=GATE_MINUTES)).astimezone(UTC).isoformat(),
+            )
+            try:
+                self._coordinator(objective_id).approve_attempt(decision, owner_id=OWNER_ID)
+            except ValueError as exc:
+                raise OrchestrationError(str(exc)) from exc
+        self.kick(objective_id)
+
+    # ------------------------------------------------------ override, resume, Stop
+    def override_lead(self, objective_id: str, lead_id: str, reason: str = "", lead_model: str = "") -> None:
+        reason = (reason or "").strip()[:MAX_LINE] or "Owner overrode the active lead."
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            if lead_id == view.active_lead_id:
+                raise OrchestrationError("That colleague already leads.")
+            if lead_id not in self.override_choices(view):
+                raise OrchestrationError("That colleague is not eligible to lead.")
+            if lead_id == "opencode" and not lead_model.strip():
+                raise OrchestrationError("OpenCode needs a model (provider/model).")
+            candidate = None if view.mandate is not None else self._candidates((lead_id,))[0]
+            try:
+                after = self._coordinator(objective_id).override_lead(
+                    objective_id, lead_id, owner_id=OWNER_ID, decision_id=new_id(), reason=reason,
+                    candidate=candidate,
+                )
+            except ValueError as exc:
+                raise OrchestrationError(str(exc)) from exc
+            self._set_meta(objective_id, lead_model=lead_model.strip()[:120])
+            self._sync_epoch(after)
+        if after.state == WorkflowState.PLANNING and after.plan is None:
+            self.request_plan(objective_id)
+
+    def override_choices(self, view: WorkflowView) -> list[str]:
+        if view.active_lead_epoch is None or view.state in CLOSED_STATES or view.state == WorkflowState.STOPPING:
+            return []
+        if view.mandate is not None:
+            ids = [p.provider_id for p in view.mandate.eligible_providers if p.role == "lead"]
+        else:
+            rec = view.lead_recommendation
+            ids = list(rec.candidates) if rec and rec.candidates else list(LEAD_PROVIDERS)
+        return [p for p in ids if p != view.active_lead_id]
+
+    def _sync_epoch(self, view: WorkflowView) -> None:
+        """Move the host's epoch fence up to the journal's (override or agreed handoff)."""
+        epoch = view.active_lead_epoch
+        if epoch is None or view.mandate is None:
+            return
+        record = self.bridge.get_mandate(view.objective.objective_id)
+        if record is not None and record.active_epoch < epoch:
+            self.bridge.advance_epoch(view.objective.objective_id, epoch, actor_id=OWNER_ID)
+
+    def resume(self, objective_id: str) -> None:
+        with self._lock(objective_id):
+            try:
+                self._coordinator(objective_id).request_resume(objective_id, owner_id=OWNER_ID)
+            except ValueError as exc:
+                raise OrchestrationError(str(exc)) from exc
+        self.kick(objective_id)
+
+    def stop(self, objective_id: str) -> None:
+        """Stop: record it first, fence the host (no new start), then cancel what runs."""
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            if view.state in CLOSED_STATES:
+                return
+            self._coordinator(objective_id).request_stop(objective_id, owner_id=OWNER_ID)
+            record = self.bridge.get_mandate(objective_id)
+            if record is not None and not record.revoked:
+                self.bridge.revoke_mandate(objective_id, reason="Owner pressed Stop", actor_id=OWNER_ID)
+        self.kick(objective_id)
+
+    # --------------------------------------------------------------- reconciling
+    def advance(self, objective_id: str) -> None:
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            if view.state not in RUNNING_STATES:
+                return
+            after = self._coordinator(objective_id).advance(objective_id)
+            self._sync_epoch(after)
+
+    def kick(self, objective_id: str) -> None:
+        """Advance in the background: cancelling a running attempt can wait for it."""
+        def work() -> None:
+            try:
+                self.advance(objective_id)
+            except Exception as exc:
+                log.warning("Advancing objective %s failed: %s", objective_id, type(exc).__name__)
+
+        self._spawn(work)
+
+    def on_task_finished(self, task: Any) -> None:
+        """Runner hook: a queue task of an objective ended, so reconcile it now."""
+        key = getattr(task, "policy_key", "") or ""
+        if not key:
+            return
+        try:
+            self.kick(key.split(":", 1)[0])
+        except Exception as exc:   # never break the other end-of-task hooks
+            log.warning("Could not reconcile finished task %s: %s", key, type(exc).__name__)
+
+    def tick(self) -> None:
+        """Safety net once a minute: reconcile every objective that is still running."""
+        for row in self.list_objectives(limit=200):
+            if row["state"] in {s.value for s in RUNNING_STATES}:
+                try:
+                    self.advance(row["id"])
+                except Exception as exc:
+                    log.warning("Advancing objective %s failed: %s", row["id"], type(exc).__name__)
+
+    # ------------------------------------------------------------------- reading
+    def list_objectives(self, limit: int = 30) -> list[dict[str, Any]]:
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT * FROM huo_objectives ORDER BY created_at DESC LIMIT ?", (limit,),
+            ).fetchall()
+        out = []
+        for row in rows:
+            view = self.journal.load(row["objective_id"])
+            if view is None:
+                continue
+            out.append({
+                "id": row["objective_id"],
+                "goal": view.objective.goal,
+                "state": view.state.value,
+                "workspace": row["workspace_label"],
+                "created_at": datetime.fromisoformat(row["created_at"]).timestamp(),
+                "lead": view.active_lead_id or "",
+            })
+        return out
+
+    def events(self, objective_id: str, after: int = 0) -> list[dict[str, Any]]:
+        return [
+            {
+                "seq": ev.sequence, "at": ev.timestamp, "kind": ev.kind.value,
+                "actor": ev.actor_id, "reason": ev.reason,
+            }
+            for ev in self.journal.events(objective_id, after=max(0, after))
+        ]
+
+    def snapshot(self, objective_id: str) -> dict[str, Any]:
+        """Everything the page shows, as plain JSON-safe data."""
+        view = self.load(objective_id)
+        meta = self._meta(objective_id)
+        events = self.journal.events(objective_id)
+        plan_reason = ""
+        last_error = ""
+        status_reason = ""
+        for ev in events:
+            if ev.kind == EventKind.WORKFLOW_STATE_CHANGED:
+                status_reason = ev.reason
+            if ev.kind == EventKind.PLAN_INSTALLED:
+                plan_reason, last_error = ev.reason, ""
+            elif ev.kind == EventKind.NOTE and (
+                ev.payload.get("plan_error") or ev.payload.get("lead_error") or ev.payload.get("rejected_proposal")
+            ):
+                last_error = ev.reason
+            elif ev.kind in (EventKind.LEAD_RECOMMENDED, EventKind.LEAD_CONFIRMED, EventKind.LEAD_OVERRIDDEN):
+                last_error = ""
+        rec = view.lead_recommendation
+        tasks = self._dag(view)
+        mandate = view.mandate
+        host_mandate = self.bridge.get_mandate(objective_id) if mandate is not None else None
+        pending = view.pending_gate
+        budgets = {
+            unit: {
+                "spent": bal.spent, "reserved": bal.reserved,
+                "limit": mandate.limits.cost.get(unit) if mandate else None,
+            }
+            for unit, bal in view.budgets.items()
+        }
+        state = view.state
+        return {
+            "id": objective_id,
+            "goal": view.objective.goal,
+            "criteria": [{"id": c.criterion_id, "text": c.verify} for c in view.objective.criteria],
+            "constraints": list(view.objective.constraints),
+            "workspace": {"kind": meta["workspace_kind"], "key": meta["workspace_key"],
+                          "label": meta["workspace_label"]},
+            "created_at": datetime.fromisoformat(meta["created_at"]).timestamp(),
+            "state": state.value,
+            "sequence": view.sequence,
+            "lead": {
+                "id": view.active_lead_id,
+                "epoch": view.active_lead_epoch,
+                "model": meta["lead_model"],
+                "recommendation": {
+                    "id": rec.recommendation_id, "lead_id": rec.lead_id, "reason": rec.reason,
+                    "candidates": list(rec.candidates),
+                } if rec else None,
+            },
+            "worker": {"id": meta["worker_id"], "model": meta["worker_model"]},
+            "planning": self.is_planning(objective_id),
+            "error": last_error,
+            "status_reason": status_reason,
+            "plan": {
+                "revision": view.plan.revision, "proposer": view.plan.proposer_id,
+                "rationale": plan_reason, "tasks": tasks,
+                "layers": max((t["layer"] for t in tasks), default=-1) + 1,
+                "completion": [
+                    {"criterion": b.criterion_id, "outputs": [f"{o.task_id}.{o.output_id}" for o in b.outputs]}
+                    for b in view.plan.completion
+                ],
+            } if view.plan else None,
+            "mandate": {
+                "revision": mandate.revision,
+                "expires_at": mandate.expires_at,
+                "grants": [capability_text(c) for c in mandate.grants],
+                "leads": [p.provider_id for p in mandate.eligible_providers if p.role == "lead"],
+                "workers": [p.provider_id for p in mandate.eligible_providers if p.role == "worker"],
+                "limits": {k: v for k, v in asdict(mandate.limits).items() if k != "cost"},
+                "allowed_replanning": mandate.allowed_replanning,
+                "review_each_attempt": bool(mandate.mandatory_gates),
+                "revoked": bool(view.mandate_revoked or (host_mandate and host_mandate.revoked)),
+                "host_epoch": host_mandate.active_epoch if host_mandate else None,
+            } if mandate else None,
+            "draft": self.mandate_draft(view) if state == WorkflowState.PLANNING else None,
+            "pending": {
+                "attempt": f"{pending.key.task_id}#{pending.key.number}",
+                "task": pending.key.task_id, "number": pending.key.number,
+                "reservation": dict(pending.reservation),
+            } if pending else None,
+            "budgets": budgets,
+            "handoffs": [
+                {
+                    "id": r.offer.offer_id, "from": r.offer.outgoing_lead_id, "to": r.offer.incoming_lead_id,
+                    "epoch": r.offer.expected_epoch, "new_epoch": r.committed_epoch,
+                    "outcome": r.outcome.value, "reason": r.offer.reason, "closed": r.closed_reason,
+                    "expires_at": r.offer.expires_at,
+                }
+                for r in view.handoffs.values()
+            ],
+            "events": [
+                {"seq": ev.sequence, "at": ev.timestamp, "kind": ev.kind.value,
+                 "actor": ev.actor_id, "reason": ev.reason}
+                for ev in events[-40:]
+            ][::-1],
+            "actions": {
+                "confirm_lead": state == WorkflowState.NEW and rec is not None and view.lead_epoch is None,
+                "recommend_again": state == WorkflowState.NEW and rec is None,
+                "retry_plan": (state == WorkflowState.PLANNING and view.plan is None
+                               and not self.is_planning(objective_id)),
+                "approve_mandate": state == WorkflowState.PLANNING and view.plan is not None and mandate is None,
+                "approve_attempt": pending is not None and state == WorkflowState.PAUSED,
+                "resume": state == WorkflowState.PAUSED and pending is None and not view.policy_hold,
+                "override": self.override_choices(view),
+                "stop": state not in CLOSED_STATES and state != WorkflowState.STOPPING,
+            },
+            "closed": state in CLOSED_STATES,
+        }
+
+    def _dag(self, view: WorkflowView) -> list[dict[str, Any]]:
+        plan = view.plan
+        if plan is None:
+            return []
+        try:
+            order = validate_plan(view.objective, plan)
+        except ValueError:
+            order = tuple(t.task_id for t in plan.tasks)
+        by_id = {t.task_id: t for t in plan.tasks}
+        layer: dict[str, int] = {}
+        for task_id in order:
+            deps = by_id[task_id].depends_on
+            layer[task_id] = 1 + max((layer.get(d, 0) for d in deps), default=-1)
+        attempts: dict[str, list[dict[str, Any]]] = {}
+        for record in view.attempts.values():
+            key = record.request.key
+            attempts.setdefault(key.task_id, []).append(self._attempt(key, record))
+        out = []
+        for task_id in order:
+            task = by_id[task_id]
+            state = view.task_states.get(task_id, TaskState.PENDING)
+            out.append({
+                "id": task_id,
+                "instruction": task.instruction,
+                "state": state.value,
+                "layer": layer[task_id],
+                "depends_on": list(task.depends_on),
+                "capabilities": [capability_text(c) for c in task_capabilities(task)],
+                "attempts": sorted(attempts.get(task_id, []), key=lambda a: a["number"]),
+            })
+        return out
+
+    def _attempt(self, key: AttemptKey, record: Any) -> dict[str, Any]:
+        settlement = record.settlement
+        host = None
+        try:
+            host = self.bridge.get_attempt(key)
+        except Exception as exc:
+            log.warning("Reading attempt %s from the host failed: %s", key.task_id, type(exc).__name__)
+        evidence = []
+        for item in (host.evidence if host is not None else ()):
+            kind = str(item.get("kind", ""))
+            entry = {"kind": kind}
+            if kind == "artifact":
+                entry |= {"path": str(item.get("path", "")), "action": str(item.get("action", "")),
+                          "sha256": str(item.get("sha256", ""))}
+            elif kind == "commit":
+                entry |= {"sha": str(item.get("sha", "")), "branch": str(item.get("branch", ""))}
+            elif kind == "pull_request":
+                url = str(item.get("url", ""))
+                # Only a GitHub https link becomes clickable; anything else is shown as text.
+                entry |= {"url": url, "safe_url": url if url.startswith("https://github.com/") else ""}
+            evidence.append(entry)
+        return {
+            "number": key.number,
+            "job_id": record.job_id or (host.queue_task_id if host is not None else None),
+            "status": host.status if host is not None else "",
+            "outcome": settlement.outcome.value if settlement is not None else "",
+            "reason": settlement.reason if settlement is not None else (host.reason if host is not None else ""),
+            "usage": dict(settlement.usage) if settlement is not None and settlement.usage is not None else None,
+            "evidence": evidence,
+        }

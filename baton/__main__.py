@@ -187,6 +187,12 @@ def cmd_status_compact(args) -> int:
     return 0
 
 
+def cmd_status_review(args) -> int:
+    from .map_review import command
+
+    return command(_settings(), args.interactive)
+
+
 def cmd_new(args) -> int:
     from .status import template
 
@@ -342,6 +348,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("path", nargs="?", default="STATUS.md")
     c.add_argument("--dry-run", action="store_true", help="show what would move, write nothing")
     c.set_defaults(fn=cmd_status_compact)
+    c = status_sub.add_parser("review", help="find open tasks completed or made obsolete in other projects")
+    c.add_argument("--interactive", action="store_true", help="offer to mark one listed task done")
+    c.set_defaults(fn=cmd_status_review)
 
     p = sub.add_parser("new", help="create a STATUS.md from the template")
     p.add_argument("name")

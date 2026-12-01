@@ -319,7 +319,7 @@ class Hub:
         head = self._stamp_frontmatter(status.source.removesuffix(status.body), today, "human")
         await self._write_status(project, head + "".join(lines), sha, "Complete owner action in STATUS.md")
 
-    async def complete_item(self, project: Project, line: int, sha: str) -> None:
+    async def complete_item(self, project: Project, line: int, sha: str, *, evidence: str = "") -> None:
         """Tick an agent task in the Next list (already done, or no longer needed).
 
         Like an agent finishing it: the title gets today's date, `next` moves to
@@ -340,8 +340,10 @@ class Hub:
         head = status.source.removesuffix(status.body)
         head = re.sub(r"(?m)^next:[^\r\n]*", lambda _: f"next: {nxt}".rstrip(), head, count=1)
         head = self._stamp_frontmatter(head, today, "human")
-        await self._write_status(project, head + body, sha,
-                                 f"Mark done in STATUS.md: {items[0].title[:60]}")
+        message = f"Mark done in STATUS.md: {items[0].title[:60]}"
+        if evidence:
+            message += f"\n\nCross-project review: {evidence}"
+        await self._write_status(project, head + body, sha, message)
 
     async def save_task_map(self, project: Project, source: str, sha: str, message: str) -> str:
         """Commit an updated STATUS.md produced by the interactive task map.

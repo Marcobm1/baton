@@ -117,6 +117,7 @@ class Sections:
     blockers: list[str] = field(default_factory=list)
     decisions: list[str] = field(default_factory=list)
     log: list[str] = field(default_factory=list)
+    evidence_lines: list[int] = field(default_factory=list)
 
     @property
     def upcoming(self):
@@ -163,6 +164,8 @@ def sections(body: str, *, owner_tag: str = DEFAULT_OWNER_TAG) -> Sections:
         if section == "next" and is_item:
             box = _checkbox.match(first)
             if box:
+                if box[1].lower() == "x":
+                    result.evidence_lines.append(start)
                 # Only indented continuations belong to the task draft.
                 detail = []
                 for line in lines[start + 1:end]:
@@ -176,6 +179,8 @@ def sections(body: str, *, owner_tag: str = DEFAULT_OWNER_TAG) -> Sections:
             entry = " ".join([first, *(line.strip() for line in lines[start + 1:end])]).strip()
             if entry and not (section == "blockers" and entry.casefold().rstrip(".") == "none"):
                 getattr(result, section.replace(" ", "_")).append(entry)
+                if section != "blockers":
+                    result.evidence_lines.extend(range(start, end))
     return result
 
 

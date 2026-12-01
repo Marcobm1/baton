@@ -30,6 +30,25 @@ one with a reason can be reopened, and GN-64 archives finished tasks anyway.
 `Map:` goes under `Changes:` so the structured report on the task page shows it
 without a new section in the parser.
 
-**Limit.** An agent sees only its own repository. Work in one project that
-finishes or changes a task in another is not caught here. GN-69 (later) is a
-periodic review across all projects with a cheap model.
+## On-demand cross-project review (GN-69)
+
+Run `baton status review` for a read-only list. It uses the same GitHub
+discovery as `baton index`, including separate projects in a hub repository.
+On demand keeps OpenCode Go usage under the owner's control. Each run with
+tasks and evidence to compare sends their text, including private project
+entries, to `opencode-go/deepseek-v4.1-flash` through the native OpenCode CLI.
+
+The model gets open agent tasks, checked tasks (including linked task archives),
+recent deliveries, decisions and log entries. It returns references to entries
+and a verdict of finished or obsolete. Baton checks that the task is open
+and the cited entry belongs to another project, then prints its exact text
+and a GitHub line link. The owner judges whether the evidence is sufficient.
+
+For example, if the library records delivery of the app's shared exporter,
+the list shows the app's open exporter task beside the library's delivery line.
+Run `baton status review --interactive` for a fresh list and enter the number
+of one task to mark done. Enter skips all proposals. Baton rechecks both
+projects, then uses the usual version-checked GitHub write to date the tick
+and advance `next`. This requires Contents write access to the target.
+The commit records the verdict and evidence link, omitting the link when
+it leads to a different private repository.

@@ -559,12 +559,16 @@ All settings are environment variables (or a `.env` file); see
 baton serve [--host 127.0.0.1] [--port 8787]   the page
 baton index [-o INDEX.md] [--lang es]          Markdown index of all projects
 baton check STATUS.md ...                      validate STATUS.md files
+baton status review [--interactive]            compare open tasks with work in other projects
 baton new "Name" [--path STATUS.md]            create a STATUS.md
 baton quotas                                   quota windows as JSON
 baton ping [claude|codex|all]                  refresh quota readings now (spends a little quota)
 baton statusline                               Claude Code status line command
 baton delegate -m MODEL [--write|--web] TASK   give a subtask to an OpenCode model
 ```
+
+See [cross-project task map reviews](docs/map-upkeep.md#on-demand-cross-project-review-gn-69)
+for an example of reviewing and accepting a proposal.
 
 JSON endpoints: `GET /api/projects`, `GET /api/quotas`.
 

@@ -11,6 +11,7 @@ with:
 
 from __future__ import annotations
 
+import itertools
 import logging
 import threading
 import time
@@ -35,6 +36,10 @@ from townhall import (
     TownHallStore,
 )
 from townhall.scheduler import is_schedule_due
+
+# Order in which sessions finished. time.time() moves in ~15 ms steps on Windows, so
+# sessions that end together share a timestamp; this counter keeps their real order.
+_FINISH_ORDER = itertools.count()
 
 _log = logging.getLogger(__name__)
 
@@ -88,6 +93,7 @@ class ActiveTownHall:
     events: list[dict[str, Any]] = field(default_factory=list)
     done: bool = False
     finished_at: float = 0.0
+    finish_seq: int = 0
     cond: threading.Condition = field(default_factory=threading.Condition)
 
     def push(self, ev: SessionEvent) -> None:
@@ -106,6 +112,7 @@ class ActiveTownHall:
         if not self.done:
             self.done = True
             self.finished_at = time.time()
+            self.finish_seq = next(_FINISH_ORDER)
 
 
 def pick_strong_model(catalog: dict[str, dict], preferred_tokens: tuple[str, ...]) -> str:
@@ -321,9 +328,11 @@ class TownHallService:
         back to the saved record.
         """
         now = time.time() if now is None else now
-        finished = sorted((a.finished_at, sid) for sid, a in self._active.items() if a.done)
+        # By finish order, not by timestamp: on Windows several can share one.
+        finished = sorted((a.finish_seq, a.finished_at, sid)
+                          for sid, a in self._active.items() if a.done)
         extra = len(finished) - KEEP_FINISHED
-        for i, (at, sid) in enumerate(finished):
+        for i, (_seq, at, sid) in enumerate(finished):
             if i < extra or now - at > KEEP_FINISHED_SECONDS:
                 del self._active[sid]
 

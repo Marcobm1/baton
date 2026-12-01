@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "All permissions: check that the agent is signed in, not only that its volume exists"
+next: "Select queued tasks on /tasks and reorder them by hand"
 updated: 2026-12-01
 updated_by: claude-code
 open_source: true
@@ -14,29 +14,22 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: GN-67: All permissions asks the agent's CLI whether it is signed in (`codex login status`, `claude auth status`, `agy models`) in a throwaway container, cached ([docs](docs/agents-chat.md#is-the-agent-signed-in-gn-67-2026-12-01)).
 - 2026-12-01: Town Hall HU-03: orchestration interface on `/townhall` (objective and workspace, lead confirmation, mandate approval, live DAG, evidence, handoffs, override, Stop) ([docs](docs/orchestration-interface.md)).
 - 2026-12-01: Town Hall HU-01: policy-aware execution bridge (`PolicyExecutionBridge`) on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6 ([docs](docs/orchestration-bridge.md)).
-- 2026-12-01: GN-49: `/tasks/new` and `/townhall` 115 -> 9 ms, no 1.6 s wait when model lists expire, `/machines` poll 137 -> 79 ms ([table](docs/performance.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
-### Security and sandbox (SB)
-- [ ] [GN-67] All permissions: check that the agent is signed in, not only that its volume exists
-  `sandbox_setup()` reports a CLI ready when its auth volume exists. On 2026-11-30 Codex's volume
-  existed after an unfinished `codex login --device-auth` (no `auth.json`): Huo offered All
-  permissions and the turn failed with 401. Ask the CLI itself (`codex login status`, the Claude
-  and agy equivalents) in a throwaway container, cached for a few minutes; never read the files.
-  Verify: an empty volume shows the login step on the page. Recommended: claude-code, claude-opus-5-5, medium
 ### Tasks, agents and providers (AG)
+- [ ] [GN-72] Select queued tasks on /tasks and reorder them by hand
+  Bulk priority, top, bottom and cancel; ↑/↓ and drag with a stored `queue_rank`; chains keep their order.
+  Spec and checks: [docs/task-queue.md](docs/task-queue.md#planned-select-and-reorder-queued-tasks-gn-72).
+  Recommended: claude-code, opus, medium
 - [ ] [GN-66] 2026-12-03: re-check Antigravity's terms; if unchanged, lock Gemini's automated uses
   Re-read them on 2026-12-03 ([docs/gemini-terms.md](docs/gemini-terms.md)). If unchanged, turn off (do not
   remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the quota poll, behind one
   setting; keep the interactive chat. Verify: each place says why it is off.
   Recommended: claude-code, claude-opus-5-5, high
-- [ ] [GN-72] Select queued tasks on /tasks and reorder them by hand
-  Bulk priority, top, bottom and cancel; ↑/↓ and drag with a stored `queue_rank`; chains keep their order.
-  Spec and checks: [docs/task-queue.md](docs/task-queue.md#planned-select-and-reorder-queued-tasks-gn-72).
-  Recommended: claude-code, opus, medium
 - [ ] [GN-76] Resolve STATUS.md-only merge conflicts instead of leaving the PR open
   On 2026-11-30 GN-50 and GN-71 stopped at "405: merge conflicts": STATUS.md and the archives changed on main while they ran.
   When the only conflicts are STATUS.md and its archives, merge main into the branch, keep main's file, re-apply the task's own
@@ -66,9 +59,9 @@ links:
 - 2026-11-27 (Marco): The task map lives in `STATUS.md` under `## Next` (groups, IDs, `(after: …)`, indented subtasks). No stored coordinates; progress counts top-level tasks, archived ones included.
 
 ## Log
+- 2026-12-01 (claude-code): GN-67: `sandbox_setup()` asks each CLI in a throwaway container whether it is signed in (5 min cache for yes, 20 s for no); a new `signin_check` step when it cannot ask; 19 tests in `tests/test_sandbox_signin.py`.
 - 2026-12-01 (claude-code): HU-03 second pass: the work-folder path now has its own end-to-end, auth and CSRF tests (file evidence, escaped model file names, SSE end, Stop, no `.git`); 19 orchestration tests.
 - 2026-12-01 (claude-code): HU-03: `baton/orchestration.py`, `/townhall/orchestrations/*` pages, SSE and `orchestration.js` on the HU-01 bridge; `ai-townhall` pin to `a286e37` (HU-02); 17 tests incl. auth, CSRF, XSS, SSE and phone layout.
 - 2026-12-01 (antigravity): HU-01 added `PolicyExecutionBridge` on Huo's queue and Docker sandbox (DS-03 checks 3–6, AttemptKey dedup, cancellation, CH-07 thread fence, no auto-merge) and bumped `ai-townhall` pin to `6d162dd`.
 - 2026-12-01 (antigravity): closed GN-73 (`townhall` PR #16) and GN-74 (`proyectos` PR #9) in STATUS.md and compacted finished tasks.
 - 2026-12-01 (codex): GN-69: on-demand cross-project review lists linked evidence and asks before ticking a task. Verified preview, acceptance and stale proposals with two fake projects ([usage](docs/map-upkeep.md)).
-- 2026-12-01 (claude-code): GN-49 (retried after power loss): reviewed the WIP, measured every page and API (`scripts/bench_pages.py`); cached CLI lookups off the event loop, stale-while-revalidate model lists, no second nvidia-smi per poll.

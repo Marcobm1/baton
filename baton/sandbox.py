@@ -13,11 +13,15 @@ Runs OpenCode ACP inside a disposable Linux container with:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import os
 import re
 import shutil
 import stat
 import subprocess
+import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +41,9 @@ class AgentSandboxProfile:
     mount_dst: str
     env: dict[str, str]
     login_cmd: tuple[str, ...]
+    # How the CLI itself says whether it is signed in (GN-67). Baton reads only the
+    # exit code (and, for agy, the model names it lists), never the volume's files.
+    status_cmd: tuple[str, ...]
 
 
 # Each CLI gets its own isolated Docker named volume (created when the owner runs
@@ -48,12 +55,16 @@ AGENT_SANDBOX_PROFILES: dict[str, AgentSandboxProfile] = {
         mount_dst="/home/agent/.claude",
         env={"CLAUDE_CONFIG_DIR": "/home/agent/.claude", "DISABLE_AUTOUPDATER": "1"},
         login_cmd=("claude",),
+        # Exit 0 when signed in, 1 and "Not logged in" otherwise (Claude Code 2.1).
+        status_cmd=("claude", "auth", "status", "--text"),
     ),
     "codex": AgentSandboxProfile(
         volume="baton-sandbox-codex-auth",
         mount_dst="/home/agent/.codex",
         env={"CODEX_HOME": "/home/agent/.codex"},
         login_cmd=("codex", "login", "--device-auth"),
+        # Exit 0 when signed in, 1 and "Not logged in" otherwise (codex-cli 0.171).
+        status_cmd=("codex", "login", "status"),
     ),
     "gemini": AgentSandboxProfile(
         volume="baton-sandbox-gemini-auth",
@@ -63,6 +74,9 @@ AGENT_SANDBOX_PROFILES: dict[str, AgentSandboxProfile] = {
             "XDG_DATA_HOME": "/home/agent/.gemini/xdg-data",
         },
         login_cmd=("agy",),
+        # agy 1.5 has no status command. Without a sign-in it skips fetching the
+        # models ("Auth mode is unspecified" in its log) and lists none.
+        status_cmd=("agy", "models"),
     ),
 }
 
@@ -180,9 +194,10 @@ def sandbox_setup(agent: str, image: str) -> list[dict[str, str]]:
 
     Each step is `{"step": <name>, "command": <what to run>}`: `install` (no
     Docker on this computer), `start` (Docker Desktop is not running), `image`
-    (the sandbox image is not built) and `login` (the agent was never logged in
-    inside the sandbox). Only the first missing ones are listed: without a running
-    Docker, the image and the login cannot be checked yet.
+    (the sandbox image is not built), `login` (the agent is not signed in inside
+    the sandbox: no volume, or its own CLI says so, GN-67) and `signin_check`
+    (the CLI could not be asked). Only the first missing ones are listed: without
+    a running Docker, the image and the login cannot be checked yet.
     """
     profile = AGENT_SANDBOX_PROFILES.get(agent)
     if agent != "opencode" and profile is None:
@@ -196,8 +211,18 @@ def sandbox_setup(agent: str, image: str) -> list[dict[str, str]]:
         dockerfile = "opencode-sandbox" if agent == "opencode" else "agents-sandbox"
         steps.append({"step": "image",
                       "command": f"docker build -f docker/{dockerfile}.Dockerfile -t {image or 'IMAGE'} ."})
-    if profile is not None and not docker_volume_exists(profile.volume):
-        steps.append({"step": "login", "command": f"baton sandbox-login {agent}"})
+    if profile is not None:
+        login = f"baton sandbox-login {agent}"
+        if not docker_volume_exists(profile.volume):
+            steps.append({"step": "login", "command": login})
+        elif not steps:
+            # A volume can exist without a sign-in: an unfinished `codex login
+            # --device-auth` left one on 2026-11-30 and the turn failed with 401 (GN-67).
+            signed_in = agent_signed_in(agent, image)
+            if signed_in is False:
+                steps.append({"step": "login", "command": login})
+            elif signed_in is None:
+                steps.append({"step": "signin_check", "command": login})
     return steps
 
 
@@ -211,11 +236,140 @@ def setup_text(t: dict[str, str], steps: list[dict[str, str]]) -> str:
 
 
 def agent_sandbox_available(agent: str, image: str = DEFAULT_AGENTS_SANDBOX_IMAGE) -> bool:
-    """True when the multi-CLI Docker sandbox image AND this agent's auth volume exist."""
-    profile = AGENT_SANDBOX_PROFILES.get(agent)
-    if profile is None or not image:
+    """True when the multi-CLI Docker sandbox image exists and the agent is signed in there."""
+    if agent not in AGENT_SANDBOX_PROFILES or not image:
         return False
-    return docker_available(image) and docker_volume_exists(profile.volume)
+    return not sandbox_setup(agent, image)
+
+
+# ---- Is the agent signed in inside its volume? (GN-67) ----------------------
+
+SIGNED_IN_TTL = 300      # a "yes" is asked again after 5 minutes, in the background
+NOT_SIGNED_IN_TTL = 20   # a "no" or "could not ask" soon, so a new sign-in shows quickly
+SIGNIN_CHECK_TIMEOUT = 60
+_AGY_MODEL_LINE = re.compile(r"gemini-[\w.-]+(\t|$)")
+_signin_cache: dict[tuple[str, str], tuple[float, bool | None]] = {}
+_signin_locks: dict[tuple[str, str], threading.Lock] = {}
+_signin_guard = threading.Lock()
+_log = logging.getLogger(__name__)
+
+
+def sandbox_signin_command(
+    agent: str,
+    image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,
+    *,
+    container_name: str,
+    docker_bin: str | None = None,
+) -> list[str]:
+    """Throwaway `docker run` that asks the CLI whether it is signed in (GN-67).
+
+    Same hardening as the login container: no host folder, only this agent's
+    own auth volume, no terminal and nothing on standard input.
+    """
+    profile = AGENT_SANDBOX_PROFILES.get(agent)
+    if profile is None:
+        raise ValueError(f"Unsupported sandbox agent: {agent!r}")
+    exe = docker_bin or find_docker() or "docker"
+    args = [
+        exe, "run", "--rm", "--init",
+        "--name", container_name,
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true",
+        "--pids-limit=256",
+        "--memory=1g",
+        "--mount", f"type=volume,src={profile.volume},dst={profile.mount_dst}",
+    ]
+    for k, v in profile.env.items():
+        args.extend(["-e", f"{k}={v}"])
+    args.append(image)
+    args.extend(profile.status_cmd)
+    return args
+
+
+def _ask_signed_in(agent: str, image: str) -> bool | None:
+    """Run the CLI's own status command once: True signed in, False not, None
+    when it could not be asked (Docker error, missing command, timeout)."""
+    name = f"baton-signin-{agent}-{uuid.uuid4().hex[:8]}"
+    cmd = sandbox_signin_command(agent, image, container_name=name)
+    gemini = agent == "gemini"
+    try:
+        r = subprocess.run(
+            cmd,
+            # Only agy's model names are read. Claude's and Codex's answers can name
+            # the account, so they are thrown away and only the exit code counts.
+            stdout=subprocess.PIPE if gemini else subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True, encoding="utf-8", errors="replace",
+            timeout=SIGNIN_CHECK_TIMEOUT, stdin=subprocess.DEVNULL, **_NO_WINDOW,
+        )
+    except subprocess.TimeoutExpired:
+        _log.warning("Sign-in check for %s took over %s s", agent, SIGNIN_CHECK_TIMEOUT)
+        # Killing `docker run` leaves the container running; remove it by name.
+        stop_container(name)
+        return None
+    except (OSError, subprocess.SubprocessError) as exc:
+        _log.warning("Sign-in check for %s could not run (%s)", agent, type(exc).__name__)
+        return None
+    if gemini:
+        if r.returncode != 0:
+            _log.warning("Sign-in check for gemini ended with exit code %s", r.returncode)
+            return None
+        return any(_AGY_MODEL_LINE.match(line.strip("\r\n ")) for line in (r.stdout or "").splitlines())
+    if r.returncode == 0:
+        return True
+    if r.returncode == 1:
+        return False
+    # 125-127: Docker could not start the container, or the command is missing.
+    _log.warning("Sign-in check for %s ended with exit code %s", agent, r.returncode)
+    return None
+
+
+def _refresh_signed_in(agent: str, image: str) -> bool | None:
+    key = (agent, image)
+    with _signin_guard:
+        lock = _signin_locks.setdefault(key, threading.Lock())
+    with lock:
+        # Another caller may have asked while this one waited for the lock.
+        expires, value = _signin_cache.get(key, (0.0, None))
+        if time.monotonic() < expires:
+            return value
+        value = _ask_signed_in(agent, image)
+        ttl = SIGNED_IN_TTL if value else NOT_SIGNED_IN_TTL
+        _signin_cache[key] = (time.monotonic() + ttl, value)
+        return value
+
+
+def _refresh_in_background(agent: str, image: str) -> None:
+    try:
+        _refresh_signed_in(agent, image)
+    except Exception as exc:
+        _log.warning("Background sign-in check for %s failed (%s)", agent, type(exc).__name__)
+
+
+def agent_signed_in(agent: str, image: str = DEFAULT_AGENTS_SANDBOX_IMAGE) -> bool | None:
+    """Whether `agent` is signed in inside its sandbox volume, as its own CLI
+    reports in a throwaway container (GN-67). Never reads the volume's files.
+
+    Cached: a "yes" for 5 minutes, then kept while a background thread asks
+    again, so a page waits for Docker only the first time; a "no" or None
+    (could not ask) for 20 seconds, so a sign-in just finished shows up quickly.
+    """
+    key = (agent, image)
+    expires, value = _signin_cache.get(key, (0.0, None))
+    if time.monotonic() < expires:
+        return value
+    if value:
+        lock = _signin_locks.get(key)
+        if lock is None or not lock.locked():
+            threading.Thread(target=_refresh_in_background, args=(agent, image), daemon=True,
+                             name=f"signin-{agent}").start()
+        return value
+    return _refresh_signed_in(agent, image)
+
+
+def forget_signin_checks() -> None:
+    """Drop every cached answer (used by tests)."""
+    _signin_cache.clear()
 
 
 def local_provider_config(local_models: list[dict[str, Any]], *,

@@ -34,6 +34,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-46] 2026-11-30 Make Chat settings editable and enable full-permission Windows workspace edits
 - [x] [GN-65] 2026-11-30 (Marco) Sign in Claude Code and Codex inside the sandbox (Gemini waits for GN-66)
 - [x] [GN-70] 2026-11-30 Tests no longer depend on the PC's Docker sandbox (updates were rolled back)
+- [x] [GN-67] 2026-12-01 All permissions: check that the agent is signed in, not only that its volume exists
 
 ### Tasks, agents and providers (AG)
 - [x] [GN-21] 2026-11-26 Fix the flaky Windows test in `tests/test_models.py`

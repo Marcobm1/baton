@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Resolve STATUS.md-only merge conflicts instead of leaving the PR open"
+next: "A way back to the map after launching a task from it"
 updated: 2026-12-01
-updated_by: codex
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -20,6 +20,17 @@ links:
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Task map and STATUS.md (TM)
+- [ ] [GN-78] A way back to the map after launching a task from it
+  Launching from the map goes to `/tasks/new`, then to `/tasks/<id>`; getting back takes Projects, the project, then Map.
+  When a task has `status_project_id`, show a "Back to map" link to `/p/<project>` (focused on `status_task_id`) on the
+  new-task form and the task page (desktop and phone). Verify: a test renders both pages with and without a map task.
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-79] Queue a blocked task behind the running or queued tasks it waits for
+  Today a task stays "blocked" until its `(after: …)` tasks are ticked. If every unfinished dependency is running or
+  queued, offer "Queue after X": reuse `/map/chain` (it already links active runs as predecessors) so it starts only
+  when they finish and merge. Repeat down a chain of 4. Verify: tests for chain preview/confirm and the map state.
+  Recommended: claude-code, opus, high
 ### Tasks, agents and providers (AG)
 - [ ] [GN-76] Resolve STATUS.md-only merge conflicts instead of leaving the PR open
   On 2026-11-30 GN-50 and GN-71 stopped at "405: merge conflicts": STATUS.md and the archives changed on main while they ran.
@@ -55,9 +66,9 @@ links:
 - 2026-11-27 (Marco): The task map lives in `STATUS.md` under `## Next` (groups, IDs, `(after: …)`, indented subtasks). No stored coordinates; progress counts top-level tasks, archived ones included.
 
 ## Log
+- 2026-12-01 (claude-code): added GN-78 (back to the map after launching) and GN-79 (queue a blocked task behind running ones) under a new TM group.
 - 2026-12-01 (codex): GN-72 added persistent manual queue order and bulk actions with chain and stale-page checks; tested desktop drag and phone arrows ([docs](docs/task-queue.md)).
 - 2026-12-01 (claude-code): GN-67: `sandbox_setup()` asks each CLI in a throwaway container whether it is signed in (5 min cache for yes, 20 s for no); a new `signin_check` step when it cannot ask; 19 tests in `tests/test_sandbox_signin.py`.
 - 2026-12-01 (claude-code): HU-03 second pass: the work-folder path now has its own end-to-end, auth and CSRF tests (file evidence, escaped model file names, SSE end, Stop, no `.git`); 19 orchestration tests.
 - 2026-12-01 (claude-code): HU-03: `baton/orchestration.py`, `/townhall/orchestrations/*` pages, SSE and `orchestration.js` on the HU-01 bridge; `ai-townhall` pin to `a286e37` (HU-02); 17 tests incl. auth, CSRF, XSS, SSE and phone layout.
 - 2026-12-01 (antigravity): HU-01 added `PolicyExecutionBridge` on Huo's queue and Docker sandbox (DS-03 checks 3–6, AttemptKey dedup, cancellation, CH-07 thread fence, no auto-merge) and bumped `ai-townhall` pin to `6d162dd`.
-- 2026-12-01 (antigravity): closed GN-73 (`townhall` PR #16) and GN-74 (`proyectos` PR #9) in STATUS.md and compacted finished tasks.

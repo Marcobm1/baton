@@ -31,6 +31,13 @@ links:
   queued, offer "Queue after X": reuse `/map/chain` (it already links active runs as predecessors) so it starts only
   when they finish and merge. Repeat down a chain of 4. Verify: tests for chain preview/confirm and the map state.
   Recommended: claude-code, opus, high
+- [ ] [GN-80] Tick a map task in its own project when its PR merges in another repo
+  HU-03 (Town Hall's map) was done in Marcobm1/baton (#171, #173) but stayed unticked, so it ran three times (#172).
+  When a task with `status_project_id` merges, tick `status_task_id` in that project's STATUS.md with the date and PR
+  link (reuse "Mark done", `github._tick_line`), and archive with `status compact`. On failure keep the button and say why.
+  Refuse to launch a map task whose earlier run merged a PR, unless the owner confirms "Run again".
+  Verify: tests with a fake second repo for the tick, a failed tick and the refused relaunch.
+  Recommended: claude-code, opus, high
 ### Tasks, agents and providers (AG)
 - [ ] [GN-76] Resolve STATUS.md-only merge conflicts instead of leaving the PR open
   On 2026-11-30 GN-50 and GN-71 stopped at "405: merge conflicts": STATUS.md and the archives changed on main while they ran.
@@ -66,9 +73,9 @@ links:
 - 2026-11-27 (Marco): The task map lives in `STATUS.md` under `## Next` (groups, IDs, `(after: …)`, indented subtasks). No stored coordinates; progress counts top-level tasks, archived ones included.
 
 ## Log
+- 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 - 2026-12-01 (claude-code): `/quotas`: uniform bar colour, stripes/ticks removed, `quotas.next_reset()` + `quotas.js` live countdown per provider, empty sparkline days hidden; 7 tests in `tests/test_quotas_page.py`.
 - 2026-12-01 (claude-code): added GN-78 (back to the map after launching) and GN-79 (queue a blocked task behind running ones) under a new TM group.
 - 2026-12-01 (codex): GN-72 added persistent manual queue order and bulk actions with chain and stale-page checks; tested desktop drag and phone arrows ([docs](docs/task-queue.md)).
 - 2026-12-01 (claude-code): GN-67: `sandbox_setup()` asks each CLI in a throwaway container whether it is signed in (5 min cache for yes, 20 s for no); a new `signin_check` step when it cannot ask; 19 tests in `tests/test_sandbox_signin.py`.
 - 2026-12-01 (claude-code): HU-03 second pass: the work-folder path now has its own end-to-end, auth and CSRF tests (file evidence, escaped model file names, SSE end, Stop, no `.git`); 19 orchestration tests.
-- 2026-12-01 (claude-code): HU-03: `baton/orchestration.py`, `/townhall/orchestrations/*` pages, SSE and `orchestration.js` on the HU-01 bridge; `ai-townhall` pin to `a286e37` (HU-02); 17 tests incl. auth, CSRF, XSS, SSE and phone layout.

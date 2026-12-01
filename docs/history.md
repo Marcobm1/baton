@@ -482,6 +482,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-01 (baton status compact)
 
 ### Log
+- 2026-12-01 (claude-code): GN-57: `icons.js` for scripts, `stored_text.py` translates task messages and quota errors on display, readable Quotas check line, Ranking criteria folded, Town Hall status/mode translated, 15 long texts shortened.
 - 2026-11-30 (claude-code): merged GN-50, GN-64 and GN-71 by hand (STATUS.md conflicts, a lint error); fixed a Town Hall test that failed near midnight; added GN-76 and GN-77.
 - 2026-11-30 (claude-code): GN-71: Telegram reports built from the report sections (HTML, escaped, under 4096); webhook unchanged; added GN-75 (Marco).
 - 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).

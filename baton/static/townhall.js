@@ -263,8 +263,8 @@
         document.querySelectorAll("[data-th-session]").forEach(function (item) {
           var now = status[item.getAttribute("data-th-session")];
           var pill = item.querySelector(".th-pill");
-          if (!pill || !/^[a-z_]+$/.test(now || "") || pill.textContent.trim() === now) return;
-          pill.textContent = now;
+          if (!pill || !/^[a-z_]+$/.test(now || "") || pill.classList.contains("is-" + now)) return;
+          pill.textContent = (T.statuses && T.statuses[now]) || now;
           pill.className = "th-pill is-" + now;
         });
       })

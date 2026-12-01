@@ -555,7 +555,7 @@
             row.disabled = !!item.radio.disabled;
             var top = el("span", "cc-pop-mode-head");
             top.appendChild(el("span", "cc-pop-mode-title", item.title));
-            if (active) top.appendChild(el("span", "cc-pop-check", "✓"));
+            if (active && window.HuoIcon) top.appendChild(el("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));
             row.appendChild(top);
             if (item.desc) row.appendChild(el("span", "cc-pop-mode-desc", item.desc));
             row.addEventListener("click", function () {
@@ -588,7 +588,7 @@
             var top = el("span", "cc-pop-mode-head");
             top.appendChild(el("span", "cc-pop-mode-title",
               !n ? T.goal_off : n === 1 ? T.goal_turns_one : T.goal_turns.replace("{n}", n)));
-            if (active) top.appendChild(el("span", "cc-pop-check", "✓"));
+            if (active && window.HuoIcon) top.appendChild(el("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));
             row.appendChild(top);
             if (!n) row.appendChild(el("span", "cc-pop-mode-desc", T.goal_off_desc));
             row.addEventListener("click", function () {

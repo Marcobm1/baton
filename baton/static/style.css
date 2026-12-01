@@ -560,7 +560,10 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .metric-value { font: .84rem var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
 .metric .bar { height: .45rem; }
 .metric:not(.main) .fill { background: color-mix(in srgb, var(--accent) 45%, var(--panel-2)); }
-.board-meta { line-height: 1.45; }
+.board-meta { line-height: 1.45; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.board-meta .criteria summary { cursor: pointer; width: max-content; }
+.board-meta .criteria dl { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 .8rem; margin: .2rem 0 0; }
+.board-meta .criteria dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .tentative { color: var(--warn); }
 .jobs-section { margin-top: 1.4rem; }
 .jobs-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
@@ -734,6 +737,8 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 /* Icons inside buttons, chips and inline text follow the text size. */
 .btn .icon, .chip .icon, .badge .icon, summary .icon, .stale .icon, .tentative .icon,
 .ok-mark .icon, .c-last .icon, .inline-form .icon { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -.16em; }
+/* Icons drawn by scripts (static/icons.js) sit inline with the text around them. */
+.icon.inl { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -.16em; }
 .ok-mark { color: var(--ok); }
 
 /* Sidebar: a long title keeps to one line; work pages, a rule, system pages. */

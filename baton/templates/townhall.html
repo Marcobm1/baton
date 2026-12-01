@@ -48,11 +48,11 @@
         <div>
           <a href="/townhall/{{ s.id }}"><strong>{{ s.topic }}</strong></a>
           <div class="muted small">
-            {{ s.started_at|when }} · {{ s.mode }}
+            {{ s.started_at|when }} · {{ t.get('th_mode_name_' ~ s.mode, s.mode) }}
             {% if s.guest_model %} · + <code>{{ s.guest_model }}</code>{% endif %}
           </div>
         </div>
-        <span class="th-pill is-{{ s.status }}">{{ s.status }}</span>
+        <span class="th-pill is-{{ s.status }}">{{ t.get('th_st_' ~ s.status, s.status) }}</span>
       </li>
 {% endmacro %}
 

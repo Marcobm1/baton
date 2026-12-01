@@ -83,11 +83,16 @@
         </div>
         {% endfor %}
       </div>
+      {# One short line of counts; the per-criterion scores open on demand
+         (three labelled numbers on one line made this the widest column). #}
       <div class="board-meta small muted">
-        {% if row.agent_estimated %}{{ t.agent_counts|format(row.agent_real, row.agent_estimated) }}{% elif row.agent_real %}{{ t.agent_real_only|format(row.agent_real) }}{% endif %}
-        {% if row.human_count %} · {{ t.your_count|format(row.human_count) }}{% endif %}
-        {% if row.fulfillment is not none %}<br>{{ t.fulfillment }} {{ score(row.fulfillment) }} · {{ t.correctness }} {{ score(row.correctness) }} · {{ t.rework }} {{ score(row.rework) }}{% endif %}
-        {% if row.tentative %}<br><span class="tentative">{{ icon('warn') }} {{ t.few_samples }}</span>{% endif %}
+        <span>{% if row.agent_estimated %}{{ t.agent_counts|format(row.agent_real, row.agent_estimated) }}{% elif row.agent_real %}{{ t.agent_real_only|format(row.agent_real) }}{% endif %}{% if row.human_count %} · {{ t.your_count|format(row.human_count) }}{% endif %}</span>
+        {% if row.tentative %}<span class="tentative">{{ icon('warn') }} {{ t.few_samples }}</span>{% endif %}
+        {% if row.fulfillment is not none %}
+        <details class="criteria"><summary>{{ t.by_criterion }}</summary>
+          <dl>{% for key in ('fulfillment', 'correctness', 'rework') %}<dt>{{ t[key] }}</dt><dd>{{ score(row[key]) }}</dd>{% endfor %}</dl>
+        </details>
+        {% endif %}
       </div>
     </li>
     {% endfor %}

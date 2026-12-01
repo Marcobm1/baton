@@ -30,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
 
-from . import __version__, chat_workers, quotas, usage
+from . import __version__, chat_workers, quotas, stored_text, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .background import Steps, secret_values
@@ -221,6 +221,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.filters["dur"] = _duration
     templates.env.filters["ordinal"] = lambda n: ordinal(n, settings.lang)
     templates.env.filters["tok"] = usage.human
+    # Task messages and quota errors are stored in English; show them in the page's language.
+    templates.env.filters["stored"] = lambda text: stored_text.localize(text, settings.lang, settings.title)
     # {**a, **b} for query strings: a None value drops that parameter.
     templates.env.filters["combine"] = lambda base, changes: {**base, **changes}
     # A task in a work folder stores "folder:<slug>" where others store owner/repo.

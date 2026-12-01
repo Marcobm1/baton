@@ -31,6 +31,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v={{ css_v }}">
   <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
   {% block styles %}{% endblock %}
+  {# Before the page scripts (all deferred, so they run in document order). #}
+  <script src="/static/icons.js?v={{ css_v }}" defer></script>
 </head>
 <body{% if nav %} class="page-{{ nav }}"{% endif %}>
 {% macro icon(name) -%}
@@ -58,6 +60,17 @@
 {%- elif name == 'play' %}<path d="M8 5.5v13l10-6.5z"/>
 {%- elif name == 'box' %}<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>
 {%- elif name == 'box-on' %}<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8 12.5l3 3 5-6"/>
+{%- elif name == 'minus' %}<path d="M5 12h14"/>
+{%- elif name == 'edit' %}<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>
+{%- elif name == 'branch' %}<circle cx="7" cy="5.5" r="2"/><circle cx="7" cy="18.5" r="2"/><circle cx="17" cy="8" r="2"/><path d="M7 7.5v9M17 10c0 4-10 2.5-10 6.5"/>
+{%- elif name == 'undo' %}<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>
+{%- elif name == 'redo' %}<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>
+{%- elif name == 'reload' %}<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>
+{%- elif name == 'down' %}<path d="M6 9.5l6 6 6-6"/>
+{%- elif name == 'up' %}<path d="M6 14.5l6-6 6 6"/>
+{%- elif name == 'right' %}<path d="M9.5 6l6 6-6 6"/>
+{%- elif name == 'send' %}<path d="M12 19V5M6 11l6-6 6 6"/>
+{%- elif name == 'stop' %}<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>
 {%- endif %}</svg>
 {%- endmacro %}
 {# Daily work first, then the system pages. On a phone the first four are

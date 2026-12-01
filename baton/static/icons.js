@@ -1,0 +1,43 @@
+// SVG icons for scripts, the same set as the icon() macro in base.html.
+// Templates use the macro; scripts that build buttons on the fly use this, so
+// no page mixes drawn icons with text symbols (✓ ✕ ☑ ↻ ...). A name used by
+// both must keep the same paths: tests/test_design.py compares them.
+//
+//   HuoIcon.html("check")  -> '<svg class="icon inl" ...>...</svg>' (for innerHTML strings)
+//   HuoIcon.el("x")        -> an <svg> element (for appendChild / replaceChildren)
+(function () {
+  var PATHS = {
+    "plus": '<path d="M12 5v14M5 12h14"/>',
+    "minus": '<path d="M5 12h14"/>',
+    "more": '<circle cx="5.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "x": '<path d="M6 6l12 12M18 6L6 18"/>',
+    "warn": '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.2"/>',
+    "box": '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/>',
+    "box-on": '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8 12.5l3 3 5-6"/>',
+    "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    "branch": '<circle cx="7" cy="5.5" r="2"/><circle cx="7" cy="18.5" r="2"/><circle cx="17" cy="8" r="2"/><path d="M7 7.5v9M17 10c0 4-10 2.5-10 6.5"/>',
+    "undo": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
+    "redo": '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
+    "reload": '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/>',
+    "down": '<path d="M6 9.5l6 6 6-6"/>',
+    "up": '<path d="M6 14.5l6-6 6 6"/>',
+    "right": '<path d="M9.5 6l6 6-6 6"/>',
+    "send": '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    "stop": '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>'
+  };
+
+  function html(name) {
+    return '<svg class="icon inl" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"' +
+      ' stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+      (PATHS[name] || "") + "</svg>";
+  }
+
+  function el(name) {
+    var box = document.createElement("span");
+    box.innerHTML = html(name);   // fixed markup from PATHS above, never user text
+    return box.firstChild;
+  }
+
+  window.HuoIcon = { html: html, el: el, names: Object.keys(PATHS) };
+})();

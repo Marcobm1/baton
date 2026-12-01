@@ -4,6 +4,7 @@ Decisions moved out of `STATUS.md` by `baton status compact`, newest first. The
 ones that still shape daily work stay in `STATUS.md`; the detail lives in the
 linked topic docs.
 
+- 2026-11-27 (Marco): The visible brand is **Huo**. The package, CLI, `BATON_*` variables, `~/.baton` and the scheduled task keep the Baton name.
 - 2026-11-26 (Marco): The UI reference is the Claude Code desktop app, with a near-black dark theme ([docs/design.md](docs/design.md)).
 - 2026-11-30: tests never depend on this computer's Docker images, volumes or logins; `tests/conftest.py` hides the host sandbox ([docs/self-update.md](docs/self-update.md#tests-that-pass-in-ci-but-fail-on-the-pc-gn-70-2026-11-30)).
 - 2026-11-30 (Marco): the agent that finishes a task also ticks, with a reason, the tasks its work made done, obsolete or duplicated; it never deletes them or touches owner tasks ([docs/map-upkeep.md](docs/map-upkeep.md)).

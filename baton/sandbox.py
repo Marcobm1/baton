@@ -366,6 +366,81 @@ def sandbox_agent_docker_command(
     return args
 
 
+_FORBIDDEN_SANDBOX_ENV_PREFIXES = ("BATON_", "GITHUB_", "GH_")
+
+
+def sandbox_policy_docker_command(
+    agent: str,
+    folder: Path,
+    cmd: list[str],
+    *,
+    container_name: str,
+    read_only: bool = True,
+    egress_mode: str = "none",
+    image: str = "",
+    pids_limit: int = 256,
+    memory_limit: str = "4g",
+    opencode_config_json: str = "",
+    extra_env: dict[str, str] | None = None,
+    docker_bin: str | None = None,
+) -> list[str]:
+    """Hardened `docker run` argv for policy-governed tasks (HU-01 / DS-03 check 5).
+
+    Enforces:
+      - hardlink refusal on the mounted workspace;
+      - read-only `/workspace` mount whenever no write/delete grant applies;
+      - explicit egress mode (`none` -> `--network=none`, or `provider`);
+      - dropped Linux capabilities, `no-new-privileges`, PID and memory caps;
+      - allowlisted environment only (rejects `BATON_*`, `GITHUB_*`, `GH_*`);
+      - dedicated single-agent auth volume (or inline OpenCode config).
+    """
+    if egress_mode not in ("none", "provider"):
+        raise ValueError(f"Unsupported sandbox egress mode: {egress_mode!r}")
+    if pids_limit <= 0:
+        raise ValueError("pids_limit must be positive")
+    hardlinks = find_hardlinks(folder)
+    if hardlinks:
+        raise ValueError(f"Refusing sandbox mount with hardlinks in workspace: {', '.join(hardlinks)}")
+
+    profile = AGENT_SANDBOX_PROFILES.get(agent)
+    if agent != "opencode" and profile is None:
+        raise ValueError(f"Unsupported policy sandbox agent: {agent!r}")
+    resolved_image = image or (DEFAULT_SANDBOX_IMAGE if agent == "opencode" else DEFAULT_AGENTS_SANDBOX_IMAGE)
+    exe = docker_bin or find_docker() or "docker"
+    src = os.path.realpath(folder)
+    mount_spec = f"type=bind,src={src},dst={CONTAINER_WORKSPACE}" + (",readonly" if read_only else "")
+
+    args = [
+        exe, "run", "--rm", "-i", "--init",
+        "--name", container_name,
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true",
+        f"--pids-limit={pids_limit}",
+        f"--memory={memory_limit}",
+    ]
+    if egress_mode == "none":
+        args.append("--network=none")
+    if agent == "opencode" and hasattr(os, "getuid") and hasattr(os, "getgid"):
+        args.extend(["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"])
+    args.extend(["--mount", mount_spec])
+    if profile is not None:
+        args.extend(["--mount", f"type=volume,src={profile.volume},dst={profile.mount_dst}"])
+    args.extend(["-w", CONTAINER_WORKSPACE, *GIT_SAFE_WORKSPACE])
+    if profile is not None:
+        for k, v in profile.env.items():
+            args.extend(["-e", f"{k}={v}"])
+    elif opencode_config_json:
+        args.extend(["-e", f"OPENCODE_CONFIG_CONTENT={opencode_config_json}"])
+    for k, v in (extra_env or {}).items():
+        upper = k.upper()
+        if upper.startswith(_FORBIDDEN_SANDBOX_ENV_PREFIXES) or "TOKEN" in upper or "SECRET" in upper or "KEY" in upper:
+            raise ValueError(f"Forbidden environment variable for sandbox: {k!r}")
+        args.extend(["-e", f"{k}={v}"])
+    args.append(resolved_image)
+    args.extend(cmd)
+    return args
+
+
 def sandbox_login_command(
     agent: str,
     image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,

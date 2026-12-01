@@ -482,6 +482,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-01 (baton status compact)
 
 ### Log
+- 2026-11-30 (claude-code): GN-71: Telegram reports built from the report sections (HTML, escaped, under 4096); webhook unchanged; added GN-75 (Marco).
 - 2026-11-30 (codex): GN-50: clean worktrees are removed on task exit, and `baton prune-worktrees` previews cleanup of finished runs. [Rules and usage](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
 - 2026-11-30 (claude-code): GN-64: `baton status compact` and per-section caps; ran here, 21.6 KB -> 8 KB. GN-71/72 specs moved to their docs.
 - 2026-11-30 (claude-code): added GN-72 (Marco): select queued tasks on /tasks, bulk priority/top/bottom/cancel and manual order.
@@ -489,5 +490,6 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-11-30 (claude-code): GN-56: three Kanvas ideas in the native map: green/blue upstream/downstream, state chips and Groups as filters, long arrows bent through free gaps. Browser test added.
 
 ### Done recently
+- 2026-11-30: GN-64: `baton status compact` moves finished tasks, old decisions and old log lines to `docs/`; `baton check` warns per section ([how](status-size.md)).
 - 2026-11-30: GN-56: the map tells upstream from downstream, filters by group and state, and routes long arrows around cards ([how](docs/project-detail.md#three-ideas-from-kanvas-gn-56-2026-11-30)).
 - 2026-11-30: CH-13: messages written while a local model works wait in a queue; with tools, Send now joins the running loop at its next round ([how](docs/local-harness.md#messages-while-the-model-works-ch-13-2026-11-30)).

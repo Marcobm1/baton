@@ -70,6 +70,8 @@ class Task:
     predecessor_runs: list[str] = field(default_factory=list)
     # The chat conversation that launched it as a worker (CH-07); "" for other tasks.
     chat_thread_id: str = ""
+    # Durable AttemptKey link when submitted through the policy execution bridge (HU-01).
+    policy_key: str = ""
 
     @property
     def finished(self) -> bool:
@@ -151,6 +153,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         predecessor_runs=json.loads(row["predecessor_runs"] or "[]"),
         artifacts=artifacts if isinstance(artifacts, list) else [],
         chat_thread_id=(row["chat_thread_id"] if "chat_thread_id" in row.keys() else "") or "",
+        policy_key=(row["policy_key"] if "policy_key" in row.keys() else "") or "",
     )
 
 
@@ -158,8 +161,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -194,7 +197,8 @@ ON CONFLICT(id) DO UPDATE SET
     status_project_id = excluded.status_project_id,
     status_task_id = excluded.status_task_id,
     predecessor_runs = excluded.predecessor_runs,
-    chat_thread_id = excluded.chat_thread_id"""
+    chat_thread_id = excluded.chat_thread_id,
+    policy_key = excluded.policy_key"""
 
 
 class TaskStore:
@@ -259,6 +263,15 @@ class TaskStore:
                                 (thread_id,)).fetchall()
         return [_task_from_row(r) for r in rows]
 
+    def by_policy_key(self, policy_key: str) -> Task | None:
+        """Return the queue task bound to a managed policy attempt key, if any."""
+        if not policy_key:
+            return None
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            row = conn.execute("SELECT * FROM tasks WHERE policy_key = ? LIMIT 1", (policy_key,)).fetchone()
+        return _task_from_row(row) if row else None
+
     def save(self, task: Task) -> None:
         self.save_many([task])
 
@@ -288,7 +301,7 @@ class TaskStore:
             json.dumps(task.diff_stat) if task.diff_stat is not None else None,
             json.dumps(task.artifacts) if task.artifacts else None,
             task.status_project_id, task.status_task_id, json.dumps(task.predecessor_runs),
-            task.chat_thread_id,
+            task.chat_thread_id, task.policy_key,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

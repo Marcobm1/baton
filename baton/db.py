@@ -169,6 +169,56 @@ _SCHEMA_SQL = (
         tools TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id ASC)",
+    """CREATE TABLE IF NOT EXISTS host_mandates (
+        objective_id TEXT NOT NULL,
+        mandate_id TEXT NOT NULL,
+        revision INTEGER NOT NULL CHECK (revision > 0),
+        mandate_json TEXT NOT NULL,
+        active_epoch INTEGER NOT NULL DEFAULT 1 CHECK (active_epoch > 0),
+        revoked INTEGER NOT NULL DEFAULT 0,
+        revoked_reason TEXT NOT NULL DEFAULT '',
+        registered_by TEXT NOT NULL,
+        registered_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(objective_id, mandate_id, revision)
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_host_mandates_objective ON host_mandates(objective_id, revision DESC)",
+    """CREATE TABLE IF NOT EXISTS host_attempts (
+        objective_id TEXT NOT NULL,
+        task_id TEXT NOT NULL,
+        number INTEGER NOT NULL CHECK (number > 0),
+        policy_key TEXT NOT NULL UNIQUE,
+        request_json TEXT NOT NULL,
+        request_digest TEXT NOT NULL,
+        mandate_id TEXT NOT NULL,
+        mandate_revision INTEGER NOT NULL,
+        task_spec_json TEXT NOT NULL,
+        queue_task_id TEXT,
+        status TEXT NOT NULL,
+        outcome TEXT,
+        observation_id TEXT NOT NULL UNIQUE,
+        result_id TEXT,
+        reason TEXT NOT NULL DEFAULT '',
+        usage_json TEXT,
+        evidence_json TEXT NOT NULL DEFAULT '[]',
+        container_name TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY(objective_id, task_id, number)
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_host_attempts_queue_task ON host_attempts(queue_task_id)",
+    """CREATE TABLE IF NOT EXISTS host_consumed_gates (
+        decision_id TEXT PRIMARY KEY,
+        objective_id TEXT NOT NULL,
+        mandate_revision INTEGER NOT NULL,
+        request_digest TEXT NOT NULL,
+        consumed_at TEXT NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS host_managed_threads (
+        thread_id TEXT PRIMARY KEY,
+        objective_id TEXT NOT NULL,
+        bound_at TEXT NOT NULL
+    )""",
 )
 
 _TASK_COLUMNS = (
@@ -317,6 +367,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # The chat conversation that launched the task as a worker (CH-07).
         conn.execute("ALTER TABLE tasks ADD COLUMN chat_thread_id TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_chat_thread ON tasks(chat_thread_id)")
+    if "policy_key" not in cols:
+        # Durable AttemptKey link for policy-governed Town Hall orchestration tasks (HU-01).
+        conn.execute("ALTER TABLE tasks ADD COLUMN policy_key TEXT NOT NULL DEFAULT ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_policy_key ON tasks(policy_key)")
     msg_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_messages)")}
     if msg_cols and "tools" not in msg_cols:
         # Tool calls of an assistant turn (JSON list), so a reopened chat
@@ -326,6 +380,18 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "plan" not in thread_cols:
         # The agent's latest plan (JSON list), so a reopened chat shows its panel again (CH-03).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN plan TEXT NOT NULL DEFAULT ''")
+
+
+def managed_thread_objective(data_dir: Path, thread_id: str) -> str | None:
+    """Return the Town Hall objective ID owning `thread_id`, or None if unmanaged (DS-01)."""
+    if not thread_id:
+        return None
+    with connect(data_dir) as conn:
+        row = conn.execute(
+            "SELECT objective_id FROM host_managed_threads WHERE thread_id = ?",
+            (thread_id,),
+        ).fetchone()
+    return str(row["objective_id"]) if row else None
 
 
 def migrate_legacy_tasks(data_dir: Path, conn: sqlite3.Connection) -> int:

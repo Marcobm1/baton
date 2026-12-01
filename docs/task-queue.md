@@ -63,8 +63,28 @@ task when its repository already had one running.
 
 On **Tasks**, select individual waiting tasks or **Select all queued**. The
 toolbar changes priority, moves the selection to either end, or cancels it
-after confirmation. The arrows move one place. On a desktop, drag the grip
-onto the upper or lower half of a row to insert before or after it.
+after confirmation. The arrows move one place.
+
+### Dragging a row (2026-12-01)
+
+Any queued row can be dragged: with the mouse from anywhere on it (links,
+buttons and boxes keep their click), on a phone by holding it for 300 ms
+(a swipe still scrolls the page), or at once from the ⠿ grip, which has
+`touch-action: none`. While it moves, the other rows slide aside to show where
+it will land, and the page scrolls near the top or bottom edge.
+
+`static/task-queue.js` uses Pointer Events instead of the HTML5 drag-and-drop
+API, which does not work with touch and can't animate the other rows. It
+repeats `task_queue.move_tasks()`'s rules to show, before the drop:
+
+- the dependent tasks that travel with the row ("Brings 1 dependent task");
+- a priority change when the row lands in another priority group ("Becomes
+  high priority"); at a group border it keeps its own priority when it can;
+- in red, a place that is not allowed (before the task it waits for, or a
+  chain priority conflict). Dropping there puts the row back and sends nothing.
+
+The server still checks every move; the page only previews it. Escape or a
+cancelled touch puts the row back.
 
 Moving a predecessor carries all its queued descendants, including indirect
 ones. Selected rows keep their relative order. Dropping a child before a
@@ -88,4 +108,5 @@ Automatic refresh pauses during selection or dragging.
 
 `tests/test_queue_edits.py` covers persisted ranks, chain moves, bulk edits
 and stale submissions. Set `BATON_VISUAL_SMOKE=1` to run
-`tests/test_queue_edits_browser.py` for desktop drag and 360 px touch controls.
+`tests/test_queue_edits_browser.py` for the grip, whole-row drag with a mouse and
+with a touch hold, refused places and the priority hint.

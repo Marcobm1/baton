@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Resolve STATUS.md-only merge conflicts instead of leaving the PR open
+next: Update the task list and the project inbox in place instead of reloading the page
 updated: 2026-12-01
 updated_by: claude-code
 open_source: true
@@ -15,11 +15,41 @@ links:
 
 ## Done recently
 - 2026-12-01: GN-80: a map task merged in another repository is ticked (with its PR link) and archived in its own project; relaunching merged work needs "Run again" ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).
+- 2026-12-01: Queue: drag any queued row (mouse, or hold on a phone); the others slide aside and refused places show why ([how](docs/task-queue.md#dragging-a-row-2026-12-01)).
 - 2026-12-01: GN-79: a blocked map task whose prerequisites are all queued or running offers "Queue after X" ([docs](docs/task-map-roadmap.md#tm-4-dependency-aware-runner--safe-chain-execution)).
-- 2026-12-01: GN-78: the new-task form and the task page of a map task link "Back to map", focused on its card.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Ideas from Orca and T3 Code (OR)
+- [ ] [GN-81] Update the task list and the project inbox in place instead of reloading the page
+  Fetch `data-live` parts, pause while typing/dragging, "Updated X ago · Retry" ([#1 of the review](docs/orca-t3code-review.md)). Verify: typed text survives.
+  Recommended: claude-code, opus, high
+- [ ] [GN-82] Show when the phone has lost Huo (after: GN-81)
+  Status dot, "Last data X min ago", retry on return (#2). Verify: browser test dropping the server.
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-83] Pending chat approvals in "Needs attention"
+  Agent, waiting time, link; re-checked on open and answer (#3). Verify: listed, answered, expired.
+  Recommended: claude-code, opus, high
+- [ ] [GN-84] Read-only patch view on a task with a PR
+  Per-file on demand, one column, tied to the shown commit, size limit (#4). Verify: fake PR, 360 px.
+  Recommended: claude-code, opus, high
+- [ ] [GN-85] Read the PR's state when a task page opens
+  Checks, conflicts, merged/closed; no background watcher (#5). Verify: fake GitHub tests.
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-86] "Continue" on a task whose PR is still open starts from the PR's head
+  Today it starts from `origin/<base>` without the PR (#6). Verify: the worktree has the PR's commit.
+  Recommended: claude-code, opus, high
+- [ ] [GN-87] Empty states with a next step on Tasks, Projects, Chat, Town Hall and Quotas (#7)
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-88] Accessibility of script-built menus and dialogs: keyboard, focus, 44 px targets (#8)
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-89] Home-screen shortcuts in the manifest: New task, Chat, Quotas (#9)
+  Recommended: claude-code, sonnet, low
+- [ ] [GN-90] Section title and Project › Task in the phone's top bar (#10)
+  Recommended: claude-code, sonnet, low
+- [ ] [GN-93] (Marco) Add `Analisis=C:\IA\pruebas-opencode\analisis-orca-t3code` to BATON_WORK_FOLDERS, restart
+- [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
+
 ### Tasks, agents and providers (AG)
 - [ ] [GN-76] Resolve STATUS.md-only merge conflicts instead of leaving the PR open
   On 2026-11-30 GN-50 and GN-71 stopped at "405: merge conflicts": STATUS.md and the archives changed on main while they ran.
@@ -37,6 +67,16 @@ links:
   Find the race between the timeout and the goal's next-turn decision; fix the code if it is real, not only the test.
   Verify: the test passes 50 runs in a row on Windows.
   Recommended: codex, gpt-6.2-sol, high
+
+- [ ] [GN-91] Self-update waits for Town Hall sessions; a restart marks cut sessions interrupted
+  `reserve_update()` counts only queue tasks; a restart killed `b185da689e40` ([#11](docs/orca-t3code-review.md)). Verify: tests.
+  Recommended: claude-code, opus, high
+- [ ] [GN-92] Town Hall turn time limit on the form (120 s timed out DeepSeek and GLM every round)
+  Default 120 s, up to 600 s, as `turn_timeout_seconds` ([#12](docs/orca-t3code-review.md)). Verify: form and engine tests.
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-94] Say at once when an orchestration work folder can't be mounted (hard links)
+  Check when the objective is created, name the files ([#13](docs/orca-t3code-review.md)). Verify: tests.
+  Recommended: claude-code, sonnet, medium
 
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
@@ -57,8 +97,8 @@ links:
 
 ## Log
 - 2026-12-01 (claude-code): GN-80: `Hub.tick_map_task` (one Git-data commit: tick + PR link + `compact`), `review_merge.tick_in_project` after a merge, `Runner.merged_map_run` guard + "Run again" on the form and map dialog; 9 tests in `tests/test_map_tick.py`.
+- 2026-12-01 (claude-code): added GN-81 to GN-95 from a Town Hall review of Orca and T3 Code ([review](docs/orca-t3code-review.md)).
+- 2026-12-01 (claude-code): whole-row drag for the task queue with Pointer Events, live preview and the server's rules shown before the drop (Marco's request).
 - 2026-12-01 (claude-code): GN-79: `task_map.queue_after()` + `queue_after` in the map payload and stream; "Queue after X" on card, panel and menu reuses `/map/chain`; 3 tests in `tests/test_task_map.py`.
 - 2026-12-01 (claude-code): GN-78: "Back to map" link (`/p/<project>?tab=map#<task>`) on `/tasks/new` and `/tasks/<id>` for map tasks; test in `tests/test_project_detail.py`.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
-- 2026-12-01 (claude-code): `/quotas`: uniform bar colour, stripes/ticks removed, `quotas.next_reset()` + `quotas.js` live countdown per provider, empty sparkline days hidden; 7 tests in `tests/test_quotas_page.py`.
-- 2026-12-01 (claude-code): added GN-78 (back to the map after launching) and GN-79 (queue a blocked task behind running ones) under a new TM group.

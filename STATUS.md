@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-01: Quotas page: one colour for every bar, no stripes or ticks, bars show what is left, and a live countdown to each provider's next reset ([docs](docs/design.md)).
 - 2026-12-01: GN-67: All permissions asks the agent's CLI whether it is signed in (`codex login status`, `claude auth status`, `agy models`) in a throwaway container, cached ([docs](docs/agents-chat.md#is-the-agent-signed-in-gn-67-2026-12-01)).
 - 2026-12-01: Town Hall HU-03: orchestration interface on `/townhall` (objective and workspace, lead confirmation, mandate approval, live DAG, evidence, handoffs, override, Stop) ([docs](docs/orchestration-interface.md)).
-- 2026-12-01: Town Hall HU-01: policy-aware execution bridge (`PolicyExecutionBridge`) on Huo's queue and Docker sandbox enforcing DS-03 checks 3–6 ([docs](docs/orchestration-bridge.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -66,9 +66,9 @@ links:
 - 2026-11-27 (Marco): The task map lives in `STATUS.md` under `## Next` (groups, IDs, `(after: …)`, indented subtasks). No stored coordinates; progress counts top-level tasks, archived ones included.
 
 ## Log
+- 2026-12-01 (claude-code): `/quotas`: uniform bar colour, stripes/ticks removed, `quotas.next_reset()` + `quotas.js` live countdown per provider, empty sparkline days hidden; 7 tests in `tests/test_quotas_page.py`.
 - 2026-12-01 (claude-code): added GN-78 (back to the map after launching) and GN-79 (queue a blocked task behind running ones) under a new TM group.
 - 2026-12-01 (codex): GN-72 added persistent manual queue order and bulk actions with chain and stale-page checks; tested desktop drag and phone arrows ([docs](docs/task-queue.md)).
 - 2026-12-01 (claude-code): GN-67: `sandbox_setup()` asks each CLI in a throwaway container whether it is signed in (5 min cache for yes, 20 s for no); a new `signin_check` step when it cannot ask; 19 tests in `tests/test_sandbox_signin.py`.
 - 2026-12-01 (claude-code): HU-03 second pass: the work-folder path now has its own end-to-end, auth and CSRF tests (file evidence, escaped model file names, SSE end, Stop, no `.git`); 19 orchestration tests.
 - 2026-12-01 (claude-code): HU-03: `baton/orchestration.py`, `/townhall/orchestrations/*` pages, SSE and `orchestration.js` on the HU-01 bridge; `ai-townhall` pin to `a286e37` (HU-02); 17 tests incl. auth, CSRF, XSS, SSE and phone layout.
-- 2026-12-01 (antigravity): HU-01 added `PolicyExecutionBridge` on Huo's queue and Docker sandbox (DS-03 checks 3–6, AttemptKey dedup, cancellation, CH-07 thread fence, no auto-merge) and bumped `ai-townhall` pin to `6d162dd`.

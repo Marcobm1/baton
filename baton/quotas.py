@@ -291,4 +291,23 @@ def by_provider(views: list[dict[str, Any]]) -> list[dict[str, Any]]:
         p["plan"] = p["plan"] or v.get("plan", "")
         if v["age_s"] < p["age_s"]:
             p["age_s"], p["source"] = v["age_s"], v["source"]
+    for p in out.values():
+        p["next_reset"] = next_reset(p["windows"])
     return list(out.values())
+
+
+def next_reset(windows: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """The reset that matters for one provider's card, or None if no window has a reset time.
+
+    Normally the soonest one. When a window is exhausted, the provider stays
+    unusable until the last exhausted window resets (a fresh 5-hour window does
+    not help while the week is used up), so that one wins and `blocked` is True.
+    """
+    timed = [v for v in windows.values() if v.get("resets_in_s") is not None]
+    if not timed:
+        return None
+    blocked = [v for v in timed if v.get("verdict") == "exhausted"]
+    v = (max(blocked, key=lambda w: w["resets_in_s"]) if blocked
+         else min(timed, key=lambda w: w["resets_in_s"]))
+    return {"kind": v["kind"], "resets_at": v["resets_at"],
+            "resets_in_s": v["resets_in_s"], "blocked": bool(blocked)}

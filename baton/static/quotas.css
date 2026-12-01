@@ -1,6 +1,3 @@
-/* Quota page extras. Colours come from the tokens in style.css. */
+/* Quota page extras. Colours come from the tokens in style.css; every bar
+   uses the same one (--accent), whatever the provider. */
 .quotas .q-logo { vertical-align: middle; margin-right: .45em; object-fit: contain; }
-.quota[data-provider="claude"] .q-row:not(.v-fast):not(.v-exhausted) .bar .fill { background: var(--claude); }
-.quota[data-provider="codex"] .q-row:not(.v-fast):not(.v-exhausted) .bar .fill { background: var(--openai); }
-.quota[data-provider="gemini"] .q-row:not(.v-fast):not(.v-exhausted) .bar .fill { background: var(--gemini); }
-.quota[data-provider="opencode"] .q-row:not(.v-fast):not(.v-exhausted) .bar .fill { background: var(--opencode); }

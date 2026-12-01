@@ -287,7 +287,6 @@ button.danger:hover, .btn.danger:hover { background: color-mix(in srgb, var(--ba
 .bar { position: relative; height: 6px; background: var(--track); border-radius: 999px; margin: .55rem 0 .35rem; overflow: visible; }
 .bar.thin { height: 4px; margin: .6rem 0 .3rem; }
 .bar .fill { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
-.bar .tick { position: absolute; top: -4px; width: 2px; height: 14px; border-radius: 2px; background: var(--ink); opacity: .45; }
 progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 999px; background: var(--track); overflow: hidden; }
 progress::-webkit-progress-bar { background: var(--track); border-radius: 999px; }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; }
@@ -395,11 +394,16 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .q-provider { display: flex; align-items: center; font-size: 1rem; font-weight: 620; }
 .q-provider small { color: var(--muted); font-weight: 400; margin-left: .3rem; }
 .q-kind { font: .7rem var(--mono); color: var(--faint); }
-.q-row { margin-top: .85rem; padding-left: .75rem; border-left: 2px solid var(--line); }
-.q-row.v-ok { border-left-color: var(--ok); } .q-row.v-fast { border-left-color: var(--warn); }
-.q-row.v-spare, .q-row.v-reset { border-left-color: var(--spare); } .q-row.v-exhausted { border-left-color: var(--bad); }
-.q-row.v-fast .bar .fill { background: var(--warn); } .q-row.v-exhausted .bar .fill { background: var(--bad); }
+/* Every bar has the same colour (Marco, 2026-12-01): no provider colours, no
+   coloured stripe beside each window. Only the verdict text turns amber or red. */
+.q-row { margin-top: .85rem; }
 .q-row .verdict { margin: 0; color: var(--muted); }
+.q-row.v-fast .verdict { color: var(--warn); } .q-row.v-exhausted .verdict { color: var(--bad); }
+/* Countdown to the provider's next reset, under its name. */
+.q-next { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; margin: .7rem 0 .1rem;
+  padding: .5rem .7rem; border-radius: var(--radius-sm); background: var(--panel-2); }
+.q-count { font: 650 1.05rem/1.2 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.q-next.blocked .q-count { color: var(--bad); }
 .q-line { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: .84rem;
   font-variant-numeric: tabular-nums; color: var(--muted); }
 .q-line b { color: var(--ink); font-size: .92rem; }
@@ -415,10 +419,6 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .tok-nums b { font: 650 1.45rem/1 var(--mono); letter-spacing: -.02em; }
 .spark { display: flex; align-items: flex-end; gap: 3px; height: 44px; margin: .45rem 0 .55rem; }
 .spark span { flex: 1; background: var(--accent); border-radius: 3px 3px 1px 1px; opacity: .85; }
-.tok[data-app="claude-code"] .spark span { background: var(--claude); }
-.tok[data-app="codex"] .spark span { background: var(--openai); }
-.tok[data-app="gemini"] .spark span { background: var(--gemini); }
-.tok[data-app="opencode"] .spark span { background: var(--opencode); }
 .task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .8rem 0; }
 .task-actions:empty { display: none; }
 .inline-help { margin: .55rem 0; }

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ t.tasks_nav }} · {{ title }}{% endblock %}
-{% block refresh %}{% if any_running %}<meta http-equiv="refresh" content="10">{% else %}<meta http-equiv="refresh" content="300">{% endif %}{% endblock %}
+{% block refresh %}{% if not queue %}<meta http-equiv="refresh" content="{{ 10 if any_running else 300 }}">{% endif %}{% endblock %}
 {% block main %}
 <div class="page-head">
   <h2>{{ t.tasks_nav }}</h2>
@@ -9,7 +9,13 @@
 {% if not tasks %}<p class="muted">{{ t.no_tasks }}</p>{% endif %}
 {% import "_macros.html" as m with context %}
 {% macro row(x) %}
-  <li class="task-row st-{{ x.status }}">
+  <li class="task-row st-{{ x.status }}"{% if x.id in queue %} data-queue-id="{{ x.id }}"{% endif %}>
+    {% if x.id in queue %}<input type="checkbox" class="queue-check" aria-label="{{ x.title }}">
+    <span class="queue-moves">
+      <span class="queue-grip" draggable="true" title="{{ t.queue_drag }}" aria-hidden="true">⠿</span>
+      <button class="btn ghost" type="button" data-move="up" aria-label="{{ t.queue_up }} · {{ x.title }}">↑</button>
+      <button class="btn ghost" type="button" data-move="down" aria-label="{{ t.queue_down }} · {{ x.title }}">↓</button>
+    </span>{% endif %}
     <span class="pill st">{{ t['st_' ~ x.status] }}</span>
     <a class="task-title" href="/tasks/{{ x.id }}">{{ x.title }}</a>
     <span class="muted small">{{ x.repo|repo_label }} · {% if x.where == 'cloud' %}{{ t.where_cloud_short }}{% else %}{{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}{% endif %}{% if x.finished_at %} · {{ x.finished_at|when }}{% endif %}</span>
@@ -20,6 +26,20 @@
 {% endmacro %}
 {% if active %}
 <section><h3>{{ t.right_now }} <small class="muted">({{ active|length }})</small></h3>
+{% if queue %}
+<div class="queue-tools" id="queue-tools" data-version="{{ queue_version }}" data-csrf="{{ csrf }}"
+     data-confirm="{{ t.queue_confirm }}" data-error="{{ t.queue_error }}">
+  <label><input type="checkbox" id="queue-all"> {{ t.queue_all }}</label>
+  <select id="queue-priority" aria-label="{{ t.priority }}">{% for p in priorities %}
+    <option value="{{ p }}"{% if p == 'normal' %} selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
+  <button data-action="priority" disabled>{{ t.change_priority }}</button>
+  <button class="btn ghost" data-action="top" disabled>{{ t.queue_top }}</button>
+  <button class="btn ghost" data-action="bottom" disabled>{{ t.queue_bottom }}</button>
+  <button data-action="cancel" class="btn ghost danger" disabled>{{ t.queue_cancel }}</button>
+  <span role="alert" id="queue-error"></span>
+</div>
+<script src="/static/task-queue.js?v={{ css_v }}" defer></script>
+{% endif %}
 <ul class="task-list">{% for x in active %}{{ row(x) }}{% endfor %}</ul>
 </section>
 {% endif %}

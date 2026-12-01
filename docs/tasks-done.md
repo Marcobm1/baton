@@ -47,6 +47,7 @@ to these IDs; agents do not need to read it.
   one at a time per folder, with a record of the files that changed. Verify with a fake agent: no git commands run, the record is right.
   Recommended: claude-code, opus, high
 - [x] [GN-50] 2026-11-30 Remove leftover task worktrees and stop leaving them behind
+- [x] [GN-72] 2026-12-01 Select queued tasks on /tasks and reorder them by hand
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

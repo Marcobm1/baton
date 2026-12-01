@@ -482,6 +482,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-01 (baton status compact)
 
 ### Log
+- 2026-12-01 (codex): GN-69: on-demand cross-project review lists linked evidence and asks before ticking a task. Verified preview, acceptance and stale proposals with two fake projects ([usage](docs/map-upkeep.md)).
 - 2026-12-01 (claude-code): GN-49 (retried after power loss): reviewed the WIP, measured every page and API (`scripts/bench_pages.py`); cached CLI lookups off the event loop, stale-while-revalidate model lists, no second nvidia-smi per poll.
 - 2026-12-01 (claude-code): GN-57: `icons.js` for scripts, `stored_text.py` translates task messages and quota errors on display, readable Quotas check line, Ranking criteria folded, Town Hall status/mode translated, 15 long texts shortened.
 - 2026-11-30 (claude-code): merged GN-50, GN-64 and GN-71 by hand (STATUS.md conflicts, a lint error); fixed a Town Hall test that failed near midnight; added GN-76 and GN-77.

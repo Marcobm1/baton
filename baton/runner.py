@@ -70,6 +70,7 @@ from .ranking import Ranking, review_verdict as review_verdict
 from .review_merge import finish_pr, pick_reviewer, resolve_reviewer_model, run_review, wait_for_tests
 from .status import archived_tasks, uses_archive
 from .task_map import execution_items, execution_order
+from .task_queue import StaleQueue, move_tasks, ordered_queue, queue_version
 from .task_models import catalog
 from .task_store import (
     PRIORITIES as PRIORITIES,
@@ -181,8 +182,7 @@ class Runner:
     # ----------------------------------------------------------------- queue
     def queued(self) -> list[Task]:
         """Local tasks waiting to start, in the order they will start."""
-        return sorted((t for t in self.store.all() if t.where == "local" and t.status == "queued"),
-                      key=queue_key)
+        return ordered_queue(self.store.all())
 
     def reserve_update(self) -> bool:
         with self._lock:
@@ -238,7 +238,7 @@ class Runner:
         is submitted, when one finishes and when Baton starts."""
         # Network reads must not hold the lock used to cancel a running agent.
         snapshot = self.store.all()
-        candidates = sorted((t for t in snapshot if t.where == "local" and t.status == "queued"), key=queue_key)
+        candidates = [t for t in snapshot if t.where == "local" and t.status == "queued"]
         required_runs = {run for t in candidates for run in t.predecessor_runs}
         for parent in snapshot:
             if parent.id in required_runs:
@@ -259,10 +259,7 @@ class Runner:
         with self._lock:
             busy = {t.repo.casefold() for t in self._active.values()}
             records = {t.id: t for t in self.store.all()}
-            for candidate in candidates:
-                task = records.get(candidate.id)
-                if not task or task.status != "queued":
-                    continue
+            for task in ordered_queue(records[c.id] for c in candidates if c.id in records):
                 if task.status_task_id:
                     parents = [records.get(run) for run in task.predecessor_runs]
                     failed = next((p for p in parents if p and p.status in ("failed", "cancelled")), None)
@@ -335,6 +332,33 @@ class Runner:
             self.store.save(task)
             return True
 
+    def edit_queue(self, version, ids, action, priority="", target=""):
+        with self._lock:
+            queue = self.queued()
+            if queue_version(queue) != version:
+                raise StaleQueue("The queue changed. Reload and select again.")
+            selected = set(ids)
+            tasks = [t for t in queue if t.id in selected]
+            if not tasks or len(tasks) != len(selected):
+                raise ValueError("Select queued local tasks.")
+            if action == "priority" and priority in PRIORITIES:
+                for task in tasks:
+                    task.priority = priority
+            elif action == "cancel":
+                for task in tasks:
+                    self._mark_cancelled_while_queued(task)
+            elif action in ("top", "bottom", "up", "down", "before", "after"):
+                if action not in ("top", "bottom") and len(tasks) != 1:
+                    raise ValueError("Move one task at a time.")
+                tasks = move_tasks(queue, selected, action, target)
+            else:
+                raise ValueError("Unknown queue action or priority.")
+            self.store.save_many(tasks)
+        if action == "cancel":
+            for task in tasks:
+                self._log(task, f"!! {task.message}")
+        self.dispatch()
+
     def recover(self) -> None:
         """After a restart: tasks that were running can't be resumed (their
         processes belonged to the previous run), so they are marked failed.
@@ -348,17 +372,17 @@ class Runner:
                 else:
                     self.store.record_task(old)
 
-    def queue_info(self) -> dict[str, dict]:
+    def queue_info(self, tasks=None) -> dict[str, dict]:
         """For each queued task: its place in its repository's queue (1 = next)
         and what it waits for: the queued task just ahead of it, else the task
         running in that repository, else (None) a free slot on this computer."""
-        tasks = self.store.all()
+        tasks = self.store.all() if tasks is None else tasks
         running = {t.repo.casefold(): t for t in tasks if t.where == "local" and t.status == "running"}
         slots = sum(1 for t in tasks if t.where == "local" and t.status == "running")
         info: dict[str, dict] = {}
         ahead: dict[str, Task] = {}
         count: dict[str, int] = {}
-        for task in self.queued():
+        for task in ordered_queue(tasks):
             key = task.repo.casefold()
             count[key] = count.get(key, 0) + 1
             info[task.id] = {"position": count[key],
@@ -395,6 +419,11 @@ class Runner:
                         and task_id not in self._committing
                         and task_id not in self._cancelled)
 
+    @staticmethod
+    def _mark_cancelled_while_queued(task):
+        task.status, task.finished_at = "cancelled", time.time()
+        task.message = "Cancelled while queued: it never started, so no worktree or branch was created."
+
     def _cancel_queued(self, task_id: str) -> bool:
         """Take a queued task out of the queue. Nothing exists yet for it (no
         worktree, no branch), so there is nothing to clean up."""
@@ -402,8 +431,7 @@ class Runner:
             task = self.store.get(task_id)
             if not task or task.where != "local" or task.status != "queued":
                 return False
-            task.status, task.finished_at = "cancelled", time.time()
-            task.message = "Cancelled while queued: it never started, so no worktree or branch was created."
+            self._mark_cancelled_while_queued(task)
             self.store.save(task)
         self._log(task, f"!! {task.message}")
         return True

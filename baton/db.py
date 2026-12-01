@@ -367,6 +367,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # The chat conversation that launched the task as a worker (CH-07).
         conn.execute("ALTER TABLE tasks ADD COLUMN chat_thread_id TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_chat_thread ON tasks(chat_thread_id)")
+    if "queue_rank" not in cols:
+        conn.execute("ALTER TABLE tasks ADD COLUMN queue_rank INTEGER")
     if "policy_key" not in cols:
         # Durable AttemptKey link for policy-governed Town Hall orchestration tasks (HU-01).
         conn.execute("ALTER TABLE tasks ADD COLUMN policy_key TEXT NOT NULL DEFAULT ''")

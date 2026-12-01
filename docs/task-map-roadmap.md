@@ -106,6 +106,19 @@ A manually merged predecessor PR can release the chain once its checkbox is
 checked. After a merge, an unchecked item offers a completion
 action on its map card and task page.
 
+**Queue after X (GN-79, 2026-12-01).** A blocked task no longer has to wait
+for its `(after: …)` items to be ticked when they are already on their way.
+If every unchecked item it waits for, directly or further up (through checked
+ones too, as the preview does), has a queued or running run of this map, the
+card, its side panel and its right-click menu offer **Queue after X**, where X
+names its direct unchecked prerequisites. It opens the same chain preview:
+those runs appear as already scheduled and become the new run's predecessors,
+so it starts only after they finish and their pull requests merge. Queue the
+next task the same way to grow the chain one link at a time. The server
+computes the offer (`queue_after` in `GET /api/projects/{pid}/map` and in the
+map stream) from runs bound to the map; a run that only mentions the ID in its
+title does not count, because the chain would not reuse it.
+
 A failed or cancelled run cancels its queued descendants. Their task pages and
 configured task notifications name the upstream step. Independent branches can
 continue. Fix the cause and preview again to start a new chain.

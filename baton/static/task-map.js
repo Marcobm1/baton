@@ -164,6 +164,18 @@
     return "ready";
   }
 
+  // GN-79: a blocked task whose unchecked prerequisites all have a queued or running
+  // run can wait behind them. The server decides (`queue_after`) with the same rules
+  // as the chain preview; the list holds the direct prerequisites to name.
+  function queueAfterOf(t) {
+    var deps = state.queue_after && state.queue_after[t.id];
+    return deps && deps.length && statusOf(t) === "blocked" ? deps : null;
+  }
+
+  function queueAfterLabel(deps) {
+    return (S.queue_after || "Queue after %s").replace("%s", deps.join(", "));
+  }
+
   function statusLabel(s) {
     return S["st_" + s] || s;
   }
@@ -416,7 +428,9 @@
     state.sha = payload.sha || state.sha;
     state.enabled = !!payload.enabled;
     state.can_write = !!payload.can_write;
-    state.running = liveStatus && liveStatus.sha === state.sha ? liveStatus.running : payload.running || {};
+    var live = liveStatus && liveStatus.sha === state.sha;
+    state.running = live ? liveStatus.running : payload.running || {};
+    state.queue_after = (live ? liveStatus.queue_after : payload.queue_after) || {};
     state.merged_items = payload.merged_items || [];
     state.problems = payload.problems || [];
     state.next_markdown = payload.next_markdown || "";
@@ -684,6 +698,7 @@
       if (JSON.stringify(live.running) !== JSON.stringify(confirmed.running)) {
         if (Object.keys(confirmed.running || {}).some(function (id) { return !live.running[id]; })) refreshNeeded = true;
         confirmed.running = state.running = live.running;
+        if (live.sha === state.sha) state.queue_after = live.queue_after || {};
         redrawNeeded = true;
         // Cards can update while a side-panel field has uncommitted text.
         if (editingField() && !pointerDown && !stageEl.contains(document.activeElement)) {
@@ -1593,6 +1608,7 @@
       var open = ui.expanded.has(t.id);
       var rec = parseRecommended(t.desc || "").rec;
       var ag = rec.agent || (t.recommended && t.recommended.agent) || "";
+      var waitFor = queueAfterOf(t);
       return '<div tabindex="0" class="tm-card tm-s-' + st + (ui.selected === t.id ? " sel" : "") + '" data-id="' + esc(t.id) + '" style="left:' + p.x + "px;top:" + p.y + "px;width:" + W + "px;height:" + p.h + 'px">' +
         '<div class="tm-c-top"><span class="tm-c-id">' + esc(t.id) + '</span><span class="tm-badge">' + esc(statusLabel(st)) + "</span></div>" +
         '<div class="tm-c-title" title="' + esc(t.title) + '">' + esc(t.title) + "</div>" +
@@ -1600,6 +1616,8 @@
           (editable && !t.done && !t.owner && (state.merged_items || []).includes(t.id) ?
             '<button type="button" class="tm-c-subs" data-act="merged-done" data-id="' + esc(t.id) + '" title="' +
             esc(S.merged_pending) + '">' + esc(S.mark_done) + '</button>' : "") +
+          (waitFor ? '<button type="button" class="tm-c-subs" data-act="queue-after" data-id="' + esc(t.id) + '" title="' +
+            esc(queueAfterLabel(waitFor)) + '">' + esc(S.queue_after_short || queueAfterLabel(waitFor)) + "</button>" : "") +
           (subs.length ? '<button type="button" class="tm-c-subs" data-act="subs" data-id="' + esc(t.id) + '" title="' + esc(S.toggle_subs) + '">' + ic("box-on") + " " + subsDone + "/" + subs.length + " " + ic(open ? "up" : "down") + "</button>" : "") +
           (t.owner ? "<span>" + esc(state.owner_tag || "(Owner)") + "</span>" : "") +
           (ag ? '<span class="tm-c-agent">· ' + esc(ag) + "</span>" : "") +
@@ -1722,6 +1740,7 @@
     var runUrl = run && typeof run.url === "string" && run.url.indexOf("/tasks/") === 0 ? run.url : "";
     var subs = t.subs || [];
     var subsDone = subs.filter(function (x) { return x.done; }).length;
+    var waitFor = runUrl ? null : queueAfterOf(t);
 
     panelEl.innerHTML =
       '<div class="tm-p-head"><span class="tm-c-id">' + esc(t.id) + '</span><span class="tm-badge st-' + st + '">' + esc(statusLabel(st)) + '</span><span class="tm-spacer"></span><button type="button" class="tm-ibtn" id="tm-p-close" aria-label="' + esc(S.close) + '">' + ic("x") + '</button></div>' +
@@ -1764,6 +1783,8 @@
         (editable ? '<button type="button" class="tm-btn" id="tm-p-done">' + esc(t.done ? S.reopen : S.mark_done) + "</button>" : "") +
         (runUrl ? '<a class="tm-btn primary" href="' + esc(runUrl) + '">' + esc(S.view_active) + "</a>" : "") +
         (!runUrl && st === "ready" ? '<a class="tm-btn primary" href="' + esc(launchHref(t)) + '">' + esc(S.launch) + "</a>" : "") +
+        (waitFor ? '<button type="button" class="tm-btn primary" id="tm-p-queue-after"' + (pending || sending ? " disabled" : "") +
+          ">" + esc(queueAfterLabel(waitFor)) + "</button>" : "") +
         '<span class="tm-spacer"></span>' +
         (editable ? '<button type="button" class="tm-btn danger" id="tm-p-del">' + esc(S.del) + "</button>" : "") +
       "</div>";
@@ -1771,6 +1792,8 @@
     ui.armedDelete = false;
     var id = t.id;
     document.getElementById("tm-p-close").onclick = closePanel;
+    // Queuing needs no GitHub token, so it works on a read-only map too.
+    if (waitFor) document.getElementById("tm-p-queue-after").onclick = function () { queueChain(t); };
 
     if (!editable) return;
 
@@ -2015,6 +2038,7 @@
     if (act === "add-lane") newTask(b.dataset.g);
     else if (act === "plus") newTask(T(b.dataset.id).group, [b.dataset.id]);
     else if (act === "merged-done") setDone(b.dataset.id, true);
+    else if (act === "queue-after") { if (!pending && !sending) queueChain(T(b.dataset.id)); }
     else if (act === "subs") {
       var id = b.dataset.id;
       if (ui.expanded.has(id)) ui.expanded.delete(id); else ui.expanded.add(id);
@@ -2358,6 +2382,8 @@
     }
     if (card) {
       var t = T(card.dataset.id);
+      var waitFor = queueAfterOf(t);
+      if (waitFor) action(queueAfterLabel(waitFor), function () { queueChain(t); }, pending || sending);
       action(S.chain, function () { queueChain(t); }, t.done || pending || sending);
       action(S.launch, function () { location.assign(launchHref(t)); }, statusOf(t) !== "ready");
       if (canEdit()) {

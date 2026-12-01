@@ -345,8 +345,11 @@
       var plan = await response.json();
       if (!response.ok) throw new Error(plan.detail);
       var lines = plan.tasks.map(function (step) {
-        return (step.existing ? S.in_queue + " " : "") + step.title + " (" + [step.repo, step.agent, step.model, step.effort].filter(Boolean).join(", ") + ")";
+        return (step.existing ? S.in_queue + " " : "") + step.title + " (" + [step.repo, step.agent, step.model, step.effort].filter(Boolean).join(", ") + ")" +
+          (step.merged ? " · " + (S.merged_before || "already merged") + ": " + step.merged : "");
       });
+      // GN-80: an earlier run already merged one of them; confirming means "Run again".
+      var again = plan.tasks.some(function (step) { return step.merged; });
       var dialog = document.getElementById("tm-chain");
       if (dialog.open) return;
       var list = dialog.querySelector("ol");
@@ -359,12 +362,15 @@
       var checkpoint = dialog.querySelector("p");
       checkpoint.hidden = !plan.checkpoint;
       checkpoint.textContent = S.checkpoint + " " + (plan.checkpoint || "");
-      dialog.querySelector('[value="confirm"]').disabled = !plan.tasks.some(function (step) { return !step.existing; });
+      var confirmBtn = dialog.querySelector('[value="confirm"]');
+      if (!confirmBtn.dataset.label) confirmBtn.dataset.label = confirmBtn.textContent;
+      confirmBtn.textContent = again ? (S.run_again || "Run again") : confirmBtn.dataset.label;
+      confirmBtn.disabled = !plan.tasks.some(function (step) { return !step.existing; });
       dialog.returnValue = "";
       dialog.showModal();
       await new Promise(function (resolve) { dialog.addEventListener("close", resolve, {once: true}); });
       if (dialog.returnValue !== "confirm") return;
-      response = await fetch(url + "&confirm=true", {method: "POST", headers: headers, body: JSON.stringify(plan)});
+      response = await fetch(url + "&confirm=true" + (again ? "&run_again=true" : ""), {method: "POST", headers: headers, body: JSON.stringify(plan)});
       if (!response.ok) throw new Error((await response.json()).detail);
       await reloadFromServer(true);
     } catch (error) {

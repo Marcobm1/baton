@@ -209,11 +209,35 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
             delete_branch(task.repo, task.branch)
         except Exception as exc:  # non-fatal: the PR is already merged
             runner._log(task, f"== Could not delete the merged branch {task.branch} ({type(exc).__name__})")
+    step(f"Merged into {task.base}")
+    ticked = tick_in_project(runner.github, task, lambda text: runner._log(task, text))
     # The merge usually ticks the task in STATUS.md: show it now, not when
     # the project cache expires minutes later.
     invalidate = getattr(runner.github, "invalidate", None)
     if callable(invalidate):
         invalidate()
-    step(f"Merged into {task.base}")
     by = f" after a review by {AGENTS[task.reviewer]}" if task.reviewer else ""
-    task.message = f"Done: merged into {task.base}{by}."
+    task.message = f"Done: merged into {task.base}{by}.{ticked}"
+
+
+def tick_in_project(github, task: Task, log: Callable[[str], None]) -> str:
+    """After a map task's PR merged: tick it in its own project's STATUS.md when that lives in
+    another repository, where the agent could not tick it (GN-80). Same-repository tasks tick
+    themselves in their PR. Returns what to add to the task's message ("" when nothing to say)."""
+    pid, item = task.status_project_id, task.status_task_id
+    if not (pid and item and task.merged and task.pr_url):
+        return ""
+    home = "/".join(pid.split("/")[:2])
+    tick = getattr(github, "tick_map_task", None)
+    if home.casefold() == task.repo.casefold() or not callable(tick):
+        return ""
+    try:
+        ticked = tick(pid, item, task.pr_url, f"Done by Baton task {task.id}, merged in another repository.")
+    except Exception as exc:  # the merge stands; the owner can still tick it by hand
+        why = str(exc)[:240] or type(exc).__name__
+        log(f"!! Could not tick {item} in the STATUS.md of {pid} ({type(exc).__name__}): {why}")
+        return f" Could not tick {item} in the STATUS.md of {pid}: {why} Use Mark done."
+    if not ticked:
+        return ""
+    log(f"== Ticked {item} in the STATUS.md of {pid} and archived it")
+    return f" Ticked {item} in the STATUS.md of {pid}."

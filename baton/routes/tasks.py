@@ -124,6 +124,10 @@ async def task_new(
         details = details or draft["details"]
         details_limit = max(details_limit, len(details) + 1000)
     projects, _ = await ctx.hub.load()
+    # GN-80: an earlier run of this map task already merged; launching it again needs "Run again".
+    merged_run = None
+    if status_project_id and status_task_id:
+        merged_run = await asyncio.to_thread(ctx.runner.merged_map_run, status_project_id, status_task_id)
     repos = sorted({p.repo for p in projects})
     local = {r: bool(ctx.runner.repos.get(r)) for r in repos}
     available = await asyncio.to_thread(ctx.runner.agents_available)
@@ -163,7 +167,7 @@ async def task_new(
         local=local, available=available, oc_models=oc_list, oc_groups=oc_groups,
         oc_selected=oc_default, oc_payg_initial=oc_default.startswith("opencode/"),
         catalogs=catalogs,
-        status_project_id=status_project_id, status_task_id=status_task_id,
+        status_project_id=status_project_id, status_task_id=status_task_id, merged_run=merged_run,
         cloud=ctx.settings.cloud_tasks and not status_task_id, error=error[:300], auto_merge=ctx.settings.auto_merge,
         has_token=bool(ctx.settings.github_token), priorities=PRIORITIES,
         max_parallel=ctx.settings.max_parallel, draft_title=title, draft_details=details,
@@ -375,6 +379,7 @@ async def task_create(
     status_project_id: str = Form(""),
     status_task_id: str = Form(""),
     followup: str = Form(""),
+    run_again: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
@@ -415,6 +420,10 @@ async def task_create(
             raise HTTPException(409, str(exc)) from exc
         if not order or order[-1].owner or (order[-1].repo or project.repo).casefold() != repo.casefold():
             raise HTTPException(409, "Checklist item is complete, owner-only, or belongs to another repository.")
+        if not run_again:
+            merged = await asyncio.to_thread(ctx.runner.merged_map_run, status_project_id, status_task_id)
+            if merged:
+                raise HTTPException(409, ctx.t["map_run_merged"].format(item=status_task_id, pr=merged.pr_url))
 
     def back(msg: str):
         if status_task_id:

@@ -301,6 +301,10 @@ class TownHallService:
             "opencode": OpenCodeCLIAdapter(binary=self._find_opencode() if self._find_opencode else None),
         }
 
+    def participant_adapters(self) -> ParticipantAdapter | dict[str, ParticipantAdapter]:
+        """The read-only adapters a debate uses; orchestration leads draft plans with them."""
+        return self._resolve_adapter()
+
     def get_active(self, session_id: str) -> ActiveTownHall | None:
         with self._lock:
             return self._active.get(session_id)

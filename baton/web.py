@@ -29,6 +29,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
+from townhall.workflow import ResourceKind
 
 from . import __version__, chat_workers, quotas, stored_text, usage
 from .agent_chat import AgentChats
@@ -59,6 +60,8 @@ from .runner import (
 from .self_update import SelfUpdate
 from .task_models import catalog
 from .townhall_bridge import TownHallService
+from .orchestration import OrchestrationService, Workspace
+from .workflow_bridge import PolicyExecutionBridge
 
 HERE = Path(__file__).parent
 _md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
@@ -180,6 +183,26 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         folders=lambda: {"folder:" + work_folder_slug(name): Path(raw).expanduser()
                          for name, raw in settings.work_folders},
     )
+    # Town Hall orchestration (HU-03): objectives run on this same queue through
+    # the policy bridge (HU-01), which only governs tasks carrying a policy_key.
+    policy_bridge = PolicyExecutionBridge(runner)
+
+    def orchestration_workspaces():
+        out = [Workspace(ResourceKind.REPOSITORY, repo, repo, path)
+               for repo, path in sorted(runner.repos.all().items()) if path.is_dir()]
+        for name, raw in settings.work_folders:
+            path = Path(raw).expanduser()
+            if path.is_dir():
+                out.append(Workspace(ResourceKind.WORK_FOLDER, "folder:" + work_folder_slug(name),
+                                     f"{name} ({path})", path))
+        return out
+
+    orchestration = OrchestrationService(
+        settings.data_dir, policy_bridge,
+        workspaces=orchestration_workspaces,
+        lead_adapters=townhall_svc.participant_adapters,
+        allow_writes=settings.orchestration_writes,
+    )
     worker_finished = chat_workers.on_task_finished(chat_history)
 
     def task_finished(task):
@@ -187,6 +210,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         result of a worker in the chat conversation that launched it (CH-07).
         The worker's hook goes first: it never raises, so the notice always follows."""
         worker_finished(task)
+        orchestration.on_task_finished(task)
         notifier.notify_task(task)
 
     runner.on_finished = task_finished
@@ -255,6 +279,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         notes=Notes(settings.data_dir),
         chat_history=chat_history,
         townhall=townhall_svc,
+        orchestration=orchestration,
         ranking=ranking,
         runner=runner,
         updater=updater,
@@ -305,6 +330,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if scheduler.enabled:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
+        steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
         # those cards fresh even when nobody has the page open (every 5 minutes).
         if settings.opencode_go_key:

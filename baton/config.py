@@ -156,6 +156,9 @@ class Settings:
     # Optional comma-separated OpenCode model IDs excluded from Town Hall consensus guest voting
     # (e.g. region-restricted OpenCode Go models such as opencode-go/deepseek-v4-pro).
     townhall_guest_exclude: list[str] = field(default_factory=list)
+    # Town Hall orchestration (HU-03): mandates that change files (write, delete,
+    # commit, PR) stay locked until the HU-04 audit; BATON_ORCHESTRATION_WRITES=1 unlocks them.
+    orchestration_writes: bool = False
     env_file: str = ""
 
     @classmethod
@@ -220,5 +223,6 @@ class Settings:
             brave_api_key=os.environ.get("BATON_BRAVE_API_KEY", "").strip(),
             tavily_api_key=os.environ.get("BATON_TAVILY_API_KEY", "").strip(),
             townhall_guest_exclude=[x.lower() for x in _csv("BATON_TOWNHALL_GUEST_EXCLUDE")],
+            orchestration_writes=os.environ.get("BATON_ORCHESTRATION_WRITES", "0") == "1",
             env_file=loaded_env,
         )

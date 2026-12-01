@@ -359,3 +359,33 @@ def test_project_opens_on_the_map_without_asking_github(tmp_path, monkeypatch):
     # The follow-up request does the check and reports the manual merge.
     data = client.get("/api/projects/me/demo/map").json()
     assert calls == [7] and data["merged_items"] == ["AP-02"] and data["merge_checks_pending"] is False
+
+
+def test_new_task_form_and_task_page_link_back_to_the_map(tmp_path, monkeypatch):
+    # GN-78: a task launched from the map links back to that map, focused on its card.
+    from test_task_map import MAP_STATUS, _make_project
+
+    project = _make_project(MAP_STATUS, owner_tag="(Marco)")
+
+    async def load(self, force=False):
+        return [project], []
+
+    monkeypatch.setattr(Hub, "load", load)
+    client = TestClient(create_app(Settings(data_dir=tmp_path, lang="en", owner_tag="(Marco)", self_update=False)))
+    ctx = client.app.state.ctx
+    back = 'href="/p/me/demo?tab=map#AP-02">← Back to map</a>'
+
+    form = client.get("/tasks/new", params={"repo": "me/demo", "status_project_id": "me/demo",
+                                            "status_task_id": "AP-02"}).text
+    assert back in form
+    assert "Back to map" not in client.get("/tasks/new?repo=me/demo").text
+
+    for status in ("running", "done"):
+        ctx.store.save(Task(id=f"map-{status}", repo="me/demo", title="Implement handlers", details="",
+                            agent="codex", where="local", created_at=1.0, status=status,
+                            finished_at=2.0 if status == "done" else None,
+                            status_project_id="me/demo", status_task_id="AP-02"))
+        assert back in client.get(f"/tasks/map-{status}").text
+    ctx.store.save(Task(id="plain", repo="me/demo", title="Plain task", details="", agent="codex",
+                        where="local", created_at=1.0, status="done", finished_at=2.0))
+    assert "Back to map" not in client.get("/tasks/plain").text

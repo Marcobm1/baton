@@ -72,12 +72,12 @@ def test_the_minute_tick_still_runs_the_scheduler_when_usage_fails(tmp_path, mon
 
 def test_an_unreadable_gpu_state_is_unknown_not_idle(tmp_path):
     class Broken:
-        def overview(self, _lang):
-            raise OSError("nvidia-smi went away")
+        def uses_gpu(self):
+            raise OSError("llama-server state unreadable")
 
     class Busy:
-        def overview(self, _lang):
-            return {"models": [{"uses_gpu": True}]}
+        def uses_gpu(self):
+            return True
 
     assert alerts_mod.local_gpu_busy(Broken(), "en") is None
     assert alerts_mod.local_gpu_busy(Busy(), "en") is True

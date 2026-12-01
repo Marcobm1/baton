@@ -615,12 +615,24 @@ class LocalModels:
             r.pop("_order", None)
         return rows
 
-    def overview(self, lang: str = "en") -> dict:
-        cfg = load_config(self.data_dir)
+    def _current_rows(self, cfg: Config) -> list[dict]:
         with self.lock:
             state = self._state()
             rows = self._rows(cfg, state)
             self._save(state)
+        return rows
+
+    def uses_gpu(self) -> bool:
+        """Whether a model of this app is on the GPU, without asking nvidia-smi.
+
+        The alert check needs only this; the full overview also runs nvidia-smi
+        (~50 ms), which the /machines poll already did for its own card.
+        """
+        return any(r["uses_gpu"] for r in self._current_rows(load_config(self.data_dir)))
+
+    def overview(self, lang: str = "en") -> dict:
+        cfg = load_config(self.data_dir)
+        rows = self._current_rows(cfg)
         machine, gpus = self.machine(), self.gpus()
         gpu = gpus[0] if gpus else None
         total_gb = gpu["vram_total_mib"] / 1024 if gpu and gpu["vram_total_mib"] else None

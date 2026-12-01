@@ -1,15 +1,19 @@
 """Model pickers from the installed CLIs. Discovery never submits a user prompt."""
 import difflib
 import json
+import logging
 import os
 import re
 import subprocess
+import threading
 import time
 
 from .i18n import STRINGS
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 
 _cache = {}
+_refreshing: set[str] = set()      # agents whose list is being re-read in the background
+_refresh_lock = threading.Lock()
 
 KNOWN_OPENCODE_GO_MODELS = (
     "opencode-go/beam-free",
@@ -214,10 +218,42 @@ def parse_agy_models(text: str) -> dict:
 
 
 def catalog(agent: str) -> dict:
-    now = time.monotonic()
+    """The agent's models, read from its CLI (1-2 s) and cached for 10 minutes.
+
+    When the cache has expired but holds a list, that list is returned at once
+    and a background thread reads a fresh one ("stale-while-revalidate"), so no
+    page waits for `claude`, `codex` or `agy` after the first read.
+    """
     expires, previous = _cache.get(agent, (0, {}))
-    if now < expires:
+    if time.monotonic() < expires:
         return previous
+    if previous:
+        with _refresh_lock:
+            start = agent not in _refreshing
+            _refreshing.add(agent)
+        if start:
+            threading.Thread(target=_refresh, args=(agent,), daemon=True,
+                             name=f"catalog-{agent}").start()
+        return previous
+    return _read_catalog(agent)
+
+
+def _refresh(agent: str) -> None:
+    previous = _cache.get(agent, (0, {}))[1]
+    try:
+        if not _read_catalog(agent) and previous:
+            # A failed read keeps the last good list and tries again in 30 s.
+            _cache[agent] = (time.monotonic() + 30, previous)
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Could not refresh the %s model list (%s)",
+                                            agent, type(exc).__name__)
+    finally:
+        with _refresh_lock:
+            _refreshing.discard(agent)
+
+
+def _read_catalog(agent: str) -> dict:
+    now = time.monotonic()
     models = {}
     if agent == "gemini":
         exe = find_agy()

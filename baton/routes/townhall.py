@@ -103,7 +103,7 @@ def _filter_guest_pool(pool: Iterable[str], exclude_models: Iterable[str]) -> li
 
 
 async def _load_model_choices(ctx: AppContext) -> dict[str, Any]:
-    available = ctx.runner.agents_available()
+    available = await asyncio.to_thread(ctx.runner.agents_available)
     cli_agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
     oc_list, quota_views, *cats = await asyncio.gather(
         asyncio.to_thread(ctx.opencode_models_fn) if not available.get("opencode") else asyncio.sleep(0, result=[]),
@@ -194,7 +194,7 @@ async def _resolve_guest_pool(
         return _filter_guest_pool(DEFAULT_GUEST_POOL, combined_exclude)
     oc_models = (
         await asyncio.to_thread(ctx.opencode_models_fn)
-        if not ctx.runner.agents_available().get("opencode")
+        if not (await asyncio.to_thread(ctx.runner.agents_available)).get("opencode")
         else []
     )
     if guest_scope == "go":
@@ -222,8 +222,6 @@ async def townhall_page(request: Request, ctx: AppContext = CTX):
         "add_model": ctx.t["th_add_model"],
         "moderator_pick": ctx.t["th_moderator_pick"],
         "slot_label": ctx.t["th_slot_label"],
-        # The list repaints a running session's pill when it ends.
-        "statuses": {st: ctx.t["th_st_" + st] for st in ("running", "completed", "failed", "cancelled")},
     }
     return ctx.page(
         request,

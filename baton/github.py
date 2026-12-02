@@ -25,6 +25,7 @@ from urllib.parse import quote
 import httpx
 
 from . import status as status_mod
+from . import pr_patch
 from .project_detail import sections
 from .status_compact import compact
 from .config import Settings
@@ -165,6 +166,9 @@ class Hub:
         self._lock = asyncio.Lock()
         self._pulls: dict[str, tuple[float, list[dict]]] = {}
         self._pull_locks: dict[str, asyncio.Lock] = {}
+        # GN-84: changed files per (repo, PR, head SHA). A commit's diff never changes,
+        # so a few recent ones are kept to open each file's patch without asking again.
+        self._pr_files: dict[tuple[str, int, str], list[dict[str, Any]]] = {}
 
     async def open_pulls(self, repo: str) -> list[dict]:
         if not self.settings.github_token:
@@ -217,7 +221,8 @@ class Hub:
         number, state ("open" | "merged" | "closed" | "error"), draft, conflicts
         ("" | "none" | "conflicting" | "unknown"), checks_state
         ("" | "passed" | "failed" | "pending" | "none" | "unavailable"),
-        checks ({"passed", "failed", "pending"}), and error.
+        checks ({"passed", "failed", "pending"}), and error. An open PR with
+        a head commit also carries head_sha: the commit the patch view shows (GN-84).
         """
         if not self.settings.github_token:
             return None
@@ -306,7 +311,7 @@ class Hub:
                 return {
                     "number": number, "state": "open", "draft": draft,
                     "conflicts": conflicts, "checks_state": checks_state,
-                    "checks": checks, "error": "",
+                    "checks": checks, "error": "", "head_sha": head_sha,
                 }
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
             _log.warning("Could not read PR %s#%s: %s", repo, number, exc.__class__.__name__)
@@ -315,6 +320,68 @@ class Hub:
                 "conflicts": "", "checks_state": "", "checks": empty_checks,
                 "error": exc.__class__.__name__,
             }
+
+    async def pull_files(self, repo: str, number: int, sha: str = "") -> dict[str, Any]:
+        """The PR's changed files with their patches at one commit (GN-84), read on demand.
+
+        `sha` is the head commit the page showed; empty means the PR's current head.
+        Returns {"sha", "head_sha" (current head, to notice a new push), "files"
+        (see pr_patch.trim_files), "capped" (GitHub's 300-file limit reached),
+        "error" ("" or a short reason)}. Asks GitHub for the PR (one call), then
+        for `base...sha` through the compare API unless that commit is cached.
+        """
+        out: dict[str, Any] = {"sha": sha, "head_sha": "", "files": [], "capped": False, "error": ""}
+        if not self.settings.github_token:
+            out["error"] = "no token"
+            return out
+        try:
+            async with self._client() as client:
+                response = await client.get(f"/repos/{repo}/pulls/{number}")
+                if response.status_code != 200:
+                    _log.warning("Could not read PR %s#%s for its files: HTTP %s", repo, number, response.status_code)
+                    out["error"] = f"HTTP {response.status_code}"
+                    return out
+                pr = response.json()
+                head = (pr.get("head") or {}).get("sha") or ""
+                base = (pr.get("base") or {}).get("sha") or ""
+                out["head_sha"] = head
+                shown = sha if pr_patch.valid_sha(sha) else head
+                out["sha"] = shown
+                if not pr_patch.valid_sha(shown) or not base:
+                    out["error"] = "no head commit"
+                    return out
+                key = (repo.casefold(), number, shown)
+                cached = self._pr_files.get(key)
+                if cached is None:
+                    # Three dots: the diff from the merge base, which is what the PR shows.
+                    compare = await client.get(f"/repos/{repo}/compare/{base}...{shown}")
+                    if compare.status_code != 200:
+                        _log.warning("Could not compare %s#%s at %s: HTTP %s", repo, number, shown[:7], compare.status_code)
+                        out["error"] = f"HTTP {compare.status_code}"
+                        return out
+                    raw = compare.json().get("files") or []
+                    cached = pr_patch.trim_files(raw)
+                    self._remember_files(key, cached)
+                out["files"] = cached
+                out["capped"] = len(cached) >= pr_patch.GITHUB_FILE_LIMIT
+                return out
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            _log.warning("Could not read files of PR %s#%s: %s", repo, number, exc.__class__.__name__)
+            out["error"] = exc.__class__.__name__
+            return out
+
+    def cached_pull_file(self, repo: str, number: int, sha: str, path: str) -> dict[str, Any] | None:
+        """One file of a commit already listed by pull_files, or None when not cached."""
+        files = self._pr_files.get((repo.casefold(), number, sha))
+        if files is None:
+            return None
+        return next((f for f in files if f["path"] == path), None)
+
+    def _remember_files(self, key: tuple[str, int, str], files: list[dict[str, Any]]) -> None:
+        self._pr_files.pop(key, None)
+        self._pr_files[key] = files
+        while len(self._pr_files) > 4:              # oldest first: dicts keep insertion order
+            self._pr_files.pop(next(iter(self._pr_files)))
 
     def _client(self) -> httpx.AsyncClient:
         headers = {

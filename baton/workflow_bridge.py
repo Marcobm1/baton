@@ -113,10 +113,18 @@ _TERMINAL_OUTCOMES = frozenset({
     HostOutcome.REFUSED,
     HostOutcome.POLICY_VIOLATION,
 })
+# GN-96: what the owner may record for an attempt a restart left `unresolved`.
+OWNER_SETTLEMENT_OUTCOMES = frozenset({HostOutcome.SUCCEEDED, HostOutcome.FAILED, HostOutcome.CANCELLED})
+INTERRUPTED_REASON = "Interrupted external effects require owner verification."
+MAX_OWNER_NOTE = 500
 
 
 class AttemptConflictError(ValueError):
     """Raised when an AttemptKey is re-submitted with a different request or task spec."""
+
+
+class AttemptNotUnresolvedError(ValueError):
+    """Raised when the owner settles an attempt that is not (or no longer) unresolved."""
 
 
 class PolicyViolationError(RuntimeError):
@@ -178,6 +186,8 @@ class HostAttemptRecord:
     usage: dict[str, int] | None
     evidence: tuple[dict[str, Any], ...]
     container_name: str
+    # GN-96: {"outcome", "actor", "decision_id", "at", "note"} when the owner settled it.
+    owner_settlement: dict[str, Any] | None = None
 
     @property
     def is_terminal(self) -> bool:
@@ -1459,9 +1469,8 @@ class PolicyExecutionBridge:
                 spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
                 possible_folder_writes = any(cap.operation in _WRITE_OPERATIONS for cap in task_capabilities(spec))
             if interrupted and (task.open_pr or possible_folder_writes):
-                conn.execute("""UPDATE host_attempts SET status='unresolved',
-                                reason='Interrupted external effects require owner verification.'
-                                WHERE policy_key=?""", (task.policy_key,))
+                conn.execute("""UPDATE host_attempts SET status='unresolved', reason=?, updated_at=?
+                                WHERE policy_key=?""", (INTERRUPTED_REASON, now_iso, task.policy_key))
                 return self._attempt_from_row(self._find_by_policy_key(conn, task.policy_key))
 
             if task.status in ("done", "no-changes"):
@@ -1561,6 +1570,74 @@ class PolicyExecutionBridge:
         rec = self.get_attempt(key)
         assert rec is not None
         return rec
+
+    # ------------------------------------------- GN-96: the owner settles it
+    def interruption(self, key: AttemptKey) -> dict[str, Any] | None:
+        """What the owner should check for an `unresolved` attempt, or None.
+
+        Plain facts from the host's own records (never model text): where the
+        run could have left effects and through which grants."""
+        with db_connect(self.store.dir) as conn:
+            row = self._find_attempt(conn, key)
+        if row is None or row["status"] != "unresolved" or row["outcome"] is not None:
+            return None
+        spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+        task = self.store.get(row["queue_task_id"]) if row["queue_task_id"] else None
+        repo = task.repo if task is not None else ""
+        return {
+            "kind": "work_folder" if repo.startswith(FOLDER_PREFIX) else "repository",
+            "repo": repo,
+            "branch": task.branch if task is not None else "",
+            "may_have_pushed": bool(task is not None and task.open_pr),
+            # task_capabilities also adds the grants the declared outputs imply: dedupe.
+            "write_scopes": list(dict.fromkeys(f"{cap.operation.value} {cap.scope}" for cap in task_capabilities(spec)
+                                               if cap.operation in _WRITE_OPERATIONS)),
+            "since": str(row["updated_at"]),
+        }
+
+    def settle_unresolved(
+        self,
+        key: AttemptKey,
+        outcome: HostOutcome,
+        *,
+        actor_id: str,
+        decision_id: str,
+        note: str = "",
+    ) -> HostAttemptRecord:
+        """Record the owner's outcome for an attempt a restart left `unresolved`.
+
+        Only the owner can know whether an interrupted push or folder write took
+        effect, so Huo never settles these on its own. The worker did start, so
+        usage stays unknown (the journal charges the whole reservation). Once
+        settled, the attempt no longer holds its quota reservation or write scope,
+        and the coordinator reads the outcome like any other settlement."""
+        outcome = HostOutcome(outcome)
+        if outcome not in OWNER_SETTLEMENT_OUTCOMES:
+            raise ValueError(f"The owner can record succeeded, failed or cancelled, not {outcome.value!r}.")
+        if not actor_id or not decision_id:
+            raise ValueError("An owner settlement needs the owner and a decision ID.")
+        note = " ".join((note or "").split())[:MAX_OWNER_NOTE]
+        now_iso = self.clock().isoformat()
+        record = {"outcome": outcome.value, "actor": actor_id, "decision_id": decision_id,
+                  "at": now_iso, "note": note}
+        reason = f"Settled by the owner after an interrupted run: {outcome.value}."
+        if note:
+            reason += f" {note}"
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_attempt(conn, key)
+            if row is None or row["status"] != "unresolved" or row["outcome"] is not None:
+                raise AttemptNotUnresolvedError("That attempt is not waiting for your check any more.")
+            conn.execute(
+                """UPDATE host_attempts
+                   SET status = ?, outcome = ?, reason = ?, usage_json = NULL,
+                       owner_settlement_json = ?, updated_at = ?
+                   WHERE policy_key = ? AND status = 'unresolved' AND outcome IS NULL""",
+                (outcome.value, outcome.value, reason, _canonical_json(record), now_iso, row["policy_key"]),
+            )
+            updated = self._find_attempt(conn, key)
+        log.info("Owner settled unresolved attempt %s as %s", row["policy_key"], outcome.value)
+        return self._attempt_from_row(updated)
 
     def get_attempt(self, key: AttemptKey) -> HostAttemptRecord | None:
         with db_connect(self.store.dir) as conn:
@@ -1670,4 +1747,5 @@ class PolicyExecutionBridge:
             usage=usage,
             evidence=evidence,
             container_name=str(row["container_name"] or ""),
+            owner_settlement=json.loads(row["owner_settlement_json"]) if row["owner_settlement_json"] else None,
         )

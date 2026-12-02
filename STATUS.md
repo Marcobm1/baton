@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Read-only patch view on a task with a PR
+next: Accessible script-built menus and dialogs (keyboard, focus, 44 px targets)
 updated: 2026-12-02
 updated_by: claude-code
 open_source: true
@@ -21,11 +21,11 @@ links:
 
 ## Next
 ### Ideas from Orca and T3 Code (OR)
-- [ ] [GN-84] Read-only patch view on a task with a PR
-  On `/tasks/{id}`, list the PR's changed files (next to GN-85's `Hub.pull_state`); open each file's patch on demand,
-  one column, tied to the shown commit, with a size limit (#4 in `docs/orca-t3code-review.md`). Verify: fake PR, 360 px.
-  Recommended: claude-code, opus, high
-- [ ] [GN-88] Accessibility of script-built menus and dialogs: keyboard, focus, 44 px targets (#8)
+- [ ] [GN-88] Accessible script-built menus and dialogs (keyboard, focus, 44 px targets)
+  Menus and dialogs built by scripts (task queue row menus, chat menus, theme/sidebar toggles, the artifact
+  lightbox): `aria-expanded` on toggles, Escape closes and focus returns to the opener, states not by colour
+  alone, 44 px touch targets on phones (#8 in `docs/orca-t3code-review.md`). Verify: a Playwright keyboard-only
+  walk of those controls at 1280 and 360 px, plus a 44 px size check like `tests/test_pr_patch.py`'s.
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-93] (Marco) Add `Analisis=C:\IA\pruebas-opencode\analisis-orca-t3code` to BATON_WORK_FOLDERS, restart
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
@@ -58,13 +58,13 @@ links:
 
 ## Decisions
 - 2026-12-02 (claude-code): HU-09: a cut publication is undone, never rolled forward; only a fully restored folder settles `failed`, else `unresolved` ([docs](docs/orchestration-bridge.md#all-or-nothing-publication-and-deletion-evidence-hu-09-2026-12-02)).
+- 2026-12-02 (claude-code): GN-84: patches come from GitHub's compare API (`base...sha`) as escaped HTML fragments loaded on open, pinned to the SHA the page showed; the last 4 commits' files stay in memory ([docs](docs/task-details.md#read-only-patch-view-gn-84-2026-12-02)).
+- 2026-12-02 (claude-code): GN-96: an owner "succeeded" on an interrupted attempt skips the evidence review; the `owner` verdict is read from the host record ([docs](docs/orchestration-bridge.md#settling-an-interrupted-attempt-gn-96-2026-12-02)).
+- 2026-12-02 (gemini): GN-94: check work-folder hard links on objective creation (not `GET /townhall`) and re-render `/townhall` with HTTP 400 naming the files; Check 3–5 remain ([docs](docs/orchestration-bridge.md#early-work-folder-hard-link-check-gn-94-2026-12-02)).
 - 2026-12-02 (claude-code): GN-82: `static/live.js` wraps same-origin `fetch`/`EventSource` and probes `/healthz` (30 s idle, 10 s degraded, at once on return) instead of a heartbeat stream per tab ([docs](docs/live-updates.md#connection-indicator-gn-82-2026-12-02)).
 - 2026-12-02 (claude-code): GN-83: inbox lists only approvals of open chats (in memory); links go through `/approvals/<chat>/<id>`, which re-checks; a second answer gets 409 "Already answered" or 404 "Expired" ([docs](docs/agents-chat.md#approvals-in-needs-attention-gn-83-2026-12-02)).
 - 2026-12-02 (claude-code): GN-86: a follow-up of an open PR starts from its branch (`Task.start_from`, checked live on form, submit and run) and opens its own PR against the base ([docs](docs/task-details.md#continue-on-a-task-whose-pr-is-still-open-gn-86-2026-12-02)).
 - 2026-12-02 (claude-code): GN-76: on STATUS.md-only conflicts the base branch's file wins and the task's own lines are re-applied (`baton/status_merge.py`); any other conflicting file still leaves the PR open ([docs](docs/auto-merge.md#conflicts-that-are-only-statusmd-gn-76-2026-12-02)).
-- 2026-12-02 (gemini): GN-85: `Hub.pull_state` reads PR state on demand over REST (no background watcher, no cache, zero calls once merged); manual merges flip `task.merged` and clear cached open PRs ([docs](docs/task-details.md#live-pr-state-on-open-gn-85-2026-12-02)).
-- 2026-12-02 (gemini): GN-87: shared `.empty-state` (plus `.is-compact`) with real next-step actions across Tasks, Projects, Chat, Town Hall and Quotas; `/chat` offers switches only to backends that can open ([docs](docs/design.md#empty-states-with-a-next-step-gn-87-2026-12-02)).
-- 2026-12-02 (claude-code): GN-81: pages update by re-fetching themselves and swapping `data-live` parts (no JSON endpoint, no library); other pages keep the 300 s reload until they opt in ([docs](docs/live-updates.md)).
 
 ## Log
 - 2026-12-02 (claude-code): HU-09: `attempt_workspace.Publication`, `bridge._recover_publications`/`mark_unresolved`, `HostEvidenceReader._absent`; 13 tests in `tests/test_hu09_publication.py`.

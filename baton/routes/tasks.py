@@ -18,6 +18,7 @@ from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extr
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
 from ..github import GitHubError, parse_pr_url
+from ..pr_patch import patch_lines, valid_sha
 from ..task_models import opencode_groups
 from ..task_report import format_task_log, task_report
 from ..task_queue import StaleQueue, ordered_queue, queue_version
@@ -249,6 +250,12 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             if pr_state["state"] == "merged":
                 task.merged = True
                 ctx.store.save(task)
+    # GN-84: the PR's files load on demand, at the head commit this page shows.
+    pr_files_url = ""
+    if pr_ref and ctx.settings.github_token:
+        pr_files_url = f"/tasks/{quote(task.id, safe='')}/pr-files"
+        if pr_state and valid_sha(pr_state.get("head_sha")):
+            pr_files_url += f"?sha={pr_state['head_sha']}"
     log = ctx.store.read_log(task.id)
     # A finished task whose item is still unchecked in STATUS.md (typical
     # after "no changes": it was already done) can be ticked from here.
@@ -278,11 +285,56 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             chat_thread = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
     return ctx.page(
         request, "task.html", "tasks", task=task, report=task_report(task, log), pending=pending,
-        structured=parse_structured_report(task.summary), pr_state=pr_state,
+        structured=parse_structured_report(task.summary), pr_state=pr_state, pr_files_url=pr_files_url,
         log="\n".join(rendered_log.splitlines()[-200:]), can_cancel=ctx.runner.can_cancel(task.id),
         report_error=report_error, ranking_job=ctx.store.record_task(task),
         queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
     )
+
+
+def _task_pr(ctx: AppContext, task_id: str) -> tuple[Task, str, int]:
+    task = ctx.store.get(task_id)
+    if not task:
+        raise HTTPException(404, "Unknown task")
+    pr_ref = parse_pr_url(task.pr_url)
+    if not pr_ref or not ctx.settings.github_token:
+        raise HTTPException(404, "No pull request to read")
+    return task, *pr_ref
+
+
+@router.get("/tasks/{task_id}/pr-files", response_class=HTMLResponse)
+async def task_pr_files(request: Request, task_id: str, sha: str = "", ctx: AppContext = CTX):
+    """GN-84: an HTML fragment listing the PR's changed files at the commit the page showed."""
+    task, repo, number = _task_pr(ctx, task_id)
+    result = await ctx.hub.pull_files(repo, number, sha if valid_sha(sha) else "")
+    response = ctx.page(request, "_pr_files.html", "tasks", task=task, repo=repo, number=number, pr=result,
+                        pushed=bool(valid_sha(sha) and result["head_sha"] and result["head_sha"] != sha))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.get("/tasks/{task_id}/pr-files/patch", response_class=HTMLResponse)
+async def task_pr_patch(request: Request, task_id: str, sha: str = "", path: str = "", ctx: AppContext = CTX):
+    """GN-84: one file's patch at a fixed commit, as an HTML fragment (escaped by the template)."""
+    task, repo, number = _task_pr(ctx, task_id)
+    if not valid_sha(sha) or not path:
+        raise HTTPException(400, "A commit and a file are needed")
+    file = ctx.hub.cached_pull_file(repo, number, sha, path)
+    if file is None:   # Baton restarted or the commit left the small cache: read it again.
+        result = await ctx.hub.pull_files(repo, number, sha)
+        if result["error"]:
+            response = ctx.page(request, "_pr_patch.html", "tasks", task=task, repo=repo, number=number,
+                                sha=sha, file=None, lines=[], error=result["error"])
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        file = ctx.hub.cached_pull_file(repo, number, sha, path)
+    if file is None:
+        raise HTTPException(404, "That file is not in this commit's changes")
+    lines = patch_lines(file["patch"]) if file["patch"] else []
+    response = ctx.page(request, "_pr_patch.html", "tasks", task=task, repo=repo, number=number,
+                        sha=sha, file=file, lines=lines, error="")
+    response.headers["Cache-Control"] = "private, max-age=3600"   # a commit's diff never changes
+    return response
 
 
 @router.get("/api/tasks/{task_id}/artifacts/{filename}")

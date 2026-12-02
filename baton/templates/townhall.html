@@ -180,21 +180,22 @@
     {% endfor %}
   </ul>
   {% endif %}
-  <details class="th-sched-new"{% if not objectives %} open{% endif %}>
+  <details class="th-sched-new"{% if not objectives or orch_error %} open{% endif %}>
     <summary>{{ t.or_new }}</summary>
+    {% if orch_error %}<div class="orch-flash" role="alert" data-orch-create-error>{{ orch_error }}</div>{% endif %}
     {% if orch_workspaces %}
     <form class="th-form" method="post" action="/townhall/orchestrations">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label for="or-goal">{{ t.or_objective }}</label>
-      <textarea id="or-goal" name="goal" required maxlength="2000" placeholder="{{ t.or_goal_ph }}"></textarea>
+      <textarea id="or-goal" name="goal" required maxlength="2000" placeholder="{{ t.or_goal_ph }}">{{ orch_form.goal if orch_form else '' }}</textarea>
       <label for="or-criteria">{{ t.or_criteria }}</label>
-      <textarea id="or-criteria" name="criteria" required placeholder="{{ t.or_criteria_ph }}"></textarea>
+      <textarea id="or-criteria" name="criteria" required placeholder="{{ t.or_criteria_ph }}">{{ orch_form.criteria if orch_form else '' }}</textarea>
       <label for="or-constraints">{{ t.or_constraints }}</label>
-      <textarea id="or-constraints" name="constraints" placeholder="{{ t.or_constraints_ph }}"></textarea>
+      <textarea id="or-constraints" name="constraints" placeholder="{{ t.or_constraints_ph }}">{{ orch_form.constraints if orch_form else '' }}</textarea>
       <label for="or-ws">{{ t.or_workspace }}</label>
       <select id="or-ws" name="workspace" required>
         {% for w in orch_workspaces %}
-        <option value="{{ w.key }}">{{ w.label }} · {{ t.get('or_ws_' ~ w.kind.value, w.kind.value) }}</option>
+        <option value="{{ w.key }}"{% if orch_form and orch_form.workspace == w.key %} selected{% endif %}>{{ w.label }} · {{ t.get('or_ws_' ~ w.kind.value, w.kind.value) }}</option>
         {% endfor %}
       </select>
       <div class="th-actions">

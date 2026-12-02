@@ -88,8 +88,8 @@ class AppContext:
     _gemini_lock: threading.Lock = field(default_factory=threading.Lock)
     _gemini_refreshing: bool = False
 
-    def page(self, request: Request, name: str, nav: str, **ctx):
-        return self.templates.TemplateResponse(request, name, {"nav": nav, **ctx})
+    def page(self, request: Request, name: str, nav: str, *, status_code: int = 200, **ctx):
+        return self.templates.TemplateResponse(request, name, {"nav": nav, **ctx}, status_code=status_code)
 
     @staticmethod
     def check_origin(request: Request) -> None:

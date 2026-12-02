@@ -1,0 +1,20 @@
+{# GN-84: fragment loaded into task.html when "Changed files in the PR" opens. #}
+{% set gh_files = "https://github.com/" ~ repo ~ "/pull/" ~ number ~ "/files" %}
+{% if pr.error and not pr.files %}
+<p class="pr-files-error small" role="alert">{{ t.pr_files_error }} <a href="{{ gh_files }}">{{ t.pr_files_on_github }} ↗</a></p>
+{% else %}
+<p class="pr-files-head small muted" data-pr-sha="{{ pr.sha }}">{{ t.pr_files_at.format(n=pr.files|length) }} <code>{{ pr.sha[:7] }}</code> · <a href="{{ gh_files }}">{{ t.pr_files_on_github }} ↗</a></p>
+{% if pushed %}<p class="pr-files-notice small" role="status">{{ t.pr_files_pushed }} <a href="/tasks/{{ task.id|urlencode }}">{{ t.pr_files_reload }}</a></p>{% endif %}
+{% if not pr.files %}<p class="small muted">{{ t.pr_files_none }}</p>{% endif %}
+<ul class="pr-file-list">
+  {% for f in pr.files %}
+  <li><details class="pr-file" data-patch="/tasks/{{ task.id|urlencode }}/pr-files/patch?sha={{ pr.sha }}&amp;path={{ f.path|urlencode }}">
+    <summary><span class="pr-file-name"><span class="pr-file-status pr-file-{{ f.status }}">{{ t.get('pr_file_' ~ f.status, f.status) }}</span>
+      <code>{% if f.previous_path %}{{ f.previous_path }} → {% endif %}{{ f.path }}</code></span>
+      <span class="diff-chip"><span class="diff-ins">+{{ f.additions }}</span> <span class="diff-del">-{{ f.deletions }}</span></span></summary>
+    <div class="pr-patch-body" aria-live="polite"></div>
+  </details></li>
+  {% endfor %}
+</ul>
+{% if pr.capped %}<p class="small muted">{{ t.pr_files_capped }}</p>{% endif %}
+{% endif %}

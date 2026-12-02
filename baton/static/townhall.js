@@ -315,6 +315,12 @@
     });
   });
 
+  // GN-94: scroll straight to an objective creation refusal (e.g. hard links in a work folder).
+  var orchCreateErr = document.querySelector("[data-orch-create-error]");
+  if (orchCreateErr && orchCreateErr.scrollIntoView) {
+    orchCreateErr.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+  }
+
   // ------------------------------------- 1b. Status of running sessions in the list
   // The page no longer reloads itself while a session runs (that wiped a
   // half-written form), so ask for the list and repaint only the status.

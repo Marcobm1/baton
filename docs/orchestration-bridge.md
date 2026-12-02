@@ -83,7 +83,8 @@ refusals. It restores Stop intent across the host registry and workflow journal
 before normal dispatch, including older journal-first Stops. Duplicate delivery
 returns the original observation. An interrupted legacy PR job or a launched
 writer in a work folder can have external effects. Its host attempt stays
-unresolved pending verification, without automatic settlement or republication.
+unresolved pending verification, without automatic settlement or republication. The owner settles it
+from the objective page ([GN-96](#settling-an-interrupted-attempt-gn-96-2026-12-02)).
 
 ## Containment, evidence review and quota (HU-08)
 
@@ -157,6 +158,65 @@ acceptable. External publication (push, PR) stays off for managed jobs; the
 owner publishes a reviewed local branch by hand. The default floor and
 per-turn quote are first estimates for Marco to confirm.
 
+## Early work-folder hard-link check (GN-94, 2026-12-02)
+
+`OrchestrationService.create_objective` runs `sandbox.find_hardlinks` on a
+chosen work folder before creating the objective in SQLite or recommending a
+lead. If any hard-linked file (`st_nlink > 1`) is present, it raises
+`WorkspaceHardlinksError` naming up to three relative paths, and
+`POST /townhall/orchestrations` returns HTTP `400` with the Town Hall page
+re-rendered, the "New objective" form kept open with the owner's inputs, and a
+localized alert (`or_hardlinks`) listing those files.
+
+- **Why at objective creation instead of on `GET /townhall`:** scanning a large
+  work folder (such as a whole Desktop) calls `os.lstat` per file on Windows
+  and can take ~100 s, so running it when loading `/townhall` would stall the
+  page. Checking when the objective is submitted still fails before a lead
+  spends quota drafting a plan or an attempt is refused at Check 3.
+- **Defense in depth kept:** Check 3 (`PolicyExecutionBridge._evaluate_policy`),
+  Check 4 (`before_start`) and Check 5 (`build_sandbox_run` /
+  `sandbox_policy_docker_command`) still check hard links before mounting, in
+  case one is added after the objective was created. Repositories are not
+  scanned at creation time because their attempts run from a fresh git worktree
+  and staged copies.
+
+## Settling an interrupted attempt (GN-96, 2026-12-02)
+
+When a restart cuts a run that may already have had an effect outside Huo — a
+legacy PR job that could have pushed, or a launched writer in a work folder —
+`reconcile_task` marks the host attempt `unresolved`: no outcome, so Town Hall
+still sees it in flight, and it keeps holding its quota reservation and its
+write scope (Check 3 counts `unresolved` like `queued` and `running`). Only the
+owner can look at the folder or at GitHub, so Huo never settles it on its own.
+
+The objective page shows each such attempt in its own card, before the live
+part, with what to check, built only from the host's records: the work folder
+and the write grants of the task, or the repository, branch and a GitHub
+pull-request search for a job that may have pushed, plus a link to the queue
+task's log. The owner picks one outcome, may add a note, ticks "I checked" and
+submits (`POST /townhall/orchestrations/{id}/settle`, CSRF-checked like every
+decision):
+
+| Outcome | What follows |
+| --- | --- |
+| succeeded | The task is accepted on the owner's word. `HostEvidenceReview` reads the owner's settlement from the host record and records a verdict by `owner` that cites the decision and says the host holds no evidence of its own; no colleague is asked. |
+| failed | Nothing usable was left (or the owner removed it). The coordinator may retry within the mandate's attempt limit. |
+| cancelled | The task ends with no retry. |
+
+`PolicyExecutionBridge.settle_unresolved` writes the outcome in one SQLite
+transaction, only if the row is still `unresolved` (a second answer is refused),
+and stores who decided, when, the decision ID and the note in
+`owner_settlement_json`. Usage stays unknown, so the journal charges the whole
+reservation: the worker did start. The journal also gets a NOTE with the
+decision, and the coordinator settles the attempt as usual on its next pass. A
+Stop that was waiting for the attempt then finishes.
+
+| Alternative | Why not |
+| --- | --- |
+| Run the normal evidence review on an owner "succeeded" | An interrupted run has no host evidence, so the review would always reject it and the coordinator would retry the very work the owner just kept. |
+| Write the owner's verdict to the journal from the page | A crash between settling the host and writing the note would leave a success with no verdict; reading it from the durable host record gives the same verdict after a restart. |
+| Settle automatically after a timeout | Huo cannot see GitHub or know whether half-written files are wanted; a guess either loses work or repeats a push. |
+
 ## All-or-nothing publication and deletion evidence (HU-09, 2026-12-02)
 
 Closes findings 1 and 2 of the [HU-04 recheck](https://github.com/Marcobm1/townhall/blob/main/docs/hu-04-audit.md#findings-that-block-hu-05).
@@ -207,7 +267,7 @@ contradictory evidence.
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_hu08_containment.py tests/test_hu09_publication.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py
 pytest -q
 ```
 

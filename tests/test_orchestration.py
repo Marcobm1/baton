@@ -66,15 +66,27 @@ def plan_json(*, kind="repository", key=REPO, write=False, instruction="Review s
 
 
 class Lead:
-    """Scripted read-only lead: records each prompt and answers with a plan."""
+    """Scripted read-only colleague: records each prompt and answers with a plan, or,
+    as the AI-02 reviewer (HU-08), with findings that cite the evidence it was shown."""
 
     def __init__(self, answer: str):
         self.answer = answer
         self.requests = []
+        self.review_passes = True
 
     def __call__(self, request):
         self.requests.append(request)
+        if request.phase == "review_result":
+            criteria = sorted(set(re.findall(r'"criterion_id": "([^"]+)"', request.user_prompt)))
+            cited = sorted(set(re.findall(r'"evidence_id": "(ev:[^"]+)"', request.user_prompt)))
+            return json.dumps({"summary": "Checked against the host evidence.", "findings": [
+                {"criterion_id": c, "passed": self.review_passes, "evidence_ids": cited, "summary": "ok"}
+                for c in criteria]})
         return self.answer
+
+    @property
+    def reviews(self):
+        return [r for r in self.requests if r.phase == "review_result"]
 
 
 def make_app(tmp_path, monkeypatch, *, access_key="", lang="en", answer=None, allow_writes=False,
@@ -104,11 +116,13 @@ def make_app(tmp_path, monkeypatch, *, access_key="", lang="en", answer=None, al
     svc = ctx.orchestration
     svc._spawn = lambda fn: fn()                # background work runs inline in tests
     lead = Lead(answer if answer is not None else plan_json())
-    svc._lead_adapters = lambda: CallableAdapter(lead)
+    # A trusted test callback with no files or tools: Town Hall's prompt-only contract (HU-07).
+    svc._lead_adapters = lambda: CallableAdapter(lead, prompt_only=True)
     bridge = svc.bridge
     bridge.automation_allowed = lambda agent: agent != "gemini"
     bridge.sandbox_ready = lambda agent: ready
     bridge.quota_available = lambda agent: ready
+    bridge.quota_left = lambda agent: 90.0 if ready else None   # % of the 5 h window left
     return app, lead
 
 
@@ -138,10 +152,15 @@ def approve(client, ctx, oid, **extra):
     return res
 
 
-def finish(ctx, oid, status="done", pr_url=""):
-    """Finish the queued task of the objective by hand, as the runner would."""
+def finish(ctx, oid, status="done", pr_url="", report="Notes written for every criterion.", verify=True):
+    """Finish the queued task of the objective by hand, as the runner would: Check 6
+    records the worker's report as evidence (HU-08), then the queue task ends."""
     store = ctx.store
     task = next(t for t in store.all() if t.policy_key.startswith(oid + ":") and t.status == "queued")
+    if verify and status == "done":
+        ok, reason = ctx.orchestration.bridge.verify_completion(
+            task, changed_paths=[], deleted_paths=[], report=report)
+        assert ok, reason
     task.status = status
     task.pr_url = pr_url
     store.save(task)
@@ -173,8 +192,10 @@ def test_full_flow_lead_plan_mandate_dag_evidence_and_completion(tmp_path, monke
     assert view.state == WorkflowState.PLANNING and view.plan is not None
     assert view.active_lead_id == "claude-code" and view.active_lead_epoch == 1
     assert lead.requests and lead.requests[0].phase == "lead_plan"
-    # The lead read the repository in a disposable worktree, never the checkout itself.
-    assert lead.requests[0].workspace and Path(lead.requests[0].workspace) != tmp_path / "repo"
+    # HU-07/HU-08: the lead gets no path at all, only host-made text snapshots.
+    assert lead.requests[0].workspace == ""
+    assert '"path": "src/app.py"' in lead.requests[0].user_prompt
+    assert "print('hi')" in lead.requests[0].user_prompt
 
     html = client.get(f"/townhall/orchestrations/{oid}").text
     assert "Approve the mandate" in html
@@ -195,6 +216,10 @@ def test_full_flow_lead_plan_mandate_dag_evidence_and_completion(tmp_path, monke
     first = finish(ctx, oid)
     view = ctx.orchestration.load(oid)
     assert view.task_states["review"].value == "accepted"
+    # AI-02 on the normal path: an independent colleague (not the worker) reviewed it.
+    review = lead.reviews[0]
+    assert review.participant.id == "codex" and review.workspace == ""
+    assert "Notes written for every criterion." in review.user_prompt
     second = [t for t in ctx.store.all() if t.policy_key == f"{oid}:summarise:1"]
     assert len(second) == 1
     finish(ctx, oid, pr_url="https://github.com/u/demo/pull/7")
@@ -206,7 +231,9 @@ def test_full_flow_lead_plan_mandate_dag_evidence_and_completion(tmp_path, monke
     tasks = {t["id"]: t for t in snap["plan"]["tasks"]}
     assert tasks["review"]["layer"] == 0 and tasks["summarise"]["layer"] == 1
     assert tasks["review"]["attempts"][0]["job_id"] == first.id
-    assert tasks["summarise"]["attempts"][0]["evidence"][0]["safe_url"] == "https://github.com/u/demo/pull/7"
+    pr = next(e for e in tasks["summarise"]["attempts"][0]["evidence"] if e["kind"] == "pull_request")
+    assert pr["safe_url"] == "https://github.com/u/demo/pull/7"
+    assert tasks["review"]["attempts"][0]["review"]["accepted"] is True
     assert not snap["actions"]["stop"]
 
     html = client.get(f"/townhall/orchestrations/{oid}").text
@@ -290,7 +317,8 @@ def test_model_and_owner_text_is_escaped_everywhere(tmp_path, monkeypatch):
     assert api.headers["content-type"].startswith("application/json")
     assert api.json()["goal"] == evil
     attempts = api.json()["plan"]["tasks"][0]["attempts"]
-    assert attempts[0]["evidence"][0]["safe_url"] == ""
+    pr = next(e for e in attempts[0]["evidence"] if e["kind"] == "pull_request")
+    assert pr["safe_url"] == ""
     # The script only ever swaps in server-rendered HTML and uses textContent for its own text.
     js = (Path(web.__file__).parent / "static" / "orchestration.js").read_text(encoding="utf-8")
     assert "innerHTML" not in js and "insertAdjacentHTML" not in js and "eval(" not in js
@@ -518,7 +546,7 @@ def test_a_work_folder_objective_runs_to_the_end_with_file_evidence(tmp_path, mo
     ok, reason = svc.bridge.verify_completion(task, changed_paths=["drafts/summary.md"],
                                               deleted_paths=[], root=folder)
     assert ok, reason
-    finish(ctx, oid)
+    finish(ctx, oid, verify=False)
     finish(ctx, oid)
     assert svc.load(oid).state == WorkflowState.COMPLETED
 

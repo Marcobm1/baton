@@ -17,11 +17,25 @@ Enforces DS-03 host checks 3 through 6 against the host's own durable mandate co
     default), allowlisted environment (no `BATON_*`/GitHub tokens), hardlink
     refusal, PID/memory limits, per-attempt timeout and turn cap. Never uses
     unrestricted host routes.
-  - Check 6 (Completion): inspects observed changed/deleted paths (repo `git
-    status --porcelain -z -uall` or work-folder `folder_changes`) against the
+  - Check 6 (Completion): inspects observed changed/deleted paths (since HU-08,
+    every file of the attempt's staging folder, hashed) against the
     host's own mandate copy before committing or marking done. Any out-of-scope
     write/delete or incomplete folder listing becomes `policy_violation`.
     Auto-merge is unconditionally disabled for policy-governed tasks.
+
+HU-08 adds containment, evidence and budget rules on top:
+  - The worker runs in a per-attempt staging copy holding only the files its
+    grants cover (`baton.attempt_workspace`); changes reach the registered
+    folder or the task worktree only after Check 6 passes, under the same
+    authority fence as the launch (`publication_fence`).
+  - The worker's final report is kept by the host with its SHA-256, and a
+    repository commit is re-hashed from Git itself, so the reviewer (AI-02, see
+    `baton.orchestration_review`) reads evidence the host produced.
+  - Quota is reserved in the declared unit (`quota_percent:<agent>`): the
+    request must reserve at least the host's own quote (percent per turn x
+    turn cap), and the provider must keep the agreed floor after every active
+    reservation. Usage stays unknown (None, charged in full by the journal)
+    unless the host knows the worker never started (measured zero).
 """
 
 from __future__ import annotations
@@ -62,6 +76,7 @@ from townhall.workflow_policy import (
 )
 from townhall.workflow_store import AttemptSettlement, HostOutcome
 
+from . import attempt_workspace
 from .agents import FOLDER_PREFIX, READ_RULES
 from .db import connect as db_connect
 from .sandbox import (
@@ -86,6 +101,11 @@ log = logging.getLogger(__name__)
 DEFAULT_HOST_ID = "huo-local"
 _WRITE_OPERATIONS = frozenset({Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT})
 _ACTIVE_ATTEMPT_STATUSES = ("queued", "running")
+_STAGED_OPERATIONS = frozenset({Operation.READ_ARTIFACT, Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT})
+QUOTA_UNIT_PREFIX = "quota_percent:"
+DEFAULT_QUOTA_FLOOR = 25          # % of the 5 h window that orchestration never spends
+DEFAULT_QUOTA_PER_TURN = 1        # declared worst case: one turn may use 1 % of the window
+MAX_REPORT_CHARS = 20_000
 _TERMINAL_OUTCOMES = frozenset({
     HostOutcome.SUCCEEDED,
     HostOutcome.FAILED,
@@ -271,7 +291,10 @@ def _build_scoped_prompt(task_spec: WorkflowTask, workspace: ResolvedWorkspace, 
         f"- Do NOT read or modify secrets, credentials, or `.git` internals.\n\n"
         f"Granted capabilities:\n{caps or '- (none)'}\n\n"
         f"Instruction:\n{task_spec.instruction}\n\n"
-        f"Acceptance criteria:\n{criteria}\n"
+        f"Acceptance criteria:\n{criteria}\n\n"
+        f"When you finish, write a short report of what you did and how each criterion is met,\n"
+        f"between a line BATON_SUMMARY_BEGIN and a line BATON_SUMMARY_END. An independent reviewer\n"
+        f"checks it against the files the host recorded.\n"
     )
 
 
@@ -283,7 +306,6 @@ def _build_container_agent_cmd(
     effort: str,
     max_turns: int,
     read_only: bool,
-    is_folder: bool,
 ) -> tuple[list[str], str]:
     """Return `(inner_cmd, stdin_text)` to execute inside the hardened Docker container."""
     if agent == "claude-code":
@@ -296,9 +318,9 @@ def _build_container_agent_cmd(
         return cmd, prompt
     if agent == "codex":
         sandbox_mode = "read-only" if read_only else "workspace-write"
-        cmd = ["codex", "exec", "-s", sandbox_mode, "--color", "never", "-C", CONTAINER_WORKSPACE]
-        if is_folder:
-            cmd.append("--skip-git-repo-check")
+        # The attempt's staging folder never holds Git metadata (HU-08), repository or not.
+        cmd = ["codex", "exec", "-s", sandbox_mode, "--color", "never", "-C", CONTAINER_WORKSPACE,
+               "--skip-git-repo-check"]
         if model:
             cmd.extend(["-m", model])
         if effort:
@@ -344,6 +366,9 @@ class PolicyExecutionBridge:
         sandbox_command_builder: Callable[..., list[str]] | None = None,
         stop_container_fn: Callable[[str], None] | None = None,
         egress_for_provider: Callable[[str, Mandate, WorkflowTask], str] | None = None,
+        quota_left: Callable[[str], float | None] | None = None,
+        quota_floor: int = DEFAULT_QUOTA_FLOOR,
+        quota_per_turn: int = DEFAULT_QUOTA_PER_TURN,
     ) -> None:
         self.runner = runner
         self.store = runner.store
@@ -360,6 +385,11 @@ class PolicyExecutionBridge:
         self.sandbox_command_builder = sandbox_command_builder or sandbox_policy_docker_command
         self.stop_container_fn = stop_container_fn or stop_container
         self.egress_for_provider = egress_for_provider or self._default_egress_mode
+        if not 0 <= quota_floor < 100 or quota_per_turn < 1:
+            raise ValueError("quota_floor must be 0-99 and quota_per_turn at least 1")
+        self.quota_left = quota_left if quota_left is not None else runner.quota_left
+        self.quota_floor = quota_floor
+        self.quota_per_turn = quota_per_turn
         self._lock = threading.Lock()
         self.runner.policy_bridge = self
 
@@ -379,17 +409,75 @@ class PolicyExecutionBridge:
             return False
         return len(sandbox_setup(agent, image)) == 0
 
-    def _default_quota_available(self, agent: str) -> bool | None:
-        if self.runner.quota_left is None:
+    def _read_quota_left(self, agent: str) -> float | None:
+        if self.quota_left is None:
             return None
         try:
-            left = self.runner.quota_left(agent)
+            left = self.quota_left(agent)
         except Exception as exc:
             log.warning("Could not read quota for %s: %s", agent, type(exc).__name__)
             return None
+        return float(left) if left is not None else None
+
+    def _default_quota_available(self, agent: str) -> bool | None:
+        """True only when the quota is known and above the agreed floor."""
+        left = self._read_quota_left(agent)
         if left is None:
             return None
-        return left > 0
+        return left > self.quota_floor
+
+    def colleague_denial(self, agent: str) -> str | None:
+        """Why a colleague turn (plan or review) may not run now, or None. Town Hall
+        needs every live signal affirmative before each call (HU-07)."""
+        if self.automation_allowed(agent) is not True:
+            return f"Automation is off or unknown for {agent}."
+        if self.sandbox_ready(agent) is not True:
+            return f"The Docker sandbox is not ready for {agent}."
+        if self.quota_available(agent) is not True:
+            return f"Quota for {agent} is unknown or below the floor of {self.quota_floor}%."
+        return None
+
+    def cost_per_turn(self, agent: str) -> dict[str, int] | None:
+        """The host's declared worst-case cost of one turn, in the provider's unit."""
+        unit = self.cost_unit(agent)
+        if not unit:
+            return None
+        return {unit: self.quota_per_turn if unit.startswith(QUOTA_UNIT_PREFIX) else 1}
+
+    def _quota_denial(
+        self, conn: sqlite3.Connection, request: AttemptRequest, mandate: Mandate, unit: str,
+    ) -> str | None:
+        """Refuse an attempt whose reservation is below the host's quote, or that would
+        take the provider's remaining quota below the floor once every other active
+        (or unresolved) reservation in the same unit is counted."""
+        own_policy_key = make_policy_key(request.key)
+        per_turn = (self.cost_per_turn(request.worker_id) or {}).get(unit, 1)
+        quote = per_turn * mandate.limits.max_turns_per_attempt
+        reserved = request.reservation.get(unit, 0)
+        if reserved < quote:
+            return (
+                f"Reservation of {reserved} {unit} is below the host quote of {quote} "
+                f"({per_turn} per turn x {mandate.limits.max_turns_per_attempt} turns)."
+            )
+        if not unit.startswith(QUOTA_UNIT_PREFIX) or self.quota_left is None:
+            return None
+        left = self._read_quota_left(request.worker_id)
+        if left is None:
+            return f"Quota left for {request.worker_id!r} is unknown."
+        others = 0
+        for row in conn.execute(
+            "SELECT policy_key, request_json FROM host_attempts WHERE status IN ('queued', 'running', 'unresolved')"
+        ).fetchall():
+            if row["policy_key"] == own_policy_key:
+                continue
+            others += int(json.loads(row["request_json"]).get("reservation", {}).get(unit, 0))
+        headroom = left - self.quota_floor - others
+        if reserved > headroom:
+            return (
+                f"Not enough quota for {request.worker_id!r}: {left:.0f}% left, floor {self.quota_floor}%, "
+                f"{others}% held by active attempts, this attempt reserves {reserved}%."
+            )
+        return None
 
     @staticmethod
     def _default_cost_unit(agent: str) -> str | None:
@@ -756,6 +844,9 @@ class PolicyExecutionBridge:
         unit = self.cost_unit(request.worker_id)
         if not unit or unit not in mandate.limits.cost:
             return latest, primary, f"Provider cost unit {unit!r} has no declared limit in host mandate.", False
+        quota_denial = self._quota_denial(conn, request, mandate, unit)
+        if quota_denial is not None:
+            return latest, primary, quota_denial, False
 
         # Prevent overlapping write scopes among active attempts of the same objective.
         if not checking_start:
@@ -897,7 +988,15 @@ class PolicyExecutionBridge:
         return self.get_attempt(request.key)  # type: ignore[return-value]
 
     def recover(self) -> None:
-        """Repair legacy admissions interrupted before queue insertion and terminal deliveries."""
+        """Repair legacy admissions interrupted before queue insertion and terminal deliveries,
+        and remove attempt staging folders a stopped run left behind (HU-08)."""
+        try:
+            removed = attempt_workspace.clear_leftovers(self.staging_dir())
+        except OSError as exc:
+            log.warning("Could not remove leftover attempt folders: %s", type(exc).__name__)
+        else:
+            if removed:
+                log.info("Removed %d leftover attempt folder(s)", removed)
         with db_connect(self.store.dir) as conn:
             conn.execute("BEGIN IMMEDIATE")
             conn.execute("""UPDATE host_attempts SET status='refused', outcome='refused',
@@ -945,6 +1044,11 @@ class PolicyExecutionBridge:
                 raise PolicyViolationError(denial)
             yield
 
+    def publication_fence(self, task: QueueTask):
+        """HU-08: the launch check again, held while checked changes are copied from
+        the attempt's staging folder to the work folder or the task worktree."""
+        return self.launch_fence(task)
+
     # ------------------------------------------------------ DS-03 Check 4: Start
     def before_start(self, task: QueueTask) -> tuple[bool, str, str]:
         """Re-verify the host's mandate copy and epoch fence right before execution starts.
@@ -969,13 +1073,16 @@ class PolicyExecutionBridge:
                 return False, "failed", f"Attempt cannot start from {row['status']}."
             denial, cancel_job = self._start_denial(conn, row, task)
             if denial is not None:
+                request = AttemptRequest.from_dict(json.loads(row["request_json"]))
                 outcome = HostOutcome.CANCELLED if cancel_job else HostOutcome.FAILED
                 q_status = "cancelled" if cancel_job else "failed"
+                # No worker started, so the host knows the usage: zero in every reserved unit.
                 conn.execute(
                     """UPDATE host_attempts
-                       SET status = ?, outcome = ?, reason = ?, updated_at = ?
+                       SET status = ?, outcome = ?, reason = ?, usage_json = ?, updated_at = ?
                        WHERE policy_key = ?""",
-                    (outcome.value, outcome.value, denial, now_iso, task.policy_key),
+                    (outcome.value, outcome.value, denial,
+                     _canonical_json(dict.fromkeys(request.reservation, 0)), now_iso, task.policy_key),
                 )
                 return False, q_status, denial
 
@@ -1024,7 +1131,6 @@ class PolicyExecutionBridge:
                 effort=task.effort,
                 max_turns=max_turns,
                 read_only=read_only,
-                is_folder=(primary_res.kind == ResourceKind.WORK_FOLDER),
             )
             container_name = safe_container_name(f"policy-{task.id}")
             opencode_cfg = ""
@@ -1078,6 +1184,8 @@ class PolicyExecutionBridge:
         complete: bool = True,
         root: Path | None = None,
         usage: dict[str, int] | None = None,
+        refused: list[str] | tuple[str, ...] = (),
+        report: str = "",
     ) -> tuple[bool, str]:
         """Verify observed workspace changes against the host's mandate copy (DS-03 Check 6).
 
@@ -1103,6 +1211,8 @@ class PolicyExecutionBridge:
             violations: list[str] = []
             if not complete:
                 violations.append("incomplete workspace change listing (cannot verify write scope)")
+            for rel in refused:
+                violations.append(f"link or Git metadata created: {rel}")
 
             norm_changed = sorted({_normalize_rel_path(p) for p in changed_paths if _normalize_rel_path(p)})
             norm_deleted = sorted({_normalize_rel_path(p) for p in deleted_paths if _normalize_rel_path(p)})
@@ -1130,6 +1240,9 @@ class PolicyExecutionBridge:
                     evidence.append(entry)
             for rel in norm_deleted:
                 evidence.append({"kind": "artifact", "path": rel, "action": "delete"})
+            report_entry = self._store_report(task.policy_key, report)
+            if report_entry is not None:
+                evidence.append(report_entry)
 
             if violations:
                 reason = "Policy violation: " + "; ".join(violations)
@@ -1161,6 +1274,81 @@ class PolicyExecutionBridge:
                 ),
             )
             return True, ""
+
+    # ------------------------------------------------ HU-08 staging and evidence
+    def granted_input(self, task: QueueTask) -> Callable[[str], bool]:
+        """Which workspace files a managed attempt may see: those its own read,
+        write or delete capabilities cover (and the host mandate grants)."""
+        with db_connect(self.store.dir) as conn:
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None:
+                raise PolicyViolationError(f"Missing policy binding for task {task.id!r}")
+            mandate_rec = self._load_mandate_for_row(conn, row)
+        if mandate_rec is None:
+            raise PolicyViolationError("Host mandate is missing before staging.")
+        spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+        caps = [c for c in task_capabilities(spec) if c.operation in _STAGED_OPERATIONS]
+        grants = mandate_rec.mandate.grants
+
+        def include(rel: str) -> bool:
+            rel = _normalize_rel_path(rel)
+            return any(
+                self._path_allowed(grants, (cap,), cap.resource, cap.operation, rel) for cap in caps
+            )
+
+        return include
+
+    def staging_dir(self) -> Path:
+        return Path(self.store.dir) / "attempts"
+
+    def _report_path(self, policy_key: str) -> Path:
+        name = hashlib.sha256(policy_key.encode("utf-8")).hexdigest()[:32]
+        return Path(self.store.dir) / "attempt-reports" / f"{name}.md"
+
+    def _store_report(self, policy_key: str, report: str) -> dict[str, Any] | None:
+        text = (report or "").strip()[:MAX_REPORT_CHARS]
+        if not text:
+            return None
+        raw = text.encode("utf-8")
+        path = self._report_path(policy_key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(raw)
+        return {"kind": "report", "sha256": hashlib.sha256(raw).hexdigest(), "bytes": len(raw)}
+
+    def read_report(self, policy_key: str) -> bytes | None:
+        """The worker's final report as the host stored it, or None."""
+        try:
+            return self._report_path(policy_key).read_bytes()
+        except OSError:
+            return None
+
+    def attest_commit(self, task: QueueTask, read_blob: Callable[[str], bytes | None]) -> None:
+        """Re-hash written artifacts from the commit itself, so the evidence matches
+        what Git stored (line-ending filters can change the bytes)."""
+        if not task.policy_key:
+            return
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None:
+                return
+            evidence = json.loads(row["evidence_json"] or "[]")
+            for entry in evidence:
+                if entry.get("kind") != "artifact" or entry.get("action") != "write":
+                    continue
+                blob = read_blob(str(entry.get("path", "")))
+                entry.pop("unreadable", None)
+                if blob is None:
+                    entry.pop("sha256", None)
+                    entry.pop("bytes", None)
+                    entry["unreadable"] = True
+                else:
+                    entry["sha256"] = hashlib.sha256(blob).hexdigest()
+                    entry["bytes"] = len(blob)
+            conn.execute(
+                "UPDATE host_attempts SET evidence_json = ?, updated_at = ? WHERE policy_key = ?",
+                (_canonical_json(evidence), self.clock().isoformat(), task.policy_key),
+            )
 
     @staticmethod
     def _path_allowed(

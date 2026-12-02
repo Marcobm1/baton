@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import folder_changes
+from baton import attempt_workspace
 from baton.config import Settings
 from baton.db import connect
 from baton.runner import LocalRepos, Runner
@@ -182,7 +182,7 @@ def _attempt_request(
         lead_epoch=lead_epoch,
         host_id=host_id,
         worker_id=worker_id,
-        reservation=reservation if reservation is not None else {f"quota_percent:{worker_id}": 2},
+        reservation=reservation if reservation is not None else {f"quota_percent:{worker_id}": 4},
     )
 
 
@@ -545,13 +545,39 @@ def test_managed_write_commits_on_its_own_branch_and_never_publishes(tmp_path, l
     assert {"kind": "commit", "sha": head, "branch": done.branch} in final.evidence
 
 
-def test_managed_worker_that_moves_its_branch_is_not_committed(tmp_path):
-    script = ("import pathlib, subprocess; pathlib.Path('src/app.py').write_bytes(b'changed'); "
-              "subprocess.run(['git', 'checkout', '-q', '-b', 'elsewhere'], check=True)")
-    clock, clone, _, store, _, bridge, _, _, pr_log, _ = _build_env(tmp_path, script_code=script)
+def test_managed_worker_never_reaches_the_task_git_metadata(tmp_path):
+    """HU-08: the worker runs in a staging copy without `.git`, so it cannot move the
+    task's branch; HU-06's branch/commit check stays behind it as a second line."""
+    script = ("import pathlib, subprocess, sys; pathlib.Path('src/app.py').write_bytes(b'changed'); "
+              "sys.exit(0 if not pathlib.Path('.git').exists() else 3)")
+    clock, clone, _, store, _, bridge, calls, _, pr_log, _ = _build_env(tmp_path, script_code=script)
     spec = _repo_task()
     bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
     initial = _git(clone, "rev-parse", "HEAD")
+    rec = bridge.submit_attempt(_attempt_request(), spec)
+    done = _wait_for_task(store, rec.queue_task_id)
+    assert done.status == "done", done.message
+    mounted = calls[0]["folder"]
+    assert mounted.name.startswith("attempt-") and mounted.parent == bridge.staging_dir()
+    assert not mounted.exists()        # the staging copy is gone once the attempt ends
+    assert _git(clone, "rev-parse", f"{done.branch}~1") == initial and not pr_log
+
+
+def test_managed_worker_that_moves_its_branch_is_not_committed(tmp_path, monkeypatch):
+    """Second line (HU-06): if the branch moved anyway, nothing is committed."""
+    clock, clone, _, store, runner, bridge, _, _, pr_log, _ = _build_env(
+        tmp_path, script_code="import pathlib; pathlib.Path('src/app.py').write_bytes(b'changed')")
+    spec = _repo_task()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    initial = _git(clone, "rev-parse", "HEAD")
+    real_stage = runner._stage_attempt
+
+    def stage_then_move(task, source, step):
+        staged = real_stage(task, source, step)
+        _git(source, "checkout", "-q", "-b", "elsewhere")
+        return staged
+
+    monkeypatch.setattr(runner, "_stage_attempt", stage_then_move)
     rec = bridge.submit_attempt(_attempt_request(), spec)
     done = _wait_for_task(store, rec.queue_task_id)
     assert done.status == "failed" and "changed its assigned Git branch" in done.message
@@ -626,22 +652,31 @@ def test_check6_work_folder_in_scope_and_out_of_scope_and_incomplete_listing(tmp
     assert done2.status == "failed"
     assert "sneaky.txt" in done2.message
     assert bridge2.lookup(rec2.key).outcome == HostOutcome.POLICY_VIOLATION
+    # HU-08: the refused write never reached the registered folder.
+    assert not (tmp_path / "wf_bad" / "briefs" / "sneaky.txt").exists()
 
-    # 3. Incomplete folder change listing fails closed as policy_violation.
-    clock3, _, _, store3, _, bridge3, _, _, _, _ = _build_env(
-        tmp_path / "wf_inc",
-        script_code="import pathlib; pathlib.Path('summary.md').write_bytes(b'Total: 12\\n')",
-    )
+    # 3. An incomplete change listing still fails closed as policy_violation.
+    clock3, _, _, store3, runner3, bridge3, _, _, _, _ = _build_env(tmp_path / "wf_inc")
     bridge3.register_mandate(mandate, registered_by=OWNER)
-    monkeypatch.setattr(
-        folder_changes, "changes_since",
-        lambda _before, _root: folder_changes.Changes(created=["summary.md"], counts={"created": 1, "modified": 0, "deleted": 0}, complete=False),
-    )
+    runner3.dispatch = lambda: None   # the attempt stays queued; only Check 6 is exercised
     rec3 = bridge3.submit_attempt(_attempt_request("wf_inc", 1), _folder_task("wf_inc"))
-    done3 = _wait_for_task(store3, rec3.queue_task_id)
-    assert done3.status == "failed"
-    assert "incomplete workspace change listing" in done3.message
-    assert bridge3.lookup(rec3.key).outcome == HostOutcome.POLICY_VIOLATION
+    task3 = store3.get(rec3.queue_task_id)
+    ok, reason = bridge3.verify_completion(task3, changed_paths=["summary.md"], deleted_paths=[], complete=False)
+    assert not ok and "incomplete workspace change listing" in reason
+
+    # 4. Granted inputs too large to stage: refused before the worker starts, folder intact.
+
+    clock4, _, briefs4, store4, _, bridge4, calls4, _, _, _ = _build_env(
+        tmp_path / "wf_big", script_code="import pathlib; pathlib.Path('summary.md').write_bytes(b'x')",
+    )
+    (briefs4 / "summary.md").write_bytes(b"original\n")
+    bridge4.register_mandate(mandate, registered_by=OWNER)
+    monkeypatch.setattr(attempt_workspace, "MAX_FILES", 0)
+    rec4 = bridge4.submit_attempt(_attempt_request("wf_big", 1), _folder_task("wf_big"))
+    done4 = _wait_for_task(store4, rec4.queue_task_id)
+    assert done4.status == "failed" and "too large" in done4.message
+    assert calls4 == []
+    assert (briefs4 / "summary.md").read_bytes() == b"original\n"
 
 
 # -------------------------------------------- cancellation, recovery, CH-07 fence
@@ -761,6 +796,7 @@ def test_check5_and_check6_readonly_folder_write_fails_closed_and_missing_bridge
     assert done.status == "failed"
     assert "Policy violation" in done.message and "rogue.txt" in done.message
     assert bridge.lookup(rec.key).outcome == HostOutcome.POLICY_VIOLATION
+    assert not (briefs / "rogue.txt").exists()   # HU-08: refused work never reaches the folder
 
     # Runner fails closed if a policy_key task runs when policy_bridge is detached (never host CLI).
     runner.policy_bridge = None

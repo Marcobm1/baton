@@ -624,38 +624,40 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
         perm.timer.daemon = True
         with self.cond:
             self.pending[perm.id] = perm
-        perm.timer.start()
-        if tool:
-            self.emit("tool", **tool)
-        self.emit("permission", id=perm.id, tool=tool["id"] if tool else "",
-                  title=str(call.get("title") or (tool or {}).get("title") or "")[:300],
-                  kind=str(call.get("kind") or (tool or {}).get("kind") or "other"),
-                  command=str(raw.get("command") or "") if isinstance(raw.get("command"), str) else "",
-                  input=_clip(_as_text(raw), 5000) if raw else "",
-                  locations=(tool or {}).get("locations", []), diffs=diffs,
-                  can_allow=perm.allow is not None, expires=perm.expires)
+            if tool:
+                self.emit("tool", **tool)
+            self.emit("permission", id=perm.id, tool=tool["id"] if tool else "",
+                      title=str(call.get("title") or (tool or {}).get("title") or "")[:300],
+                      kind=str(call.get("kind") or (tool or {}).get("kind") or "other"),
+                      command=str(raw.get("command") or "") if isinstance(raw.get("command"), str) else "",
+                      input=_clip(_as_text(raw), 5000) if raw else "",
+                      locations=(tool or {}).get("locations", []), diffs=diffs,
+                      can_allow=perm.allow is not None, expires=perm.expires)
+            perm.timer.start()
 
     # ----------------------------------------------------- Baton -> agent
     def answer(self, permission_id: str, allow: bool, why: str = "") -> bool:
         """Answer one pending request of *this* conversation, once."""
         with self.cond:
             perm = self.pending.pop(permission_id, None)
-        if perm is None:
-            return False
+            if perm is None:
+                return False
+            if why == "cancelled":
+                outcome = {"outcome": "cancelled"}
+            elif allow and perm.allow:
+                outcome, why = {"outcome": "selected", "optionId": perm.allow}, "allowed"
+            else:
+                why = why or "denied"
+                outcome = ({"outcome": "selected", "optionId": perm.deny} if perm.deny
+                           else {"outcome": "cancelled"})
+            self.last_active = time.time()
+            # Record before answering the agent (GN-77): otherwise its end-of-turn
+            # reply can reach `_finish_turn()` before `permission_done` is in `events`.
+            self.emit("permission_done", id=permission_id, outcome=why)
         if perm.timer:
             perm.timer.cancel()
-        if why == "cancelled":
-            outcome = {"outcome": "cancelled"}
-        elif allow and perm.allow:
-            outcome, why = {"outcome": "selected", "optionId": perm.allow}, "allowed"
-        else:
-            why = why or "denied"
-            outcome = ({"outcome": "selected", "optionId": perm.deny} if perm.deny
-                       else {"outcome": "cancelled"})
         if self.client:
             self.client.respond(perm.rpc_id, {"outcome": outcome})
-        self.last_active = time.time()
-        self.emit("permission_done", id=permission_id, outcome=why)
         return True
 
     def _resolve_all(self, why: str) -> None:

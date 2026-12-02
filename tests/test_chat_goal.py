@@ -1,5 +1,6 @@
 """CH-05: a goal keeps the agent going, with a cap and every way out."""
 import threading
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -217,6 +218,51 @@ def test_claude_code_and_codex_follow_the_same_loop(tmp_path, monkeypatch, agent
         assert automatic(events) == [(1, 2), (2, 2)] and ended(events) == [("cap", "2")]
         assert [e.get("goal") for e in events if e["type"] == "user"] == ["start", "continue", "continue"]
         assert len([e for e in events if e["type"] == "done"]) == 3
+
+
+def test_approval_timeout_is_recorded_before_the_agent_can_finish_the_turn(tmp_path, monkeypatch, env):  # noqa: F811
+    # GN-77: if the timer thread sends the denial to the agent before emitting
+    # `permission_done`, a fast agent reply can reach `_finish_turn()` first and
+    # launch one more automatic turn. Delay right after the pipe write to make
+    # that race deterministic on all three transports.
+    def run_case(client, headers, cid, chat, is_claude=False):
+        chat.permission_timeout = 0.1
+        if is_claude:
+            orig_send = chat.client.send
+
+            def slow_send(msg):
+                orig_send(msg)
+                if msg.get("type") == "control_response":
+                    time.sleep(0.2)
+
+            chat.client.send = slow_send
+        else:
+            orig_respond = chat.client.respond
+
+            def slow_respond(*args, **kwargs):
+                orig_respond(*args, **kwargs)
+                time.sleep(0.2)
+
+            chat.client.respond = slow_respond
+
+        goal(client, headers, cid, "run echo solo", cap=5)
+        _wait(lambda: not chat.busy)
+        events = _events(client, cid)
+        kinds = [e["type"] for e in events]
+        assert [e["outcome"] for e in events if e["type"] == "permission_done"] == ["timeout"]
+        assert kinds.index("permission") < kinds.index("permission_done") < kinds.index("done")
+        assert automatic(events) == [] and ended(events) == [("approval", "")]
+
+    client, app, headers, cid, chat = new_chat(env)
+    run_case(client, headers, cid, chat)
+
+    app2, scratch = _make_app(tmp_path, monkeypatch)
+    scratch.mkdir(parents=True, exist_ok=True)
+    with TestClient(app2) as client2:
+        headers2 = {"X-Baton-CSRF": app2.state.ctx.csrf_token}
+        for agent, model in (("claude-code", "claude-sonnet-4-6"), ("codex", "gpt-6.2-sol")):
+            cid2 = start(client2, headers2, agent, model)["id"]
+            run_case(client2, headers2, cid2, app2.state.agent_chats.get(cid2), is_claude=(agent == "claude-code"))
 
 
 def test_the_owners_real_codex_quota_never_reaches_a_test(tmp_path):

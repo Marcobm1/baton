@@ -790,6 +790,25 @@ message now says that running out is not a reason for `GOAL-BLOCKED`.
 Not run: OpenCode (its key answered 403), Gemini's loop beyond the first turn
 (its quota), a goal with real approvals in the middle, and a long real job.
 
+### Approval timeout ordering (GN-77, 2026-12-02)
+
+`answer()` in all three chat backends (`AgentChat`, `ClaudeChat`, `CodexChat`)
+used to pop the request from `pending`, write the denial to the agent's stdin,
+and only then emit `permission_done`. When a timeout fired and the agent
+finished the turn before the timer thread ran `emit()`, `_finish_turn()` saw an
+empty `pending` map and no `permission_done` event yet, so `_goal_after_turn()`
+launched one extra automatic turn (and the late `permission_done` then stopped
+the goal after that turn).
+
+Now each backend pops `pending` and emits `permission_done` atomically under
+`self.cond` *before* writing the response to the agent subprocess (keeping pipe
+I/O outside the lock). Starting a permission follows the same rule: `pending`
+and `permission` are recorded under `self.cond` before the timeout timer starts.
+This closes both the goal-continuation race and the gap where
+`chat_approvals.state()` could briefly see an answered request as expired.
+Verified by `test_approval_timeout_is_recorded_before_the_agent_can_finish_the_turn`
+across ACP, Claude Code and Codex, plus 50 consecutive runs on Windows.
+
 ## Step for you (CH-06, 2026-11-30)
 
 Some steps an agent must not or cannot do: sign in, type a secret, approve

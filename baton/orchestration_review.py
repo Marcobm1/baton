@@ -9,7 +9,9 @@ settles as succeeded:
    resolve and match its SHA-256 (files in the work folder, blobs of the
    recorded commit, the stored worker report), and every output the task
    declares as a file must be among them. Missing, mismatched or unavailable
-   evidence rejects the result here.
+   evidence rejects the result here. A recorded deletion needs positive proof
+   (HU-09): the recorded commit or the work folder must be readable and the path
+   absent from it; a folder or commit the host cannot read proves nothing.
 2. Only then an independent colleague reviews it with Town Hall's AI-02
    `EvidenceReviewer`: a different provider from the worker, read-only, in an
    empty folder, seeing nothing but the resolved evidence. A pass must cite
@@ -24,9 +26,11 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
+import stat
 import subprocess
 from collections.abc import Callable
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from townhall import Participant
@@ -100,6 +104,48 @@ class HostEvidenceReader:
         except OSError:
             return None
 
+    def _absent(self, rel: str) -> tuple[bool | None, str]:
+        """Whether `rel` is positively absent (HU-09): True when the host read the
+        commit or the folder and the path is not there, False when it is there,
+        None (with the reason) when the host cannot tell. An unreadable folder, a
+        missing commit or a read error is never taken as proof of deletion."""
+        parts = PurePosixPath(rel).parts
+        if not parts or rel.startswith(("/", "-")) or any(p in ("", ".", "..") or "\\" in p for p in parts):
+            return None, f"The deleted path {rel!r} is not a plain relative path."
+        if self.root is None:
+            return None, "The workspace is not available, so the deletion cannot be confirmed."
+        if self.kind == ResourceKind.REPOSITORY:
+            if not self.commit_sha:
+                return None, "No recorded commit to confirm the deletion in."
+            if _git(self.root, "cat-file", "-e", f"{self.commit_sha}^{{commit}}").returncode != 0:
+                return None, f"Commit {self.commit_sha[:12]} is not in the local clone."
+            listed = _git(self.root, "--literal-pathspecs", "ls-tree", "-z", "--name-only",
+                          self.commit_sha, "--", rel)
+            if listed.returncode != 0:
+                return None, f"The deletion of {rel!r} could not be checked in commit {self.commit_sha[:12]}."
+            return not listed.stdout.strip(b"\0"), ""
+        try:
+            with os.scandir(self.root):
+                pass
+        except OSError as exc:
+            return None, f"The work folder cannot be read ({type(exc).__name__}), so the deletion cannot be confirmed."
+        current = self.root
+        for depth, part in enumerate(parts, start=1):
+            current = current / part
+            try:
+                mode = os.lstat(current).st_mode
+            except FileNotFoundError:
+                return True, ""
+            except OSError as exc:
+                return None, f"The deletion of {rel!r} could not be checked ({type(exc).__name__})."
+            if depth == len(parts):
+                return False, ""
+            if stat.S_ISLNK(mode):
+                return None, f"The deletion of {rel!r} cannot be checked through a link."
+            if not stat.S_ISDIR(mode):
+                return True, ""          # a file stands where a folder of the path would be
+        return False, ""
+
     def resolve(self, item: EvidenceItem) -> ResolvedEvidence:
         if item.kind == EvidenceKind.DIFF:
             if self.root is None or self.kind != ResourceKind.REPOSITORY:
@@ -119,10 +165,15 @@ class HostEvidenceReader:
             return ResolvedEvidence(item, content=self.report[:MAX_CONTENT].decode("utf-8", errors="replace"),
                                     verified_digest=_sha(self.report) == item.digest)
         if item.evidence_id.startswith("ev:deleted:"):
-            gone = self._file_bytes(item.locator) is None
+            absent, why = self._absent(item.locator)
+            if absent is None:
+                return self._missing(item, why)
+            if not absent:
+                return ResolvedEvidence(item, content=f"{item.locator} still exists.", verified_digest=False)
             return ResolvedEvidence(
-                item, content=f"{item.locator} is absent, as recorded." if gone else "",
-                verified_digest=gone and _deleted_digest(item.locator) == item.digest,
+                item, content=f"{item.locator} is absent, as recorded.",
+                verified_digest=_deleted_digest(item.locator) == item.digest,
+                expected_revision=self.commit_sha if self.kind == ResourceKind.REPOSITORY else "",
             )
         raw = self._file_bytes(item.locator)
         if raw is None:

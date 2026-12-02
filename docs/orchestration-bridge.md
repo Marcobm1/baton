@@ -157,11 +157,57 @@ acceptable. External publication (push, PR) stays off for managed jobs; the
 owner publishes a reviewed local branch by hand. The default floor and
 per-turn quote are first estimates for Marco to confirm.
 
+## All-or-nothing publication and deletion evidence (HU-09, 2026-12-02)
+
+Closes findings 1 and 2 of the [HU-04 recheck](https://github.com/Marcobm1/townhall/blob/main/docs/hu-04-audit.md#findings-that-block-hu-05).
+Finding 3 (provider network allowlist, turn caps, combined quota) stays open.
+
+**The problem.** Publishing two files was two separate atomic replacements. An
+I/O error on the second one left the first one published and the task
+`failed`, so the coordinator could retry over a half-changed folder.
+
+**A journal per publication** (`attempt_workspace.publish`). Before the first
+change, the host writes `<data>/publications/pub-*/journal.json` (flushed to
+disk) with every path and its SHA-256 before and after, plus a backup copy of
+each file it will overwrite or delete. Then it changes the files one by one,
+re-checking each one still holds what was staged. Then:
+
+| What happens | Folder | Host attempt |
+| --- | --- | --- |
+| Every change lands | Published; the journal is deleted | Settled as the run ends (Check 6, review) |
+| An I/O error part-way, undo works | Every path back to its earlier bytes | `failed`: a retry starts from the restored folder |
+| An I/O error part-way, undo also fails | Some files may hold the new version | `unresolved`: no settlement, write scope blocked, journal kept |
+| Baton stops mid-publication | Unknown until the restart | Startup undoes it from the journal, then `failed` (or `unresolved`) |
+
+The undo restores a path only while it still holds exactly what the publication
+wrote. For example, if the owner fixes `a.md` by hand after a cut publication,
+the restart leaves their `a.md` alone, names it, and the attempt stays
+`unresolved` (to settle by hand, GN-96). An unavailable folder restores nothing:
+a missing file on an unplugged drive proves nothing. In a task worktree the
+journal is just dropped, because the worktree is Baton's own and is discarded
+without a commit.
+
+**Deletion needs positive proof** (`HostEvidenceReader._absent`). A recorded
+deletion used to pass whenever the file could not be read, including when the
+whole folder was unavailable. Now the host must read the place first: for a
+folder, list its root and walk the path without following links (`lstat`);
+for a repository, find the recorded commit in the local clone and ask
+`git ls-tree` for the path. Only "readable, and the path is not there" verifies
+it. An unreadable folder, a missing commit, a link on the way or any read error
+rejects the result as unresolvable evidence; a file that is still there is
+contradictory evidence.
+
+| Alternative | Why not |
+| --- | --- |
+| Roll forward after a restart (finish the publication) | The staging copy is gone, and the authority (Stop, revocation, expiry) may have changed since; undoing needs no authority. |
+| Copy the whole folder aside and swap it in | Swapping a folder is not atomic on Windows either, and it would hide the owner's other files during the swap. |
+| Keep the journal in SQLite | The backups are files anyway; one folder per publication keeps both together and the restart needs no schema change. |
+
 ## Verification
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_hu08_containment.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_hu08_containment.py tests/test_hu09_publication.py
 pytest -q
 ```
 

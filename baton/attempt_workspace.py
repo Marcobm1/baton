@@ -14,11 +14,23 @@ limit, so a broad grant on a huge folder is refused instead of filling the disk.
 Publication checks the target first: every path it writes or deletes must still
 hold what was staged (or still be absent). If the owner changed one of those
 files while the attempt ran, nothing is published.
+
+Publication is all or nothing (HU-09). Each file replacement is atomic, but a
+set of them is not, so before changing anything the host writes a journal in
+its own data folder: every path with its SHA-256 before and after, and a backup
+copy of each file it will overwrite or delete. If a write fails part-way, the
+files already changed are put back from the backups and nothing is published.
+If that undo fails too, or Baton stops in the middle, the journal stays on disk;
+`pending_publications` finds it after a restart and the undo runs again. A path
+is restored only while it still holds exactly what this publication wrote:
+anything the owner changed since is left alone and reported.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
+import logging
 import os
 import shutil
 import stat
@@ -28,13 +40,26 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+log = logging.getLogger(__name__)
+
 MAX_FILES = 20_000
 MAX_BYTES = 512 * 2**20          # 512 MiB copied per attempt at most
 NEVER_COPIED = frozenset({".git"})
+JOURNAL = "journal.json"
 
 
 class StagingError(RuntimeError):
     """The attempt cannot be staged or published safely; nothing was changed."""
+
+
+class PublicationUnresolved(StagingError):
+    """A publication stopped part-way and could not be completely undone. Its
+    journal and backups stay in Baton's data folder, so a restart tries the undo
+    again; until it succeeds, nobody can tell from the folder alone what happened."""
+
+    def __init__(self, message: str, publication: Publication) -> None:
+        super().__init__(message)
+        self.publication = publication
 
 
 @dataclass
@@ -172,11 +197,140 @@ def _current(target: Path) -> str | None:
     return _sha256(target)
 
 
-def publish(staged: StagedAttempt, change: StagedChanges, *, target: Path | None = None) -> None:
-    """Apply the staged changes to `target` (the source by default).
+def _copy_synced(src: Path, dst: Path) -> str:
+    """Copy `src` to `dst`, flush it to disk and return the SHA-256 of the copy."""
+    shutil.copyfile(src, dst)
+    with open(dst, "rb+") as f:
+        os.fsync(f.fileno())
+    return _sha256(dst)
+
+
+@dataclass
+class Publication:
+    """The durable record of one publication, kept in Baton's data folder (never
+    in the target) from before the first change until the last one is done."""
+
+    folder: Path                              # this publication's journal folder
+    label: str                                # the attempt's policy key
+    target: Path
+    entries: list[dict]                       # {"path", "before", "after", "backup"}
+    created_dirs: list[str] = field(default_factory=list)
+
+    @property
+    def tmp_prefix(self) -> str:
+        # Fixed temporary names, so an undo after a crash can remove them too.
+        return f".baton-publish-{self.folder.name}-"
+
+    @property
+    def paths(self) -> list[str]:
+        return [e["path"] for e in self.entries]
+
+    def save(self) -> None:
+        """Write the journal atomically and flush it, before any target changes."""
+        data = {"version": 1, "label": self.label, "target": str(self.target),
+                "created_dirs": self.created_dirs, "entries": self.entries}
+        tmp = self.folder / (JOURNAL + ".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, self.folder / JOURNAL)
+
+    @classmethod
+    def load(cls, folder: Path) -> Publication:
+        data = json.loads((folder / JOURNAL).read_text(encoding="utf-8"))
+        return cls(folder=folder, label=str(data["label"]), target=Path(data["target"]),
+                   entries=list(data["entries"]), created_dirs=list(data.get("created_dirs", [])))
+
+    def rollback(self) -> list[str]:
+        """Put every path back to what it held before this publication.
+
+        Returns the paths that could not be restored (empty: fully undone). A path
+        that no longer holds what this publication wrote was changed by someone
+        else since, and is left as it is. An unavailable target restores nothing:
+        a missing file there proves nothing."""
+        try:
+            available = self.target.is_dir()
+        except OSError:
+            available = False
+        if not available:
+            return [f"{e['path']} (the workspace is not available)" for e in self.entries]
+        left: list[str] = []
+        for idx in reversed(range(len(self.entries))):
+            entry = self.entries[idx]
+            rel, before, after = entry["path"], entry["before"], entry["after"]
+            tgt = self.target / rel
+            tmp = tgt.parent / f"{self.tmp_prefix}{idx}"
+            try:
+                tmp.unlink(missing_ok=True)
+                current = _current(tgt)
+                if current == before:
+                    continue
+                if current != after:
+                    left.append(f"{rel} (changed since it was published)")
+                    continue
+                if before is None:
+                    tgt.unlink()
+                    continue
+                backup = self.folder / "backup" / str(entry["backup"])
+                if _copy_synced(backup, tmp) != before:
+                    tmp.unlink(missing_ok=True)
+                    left.append(f"{rel} (its backup is damaged)")
+                    continue
+                os.replace(tmp, tgt)
+            except OSError as exc:
+                left.append(f"{rel} ({type(exc).__name__})")
+        for rel in reversed(self.created_dirs):
+            path = self.target / rel
+            try:
+                if path.is_dir() and not path.is_symlink() and not any(path.iterdir()):
+                    path.rmdir()
+            except OSError as exc:
+                # An empty folder left behind holds no data; the files are what matter.
+                log.warning("Could not remove the empty folder %s: %s", rel, type(exc).__name__)
+        return left
+
+    def forget(self) -> None:
+        """Delete the journal (first: that is the point of no return), then the backups."""
+        (self.folder / JOURNAL).unlink(missing_ok=True)
+        try:
+            _rmtree(self.folder)
+        except OSError as exc:
+            log.warning("Could not remove the publication backups %s: %s", self.folder.name, type(exc).__name__)
+
+
+def pending_publications(journal_dir: Path) -> list[Publication]:
+    """Publications an interrupted run left in `journal_dir`. A folder without a
+    journal stopped before its first change (the journal is written first), so it
+    is removed here. Call only when no attempt is running."""
+    found: list[Publication] = []
+    if not journal_dir.is_dir():
+        return found
+    for child in sorted(journal_dir.iterdir()):
+        if not child.is_dir() or child.is_symlink() or not child.name.startswith("pub-"):
+            continue
+        if not (child / JOURNAL).exists():
+            try:
+                _rmtree(child)
+            except OSError as exc:
+                log.warning("Could not remove the unused publication folder %s: %s", child.name, type(exc).__name__)
+            continue
+        try:
+            found.append(Publication.load(child))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            log.warning("Unreadable publication journal %s: %s", child.name, type(exc).__name__)
+    return found
+
+
+def publish(staged: StagedAttempt, change: StagedChanges, *, target: Path | None = None,
+            journal_dir: Path | None = None, label: str = "") -> None:
+    """Apply the staged changes to `target` (the source by default), all or nothing.
 
     Refuses, writing nothing, when the worker left links or a `.git` entry, or
-    when a target path no longer holds what was staged."""
+    when a target path no longer holds what was staged. The journal and backups
+    go to `journal_dir` (by default next to the staging folder). When a change
+    fails part-way, the changes already made are undone and `StagingError` says
+    so; when the undo is incomplete, `PublicationUnresolved` keeps the journal."""
     dest = Path(target or staged.source).resolve()
     if change.refused:
         raise StagingError("The attempt created links or Git metadata: " + ", ".join(change.refused[:10]))
@@ -198,25 +352,91 @@ def publish(staged: StagedAttempt, change: StagedChanges, *, target: Path | None
             "These files changed in the workspace while the attempt ran, so nothing was published: "
             + ", ".join(conflicts[:10])
         )
-    for rel in change.changed:
-        src = staged.root / rel
-        tgt = dest / rel
-        tgt.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(prefix=".baton-publish-", dir=tgt.parent)
-        os.close(fd)
-        try:
-            shutil.copyfile(src, tmp)
+    if not paths:
+        return
+
+    # 1. The journal and the backups, before anything in the target changes.
+    journal_dir = Path(journal_dir) if journal_dir is not None else staged.root.parent / "publications"
+    journal_dir.mkdir(parents=True, exist_ok=True)
+    pub = Publication(folder=Path(tempfile.mkdtemp(prefix="pub-", dir=journal_dir)), label=label,
+                      target=dest, entries=[])
+    try:
+        (pub.folder / "backup").mkdir()
+        deleted = set(change.deleted)
+        for idx, rel in enumerate(paths):
+            before = staged.baseline.get(rel)
+            after = None if rel in deleted else _sha256(staged.root / rel)
+            if before is not None and _copy_synced(dest / rel, pub.folder / "backup" / str(idx)) != before:
+                conflicts.append(rel)
+            pub.entries.append({"path": rel, "before": before, "after": after,
+                                "backup": idx if before is not None else None})
+            for anc in reversed(Path(rel).parents[:-1]):
+                anc_rel = anc.as_posix()
+                if anc_rel not in pub.created_dirs and not (dest / anc).exists():
+                    pub.created_dirs.append(anc_rel)
+        if conflicts:
+            raise StagingError(
+                "These files changed in the workspace while the attempt ran, so nothing was published: "
+                + ", ".join(conflicts[:10])
+            )
+        pub.save()
+    except BaseException:
+        _rmtree(pub.folder)
+        raise
+
+    # 2. The changes, one file at a time; each target must still hold what was staged.
+    try:
+        for idx, entry in enumerate(pub.entries):
+            rel, tgt = entry["path"], dest / entry["path"]
+            if _current(tgt) != entry["before"]:
+                raise StagingError(f"{rel!r} changed in the workspace during publication.")
+            if entry["after"] is None:
+                tgt.unlink()
+                continue
+            tgt.parent.mkdir(parents=True, exist_ok=True)
+            tmp = tgt.parent / f"{pub.tmp_prefix}{idx}"
+            if _copy_synced(staged.root / rel, tmp) != entry["after"]:
+                tmp.unlink(missing_ok=True)
+                raise StagingError(f"The staged copy of {rel!r} changed during publication.")
             os.replace(tmp, tgt)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
-    for rel in change.deleted:
-        (dest / rel).unlink(missing_ok=True)
+    except Exception as exc:
+        # Only ordinary errors are undone here. A crash or an interrupt leaves the
+        # journal, and the restart undoes the publication (`pending_publications`).
+        what = str(exc) if isinstance(exc, StagingError) else f"{type(exc).__name__}: {exc}"
+        left = pub.rollback()
+        if left:
+            raise PublicationUnresolved(
+                f"Publishing stopped part-way ({what[:200]}) and these files could not be put back: "
+                + "; ".join(left[:10]) + ". Baton keeps their backups until this is resolved.",
+                pub,
+            ) from exc
+        pub.forget()
+        raise StagingError(
+            f"Publishing stopped part-way ({what[:200]}); every file was put back, so nothing was published."
+        ) from exc
+
+    # 3. Done: the journal goes, so a restart never undoes a finished publication.
+    try:
+        pub.forget()
+    except OSError as exc:
+        raise PublicationUnresolved(
+            f"Every file was published, but the publication record could not be removed "
+            f"({type(exc).__name__}), so a restart would undo it.", pub,
+        ) from exc
 
 
 def _writable(func, path, _exc) -> None:
     os.chmod(path, stat.S_IWRITE)
     func(path)
+
+
+def _rmtree(path: Path) -> None:
+    if not path.exists():
+        return
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_writable)
+    else:
+        shutil.rmtree(path, onerror=_writable)
 
 
 def clear_leftovers(parent: Path) -> int:

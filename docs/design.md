@@ -332,3 +332,17 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   both a plain anchor to `#th-topic` and a **Try demo** action that enables
   demo mode, preselects two demo participants and fills a sample topic; the
   empty schedules card opens `#th-sched-new` and focuses its first field.
+
+## Phone top bar location (GN-90, 2026-12-02)
+
+- **Section title and `Parent › Current` breadcrumb:** on phones (`< 900 px`),
+  `.mobile-top` replaces the static brand text with `.mobile-loc` between the
+  brand icon (still a home link with `aria-label="{{ title }}"`) and the theme
+  button. Top-level pages derive their localized section title from `sections`
+  in `base.html`.
+- **Detail views:** templates override `{% block mobile_loc %}` to show a
+  clickable muted parent crumb, a decorative `›` separator, and the current
+  item (`Project › Task` on `/tasks/{id}` and `/tasks/new`, `Projects › Name`
+  on `/p/{id}`, `Town Hall › Topic/Goal`, `Ranking › #id`, `Chat › Notes`,
+  `Models › Tools`). The parent caps at `45 %` width with ellipsis so the
+  current title always keeps at least half the bar on narrow phones.

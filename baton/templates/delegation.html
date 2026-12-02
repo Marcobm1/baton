@@ -1,6 +1,11 @@
 {% extends "base.html" %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ t.baton_task if job.task_id else t.delegation }} #{{ job.id }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/ranking?origin={{ origin }}&amp;view={{ view }}">{{ t.ranking }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur" title="{{ t.baton_task if job.task_id else t.delegation }} #{{ job.id }}">#{{ job.id }} · {{ job.model or t.unknown_model }}</span>
+{%- endblock %}
 {% block main %}
 <div class="page-head page-head-back"><a class="back-link" href="/ranking?origin={{ origin }}&amp;view={{ view }}">← {{ t.ranking }}</a></div>
 <h2>{{ t.baton_task if job.task_id else t.delegation }} #{{ job.id }} · {{ job.model or t.unknown_model }}</h2>

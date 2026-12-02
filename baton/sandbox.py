@@ -537,19 +537,25 @@ def sandbox_policy_docker_command(
     opencode_config_json: str = "",
     extra_env: dict[str, str] | None = None,
     docker_bin: str | None = None,
+    egress_route: Any = None,
 ) -> list[str]:
     """Hardened `docker run` argv for policy-governed tasks (HU-01 / DS-03 check 5).
 
     Enforces:
       - hardlink refusal on the mounted workspace;
       - read-only `/workspace` mount whenever no write/delete grant applies;
-      - explicit egress mode (`none` -> `--network=none`, or `provider`);
+      - explicit egress mode: `none` -> `--network=none`; `provider` -> the
+        internal network and allowlist proxy of `egress_route` (HU-10,
+        `baton.egress`). `provider` without a route is refused: the default
+        Docker network would reach the whole internet;
       - dropped Linux capabilities, `no-new-privileges`, PID and memory caps;
       - allowlisted environment only (rejects `BATON_*`, `GITHUB_*`, `GH_*`);
       - dedicated single-agent auth volume (or inline OpenCode config).
     """
     if egress_mode not in ("none", "provider"):
         raise ValueError(f"Unsupported sandbox egress mode: {egress_mode!r}")
+    if egress_mode == "provider" and egress_route is None:
+        raise ValueError("Provider egress needs an allowlist route (HU-10); refusing the open default network.")
     if pids_limit <= 0:
         raise ValueError("pids_limit must be positive")
     hardlinks = find_hardlinks(folder)
@@ -574,6 +580,8 @@ def sandbox_policy_docker_command(
     ]
     if egress_mode == "none":
         args.append("--network=none")
+    else:
+        args.extend(egress_route.docker_args())
     if agent == "opencode" and hasattr(os, "getuid") and hasattr(os, "getgid"):
         args.extend(["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"])
     args.extend(["--mount", mount_spec])

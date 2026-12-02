@@ -655,7 +655,8 @@ class Runner:
             env = spec.env
             run_timeout = spec.timeout
             container_name = spec.container_name
-            delegations = nullcontext(env)
+            # Closes the attempt's egress route (HU-10) when the run ends.
+            delegations = self.policy_bridge.sandbox_session(spec)
         else:
             env = agent_env()
             if task.agent == "opencode":

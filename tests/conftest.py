@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from baton import agent_chat, config, ping, quotas
+from baton import agent_chat, config, egress, ping, quotas
 
 
 def _host_codex_homes() -> set[Path]:
@@ -35,6 +35,25 @@ def _host_sandbox_not_ready(monkeypatch):
     # patches this name again; tests of ``baton.sandbox`` itself are unaffected.
     monkeypatch.setattr(agent_chat, "sandbox_setup",
                         lambda agent, image: [{"step": "image", "command": ""}])
+
+
+@pytest.fixture(autouse=True)
+def _host_docker_hidden_from_egress(monkeypatch):
+    # HU-10: a managed worker or colleague opens an egress route (a Docker network
+    # and a proxy container) before it starts. No test may touch the host's Docker:
+    # every docker command the gateway runs "succeeds" here and the proxy says it
+    # is ready. Tests of the gateway itself inject their own ``run``.
+    import subprocess
+
+    calls: list[list[str]] = []
+
+    def fake_docker(argv):
+        calls.append(list(argv))
+        out = "egress-proxy ready\n" if len(argv) > 1 and argv[1] == "logs" else ""
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(egress, "_run_docker", fake_docker)
+    return calls
 
 
 @pytest.fixture(autouse=True)

@@ -120,6 +120,9 @@ def make_app(tmp_path, monkeypatch, *, access_key="", lang="en", answer=None, al
     svc._lead_adapters = lambda: CallableAdapter(lead, prompt_only=True)
     bridge = svc.bridge
     bridge.automation_allowed = lambda agent: agent != "gemini"
+    # These flows use Codex as the independent reviewer; the HU-10 rule that refuses
+    # providers without an enforced turn cap is tested in test_hu10_limits.py.
+    bridge.turn_capped = lambda agent: True
     bridge.sandbox_ready = lambda agent: ready
     bridge.quota_available = lambda agent: ready
     bridge.quota_left = lambda agent: 90.0 if ready else None   # % of the 5 h window left

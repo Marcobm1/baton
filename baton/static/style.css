@@ -782,6 +782,37 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
   background: var(--panel-2); border: 1px solid var(--line); display: flex; flex-direction: column; gap: .25rem; }
 .diff-file-list li { display: flex; justify-content: space-between; align-items: baseline; gap: .8rem; font-size: .8rem; }
 .diff-file-list code { overflow-wrap: anywhere; }
+/* GN-84: the PR's files and their patches, one column, read only. */
+.pr-files-body { margin-top: .35rem; }
+.pr-files-head { margin: .35rem 0; }
+.pr-files-notice { margin: .35rem 0; padding: .4rem .6rem; border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--warn) 32%, var(--line));
+  background: color-mix(in srgb, var(--warn) 9%, var(--panel)); color: var(--ink); }
+.pr-file-list { list-style: none; margin: .35rem 0 0; padding: 0; display: flex; flex-direction: column;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); }
+.pr-file-list > li + li { border-top: 1px solid var(--line); }
+.pr-file > summary { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem;
+  padding: .45rem .65rem; min-height: 44px; box-sizing: border-box; cursor: pointer; font-size: .8rem; color: var(--ink); }
+.pr-file > summary { list-style: none; }
+.pr-file > summary::-webkit-details-marker { display: none; }
+.pr-file > summary::before { content: "▸"; flex: none; color: var(--muted); margin-right: -.2rem; }
+.pr-file[open] > summary::before { content: "▾"; }
+.pr-file-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; }
+.pr-file-name code { overflow-wrap: anywhere; }
+.pr-file-status { font: 600 .68rem var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.pr-file-added { color: var(--ok); }
+.pr-file-removed { color: var(--bad); }
+.pr-patch-body { padding: 0 .4rem .45rem; }
+.pr-patch-body > p { margin: .2rem .25rem .3rem; }
+pre.patch { margin: 0; padding: .3rem 0; max-height: 70vh; overflow: auto; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--panel); font: .74rem/1.45 var(--mono); }
+pre.patch code { display: block; font: inherit; background: none; padding: 0; border-radius: 0; }
+/* Wrapped, not scrolled sideways: a 360 px phone reads the whole line. The +/- sign stays in the text. */
+.pl { display: block; min-height: 1.45em; padding: 0 .55rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-add { background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.pl-del { background: color-mix(in srgb, var(--bad) 13%, transparent); }
+.pl-hunk { color: var(--info); background: color-mix(in srgb, var(--info) 8%, transparent); }
+.pl-meta { color: var(--muted); font-style: italic; }
 .deliveries-list { display: flex; flex-direction: column; gap: .75rem; margin-top: .8rem; }
 .delivery-card { padding: .85rem 1rem; border-radius: var(--radius); background: var(--panel-2);
   border: 1px solid var(--line); display: flex; flex-direction: column; gap: .35rem; }

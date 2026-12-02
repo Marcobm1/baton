@@ -69,7 +69,24 @@
   </div>
   {% endif %}
 
-  {% if task.diff_stat and task.diff_stat.paths %}
+  {% if pr_files_url %}
+  {# GN-84: the PR's files and each patch load from GitHub only when opened; without
+     scripts the list Baton recorded when it committed stays, with a link to GitHub. #}
+  <details class="diff-files pr-files small" data-src="{{ pr_files_url }}" data-loading="{{ t.pr_files_loading }}"
+           data-error="{{ t.pr_files_error }}" data-patch-error="{{ t.pr_patch_error }}" data-retry="{{ t.live_retry }}">
+    <summary>{{ t.pr_files_title }}{% if task.diff_stat %} ({{ task.diff_stat.files }}){% endif %}</summary>
+    <div class="pr-files-body" aria-live="polite">
+      {% if task.diff_stat and task.diff_stat.paths %}
+      <ul class="diff-file-list">
+        {% for f in task.diff_stat.paths %}
+        <li><code>{{ f.path }}</code> <span class="diff-chip">{% if f.binary %}<span class="muted">bin</span>{% else %}<span class="diff-ins">+{{ f.ins }}</span> <span class="diff-del">-{{ f.del }}</span>{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <noscript><p><a href="{{ task.pr_url }}">{{ t.pr_files_on_github }} ↗</a></p></noscript>
+    </div>
+  </details>
+  {% elif task.diff_stat and task.diff_stat.paths %}
   <details class="diff-files small">
     <summary>{{ t.changed_files }} ({{ task.diff_stat.files }})</summary>
     <ul class="diff-file-list">
@@ -188,6 +205,9 @@
   </div>
 </dialog>
 <script src="/static/lightbox.js?v={{ css_v }}" defer></script>
+{% endif %}
+{% if pr_files_url %}
+<script src="/static/pr-patch.js?v={{ css_v }}" defer></script>
 {% endif %}
 {% if task.status in ['queued', 'running'] %}
 <script src="/static/task-live.js?v={{ css_v }}" defer></script>

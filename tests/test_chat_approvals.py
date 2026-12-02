@@ -12,7 +12,7 @@ from baton import chat_approvals
 from test_agents_chat import ES, create, env, finished, pending_permission, say, stream  # noqa: F401
 
 
-def inbox(env) -> str:
+def inbox(env) -> str:  # noqa: F811
     return env["client"].get("/").text
 
 
@@ -21,7 +21,7 @@ def approval_links(page: str) -> list[str]:
             if part.startswith("/approvals/")]
 
 
-def test_a_pending_approval_is_listed_with_agent_waiting_time_and_link(env):
+def test_a_pending_approval_is_listed_with_agent_waiting_time_and_link(env):  # noqa: F811
     assert "attn-approval" not in inbox(env)
     cid = create(env).json()["id"]
     chat = say(env, cid, "write a.txt listed")
@@ -50,7 +50,7 @@ def test_a_pending_approval_is_listed_with_agent_waiting_time_and_link(env):
     finished(chat)
 
 
-def test_an_answered_approval_leaves_the_inbox_and_says_already_answered(env):
+def test_an_answered_approval_leaves_the_inbox_and_says_already_answered(env):  # noqa: F811
     client, headers = env["client"], env["headers"]
     cid = create(env).json()["id"]
     chat = say(env, cid, "write b.txt answered")
@@ -75,7 +75,7 @@ def test_an_answered_approval_leaves_the_inbox_and_says_already_answered(env):
     assert 'data-approval-notice="answered"' in page and ES["ag_approval_answered"] in page
 
 
-def test_an_expired_approval_leaves_the_inbox_and_says_expired(env):
+def test_an_expired_approval_leaves_the_inbox_and_says_expired(env):  # noqa: F811
     env["chats"].permission_timeout = 0.3
     client, headers = env["client"], env["headers"]
     cid = create(env).json()["id"]
@@ -94,7 +94,7 @@ def test_an_expired_approval_leaves_the_inbox_and_says_expired(env):
     assert ES["ag_approval_expired"] in page
 
 
-def test_a_closed_conversation_s_approval_is_expired(env):
+def test_a_closed_conversation_s_approval_is_expired(env):  # noqa: F811
     client, headers = env["client"], env["headers"]
     cid = create(env).json()["id"]
     chat = say(env, cid, "write c.txt closed")

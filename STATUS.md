@@ -82,6 +82,10 @@ links:
   overlapping writes). Show it on the objective page with what to check, and let Marco record succeeded/failed/cancelled.
   Verify: bridge + page tests with a fake interrupted run.
   Recommended: claude-code, opus, high
+- [ ] [GN-97] "Continue" on a map task keeps its map link
+  A follow-up loses `status_project_id`/`status_task_id`: it isn't ticked on merge (GN-80), the map doesn't see it running
+  and "Queue after" would start the item again. Copy them, and let the form pick another agent. Verify: tests.
+  Recommended: claude-code, opus, high
 
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
@@ -101,9 +105,9 @@ links:
 - 2026-11-30 (Marco): Gemini's uses that Google's terms may not allow stay as they are until 2026-12-03 (no Gemini quota until then); if the terms are unchanged, they are switched off, not removed (GN-66).
 
 ## Log
+- 2026-12-02 (claude-code): added GN-97 ("Continue" on a map task keeps its map link), first merged as GN-96 and renumbered because HU-06 also took GN-96.
 - 2026-12-02 (claude-code): HU-06, finishing Codex's partial branch: `launch_fence` re-checks only authority (no Docker/quota probes under the cancel lock); managed jobs commit locally instead of failing; 6 new tests in `tests/test_workflow_bridge.py` and `tests/test_orchestration.py`.
 - 2026-12-01 (claude-code): GN-80: `Hub.tick_map_task` (one Git-data commit: tick + PR link + `compact`), `review_merge.tick_in_project` after a merge, `Runner.merged_map_run` guard + "Run again" on the form and map dialog; 9 tests in `tests/test_map_tick.py`.
 - 2026-12-01 (claude-code): added GN-81 to GN-95 from a Town Hall review of Orca and T3 Code ([review](docs/orca-t3code-review.md)).
 - 2026-12-01 (claude-code): whole-row drag for the task queue with Pointer Events, live preview and the server's rules shown before the drop (Marco's request).
 - 2026-12-01 (claude-code): GN-79: `task_map.queue_after()` + `queue_after` in the map payload and stream; "Queue after X" on card, panel and menu reuses `/map/chain`; 3 tests in `tests/test_task_map.py`.
-- 2026-12-01 (claude-code): GN-78: "Back to map" link (`/p/<project>?tab=map#<task>`) on `/tasks/new` and `/tasks/<id>` for map tasks; test in `tests/test_project_detail.py`.

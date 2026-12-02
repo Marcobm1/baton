@@ -132,3 +132,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-87] 2026-12-02 Empty states with a next step on Tasks, Projects, Chat, Town Hall and Quotas (#7)
 - [x] [GN-85] 2026-12-02 Read the PR's state when a task page opens
 - [x] [GN-86] 2026-12-02 "Continue" on a task whose PR is still open starts from the PR's head
+- [x] [GN-83] 2026-12-02 Pending chat approvals in "Needs attention"

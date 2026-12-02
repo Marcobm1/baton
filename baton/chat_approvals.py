@@ -1,0 +1,86 @@
+"""Chat approvals waiting for the owner, for the "Needs attention" inbox (GN-83).
+
+An agent chat in Confirm mode asks before it runs a command or edits a file.
+The question used to reach only the chat page (and a Telegram reminder). Here
+the projects page lists every question the server can still verify: it lives
+in an open conversation's `pending` map, in memory. Nothing is stored, so a
+restart (which ends the conversations) also empties the list.
+
+Each question is checked again when its link is opened and when it is
+answered: by then it may have been answered on another device, or expired
+(its 10-minute timer denied it, the turn was stopped, the chat closed).
+"""
+
+from __future__ import annotations
+
+import time
+from typing import Any
+from urllib.parse import urlencode
+
+AGENT_LABELS = {"opencode": "OpenCode", "gemini": "Gemini",
+                "claude-code": "Claude Code", "codex": "Codex"}
+
+PENDING, ANSWERED, EXPIRED = "pending", "answered", "expired"
+# `permission_done` outcomes that mean the owner (here or on another device) answered.
+_ANSWERED_OUTCOMES = frozenset({"allowed", "denied"})
+
+
+def _asked(chat: Any, permission_id: str) -> dict:
+    """The `permission` event that asked this question (its title and kind)."""
+    for ev in reversed(list(getattr(chat, "events", []))):
+        if ev.get("type") == "permission" and ev.get("id") == permission_id:
+            return ev
+    return {}
+
+
+def thread_href(agent: str, thread_id: str) -> str:
+    query = {"agent": agent, **({"thread": thread_id} if thread_id else {})}
+    return "/chat?" + urlencode(query)
+
+
+def pending(chats: list[Any], now: float | None = None) -> list[dict]:
+    """Every unanswered question of the open conversations, the longest waiting first."""
+    now = time.time() if now is None else now
+    items: list[dict] = []
+    for chat in chats:
+        with chat.cond:
+            if not chat.alive:
+                continue
+            waiting = [(pid, perm) for pid, perm in chat.pending.items() if perm.expires > now]
+        thread_id = str(getattr(chat, "_thread_id", "") or "")
+        for pid, perm in waiting:
+            asked = _asked(chat, pid)
+            items.append({
+                "chat_id": chat.id,
+                "id": pid,
+                "agent": chat.agent,
+                "agent_label": AGENT_LABELS.get(chat.agent, chat.agent),
+                "folder": chat.folder_label,
+                "title": str(asked.get("title") or asked.get("kind") or ""),
+                "since": perm.created,
+                "waiting": max(0.0, now - perm.created),
+                "expires": perm.expires,
+                "href": "/approvals/{}/{}?{}".format(
+                    chat.id, pid, urlencode({"agent": chat.agent, "thread": thread_id})),
+            })
+    return sorted(items, key=lambda item: item["since"])
+
+
+def state(chat: Any | None, permission_id: str, now: float | None = None) -> str:
+    """Whether a question can still be answered: pending, answered or expired.
+
+    A closed or vanished conversation can no longer take an answer, so its
+    questions count as expired even if nobody saw how they ended.
+    """
+    now = time.time() if now is None else now
+    if chat is None:
+        return EXPIRED
+    with chat.cond:
+        perm = chat.pending.get(permission_id) if chat.alive else None
+        events = list(chat.events)
+    if perm is not None and perm.expires > now:
+        return PENDING
+    for ev in reversed(events):
+        if ev.get("type") == "permission_done" and ev.get("id") == permission_id:
+            return ANSWERED if ev.get("outcome") in _ANSWERED_OUTCOMES else EXPIRED
+    return EXPIRED

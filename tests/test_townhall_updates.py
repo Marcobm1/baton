@@ -38,8 +38,9 @@ def test_an_update_waits_for_a_running_session(bound):
     sid = svc.start_session(_config())
     assert not runner.reserve_update()          # the session counts as busy
     slow.release.set()
-    _wait(lambda: svc.get_active(sid).done)
-    assert woken == [True]                      # the app wakes a waiting update here
+    # The session is marked done just before the hook runs, in the session's thread: wait for the hook.
+    _wait(lambda: woken == [True])              # the app wakes a waiting update here
+    assert svc.get_active(sid).done
     assert runner.reserve_update()
     runner.release_update()
 

@@ -55,6 +55,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-91] 2026-12-02 Self-update waits for Town Hall sessions; a restart marks cut sessions interrupted
   `reserve_update()` counts only queue tasks; a restart killed `b185da689e40` ([#11](docs/orca-t3code-review.md)). Verify: tests.
   Recommended: claude-code, opus, high
+- [x] [GN-92] 2026-12-02 Town Hall turn time limit on the form (120 s timed out DeepSeek and GLM every round)
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
@@ -120,5 +121,6 @@ to these IDs; agents do not need to read it.
 
 ### Ideas from Orca and T3 Code (OR)
 - [x] [GN-81] 2026-12-02 Update the task list and the project inbox in place instead of reloading the page
+- [x] [GN-89] 2026-12-02 Home-screen shortcuts in the manifest: New task, Chat, Quotas (#9)
 - [x] [GN-87] 2026-12-02 Empty states with a next step on Tasks, Projects, Chat, Town Hall and Quotas (#7)
 - [x] [GN-85] 2026-12-02 Read the PR's state when a task page opens

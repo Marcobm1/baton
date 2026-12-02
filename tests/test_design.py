@@ -422,6 +422,19 @@ def test_pwa_manifest_icons_and_unauthenticated_access(tmp_path, monkeypatch):
         assert r.status_code == 200, png
         assert r.content.startswith(b"\x89PNG\r\n\x1a\n"), png
 
+    # Home-screen shortcuts (GN-89): localized names, in-scope URLs, and 192px PNG icons.
+    shortcuts_es = manifest["shortcuts"]
+    assert [(s["name"], s["url"]) for s in shortcuts_es] == [
+        ("Nueva tarea", "/tasks/new"),
+        ("Chat", "/chat"),
+        ("Cuotas", "/quotas"),
+    ]
+    for s in shortcuts_es:
+        assert s["short_name"] == s["name"]
+        assert s["description"]
+        assert s["url"].startswith(manifest["scope"])
+        assert s["icons"] == [{"src": "/static/huo-icon-192.png", "sizes": "192x192", "type": "image/png"}]
+
     # Login and normal pages expose PWA manifest, apple-touch-icon, and light/dark theme-color tags.
     open_client = TestClient(create_app(Settings(data_dir=tmp_path, lang="es", self_update=False)))
     for html in (client.get("/login").text, open_client.get("/").text):
@@ -429,5 +442,17 @@ def test_pwa_manifest_icons_and_unauthenticated_access(tmp_path, monkeypatch):
         assert '<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=' in html
         assert 'name="theme-color" content="#faf9f5"' in html
         assert 'name="theme-color" content="#0c0c0d"' in html
+
+    # Every shortcut URL opens cleanly without query parameters, and English labels match.
+    for s in shortcuts_es:
+        assert open_client.get(s["url"]).status_code == 200, s["url"]
+
+    en_client = TestClient(create_app(Settings(data_dir=tmp_path, lang="en", self_update=False)))
+    shortcuts_en = en_client.get("/manifest.webmanifest").json()["shortcuts"]
+    assert [(s["name"], s["url"]) for s in shortcuts_en] == [
+        ("New task", "/tasks/new"),
+        ("Chat", "/chat"),
+        ("Quotas", "/quotas"),
+    ]
 
 

@@ -29,7 +29,7 @@ import shutil as shutil  # re-exported for tests patching runner.shutil.which
 import subprocess
 import threading
 import time
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Callable
 
@@ -198,6 +198,12 @@ class Runner:
     def release_update(self) -> None:
         with self._lock:
             self._updating = False
+
+    @contextmanager
+    def queue_admission(self):
+        """Serialize managed admission with queue dispatch and update reservation."""
+        with self._lock:
+            yield not self._updating
 
     def submit(self, task: Task) -> None:
         """Put a local task in the queue; it starts as soon as its repository
@@ -647,10 +653,12 @@ class Runner:
             with self._lock:
                 if task.id in self._cancelled:
                     raise Cancelled()
-                proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
-                                        stdout=log, stderr=subprocess.STDOUT, text=True,
-                                        encoding="utf-8", errors="replace", cwd=str(cwd),
-                                        env=env, **group, **_NO_WINDOW)
+                fence = self.policy_bridge.launch_fence(task) if managed else nullcontext()
+                with fence:
+                    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
+                                            stdout=log, stderr=subprocess.STDOUT, text=True,
+                                            encoding="utf-8", errors="replace", cwd=str(cwd),
+                                            env=env, **group, **_NO_WINDOW)
                 if not folder:
                     # The job closes every leftover process when the agent ends. A
                     # folder task may be asked to leave a program open, so it gets
@@ -804,6 +812,7 @@ class Runner:
             task.worktree = str(wt)
             step(f"Worktree on branch {task.branch} (from origin/{task.base})")
 
+            starting_head = self._git(wt, "rev-parse", "HEAD") if task.policy_key else ""
             proc = self._run_agent(task, wt, step)
             self._check_cancelled(task)
             task.artifacts = collect_worktree_artifacts(wt, self.store.dir, task.id, task.summary)
@@ -815,6 +824,9 @@ class Runner:
 
             if task.policy_key and self.policy_bridge is not None:
                 from .workflow_bridge import parse_git_porcelain_z
+                branch = self._git(wt, "symbolic-ref", "--short", "HEAD")
+                if branch != task.branch or self._git(wt, "rev-parse", "HEAD") != starting_head:
+                    raise RuntimeError("Managed worker changed its assigned Git branch or commit.")
                 changed, deleted = parse_git_porcelain_z(self._git_status_z(wt))
                 ok, reason = self.policy_bridge.verify_completion(
                     task, changed_paths=changed, deleted_paths=deleted, complete=True, root=wt,
@@ -831,6 +843,12 @@ class Runner:
                 task.status = "no-changes"
                 task.message = "The agent finished without changing anything."
                 return
+            # A managed task commits only on its own local branch, checked just above
+            # (HU-06). It never pushes or opens a PR, even from a queue row admitted
+            # before HU-06 with open_pr set: publishing needs the owner's current,
+            # exact approval of repository, commit and destination, which no
+            # attempt approval can give.
+            publish = task.open_pr and not task.policy_key
             with self._lock:
                 if task.id in self._cancelled:
                     raise Cancelled()
@@ -849,7 +867,7 @@ class Runner:
                 step("Changes committed")
                 self._check_cancelled(task)
 
-                if task.open_pr:
+                if publish:
                     self._write_git(task, repo_dir, "push", "-u", "origin", task.branch, cwd=wt)
                     step("Branch pushed to GitHub")
                     self._check_cancelled(task)
@@ -869,7 +887,7 @@ class Runner:
                 with self._lock:
                     self._committing.discard(task.id)
 
-            if task.open_pr:
+            if publish:
                 # Policy-governed tasks (HU-01) NEVER auto-merge regardless of host defaults.
                 if self.auto_merge and not task.policy_key:
                     try:
@@ -886,6 +904,9 @@ class Runner:
                         step(f"Not merged: {str(exc)[:300]}")
                 if not task.merged:
                     self._check_cancelled(task)
+            elif task.policy_key:
+                task.message = (f"Done: the changes are committed on the local branch {task.branch}. "
+                                 "Managed tasks never push or open a pull request.")
             else:
                 task.message = f"Done: the changes are on the local branch {task.branch}."
             task.status = "done"

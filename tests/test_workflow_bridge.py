@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from baton import folder_changes
 from baton.config import Settings
+from baton.db import connect
 from baton.runner import LocalRepos, Runner
 from baton.sandbox import sandbox_policy_docker_command
 from baton.task_store import Task as QueueTask, TaskStore
@@ -22,6 +23,7 @@ from baton.web import create_app
 from baton.workflow_bridge import (
     AttemptConflictError,
     PolicyExecutionBridge,
+    PolicyViolationError,
     parse_git_porcelain_z,
 )
 from townhall.workflow import (
@@ -301,12 +303,12 @@ def test_check3_enqueue_grants_provider_signals_gates_and_dedup(tmp_path):
     assert "not granted" in ref_scope.reason
 
     # 3. Direct commit to default branch and open_pr on a work folder are refused.
-    with pytest.raises(ValueError, match="direct commit to default branch"):
+    with pytest.raises(ValueError, match="needs a branch-aware host"):
         bridge.register_mandate(
             _make_mandate(clock, (Capability(Operation.COMMIT, REPO_RES, "main"),), revision=2),
             registered_by=OWNER,
         )
-    with pytest.raises(ValueError, match="only valid for repository"):
+    with pytest.raises(ValueError, match="needs a branch-aware host"):
         bridge.register_mandate(
             _make_mandate(clock, (Capability(Operation.OPEN_PR, FOLDER_RES, "main"),), revision=2),
             registered_by=OWNER,
@@ -346,6 +348,12 @@ def test_check3_enqueue_grants_provider_signals_gates_and_dedup(tmp_path):
     assert redelivery.queue_task_id == admitted.queue_task_id
     assert len([t for t in store.all() if t.policy_key == admitted.policy_key]) == 1
     _wait_for_task(store, admitted.queue_task_id)
+    # The attempt is settled a moment after its queue task finishes (slower on Windows);
+    # until then it still holds its write scope and a new attempt would be refused for that.
+    deadline = time.monotonic() + 15
+    while not bridge.get_attempt(req_ok.key).is_terminal and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert bridge.get_attempt(req_ok.key).is_terminal
 
     # Reusing the same gate decision_id for another attempt is refused.
     req_replay = _attempt_request("gated", 3, mandate_revision=2, lead_epoch=2)
@@ -505,46 +513,51 @@ def test_check5_hardened_docker_command_ro_egress_env_and_hardlinks(tmp_path):
 
 
 # ----------------------------------------------------------- DS-03 Check 6 tests
-def test_check6_repo_in_scope_succeeds_and_never_auto_merges(tmp_path):
-    script = "import pathlib; pathlib.Path('src/app.py').write_bytes(b'def total(a, b):\\n    return a + b + 0\\n')"
-    clock, clone, _, store, runner, bridge, sandbox_calls, _, pr_log, merges = _build_env(
+@pytest.mark.parametrize("legacy_open_pr", [False, True])
+def test_managed_write_commits_on_its_own_branch_and_never_publishes(tmp_path, legacy_open_pr):
+    """HU-06: the result is committed on the task's own local branch only. A queue row admitted
+    before HU-06 with open_pr set still never pushes, opens a PR or merges."""
+    script = "import pathlib; pathlib.Path('src/app.py').write_bytes(b'changed')"
+    clock, clone, _, store, runner, bridge, _, _, pr_log, merges = _build_env(
         tmp_path, script_code=script, auto_merge=True,
     )
-    mandate = _make_mandate(
-        clock,
-        (
-            Capability(Operation.READ_ARTIFACT, REPO_RES, "src/"),
-            Capability(Operation.WRITE_ARTIFACT, REPO_RES, "src/"),
-            Capability(Operation.OPEN_PR, REPO_RES, "main"),
-        ),
-    )
-    bridge.register_mandate(mandate, registered_by=OWNER)
-    spec = _repo_task(
-        "fix_pr",
-        caps=(
-            Capability(Operation.READ_ARTIFACT, REPO_RES, "src/"),
-            Capability(Operation.WRITE_ARTIFACT, REPO_RES, "src/"),
-            Capability(Operation.OPEN_PR, REPO_RES, "main"),
-        ),
-    )
-    rec = bridge.submit_attempt(_attempt_request("fix_pr", 1), spec)
-    assert rec.queue_task_id is not None
+    spec = _repo_task()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    initial = _git(clone, "rev-parse", "HEAD")
+    runner.set_overheated(True)                 # hold the queue to edit the row like a legacy one
+    rec = bridge.submit_attempt(_attempt_request(), spec)
+    if legacy_open_pr:
+        queued = store.get(rec.queue_task_id)
+        queued.open_pr = True
+        store.save(queued)
+    runner.set_overheated(False)
     done = _wait_for_task(store, rec.queue_task_id)
 
-    assert done.status == "done"
-    assert done.open_pr is True
-    assert done.pr_url == "https://github.com/demo/app/pull/1"
-    assert done.merged is False
-    assert merges == []  # Auto-merge NEVER runs for managed tasks even when runner.auto_merge=True!
-    assert len(pr_log) == 1
-    assert sandbox_calls[0]["read_only"] is False
-    assert sandbox_calls[0]["egress_mode"] == "none"
-
+    assert done.status == "done", done.message
+    assert "never push" in done.message
+    head = _git(clone, "rev-parse", done.branch)
+    assert head != initial and _git(clone, "rev-parse", f"{done.branch}~1") == initial
+    assert _git(clone, "diff", "--name-only", initial, head) == "src/app.py"
+    assert not _git(clone, "ls-remote", "origin", "refs/heads/" + done.branch)
+    assert not done.pr_url and not pr_log and not merges
     final = bridge.get_attempt(rec.key)
     assert final is not None and final.outcome == HostOutcome.SUCCEEDED
-    assert any(ev.get("kind") == "commit" and ev.get("sha") for ev in final.evidence)
-    assert any(ev.get("kind") == "artifact" and ev.get("path") == "src/app.py" and ev.get("sha256") for ev in final.evidence)
-    assert final.usage is None  # Explicitly unknown unless measured.
+    assert {"kind": "commit", "sha": head, "branch": done.branch} in final.evidence
+
+
+def test_managed_worker_that_moves_its_branch_is_not_committed(tmp_path):
+    script = ("import pathlib, subprocess; pathlib.Path('src/app.py').write_bytes(b'changed'); "
+              "subprocess.run(['git', 'checkout', '-q', '-b', 'elsewhere'], check=True)")
+    clock, clone, _, store, _, bridge, _, _, pr_log, _ = _build_env(tmp_path, script_code=script)
+    spec = _repo_task()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    initial = _git(clone, "rev-parse", "HEAD")
+    rec = bridge.submit_attempt(_attempt_request(), spec)
+    done = _wait_for_task(store, rec.queue_task_id)
+    assert done.status == "failed" and "changed its assigned Git branch" in done.message
+    assert _git(clone, "rev-parse", done.branch) == initial
+    assert _git(clone, "rev-parse", "elsewhere") == initial and not pr_log
+    assert bridge.get_attempt(rec.key).outcome == HostOutcome.FAILED
 
 
 def test_check6_repo_out_of_scope_write_or_delete_triggers_policy_violation(tmp_path):
@@ -766,3 +779,104 @@ def test_check5_and_check6_readonly_folder_write_fails_closed_and_missing_bridge
     assert orphan_done.status == "failed"
     assert "without a policy bridge" in orphan_done.message
 
+
+def test_atomic_gated_submission_and_expiry_after_restart(tmp_path, monkeypatch):
+    clock, _, _, store, runner, bridge, calls, *_ = _build_env(tmp_path)
+    runner.set_overheated(True)
+    spec = _folder_task()
+    req = _attempt_request(spec.task_id)
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities, mandatory_gates=("review",)),
+                            registered_by=OWNER)
+    gate = GateDecision("approve", OWNER, OBJECTIVE, 1, request_digest(req), (clock() + timedelta(minutes=1)).isoformat())
+
+    def interrupt(*args):
+        raise RuntimeError("interrupted queue insertion")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "save_in_transaction", interrupt)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            bridge.submit_attempt(req, spec, gate=gate)
+    assert bridge.get_attempt(req.key) is None and not store.all()
+    job = bridge.submit_attempt(req, spec, gate=gate)
+    restarted = PolicyExecutionBridge(runner, clock=clock, sandbox_ready=lambda _: True, quota_available=lambda _: True)
+    restarted.recover()
+    assert restarted.submit_attempt(req, spec, gate=gate) == job
+    clock.advance(minutes=1)
+    runner.set_overheated(False)
+    assert _wait_for_task(store, job.queue_task_id).status == "cancelled"
+    assert restarted.submit_attempt(req, spec).outcome == HostOutcome.CANCELLED
+    assert len(store.all()) == 1 and not calls
+
+
+def test_recover_legacy_binding_and_uncertain_publication(tmp_path):
+    clock, _, _, store, runner, bridge, *_ = _build_env(tmp_path)
+    runner.set_overheated(True)
+    spec = _repo_task()
+    req = _attempt_request()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    job = bridge.submit_attempt(req, spec)
+    with connect(store.dir) as conn:
+        conn.execute("DELETE FROM tasks WHERE id=?", (job.queue_task_id,))
+    bridge.recover()
+    refused = bridge.submit_attempt(req, spec)
+    assert refused.outcome == HostOutcome.REFUSED and refused.queue_task_id is None
+    assert refused.observation_id == job.observation_id
+
+    req = _attempt_request(number=2)
+    job = bridge.submit_attempt(req, spec)
+    task = store.get(job.queue_task_id)
+    task.open_pr, task.status = True, "running"
+    store.save(task)
+    runner.recover()
+    bridge.recover()
+    replay = bridge.submit_attempt(req, spec)
+    assert replay.status == "unresolved" and replay.to_settlement() is None
+    assert replay.queue_task_id == job.queue_task_id and len(store.all()) == 1
+
+@pytest.mark.parametrize("change", ["expired", "revoked", "epoch"])
+def test_authority_changes_between_start_and_process_creation(tmp_path, change):
+    clock, _, folder, store, runner, bridge, *_ = _build_env(tmp_path)
+    runner.set_overheated(True)
+    spec = _folder_task()
+    req = _attempt_request(spec.task_id)
+    mandate = _make_mandate(clock, spec.capabilities, mandatory_gates=("review",))
+    bridge.register_mandate(mandate, registered_by=OWNER)
+    gate = GateDecision("approve", OWNER, OBJECTIVE, 1, request_digest(req), (clock() + timedelta(minutes=1)).isoformat())
+    job = bridge.submit_attempt(req, spec, gate=gate)
+    task = store.get(job.queue_task_id)
+    assert bridge.before_start(task)[0]
+    bridge.build_sandbox_run(task, folder)
+    if change == "expired":
+        clock.advance(minutes=1)
+    elif change == "revoked":
+        bridge.revoke_mandate(OBJECTIVE, reason="Stop", actor_id=OWNER, stop=True)
+    else:
+        bridge.advance_epoch(OBJECTIVE, 2, actor_id=OWNER)
+    with pytest.raises(PolicyViolationError), bridge.launch_fence(task):
+        pytest.fail("A fenced process would have started")
+
+
+def test_launch_fence_checks_authority_without_slow_host_probes(tmp_path):
+    """The fence runs under the Runner's cancel lock: Docker, quota and folder probes ran in
+    before_start and must not run again there, yet a Stop recorded in between still blocks."""
+    probes = {"on": True}
+
+    def sandbox_ready(_agent):
+        if not probes["on"]:
+            raise AssertionError("slow probe ran under the launch fence")
+        return True
+
+    clock, _, folder, store, runner, bridge, *_ = _build_env(tmp_path, sandbox_ready=sandbox_ready)
+    runner.set_overheated(True)
+    spec = _folder_task()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    job = bridge.submit_attempt(_attempt_request(spec.task_id), spec)
+    task = store.get(job.queue_task_id)
+    assert bridge.before_start(task)[0]
+    probes["on"] = False
+    with bridge.launch_fence(task):
+        pass
+    with connect(store.dir) as conn:
+        conn.execute("INSERT INTO host_stops VALUES (?)", (OBJECTIVE,))
+    with pytest.raises(PolicyViolationError, match="Owner stopped"), bridge.launch_fence(task):
+        pytest.fail("A stopped objective would have started a process")

@@ -30,10 +30,10 @@ import hashlib
 import json
 import logging
 import os
-import re
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -76,7 +76,7 @@ from .sandbox import (
     sandbox_setup,
     stop_container,
 )
-from .task_store import Task as QueueTask, UpdateInProgress, new_id as new_queue_task_id
+from .task_store import Task as QueueTask, new_id as new_queue_task_id
 
 if TYPE_CHECKING:
     from .runner import Runner
@@ -84,10 +84,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 DEFAULT_HOST_ID = "huo-local"
-_BRANCH_OPERATIONS = frozenset({Operation.COMMIT, Operation.OPEN_PR})
-_DEFAULT_BRANCHES = frozenset({"main", "master"})
 _WRITE_OPERATIONS = frozenset({Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT})
-_BRANCH_SCOPE_RE = re.compile(r"^[a-zA-Z0-9._/*-]+$")
 _ACTIVE_ATTEMPT_STATUSES = ("queued", "running")
 _TERMINAL_OUTCOMES = frozenset({
     HostOutcome.SUCCEEDED,
@@ -209,34 +206,6 @@ def _normalize_rel_path(path: str) -> str:
     while norm.startswith("./"):
         norm = norm[2:]
     return norm
-
-
-def _validate_host_capability(cap: Capability) -> None:
-    """Validate one capability on the branch-aware Huo host."""
-    if cap.operation in _BRANCH_OPERATIONS:
-        if cap.resource.kind != ResourceKind.REPOSITORY:
-            raise ValueError(f"{cap.operation.value} is only valid for repository resources")
-        if not cap.scope or not _BRANCH_SCOPE_RE.fullmatch(cap.scope) or ".." in cap.scope:
-            raise ValueError(f"invalid branch scope for {cap.operation.value}")
-        if cap.operation == Operation.COMMIT and cap.scope.strip().casefold() in _DEFAULT_BRANCHES:
-            raise ValueError("direct commit to default branch is not permitted")
-        return
-    validate_policy_scope(cap)
-
-
-def _host_covers(grant: Capability, requested: Capability) -> bool:
-    """Check whether `grant` covers `requested` on the branch-aware Huo host."""
-    if requested.operation in _BRANCH_OPERATIONS:
-        if (grant.operation, grant.resource) != (requested.operation, requested.resource):
-            return False
-        _validate_host_capability(grant)
-        _validate_host_capability(requested)
-        return grant.scope == requested.scope or (
-            grant.scope.endswith("*") and requested.scope.startswith(grant.scope[:-1])
-        )
-    if grant.operation in _BRANCH_OPERATIONS:
-        return False
-    return policy_covers(grant, requested)
 
 
 def parse_git_porcelain_z(raw: str) -> tuple[list[str], list[str]]:
@@ -458,7 +427,7 @@ class PolicyExecutionBridge:
         if not mandate.grants:
             raise ValueError("mandate must declare at least one grant")
         for grant in mandate.grants:
-            _validate_host_capability(grant)
+            validate_policy_scope(grant)
 
         now = self.clock()
         if now >= datetime.fromisoformat(mandate.expires_at):
@@ -467,6 +436,8 @@ class PolicyExecutionBridge:
         now_iso = now.isoformat()
         with self._lock, db_connect(self.store.dir) as conn:
             conn.execute("BEGIN IMMEDIATE")
+            if conn.execute("SELECT 1 FROM host_stops WHERE objective_id=?", (mandate.objective_id,)).fetchone():
+                raise ValueError("Owner stopped this objective.")
             prev_row = conn.execute(
                 """SELECT * FROM host_mandates
                    WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
@@ -480,7 +451,8 @@ class PolicyExecutionBridge:
                     raise ValueError("active_epoch cannot move backwards")
 
             if requires_mandate_gate(previous.mandate if previous else None, mandate):
-                if gate is None:
+                if (gate is None or gate.owner_id != registered_by or gate.objective_id != mandate.objective_id
+                        or gate.mandate_revision != mandate.revision):
                     raise ValueError("mandate expansion or CI grant requires an owner GateDecision")
                 self._consume_gate(conn, gate, mandate, now)
 
@@ -523,14 +495,15 @@ class PolicyExecutionBridge:
                 ).fetchone()
         return self._mandate_from_row(row) if row is not None else None
 
-    def revoke_mandate(self, objective_id: str, *, reason: str, actor_id: str) -> int:
+    def revoke_mandate(self, objective_id: str, *, reason: str, actor_id: str, stop: bool = False) -> int:
         """Revoke all host mandate copies for `objective_id` and cancel queued jobs."""
         if not reason.strip() or not actor_id.strip():
             raise ValueError("revocation requires non-empty reason and actor_id")
         now_iso = self.clock().isoformat()
-        queued_ids: list[str] = []
         with self._lock, db_connect(self.store.dir) as conn:
             conn.execute("BEGIN IMMEDIATE")
+            if stop:
+                conn.execute("INSERT OR IGNORE INTO host_stops VALUES (?)", (objective_id,))
             cur = conn.execute(
                 """UPDATE host_mandates
                    SET revoked = 1, revoked_reason = ?, updated_at = ?
@@ -538,9 +511,15 @@ class PolicyExecutionBridge:
                 (f"{reason} (by {actor_id})", now_iso, objective_id),
             )
             updated = cur.rowcount
+        if not stop:
+            self.cancel_revoked(objective_id, reason)
+        return updated
+
+    def cancel_revoked(self, objective_id: str, reason: str) -> None:
+        with db_connect(self.store.dir) as conn:
             rows = conn.execute(
                 """SELECT queue_task_id FROM host_attempts
-                   WHERE objective_id = ? AND status = 'queued' AND queue_task_id IS NOT NULL""",
+                   WHERE objective_id = ? AND status IN ('queued','running') AND queue_task_id IS NOT NULL""",
                 (objective_id,),
             ).fetchall()
             queued_ids = [str(r["queue_task_id"]) for r in rows]
@@ -549,7 +528,10 @@ class PolicyExecutionBridge:
                 task = self.store.get(task_id)
                 if task is not None:
                     self.reconcile_task(task, forced_reason=f"Mandate revoked: {reason}")
-        return updated
+
+    def stopped_objectives(self) -> set[str]:
+        with db_connect(self.store.dir) as conn:
+            return {row[0] for row in conn.execute("SELECT objective_id FROM host_stops")}
 
     def advance_epoch(self, objective_id: str, new_epoch: int, *, actor_id: str) -> None:
         """Advance the host's epoch fence for `objective_id` after an agreed handoff or override."""
@@ -633,6 +615,63 @@ class PolicyExecutionBridge:
             )
         return None
 
+    def _mandate_fence(
+        self, conn: sqlite3.Connection, request: AttemptRequest,
+    ) -> tuple[HostMandateRecord | None, str | None]:
+        """Cheap host fence: owner Stop, mandate presence, revocation, revision and epoch."""
+        if conn.execute("SELECT 1 FROM host_stops WHERE objective_id = ?",
+                        (request.key.objective_id,)).fetchone():
+            return None, "Owner stopped this objective."
+        latest_row = conn.execute(
+            """SELECT * FROM host_mandates
+               WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
+            (request.key.objective_id,),
+        ).fetchone()
+        if latest_row is None:
+            return None, "No owner-approved mandate registered on host."
+        latest = self._mandate_from_row(latest_row)
+        if latest.revoked:
+            return latest, f"Host mandate revoked: {latest.revoked_reason or 'revoked'}."
+        if latest.mandate.revision != request.mandate_revision:
+            return latest, (
+                f"Attempt mandate revision {request.mandate_revision} does not match "
+                f"active host mandate revision {latest.mandate.revision}."
+            )
+        if request.lead_epoch != latest.active_epoch:
+            return latest, f"Stale lead epoch {request.lead_epoch}; host requires epoch {latest.active_epoch}."
+        return latest, None
+
+    def _approval_denial(
+        self,
+        conn: sqlite3.Connection,
+        mandate: Mandate,
+        request: AttemptRequest,
+        task_spec: WorkflowTask,
+        *,
+        gate: GateDecision | None,
+        checking_start: bool,
+    ) -> tuple[str | None, bool]:
+        """Mandate expiry and the owner's attempt approval, judged at the current clock.
+
+        At start the approval consumed at enqueue is read back from the attempt row, so a
+        queued attempt whose approval expired while it waited stays fenced (HU-06).
+        """
+        now = self.clock()
+        if now >= datetime.fromisoformat(mandate.expires_at):
+            return "Host mandate expired.", True
+        if not needs_attempt_gate(mandate, task_spec):
+            return None, False
+        if checking_start:
+            row = self._find_attempt(conn, request.key)
+            gate = GateDecision(**json.loads(row["approval_json"])) if row and row["approval_json"] else None
+        if (gate is None or gate.owner_id != mandate.approved_by
+                or gate.objective_id != request.key.objective_id
+                or gate.mandate_revision != mandate.revision or not gate.matches(request, now)):
+            return "Mandatory owner GateDecision missing, expired or invalid.", checking_start
+        if not checking_start and self._gate_already_consumed(conn, gate.decision_id):
+            return f"GateDecision {gate.decision_id!r} was already consumed.", False
+        return None, False
+
     def _evaluate_policy(
         self,
         conn: sqlite3.Connection,
@@ -641,7 +680,6 @@ class PolicyExecutionBridge:
         *,
         gate: GateDecision | None,
         checking_start: bool,
-        ignore_policy_key: str = "",
     ) -> tuple[HostMandateRecord | None, ResolvedWorkspace | None, str | None, bool]:
         """Run DS-03 Check 3 (enqueue) or Check 4 (start) against the host's own mandate copy.
 
@@ -652,52 +690,25 @@ class PolicyExecutionBridge:
         if task_spec.objective_id != request.key.objective_id or task_spec.task_id != request.key.task_id:
             return None, None, "Task specification does not match attempt key.", False
 
-        latest_row = conn.execute(
-            """SELECT * FROM host_mandates
-               WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
-            (request.key.objective_id,),
-        ).fetchone()
-        if latest_row is None:
-            return None, None, "No owner-approved mandate registered on host.", True
-        latest = self._mandate_from_row(latest_row)
-        if latest.revoked:
-            return latest, None, f"Host mandate revoked: {latest.revoked_reason or 'revoked'}.", True
-        if latest.mandate.revision != request.mandate_revision:
-            return latest, None, (
-                f"Attempt mandate revision {request.mandate_revision} does not match "
-                f"active host mandate revision {latest.mandate.revision}."
-            ), True
-        if request.lead_epoch != latest.active_epoch:
-            return latest, None, (
-                f"Stale lead epoch {request.lead_epoch}; host requires epoch {latest.active_epoch}."
-            ), True
-
+        latest, denial = self._mandate_fence(conn, request)
+        if denial is not None:
+            return latest, None, denial, True
+        assert latest is not None
         mandate = latest.mandate
-        now = self.clock()
-        if now >= datetime.fromisoformat(mandate.expires_at):
-            return latest, None, "Host mandate expired.", True
-
         # Validate every task capability against the host's own mandate copy.
         caps = task_capabilities(task_spec)
         if not caps:
             return latest, None, "Task declares no capabilities.", False
         try:
             for cap in caps:
-                _validate_host_capability(cap)
-                if not any(_host_covers(grant, cap) for grant in mandate.grants):
+                validate_policy_scope(cap)
+                if not any(policy_covers(grant, cap) for grant in mandate.grants):
                     return latest, None, (
                         f"Capability {cap.operation.value} on {cap.resource.kind.value}:{cap.resource.key} "
                         f"({cap.scope}) is not granted by the host mandate."
                     ), False
         except ValueError as exc:
             return latest, None, f"Invalid or forbidden capability: {exc}.", False
-
-        # Mandatory gate check (enqueue only; at start the gate was already consumed at enqueue).
-        if not checking_start and needs_attempt_gate(mandate, task_spec):
-            if gate is None or not gate.matches(request, now):
-                return latest, None, "Mandatory owner GateDecision missing or invalid.", False
-            if self._gate_already_consumed(conn, gate.decision_id):
-                return latest, None, f"GateDecision {gate.decision_id!r} was already consumed.", False
 
         # Resolve all referenced resources server-side.
         resources = tuple(dict.fromkeys(cap.resource for cap in caps))
@@ -750,17 +761,21 @@ class PolicyExecutionBridge:
         if not checking_start:
             active_rows = conn.execute(
                 """SELECT policy_key, task_spec_json FROM host_attempts
-                   WHERE objective_id = ? AND status IN ('queued', 'running')""",
+                   WHERE objective_id = ? AND status IN ('queued', 'running', 'unresolved')""",
                 (request.key.objective_id,),
             ).fetchall()
             for row in active_rows:
-                if row["policy_key"] == ignore_policy_key:
-                    continue
                 other_spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
                 if write_conflict(other_spec, task_spec):
                     return latest, primary, (
                         f"Overlapping write scope with active attempt {row['policy_key']}."
                     ), False
+
+        # Read the clock after potentially slow host probes, immediately before admission or launch.
+        denial, cancel = self._approval_denial(conn, mandate, request, task_spec, gate=gate,
+                                               checking_start=checking_start)
+        if denial is not None:
+            return latest, None, denial, cancel
 
         return latest, primary, None, False
 
@@ -780,8 +795,7 @@ class PolicyExecutionBridge:
         digest = _spec_digest(request, task_spec)
         now_iso = self.clock().isoformat()
 
-        queue_task: QueueTask | None = None
-        with self._lock, db_connect(self.store.dir) as conn:
+        with self.runner.queue_admission() as accepting, self._lock, db_connect(self.store.dir) as conn:
             conn.execute("BEGIN IMMEDIATE")
             existing = self._find_attempt(conn, request.key)
             if existing is not None:
@@ -794,6 +808,8 @@ class PolicyExecutionBridge:
             mandate_rec, primary, denial, _ = self._evaluate_policy(
                 conn, request, task_spec, gate=gate, checking_start=False,
             )
+            if not accepting:
+                denial = "Queue rejected submission: update in progress."
             obs_id = f"obs:{new_uuid()}"
             if denial is not None or mandate_rec is None or primary is None:
                 mandate_id = mandate_rec.mandate.mandate_id if mandate_rec else ""
@@ -829,18 +845,6 @@ class PolicyExecutionBridge:
             if needs_attempt_gate(mandate_rec.mandate, task_spec) and gate is not None:
                 self._consume_gate(conn, gate, request, self.clock())
 
-            # Only allow opening a PR when explicitly granted by the host's mandate copy.
-            allow_open_pr = (
-                primary.resource.kind == ResourceKind.REPOSITORY
-                and any(
-                    cap.operation == Operation.OPEN_PR
-                    for cap in task_capabilities(task_spec)
-                )
-                and any(
-                    grant.operation == Operation.OPEN_PR and grant.resource == primary.resource
-                    for grant in mandate_rec.mandate.grants
-                )
-            )
             in_folder = primary.resource.kind == ResourceKind.WORK_FOLDER
             q_id = new_queue_task_id(f"{request.key.task_id}-{request.key.number}")
             queue_task = QueueTask(
@@ -853,7 +857,7 @@ class PolicyExecutionBridge:
                 created_at=time.time(),
                 branch="" if in_folder else f"baton/{q_id}",
                 base=primary.base_branch,
-                open_pr=allow_open_pr,
+                open_pr=False,
                 model=model,
                 effort=effort,
                 chat_thread_id=chat_thread_id,
@@ -884,38 +888,62 @@ class PolicyExecutionBridge:
                 ),
             )
 
-        # Submit to Huo's single Runner outside the DB transaction so Runner's own lock/dispatch runs cleanly.
-        assert queue_task is not None
-        try:
-            self.runner.submit(queue_task)
-        except (UpdateInProgress, ValueError) as exc:
-            reason = f"Queue rejected submission: {exc}"
-            self._mark_refused_after_queue_error(request.key, reason)
+            if gate is not None and needs_attempt_gate(mandate_rec.mandate, task_spec):
+                conn.execute("UPDATE host_attempts SET approval_json=? WHERE policy_key=?",
+                             (_canonical_json(asdict(gate)), pkey))
+            self.store.save_in_transaction(conn, queue_task)
+
+        self.runner.dispatch()
         return self.get_attempt(request.key)  # type: ignore[return-value]
 
-    def _mark_refused_after_queue_error(self, key: AttemptKey, reason: str) -> None:
-        now_iso = self.clock().isoformat()
+    def recover(self) -> None:
+        """Repair legacy admissions interrupted before queue insertion and terminal deliveries."""
+        with db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("""UPDATE host_attempts SET status='refused', outcome='refused',
+                            reason='Admission interrupted before queue insertion.', result_id=NULL,
+                            queue_task_id=NULL, updated_at=?
+                            WHERE status='queued' AND outcome IS NULL AND NOT EXISTS
+                            (SELECT 1 FROM tasks WHERE tasks.id=host_attempts.queue_task_id)""",
+                         (self.clock().isoformat(),))
+            pending = conn.execute("""SELECT queue_task_id FROM host_attempts
+                                      WHERE outcome IS NULL AND status IN ('queued', 'running')""").fetchall()
+        for row in pending:
+            task = self.store.get(row["queue_task_id"])
+            if task is not None and task.finished:
+                self.reconcile_task(task)
+
+    def _start_denial(self, conn, row, task: QueueTask) -> tuple[str | None, bool]:
+        request = AttemptRequest.from_dict(json.loads(row["request_json"]))
+        spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+        _, ws, denial, cancel = self._evaluate_policy(conn, request, spec, gate=None, checking_start=True)
+        if denial:
+            return denial, cancel
+        assert ws is not None
+        branch = f"baton/{task.id}" if ws.resource.kind == ResourceKind.REPOSITORY else ""
+        if (task.repo, task.base, task.branch, task.agent) != (ws.repo_key, ws.base_branch, branch, request.worker_id):
+            return "Queue target does not match the authorized attempt.", False
+        return None, False
+
+    @contextmanager
+    def launch_fence(self, task: QueueTask):
+        """Serialize the last authority check and process creation with revocation."""
         with self._lock, db_connect(self.store.dir) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            row = self._find_attempt(conn, key)
-            if row is None:
-                return
-            req = AttemptRequest.from_dict(json.loads(row["request_json"]))
-            conn.execute(
-                """UPDATE host_attempts
-                   SET queue_task_id = NULL, result_id = NULL, status = 'refused',
-                       outcome = ?, reason = ?, usage_json = ?, updated_at = ?
-                   WHERE objective_id = ? AND task_id = ? AND number = ?""",
-                (
-                    HostOutcome.REFUSED.value,
-                    reason,
-                    _canonical_json(dict.fromkeys(req.reservation, 0)),
-                    now_iso,
-                    key.objective_id,
-                    key.task_id,
-                    key.number,
-                ),
-            )
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None or row["queue_task_id"] != task.id or row["status"] != "running":
+                raise PolicyViolationError("Missing active attempt binding.")
+            # Only the authority checks: the slow host probes (Docker, quota, hardlinks) ran
+            # in `before_start` and must not run while the Runner's cancel lock is held.
+            request = AttemptRequest.from_dict(json.loads(row["request_json"]))
+            spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+            latest, denial = self._mandate_fence(conn, request)
+            if denial is None and latest is not None:
+                denial, _ = self._approval_denial(conn, latest.mandate, request, spec, gate=None,
+                                                  checking_start=True)
+            if denial is not None:
+                raise PolicyViolationError(denial)
+            yield
 
     # ------------------------------------------------------ DS-03 Check 4: Start
     def before_start(self, task: QueueTask) -> tuple[bool, str, str]:
@@ -930,18 +958,16 @@ class PolicyExecutionBridge:
         with self._lock, db_connect(self.store.dir) as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = self._find_by_policy_key(conn, task.policy_key)
-            if row is None:
+            if row is None or row["queue_task_id"] != task.id:
                 return False, "failed", f"Unknown policy attempt binding {task.policy_key!r}."
             if row["outcome"] is not None:
                 existing = HostOutcome(row["outcome"])
                 q_status = "cancelled" if existing == HostOutcome.CANCELLED else "failed"
                 return False, q_status, row["reason"] or f"Attempt already terminal ({existing.value})."
 
-            request = AttemptRequest.from_dict(json.loads(row["request_json"]))
-            task_spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
-            _, _, denial, cancel_job = self._evaluate_policy(
-                conn, request, task_spec, gate=None, checking_start=True, ignore_policy_key=task.policy_key,
-            )
+            if row["status"] != "queued":
+                return False, "failed", f"Attempt cannot start from {row['status']}."
+            denial, cancel_job = self._start_denial(conn, row, task)
             if denial is not None:
                 outcome = HostOutcome.CANCELLED if cancel_job else HostOutcome.FAILED
                 q_status = "cancelled" if cancel_job else "failed"
@@ -1150,8 +1176,8 @@ class PolicyExecutionBridge:
         except ValueError:
             return False
         return (
-            any(_host_covers(grant, observed) for grant in mandate_grants)
-            and any(_host_covers(cap, observed) for cap in task_caps)
+            any(policy_covers(grant, observed) for grant in mandate_grants)
+            and any(policy_covers(cap, observed) for cap in task_caps)
         )
 
     # ---------------------------------------------- terminal reconciliation / stop
@@ -1169,11 +1195,26 @@ class PolicyExecutionBridge:
         with self._lock, db_connect(self.store.dir) as conn:
             conn.execute("BEGIN IMMEDIATE")
             row = self._find_by_policy_key(conn, task.policy_key)
-            if row is None:
+            if row is None or row["queue_task_id"] != task.id:
                 return None
             # Never overwrite an already-recorded terminal outcome (e.g. policy_violation or refusal).
-            if row["outcome"] is not None:
+            if row["outcome"] is not None or row["status"] == "unresolved":
                 return self._attempt_from_row(row)
+
+            # A legacy runner may have pushed before it crashed. A failure settlement
+            # would let the coordinator retry a publication that already happened.
+            interrupted = task.status == "failed" and task.message == "Baton stopped while this task was running."
+            if interrupted and row["container_name"]:
+                self.stop_container_fn(row["container_name"])
+            possible_folder_writes = False
+            if interrupted and task.repo.startswith(FOLDER_PREFIX) and row["container_name"]:
+                spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+                possible_folder_writes = any(cap.operation in _WRITE_OPERATIONS for cap in task_capabilities(spec))
+            if interrupted and (task.open_pr or possible_folder_writes):
+                conn.execute("""UPDATE host_attempts SET status='unresolved',
+                                reason='Interrupted external effects require owner verification.'
+                                WHERE policy_key=?""", (task.policy_key,))
+                return self._attempt_from_row(self._find_by_policy_key(conn, task.policy_key))
 
             if task.status in ("done", "no-changes"):
                 outcome = HostOutcome.SUCCEEDED

@@ -206,9 +206,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         workspaces=orchestration_workspaces,
         # HU-08: leads and reviewers answer from inside the policy sandbox, on an
         # empty folder (Town Hall refuses colleague turns with host files or tools).
+        # HU-10: each turn is admitted against the same quota as the workers, holds
+        # its quote while it runs, and reaches only its provider's API hosts.
         lead_adapters=lambda: contained_adapters(
-            policy_bridge.colleague_denial, settings.data_dir / "colleague-scratch",
+            policy_bridge.admit_colleague, settings.data_dir / "colleague-scratch",
             image=policy_bridge.sandbox_image, opencode_image=policy_bridge.opencode_sandbox_image,
+            egress=policy_bridge.egress_gateway,
         ),
         allow_writes=settings.orchestration_writes,
     )

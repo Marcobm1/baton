@@ -323,6 +323,33 @@ def cmd_sandbox_login(args) -> int:
     return subprocess.run(cmd).returncode
 
 
+def cmd_egress_check(args) -> int:
+    """HU-10: prove on the real sandbox that a provider's route opens its API hosts,
+    refuses everything else and has no direct way out. Saves the evidence as JSON."""
+    import json
+    import time
+
+    from .egress import live_check
+    from .sandbox import docker_available, find_docker
+
+    s = _settings()
+    image = args.image or (s.sandbox_image if args.agent == "opencode" else s.agents_sandbox_image)
+    if not find_docker() or not docker_available(image):
+        print(f"Docker is not running or the image '{image}' is not built; nothing was checked.",
+              file=sys.stderr)
+        return 1
+    record = live_check(args.agent, image)
+    out_dir = s.data_dir / "egress-checks"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f"{args.agent}-{time.strftime('%Y%m%d-%H%M%S')}.json"
+    out.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    print(f"{'PASS' if record['ok'] else 'FAIL'}: {args.agent} egress route ({', '.join(record.get('hosts', []))})")
+    for problem in record["problems"]:
+        print(f"  - {problem}")
+    print(f"Evidence: {out}")
+    return 0 if record["ok"] else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="baton", description="A shared project hub for you and your AI agents.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -408,6 +435,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("agent", choices=["claude-code", "codex", "gemini"])
     p.add_argument("--image", default="", help="override Docker image (default: BATON_AGENTS_SANDBOX_IMAGE)")
     p.set_defaults(fn=cmd_sandbox_login)
+
+    p = sub.add_parser(
+        "egress-check",
+        help="check on the real Docker sandbox that an agent reaches only its allowed hosts (HU-10)",
+    )
+    p.add_argument("agent", choices=["claude-code", "codex", "gemini", "opencode"])
+    p.add_argument("--image", default="", help="override Docker image (default: the agent's sandbox image)")
+    p.set_defaults(fn=cmd_egress_check)
 
     args = ap.parse_args(argv)
     return args.fn(args)

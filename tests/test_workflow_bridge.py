@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from baton import attempt_workspace
 from baton.config import Settings
 from baton.db import connect
+from baton.egress import EgressRoute
 from baton.runner import LocalRepos, Runner
 from baton.sandbox import sandbox_policy_docker_command
 from baton.task_store import Task as QueueTask, TaskStore
@@ -484,12 +485,21 @@ def test_check5_hardened_docker_command_ro_egress_env_and_hardlinks(tmp_path):
     assert any(arg.startswith("type=bind,") and arg.endswith(",dst=/workspace,readonly") for arg in ro_cmd)
     assert any("baton-sandbox-claude-auth" in arg for arg in ro_cmd)
 
+    # HU-10: provider egress without an allowlist route is refused (no open default network).
+    with pytest.raises(ValueError, match="allowlist route"):
+        sandbox_policy_docker_command(
+            "codex", ws, ["codex"], container_name="c0", read_only=False, egress_mode="provider",
+            docker_bin="/usr/bin/docker",
+        )
+    route = EgressRoute(network="p2-net", proxy_name="p2-egress", hosts=("api.openai.com",))
     rw_cmd = sandbox_policy_docker_command(
         "codex", ws, ["codex", "exec", "-s", "workspace-write", "-"],
         container_name="baton-sandbox-policy-2", read_only=False, egress_mode="provider",
-        docker_bin="/usr/bin/docker",
+        docker_bin="/usr/bin/docker", egress_route=route,
     )
     assert "--network=none" not in rw_cmd
+    assert rw_cmd[rw_cmd.index("--network") + 1] == "p2-net"
+    assert "HTTPS_PROXY=http://p2-egress:3128" in rw_cmd
     assert any(arg.startswith("type=bind,") and arg.endswith(",dst=/workspace") for arg in rw_cmd)
 
     with pytest.raises(ValueError, match="Forbidden environment variable"):

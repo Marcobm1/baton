@@ -150,12 +150,10 @@ worker started (refused or fenced before launch).
 | Keep the host CLIs as colleagues | Town Hall's HU-07 contract refuses them: they can read the whole computer. |
 | Charge measured usage only | The CLIs do not report a price or quota share per call; unknown must not look like zero. |
 
-Still open for HU-04 and the pilot: the sandbox's provider network has no
-destination allowlist, and a worker whose plan grants no `network_fetch` runs
-with `--network=none`, which also keeps a remote CLI from reaching its own API;
-the pilot must pick providers and an egress setting that work and are
-acceptable. External publication (push, PR) stays off for managed jobs; the
-owner publishes a reviewed local branch by hand. The default floor and
+The provider network, turn caps and the colleague side of the quota were left
+open here; [HU-10](#provider-network-turn-caps-and-one-quota-admission-hu-10-2026-12-02)
+closes them in code. External publication (push, PR) stays off for managed
+jobs; the owner publishes a reviewed local branch by hand. The default floor and
 per-turn quote are first estimates for Marco to confirm.
 
 ## Early work-folder hard-link check (GN-94, 2026-12-02)
@@ -220,7 +218,7 @@ Stop that was waiting for the attempt then finishes.
 ## All-or-nothing publication and deletion evidence (HU-09, 2026-12-02)
 
 Closes findings 1 and 2 of the [HU-04 recheck](https://github.com/Marcobm1/townhall/blob/main/docs/hu-04-audit.md#findings-that-block-hu-05).
-Finding 3 (provider network allowlist, turn caps, combined quota) stays open.
+Finding 3 (provider network allowlist, turn caps, combined quota) is HU-10, below.
 
 **The problem.** Publishing two files was two separate atomic replacements. An
 I/O error on the second one left the first one published and the task
@@ -263,11 +261,88 @@ contradictory evidence.
 | Copy the whole folder aside and swap it in | Swapping a folder is not atomic on Windows either, and it would hide the owner's other files during the swap. |
 | Keep the journal in SQLite | The backups are files anyway; one folder per publication keeps both together and the restart needs no schema change. |
 
+## Provider network, turn caps and one quota admission (HU-10, 2026-12-02)
+
+Closes finding 3 of the [HU-04 recheck](https://github.com/Marcobm1/townhall/blob/main/docs/hu-04-audit.md#findings-that-block-hu-05)
+in code. The live part (a real Docker sandbox) is `baton egress-check`, which
+Marco runs; the write lock stays on.
+
+**An egress route per turn** (`baton/egress.py`, `baton/egress_proxy.py`).
+Before, "provider" mode used Docker's default network (the whole internet) and
+"none" (`--network=none`) left a remote CLI unable to reach its own API. Now
+every worker attempt and every colleague turn gets:
+
+1. its own Docker network created with `--internal`: no route out of the
+   computer, not even to the host;
+2. a proxy container on that network *and* on Docker's default bridge, started
+   from the same sandbox image (`python3 -I -c <egress_proxy.py>`, read-only
+   root, no capabilities). It only tunnels `CONNECT host:443`, and only to the
+   allowlist; a listed name that resolves to a private address is refused too.
+   Each decision is a JSON line in `docker logs`;
+3. the turn's container on the internal network only, with `HTTPS_PROXY`
+   pointing at the proxy.
+
+A CLI that ignores `HTTPS_PROXY` cannot connect at all, so the limit does not
+depend on the CLI. The allowlist is the provider's API hosts
+(`PROVIDER_EGRESS_HOSTS`, or `BATON_EGRESS_HOSTS_<AGENT>` in `.env`) plus the
+hosts the task's `network_fetch` capabilities name; the host itself and IP
+literals are never allowed. No route, no launch: `provider` mode without a
+route raises, and a route that fails to open fails the attempt before any
+worker starts. The route is removed when the run ends; leftovers from a crash
+(label `baton.egress=1`) are removed on the next use. Docker 26 or later is
+needed so the internal network's DNS does not resolve outside names.
+
+For example, a Claude Code worker whose task grants `network_fetch
+docs.python.org` can open `api.anthropic.com` and `docs.python.org`;
+`CONNECT example.com:443` gets `403`, and a direct connection to `1.1.1.1`
+has no route.
+
+**Turn caps that the CLI enforces.** Claude Code gets `--max-turns` (the
+mandate's cap for workers, 3 for colleagues) and OpenCode gets its agent's
+`steps`. Codex (`codex exec`) and Gemini (`agy -p`) have no turn limit, so
+`TURN_CAP_ENFORCEMENT` refuses them as workers (Check 3/4) and as colleagues,
+with a reason that says so.
+
+**One quota admission.** A colleague turn now holds its quote
+(`BATON_ORCHESTRATION_QUOTA_PER_TURN` × 3) from admission until it ends
+(`PolicyExecutionBridge.admit_colleague`). Workers and colleagues use the same
+rule: quota left − floor − every queued, running or unresolved worker
+reservation − every colleague hold in flight must cover the new amount. With
+29 % left, a 25 % floor and a worker holding 4 %, a colleague turn (3 %) is now
+refused; before, it passed because 29 > 25. Holds live in memory: a restart
+ends the turns that held them.
+
+### Pilot profile (proposed, for Marco to confirm)
+
+| Setting | Value |
+| --- | --- |
+| Providers | Claude Code and OpenCode (workers and colleagues); a reviewer must be the other one. Codex and Gemini refused (no turn cap; Gemini also GN-66). |
+| Network | Allowlist route per turn; default hosts above, checked with `baton egress-check claude-code` and `baton egress-check opencode`. |
+| Turn caps | Mandate cap for workers (form default 30, at most 200); 3 per colleague turn. |
+| Time caps | Mandate `max_seconds_per_attempt`, never above the runner timeout. |
+| Quota | Floor 25 %, 1 % per turn (first estimates); a 30-turn worker reserves 30 %, so with the default floor it needs 55 % left. |
+| Writes | `BATON_ORCHESTRATION_WRITES=0` until the HU-04 recheck passes on the live sandbox. |
+
+**Evidence.** `baton egress-check <agent>` opens a real route, runs a probe
+container on it and saves `<data>/egress-checks/<agent>-<time>.json`: each
+allowed host must answer `200` through the proxy, `example.com` must get
+`403`, direct connections to `1.1.1.1:443` and `8.8.8.8:53` must fail, and the
+outside DNS lookup must fail. It opens TCP tunnels only: no request, no
+credentials. Hermetic tests cover the rest (`tests/test_hu10_limits.py`).
+
+| Alternative | Why not |
+| --- | --- |
+| `iptables` rules inside the container | Needs `NET_ADMIN`, which the sandbox drops on purpose; a CLI with that capability could undo the rules. |
+| Restrict DNS only (`--dns`, `--add-host`) | A CLI or a tool can connect to an IP address directly. |
+| One shared proxy and network per provider | Two attempts on the same internal network could talk to each other; a route per turn keeps them apart. |
+| Host-side turn counting for Codex now | Needs parsing `codex exec --json` for workers and a different colleague adapter; refusing is safe until then. |
+| Keep `--network=none` for tasks without `network_fetch` | The remote CLI could not reach its own API, so no worker could answer. |
+
 ## Verification
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py
 pytest -q
 ```
 

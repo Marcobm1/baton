@@ -36,6 +36,18 @@ HU-08 adds containment, evidence and budget rules on top:
     turn cap), and the provider must keep the agreed floor after every active
     reservation. Usage stays unknown (None, charged in full by the journal)
     unless the host knows the worker never started (measured zero).
+
+HU-10 closes the provider network and budget limits:
+  - Egress: every sandboxed worker reaches only its provider's API hosts plus
+    the hosts its `network_fetch` grants name, through a per-attempt internal
+    Docker network and allowlist proxy (`baton.egress`). No route, no launch.
+  - Turn caps: only providers whose CLI enforces the mandate's turn cap may
+    work or answer as colleagues (`TURN_CAP_ENFORCEMENT`); the others are
+    refused at Check 3/4 and before a colleague turn.
+  - One quota admission for workers and colleagues: a colleague turn holds
+    its own quote (per-turn quote x `COLLEAGUE_MAX_TURNS`) while it runs, and
+    both checks subtract every other worker reservation and colleague hold in
+    the same unit before comparing with the floor.
 """
 
 from __future__ import annotations
@@ -47,6 +59,8 @@ import os
 import sqlite3
 import threading
 import time
+import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -77,6 +91,7 @@ from townhall.workflow_policy import (
 from townhall.workflow_store import AttemptSettlement, HostOutcome
 
 from . import attempt_workspace
+from .egress import EgressError, EgressGateway, EgressRoute
 from .agents import FOLDER_PREFIX, READ_RULES
 from .db import connect as db_connect
 from .sandbox import (
@@ -105,6 +120,16 @@ _STAGED_OPERATIONS = frozenset({Operation.READ_ARTIFACT, Operation.WRITE_ARTIFAC
 QUOTA_UNIT_PREFIX = "quota_percent:"
 DEFAULT_QUOTA_FLOOR = 25          # % of the 5 h window that orchestration never spends
 DEFAULT_QUOTA_PER_TURN = 1        # declared worst case: one turn may use 1 % of the window
+# HU-10: a colleague answers one prompt (plan or review) with no workspace; three
+# agentic turns cover a draft with a retry. Each CLI enforces it (see below).
+COLLEAGUE_MAX_TURNS = 3
+# How Baton makes each CLI stop at the turn cap. Codex (`codex exec`) and Gemini
+# (`agy -p`) have no such limit, so they are refused for orchestration until the
+# host counts their turns itself (HU-10).
+TURN_CAP_ENFORCEMENT: dict[str, str] = {
+    "claude-code": "claude --max-turns",
+    "opencode": "OpenCode agent `steps`",
+}
 MAX_REPORT_CHARS = 20_000
 _TERMINAL_OUTCOMES = frozenset({
     HostOutcome.SUCCEEDED,
@@ -379,6 +404,8 @@ class PolicyExecutionBridge:
         quota_left: Callable[[str], float | None] | None = None,
         quota_floor: int = DEFAULT_QUOTA_FLOOR,
         quota_per_turn: int = DEFAULT_QUOTA_PER_TURN,
+        turn_capped: Callable[[str], bool | None] | None = None,
+        egress_gateway: EgressGateway | None = None,
     ) -> None:
         self.runner = runner
         self.store = runner.store
@@ -400,6 +427,12 @@ class PolicyExecutionBridge:
         self.quota_left = quota_left if quota_left is not None else runner.quota_left
         self.quota_floor = quota_floor
         self.quota_per_turn = quota_per_turn
+        self.turn_capped = turn_capped or (lambda agent: agent in TURN_CAP_ENFORCEMENT)
+        self.egress_gateway = egress_gateway or EgressGateway()
+        # HU-10: quota held by colleague turns in flight, {token: (unit, amount)}; guarded by _lock.
+        self._colleague_holds: dict[str, tuple[str, int]] = {}
+        # Egress routes of launched workers, {container_name: route}; closed when the run ends.
+        self._egress_routes: dict[str, EgressRoute] = {}
         self._lock = threading.Lock()
         self.runner.policy_bridge = self
 
@@ -436,16 +469,75 @@ class PolicyExecutionBridge:
             return None
         return left > self.quota_floor
 
-    def colleague_denial(self, agent: str) -> str | None:
-        """Why a colleague turn (plan or review) may not run now, or None. Town Hall
-        needs every live signal affirmative before each call (HU-07)."""
+    def turn_cap_denial(self, agent: str) -> str | None:
+        """HU-10: refuse a provider whose CLI cannot be held to a turn cap."""
+        if self.turn_capped(agent) is True:
+            return None
+        return (f"{agent} has no turn cap Baton can enforce, so it may not run orchestration turns "
+                f"(allowed: {', '.join(sorted(TURN_CAP_ENFORCEMENT))}).")
+
+    def colleague_quote(self, agent: str) -> tuple[str, int] | None:
+        """The quota one colleague turn holds: (unit, per-turn quote x COLLEAGUE_MAX_TURNS)."""
+        unit = self.cost_unit(agent)
+        if not unit:
+            return None
+        return unit, (self.cost_per_turn(agent) or {}).get(unit, 1) * COLLEAGUE_MAX_TURNS
+
+    def _colleague_signals_denial(self, agent: str) -> str | None:
+        # The slow probes (Docker) run outside the bridge lock.
         if self.automation_allowed(agent) is not True:
             return f"Automation is off or unknown for {agent}."
         if self.sandbox_ready(agent) is not True:
             return f"The Docker sandbox is not ready for {agent}."
+        denial = self.turn_cap_denial(agent)
+        if denial:
+            return denial
         if self.quota_available(agent) is not True:
             return f"Quota for {agent} is unknown or below the floor of {self.quota_floor}%."
         return None
+
+    def _colleague_quota_denial(self, conn: sqlite3.Connection, agent: str) -> str | None:
+        """Same headroom rule as a worker (HU-10). Caller holds `_lock`."""
+        quote = self.colleague_quote(agent)
+        if quote is None:
+            return f"No cost unit is declared for {agent}."
+        unit, amount = quote
+        return self._headroom_denial(conn, agent, unit, amount)
+
+    def colleague_denial(self, agent: str) -> str | None:
+        """Why a colleague turn (plan or review) may not run now, or None. Town Hall
+        needs every live signal affirmative before each call (HU-07); since HU-10
+        the quota must also cover the turn's quote after everything already held."""
+        denial = self._colleague_signals_denial(agent)
+        if denial:
+            return denial
+        with self._lock, db_connect(self.store.dir) as conn:
+            return self._colleague_quota_denial(conn, agent)
+
+    def admit_colleague(self, agent: str) -> tuple[str | None, Callable[[], None]]:
+        """Check a colleague turn and hold its quote until `release()` (HU-10).
+
+        Returns `(denial, release)`. With a denial nothing is held and `release`
+        does nothing; otherwise worker admissions and other colleague turns see
+        the hold until the turn ends.
+        """
+        denial = self._colleague_signals_denial(agent)
+        if denial:
+            return denial, lambda: None
+        with self._lock, db_connect(self.store.dir) as conn:
+            denial = self._colleague_quota_denial(conn, agent)
+            if denial:
+                return denial, lambda: None
+            quote = self.colleague_quote(agent)
+            assert quote is not None
+            token = uuid.uuid4().hex
+            self._colleague_holds[token] = quote
+
+        def release() -> None:
+            with self._lock:
+                self._colleague_holds.pop(token, None)
+
+        return None, release
 
     def cost_per_turn(self, agent: str) -> dict[str, int] | None:
         """The host's declared worst-case cost of one turn, in the provider's unit."""
@@ -460,7 +552,6 @@ class PolicyExecutionBridge:
         """Refuse an attempt whose reservation is below the host's quote, or that would
         take the provider's remaining quota below the floor once every other active
         (or unresolved) reservation in the same unit is counted."""
-        own_policy_key = make_policy_key(request.key)
         per_turn = (self.cost_per_turn(request.worker_id) or {}).get(unit, 1)
         quote = per_turn * mandate.limits.max_turns_per_attempt
         reserved = request.reservation.get(unit, 0)
@@ -469,23 +560,37 @@ class PolicyExecutionBridge:
                 f"Reservation of {reserved} {unit} is below the host quote of {quote} "
                 f"({per_turn} per turn x {mandate.limits.max_turns_per_attempt} turns)."
             )
-        if not unit.startswith(QUOTA_UNIT_PREFIX) or self.quota_left is None:
-            return None
-        left = self._read_quota_left(request.worker_id)
-        if left is None:
-            return f"Quota left for {request.worker_id!r} is unknown."
-        others = 0
+        return self._headroom_denial(conn, request.worker_id, unit, reserved,
+                                     exclude_policy_key=make_policy_key(request.key))
+
+    def _held(self, conn: sqlite3.Connection, unit: str, *, exclude_policy_key: str = "") -> int:
+        """Quota already promised in `unit`: queued, running or unresolved worker
+        reservations plus colleague turns in flight. Caller holds `_lock`."""
+        held = sum(amount for held_unit, amount in self._colleague_holds.values() if held_unit == unit)
         for row in conn.execute(
             "SELECT policy_key, request_json FROM host_attempts WHERE status IN ('queued', 'running', 'unresolved')"
         ).fetchall():
-            if row["policy_key"] == own_policy_key:
+            if row["policy_key"] == exclude_policy_key:
                 continue
-            others += int(json.loads(row["request_json"]).get("reservation", {}).get(unit, 0))
+            held += int(json.loads(row["request_json"]).get("reservation", {}).get(unit, 0))
+        return held
+
+    def _headroom_denial(
+        self, conn: sqlite3.Connection, agent: str, unit: str, amount: int, *, exclude_policy_key: str = "",
+    ) -> str | None:
+        """The one quota rule for workers and colleagues (HU-10): `amount` must fit in
+        what is left above the floor after everything already promised in `unit`."""
+        if not unit.startswith(QUOTA_UNIT_PREFIX) or self.quota_left is None:
+            return None
+        left = self._read_quota_left(agent)
+        if left is None:
+            return f"Quota left for {agent!r} is unknown."
+        others = self._held(conn, unit, exclude_policy_key=exclude_policy_key)
         headroom = left - self.quota_floor - others
-        if reserved > headroom:
+        if amount > headroom:
             return (
-                f"Not enough quota for {request.worker_id!r}: {left:.0f}% left, floor {self.quota_floor}%, "
-                f"{others}% held by active attempts, this attempt reserves {reserved}%."
+                f"Not enough quota for {agent!r}: {left:.0f}% left, floor {self.quota_floor}%, "
+                f"{others}% held by active attempts and colleague turns, this one needs {amount}%."
             )
         return None
 
@@ -496,15 +601,20 @@ class PolicyExecutionBridge:
         return None
 
     @staticmethod
-    def _default_egress_mode(_agent: str, mandate: Mandate, task_spec: WorkflowTask) -> str:
-        has_network = any(
-            cap.operation == Operation.NETWORK_FETCH
-            for cap in task_capabilities(task_spec)
-        ) and any(
-            grant.operation == Operation.NETWORK_FETCH
-            for grant in mandate.grants
-        )
-        return "provider" if has_network else "none"
+    def _default_egress_mode(_agent: str, _mandate: Mandate, _task_spec: WorkflowTask) -> str:
+        """HU-10: every orchestration provider is a remote CLI that must reach its own
+        API, so workers always get the allowlist route (`--network=none` left them
+        unable to answer). What the route lets through comes from `_egress_hosts`."""
+        return "provider"
+
+    @staticmethod
+    def _egress_hosts(task_spec: WorkflowTask) -> tuple[str, ...]:
+        """Hosts the task's `network_fetch` capabilities name (Check 3 made sure the
+        mandate grants them), added to the provider's own API hosts."""
+        return tuple(sorted({
+            cap.scope.lower() for cap in task_capabilities(task_spec)
+            if cap.operation == Operation.NETWORK_FETCH
+        }))
 
     # ---------------------------------------------------------- mandate registry
     def register_mandate(
@@ -847,6 +957,9 @@ class PolicyExecutionBridge:
         # Live host provider signals — fail closed whenever False or None.
         if self.automation_allowed(request.worker_id) is not True:
             return latest, primary, f"Provider automation is disabled or unavailable for {request.worker_id!r}.", False
+        turn_cap_denial = self.turn_cap_denial(request.worker_id)
+        if turn_cap_denial is not None:
+            return latest, primary, turn_cap_denial, False
         if self.sandbox_ready(request.worker_id) is not True:
             return latest, primary, f"Docker sandbox isolation is not ready for {request.worker_id!r}.", False
         if self.quota_available(request.worker_id) is not True:
@@ -1155,10 +1268,23 @@ class PolicyExecutionBridge:
                             "mode": "primary",
                             "description": "Policy-governed Town Hall worker inside Docker sandbox",
                             "permissions": READ_RULES if read_only else FULL_RULES,
+                            # HU-10: OpenCode stops the agent loop after this many steps.
+                            "steps": max_turns,
                         }
                     },
                 })
             image = self.opencode_sandbox_image if task.agent == "opencode" else self.sandbox_image
+            extra_hosts = self._egress_hosts(task_spec)
+            conn.execute(
+                """UPDATE host_attempts SET container_name = ?, updated_at = ?
+                   WHERE policy_key = ?""",
+                (container_name, self.clock().isoformat(), task.policy_key),
+            )
+        # Docker is slow: the route is opened outside the bridge lock (HU-10).
+        route: EgressRoute | None = None
+        try:
+            if egress_mode == "provider":
+                route = self.egress_gateway.open(task.agent, container_name, image, extra_hosts)
             cmd = self.sandbox_command_builder(
                 task.agent,
                 cwd,
@@ -1169,12 +1295,14 @@ class PolicyExecutionBridge:
                 image=image,
                 opencode_config_json=opencode_cfg,
                 extra_env={"TOWNHALL_MAX_TURNS": str(max_turns)},
+                egress_route=route,
             )
-            conn.execute(
-                """UPDATE host_attempts SET container_name = ?, updated_at = ?
-                   WHERE policy_key = ?""",
-                (container_name, self.clock().isoformat(), task.policy_key),
-            )
+        except (EgressError, ValueError) as exc:
+            self.egress_gateway.close(route)
+            raise PolicyViolationError(f"Sandbox not started: {exc}") from exc
+        if route is not None:
+            with self._lock:
+                self._egress_routes[container_name] = route
         return SandboxRunSpec(
             cmd=cmd,
             stdin_text=stdin_text,
@@ -1185,6 +1313,21 @@ class PolicyExecutionBridge:
             egress_mode=egress_mode,
             max_turns=max_turns,
         )
+
+    def release_sandbox_run(self, container_name: str) -> None:
+        """Close the egress route of a finished (or never started) worker (HU-10)."""
+        with self._lock:
+            route = self._egress_routes.pop(container_name, None)
+        self.egress_gateway.close(route)
+
+    @contextmanager
+    def sandbox_session(self, spec: SandboxRunSpec) -> Iterator[dict[str, str]]:
+        """Yield the docker client's environment for one run, and close the run's
+        egress route when the run ends, however it ends."""
+        try:
+            yield spec.env
+        finally:
+            self.release_sandbox_run(spec.container_name)
 
     # ------------------------------------------------- DS-03 Check 6: Completion
     def verify_completion(

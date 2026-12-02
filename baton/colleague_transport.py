@@ -14,13 +14,18 @@ hardened policy sandbox (`sandbox_policy_docker_command`):
   text snapshots or resolved evidence;
 - the container has no host paths besides that empty folder and the agent's
   own sign-in volume, drops every Linux capability, and has PID and memory caps;
-- the network is the provider's (`egress_mode="provider"`): the CLI must reach
-  its own API. There is no destination allowlist yet (see docs/orchestration-bridge.md).
+- the network is the provider's (`egress_mode="provider"`), but since HU-10 only
+  through the turn's own egress route (`baton.egress`): an internal Docker
+  network whose allowlist proxy reaches the provider's API hosts and nothing else;
+- the CLI stops after `COLLEAGUE_MAX_TURNS` agentic turns (`claude --max-turns`,
+  OpenCode agent `steps`). Providers without such a cap are refused by `admit`.
 
-A turn is refused, without starting anything, when Huo's own signals for that
-provider are not all affirmative (automation allowed, sandbox ready, quota
-available). Town Hall's CLI adapters build the command and parse the answer;
-the only change is the command prefix, which becomes `docker run … <cli>`.
+A turn is refused, without starting anything, when Huo's admission for that
+provider says no (automation allowed, sandbox ready, enforceable turn cap, and
+quota above the floor after every worker reservation and colleague turn that
+already holds some). An admitted turn holds its quota until it ends. Town
+Hall's CLI adapters build the command and parse the answer; the only change is
+the command prefix, which becomes `docker run … <cli>`.
 """
 
 from __future__ import annotations
@@ -43,6 +48,7 @@ from townhall.cli_adapters import (
 )
 from townhall.models import TurnRequest, TurnResult
 
+from .egress import EgressError, EgressGateway
 from .sandbox import (
     DEFAULT_AGENTS_SANDBOX_IMAGE,
     DEFAULT_SANDBOX_IMAGE,
@@ -60,6 +66,27 @@ _CLIS: dict[str, tuple[str, type]] = {
     "opencode": ("opencode", OpenCodeCLIAdapter),
 }
 COLLEAGUE_PROVIDERS = tuple(_CLIS)
+# Equal to `workflow_bridge.COLLEAGUE_MAX_TURNS`, which sizes the turn's quota hold
+# (a test checks they match).
+COLLEAGUE_MAX_TURNS = 3
+
+# `admit(provider) -> (denial or None, release)`: `PolicyExecutionBridge.admit_colleague`.
+Admit = Callable[[str], tuple[str | None, Callable[[], None]]]
+
+
+def _cli_prefix(provider: str, cli: str, max_turns: int) -> list[str]:
+    """The CLI plus the option that caps its turns, before the adapter's own options."""
+    if provider == "claude-code":
+        return [cli, "--max-turns", str(max_turns)]
+    return [cli]
+
+
+def _opencode_config(max_turns: int) -> str:
+    """Town Hall's read-only OpenCode agent, with its agent loop capped (`steps`)."""
+    config = opencode_readonly_config()
+    for agent in config.get("agents", {}).values():
+        agent["steps"] = max_turns
+    return json.dumps(config)
 
 
 def _refused(request: TurnRequest, error: str) -> TurnResult:
@@ -85,60 +112,82 @@ class ContainedColleagueAdapter:
         self,
         provider: str,
         *,
-        ready: Callable[[str], str | None],
+        admit: Admit,
         scratch_dir: Path,
         image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,
         opencode_image: str = DEFAULT_SANDBOX_IMAGE,
         command_builder: Callable[..., list[str]] = sandbox_policy_docker_command,
         stop_container_fn: Callable[[str], None] = stop_container,
+        egress: EgressGateway | None = None,
+        max_turns: int = COLLEAGUE_MAX_TURNS,
     ) -> None:
         if provider not in _CLIS:
             raise ValueError(f"No contained colleague transport for {provider!r}.")
+        if max_turns < 1:
+            raise ValueError("max_turns must be at least 1")
         self.provider = provider
-        self._ready = ready
+        self._admit = admit
         self._scratch = Path(scratch_dir)
         self._image = opencode_image if provider == "opencode" else image
         self._build = command_builder
         self._stop = stop_container_fn
+        self._egress = egress or EgressGateway()
+        self._max_turns = max_turns
 
     def run_turn(self, request: TurnRequest) -> TurnResult:
-        denial = self._ready(self.provider)
+        denial, release = self._admit(self.provider)
         if denial:
             return _refused(request, denial)
+        try:
+            return self._run_admitted(request)
+        finally:
+            release()                          # the turn's quota hold ends with the turn
+
+    def _run_admitted(self, request: TurnRequest) -> TurnResult:
         cli, adapter_cls = _CLIS[self.provider]
         self._scratch.mkdir(parents=True, exist_ok=True)
         name = safe_container_name(f"colleague-{uuid.uuid4().hex[:12]}")
-        with tempfile.TemporaryDirectory(prefix="colleague-", dir=self._scratch) as empty:
-            try:
-                prefix = self._build(
-                    self.provider, Path(empty), [cli], container_name=name, read_only=True,
-                    egress_mode="provider", image=self._image,
-                    opencode_config_json=(json.dumps(opencode_readonly_config())
-                                          if self.provider == "opencode" else ""),
-                )
-            except ValueError as exc:
-                return _refused(request, f"The colleague sandbox could not be built: {exc}")
-            # The prompt reaches the CLI on stdin (or as one argument for agy and
-            # OpenCode), never through a shell; no workspace path is passed on.
-            result = adapter_cls(binary=prefix).run_turn(replace(request, workspace=""))
-            if result.error:
-                # A timed-out or failed docker client may leave its container running
-                # (best effort: `stop_container` never raises).
-                self._stop(name)
-            return result
+        try:
+            route = self._egress.open(self.provider, name, self._image)
+        except EgressError as exc:
+            return _refused(request, f"The colleague's network route could not be prepared: {exc}")
+        try:
+            with tempfile.TemporaryDirectory(prefix="colleague-", dir=self._scratch) as empty:
+                try:
+                    prefix = self._build(
+                        self.provider, Path(empty), _cli_prefix(self.provider, cli, self._max_turns),
+                        container_name=name, read_only=True, egress_mode="provider", egress_route=route,
+                        image=self._image,
+                        opencode_config_json=(_opencode_config(self._max_turns)
+                                              if self.provider == "opencode" else ""),
+                    )
+                except ValueError as exc:
+                    return _refused(request, f"The colleague sandbox could not be built: {exc}")
+                # The prompt reaches the CLI on stdin (or as one argument for agy and
+                # OpenCode), never through a shell; no workspace path is passed on.
+                result = adapter_cls(binary=prefix).run_turn(replace(request, workspace=""))
+                if result.error:
+                    # A timed-out or failed docker client may leave its container running
+                    # (best effort: `stop_container` never raises).
+                    self._stop(name)
+                return result
+        finally:
+            self._egress.close(route)
 
 
 def contained_adapters(
-    ready: Callable[[str], str | None],
+    admit: Admit,
     scratch_dir: Path,
     *,
     image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,
     opencode_image: str = DEFAULT_SANDBOX_IMAGE,
+    egress: EgressGateway | None = None,
 ) -> dict[str, ParticipantAdapter]:
     """One contained adapter per provider, keyed as Town Hall resolves participants."""
     return {
         provider: ContainedColleagueAdapter(
-            provider, ready=ready, scratch_dir=scratch_dir, image=image, opencode_image=opencode_image,
+            provider, admit=admit, scratch_dir=scratch_dir, image=image, opencode_image=opencode_image,
+            egress=egress,
         )
         for provider in COLLEAGUE_PROVIDERS
     }

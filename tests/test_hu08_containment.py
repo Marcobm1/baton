@@ -220,7 +220,8 @@ def test_contained_colleague_runs_on_an_empty_read_only_folder(tmp_path):
         assert not list(Path(folder).iterdir())     # nothing of the host in /workspace
         return [sys.executable, "-c", SCRIPTED_CLI, "--"]
 
-    adapter = ContainedColleagueAdapter("claude-code", ready=lambda p: None, scratch_dir=tmp_path / "scratch",
+    adapter = ContainedColleagueAdapter("claude-code", admit=lambda p: (None, lambda: None),
+                                        scratch_dir=tmp_path / "scratch",
                                         command_builder=builder, stop_container_fn=lambda name: None)
     require_prompt_only(adapter)                      # Town Hall accepts it (HU-07)
     request = TurnRequest("s", "lead_plan", 1, Participant("claude-code", "Claude", "claude-code", ""),
@@ -229,14 +230,17 @@ def test_contained_colleague_runs_on_an_empty_read_only_folder(tmp_path):
     assert not result.error, result.error
     assert result.content.startswith("files:") and result.tokens_in == 7
     call = built[0]
-    assert call["cmd"] == ["claude"] and call["read_only"] is True and call["egress_mode"] == "provider"
+    # HU-10: Claude's own turn cap, and the provider network only through an egress route.
+    assert call["cmd"] == ["claude", "--max-turns", "3"]
+    assert call["read_only"] is True and call["egress_mode"] == "provider"
+    assert call["egress_route"] is not None and "api.anthropic.com" in call["egress_route"].hosts
     assert call["folder"] != tmp_path and not call["folder"].exists()
 
 
 def test_contained_colleague_refuses_without_signals_and_host_clis_are_refused(tmp_path):
     built = []
     adapter = ContainedColleagueAdapter(
-        "codex", ready=lambda p: f"The Docker sandbox is not ready for {p}.", scratch_dir=tmp_path,
+        "codex", admit=lambda p: (f"The Docker sandbox is not ready for {p}.", lambda: None), scratch_dir=tmp_path,
         command_builder=lambda *a, **k: built.append(a) or [sys.executable, "-c", "pass"],
     )
     request = TurnRequest("s", "review_result", 1, Participant("codex", "Codex", "codex", ""), "s", "u")
@@ -244,7 +248,8 @@ def test_contained_colleague_refuses_without_signals_and_host_clis_are_refused(t
     assert "not ready for codex" in result.error and not built
     with pytest.raises(LeadTurnRefusedError):
         require_prompt_only(ClaudeCLIAdapter())       # a host CLI can read the host: refused
-    assert set(contained_adapters(lambda p: None, tmp_path)) == {"claude-code", "codex", "gemini", "opencode"}
+    assert set(contained_adapters(lambda p: (None, lambda: None), tmp_path)) == {
+        "claude-code", "codex", "gemini", "opencode"}
 
 
 def test_planning_snapshots_are_small_text_files_with_exact_grants(tmp_path):

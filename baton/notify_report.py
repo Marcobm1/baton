@@ -216,8 +216,8 @@ def _tail(task: Any, tx: dict, task_url: str, next_task: Any) -> list[str]:
 
 # Headings the rewriting model is asked to use (GN-99); shown in bold.
 PLAIN_HEADINGS = {
-    "en": ("What happened", "Why it matters", "What you have to do"),
-    "es": ("Qué ha pasado", "Por qué importa", "Qué tienes que hacer"),
+    "en": ("What the task was for", "What happened", "Why it matters", "What you have to do"),
+    "es": ("De qué iba la tarea", "Qué ha pasado", "Por qué importa", "Qué tienes que hacer"),
 }
 PLAIN_BUDGET = 2400      # characters of rewritten text, before escaping
 # Markdown the model may add anyway; a lone `***` is a masked secret, kept as is.

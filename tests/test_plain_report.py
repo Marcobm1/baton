@@ -28,6 +28,7 @@ from baton.plain_report import run_model as real_run_model  # conftest replaces 
 
 TOKEN = "123456:SECRET-bot-token"
 ANSWER = (
+    "De qué iba la tarea: que los avisos de Telegram se entiendan sin saber programar.\n"
     "Qué ha pasado: los avisos de Telegram ahora se entienden.\n"
     "**Por qué importa:** lees el resultado sin abrir GitHub <b>ya</b>.\n"
     "Qué tienes que hacer: nada."
@@ -98,6 +99,10 @@ def test_first_model_rewrites_the_report_and_is_named_in_small_print(tmp_path):
     text = msg["text"]
     assert msg["parse_mode"] == "HTML"
     assert models.calls[0][0] == "claude-code claude-sonnet-5-5" and models.calls[0][2] == "es"
+    # What the task was for comes first, right under the title.
+    assert ("<b>[GN-99] Plain reports</b>\n" in text
+            and text.index("<b>De qué iba la tarea</b>") < text.index("<b>Qué ha pasado</b>"))
+    assert "<b>De qué iba la tarea</b>\nque los avisos de Telegram se entiendan" in text
     assert "<b>Qué ha pasado</b>\nlos avisos de Telegram ahora se entienden." in text
     assert "<b>Por qué importa</b>" in text and "<b>Qué tienes que hacer</b>\nnada." in text
     # The model's own markup is data: escaped, never sent as Telegram HTML.
@@ -118,6 +123,26 @@ def test_the_model_reads_only_the_report_text():
     assert "Error: pytest crashed" in text and "Stopped at: Running tests" in text
     assert "Checks:\n- pytest -q: 10 passed" in text and "The task's own check: fake models" in text
     assert "Next:\n- Nothing" in text
+    assert "What the task asked for:\nVerify: fake models for the rewrite." in text
+
+
+def test_the_model_reads_the_task_description_without_the_recommendation():
+    details = ("Make Telegram reports readable for the owner.\n\n\n\nKeep the links.\n"
+               "Recommended: claude-code, opus, high")
+    text = report_input(_task(details=details))
+    assert "What the task asked for:\nMake Telegram reports readable for the owner. Keep the links.\n" in text
+    assert "Recommended" not in text
+    assert text.index("What the task asked for") < text.index("Summary:")
+    # A long description is cut so the agent's own report still fits.
+    long = report_input(_task(details="x" * 5000))
+    assert "x" * plain_report.DESCRIPTION_LIMIT not in long and "Summary:" in long
+    assert "What the task asked for" not in report_input(_task(details=""))
+
+
+def test_the_prompt_asks_for_what_the_task_was_for_first():
+    text = plain_report.prompt("es", "<report> below")
+    assert "exactly these four parts" in text
+    assert text.index("De qué iba la tarea:") < text.index("Qué ha pasado:")
 
 
 def test_a_failing_model_falls_back_to_the_next_one(tmp_path):

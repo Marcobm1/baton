@@ -428,7 +428,8 @@
         box.textContent = lines.join("\n");
         box.scrollTop = box.scrollHeight;
       }
-      if (ev.type === "session_completed" || ev.type === "session_cancelled" || ev.type === "session_failed") {
+      if (ev.type === "session_completed" || ev.type === "session_cancelled" || ev.type === "session_failed" ||
+          ev.type === "session_interrupted") {
         finishAndReload();
       }
     };

@@ -33,6 +33,10 @@
   </div>
 </div>
 
+{% if session.status == 'interrupted' %}
+<p class="warn" role="status">{{ t.th_interrupted_note }}</p>
+{% endif %}
+
 {% if session.status == 'running' %}
 <section class="th-card">
   <div class="th-live-head">

@@ -11,6 +11,7 @@ with:
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import logging
 import threading
@@ -37,6 +38,8 @@ from townhall import (
 )
 from townhall.scheduler import is_schedule_due
 
+from .task_store import UpdateInProgress
+
 # Order in which sessions finished. time.time() moves in ~15 ms steps on Windows, so
 # sessions that end together share a timestamp; this counter keeps their real order.
 _FINISH_ORDER = itertools.count()
@@ -48,6 +51,11 @@ _log = logging.getLogger(__name__)
 # bound memory: at most this many, and none older than this.
 KEEP_FINISHED = 20
 KEEP_FINISHED_SECONDS = 15 * 60
+
+# Saved as "running" by a Baton that stopped (a self-update restart, a crash): the
+# thread that ran it died with that process, so it will never end by itself (GN-91).
+INTERRUPTED = "interrupted"
+INTERRUPTED_ERROR = "Baton stopped while this session was running."
 
 
 DEFAULT_GUEST_POOL = (
@@ -295,6 +303,43 @@ class TownHallService:
         self._lock = threading.Lock()
         self._active: dict[str, ActiveTownHall] = {}
         self._sched_lock = threading.Lock()
+        # Gate shared with the task queue (`Runner.queue_admission`); see bind_updates().
+        self._admission: Callable[[], Any] = lambda: contextlib.nullcontext(True)
+        # Called after every session ends (any outcome); the app wakes a waiting update.
+        self.on_session_end: Callable[[], None] | None = None
+
+    def bind_updates(self, runner: Any) -> None:
+        """Self-updates and restarts wait for running sessions (GN-91).
+
+        A restart killed a debate two minutes in: the updater only counted queue
+        tasks. Now the runner also asks this service, and a session starts only
+        through the runner's admission gate, which is closed while an update is
+        reserved, so none can start between that check and the restart.
+        Lock order: the runner's lock, then this service's."""
+        self._admission = runner.queue_admission
+        runner.add_update_guard(lambda: self.active_count() > 0)
+
+    def recover_interrupted(self) -> list[str]:
+        """Mark sessions a previous Baton left as "running" as interrupted (GN-91).
+
+        Call once at start-up, before any session starts. Their transcripts so far stay."""
+        with self._lock:
+            live = set(self._active)
+        cut: list[str] = []
+        for row in self.store.list_sessions(limit=100_000):
+            if row.get("status") != "running" or row.get("id") in live:
+                continue
+            rec = self.store.get(row["id"])
+            if rec is None or rec.status != "running":
+                continue
+            rec.status = INTERRUPTED
+            rec.error = rec.error or INTERRUPTED_ERROR
+            rec.finished_at = rec.finished_at or time.time()
+            self.store.save(rec)
+            cut.append(rec.id)
+        if cut:
+            _log.warning("Marked %d Town Hall session(s) cut by a restart as interrupted", len(cut))
+        return cut
 
     def _resolve_adapter(self, *, demo: bool = False) -> ParticipantAdapter | dict[str, ParticipantAdapter]:
         if demo:
@@ -344,6 +389,7 @@ class TownHallService:
         schedule_name: str = "",
         schedule_id: str = "",
     ) -> str:
+        """Start a session in its own thread; raises UpdateInProgress during a self-update."""
         sid = uuid.uuid4().hex[:12]
         active = ActiveTownHall(session_id=sid, topic=config.topic.strip(), mode=config.mode,
                                 schedule_id=schedule_id)
@@ -357,12 +403,21 @@ class TownHallService:
             participants=list(config.participants),
             started_at=time.time(),
         )
-        self.store.save(stub)
-        with self._lock:
-            self._prune()
-            self._active[sid] = active
-
         adapter = self._resolve_adapter(demo=demo)
+        # Counted as active before the gate opens again, so an update that asks
+        # next sees it; refused while an update holds the gate.
+        with self._admission() as allowed:
+            if not allowed:
+                raise UpdateInProgress
+            with self._lock:
+                self._prune()
+                self._active[sid] = active
+        try:
+            self.store.save(stub)
+        except BaseException:
+            with self._lock:
+                self._active.pop(sid, None)
+            raise
 
         def _worker() -> None:
             rec: SessionRecord | None = None
@@ -380,6 +435,11 @@ class TownHallService:
                 active.mark_done()
                 with self._lock:
                     self._prune()
+            if self.on_session_end is not None:
+                try:
+                    self.on_session_end()
+                except Exception as exc:
+                    _log.warning("Town Hall session-end hook failed (%s)", type(exc).__name__)
             if rec is not None and rec.status in ("completed", "failed") and self._on_finished is not None:
                 try:
                     self._on_finished(rec, schedule_name)
@@ -433,7 +493,12 @@ class TownHallService:
                     continue
                 if self._schedule_running(spec.id):
                     continue     # still running from last time (Run now, or a long one)
-                started.append(self._start_schedule(spec, ts))
+                try:
+                    started.append(self._start_schedule(spec, ts))
+                except UpdateInProgress:
+                    # Not marked as run, so it starts on the first tick after the update.
+                    _log.info("Town Hall schedules wait for the self-update")
+                    break
             return started
         finally:
             self._sched_lock.release()

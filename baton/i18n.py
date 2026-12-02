@@ -49,6 +49,8 @@ STRINGS = {
         "th_st_completed": "Completed",
         "th_st_failed": "Failed",
         "th_st_cancelled": "Cancelled",
+        "th_st_interrupted": "Interrupted",
+        "th_interrupted_note": "{app} stopped while this session was running (a restart or an update), so it did not finish. The turns below are what it had said by then.",
         "th_mode_name_council": "Council",
         "th_mode_name_open_floor": "Open floor",
         "all_jobs": "All",
@@ -94,7 +96,7 @@ STRINGS = {
         "update_branch": "Waiting for the main branch",
         "update_dirty": "Waiting for local changes to be saved in Git or removed",
         "update_moved": "Checkout changed since startup. Restart {app} to load it.",
-        "update_busy": "Waiting for running and queued tasks",
+        "update_busy": "Waiting for running and queued tasks and Town Hall sessions",
         "update_testing": "Updating {app}. Retry when validation finishes.",
         "update_failed": "Update check failed",
         "update_skipped": "Skipped automatic retry for a commit that already failed validation. Click Update now to retry, or wait for a new commit.",
@@ -397,7 +399,7 @@ STRINGS = {
         "ntf_style_hint": "Detailed: summary, goals, changes, map, next steps and a link (BATON_PUBLIC_URL). Short: one line. The webhook always gets the short one.",
         "restart_now": "Restart {app}",
         "restart_confirm": "Restart {app} now? Active agent chats will disconnect.",
-        "restart_busy": "Cannot restart while tasks are running or queued.",
+        "restart_busy": "Cannot restart while tasks are running or queued, or a Town Hall session is running.",
         "restart_unavailable": "Restart is not available in this launch mode.",
 
         # Chat page
@@ -1009,6 +1011,8 @@ STRINGS = {
         "th_st_completed": "Terminada",
         "th_st_failed": "Fallida",
         "th_st_cancelled": "Cancelada",
+        "th_st_interrupted": "Interrumpida",
+        "th_interrupted_note": "{app} se detuvo mientras esta sesión estaba en curso (un reinicio o una actualización), así que no terminó. Abajo están los turnos que llegó a dar.",
         "th_mode_name_council": "Consejo",
         "th_mode_name_open_floor": "Ágora libre",
         "all_jobs": "Todos",
@@ -1054,7 +1058,7 @@ STRINGS = {
         "update_branch": "Esperando a que la carpeta esté en main",
         "update_dirty": "Esperando a que se resuelvan los cambios locales",
         "update_moved": "El commit local cambió desde el arranque. Reinicia {app} para cargarlo.",
-        "update_busy": "Esperando a que terminen las tareas en marcha y en cola",
+        "update_busy": "Esperando a que terminen las tareas en marcha y en cola y las sesiones de Town Hall",
         "update_testing": "Actualizando {app}. Vuelve a intentarlo cuando termine la verificación.",
         "update_failed": "Falló la comprobación de la actualización",
         "update_skipped": "Reintento automático omitido: este commit ya falló la verificación. Pulsa Actualizar ahora para reintentar o espera un commit nuevo.",
@@ -1357,7 +1361,7 @@ STRINGS = {
         "ntf_style_hint": "Detallado: resumen, objetivos, cambios, mapa, siguientes pasos y enlace (BATON_PUBLIC_URL). Corto: una línea. El webhook recibe el corto.",
         "restart_now": "Reiniciar {app}",
         "restart_confirm": "¿Reiniciar {app} ahora? Se cerrarán los chats de agentes activos.",
-        "restart_busy": "No se puede reiniciar mientras haya tareas en marcha o en cola.",
+        "restart_busy": "No se puede reiniciar mientras haya tareas en marcha o en cola, o una sesión de Town Hall en curso.",
         "restart_unavailable": "El reinicio no está disponible en este modo de arranque.",
 
         # Página de chat

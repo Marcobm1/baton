@@ -52,6 +52,9 @@ to these IDs; agents do not need to read it.
 - [x] [GN-50] 2026-11-30 Remove leftover task worktrees and stop leaving them behind
 - [x] [GN-72] 2026-12-01 Select queued tasks on /tasks and reorder them by hand
 - [x] [GN-97] 2026-12-02 "Continue" on a map task keeps its map link
+- [x] [GN-91] 2026-12-02 Self-update waits for Town Hall sessions; a restart marks cut sessions interrupted
+  `reserve_update()` counts only queue tasks; a restart killed `b185da689e40` ([#11](docs/orca-t3code-review.md)). Verify: tests.
+  Recommended: claude-code, opus, high
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

@@ -4,6 +4,7 @@ Decisions moved out of `STATUS.md` by `baton status compact`, newest first. The
 ones that still shape daily work stay in `STATUS.md`; the detail lives in the
 linked topic docs.
 
+- 2026-12-02 (claude-code): HU-06: managed jobs commit only on their own local branch, never push, open a PR or merge; publishing waits for exact owner approval (HU-08) ([docs](docs/orchestration-bridge.md#approval-publication-and-restart-hu-06)).
 - 2026-12-01 (claude-code): GN-80: Baton itself ticks (and archives) a map task in its project's STATUS.md when the task's PR merged in another repository, in one commit; a private source repo is not linked ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).
 - 2026-12-01 (claude-code): HU-03 records every orchestration decision as the server-side owner; mandates grant exactly the plan's capabilities, and those that change files stay locked until HU-04 (`BATON_ORCHESTRATION_WRITES=1`) ([docs](docs/orchestration-interface.md)).
 - 2026-12-01 (antigravity): Town Hall HU-01 reuses Huo's single `TaskStore`/`Runner`, CH-07 thread links, and hardened Docker sandbox with `tasks.policy_key`, enforcing DS-03 checks 3–6 against `host_mandates` and unconditionally disabling auto-merge ([docs](docs/orchestration-bridge.md)).

@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: GN-86: "Continue" on a task whose PR is still open starts the worktree from the PR's head; the new PR still targets the base ([docs](docs/task-details.md#continue-on-a-task-whose-pr-is-still-open-gn-86-2026-12-02)).
 - 2026-12-02: GN-98: tests no longer read the owner's real Codex quota from `~/.codex`; a low Codex window stopped the Codex goal-loop test ([docs](docs/self-update.md#the-owners-real-codex-quota-gn-98-2026-12-02)).
 - 2026-12-02: GN-76: auto-merge resolves conflicts that are only STATUS.md and its archives (main's file + the task's own lines, clashing new IDs renumbered, compacted) and merges ([docs](docs/auto-merge.md#conflicts-that-are-only-statusmd-gn-76-2026-12-02)).
-- 2026-12-02: GN-85: task pages read live PR state (open/draft/merged/closed, checks and merge conflicts) on open without a background watcher ([docs](docs/task-details.md#live-pr-state-on-open-gn-85-2026-12-02)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,9 +31,6 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [GN-84] Read-only patch view on a task with a PR
   Per-file on demand, one column, tied to the shown commit, size limit (#4). Verify: fake PR, 360 px.
-  Recommended: claude-code, opus, high
-- [ ] [GN-86] "Continue" on a task whose PR is still open starts from the PR's head
-  Today it starts from `origin/<base>` without the PR (#6). Verify: the worktree has the PR's commit.
   Recommended: claude-code, opus, high
 - [ ] [GN-88] Accessibility of script-built menus and dialogs: keyboard, focus, 44 px targets (#8)
   Recommended: claude-code, sonnet, medium
@@ -69,6 +66,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-12-02 (claude-code): GN-86: a follow-up of an open PR starts from its branch (`Task.start_from`, checked live on form, submit and run) and opens its own PR against the base ([docs](docs/task-details.md#continue-on-a-task-whose-pr-is-still-open-gn-86-2026-12-02)).
 - 2026-12-02 (claude-code): GN-76: on STATUS.md-only conflicts the base branch's file wins and the task's own lines are re-applied (`baton/status_merge.py`); any other conflicting file still leaves the PR open ([docs](docs/auto-merge.md#conflicts-that-are-only-statusmd-gn-76-2026-12-02)).
 - 2026-12-02 (gemini): GN-85: `Hub.pull_state` reads PR state on demand over REST (no background watcher, no cache, zero calls once merged); manual merges flip `task.merged` and clear cached open PRs ([docs](docs/task-details.md#live-pr-state-on-open-gn-85-2026-12-02)).
 - 2026-12-02 (gemini): GN-87: shared `.empty-state` (plus `.is-compact`) with real next-step actions across Tasks, Projects, Chat, Town Hall and Quotas; `/chat` offers switches only to backends that can open ([docs](docs/design.md#empty-states-with-a-next-step-gn-87-2026-12-02)).
@@ -76,12 +74,11 @@ links:
 - 2026-12-02 (claude-code): GN-91: work outside the queue holds updates through `Runner.add_update_guard()` and starts through `queue_admission()`; Town Hall is the first user ([docs](docs/townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
 - 2026-12-02 (claude-code): GN-97: a follow-up of a map task inherits its map link only while the item is still open there; otherwise it runs unbound and the form says so ([docs](docs/map-upkeep.md#continue-on-a-map-task-gn-97)).
 - 2026-12-02 (claude-code): HU-08: colleagues answer from the sandbox on an empty folder; quota floor 25 %, 1 %/turn; managed jobs never publish ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
-- 2026-12-02 (claude-code): HU-06: managed jobs commit only on their own local branch, never push, open a PR or merge; publishing waits for exact owner approval (HU-08) ([docs](docs/orchestration-bridge.md#approval-publication-and-restart-hu-06)).
 
 ## Log
+- 2026-12-02 (claude-code): GN-86: `followup_start` in `routes/tasks.py`, `Runner._start_ref`, `start_from` column, prompt and review notes, EN/ES form notices; 7 tests in `tests/test_followup_pr.py` with a real git origin.
 - 2026-12-02 (claude-code): GN-98: autouse fixture in `tests/conftest.py` hides the host's Codex home from `quotas.codex_windows`/`ping`; regression test in `tests/test_chat_goal.py`; cause in `docs/self-update.md`.
 - 2026-12-02 (claude-code): GN-76: `status_merge.merge_status` + `review_merge.sync_with_base` (before the tests and on a 405, up to 3 rounds), `GitHubError.status`; 11 tests in `tests/test_status_merge.py` with fake repos; replayed GN-71/GN-50.
 - 2026-12-02 (gemini): GN-85: `Hub.pull_state` + `parse_pr_url` + shared `_classify_checks`, `.pr-state` strip on `/tasks/{id}` (bilingual EN/ES), manual-merge persistence; 15 tests in `tests/test_pr_state.py`.
 - 2026-12-02 (gemini): GN-89: added localized `shortcuts` (`/tasks/new`, `/chat`, `/quotas`) to `/manifest.webmanifest` in `baton/routes/api.py` and `baton/i18n.py`; expanded PWA manifest test in `tests/test_design.py`.
 - 2026-12-02 (gemini): GN-92: exposed `turn_timeout_seconds` (10–600 s, default 120 s) on Town Hall session and schedule forms, wired to `SessionConfig`/`ScheduleSpec`; added form, clamping, schedule and engine tests in `tests/test_townhall.py`.
-- 2026-12-02 (gemini): GN-87: shared `.empty-state` pattern and bilingual next-step CTAs across Tasks, Projects, Chat, Town Hall and Quotas; 11 tests (including Playwright contrast/interaction checks) in `tests/test_empty_states.py`.

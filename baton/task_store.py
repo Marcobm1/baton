@@ -31,6 +31,12 @@ def pr_number(url: str) -> int:
     return int(url.rstrip("/").rsplit("/", 1)[1])
 
 
+def is_task_branch(name: str) -> bool:
+    """A branch Baton made for a task (`baton/<task id>`): the only kind a follow-up
+    may start from (GN-86), so no other ref or option ever reaches `git fetch`."""
+    return bool(re.fullmatch(r"baton/[\w-]+(\.[\w-]+)*", name))
+
+
 @dataclass
 class Task:
     id: str
@@ -73,6 +79,9 @@ class Task:
     # Durable AttemptKey link when submitted through the policy execution bridge (HU-01).
     policy_key: str = ""
     queue_rank: int | None = None
+    # GN-86: a follow-up of a task whose PR was still open starts from that PR's
+    # branch (a `baton/...` name) instead of `origin/<base>`; "" = start from the base.
+    start_from: str = ""
 
     @property
     def finished(self) -> bool:
@@ -156,6 +165,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         artifacts=artifacts if isinstance(artifacts, list) else [],
         chat_thread_id=(row["chat_thread_id"] if "chat_thread_id" in row.keys() else "") or "",
         policy_key=(row["policy_key"] if "policy_key" in row.keys() else "") or "",
+        start_from=(row["start_from"] if "start_from" in row.keys() else "") or "",
     )
 
 
@@ -163,8 +173,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -201,7 +211,8 @@ ON CONFLICT(id) DO UPDATE SET
     predecessor_runs = excluded.predecessor_runs,
     chat_thread_id = excluded.chat_thread_id,
     policy_key = excluded.policy_key,
-    queue_rank = excluded.queue_rank"""
+    queue_rank = excluded.queue_rank,
+    start_from = excluded.start_from"""
 
 
 class TaskStore:
@@ -304,7 +315,7 @@ class TaskStore:
             json.dumps(task.diff_stat) if task.diff_stat is not None else None,
             json.dumps(task.artifacts) if task.artifacts else None,
             task.status_project_id, task.status_task_id, json.dumps(task.predecessor_runs),
-            task.chat_thread_id, task.policy_key, task.queue_rank,
+            task.chat_thread_id, task.policy_key, task.queue_rank, task.start_from,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

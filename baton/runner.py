@@ -63,7 +63,7 @@ from .agents import (
 )
 from . import attempt_workspace, folder_changes
 from .artifacts import collect_worktree_artifacts
-from .git_lock import GitLockTimeout, run_locked
+from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, review_verdict as review_verdict
@@ -82,6 +82,7 @@ from .task_store import (
     TaskStore as TaskStore,
     UpdateInProgress as UpdateInProgress,
     _slug as _slug,
+    is_task_branch,
     new_id as new_id,
     pr_number as pr_number,
     queue_key as queue_key,
@@ -882,6 +883,41 @@ class Runner:
             except (OSError, attempt_workspace.StagingError) as exc:
                 self._log(task, f"!! The attempt workspace was not removed ({type(exc).__name__})")
 
+    def _start_ref(self, task: Task, repo_dir: Path) -> str:
+        """Where the task's worktree starts: `origin/<base>`, or for a follow-up of a
+        task whose PR was open when it was created, that PR's branch (GN-86).
+
+        The PR may have been merged or closed while the follow-up waited in the
+        queue. A deleted branch, or one already contained in the base (Baton merges
+        with merge commits), falls back to the base and clears `start_from`, so the
+        prompt and the review describe what the worktree really holds."""
+        base_ref = f"origin/{task.base}"
+        pr_branch = task.start_from
+        if not pr_branch:
+            return base_ref
+        if not is_task_branch(pr_branch) or task.policy_key:
+            task.start_from = ""
+            self._log(task, f"!! Not a task branch, starting from {base_ref}")
+            return base_ref
+        pr_ref = f"origin/{pr_branch}"
+        try:
+            # An explicit refspec updates refs/remotes/origin/<branch> even in clones
+            # whose fetch configuration would not, and fails if the branch is gone.
+            self._write_git(task, repo_dir, "fetch", "origin",
+                            f"+refs/heads/{pr_branch}:refs/remotes/{pr_ref}")
+        except (GitLockError, GitLockTimeout):
+            raise  # the clone is busy: not a reason to drop the PR's work
+        except RuntimeError as exc:
+            task.start_from = ""
+            self._log(task, f"!! The open PR's branch {pr_branch} could not be fetched "
+                            f"({str(exc)[:200]}); starting from {base_ref}")
+            return base_ref
+        if self._git(repo_dir, "rev-list", "--count", f"{base_ref}..{pr_ref}", check=False) == "0":
+            task.start_from = ""
+            self._log(task, f"== {pr_branch} is already in {base_ref} (merged); starting from it")
+            return base_ref
+        return pr_ref
+
     def _run(self, task: Task) -> None:
         def step(msg: str) -> None:
             task.steps.append(f"{time.strftime('%H:%M:%S')} {msg}")
@@ -914,14 +950,15 @@ class Runner:
                 raise RuntimeError("No local clone of this repository (check BATON_LOCAL_ROOT).")
             step(f"Local clone: {repo_dir}")
             self._write_git(task, repo_dir, "fetch", "origin", task.base)
+            start = self._start_ref(task, repo_dir)
             self._check_cancelled(task)
             wt = task_worktree_path(self.store.dir, task)
             if wt is None:
                 raise RuntimeError("The task worktree path could not be verified.")
             wt.parent.mkdir(parents=True, exist_ok=True)
-            self._write_git(task, repo_dir, "worktree", "add", "-b", task.branch, str(wt), f"origin/{task.base}")
+            self._write_git(task, repo_dir, "worktree", "add", "-b", task.branch, str(wt), start)
             task.worktree = str(wt)
-            step(f"Worktree on branch {task.branch} (from origin/{task.base})")
+            step(f"Worktree on branch {task.branch} (from {start})")
 
             starting_head = self._git(wt, "rev-parse", "HEAD") if task.policy_key else ""
             if task.policy_key:

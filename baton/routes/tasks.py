@@ -21,7 +21,7 @@ from ..github import GitHubError, parse_pr_url
 from ..task_models import opencode_groups
 from ..task_report import format_task_log, task_report
 from ..task_queue import StaleQueue, ordered_queue, queue_version
-from ..task_store import PRIORITIES, Task, UpdateInProgress, new_id
+from ..task_store import PRIORITIES, Task, UpdateInProgress, is_task_branch, new_id
 from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
 from .deps import CTX, AppContext
@@ -133,6 +133,8 @@ async def task_new(
             status_project_id, status_task_id = original.status_project_id, original.status_task_id
         else:
             map_link_dropped = original.status_task_id
+    # GN-86: a follow-up of a task whose PR is still open starts from that PR's head.
+    _, followup_pr = await followup_start(ctx, original, repo)
     # GN-80: an earlier run of this map task already merged; launching it again needs "Run again".
     merged_run = None
     if status_project_id and status_task_id:
@@ -181,8 +183,30 @@ async def task_new(
         has_token=bool(ctx.settings.github_token), priorities=PRIORITIES,
         max_parallel=ctx.settings.max_parallel, draft_title=title, draft_details=details,
         initial=initial, followup=followup, details_limit=details_limit,
-        repo_missing=repo_missing, map_link_dropped=map_link_dropped,
+        repo_missing=repo_missing, map_link_dropped=map_link_dropped, followup_pr=followup_pr,
+        followup_pr_url=original.pr_url if original else "",
     )
+
+
+async def followup_start(ctx: AppContext, original: Task | None, repo: str) -> tuple[str, str]:
+    """GN-86: where a follow-up of `original` in `repo` starts.
+
+    Returns (branch, state): the open PR branch its worktree starts from ("" = the
+    base branch), and the PR's state for the form: "open", "merged", "closed",
+    "unknown" (no token, or GitHub did not answer: it starts from the base), or ""
+    when there is no PR to build on (cloud task, work folder, other repository).
+    Asked live on every form and submit, never cached: a PR merged a minute ago must
+    not bring its commits in twice."""
+    if not original or original.where != "local" or original.repo.casefold() != repo.casefold():
+        return "", ""
+    pr_ref = parse_pr_url(original.pr_url)
+    if not pr_ref or pr_ref[0].casefold() != repo.casefold() or not is_task_branch(original.branch):
+        return "", ""
+    if original.merged:
+        return "", "merged"
+    live = await ctx.hub.pull_state(*pr_ref)
+    state = live["state"] if live and live["state"] in ("open", "merged", "closed") else "unknown"
+    return (original.branch if state == "open" else ""), state
 
 
 def open_map_item(project, item_id: str, repo: str) -> bool:
@@ -435,6 +459,9 @@ async def task_create(
         if not original or not original.finished:
             raise HTTPException(400, "Unknown finished task")
         details_limit += len(ctx.followup_context(original))
+    start_from = ""
+    if original and not in_folder and where != "cloud":
+        start_from, _ = await followup_start(ctx, original, repo)
     title, details = title.strip()[:200], details.strip()[:details_limit]
     if not title:
         raise HTTPException(400, "A title is needed")
@@ -496,7 +523,8 @@ async def task_create(
                 # In a repository it always ends in a PR; a work folder has no branch at all.
                 branch="" if in_folder else f"baton/{task_id}",
                 base="" if in_folder else by_repo[repo].branch, model=model, effort=effort,
-                priority=priority, status_task_id=status_task_id, status_project_id=status_project_id)
+                priority=priority, status_task_id=status_task_id, status_project_id=status_project_id,
+                start_from=start_from)
     # Queued; it starts now if its repository and a slot are free.
     try:
         await asyncio.to_thread(ctx.runner.submit, task)

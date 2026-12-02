@@ -63,3 +63,34 @@ actions:
   conflicts), costs one request for merged or closed PRs, and shares check
   classification with `Hub.checks()`. Errors are logged and shown as a warning
   pill instead of breaking the page.
+
+## "Continue" on a task whose PR is still open (GN-86, 2026-12-02)
+
+Before, "Continue" copied the task's text and PR link, but the new worktree
+started from `origin/<base>`: the agent asked to fix the work could not see it.
+Now, when the original task's PR is still open, the follow-up starts from that
+PR's head, like T3 Code's "Work on PR".
+
+- **Decided live, twice.** The form and the submit both ask GitHub
+  (`Hub.pull_state`) through `followup_start()` in `routes/tasks.py`. Only an
+  `open` PR counts; merged, closed, no token or no answer start from the base
+  and the form says why (closed and unknown get a notice; merged needs none). A
+  task Baton already knows is merged makes no call.
+- **Saved on the task.** `Task.start_from` holds the PR's branch (only a
+  `baton/<task id>` name, `is_task_branch()`, so nothing else reaches `git
+  fetch`). It survives restarts like any other field (`start_from` column).
+- **Checked again when it runs.** A follow-up can wait in the queue while the PR
+  merges. `Runner._start_ref()` fetches the branch with an explicit refspec;
+  if it is gone, or already contained in `origin/<base>` (Baton merges with merge
+  commits), it starts from the base and clears `start_from`. The task's steps
+  say which it was: `Worktree on branch … (from origin/baton/…)`.
+- **The new PR still targets the base**, not the earlier PR's branch, and so
+  includes its commits. Alternatives: pushing to the earlier PR's branch (two
+  tasks sharing one branch breaks Baton's one-task-one-branch-one-PR model and
+  its auto-merge), or a stacked PR whose base is the earlier branch (it would
+  merge into a branch that auto-merge then deletes). The cost: if the follow-up
+  merges first, it brings the earlier PR's commits too; GitHub then shows the
+  earlier PR as merged, and its task page picks that up (GN-85).
+- **The agents are told.** The task prompt says the worktree already holds the
+  open PR's work; the reviewer is asked to judge `git diff
+  origin/<pr branch>...HEAD`, this task's own work.

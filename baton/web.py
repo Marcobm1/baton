@@ -60,6 +60,7 @@ from .runner import (
 from .self_update import SelfUpdate
 from .task_models import catalog
 from .townhall_bridge import TownHallService
+from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
 from .workflow_bridge import PolicyExecutionBridge
 
@@ -185,7 +186,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     )
     # Town Hall orchestration (HU-03): objectives run on this same queue through
     # the policy bridge (HU-01), which only governs tasks carrying a policy_key.
-    policy_bridge = PolicyExecutionBridge(runner)
+    policy_bridge = PolicyExecutionBridge(
+        runner, quota_floor=settings.orchestration_quota_floor,
+        quota_per_turn=settings.orchestration_quota_per_turn,
+    )
 
     def orchestration_workspaces():
         out = [Workspace(ResourceKind.REPOSITORY, repo, repo, path)
@@ -200,7 +204,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     orchestration = OrchestrationService(
         settings.data_dir, policy_bridge,
         workspaces=orchestration_workspaces,
-        lead_adapters=townhall_svc.participant_adapters,
+        # HU-08: leads and reviewers answer from inside the policy sandbox, on an
+        # empty folder (Town Hall refuses colleague turns with host files or tools).
+        lead_adapters=lambda: contained_adapters(
+            policy_bridge.colleague_denial, settings.data_dir / "colleague-scratch",
+            image=policy_bridge.sandbox_image, opencode_image=policy_bridge.opencode_sandbox_image,
+        ),
         allow_writes=settings.orchestration_writes,
     )
     worker_finished = chat_workers.on_task_finished(chat_history)

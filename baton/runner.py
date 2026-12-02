@@ -61,7 +61,7 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import folder_changes
+from . import attempt_workspace, folder_changes
 from .artifacts import collect_worktree_artifacts
 from .git_lock import GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
@@ -579,6 +579,17 @@ class Runner:
             raise RuntimeError(f"git status failed: {r.stderr.strip()[:300]}")
         return r.stdout
 
+    @staticmethod
+    def _git_blob(cwd: Path, rev: str, rel: str) -> bytes | None:
+        """The exact bytes Git stored for `rel` at `rev`, or None."""
+        if not rev or not rel or rel.startswith("-"):
+            return None
+        r = subprocess.run(
+            ["git", "-C", str(cwd), "cat-file", "blob", f"{rev}:{rel}"],
+            capture_output=True, timeout=120, **_NO_WINDOW,
+        )
+        return r.stdout if r.returncode == 0 else None
+
     # ---------------------------------------------------------------- agents
     def _agent_cmd(self, task: Task, wt: Path, restricted: bool = False) -> list[str]:
         return build_agent_cmd(
@@ -724,7 +735,10 @@ class Runner:
         folder = self.folders().get(task.repo)
         if not folder or not Path(folder).is_dir():
             raise RuntimeError("This work folder is not available (check BATON_WORK_FOLDERS).")
-        if not task.policy_key and task.agent not in FOLDER_AGENTS:
+        if task.policy_key:
+            self._run_managed_in_folder(task, Path(folder), step)
+            return
+        if task.agent not in FOLDER_AGENTS:
             raise RuntimeError("Only Claude Code, Codex and Gemini can work in a folder without a repository.")
         folder = Path(folder)
         step(f"Work folder: {folder} (no repository: changes cannot be undone)")
@@ -756,21 +770,105 @@ class Runner:
         files, changed, changes = record()
         if proc.returncode != 0:
             raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log. {files}")
-        if task.policy_key and self.policy_bridge is not None:
-            ok, reason = self.policy_bridge.verify_completion(
-                task,
-                changed_paths=changes.created + changes.modified,
-                deleted_paths=changes.deleted,
-                complete=changes.complete,
-                root=folder,
-            )
-            if not ok:
-                task.status = "failed"
-                task.message = reason
-                self._log(task, f"!! {reason}")
-                return
         task.status = "done" if changed else "no-changes"
         task.message = f"Done in the folder itself: no branch or pull request. {files}"
+
+    def _stage_attempt(self, task: Task, source: Path, step) -> attempt_workspace.StagedAttempt:
+        """HU-08: copy only the granted files into a fresh folder for this attempt."""
+        assert self.policy_bridge is not None
+        staged = attempt_workspace.stage(source, self.policy_bridge.staging_dir(),
+                                         self.policy_bridge.granted_input(task))
+        step(f"Attempt workspace: {len(staged.baseline)} granted file(s) copied; "
+             f"{staged.not_granted} not granted and {len(staged.skipped_links)} link(s) left out")
+        return staged
+
+    def _check_staged(self, task: Task, staged: attempt_workspace.StagedAttempt
+                      ) -> tuple[bool, str, attempt_workspace.StagedChanges]:
+        """DS-03 Check 6 on the staging folder, before anything is published."""
+        assert self.policy_bridge is not None
+        change = attempt_workspace.changes(staged)
+        ok, reason = self.policy_bridge.verify_completion(
+            task, changed_paths=change.changed, deleted_paths=change.deleted, complete=True,
+            root=staged.root, refused=change.refused, report=task.summary,
+        )
+        return ok, reason, change
+
+    def _publish_staged(self, task: Task, staged: attempt_workspace.StagedAttempt,
+                        change: attempt_workspace.StagedChanges, target: Path) -> str:
+        """Copy checked changes to `target` under the host's authority fence, so a
+        Stop, a revocation or an expired approval during the run publishes nothing.
+        Returns why nothing was published, or ""."""
+        assert self.policy_bridge is not None
+        try:
+            with self.policy_bridge.publication_fence(task):
+                attempt_workspace.publish(staged, change, target=target)
+        except (attempt_workspace.StagingError, RuntimeError) as exc:
+            # StagingError: the target changed meanwhile; RuntimeError: PolicyViolationError.
+            return str(exc)
+        return ""
+
+    def _run_managed_in_folder(self, task: Task, folder: Path, step) -> None:
+        """A policy-governed folder task (HU-08). The worker runs in a staging copy;
+        the folder only receives changes that passed Check 6, so a refused,
+        failed or cancelled attempt leaves it exactly as it was."""
+        untouched = "Nothing was copied to the work folder."
+        staged = None
+        try:
+            staged = self._stage_attempt(task, folder, step)
+            self._check_cancelled(task)
+            try:
+                proc = self._run_agent(task, staged.root, step)
+                self._check_cancelled(task)
+            except (Cancelled, subprocess.TimeoutExpired) as exc:
+                cancelled = isinstance(exc, Cancelled)
+                stopped = "Cancelled" if cancelled else f"Stopped after {self.timeout // 60} minutes"
+                step(f"{stopped}: the agent and its subprocesses were stopped")
+                task.status = "cancelled" if cancelled else "failed"
+                task.message = f"{stopped}. {untouched}"
+                self._log(task, f"!! {task.message}")
+                return
+            step(f"Agent finished (exit code {proc.returncode})")
+            if proc.returncode != 0:
+                raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log. {untouched}")
+            ok, reason, change = self._check_staged(task, staged)
+            if not ok:
+                task.status = "failed"
+                task.message = f"{reason} {untouched}"
+                self._log(task, f"!! {task.message}")
+                return
+            with self._lock:
+                if task.id in self._cancelled:
+                    task.status = "cancelled"
+                    task.message = f"Cancelled. {untouched}"
+                    self._log(task, f"!! {task.message}")
+                    return
+                self._committing.add(task.id)   # publication is short and not interrupted
+            try:
+                refused = self._publish_staged(task, staged, change, folder)
+            finally:
+                with self._lock:
+                    self._committing.discard(task.id)
+            if refused:
+                task.status = "failed"
+                task.message = f"{refused[:400]} {untouched}"
+                self._log(task, f"!! {task.message}")
+                return
+            for rel in change.changed:
+                self._log(task, f"   written: {rel}")
+            for rel in change.deleted:
+                self._log(task, f"   deleted: {rel}")
+            task.status = "done" if change.any else "no-changes"
+            task.message = (f"Checked, then copied to the work folder: {len(change.changed)} written, "
+                            f"{len(change.deleted)} deleted.")
+        except attempt_workspace.StagingError as exc:
+            task.status = "failed"
+            task.message = f"{str(exc)[:400]} {untouched}"
+            self._log(task, f"!! {task.message}")
+        finally:
+            try:
+                attempt_workspace.discard(staged)
+            except (OSError, attempt_workspace.StagingError) as exc:
+                self._log(task, f"!! The attempt workspace was not removed ({type(exc).__name__})")
 
     def _run(self, task: Task) -> None:
         def step(msg: str) -> None:
@@ -782,6 +880,7 @@ class Runner:
         task.started_at = task.started_at or time.time()
         repo_dir: Path | None = None
         wt: Path | None = None          # candidate path, even if Git add fails
+        staged: attempt_workspace.StagedAttempt | None = None
         head_sha = ""
         try:
             if is_folder_task(task):
@@ -813,7 +912,14 @@ class Runner:
             step(f"Worktree on branch {task.branch} (from origin/{task.base})")
 
             starting_head = self._git(wt, "rev-parse", "HEAD") if task.policy_key else ""
-            proc = self._run_agent(task, wt, step)
+            if task.policy_key:
+                # HU-08: the worker sees only its granted files, in a copy of the
+                # worktree; the worktree itself (and its .git) is never mounted.
+                staged = self._stage_attempt(task, wt, step)
+                self._check_cancelled(task)
+                proc = self._run_agent(task, staged.root, step)
+            else:
+                proc = self._run_agent(task, wt, step)
             self._check_cancelled(task)
             task.artifacts = collect_worktree_artifacts(wt, self.store.dir, task.id, task.summary)
             if task.artifacts:
@@ -822,15 +928,22 @@ class Runner:
             if proc.returncode != 0:
                 raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log.")
 
-            if task.policy_key and self.policy_bridge is not None:
+            if task.policy_key and self.policy_bridge is not None and staged is not None:
                 from .workflow_bridge import parse_git_porcelain_z
                 branch = self._git(wt, "symbolic-ref", "--short", "HEAD")
                 if branch != task.branch or self._git(wt, "rev-parse", "HEAD") != starting_head:
                     raise RuntimeError("Managed worker changed its assigned Git branch or commit.")
-                changed, deleted = parse_git_porcelain_z(self._git_status_z(wt))
-                ok, reason = self.policy_bridge.verify_completion(
-                    task, changed_paths=changed, deleted_paths=deleted, complete=True, root=wt,
-                )
+                ok, reason, change = self._check_staged(task, staged)
+                if ok:
+                    refused = self._publish_staged(task, staged, change, wt)
+                    if refused:
+                        ok, reason = False, refused
+                if ok:
+                    # Belt and braces: Git must see exactly the published paths.
+                    changed, deleted = parse_git_porcelain_z(self._git_status_z(wt))
+                    extra = sorted(set(changed + deleted) - set(change.changed + change.deleted))
+                    if extra:
+                        ok, reason = False, "Policy violation: unexpected worktree changes: " + ", ".join(extra[:10])
                 if not ok:
                     self._discard(task, repo_dir, wt)
                     wt = None
@@ -864,6 +977,9 @@ class Runner:
                 body = f"Task from Baton, done by {AGENTS.get(task.agent, task.agent)}.\n\n{task.details}".strip()
                 self._write_git(task, repo_dir, *ident, "commit", "-m", f"{task.title}\n\n{body}", cwd=wt)
                 head_sha = self._git(wt, "rev-parse", "HEAD", check=False)
+                if task.policy_key and self.policy_bridge is not None:
+                    commit = head_sha
+                    self.policy_bridge.attest_commit(task, lambda rel: self._git_blob(wt, commit, rel))
                 step("Changes committed")
                 self._check_cancelled(task)
 
@@ -931,6 +1047,11 @@ class Runner:
             task.message = str(exc)[:500]
             self._log(task, f"!! {task.message}")
         finally:
+            if staged is not None:
+                try:
+                    attempt_workspace.discard(staged)
+                except (OSError, attempt_workspace.StagingError) as exc:
+                    self._log(task, f"!! The attempt workspace was not removed ({type(exc).__name__})")
             if task.finished and wt is not None and repo_dir is not None:
                 self._cleanup_worktree(task, repo_dir, wt)
             task.finished_at = time.time()

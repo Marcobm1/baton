@@ -13,6 +13,15 @@ decision the owner takes (confirm the lead, approve the mandate or one attempt,
 override the lead, resume, Stop) is recorded with the fixed owner identity
 `OWNER_ID`: Huo has one owner, and the routes are behind its access key and
 CSRF check, so the identity comes from the server, never from the browser.
+
+HU-08: a host success is never enough. The coordinator's reviewer is
+`HostEvidenceReview` (`orchestration_review.py`): the host checks its own
+evidence, then an independent colleague (a lead other than the worker) reviews
+it with Town Hall's AI-02 `EvidenceReviewer`. Budget quotes use the host's own
+cost per turn (`PolicyExecutionBridge.cost_per_turn`). Leads and reviewers get
+no path: the lead's first plan reads host-made text snapshots
+(`planning_snapshots`), and in the app both answer through
+`colleague_transport` (their CLI in the sandbox, on an empty folder).
 """
 
 from __future__ import annotations
@@ -31,6 +40,7 @@ from typing import Any
 
 from townhall import Participant
 from townhall.workflow import (
+    Artifact,
     AttemptKey,
     BudgetLimits,
     Capability,
@@ -49,8 +59,10 @@ from townhall.workflow import (
 from townhall.workflow_coordinator import WorkflowCoordinator
 from townhall.workflow_host import HostRunnerAdapter, HuoBridgeClient
 from townhall.workflow_lead import ReadOnlyLeadAdapter
-from townhall.workflow_policy import GateDecision, request_digest, task_capabilities
+from townhall.workflow_policy import GateDecision, request_digest, task_capabilities, validate_artifact_path
 from townhall.workflow_store import EventKind, JournalConflict, WorkflowJournal, WorkflowView
+
+from .orchestration_review import HostEvidenceReview, recorded_verdicts, verdict_summary
 
 log = logging.getLogger(__name__)
 
@@ -71,6 +83,10 @@ WRITE_OPERATIONS = frozenset({
 CLOSED_STATES = frozenset({WorkflowState.COMPLETED, WorkflowState.FAILED, WorkflowState.CANCELLED})
 RUNNING_STATES = frozenset({WorkflowState.ACTIVE, WorkflowState.PAUSED, WorkflowState.STOPPING})
 GATE_MINUTES = 10
+# What the lead sees of the workspace when it drafts the first plan (HU-08).
+MAX_SNAPSHOT_FILES = 40
+MAX_SNAPSHOT_FILE_BYTES = 32 * 1024
+MAX_SNAPSHOT_CHARS = 120_000
 MAX_GOAL = 2000
 MAX_LINE = 500
 MAX_LINES = 10
@@ -121,23 +137,60 @@ def capability_text(cap: Capability) -> str:
     return f"{cap.operation.value} {cap.scope}"
 
 
-def _bounded_listing(root: Path, *, limit: int = 200, depth: int = 3) -> str:
-    """A short list of relative file names, so a lead planning for a work folder
-    (which it cannot open: it is not a git repository) knows what is there."""
+def _listed_files(root: Path, *, limit: int = 200, depth: int = 3) -> tuple[list[str], bool]:
+    """Up to `limit` relative file names (no hidden ones, no links), and whether
+    the list was cut."""
     names: list[str] = []
     base = len(root.parts)
     for current, dirs, files in os.walk(root):
         here = Path(current)
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))[:50]
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and not (here / d).is_symlink())[:50]
         if len(here.parts) - base >= depth:
             dirs[:] = []
         for name in sorted(files):
-            if name.startswith("."):
+            if name.startswith(".") or (here / name).is_symlink():
                 continue
             names.append(here.joinpath(name).relative_to(root).as_posix())
             if len(names) >= limit:
-                return "\n".join(names) + "\n…"
-    return "\n".join(names)
+                return names, True
+    return names, False
+
+
+def _bounded_listing(root: Path, *, limit: int = 200, depth: int = 3) -> str:
+    """A short list of relative file names, so the lead knows what is there."""
+    names, cut = _listed_files(root, limit=limit, depth=depth)
+    return "\n".join(names) + ("\n…" if cut else "")
+
+
+def planning_snapshots(resource: Resource, root: Path) -> dict[Artifact, str]:
+    """Text snapshots the host reads for the lead's first plan (HU-07/HU-08).
+
+    The lead never gets a path: Town Hall only accepts host-made text keyed by
+    `Artifact`, and shows each one only if a read grant covers it. Small text
+    files come first, shallow ones and README/STATUS before the rest; binary,
+    undecodable, excluded (`.git`, `.env*`, keys, provider folders) and large
+    files are left out, and the total is bounded."""
+    names, _ = _listed_files(root)
+    names.sort(key=lambda rel: (rel.count("/"), not rel.casefold().startswith(("readme", "status")), rel))
+    out: dict[Artifact, str] = {}
+    total = 0
+    for rel in names:
+        if len(out) >= MAX_SNAPSHOT_FILES or total >= MAX_SNAPSHOT_CHARS:
+            break
+        try:
+            validate_artifact_path(rel)
+            path = root / rel
+            if path.stat().st_size > MAX_SNAPSHOT_FILE_BYTES:
+                continue
+            text = path.read_bytes().decode("utf-8")
+        except (OSError, ValueError):   # excluded path, unreadable, or not UTF-8 text
+            continue
+        if "\x00" in text:
+            continue
+        text = text[: MAX_SNAPSHOT_CHARS - total]
+        out[Artifact(resource, rel)] = text
+        total += len(text)
+    return out
 
 
 class OrchestrationService:
@@ -154,6 +207,8 @@ class OrchestrationService:
         clock: Callable[[], datetime] | None = None,
         spawn: Callable[[Callable[[], None]], None] | None = None,
         lead_timeout: float = 300.0,
+        review_adapters: Callable[[], Any] | None = None,
+        review_timeout: float = 300.0,
     ) -> None:
         self.bridge = bridge
         self.journal = WorkflowJournal(Path(data_dir) / "orchestration.sqlite3", clock=clock)
@@ -163,6 +218,8 @@ class OrchestrationService:
         self.allow_writes = allow_writes
         self._spawn = spawn or self._thread
         self.lead_timeout = lead_timeout
+        self._review_adapters = review_adapters
+        self.review_timeout = review_timeout
         self._locks: dict[str, threading.RLock] = {}
         self._locks_guard = threading.Lock()
         self._planning: dict[str, float] = {}
@@ -200,9 +257,42 @@ class OrchestrationService:
         meta = self._meta(objective_id)
         worker = worker_id or meta["worker_id"] or "claude-code"
         worker_model = meta["worker_model"]
-        client = HuoBridgeClient(self.bridge, model_for_worker=lambda _w: (worker_model, ""))
+        costs = {p: c for p in LEAD_PROVIDERS if (c := self.bridge.cost_per_turn(p))}
+        client = HuoBridgeClient(self.bridge, cost_per_turn=costs, model_for_worker=lambda _w: (worker_model, ""))
         host = HostRunnerAdapter(self.journal, client, worker)
-        return WorkflowCoordinator(host, actor_id="huo-coordinator")
+        reviewer = HostEvidenceReview(
+            self.journal, self.bridge, adapters=self._reviewer_adapters, reviewer_for=self._reviewer,
+            timeout_seconds=self.review_timeout,
+        )
+        return WorkflowCoordinator(host, reviewer, actor_id="huo-coordinator")
+
+    def _reviewer_adapters(self) -> Any:
+        return (self._review_adapters or self._lead_adapters)()
+
+    def _reviewer_ids(self, view: WorkflowView, worker_id: str, leads: Iterable[str] = ()) -> list[str]:
+        """Colleagues who may review the worker's results: leads other than the worker."""
+        ids = list(leads)
+        if not ids and view.mandate is not None:
+            ids = [p.provider_id for p in view.mandate.eligible_providers if p.role == "lead"]
+        if view.active_lead_id:
+            ids.insert(0, view.active_lead_id)
+        return [p for p in dict.fromkeys(ids)
+                if p and p != worker_id and self.bridge.automation_allowed(p) is True]
+
+    def _reviewer(self, objective_id: str, worker_id: str) -> Participant | None:
+        """The independent reviewer (AI-02): the active lead if it is not the
+        worker, otherwise the next lead in the mandate whose live signals are all
+        affirmative right now (HU-07). OpenCode needs a model."""
+        view = self.load(objective_id)
+        meta = self._meta(objective_id)
+        for pid in self._reviewer_ids(view, worker_id):
+            model = meta["lead_model"] if pid == view.active_lead_id else ""
+            if pid == "opencode" and not model:
+                continue
+            if self.bridge.colleague_denial(pid):
+                continue
+            return Participant(pid, PROVIDER_LABELS.get(pid, pid), pid, model)
+        return None
 
     def load(self, objective_id: str) -> WorkflowView:
         view = self.journal.load(objective_id)
@@ -332,14 +422,19 @@ class OrchestrationService:
         meta = self._meta(objective_id)
         resource = view.objective.resources[0]
         resolved = self.bridge.resolve_resource(resource)
-        workspace, context = "", ""
-        if resolved is not None and resource.kind == ResourceKind.REPOSITORY:
-            workspace = str(resolved.path)   # read in a disposable worktree
-        elif resolved is not None:
-            context = f"Files in work folder {resource.key!r}:\n" + _bounded_listing(resolved.path)
+        if resolved is None:
+            raise OrchestrationError("The workspace is not available on this computer.")
+        # HU-07: the lead gets no path, only host-made text snapshots, each one covered
+        # by an exact read grant from the owner (who chose this workspace).
+        snapshots = planning_snapshots(resource, resolved.path)
+        grants = tuple(Capability(Operation.READ_ARTIFACT, resource, a.path) for a in snapshots)
+        kind = "repository" if resource.kind == ResourceKind.REPOSITORY else "work folder"
+        context = (f"Files in {kind} {resource.key!r} (the text of the first {len(snapshots)} "
+                   f"is attached below as granted inputs):\n" + _bounded_listing(resolved.path))
         lead = Participant(lead_id, PROVIDER_LABELS.get(lead_id, lead_id), lead_id, meta["lead_model"])
         adapter = ReadOnlyLeadAdapter(self._lead_adapters(), timeout_seconds=self.lead_timeout)
-        proposal = adapter.propose_plan(lead, view.objective, lead_epoch=epoch, workspace=workspace, context=context)
+        proposal = adapter.propose_plan(lead, view.objective, lead_epoch=epoch, workspace=snapshots,
+                                        grants=grants, context=context)
         reason = (proposal.rationale or "Initial workflow plan.").strip()[:2000]
         self._coordinator(objective_id).install_plan(proposal.plan, actor_id=lead_id, reason=reason)
 
@@ -415,6 +510,12 @@ class OrchestrationService:
                 raise OrchestrationError("That colleague cannot be the worker.")
             if worker_id == "opencode" and not worker_model.strip():
                 raise OrchestrationError("OpenCode needs a model (provider/model).")
+            reviewers = [p for p in self._reviewer_ids(view, worker_id, lead_ids)
+                         if p != "opencode" or (p == view.active_lead_id and self._meta(objective_id)["lead_model"])]
+            if not reviewers:
+                raise OrchestrationError(
+                    "Results need an independent review: allow a lead other than the worker."
+                )
             limits = {
                 "max_attempts": (max_attempts, 1, 5), "max_concurrent": (max_concurrent, 1, 4),
                 "max_turns": (max_turns, 1, 200), "max_minutes": (max_minutes, 1, 240),
@@ -661,7 +762,7 @@ class OrchestrationService:
             elif ev.kind in (EventKind.LEAD_RECOMMENDED, EventKind.LEAD_CONFIRMED, EventKind.LEAD_OVERRIDDEN):
                 last_error = ""
         rec = view.lead_recommendation
-        tasks = self._dag(view)
+        tasks = self._dag(view, recorded_verdicts(self.journal, objective_id))
         mandate = view.mandate
         host_mandate = self.bridge.get_mandate(objective_id) if mandate is not None else None
         pending = view.pending_gate
@@ -752,7 +853,7 @@ class OrchestrationService:
             "closed": state in CLOSED_STATES,
         }
 
-    def _dag(self, view: WorkflowView) -> list[dict[str, Any]]:
+    def _dag(self, view: WorkflowView, verdicts: dict[str, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         plan = view.plan
         if plan is None:
             return []
@@ -768,7 +869,7 @@ class OrchestrationService:
         attempts: dict[str, list[dict[str, Any]]] = {}
         for record in view.attempts.values():
             key = record.request.key
-            attempts.setdefault(key.task_id, []).append(self._attempt(key, record))
+            attempts.setdefault(key.task_id, []).append(self._attempt(key, record, verdicts or {}))
         out = []
         for task_id in order:
             task = by_id[task_id]
@@ -784,7 +885,7 @@ class OrchestrationService:
             })
         return out
 
-    def _attempt(self, key: AttemptKey, record: Any) -> dict[str, Any]:
+    def _attempt(self, key: AttemptKey, record: Any, verdicts: dict[str, dict[str, Any]]) -> dict[str, Any]:
         settlement = record.settlement
         host = None
         try:
@@ -804,6 +905,8 @@ class OrchestrationService:
                 url = str(item.get("url", ""))
                 # Only a GitHub https link becomes clickable; anything else is shown as text.
                 entry |= {"url": url, "safe_url": url if url.startswith("https://github.com/") else ""}
+            elif kind == "report":
+                entry |= {"sha256": str(item.get("sha256", ""))}
             evidence.append(entry)
         return {
             "number": key.number,
@@ -812,5 +915,7 @@ class OrchestrationService:
             "outcome": settlement.outcome.value if settlement is not None else "",
             "reason": settlement.reason if settlement is not None else (host.reason if host is not None else ""),
             "usage": dict(settlement.usage) if settlement is not None and settlement.usage is not None else None,
+            "usage_unknown": settlement is not None and settlement.usage is None,
             "evidence": evidence,
+            "review": verdict_summary(verdicts.get(settlement.result_id or "")) if settlement is not None else None,
         }

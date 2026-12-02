@@ -85,11 +85,83 @@ returns the original observation. An interrupted legacy PR job or a launched
 writer in a work folder can have external effects. Its host attempt stays
 unresolved pending verification, without automatic settlement or republication.
 
+## Containment, evidence review and quota (HU-08)
+
+Closes the [HU-04 findings](https://github.com/Marcobm1/townhall/blob/main/docs/hu-04-audit.md#hu-08--huo-containment-evidence-and-budget-integration)
+for worker isolation, evidence and budget. The pilot write lock
+(`BATON_ORCHESTRATION_WRITES`) stays off until HU-04 rechecks everything.
+
+**A staging folder per attempt** (`baton/attempt_workspace.py`). A managed worker
+never runs in the registered work folder or in the task worktree. The runner
+copies only the files the task's own read, write or delete capabilities cover
+into `<data>/attempts/attempt-*`, never `.git` and never a link, with a size
+limit (20 000 files, 512 MiB). The Docker sandbox mounts that copy. When the
+worker ends, every file is hashed against the copy's baseline; Check 6 judges
+that list. Only then, under the same authority check as the launch
+(`publication_fence`: Stop, revocation, epoch, expiry, approval), are the
+changes copied to the folder or the worktree — and only if none of those paths
+changed meanwhile. A failed, refused, cancelled or stopped attempt deletes the
+copy and leaves the registered inputs exactly as they were. Startup removes
+copies a crash left behind. In a repository the worktree is then committed on
+its local branch as in HU-06, and the written files are re-hashed from the
+commit's blobs (`attest_commit`), so the evidence matches what Git stored.
+
+For example, a task granted `write_artifact drafts/` in a folder that also holds
+`private.txt` runs on a copy with `drafts/` only; a stray `notes.txt` it writes
+is a policy violation and never reaches the folder.
+
+**Evidence review on the normal path** (`baton/orchestration_review.py`). The
+coordinator no longer accepts a task because the host said "succeeded".
+`HostEvidenceReview` first checks the host's own record without any model: the
+settlement must match the attempt, and every item must resolve and match its
+SHA-256 (files in the folder, blobs of the recorded commit, the worker's final
+report that the host stored). An expected output with no verified file, a
+missing or changed file, or no evidence at all rejects the result. Only then a
+colleague other than the worker, from a different provider, reviews it with
+Town Hall's AI-02 `EvidenceReviewer`; a pass must cite evidence, and errors
+fail closed. Each verdict is a journal note, so after a restart the same result
+gets the same verdict without asking again. The page shows it on each attempt.
+
+**Prompt-only colleagues** (`baton/colleague_transport.py`). Since HU-07 Town
+Hall refuses a colleague turn (plan or review) unless the transport gives the
+model no files or tools of the host. Huo now runs that turn's CLI inside the
+policy sandbox on a fresh, empty, read-only `/workspace`, and only when Huo's
+live signals for that provider (automation, sandbox ready, quota above the
+floor) all say yes. The lead's first plan reads host-made text snapshots
+(`planning_snapshots`: up to 40 small UTF-8 files, README/STATUS first, no
+`.env`, keys, `.git` or provider folders), each covered by an exact read grant,
+plus a listing of names.
+
+**Quota reservations.** The unit is `quota_percent:<agent>` (% of the
+provider's 5-hour window, as the Quotas page reads it). The host's quote is
+`BATON_ORCHESTRATION_QUOTA_PER_TURN` (default 1 %) × the mandate's turn cap; a
+request that reserves less is refused. An attempt is admitted and started only
+if the quota left, minus every other queued, running or unresolved reservation,
+stays above `BATON_ORCHESTRATION_QUOTA_FLOOR` (default 25 %). Unknown quota
+refuses. Usage the CLI does not report stays unknown, so the journal charges
+the whole reservation; it is a measured zero only when the host knows no
+worker started (refused or fenced before launch).
+
+| Alternative | Why not |
+| --- | --- |
+| Run the worker in the folder and roll back on failure | A cancelled or killed worker can leave half-written files, and a rollback can overwrite the owner's own edits made meanwhile. |
+| Bind-mount only the granted paths of the worktree | One mount per grant, folder grants still expose their ungranted files, and writes would land in the real folder before Check 6; a copy holds only what is granted. |
+| Keep the host CLIs as colleagues | Town Hall's HU-07 contract refuses them: they can read the whole computer. |
+| Charge measured usage only | The CLIs do not report a price or quota share per call; unknown must not look like zero. |
+
+Still open for HU-04 and the pilot: the sandbox's provider network has no
+destination allowlist, and a worker whose plan grants no `network_fetch` runs
+with `--network=none`, which also keeps a remote CLI from reaching its own API;
+the pilot must pick providers and an egress setting that work and are
+acceptable. External publication (push, PR) stays off for managed jobs; the
+owner publishes a reviewed local branch by hand. The default floor and
+per-turn quote are first estimates for Marco to confirm.
+
 ## Verification
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_hu08_containment.py
 pytest -q
 ```
 

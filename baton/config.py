@@ -159,6 +159,11 @@ class Settings:
     # Town Hall orchestration (HU-03): mandates that change files (write, delete,
     # commit, PR) stay locked until the HU-04 audit; BATON_ORCHESTRATION_WRITES=1 unlocks them.
     orchestration_writes: bool = False
+    # HU-08 quota rules for orchestration attempts, in % of the provider's 5-hour
+    # window: never start one that would leave less than the floor, and reserve
+    # this much per allowed turn (the declared worst case of one turn).
+    orchestration_quota_floor: int = 25
+    orchestration_quota_per_turn: int = 1
     env_file: str = ""
 
     @classmethod
@@ -224,5 +229,7 @@ class Settings:
             tavily_api_key=os.environ.get("BATON_TAVILY_API_KEY", "").strip(),
             townhall_guest_exclude=[x.lower() for x in _csv("BATON_TOWNHALL_GUEST_EXCLUDE")],
             orchestration_writes=os.environ.get("BATON_ORCHESTRATION_WRITES", "0") == "1",
+            orchestration_quota_floor=int(os.environ.get("BATON_ORCHESTRATION_QUOTA_FLOOR", "25") or 25),
+            orchestration_quota_per_turn=int(os.environ.get("BATON_ORCHESTRATION_QUOTA_PER_TURN", "1") or 1),
             env_file=loaded_env,
         )

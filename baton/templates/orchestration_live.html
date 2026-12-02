@@ -65,14 +65,17 @@
             {% if at.outcome %}<span class="th-pill is-{{ at.outcome }}">{{ t.get('or_out_' ~ at.outcome, at.outcome) }}</span>
             {% elif at.status %}<span class="th-pill is-running">{{ at.status }}</span>{% endif %}
             {% if at.job_id %}<a href="/tasks/{{ at.job_id|urlencode }}">{{ t.or_queue_task }}</a>{% endif %}
-            {% if at.usage %}<span class="muted">· {% for u, n in at.usage.items() %}{{ u }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+            {% if at.usage %}<span class="muted">· {% for u, n in at.usage.items() %}{{ u }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</span>
+            {% elif at.usage_unknown %}<span class="muted">· {{ t.or_usage_unknown }}</span>{% endif %}
             {% if at.reason %}<div class="muted">{{ at.reason }}</div>{% endif %}
+            {% if at.review %}<div class="orch-review"><span class="th-pill is-{{ 'succeeded' if at.review.accepted else 'failed' }}">{{ t.or_review_ok if at.review.accepted else t.or_review_no }}</span> <span class="muted">{{ at.review.reviewer }}</span>{% if at.review.summary %} · {{ at.review.summary }}{% endif %}</div>{% endif %}
             {% if at.evidence %}
             <ul class="orch-evidence">
               {% for ev in at.evidence %}
               <li>
                 {% if ev.kind == 'artifact' %}{{ t.or_ev_file }} <code>{{ ev.path }}</code> ({{ ev.action }}){% if ev.sha256 %} <span class="muted">sha256 {{ ev.sha256[:12] }}</span>{% endif %}
                 {% elif ev.kind == 'commit' %}{{ t.or_ev_commit }} <code>{{ ev.sha[:10] }}</code>{% if ev.branch %} <span class="muted">{{ ev.branch }}</span>{% endif %}
+                {% elif ev.kind == 'report' %}{{ t.or_ev_report }}{% if ev.sha256 %} <span class="muted">sha256 {{ ev.sha256[:12] }}</span>{% endif %}
                 {% elif ev.kind == 'pull_request' %}{{ t.or_ev_pr }} {% if ev.safe_url %}<a href="{{ ev.safe_url }}" rel="noopener noreferrer" target="_blank">{{ ev.safe_url }}</a>{% else %}<code>{{ ev.url }}</code>{% endif %}
                 {% else %}<code>{{ ev.kind }}</code>{% endif %}
               </li>

@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
-- 2026-12-02: GN-92: Town Hall session and schedule forms expose per-turn `turn_timeout_seconds` (10–600 s, default 120 s) wired through to `TownHallEngine` ([docs](docs/townhall.md#per-turn-time-limit-gn-92-2026-12-02)).
-- 2026-12-02: GN-87: empty states with a concrete next step on Tasks, Projects, Chat, Town Hall and Quotas ([docs](docs/design.md#empty-states-with-a-next-step-gn-87-2026-12-02)).
+- 2026-12-02: GN-89: PWA manifest adds localized home-screen shortcuts for New task (`/tasks/new`), Chat (`/chat`) and Quotas (`/quotas`).
 - 2026-12-02: GN-81: `/tasks` and the project inbox update in place (`data-live` parts), wait while you type, drag or select, and say "Updated X ago · Retry" ([docs](docs/live-updates.md)).
+- 2026-12-02: GN-91: self-updates and restarts wait for running Town Hall sessions; a session cut by a restart shows as interrupted ([docs](docs/townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -40,8 +40,6 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [GN-88] Accessibility of script-built menus and dialogs: keyboard, focus, 44 px targets (#8)
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-89] Home-screen shortcuts in the manifest: New task, Chat, Quotas (#9)
-  Recommended: claude-code, sonnet, low
 - [ ] [GN-90] Section title and Project › Task in the phone's top bar (#10)
   Recommended: claude-code, sonnet, low
 - [ ] [GN-93] (Marco) Add `Analisis=C:\IA\pruebas-opencode\analisis-orca-t3code` to BATON_WORK_FOLDERS, restart
@@ -95,9 +93,9 @@ links:
 - 2026-12-01 (claude-code): HU-03 records every orchestration decision as the server-side owner; mandates grant exactly the plan's capabilities, and those that change files stay locked until HU-04 (`BATON_ORCHESTRATION_WRITES=1`) ([docs](docs/orchestration-interface.md)).
 
 ## Log
+- 2026-12-02 (gemini): GN-89: added localized `shortcuts` (`/tasks/new`, `/chat`, `/quotas`) to `/manifest.webmanifest` in `baton/routes/api.py` and `baton/i18n.py`; expanded PWA manifest test in `tests/test_design.py`.
 - 2026-12-02 (gemini): GN-92: exposed `turn_timeout_seconds` (10–600 s, default 120 s) on Town Hall session and schedule forms, wired to `SessionConfig`/`ScheduleSpec`; added form, clamping, schedule and engine tests in `tests/test_townhall.py`.
 - 2026-12-02 (gemini): GN-87: shared `.empty-state` pattern and bilingual next-step CTAs across Tasks, Projects, Chat, Town Hall and Quotas; 11 tests (including Playwright contrast/interaction checks) in `tests/test_empty_states.py`.
 - 2026-12-02 (claude-code): GN-81: `static/live.js` (`BatonLive.hold`/`refresh`, `baton:live` event), `task-queue.js` rebinds after updates instead of reloading; 4 tests in `tests/test_live_updates.py`, 3 browser tests in `tests/test_live_updates_browser.py`.
 - 2026-12-02 (claude-code): GN-91: `TownHallService.bind_updates()` and `recover_interrupted()`, `interrupted` status on the pages; 7 tests in `tests/test_townhall_updates.py` and `tests/test_self_update.py`. Added GN-98 (a Codex goal test fails on this PC, also on main).
 - 2026-12-02 (claude-code): GN-97: `task_new` copies `status_project_id`/`status_task_id` from the original (`open_map_item`); 2 tests in `tests/test_map_tick.py`.
-- 2026-12-02 (claude-code): HU-08 from the `wip/hu-08-early` draft, adapted to HU-06/HU-07; 18 tests in `tests/test_hu08_containment.py`.

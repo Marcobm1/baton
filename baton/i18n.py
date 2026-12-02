@@ -969,6 +969,12 @@ STRINGS = {
         "tm_chain_up": "%s before",
         "tm_chain_down": "%s after",
         "tm_hint_tm1": "Drag ports to link · double-click lane: new task · L direction · M auto/manual · [ ] spacing · 0 fit · Ctrl+Z undo",
+        "shortcut_new_task": "New task",
+        "shortcut_new_task_desc": "Start a new agent task",
+        "shortcut_chat": "Chat",
+        "shortcut_chat_desc": "Open local and agent chat",
+        "shortcut_quotas": "Quotas",
+        "shortcut_quotas_desc": "Check plan quota windows",
 
         # Empty states with a next step (GN-87)
         "empty_open_chat": "Open chat",
@@ -1967,6 +1973,12 @@ STRINGS = {
         "tm_chain_up": "%s antes",
         "tm_chain_down": "%s después",
         "tm_hint_tm1": "Arrastra los puntos para unir · doble clic en carril: nueva tarea · L dirección · M auto/manual · [ ] espaciado · 0 ajustar · Ctrl+Z deshace",
+        "shortcut_new_task": "Nueva tarea",
+        "shortcut_new_task_desc": "Iniciar una nueva tarea de agente",
+        "shortcut_chat": "Chat",
+        "shortcut_chat_desc": "Abrir el chat local y de agentes",
+        "shortcut_quotas": "Cuotas",
+        "shortcut_quotas_desc": "Consultar las ventanas de cuota",
 
         # Empty states with a next step (GN-87)
         "empty_open_chat": "Abrir chat",

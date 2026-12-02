@@ -40,12 +40,17 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [GN-100] (Marco) Start Docker Desktop, run `baton egress-check claude-code` and `baton egress-check opencode`, confirm the HU-10 pilot profile
   Both must print PASS; evidence in `<data>/egress-checks/`. Fix a wrong host list with `BATON_EGRESS_HOSTS_<AGENT>` ([profile](docs/orchestration-bridge.md#pilot-profile-proposed-for-marco-to-confirm)). Keep writes locked.
-- [ ] [GN-99] Count Codex turns on the host so Codex can work and review in orchestration (after: GN-100)
+- [ ] [GN-101] Count Codex turns on the host so Codex can work and review in orchestration (after: GN-100)
   HU-10 refuses Codex: `codex exec` has no turn limit. Run it with `--json`, count tool/agent items while it runs, stop
   the container at the mandate's cap, read the summary from the last agent message; same for colleague turns.
   Verify: hermetic tests with a fake JSONL stream that crosses the cap.
   Recommended: claude-code, opus, high
 ### Machines and alerts (MA)
+- [ ] [GN-99] Telegram reports rewritten in plain language by a small model, with a fallback queue
+  A model (Sonnet 5.5 first) rewrites each finished task's report: what happened, why it matters, what Marco must do.
+  Fallback queue set on /machines; if all fail, today's report goes out unchanged ([spec](docs/plain-telegram-reports.md)).
+  Verify: fake models for the rewrite, a fallback, all failing, masking and the off switch.
+  Recommended: claude-code, opus, high
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 
@@ -64,8 +69,8 @@ links:
 
 ## Log
 - 2026-12-02 (claude-code): HU-10: `baton/egress.py` + `egress_proxy.py`, `baton egress-check`, `PolicyExecutionBridge.admit_colleague`/`turn_cap_denial`, colleague `--max-turns`/`steps`; 20 tests in `tests/test_hu10_limits.py`.
+- 2026-12-02 (claude-code): added GN-99 (plain-language Telegram reports with a fallback model queue; Marco's idea).
 - 2026-12-02 (gemini): GN-77: atomic `pending` + `permission`/`permission_done` ordering before subprocess I/O in `agent_chat.py`, `chat_claude.py`, `chat_codex.py`; regression test for all 3 transports in `tests/test_chat_goal.py` + 50 Windows runs.
 - 2026-12-02 (gemini): GN-88: keyboard/focus/aria-expanded/44 px/non-colour updates across `base.html`, `theme.js`, `lightbox.js`, `chat*`, `task-queue.js`, `task-map*`, `style.css`; 6 tests in `tests/test_accessibility.py` (1280 & 360 px Playwright).
 - 2026-12-02 (claude-code): HU-09: `attempt_workspace.Publication`, `bridge._recover_publications`/`mark_unresolved`, `HostEvidenceReader._absent`; 13 tests in `tests/test_hu09_publication.py`.
 - 2026-12-02 (claude-code): GN-82: finished Gemini's WIP (stopped by a 404): merged with GN-90's phone top bar, `conn_status` macro, `live.js` tracking, EN/ES strings; unit + real server-drop browser tests at 1280/360 px.
-- 2026-12-02 (claude-code): GN-83: `baton/chat_approvals.py` (pending + state), `Permission.created`, `AgentChats.open_chats`, `/approvals/...` redirect, `approval=` notice on /chat, 409 on a second answer; 4 tests in `tests/test_chat_approvals.py`.

@@ -39,6 +39,11 @@ links:
   Verify: bridge + page tests with a fake interrupted run.
   Recommended: claude-code, opus, high
 ### Machines and alerts (MA)
+- [ ] [GN-99] Telegram reports rewritten in plain language by a small model, with a fallback queue
+  A model (Sonnet 5.5 first) rewrites each finished task's report: what happened, why it matters, what Marco must do.
+  Fallback queue set on /machines; if all fail, today's report goes out unchanged ([spec](docs/plain-telegram-reports.md)).
+  Verify: fake models for the rewrite, a fallback, all failing, masking and the off switch.
+  Recommended: claude-code, opus, high
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 
@@ -56,9 +61,9 @@ links:
 - 2026-12-02 (claude-code): GN-83: inbox lists only approvals of open chats (in memory); links go through `/approvals/<chat>/<id>`, which re-checks; a second answer gets 409 "Already answered" or 404 "Expired" ([docs](docs/agents-chat.md#approvals-in-needs-attention-gn-83-2026-12-02)).
 
 ## Log
+- 2026-12-02 (claude-code): added GN-99 (plain-language Telegram reports with a fallback model queue; Marco's idea).
 - 2026-12-02 (gemini): GN-77: atomic `pending` + `permission`/`permission_done` ordering before subprocess I/O in `agent_chat.py`, `chat_claude.py`, `chat_codex.py`; regression test for all 3 transports in `tests/test_chat_goal.py` + 50 Windows runs.
 - 2026-12-02 (gemini): GN-88: keyboard/focus/aria-expanded/44 px/non-colour updates across `base.html`, `theme.js`, `lightbox.js`, `chat*`, `task-queue.js`, `task-map*`, `style.css`; 6 tests in `tests/test_accessibility.py` (1280 & 360 px Playwright).
 - 2026-12-02 (claude-code): HU-09: `attempt_workspace.Publication`, `bridge._recover_publications`/`mark_unresolved`, `HostEvidenceReader._absent`; 13 tests in `tests/test_hu09_publication.py`.
 - 2026-12-02 (claude-code): GN-82: finished Gemini's WIP (stopped by a 404): merged with GN-90's phone top bar, `conn_status` macro, `live.js` tracking, EN/ES strings; unit + real server-drop browser tests at 1280/360 px.
 - 2026-12-02 (claude-code): GN-83: `baton/chat_approvals.py` (pending + state), `Permission.created`, `AgentChats.open_chats`, `/approvals/...` redirect, `approval=` notice on /chat, 409 on a second answer; 4 tests in `tests/test_chat_approvals.py`.
-- 2026-12-02 (claude-code): GN-86: `followup_start` in `routes/tasks.py`, `Runner._start_ref`, `start_from` column, prompt and review notes, EN/ES form notices; 7 tests in `tests/test_followup_pr.py` with a real git origin.

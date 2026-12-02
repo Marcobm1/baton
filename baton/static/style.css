@@ -648,6 +648,13 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 
 /* UX-2: Projects filter bar, Needs attention tray, live card activity, deliveries, git diff stats */
 .proj-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+/* "Updated 2 min ago · Retry" on pages updated in place (static/live.js, GN-81). */
+.page-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.page-head .live-status, .live-status { margin: 0; color: var(--muted); }
+.live-status.is-failed { color: var(--warn); }
+.live-retry { display: inline; background: transparent; border: 0; padding: .35rem .2rem; margin: -.35rem 0; color: inherit;
+  font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.live-retry:hover { background: transparent; color: var(--ink); }
 .attn-box { margin: 0 0 1.15rem; padding: .7rem .95rem; border-radius: var(--radius-sm);
   background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); }
 .attn-eyebrow { margin: 0 0 .5rem; }

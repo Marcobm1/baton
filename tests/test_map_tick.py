@@ -280,3 +280,62 @@ def test_map_chain_asks_run_again_for_merged_work(tmp_path, monkeypatch):
     assert len(ctx.store.all()) == 1
     assert client.post(url + "&confirm=true&run_again=true", headers=headers, json=plan).status_code == 200
     assert {t.status_task_id for t in ctx.store.all() if t.status == "queued"} == {"HU-03", "HU-04"}
+
+
+def _failed_run(ctx) -> Task:
+    """HU-03's first run, which failed: the owner presses "Continue" on it (GN-97)."""
+    run = _merged_run(merged=False, pr_url="", status="failed", summary="Tests failed.")
+    ctx.store.save(run)
+    return run
+
+
+def test_continue_on_a_map_task_keeps_its_map_link(tmp_path, monkeypatch):
+    app, ctx, hall = _app(tmp_path, monkeypatch)
+    monkeypatch.setattr(ctx.runner, "agents_available", lambda: {
+        "codex": "", "claude-code": "", "opencode": "missing", "gemini": "missing", "local": "missing"})
+    client = TestClient(app)
+    _failed_run(ctx)
+    form = client.get("/tasks/new", params={"followup": "hu03"}).text
+    assert 'name="status_project_id" value="x/hall"' in form and 'name="status_task_id" value="HU-03"' in form
+    assert 'href="/p/x/hall?tab=map#HU-03"' in form and "map-link-dropped" not in form
+    assert 'value="local:codex" checked' in form and 'value="local:claude-code"' in form
+    # The owner picks another agent for the follow-up; the link stays.
+    response = client.post("/tasks", data={
+        "csrf": ctx.csrf_token, "followup": "hu03", "repo": "x/demo", "title": "Follow-up: [HU-03] Map",
+        "details": "Fix the tests.", "where": "local:claude-code",
+        "status_project_id": "x/hall", "status_task_id": "HU-03"}, follow_redirects=False)
+    assert response.status_code == 303
+    follow = ctx.store.get(response.headers["location"].split("/")[-1])
+    assert (follow.agent, follow.status, follow.repo) == ("claude-code", "queued", "x/demo")
+    assert (follow.status_project_id, follow.status_task_id) == ("x/hall", "HU-03")
+    # The map sees it running, and "Queue after" HU-04 reuses it instead of starting HU-03 again.
+    assert client.get("/api/projects/x/hall/map").json()["running"]["HU-03"]["id"] == follow.id
+    url = f"/api/projects/x/hall/map/chain?target=HU-04&sha={hall.status_sha}"
+    plan = client.post(url, headers={"X-Baton-CSRF": ctx.csrf_token}).json()
+    assert plan["tasks"][0]["existing"] == follow.id and plan["tasks"][1]["title"].startswith("[HU-04]")
+    # A second follow-up while this one is queued is refused, like a second map launch.
+    again = client.post("/tasks", data={
+        "csrf": ctx.csrf_token, "followup": "hu03", "repo": "x/demo", "title": "Again", "where": "local:codex",
+        "status_project_id": "x/hall", "status_task_id": "HU-03"}, follow_redirects=False)
+    assert again.status_code == 409 and "already queued or running" in again.json()["detail"]
+    # When it merges, GN-80 ticks HU-03 in its own project.
+    calls = []
+    github = type("G", (), {"tick_map_task": lambda self, *a: calls.append(a) or True})()
+    follow.status, follow.merged, follow.pr_url = "done", True, PR
+    assert tick_in_project(github, follow, lambda text: None) == " Ticked HU-03 in the STATUS.md of x/hall."
+    assert calls and calls[0][:3] == ("x/hall", "HU-03", PR)
+
+
+def test_continue_on_a_finished_map_item_runs_unbound(tmp_path, monkeypatch):
+    app, ctx, hall = _app(tmp_path, monkeypatch, HALL.replace("- [ ] [HU-03]", "- [x] [HU-03] 2026-12-01"))
+    client = TestClient(app)
+    _failed_run(ctx)
+    form = client.get("/tasks/new", params={"followup": "hu03"}).text
+    assert 'name="status_task_id"' not in form and "back-to-map" not in form
+    assert "HU-03 is no longer open on its project&#39;s map" in form
+    response = client.post("/tasks", data={
+        "csrf": ctx.csrf_token, "followup": "hu03", "repo": "x/demo", "title": "Follow-up: [HU-03] Map",
+        "where": "local:codex"}, follow_redirects=False)
+    assert response.status_code == 303
+    follow = ctx.store.get(response.headers["location"].split("/")[-1])
+    assert (follow.status_project_id, follow.status_task_id) == ("", "")

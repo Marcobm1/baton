@@ -93,3 +93,23 @@ nothing. If the branch moved, Baton reads it again and retries once.
 **Why the link is sometimes missing.** As in the cross-project review (GN-69),
 a different repository may have a different audience: a PR in a private
 repository (or one Baton cannot see) is not linked; the tick keeps the date.
+
+## "Continue" on a map task (GN-97)
+
+Decision, 2026-12-02.
+
+**Need.** "Continue" on a finished task opens the new-task form with the
+original's repository, agent and report, but it dropped the task's map link
+(`status_project_id`, `status_task_id`). The follow-up then looked like an
+unrelated task: it was not ticked on merge (GN-80), the map did not show its
+item as running, and "Queue after" on a later item started that item again
+next to the follow-up.
+
+**What changed.** When the original was a map task and its item is still open
+on its project's map (unchecked, not owner-only, still runs in that
+repository), the form carries the link as hidden fields, like a launch from the
+map. The server then applies the usual map checks: one queued or running run
+per item, and "Run again" if an earlier run already merged. The agent, model
+and effort are only preselected from the original; the owner can pick another
+agent for the follow-up. If the item is no longer open, the form says so and
+the follow-up runs as an ordinary task.

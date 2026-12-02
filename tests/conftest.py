@@ -4,11 +4,28 @@ Huo runs the whole suite on the owner's PC before every self-update. Since
 GN-46/GN-65 that PC has the agents' Docker image and signed-in volumes, so the
 real ``sandbox_setup()`` said "ready" there and tests that expect All
 permissions to be unavailable failed only on that PC, blocking updates (GN-70).
+
+The PC also has Codex's own session logs in ``~/.codex``. ``Settings`` reads
+them by default, so a Codex chat goal saw the owner's real quota and stopped
+with "quota" whenever his Codex window was under 10 % (GN-98).
 """
+
+import os
+from pathlib import Path
 
 import pytest
 
-from baton import agent_chat
+from baton import agent_chat, config, ping, quotas
+
+
+def _host_codex_homes() -> set[Path]:
+    homes = {Path(config.Settings.codex_home), Path.home() / ".codex"}
+    if os.environ.get("CODEX_HOME"):
+        homes.add(Path(os.environ["CODEX_HOME"]))
+    return {p.resolve() for p in homes}
+
+
+_HOST_CODEX_HOMES = _host_codex_homes()
 
 
 @pytest.fixture(autouse=True)
@@ -18,3 +35,19 @@ def _host_sandbox_not_ready(monkeypatch):
     # patches this name again; tests of ``baton.sandbox`` itself are unaffected.
     monkeypatch.setattr(agent_chat, "sandbox_setup",
                         lambda agent, image: [{"step": "image", "command": ""}])
+
+
+@pytest.fixture(autouse=True)
+def _host_codex_logs_hidden(monkeypatch):
+    # As on a computer where Codex never ran: the host's Codex home reads no
+    # quota windows. A test that wants readings writes logs under its own
+    # ``tmp_path`` (or patches ``quotas.all_windows``), which still work.
+    real = quotas.codex_windows
+
+    def codex_windows(codex_home, *args, **kwargs):
+        if Path(codex_home).resolve() in _HOST_CODEX_HOMES:
+            return []
+        return real(codex_home, *args, **kwargs)
+
+    monkeypatch.setattr(quotas, "codex_windows", codex_windows)
+    monkeypatch.setattr(ping, "codex_windows", codex_windows)

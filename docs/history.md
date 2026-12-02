@@ -515,6 +515,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Log
+- 2026-12-02 (claude-code): GN-81: `static/live.js` (`BatonLive.hold`/`refresh`, `baton:live` event), `task-queue.js` rebinds after updates instead of reloading; 4 tests in `tests/test_live_updates.py`, 3 browser tests in `tests/test_live_updates_browser.py`.
 - 2026-12-02 (claude-code): GN-91: `TownHallService.bind_updates()` and `recover_interrupted()`, `interrupted` status on the pages; 7 tests in `tests/test_townhall_updates.py` and `tests/test_self_update.py`. Added GN-98 (a Codex goal test fails on this PC, also on main).
 - 2026-12-02 (claude-code): GN-97: `task_new` copies `status_project_id`/`status_task_id` from the original (`open_map_item`); 2 tests in `tests/test_map_tick.py`.
 - 2026-12-02 (claude-code): HU-08 from the `wip/hu-08-early` draft, adapted to HU-06/HU-07; 18 tests in `tests/test_hu08_containment.py`.
@@ -530,6 +531,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 
 ### Done recently
+- 2026-12-02: GN-87: empty states with a concrete next step on Tasks, Projects, Chat, Town Hall and Quotas ([docs](docs/design.md#empty-states-with-a-next-step-gn-87-2026-12-02)).
 - 2026-12-02: GN-89: PWA manifest adds localized home-screen shortcuts for New task (`/tasks/new`), Chat (`/chat`) and Quotas (`/quotas`).
 - 2026-12-02: GN-81: `/tasks` and the project inbox update in place (`data-live` parts), wait while you type, drag or select, and say "Updated X ago · Retry" ([docs](docs/live-updates.md)).
 - 2026-12-02: GN-92: Town Hall session and schedule forms expose per-turn `turn_timeout_seconds` (10–600 s, default 120 s) wired through to `TownHallEngine` ([docs](docs/townhall.md#per-turn-time-limit-gn-92-2026-12-02)).

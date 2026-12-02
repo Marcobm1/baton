@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from baton import chat_goal, quotas
 from baton.chat_goal import GoalState
 from baton.chat_queue import PromptQueue
+from baton.config import Settings
 from test_agents_phase2 import _events, _make_app, _wait
 from test_chat_plan import start
 from test_work_folders import env  # noqa: F401  (a chat with the fake ACP agent)
@@ -216,6 +217,19 @@ def test_claude_code_and_codex_follow_the_same_loop(tmp_path, monkeypatch, agent
         assert automatic(events) == [(1, 2), (2, 2)] and ended(events) == [("cap", "2")]
         assert [e.get("goal") for e in events if e["type"] == "user"] == ["start", "continue", "continue"]
         assert len([e for e in events if e["type"] == "done"]) == 3
+
+
+def test_the_owners_real_codex_quota_never_reaches_a_test(tmp_path):
+    # GN-98: the app above uses the default Codex home, which on the owner's PC holds
+    # his real logs; under 10 % left, the Codex goal stopped with "quota" before any turn.
+    assert quotas.codex_windows(Settings().codex_home) == []
+    assert not [v for v in quotas.all_windows(tmp_path, Settings().codex_home) if v["provider"] == "codex"]
+    # A Codex home a test writes itself is still read.
+    (tmp_path / "sessions").mkdir()
+    (tmp_path / "sessions" / "a.jsonl").write_text(
+        '{"timestamp": "2026-12-02T10:00:00Z", "payload": {"rate_limits": '
+        '{"primary": {"used_percent": 95, "window_minutes": 300}}}}\n', encoding="utf-8")
+    assert [(w.kind, w.used) for w in quotas.codex_windows(tmp_path)] == [("5h", 95.0)]
 
 
 def test_a_turn_that_went_wrong_never_continues_and_the_owner_always_goes_first():

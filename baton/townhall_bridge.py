@@ -14,6 +14,7 @@ from __future__ import annotations
 import contextlib
 import itertools
 import logging
+import math
 import threading
 import time
 import uuid
@@ -67,6 +68,9 @@ DEFAULT_GUEST_POOL = (
 
 MIN_PARTICIPANTS = 2
 MAX_PARTICIPANTS = 4
+MIN_TURN_TIMEOUT_SECONDS = 10
+MAX_TURN_TIMEOUT_SECONDS = 600
+DEFAULT_TURN_TIMEOUT_SECONDS = 120
 VALID_PROVIDERS = ("claude-code", "codex", "gemini", "opencode")
 PROVIDER_LABELS = {
     "claude-code": "Claude Code",
@@ -510,6 +514,14 @@ class TownHallService:
                 active.mark_done()
 
 
+def clamp_turn_timeout(value: float) -> float:
+    """Clamp per-turn timeout to [MIN_TURN_TIMEOUT_SECONDS, MAX_TURN_TIMEOUT_SECONDS]."""
+    val = float(value)
+    if not math.isfinite(val):
+        return float(DEFAULT_TURN_TIMEOUT_SECONDS)
+    return max(float(MIN_TURN_TIMEOUT_SECONDS), min(float(MAX_TURN_TIMEOUT_SECONDS), val))
+
+
 def build_schedule_spec(
     *,
     name: str,
@@ -520,6 +532,7 @@ def build_schedule_spec(
     mode: str = "council",
     debate_rounds: int = 1,
     max_duration_seconds: float = 600.0,
+    turn_timeout_seconds: float = DEFAULT_TURN_TIMEOUT_SECONDS,
     moderator_id: str = "claude",
     interval_hours: float = 168.0,
     allowed_hours: str = "",
@@ -535,6 +548,7 @@ def build_schedule_spec(
         guest_pool=list(guest_pool or ()),
         debate_rounds=max(0, min(3, int(debate_rounds))),
         max_duration_seconds=max(30.0, min(3600.0, float(max_duration_seconds))),
+        turn_timeout_seconds=clamp_turn_timeout(turn_timeout_seconds),
         moderator_id=moderator_id or "claude",
         interval_hours=max(1.0, float(interval_hours)),
         allowed_hours=allowed_hours.strip(),

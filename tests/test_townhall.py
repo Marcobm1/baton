@@ -490,7 +490,7 @@ def test_townhall_first_screen_is_the_short_form_and_the_history(tmp_path, monke
     # Visible: the question, the folder and the participants. Folded: everything else.
     for name in ('name="topic"', 'name="folder"', 'name="participant_provider"'):
         assert name in new
-    for name in ('name="mode"', 'name="rounds"', 'name="moderator"'):
+    for name in ('name="mode"', 'name="rounds"', 'name="moderator"', 'name="turn_timeout_seconds"'):
         assert name in advanced and name not in new
     # The folded fields stay inside the same form, so their defaults are sent.
     assert "</form>" not in advanced and "</form>" in rest
@@ -762,3 +762,142 @@ def test_the_page_follows_a_scheduled_run_live_and_can_stop_it(tmp_path, monkeyp
     kinds = [json.loads(line[6:])["type"] for line in body.splitlines() if line.startswith("data: {")]
     assert kinds[0] == "session_started" and kinds[-1] == "session_cancelled"
     _wait(lambda: svc.store.get(sid).status == "cancelled")
+
+
+def test_townhall_turn_timeout_form_clamping_and_schedule_persistence(tmp_path, monkeypatch):
+    """GN-92: per-turn timeout defaults to 120 s, caps at 600 s, and is exposed on both forms."""
+    from baton.townhall_bridge import (
+        DEFAULT_TURN_TIMEOUT_SECONDS,
+        MAX_TURN_TIMEOUT_SECONDS,
+        MIN_TURN_TIMEOUT_SECONDS,
+        clamp_turn_timeout,
+    )
+
+    assert clamp_turn_timeout(120) == 120.0
+    assert clamp_turn_timeout(5) == float(MIN_TURN_TIMEOUT_SECONDS)
+    assert clamp_turn_timeout(9999) == float(MAX_TURN_TIMEOUT_SECONDS)
+    assert clamp_turn_timeout(float("nan")) == float(DEFAULT_TURN_TIMEOUT_SECONDS)
+    assert clamp_turn_timeout(float("inf")) == float(DEFAULT_TURN_TIMEOUT_SECONDS)
+
+    for lang, label in (("en", "Turn limit (s)"), ("es", "Límite por turno (seg.)")):
+        app = _make_app(tmp_path / lang, monkeypatch, lang=lang)
+        html = TestClient(app).get("/townhall").text
+        assert html.count('name="turn_timeout_seconds"') == 2
+        assert html.count(label) == 2
+        assert f'min="{MIN_TURN_TIMEOUT_SECONDS}" max="{MAX_TURN_TIMEOUT_SECONDS}" value="{DEFAULT_TURN_TIMEOUT_SECONDS}"' in html
+
+    app = _make_app(tmp_path / "post", monkeypatch, lang="en")
+    client = TestClient(app, follow_redirects=False)
+    csrf = app.state.ctx.csrf_token
+
+    seen_configs: list[SessionConfig] = []
+    real_start = app.state.ctx.townhall.start_session
+
+    def _capture_start(cfg: SessionConfig, **kwargs):
+        seen_configs.append(cfg)
+        return real_start(cfg, **kwargs)
+
+    monkeypatch.setattr(app.state.ctx.townhall, "start_session", _capture_start)
+
+    base_form = {
+        "csrf": csrf,
+        "topic": "Review architecture",
+        "mode": "council",
+        "rounds": "0",
+        "max_seconds": "600",
+        "guest_scope": "none",
+        "demo_mode": "1",
+        "participant_provider": ["gemini", "codex"],
+        "participant_model": ["gemini-4-neon", "gpt-5.6-astra"],
+    }
+    # Omitted -> 120 s default; explicit 360 -> 360 s; out of range -> clamped to [10, 600].
+    for submitted, expected in ((None, 120.0), ("360", 360.0), ("9999", 600.0), ("2", 10.0)):
+        payload = dict(base_form)
+        if submitted is not None:
+            payload["turn_timeout_seconds"] = submitted
+        resp = client.post("/townhall", data=payload)
+        assert resp.status_code == 303
+        sid = resp.headers["location"].rsplit("/", 1)[-1]
+        _wait_session_done(client, sid)
+        assert seen_configs[-1].turn_timeout_seconds == expected
+
+    # Schedules persist turn_timeout_seconds with the same default and upper bound.
+    schedule_cases = (
+        ("Default sched", None, 120.0),
+        ("Slow models", "420", 420.0),
+        ("Capped sched", "1500", 600.0),
+    )
+    for name, submitted, _expected in schedule_cases:
+        payload = {
+            "csrf": csrf,
+            "name": name,
+            "topic": "Weekly review",
+            "interval_hours": "24",
+            "max_seconds": "1200",
+            "guest_scope": "none",
+            "participant_provider": ["gemini", "codex"],
+            "participant_model": ["gemini-4-neon", "gpt-5.6-astra"],
+        }
+        if submitted is not None:
+            payload["turn_timeout_seconds"] = submitted
+        r = client.post("/townhall/schedules", data=payload)
+        assert r.status_code == 303
+    by_name = {s["name"]: s for s in client.get("/api/townhall").json()["schedules"]}
+    for name, _submitted, expected in schedule_cases:
+        assert by_name[name]["turn_timeout_seconds"] == expected
+
+
+def test_townhall_turn_timeout_reaches_engine_turns(tmp_path, monkeypatch):
+    """GN-92: turn_timeout_seconds chosen on the form reaches TownHallEngine turn requests."""
+    app = _make_app(tmp_path, monkeypatch, lang="en")
+    seen_timeouts: list[tuple[str, float]] = []
+
+    def _record_timeout(request):
+        seen_timeouts.append((request.phase, request.timeout_seconds))
+        return "Conclusion: looks good."
+
+    app.state.ctx.townhall._custom_adapter = CallableAdapter(_record_timeout)
+    client = TestClient(app, follow_redirects=False)
+    csrf = app.state.ctx.csrf_token
+
+    # Session started from the form with 420 s per turn and a 1800 s total budget.
+    resp = client.post("/townhall", data={
+        "csrf": csrf,
+        "topic": "Compare two large repos",
+        "mode": "council",
+        "rounds": "1",
+        "max_seconds": "1800",
+        "turn_timeout_seconds": "420",
+        "moderator": "0",
+        "guest_scope": "none",
+        "participant_provider": ["gemini", "opencode"],
+        "participant_model": ["gemini-4-neon", "opencode-go/deepseek-v4-pro"],
+    })
+    assert resp.status_code == 303
+    sid = resp.headers["location"].rsplit("/", 1)[-1]
+    data = _wait_session_done(client, sid)
+    assert data["status"] == "completed"
+    phases = {phase for phase, _ in seen_timeouts}
+    assert {"independent", "debate", "synthesis"} <= phases
+    assert all(timeout == 420.0 for _, timeout in seen_timeouts)
+
+    # Scheduled run also forwards its saved turn_timeout_seconds to the engine.
+    seen_timeouts.clear()
+    r_sc = client.post("/townhall/schedules", data={
+        "csrf": csrf,
+        "name": "Deep review",
+        "topic": "Check both repos",
+        "interval_hours": "24",
+        "max_seconds": "1200",
+        "turn_timeout_seconds": "360",
+        "guest_scope": "none",
+        "participant_provider": ["gemini", "opencode"],
+        "participant_model": ["gemini-4-neon", "opencode-go/glm-5.3"],
+    })
+    assert r_sc.status_code == 303
+    sched_id = client.get("/api/townhall").json()["schedules"][0]["id"]
+    run_resp = client.post(f"/townhall/schedules/{sched_id}/run", data={"csrf": csrf})
+    assert run_resp.status_code == 303
+    sched_sid = run_resp.headers["location"].rsplit("/", 1)[-1]
+    assert _wait_session_done(client, sched_sid)["status"] == "completed"
+    assert seen_timeouts and all(timeout == 360.0 for _, timeout in seen_timeouts)

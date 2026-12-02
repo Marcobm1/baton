@@ -96,14 +96,18 @@
             <input id="th-max-seconds" name="max_seconds" type="number" min="10" max="3600" value="600">
           </div>
           <div>
+            <label for="th-turn-timeout">{{ t.th_turn_timeout }}</label>
+            <input id="th-turn-timeout" name="turn_timeout_seconds" type="number" min="{{ turn_timeout_min }}" max="{{ turn_timeout_max }}" value="{{ turn_timeout_default }}">
+          </div>
+        </div>
+
+        <div class="th-row">
+          <div>
             <label for="th-moderator">{{ t.th_moderator }}</label>
             <select id="th-moderator" name="moderator" data-th-moderator>
               <option value="0">{{ t.th_moderator_pick }}</option>
             </select>
           </div>
-        </div>
-
-        <div class="th-row">
           <div>
             <label for="th-guest">{{ t.th_guest_pool }}</label>
             <select id="th-guest" name="guest_scope">
@@ -283,6 +287,10 @@
         <div>
           <label for="sc-max">{{ t.th_max_seconds }}</label>
           <input id="sc-max" name="max_seconds" type="number" min="30" max="3600" value="600">
+        </div>
+        <div>
+          <label for="sc-turn-timeout">{{ t.th_turn_timeout }}</label>
+          <input id="sc-turn-timeout" name="turn_timeout_seconds" type="number" min="{{ turn_timeout_min }}" max="{{ turn_timeout_max }}" value="{{ turn_timeout_default }}">
         </div>
       </div>
 

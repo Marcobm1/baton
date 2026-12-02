@@ -56,6 +56,7 @@
         <span class="attn-tag">{{ t['attn_' ~ item.kind] }}{% if item.count > 1 %} ({{ item.count }}){% endif %}</span>
         <strong>{{ item.project }}</strong>
         <span class="attn-label">{{ item.label|truncate(72, True, '…') }}</span>
+        {% if item.waiting is defined %}<span class="attn-wait small muted" title="{{ item.folder }}">{{ t.attn_waiting.format(time=(item.waiting|dur) if item.waiting >= 60 else '<1m') }}</span>{% endif %}
       </a>
       {% endfor %}
     </div>

@@ -1164,3 +1164,45 @@ normal use the chosen folder is the repository itself, and that works.
 So the container can make Windows-native edits, and a separate host mode is not
 needed for that. This keeps the permission boundary simple: All permissions
 always means "inside the container, this folder only".
+
+## Approvals in "Needs attention" (GN-83, 2026-12-02)
+
+A conversation in Confirm mode stops until the owner allows or denies each
+command or edit. The question used to show only on the chat page (and as a
+Telegram reminder after 30 s). Now the projects page lists it first in its
+"Needs attention" box: the agent, what it asks, how long it has waited and a
+link to the thread. Idea from Orca's phone inbox, approvals first
+([review](orca-t3code-review.md), item 3).
+
+**What is listed.** Only what the server can verify: the questions in the
+`pending` map of a conversation that is open right now
+(`chat_approvals.pending`, over `AgentChats.open_chats()`). Nothing is stored:
+a restart ends the conversations and empties the list with them. The waiting
+time comes from `Permission.created`. Local-model harness runs are left out:
+their questions live in a single request stream, with no thread to link to.
+
+**Checked again on open.** The link is `/approvals/<chat>/<id>`, not the thread
+itself. It looks the question up again (`chat_approvals.state`): still pending,
+it redirects to `/chat?agent=…&thread=…`, where the question waits with its
+buttons (a running turn is replayed on reload). Otherwise it redirects to the
+same thread with `approval=answered` or `approval=expired`, and the page says
+so. The `agent` and `thread` in the link are used only when the conversation is
+gone; the chat page accepts only those two notice values.
+
+**Checked again on answer.** A second answer (another device, an old page) used
+to get "This request is no longer pending". Now the server reads the
+question's `permission_done` event: `allowed`/`denied` answers 409 "Already
+answered"; `timeout`, `cancelled` (turn stopped, chat closed) or no event
+answers 404 "Expired". The chat page labels the question with either.
+
+**Freshness.** The box is part of `#projects-live`, so it refreshes every 60 s
+without a reload ([live updates](live-updates.md)); answering and coming back
+to `/` shows it gone at once.
+
+### Verified
+
+`tests/test_chat_approvals.py`, against the fake ACP agent: a pending write is
+listed with agent, waiting time and link, and the link leads to its thread; once
+answered it leaves the list, a second answer gets 409 and the old link says
+"already answered"; one denied by its timer, or in a closed conversation, says
+"expired".

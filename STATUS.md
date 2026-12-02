@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Show when the phone has lost Huo
+next: Read-only patch view on a task with a PR
 updated: 2026-12-02
-updated_by: gemini
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -21,16 +21,9 @@ links:
 
 ## Next
 ### Ideas from Orca and T3 Code (OR)
-- [ ] [GN-82] Show when the phone has lost Huo (after: GN-81)
-  Status dot in the phone's top bar and the sidebar, `role="status"`, amber/red when fetches or streams fail, "Last data X min ago",
-  retry on `visibilitychange` (#2). Build on `static/live.js` (its failed state and Retry, [docs](docs/live-updates.md)).
-  Verify: browser test dropping the server (see `tests/test_live_updates_browser.py`).
-  Recommended: claude-code, sonnet, medium
-- [ ] [GN-83] Pending chat approvals in "Needs attention"
-  Agent, waiting time, link; re-checked on open and answer (#3). Verify: listed, answered, expired.
-  Recommended: claude-code, opus, high
 - [ ] [GN-84] Read-only patch view on a task with a PR
-  Per-file on demand, one column, tied to the shown commit, size limit (#4). Verify: fake PR, 360 px.
+  On `/tasks/{id}`, list the PR's changed files (next to GN-85's `Hub.pull_state`); open each file's patch on demand,
+  one column, tied to the shown commit, with a size limit (#4 in `docs/orca-t3code-review.md`). Verify: fake PR, 360 px.
   Recommended: claude-code, opus, high
 - [ ] [GN-88] Accessibility of script-built menus and dialogs: keyboard, focus, 44 px targets (#8)
   Recommended: claude-code, sonnet, medium
@@ -62,18 +55,21 @@ links:
 
 ## Decisions
 - 2026-12-02 (gemini): GN-94: check work-folder hard links on objective creation (not `GET /townhall`) and re-render `/townhall` with HTTP 400 naming the files; Check 3–5 remain ([docs](docs/orchestration-bridge.md#early-work-folder-hard-link-check-gn-94-2026-12-02)).
+- 2026-12-02 (claude-code): GN-82: `static/live.js` wraps same-origin `fetch`/`EventSource` and probes `/healthz` (30 s idle, 10 s degraded, at once on return) instead of a heartbeat stream per tab ([docs](docs/live-updates.md#connection-indicator-gn-82-2026-12-02)).
+- 2026-12-02 (claude-code): GN-83: inbox lists only approvals of open chats (in memory); links go through `/approvals/<chat>/<id>`, which re-checks; a second answer gets 409 "Already answered" or 404 "Expired" ([docs](docs/agents-chat.md#approvals-in-needs-attention-gn-83-2026-12-02)).
 - 2026-12-02 (claude-code): GN-86: a follow-up of an open PR starts from its branch (`Task.start_from`, checked live on form, submit and run) and opens its own PR against the base ([docs](docs/task-details.md#continue-on-a-task-whose-pr-is-still-open-gn-86-2026-12-02)).
 - 2026-12-02 (claude-code): GN-76: on STATUS.md-only conflicts the base branch's file wins and the task's own lines are re-applied (`baton/status_merge.py`); any other conflicting file still leaves the PR open ([docs](docs/auto-merge.md#conflicts-that-are-only-statusmd-gn-76-2026-12-02)).
 - 2026-12-02 (gemini): GN-85: `Hub.pull_state` reads PR state on demand over REST (no background watcher, no cache, zero calls once merged); manual merges flip `task.merged` and clear cached open PRs ([docs](docs/task-details.md#live-pr-state-on-open-gn-85-2026-12-02)).
 - 2026-12-02 (gemini): GN-87: shared `.empty-state` (plus `.is-compact`) with real next-step actions across Tasks, Projects, Chat, Town Hall and Quotas; `/chat` offers switches only to backends that can open ([docs](docs/design.md#empty-states-with-a-next-step-gn-87-2026-12-02)).
 - 2026-12-02 (claude-code): GN-81: pages update by re-fetching themselves and swapping `data-live` parts (no JSON endpoint, no library); other pages keep the 300 s reload until they opt in ([docs](docs/live-updates.md)).
-- 2026-12-02 (claude-code): GN-91: work outside the queue holds updates through `Runner.add_update_guard()` and starts through `queue_admission()`; Town Hall is the first user ([docs](docs/townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
-- 2026-12-02 (claude-code): GN-97: a follow-up of a map task inherits its map link only while the item is still open there; otherwise it runs unbound and the form says so ([docs](docs/map-upkeep.md#continue-on-a-map-task-gn-97)).
 
 ## Log
 - 2026-12-02 (gemini): GN-94: `WorkspaceHardlinksError` + `find_hardlinks` check in `OrchestrationService.create_objective`, inline HTTP 400 error with preserved inputs on `/townhall` (EN/ES `or_hardlinks`), 3 tests in `tests/test_orchestration.py`.
+
+## Log
+- 2026-12-02 (claude-code): GN-82: finished Gemini's WIP (stopped by a 404): merged with GN-90's phone top bar, `conn_status` macro, `live.js` tracking, EN/ES strings; unit + real server-drop browser tests at 1280/360 px.
+- 2026-12-02 (claude-code): GN-83: `baton/chat_approvals.py` (pending + state), `Permission.created`, `AgentChats.open_chats`, `/approvals/...` redirect, `approval=` notice on /chat, 409 on a second answer; 4 tests in `tests/test_chat_approvals.py`.
 - 2026-12-02 (gemini): GN-90: `.mobile-loc` section title in `base.html`/`style.css` + `mobile_loc` breadcrumbs (`Project › Task`, `Projects › Name`, etc.) across detail templates; EN/ES tests in `tests/test_design.py`.
 - 2026-12-02 (claude-code): GN-86: `followup_start` in `routes/tasks.py`, `Runner._start_ref`, `start_from` column, prompt and review notes, EN/ES form notices; 7 tests in `tests/test_followup_pr.py` with a real git origin.
 - 2026-12-02 (claude-code): GN-98: autouse fixture in `tests/conftest.py` hides the host's Codex home from `quotas.codex_windows`/`ping`; regression test in `tests/test_chat_goal.py`; cause in `docs/self-update.md`.
 - 2026-12-02 (claude-code): GN-76: `status_merge.merge_status` + `review_merge.sync_with_base` (before the tests and on a 405, up to 3 rounds), `GitHubError.status`; 11 tests in `tests/test_status_merge.py` with fake repos; replayed GN-71/GN-50.
-- 2026-12-02 (gemini): GN-85: `Hub.pull_state` + `parse_pr_url` + shared `_classify_checks`, `.pr-state` strip on `/tasks/{id}` (bilingual EN/ES), manual-merge persistence; 15 tests in `tests/test_pr_state.py`.

@@ -157,9 +157,9 @@ def test_multi_turn_conversation_with_a_read_and_an_allowed_and_denied_write(env
     assert r.status_code == 200
     finished(chat)
     assert (scratch / "a.txt").read_text() == "first line\n"
-    # An answer works once.
+    # An answer works once; a second one is told it was already answered (GN-83).
     again = client.post(f"/api/agents/{cid}/permission", json={"id": perm["id"], "allow": False}, headers=headers)
-    assert again.status_code == 404
+    assert again.status_code == 409
     events = stream(env, cid)
     assert {"type": "permission_done", "id": perm["id"], "outcome": "allowed"}.items() <= next(
         e for e in events if e["type"] == "permission_done").items()

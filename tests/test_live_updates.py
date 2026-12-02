@@ -54,3 +54,30 @@ def test_queue_script_no_longer_reloads_on_a_timer():
     script = (Path(__file__).resolve().parents[1] / "baton" / "static" / "task-queue.js").read_text(encoding="utf-8")
     assert "setInterval" not in script
     assert "BatonLive.hold" in script and '"baton:live"' in script
+
+
+def test_connection_indicator_renders_in_sidebar_and_phone_top_bar(tmp_path, monkeypatch):
+    for lang, expected in (
+        ("en", ("Connected", "Reconnecting…", "Disconnected", "Last data %s")),
+        ("es", ("Conectado", "Reconectando…", "Sin conexión", "Últimos datos %s")),
+    ):
+        c = _web(tmp_path / lang, monkeypatch, tmp_path, tmp_path / f"gates-{lang}", lang=lang)
+        for path in ("/", "/tasks", "/quotas", "/chat"):
+            html = c.get(path).text
+            assert 'data-conn-status="sidebar"' in html, (lang, path)
+            assert 'data-conn-status="mobile"' in html, (lang, path)
+            assert html.count('class="conn-indicator" role="status"') == 2, (lang, path)
+            assert html.count("data-conn-retry") == 2, (lang, path)
+            for phrase in expected:
+                assert phrase in html, (lang, path, phrase)
+
+
+def test_live_script_observes_fetches_streams_and_visibility():
+    from pathlib import Path
+
+    script = (Path(__file__).resolve().parents[1] / "baton" / "static" / "live.js").read_text(encoding="utf-8")
+    assert "window.fetch =" in script
+    assert "window.EventSource =" in script
+    assert '"/healthz"' in script
+    assert '"visibilitychange"' in script
+    assert '"offline"' in script and '"online"' in script

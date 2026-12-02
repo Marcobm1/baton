@@ -138,6 +138,7 @@
 
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
+          {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}
           {% if not can_chat %}
           <div class="chat-setup">
             <div class="empty-state" data-empty-state="chat-setup">

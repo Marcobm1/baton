@@ -137,3 +137,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-90] 2026-12-02 Section title and Project › Task in the phone's top bar (#10)
 - [x] [GN-83] 2026-12-02 Pending chat approvals in "Needs attention"
 - [x] [GN-82] 2026-12-02 Show when the phone has lost Huo (after: GN-81)
+- [x] [GN-84] 2026-12-02 Read-only patch view on a task with a PR

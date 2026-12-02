@@ -64,6 +64,44 @@ actions:
   classification with `Hub.checks()`. Errors are logged and shown as a warning
   pill instead of breaking the page.
 
+## Read-only patch view (GN-84, 2026-12-02)
+
+A task with a GitHub pull request (and a token) shows **Changed files in the
+PR** under the PR state. Nothing is read from GitHub until it is opened:
+
+- **The list** (`GET /tasks/{id}/pr-files?sha=…`) asks GitHub for the PR (one
+  call) and then for `compare/{base}...{sha}` (one call). Three dots compare
+  from the merge base, which is the diff the PR itself shows. Each row has the
+  file's status (added, modified, renamed `old → new`, …) and its +/− counts.
+- **Each file's patch** (`GET /tasks/{id}/pr-files/patch?sha=…&path=…`) opens
+  on its own row, in one column (unified diff, long lines wrap instead of
+  scrolling sideways on a 360 px phone; the `+`/`-` sign stays in the text, so
+  colour is not the only cue). It makes no GitHub call: the commit's files are
+  kept in memory, and a commit's diff never changes. After a restart, or when
+  the commit has left that small cache (the last 4), it reads the list again.
+- **Tied to the commit shown.** GN-85's `Hub.pull_state` now also returns the
+  open PR's `head_sha`; the page puts it in the list's URL, and the list puts
+  it in every patch URL. If the PR has moved on when the list opens, it still
+  shows the page's commit and says so, with a link to reload. A merged task
+  reads no PR state on open, so its list uses the PR's head at that moment.
+- **Size limits** (`baton/pr_patch.py`): a patch over 1,500 lines or 150 KB is
+  not shown (the row says how many lines and links to GitHub), and at most
+  2 MB of patches are kept per commit. GitHub sends no patch for binary files,
+  renames without changes or diffs it finds too big; the row says so. GitHub
+  lists at most 300 files in a comparison, and the page says when it hits that.
+- **Safety:** the fragments are rendered by Jinja, so patch text is escaped and
+  never becomes HTML; the file is looked up by exact name in GitHub's answer
+  (never on disk), and the commit must be a full 40-character SHA.
+- **Without scripts** the list Baton recorded when it committed
+  (`task.diff_stat`) stays inside the closed section, with a link to the PR.
+
+Why the compare API and not `GET /pulls/{n}/files`: that endpoint always
+answers for the PR's current head, so a push between opening the page and
+opening a file would mix two versions. Why fragments and not JSON: Jinja
+already escapes, the strings are translated server-side, and the script stays
+a small loader (`static/pr-patch.js`). Left for later: line numbers, comments
+sent back to the agent (see `docs/orca-t3code-review.md`).
+
 ## "Continue" on a task whose PR is still open (GN-86, 2026-12-02)
 
 Before, "Continue" copied the task's text and PR link, but the new worktree

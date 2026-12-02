@@ -123,3 +123,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-81] 2026-12-02 Update the task list and the project inbox in place instead of reloading the page
 - [x] [GN-89] 2026-12-02 Home-screen shortcuts in the manifest: New task, Chat, Quotas (#9)
 - [x] [GN-87] 2026-12-02 Empty states with a next step on Tasks, Projects, Chat, Town Hall and Quotas (#7)
+- [x] [GN-85] 2026-12-02 Read the PR's state when a task page opens

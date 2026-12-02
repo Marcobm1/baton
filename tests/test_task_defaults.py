@@ -114,6 +114,7 @@ def test_continue_finished_task(tmp_path, monkeypatch):
         return [project], []
 
     monkeypatch.setattr(Hub, "load", load)
+    monkeypatch.setattr(Hub, "pull_state", lambda self, repo, number: asyncio.sleep(0, result=None))
     monkeypatch.setattr(web.Runner, "agents_available", lambda self: AVAILABLE)
     monkeypatch.setattr(web, "catalog", lambda agent: CATALOGS.get(agent, {}))
     monkeypatch.setattr(web, "opencode_models", lambda: OC)

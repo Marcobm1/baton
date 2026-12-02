@@ -17,7 +17,7 @@ from .. import ranking_view, task_defaults
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
-from ..github import GitHubError
+from ..github import GitHubError, parse_pr_url
 from ..task_models import opencode_groups
 from ..task_report import format_task_log, task_report
 from ..task_queue import StaleQueue, ordered_queue, queue_version
@@ -216,6 +216,15 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             report_error = True
     if task.status_task_id and task.finished:
         await asyncio.to_thread(ctx.runner.refresh_map_merge, task)
+    pr_state = None
+    pr_ref = parse_pr_url(task.pr_url)
+    if pr_ref and not task.merged:
+        pr_state = await ctx.hub.pull_state(*pr_ref)
+        if pr_state and pr_state["state"] in ("merged", "closed"):
+            ctx.hub.invalidate_pulls(pr_ref[0])
+            if pr_state["state"] == "merged":
+                task.merged = True
+                ctx.store.save(task)
     log = ctx.store.read_log(task.id)
     # A finished task whose item is still unchecked in STATUS.md (typical
     # after "no changes": it was already done) can be ticked from here.
@@ -245,7 +254,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             chat_thread = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
     return ctx.page(
         request, "task.html", "tasks", task=task, report=task_report(task, log), pending=pending,
-        structured=parse_structured_report(task.summary),
+        structured=parse_structured_report(task.summary), pr_state=pr_state,
         log="\n".join(rendered_log.splitlines()[-200:]), can_cancel=ctx.runner.can_cancel(task.id),
         report_error=report_error, ranking_job=ctx.store.record_task(task),
         queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,

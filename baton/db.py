@@ -376,6 +376,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # Durable AttemptKey link for policy-governed Town Hall orchestration tasks (HU-01).
         conn.execute("ALTER TABLE tasks ADD COLUMN policy_key TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_policy_key ON tasks(policy_key)")
+    if "start_from" not in cols:
+        # GN-86: the open PR branch a follow-up starts from ("" = the base branch).
+        conn.execute("ALTER TABLE tasks ADD COLUMN start_from TEXT NOT NULL DEFAULT ''")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")

@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
-from .agents import AGENTS, REVIEW_PROMPT, REVIEWED_AGENTS, extract_summary
+from .agents import AGENTS, REVIEW_PROMPT, REVIEWED_AGENTS, extract_summary, review_start_note
 from .git_lock import GitLockTimeout
 from .github import GitHubError
 from .ping import _NO_WINDOW, agent_env
@@ -106,6 +106,7 @@ def run_review(
     rtask = replace(task, agent=reviewer, model=model, effort=effort)
     prompt = REVIEW_PROMPT.format(author=AGENTS.get(task.agent, task.agent), repo=task.repo,
                                   branch=task.branch, base=task.base, title=task.title,
+                                  start_note=review_start_note(task),
                                   details=task.details or "(no more details)")
     if task.agent in REVIEWED_AGENTS:
         prompt += (

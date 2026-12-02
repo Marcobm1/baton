@@ -225,7 +225,7 @@ def extract_summary(output: str, marker: str = "BATON_SUMMARY", *, after: str = 
 REVIEW_PROMPT = """You are reviewing work that another AI agent ({author}) did for the task
 below in the repository {repo}, before it is merged. This folder is a git
 worktree on the branch `{branch}`; the work is the commits on top of
-`origin/{base}` (see `git log origin/{base}..HEAD` and `git diff origin/{base}...HEAD`).
+`origin/{base}` (see `git log origin/{base}..HEAD` and `git diff origin/{base}...HEAD`).{start_note}
 
 Rules:
 - First read the repository's AGENTS.md or CLAUDE.md and STATUS.md, and follow them.
@@ -254,7 +254,7 @@ Task: {title}
 
 PROMPT = """You are working on the task below for the repository {repo}.
 Baton created this folder for you: a git worktree of {repo} on the new branch
-`{branch}`, based on `{base}`. You are not in the owner's own working folder.
+`{branch}`, based on `{base}`.{start_note} You are not in the owner's own working folder.
 
 Rules:
 - First read the repository's AGENTS.md or CLAUDE.md and STATUS.md, and follow them.
@@ -354,11 +354,32 @@ def format_model_choices(
     return " | ".join(parts)
 
 
+def start_note(task: Task) -> str:
+    """GN-86: say that the worktree already holds an open PR's work, so the agent
+    builds on it instead of redoing it ("" for a task that starts from its base)."""
+    if not task.start_from:
+        return ""
+    return (f"\nIt starts from the head of the still-open pull request branch `{task.start_from}`"
+            f" (the earlier task this one follows up), so that work is already here; your pull"
+            f" request targets `{task.base}` and will include it.")
+
+
+def review_start_note(task: Task) -> str:
+    """GN-86: the commits of the open PR this follow-up started from were already
+    there; the reviewer judges only what this task added on top of them."""
+    if not task.start_from:
+        return ""
+    return (f"\nThe commits of `origin/{task.start_from}` belong to the earlier task's pull"
+            f" request, still open: review this task's work with"
+            f" `git diff origin/{task.start_from}...HEAD`.")
+
+
 def build_prompt(task: Task, *, choices: str = "", owner_tag: str = DEFAULT_OWNER_TAG) -> str:
     return PROMPT.format(
         repo=task.repo,
         branch=task.branch,
         base=task.base,
+        start_note=start_note(task),
         agent=task.agent,
         title=task.title,
         summary_request=SUMMARY_REQUEST,

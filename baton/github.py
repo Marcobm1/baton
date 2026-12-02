@@ -152,7 +152,9 @@ def _parse_time(value: str | None) -> dt.datetime | None:
 
 
 class GitHubError(RuntimeError):
-    pass
+    def __init__(self, message: str = "", status: int | None = None):
+        super().__init__(message)
+        self.status = status        # the HTTP status GitHub answered, when known
 
 
 class Hub:
@@ -717,7 +719,7 @@ class Hub:
             except ValueError:
                 why = ""
             raise GitHubError(f"GitHub did not merge the pull request ({r.status_code}"
-                              f"{': ' + why[:200] if why else ''}).")
+                              f"{': ' + why[:200] if why else ''}).", status=r.status_code)
 
     def delete_branch(self, repo: str, branch: str) -> bool:
         """Delete a merged `baton/*` remote branch (refuses any other branch name)."""

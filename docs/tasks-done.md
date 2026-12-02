@@ -56,6 +56,12 @@ to these IDs; agents do not need to read it.
   `reserve_update()` counts only queue tasks; a restart killed `b185da689e40` ([#11](docs/orca-t3code-review.md)). Verify: tests.
   Recommended: claude-code, opus, high
 - [x] [GN-92] 2026-12-02 Town Hall turn time limit on the form (120 s timed out DeepSeek and GLM every round)
+- [x] [GN-76] 2026-12-02 Resolve STATUS.md-only merge conflicts instead of leaving the PR open
+  On 2026-11-30 GN-50 and GN-71 stopped at "405: merge conflicts": STATUS.md and the archives changed on main while they ran.
+  When the only conflicts are STATUS.md and its archives, merge main into the branch, keep main's file, re-apply the task's own
+  lines (its tick, new tasks, decision, log), run `baton status compact`, push, wait for green CI, merge. Other conflicts: as today.
+  A new task ID that already exists on main gets the next free one (GN-71's GN-72 clashed). Verify with fake repos for each case.
+  Recommended: claude-code, opus, high
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

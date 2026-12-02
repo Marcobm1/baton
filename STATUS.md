@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Update the task list and the project inbox in place instead of reloading the page
+next: Show when the phone has lost Huo
 updated: 2026-12-02
 updated_by: claude-code
 open_source: true
@@ -14,18 +14,17 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: GN-81: `/tasks` and the project inbox update in place (`data-live` parts), wait while you type, drag or select, and say "Updated X ago · Retry" ([docs](docs/live-updates.md)).
 - 2026-12-02: GN-91: self-updates and restarts wait for running Town Hall sessions; a session cut by a restart shows as interrupted ([docs](docs/townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
 - 2026-12-02: GN-97: "Continue" on a map task keeps its map link while the item is open, so it is ticked on merge, shown running and not queued twice ([docs](docs/map-upkeep.md#continue-on-a-map-task-gn-97)).
-- 2026-12-02: HU-08 (Town Hall map): workers run on a copy of their granted files; results need checked evidence and an AI-02 review; quota keeps a floor ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Ideas from Orca and T3 Code (OR)
-- [ ] [GN-81] Update the task list and the project inbox in place instead of reloading the page
-  Fetch `data-live` parts, pause while typing/dragging, "Updated X ago · Retry" ([#1 of the review](docs/orca-t3code-review.md)). Verify: typed text survives.
-  Recommended: claude-code, opus, high
 - [ ] [GN-82] Show when the phone has lost Huo (after: GN-81)
-  Status dot, "Last data X min ago", retry on return (#2). Verify: browser test dropping the server.
+  Status dot in the phone's top bar and the sidebar, `role="status"`, amber/red when fetches or streams fail, "Last data X min ago",
+  retry on `visibilitychange` (#2). Build on `static/live.js` (its failed state and Retry, [docs](docs/live-updates.md)).
+  Verify: browser test dropping the server (see `tests/test_live_updates_browser.py`).
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-83] Pending chat approvals in "Needs attention"
   Agent, waiting time, link; re-checked on open and answer (#3). Verify: listed, answered, expired.
@@ -91,6 +90,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-12-02 (claude-code): GN-81: pages update by re-fetching themselves and swapping `data-live` parts (no JSON endpoint, no library); other pages keep the 300 s reload until they opt in ([docs](docs/live-updates.md)).
 - 2026-12-02 (claude-code): GN-91: work outside the queue holds updates through `Runner.add_update_guard()` and starts through `queue_admission()`; Town Hall is the first user ([docs](docs/townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
 - 2026-12-02 (claude-code): GN-97: a follow-up of a map task inherits its map link only while the item is still open there; otherwise it runs unbound and the form says so ([docs](docs/map-upkeep.md#continue-on-a-map-task-gn-97)).
 - 2026-12-02 (claude-code): HU-08: colleagues answer from the sandbox on an empty folder; quota floor 25 %, 1 %/turn; managed jobs never publish ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
@@ -98,12 +98,11 @@ links:
 - 2026-12-01 (claude-code): GN-80: Baton itself ticks (and archives) a map task in its project's STATUS.md when the task's PR merged in another repository, in one commit; a private source repo is not linked ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).
 - 2026-12-01 (claude-code): HU-03 records every orchestration decision as the server-side owner; mandates grant exactly the plan's capabilities, and those that change files stay locked until HU-04 (`BATON_ORCHESTRATION_WRITES=1`) ([docs](docs/orchestration-interface.md)).
 - 2026-12-01 (antigravity): Town Hall HU-01 reuses Huo's single `TaskStore`/`Runner`, CH-07 thread links, and hardened Docker sandbox with `tasks.policy_key`, enforcing DS-03 checks 3–6 against `host_mandates` and unconditionally disabling auto-merge ([docs](docs/orchestration-bridge.md)).
-- 2026-11-30: GN-71: detailed Telegram task reports; Short / Detailed on /machines ([how](docs/machines.md#detailed-telegram-task-reports-gn-71-2026-11-30)).
 
 ## Log
+- 2026-12-02 (claude-code): GN-81: `static/live.js` (`BatonLive.hold`/`refresh`, `baton:live` event), `task-queue.js` rebinds after updates instead of reloading; 4 tests in `tests/test_live_updates.py`, 3 browser tests in `tests/test_live_updates_browser.py`.
 - 2026-12-02 (claude-code): GN-91: `TownHallService.bind_updates()` and `recover_interrupted()`, `interrupted` status on the pages; 7 tests in `tests/test_townhall_updates.py` and `tests/test_self_update.py`. Added GN-98 (a Codex goal test fails on this PC, also on main).
 - 2026-12-02 (claude-code): GN-97: `task_new` copies `status_project_id`/`status_task_id` from the original (`open_map_item`); 2 tests in `tests/test_map_tick.py`.
 - 2026-12-02 (claude-code): HU-08 from the `wip/hu-08-early` draft, adapted to HU-06/HU-07; 18 tests in `tests/test_hu08_containment.py`.
 - 2026-12-02 (claude-code): added GN-97 ("Continue" on a map task keeps its map link), first merged as GN-96 and renumbered because HU-06 also took GN-96.
 - 2026-12-02 (claude-code): HU-06, finishing Codex's partial branch: `launch_fence` re-checks only authority (no Docker/quota probes under the cancel lock); managed jobs commit locally instead of failing; 6 new tests in `tests/test_workflow_bridge.py` and `tests/test_orchestration.py`.
-- 2026-12-01 (claude-code): GN-80: `Hub.tick_map_task` (one Git-data commit: tick + PR link + `compact`), `review_merge.tick_in_project` after a merge, `Runner.merged_map_run` guard + "Run again" on the form and map dialog; 9 tests in `tests/test_map_tick.py`.

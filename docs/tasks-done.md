@@ -117,3 +117,6 @@ to these IDs; agents do not need to read it.
 - [x] [CH-12] 2026-11-30 See the loop: each round shown as it happens (after: CH-10)
 - [x] [CH-13] 2026-11-30 Message while a local model works (after: CH-02)
 - [x] [CH-14] 2026-11-30 Check CH-07, CH-12 and CH-13 with the real agents and a local model (after: CH-13)
+
+### Ideas from Orca and T3 Code (OR)
+- [x] [GN-81] 2026-12-02 Update the task list and the project inbox in place instead of reloading the page

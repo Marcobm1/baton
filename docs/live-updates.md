@@ -1,0 +1,111 @@
+# Pages that update in place (GN-81, 2026-12-02)
+
+The task list (`/tasks`) and the project inbox (`/`, "Needs attention" and the
+project cards) used to reload the whole page with `<meta http-equiv="refresh">`
+(every 10 s on `/tasks` while something ran, every 300 s elsewhere), and
+`task-queue.js` reloaded `/tasks` every 10 s. A reload loses what the person
+was doing: a half-typed field, selected rows, scroll, an open `<details>`.
+Idea #1 of [the Orca and T3 Code review](orca-t3code-review.md).
+
+## How it works
+
+`baton/static/live.js` is loaded by `base.html` on every page and does nothing
+unless the page has an element with both an `id` and `data-live`:
+
+```html
+<div id="tasks-live" data-live="10"> ... </div>          <!-- every 10 s -->
+<div id="projects-live" data-live="60" data-live-src="/?status=active"> ... </div>
+{{ m.live_status() }}                                     <!-- "Updated 2 min ago · Retry" -->
+```
+
+1. Every `data-live` seconds (at least 5) it fetches the same page again, or
+   `data-live-src` when given. The projects page gives it so polling reads the
+   cached view and never `/?refresh=1`, which asks GitHub again.
+2. It parses the answer with `DOMParser`, takes the element with the same `id`
+   and replaces only its contents. Everything outside (listeners, the page
+   head, the scroll position) stays. If the HTML is the same as last time,
+   nothing is touched.
+3. Open `<details>` and keyboard focus are kept when the same element is still
+   there after the swap.
+4. After a swap it fires `baton:live` on `document`, so a page script can bind
+   the new elements again.
+
+There is no new endpoint: the server renders the same page as for a normal
+visit. That costs a full render per poll, which is cheap for these pages, and
+keeps one template as the only source of the markup.
+
+## When it waits
+
+An update never lands under the person's hands. It waits (and the status line
+says "Paused while you edit") while:
+
+- a text field, `<textarea>`, `<select>` or editable element anywhere on the
+  page has focus;
+- a field inside a live part differs from what the server sent (typed text,
+  a ticked checkbox such as selected queue rows, a changed `<select>`), even
+  after it loses focus, so typed text is never thrown away;
+- text inside a live part is selected (someone copying a title);
+- a page script holds it with `BatonLive.hold(fn)`; `task-queue.js` holds it
+  during a drag, a pending save, with rows selected or while an error shows;
+- the tab is hidden; it updates as soon as the tab is visible again if the
+  interval has passed, and also on `online` and when the page comes back from
+  the browser's back/forward cache.
+
+While held it looks again every 2 s, so the list catches up soon after the
+person stops.
+
+## Late and failed answers
+
+Each request gets a number. A newer request aborts the older one, and an
+answer that arrives after a newer request was sent is dropped, so an old list
+never overwrites a newer one. An answer that arrives after the person started
+typing is dropped too. A request is cut after 15 s.
+
+A failed request (network, a non-200 answer, or a redirect to another page such
+as sign-in) leaves the list as it was and turns the status line amber:
+"Could not update · Updated 3 min ago · Retry". **Retry** fetches at once.
+GN-82 builds the connection indicator on this.
+
+## The queue on `/tasks`
+
+`task-queue.js` used to bind its rows once and reload the page after every
+change. Now:
+
+- it is loaded outside `#tasks-live`, on every visit to `/tasks`, so it can
+  bind a queue that appears in a later update;
+- `setup()` binds the rows; on `baton:live` it runs again, and an
+  `AbortController` removes the window listeners of the previous run;
+- after a move, priority change or cancel it calls `BatonLive.refresh()`, which
+  fetches at once, ignores the holds and swaps even if nothing changed; it
+  reloads the page only if that fails.
+
+## Without scripts
+
+The pages keep their old reload inside `<noscript>`, so a browser without
+scripts still sees fresh data. The status line stays hidden.
+
+## Alternatives considered
+
+- **Swap the whole `<main>`**: simpler, but it would remove the queue's
+  listeners and any form outside the list.
+- **A JSON endpoint and client-side templates**: less data per poll, but the
+  markup would live twice (Jinja and JavaScript) and drift.
+- **Server-sent events**: instant, but a stream per open tab, and the task
+  list changes rarely enough that polling every 10–60 s is fine. Chat and the
+  task map already use streams where seconds matter.
+- **htmx or a similar library**: does this out of the box, but adds a
+  dependency for about 250 lines of plain JavaScript.
+
+Other pages still reload every 300 s from `base.html`; they can opt in by
+marking a part `data-live` and overriding the `refresh` block with
+`<noscript>{{ super() }}</noscript>`.
+
+## Tests
+
+- `tests/test_live_updates.py`: the pages mark their live parts, keep the
+  reload only in `<noscript>`, and the projects page never polls `?refresh=1`.
+- `tests/test_live_updates_browser.py` (opt-in, `BATON_VISUAL_SMOKE=1`, with
+  Playwright's fake clock): typed text and selected rows survive an update, the
+  list then updates without a reload, the queue still works on the new rows, a
+  failed update says so and Retry recovers; the project inbox shows a new
+  failed task in place.

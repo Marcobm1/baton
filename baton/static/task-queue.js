@@ -1,5 +1,9 @@
+// The queue on /tasks: select, move, drag and drop queued tasks.
+// static/live.js replaces #tasks-live while nothing is held, so setup() runs
+// again on the new rows after each update; the AbortController removes the
+// window listeners of the previous run.
 (() => {
-  const tools = document.getElementById("queue-tools");
+function setup(tools, signal) {
   const rows = [...document.querySelectorAll("[data-queue-id]")];
   const all = document.getElementById("queue-all");
   const error = document.getElementById("queue-error");
@@ -27,7 +31,8 @@
     try {
       const result = await fetch("/tasks/queue", {method: "POST", body});
       if (result.ok || result.status === 409) {
-        location.reload();
+        // Show the server's order in place; reload only if that fails.
+        if (!window.BatonLive || !await window.BatonLive.refresh()) location.reload();
         return true;
       }
       error.textContent = (await result.json()).detail || tools.dataset.error;
@@ -226,7 +231,7 @@
       setTimeout(() => { swallowClick = false; }, 0);
       return;
     }
-    // Settle into the gap, then save. The page reloads with the server's order.
+    // Settle into the gap, then save. The list is then replaced with the server's order.
     const slots = slotTops(choice.order, current);
     current.block.forEach(task => {
       task.row.classList.add("is-dropping");
@@ -295,26 +300,40 @@
       drag.clientY = event.clientY;
       move();
     }
-  });
+  }, {signal});
   addEventListener("pointerup", event => {
     if (armed && event.pointerId === armed.pointerId) disarm();
     if (drag && event.pointerId === drag.pointerId) end(false);
-  });
+  }, {signal});
   addEventListener("pointercancel", event => {
     if (armed && event.pointerId === armed.pointerId) disarm();
     if (drag && event.pointerId === drag.pointerId) end(true);
-  });
+  }, {signal});
   addEventListener("keydown", event => {
     if (drag && event.key === "Escape") end(true);
-  });
+  }, {signal});
   // While a task is dragged, a finger moving on the screen moves the task, not the page.
   addEventListener("touchmove", event => {
     if (drag && event.cancelable) event.preventDefault();
-  }, {passive: false});
+  }, {passive: false, signal});
 
   update();
-  setInterval(() => {
-    if (!pending && !drag && !armed && !selected().length && !error.textContent &&
-        !document.activeElement.closest("#queue-tools, [data-queue-id]")) location.reload();
-  }, 10000);
+  return () => pending || Boolean(drag || armed) || selected().length > 0 || Boolean(error.textContent);
+}
+
+let current = null;  // {controller, busy} of the rows on the page now
+
+function boot() {
+  if (current) current.controller.abort();
+  current = null;
+  const tools = document.getElementById("queue-tools");
+  if (!tools) return;
+  const controller = new AbortController();
+  current = {controller, busy: setup(tools, controller.signal)};
+}
+
+// Never update the list under a drag, a pending save, selected rows or an error being read.
+if (window.BatonLive) window.BatonLive.hold(() => Boolean(current && current.busy()));
+document.addEventListener("baton:live", boot);
+boot();
 })();

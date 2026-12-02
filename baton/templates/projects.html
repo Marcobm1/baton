@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{# Without scripts the page still reloads itself; with them static/live.js
+   updates #projects-live (the inbox and the cards) in place (GN-81). #}
+{% block refresh %}<noscript>{{ super() }}</noscript>{% endblock %}
 {% block main %}
 {% import "_macros.html" as m with context %}
 
@@ -14,9 +17,12 @@
         {% endfor %}
       </nav>
       {% endif %}
+      {{ m.live_status() }}
       <a class="btn ghost small" href="/?refresh=1{% if status_filter != 'all' %}&amp;status={{ status_filter }}{% endif %}">{{ t.refresh }}</a>
     </div>
   </div>
+  {# The cached view, never ?refresh=1: that one asks GitHub again. #}
+  <div id="projects-live" data-live="60" data-live-src="/{% if status_filter != 'all' %}?status={{ status_filter }}{% endif %}">
   {% if no_token %}<p class="warn">{{ t.token_none }}</p>{% endif %}
   {% if errors %}
   <div class="warn"><strong>{{ t.errors }}:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
@@ -96,5 +102,6 @@
     {% endfor %}
   </div>
   {% endfor %}
+  </div>
 </section>
 {% endblock %}

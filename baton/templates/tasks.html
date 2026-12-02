@@ -1,13 +1,19 @@
 {% extends "base.html" %}
 {% block title %}{{ t.tasks_nav }} · {{ title }}{% endblock %}
-{% block refresh %}{% if not queue %}<meta http-equiv="refresh" content="{{ 10 if any_running else 300 }}">{% endif %}{% endblock %}
+{# Without scripts the page still reloads itself; with them static/live.js
+   updates #tasks-live in place (GN-81). #}
+{% block refresh %}<noscript><meta http-equiv="refresh" content="{{ 10 if any_running else 300 }}"></noscript>{% endblock %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 <div class="page-head">
   <h2>{{ t.tasks_nav }}</h2>
-  <a class="btn" href="/tasks/new">{{ icon('plus') }} {{ t.task_button }}</a>
+  <div class="page-head-actions">
+    {{ m.live_status() }}
+    <a class="btn" href="/tasks/new">{{ icon('plus') }} {{ t.task_button }}</a>
+  </div>
 </div>
+<div id="tasks-live" data-live="{{ 10 if any_running else 60 }}">
 {% if not tasks %}<p class="muted">{{ t.no_tasks }}</p>{% endif %}
-{% import "_macros.html" as m with context %}
 {% macro row(x) %}
   <li class="task-row st-{{ x.status }}"{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
     {% if x.id in queue %}<input type="checkbox" class="queue-check" aria-label="{{ x.title }}">
@@ -42,7 +48,6 @@
   <button data-action="cancel" class="btn ghost danger" disabled>{{ t.queue_cancel }}</button>
   <span role="alert" id="queue-error"></span>
 </div>
-<script src="/static/task-queue.js?v={{ css_v }}" defer></script>
 {% endif %}
 <ul class="task-list">{% for x in active %}{{ row(x) }}{% endfor %}</ul>
 </section>
@@ -71,4 +76,7 @@
   {{ m.pager(history, base, '#history') }}
 </section>
 {% endif %}
+</div>
+{# Outside #tasks-live: it binds the queue again after every update. #}
+<script src="/static/task-queue.js?v={{ css_v }}" defer></script>
 {% endblock %}

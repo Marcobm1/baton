@@ -348,6 +348,12 @@ def test_check3_enqueue_grants_provider_signals_gates_and_dedup(tmp_path):
     assert redelivery.queue_task_id == admitted.queue_task_id
     assert len([t for t in store.all() if t.policy_key == admitted.policy_key]) == 1
     _wait_for_task(store, admitted.queue_task_id)
+    # The attempt is settled a moment after its queue task finishes (slower on Windows);
+    # until then it still holds its write scope and a new attempt would be refused for that.
+    deadline = time.monotonic() + 15
+    while not bridge.get_attempt(req_ok.key).is_terminal and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert bridge.get_attempt(req_ok.key).is_terminal
 
     # Reusing the same gate decision_id for another attempt is refused.
     req_replay = _attempt_request("gated", 3, mandate_revision=2, lead_epoch=2)

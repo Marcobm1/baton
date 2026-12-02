@@ -96,14 +96,18 @@
             <input id="th-max-seconds" name="max_seconds" type="number" min="10" max="3600" value="600">
           </div>
           <div>
+            <label for="th-turn-timeout">{{ t.th_turn_timeout }}</label>
+            <input id="th-turn-timeout" name="turn_timeout_seconds" type="number" min="{{ turn_timeout_min }}" max="{{ turn_timeout_max }}" value="{{ turn_timeout_default }}">
+          </div>
+        </div>
+
+        <div class="th-row">
+          <div>
             <label for="th-moderator">{{ t.th_moderator }}</label>
             <select id="th-moderator" name="moderator" data-th-moderator>
               <option value="0">{{ t.th_moderator_pick }}</option>
             </select>
           </div>
-        </div>
-
-        <div class="th-row">
           <div>
             <label for="th-guest">{{ t.th_guest_pool }}</label>
             <select id="th-guest" name="guest_scope">
@@ -145,7 +149,15 @@
     </details>
     {% endif %}
     {% else %}
-    <p class="muted">{{ t.th_empty }}</p>
+    <div class="empty-state is-compact" data-empty-state="townhall">
+      <span class="empty-icon" aria-hidden="true">{{ icon('townhall') }}</span>
+      <h3 class="empty-title">{{ t.empty_th_title }}</h3>
+      <p class="empty-body">{{ t.empty_th_body }}</p>
+      <div class="empty-actions">
+        <a class="btn ghost small" href="#th-topic" data-th-focus-topic>{{ t.empty_th_start }}</a>
+        <button type="button" class="btn ghost small" data-th-try-demo data-demo-topic="{{ t.empty_th_demo_topic }}">{{ icon('play') }} {{ t.empty_th_demo }}</button>
+      </div>
+    </div>
     {% endif %}
   </section>
 </div>
@@ -231,10 +243,16 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="muted">{{ t.th_sched_empty }}</p>
+  <div class="empty-state is-compact" data-empty-state="townhall-schedules">
+    <p class="empty-title">{{ t.empty_th_sched_title }}</p>
+    <p class="empty-body">{{ t.empty_th_sched_body }}</p>
+    <div class="empty-actions">
+      <a class="btn ghost small" href="#th-sched-new" data-open-details="th-sched-new" data-focus-target="sc-name">{{ icon('plus') }} {{ t.th_sched_new }}</a>
+    </div>
+  </div>
   {% endif %}
   <details class="th-sched-new">
-    <summary>{{ t.th_sched_new }}</summary>
+    <summary id="th-sched-new">{{ t.th_sched_new }}</summary>
     <form class="th-form" method="post" action="/townhall/schedules" data-th-form>
       <input type="hidden" name="csrf" value="{{ csrf }}">
 
@@ -283,6 +301,10 @@
         <div>
           <label for="sc-max">{{ t.th_max_seconds }}</label>
           <input id="sc-max" name="max_seconds" type="number" min="30" max="3600" value="600">
+        </div>
+        <div>
+          <label for="sc-turn-timeout">{{ t.th_turn_timeout }}</label>
+          <input id="sc-turn-timeout" name="turn_timeout_seconds" type="number" min="{{ turn_timeout_min }}" max="{{ turn_timeout_max }}" value="{{ turn_timeout_default }}">
         </div>
       </div>
 

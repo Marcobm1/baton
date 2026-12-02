@@ -858,3 +858,28 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 .task-row.is-refused[data-hint]::after { background: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .queue-sorting .task-row[data-queue-id] { transition: none; } }
 .queue-tools button:disabled, .queue-moves button:disabled { opacity: .48; cursor: default; }
+
+/* Empty states with a next step (GN-87). */
+.empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem;
+  padding: 1.5rem 1.6rem; margin: .8rem 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow); }
+.empty-state.is-compact { padding: 1rem 1.15rem; gap: .45rem; background: var(--panel-2); box-shadow: none; }
+.empty-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.empty-state.is-compact .empty-icon { width: 32px; height: 32px; background: var(--panel); }
+.empty-title { margin: 0; font-size: 1.02rem; font-weight: 620; color: var(--ink); line-height: 1.3; }
+.empty-state.is-compact .empty-title { font-size: .92rem; }
+.empty-body { margin: 0; max-width: 44rem; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.empty-state.is-compact .empty-body { font-size: .84rem; }
+.empty-cmd { display: inline-block; max-width: 100%; overflow-x: auto; padding: .28rem .55rem;
+  border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line);
+  color: var(--ink); font: .82rem/1.4 var(--mono); }
+.empty-state.is-compact .empty-cmd { background: var(--panel); }
+.empty-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .25rem; }
+.empty-actions .btn .icon { width: 15px; height: 15px; }
+.empty-state.is-compact .btn.ghost { background: var(--panel); }
+.empty-state.is-compact .btn.ghost:hover { background: var(--selected); }
+@media (max-width: 600px) {
+  .empty-state { padding: 1.2rem 1.15rem; }
+  .empty-actions { width: 100%; }
+}

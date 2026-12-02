@@ -311,3 +311,24 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
 - **Town Hall:** session status (running, completed, failed, cancelled) and
   mode (council, open floor) are shown in the page's language, also when the
   list repaints a finished session.
+
+## Empty states with a next step (GN-87, 2026-12-02)
+
+- **One shared pattern (`.empty-state`):** Tasks, Projects, Chat, Town Hall and
+  Quotas replace bare muted one-liners with a card carrying a drawn icon, a
+  short sentence-case title, a concise explanation (≤ 160 characters), an
+  optional CLI command snippet (`baton new`, `baton ping all`), and one or more
+  concrete next-step buttons or links.
+- **Restraint and inline variant (`.is-compact`):** secondary sections (past
+  Town Hall sessions beside the active form, scheduled reviews, local token
+  usage, and filtered-empty lists) use the compact inset variant with ghost
+  buttons on `--panel`, keeping one primary action per view.
+- **Honest next steps on `/chat`:** when the chosen chat backend is unavailable
+  or unconfigured, `/chat` inspects installed CLIs and configured chat folders
+  and offers one-click switches only to backends that can actually open (never
+  routing to another CLI when no chat folders exist), alongside `/models` or
+  retry actions. Searching an empty thread list offers a **Clear search** button.
+- **Progressive enhancement on `/townhall`:** the empty sessions card offers
+  both a plain anchor to `#th-topic` and a **Try demo** action that enables
+  demo mode, preselects two demo participants and fills a sample topic; the
+  empty schedules card opens `#th-sched-new` and focuses its first field.

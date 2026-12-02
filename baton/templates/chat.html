@@ -26,7 +26,12 @@
       <input type="search" class="thread-search" data-thread-search placeholder="{{ t.chat_search }}" aria-label="{{ t.chat_search }}">
     </div>
     <div class="thread-list" data-thread-list>
-      {% if not threads %}<p class="muted small thread-empty">{{ t.chat_history_empty }}</p>{% endif %}
+      {% if not threads %}
+      <div class="thread-empty">
+        <p class="muted small">{{ t.chat_history_empty }}</p>
+        <p class="muted small thread-empty-hint">{{ t.chat_history_empty_hint }}</p>
+      </div>
+      {% endif %}
     </div>
   </aside>
   <div class="chat-sidebar-backdrop" data-sidebar-backdrop></div>
@@ -135,18 +140,36 @@
         <div class="chat-column">
           {% if not can_chat %}
           <div class="chat-setup">
-            <div class="chat-head">
-              <div class="chat-controls">{{ agent_select() }}</div>
-            </div>
-            {% if is_agent %}
-              {% if not oc.available %}<p class="warn">{{ t['ag_unavailable' ~ suffix] }}</p>
-              {% elif agent != 'opencode' and not oc.groups %}<p class="warn">{{ t['ag_no_models' ~ suffix] }}</p>
-              {% elif not oc.folders %}<p class="warn">{{ t.ag_no_folders }}</p>
+            <div class="empty-state" data-empty-state="chat-setup">
+              <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
+              <h3 class="empty-title">{{ t.empty_chat_setup_title }}</h3>
+              {% if is_agent %}
+                {% if not oc.available %}<p class="warn">{{ t['ag_unavailable' ~ suffix] }}</p>
+                {% elif agent != 'opencode' and not oc.groups %}<p class="warn">{{ t['ag_no_models' ~ suffix] }}</p>
+                {% elif not oc.folders %}<p class="warn">{{ t.ag_no_folders }}</p>
+                {% endif %}
+              {% else %}
+                {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+                <p class="empty-body">{{ t.m_no_config.format(path=view.config.path) }}</p>
               {% endif %}
-            {% else %}
-              {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
-              <p class="muted">{{ t.m_no_config.format(path=view.config.path) }}</p>
-            {% endif %}
+              <div class="chat-head">
+                <div class="chat-controls">{{ agent_select() }}</div>
+              </div>
+              <div class="empty-actions">
+                {% for alt in alt_agents %}
+                <a class="btn{% if not loop.first %} ghost{% endif %}" href="/chat?agent={{ alt.id }}">{{ t.empty_chat_use|format(alt.label) }}</a>
+                {% endfor %}
+                {% if not is_agent %}
+                <a class="btn{% if alt_agents %} ghost{% endif %}" href="/models">{{ icon('models') }} {{ t.empty_chat_models }}</a>
+                {% elif oc.available and agent != 'opencode' and not oc.groups %}
+                <a class="btn{% if alt_agents %} ghost{% endif %}" href="/chat?agent={{ agent }}">{{ icon('reload') }} {{ t.refresh }}</a>
+                {% elif oc.available and not oc.folders %}
+                <a class="btn{% if alt_agents %} ghost{% endif %}" href="/">{{ icon('projects') }} {{ t.empty_browse_projects }}</a>
+                {% elif not alt_agents %}
+                <a class="btn ghost" href="/models">{{ icon('models') }} {{ t.empty_chat_models }}</a>
+                {% endif %}
+              </div>
+            </div>
           </div>
           {% else %}
           <div class="chat-banners">
@@ -167,8 +190,10 @@
             {% endif %}
           </div>
           <div class="chat-log" data-log aria-live="polite">
-            <div class="chat-empty" data-empty>
-              <p class="muted">{{ empty_text }}</p>
+            <div class="chat-empty" data-empty data-empty-state="chat">
+              <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
+              <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
+              <p class="empty-body">{{ empty_text }}</p>
               <div class="chat-suggests">
                 {% for sug in suggestions %}
                 <button type="button" class="suggest-chip" data-suggest="{{ sug }}">{{ sug }}</button>

@@ -42,9 +42,12 @@ def _render_machines(
     error: str = "",
     notify_result: dict | None = None,
     restart_result: dict | None = None,
+    plain_draft: str | None = None,
+    status_code: int = 200,
 ):
     return ctx.page(
-        request, "machines.html", "machines",
+        request, "machines.html", "machines", status_code=status_code,
+        plain_draft=plain_draft,
         machines=cards, active_alerts=active, recent_alerts=recent,
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
@@ -59,8 +62,8 @@ async def machines_page(request: Request, ctx: AppContext = CTX):
     await asyncio.to_thread(_evaluate, ctx, cards)
     active = await asyncio.to_thread(ctx.alerts.active_alerts)
     recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    saved = request.query_params.get("notify") == "saved"
-    notify_result = {"ok": True, "msg": ctx.t["ntf_style_saved"]} if saved else None
+    saved = {"saved": "ntf_style_saved", "plain": "ntf_plain_saved"}.get(request.query_params.get("notify", ""))
+    notify_result = {"ok": True, "msg": ctx.t[saved]} if saved else None
     return _render_machines(request, ctx, cards=cards, active=active, recent=recent, notify_result=notify_result)
 
 
@@ -116,6 +119,34 @@ async def notify_style(
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return RedirectResponse("/machines?notify=saved#notify", status_code=303)
+
+
+@router.post("/machines/notify/plain", response_class=HTMLResponse)
+async def notify_plain(
+    request: Request,
+    enabled: str = Form(""),
+    queue: str = Form(""),
+    reset: str = Form(""),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """Plain reports on/off and the rewrite models' fallback queue (GN-99)."""
+    ctx.check_post(request, csrf)
+    plain = ctx.notifier.plain
+    if plain is None:
+        raise HTTPException(404, "Plain reports are not available.")
+    try:
+        await asyncio.to_thread(plain.set_queue, plain.default_text if reset else queue)
+    except ValueError as exc:
+        cards = await asyncio.to_thread(ctx.machines.list_machines)
+        active = await asyncio.to_thread(ctx.alerts.active_alerts)
+        recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
+        return _render_machines(
+            request, ctx, cards=cards, active=active, recent=recent,
+            notify_result={"ok": False, "msg": str(exc)}, plain_draft=queue, status_code=400,
+        )
+    await asyncio.to_thread(plain.set_enabled, enabled == "on")
+    return RedirectResponse("/machines?notify=plain#notify", status_code=303)
 
 
 @router.post("/machines/restart", response_class=HTMLResponse)

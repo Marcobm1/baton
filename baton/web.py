@@ -46,6 +46,7 @@ from .user_tools import UserTools
 from .machines import MachineStore
 from .models import LocalModels
 from .notify import Notifier
+from .plain_report import PlainReports
 from .ping import Scheduler, find_agy, find_claude, find_codex
 from .routes import AppContext, register_routes
 from .runner import (
@@ -134,6 +135,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         left = [v["left"] for v in quotas.all_windows(settings.data_dir, settings.codex_home)
                 if v["provider"] == provider]
         return min(left, default=None)
+
+    # GN-99: a small model rewrites each Telegram task report in plain language.
+    notifier.plain = PlainReports(settings.data_dir, quota_left=chat_quota_left)
 
     agent_chats = AgentChats(
         data_dir=settings.data_dir,

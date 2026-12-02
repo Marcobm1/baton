@@ -176,6 +176,111 @@ def _list_lines(entries: list[str], cap: int, more: str, *, max_items: int = 5, 
     return lines
 
 
+def _head(task: Any, tx: dict, app_name: str) -> list[str]:
+    """State, repository, title and run facts: the first lines of every report."""
+    icon, state = _state(task, tx)
+    repo = str(getattr(task, "repo", "") or "")
+    title = str(getattr(task, "title", "") or "")
+    head = [f"<b>{icon} {esc(app_name)} · {esc(state)}</b>" + (f" · {esc(repo)}" if repo else "")]
+    if title:
+        head.append(f"<b>{clip_esc(title, 200)}</b>")
+    facts = [x for x in (getattr(task, "agent", ""), getattr(task, "model", ""), getattr(task, "effort", "")) if x]
+    meta = []
+    if facts:
+        meta.append("🤖 " + esc(" · ".join(str(x) for x in facts)))
+    took = duration(task)
+    if took:
+        meta.append(f"⏱ {tx['duration']}: {took}")
+    if meta:
+        head.append(" · ".join(meta))
+    return head
+
+
+def _tail(task: Any, tx: dict, task_url: str, next_task: Any) -> list[str]:
+    """PR link, next task of the chain and the task link: the last lines."""
+    tail = []
+    pr_url = str(getattr(task, "pr_url", "") or "").strip()
+    if pr_url:
+        label = tx["pr_merged"] if getattr(task, "merged", False) else tx["pr_waiting"]
+        tail.append(f'🔀 <a href="{html.escape(pr_url)}">{label}</a>')
+    if next_task is not None:
+        nid = str(getattr(next_task, "status_task_id", "") or "")
+        ntitle = str(getattr(next_task, "title", "") or "")
+        nstate = tx["running"] if getattr(next_task, "status", "") == "running" else tx["queued"]
+        label = " ".join(x for x in (f"[{nid}]" if nid else "", ntitle) if x)
+        tail.append(f"⛓ {tx['chain_next']}: " + clip_esc(label, 160) + f" ({nstate})")
+    if task_url:
+        tail.append(f'🔗 <a href="{html.escape(task_url)}">{tx["open"]}</a>')
+    return tail
+
+
+# Headings the rewriting model is asked to use (GN-99); shown in bold.
+PLAIN_HEADINGS = {
+    "en": ("What happened", "Why it matters", "What you have to do"),
+    "es": ("Qué ha pasado", "Por qué importa", "Qué tienes que hacer"),
+}
+PLAIN_BUDGET = 2400      # characters of rewritten text, before escaping
+# Markdown the model may add anyway; a lone `***` is a masked secret, kept as is.
+_PLAIN_MARKUP_RE = re.compile(r"^[#>\s]*|(?<!\*)\*\*(?!\*)|__|`")
+
+
+def plain_lines(text: str, lang: str = "en", budget: int = PLAIN_BUDGET) -> list[str]:
+    """The model's plain answer as escaped Telegram lines, headings in bold.
+
+    The answer is data: every line is escaped, so it can never add markup or
+    links of its own. Stray Markdown (`**`, `#`, backticks) is removed."""
+    headings = {h.casefold(): h for lg in PLAIN_HEADINGS.values() for h in lg}
+    out: list[str] = []
+    room = budget
+    for raw in str(text or "").splitlines():
+        line = _PLAIN_MARKUP_RE.sub("", raw).strip()
+        if not line:
+            if out and out[-1] != "":
+                out.append("")
+            continue
+        if room <= 0:
+            break
+        head, sep, rest = line.partition(":")
+        key = head.strip().casefold()
+        if key in headings or (not sep and line.rstrip(":").casefold() in headings):
+            label = headings.get(key) or headings[line.rstrip(":").casefold()]
+            if out and out[-1] != "":
+                out.append("")
+            out.append(f"<b>{esc(label)}</b>")
+            line = rest.strip() if sep else ""
+            if not line:
+                continue
+        piece = clip(line, room)
+        room -= len(piece)
+        out.append(esc(piece))
+    while out and out[-1] == "":
+        out.pop()
+    return out
+
+
+def build_plain_html(
+    task: Any,
+    text: str,
+    *,
+    model_label: str,
+    lang: str = "en",
+    app_name: str = "Huo",
+    task_url: str = "",
+    next_task: Any = None,
+) -> str:
+    """The Telegram message with the model's plain-language rewrite (GN-99).
+
+    Same first lines (state, title, run facts) and last lines (PR, chain, task
+    link) as the detailed report; the model writes only the middle part, and a
+    line in small print names the model that wrote it."""
+    tx = _TEXT.get(lang, _TEXT["en"])
+    lines = plain_lines(text, lang)
+    blocks = [_head(task, tx, app_name), lines, _tail(task, tx, task_url, next_task)]
+    note = ("Reescrito por " if lang == "es" else "Rewritten by ") + model_label
+    blocks.append([f"<i>{clip_esc(note, 120)}</i>"])
+    return "\n\n".join("\n".join(b) for b in blocks if b)
+
+
 def build_task_html(
     task: Any,
     *,
@@ -189,24 +294,10 @@ def build_task_html(
     tx = _TEXT.get(lang, _TEXT["en"])
     caps = caps or dict(CAPS)
     status = str(getattr(task, "status", "") or "")
-    icon, state = _state(task, tx)
-    repo = str(getattr(task, "repo", "") or "")
-    title = str(getattr(task, "title", "") or "")
     report_text = str(getattr(task, "summary", "") or "")
     report = parse_structured_report(report_text) or {}
 
-    head = [f"<b>{icon} {esc(app_name)} · {esc(state)}</b>" + (f" · {esc(repo)}" if repo else "")]
-    if title:
-        head.append(f"<b>{clip_esc(title, 200)}</b>")
-    facts = [x for x in (getattr(task, "agent", ""), getattr(task, "model", ""), getattr(task, "effort", "")) if x]
-    meta = []
-    if facts:
-        meta.append("🤖 " + esc(" · ".join(str(x) for x in facts)))
-    took = duration(task)
-    if took:
-        meta.append(f"⏱ {tx['duration']}: {took}")
-    if meta:
-        head.append(" · ".join(meta))
+    head = _head(task, tx, app_name)
 
     body: list[list[str]] = []
 
@@ -259,19 +350,7 @@ def build_task_html(
     if next_items:
         body.append([f"<b>{tx['next']}</b>", *_list_lines(next_items, caps["next"], tx["more"])])
 
-    tail = []
-    pr_url = str(getattr(task, "pr_url", "") or "").strip()
-    if pr_url:
-        label = tx["pr_merged"] if getattr(task, "merged", False) else tx["pr_waiting"]
-        tail.append(f'🔀 <a href="{html.escape(pr_url)}">{label}</a>')
-    if next_task is not None:
-        nid = str(getattr(next_task, "status_task_id", "") or "")
-        ntitle = str(getattr(next_task, "title", "") or "")
-        nstate = tx["running"] if getattr(next_task, "status", "") == "running" else tx["queued"]
-        label = " ".join(x for x in (f"[{nid}]" if nid else "", ntitle) if x)
-        tail.append(f"⛓ {tx['chain_next']}: " + clip_esc(label, 160) + f" ({nstate})")
-    if task_url:
-        tail.append(f'🔗 <a href="{html.escape(task_url)}">{tx["open"]}</a>')
+    tail = _tail(task, tx, task_url, next_task)
     if tail:
         body.append(tail)
 

@@ -39,6 +39,9 @@
 .mach-drawer-body { margin-top: .7rem; display: flex; flex-direction: column; gap: .5rem; }
 .mach-drawer-body p { margin: 0; }
 .mach-drawer-body form { margin: 0; }
+.ntf-plain fieldset { display: flex; flex-direction: column; gap: .4rem; }
+.ntf-plain textarea { width: 100%; min-width: 0; resize: vertical; font: .85rem/1.5 var(--mono); }
+.ntf-plain ul { margin: .2rem 0 0; padding-left: 1.2rem; }
 .mach-add-row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: flex-end; margin-top: .7rem; }
 .mach-add-row label { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: .25rem; }
 .mach-add-row input[type="text"] { padding: .48rem .65rem; border: 1px solid var(--line);

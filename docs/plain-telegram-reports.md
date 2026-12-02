@@ -1,4 +1,4 @@
-# Plain-language Telegram reports (GN-99, proposed 2026-12-02)
+# Plain-language Telegram reports (GN-99, proposed and built 2026-12-02)
 
 The task reports Huo sends to Telegram (GN-71) copy the agent's own summary.
 It reads like an LLM wrote it for another LLM: file names, function names and
@@ -45,3 +45,54 @@ report is never lost. Each message says in small print which model rewrote it.
 - The same masking as today (`notify._mask`) runs before and after the rewrite.
 - A rewrite that takes longer than ~60 s is dropped and the next model is tried.
 - The setting "Plain reports: on/off" sits next to Short / Detailed on `/machines`.
+
+## How it is built (2026-12-02)
+
+- `baton/plain_report.py`: the queue (`PlainReports`), the input the model
+  reads (`report_input`) and one runner per CLI (`run_model`). Settings live in
+  the `meta` table: `plain_reports` (`on`/`off`, default on) and
+  `plain_report_queue` (JSON list of `agent model` lines).
+- `baton/notify_report.py`: `build_plain_html` keeps today's first lines
+  (state, title, agent, duration) and last lines (PR, next task of the chain,
+  task link), puts the model's three parts in between (escaped: the answer is
+  data and can never add markup or links) and ends with
+  `<i>Reescrito por <model> (<CLI>)</i>`.
+- `baton/notify.py`: `notify_task` builds today's detailed report first, then
+  the rewrite runs on the delivery thread (`send_async(telegram_html_fn=...)`),
+  so a slow model never delays a task. Any failure sends today's report.
+- Only **Detailed** Telegram reports are rewritten. Short reports and the
+  webhook stay as they were. The test message on `/machines` is rewritten too,
+  so it shows what a real report looks like.
+
+Default queue (`agent model`, one per line on `/machines`):
+
+```
+claude-code claude-sonnet-5-5
+claude-code claude-haiku-5-5
+codex gpt-6-luna
+opencode opencode-go/glm-5.3
+opencode opencode-go/kimi-k3.1-pro
+opencode local-qwen/qwen3.8-27b
+```
+
+Gemini is refused in the queue for now (see `docs/gemini-terms.md`).
+
+How each model is called (always a list of arguments, never a shell; an empty
+temporary folder as working directory; `agent_env()` without Baton or GitHub
+secrets):
+
+| CLI | Command | Report goes |
+|---|---|---|
+| Claude Code | `claude -p --model M --max-turns 1 --tools "" --strict-mcp-config --no-session-persistence --output-format text` | on stdin |
+| Codex | `codex exec --skip-git-repo-check --ephemeral -s read-only -m M -c model_reasoning_effort="low" -o answer.txt -` | on stdin; answer read from `answer.txt` |
+| OpenCode | `opencode run --agent baton-helper -m M --file report.txt <fixed prompt>` with a deny-everything agent | attached file; a `.cmd` wrapper is refused |
+
+A model is skipped when its CLI is missing, when its provider's quota is known
+and under 10 % (`QUOTA_FLOOR`, read like chat goals do; a local model has no
+quota), when it fails, when it answers nothing or more than 4000 characters,
+or after 60 s. `/machines` shows which model wrote the last report and why the
+others were skipped. A task's rewrite is kept in memory (last 64), so a second
+notice of the same task does not call a model again.
+
+Tests: `tests/test_plain_report.py` (fake models only; `tests/conftest.py`
+makes every real model "fail" so no test can start a CLI).

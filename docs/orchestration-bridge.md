@@ -157,6 +157,28 @@ acceptable. External publication (push, PR) stays off for managed jobs; the
 owner publishes a reviewed local branch by hand. The default floor and
 per-turn quote are first estimates for Marco to confirm.
 
+## Early work-folder hard-link check (GN-94, 2026-12-02)
+
+`OrchestrationService.create_objective` runs `sandbox.find_hardlinks` on a
+chosen work folder before creating the objective in SQLite or recommending a
+lead. If any hard-linked file (`st_nlink > 1`) is present, it raises
+`WorkspaceHardlinksError` naming up to three relative paths, and
+`POST /townhall/orchestrations` returns HTTP `400` with the Town Hall page
+re-rendered, the "New objective" form kept open with the owner's inputs, and a
+localized alert (`or_hardlinks`) listing those files.
+
+- **Why at objective creation instead of on `GET /townhall`:** scanning a large
+  work folder (such as a whole Desktop) calls `os.lstat` per file on Windows
+  and can take ~100 s, so running it when loading `/townhall` would stall the
+  page. Checking when the objective is submitted still fails before a lead
+  spends quota drafting a plan or an attempt is refused at Check 3.
+- **Defense in depth kept:** Check 3 (`PolicyExecutionBridge._evaluate_policy`),
+  Check 4 (`before_start`) and Check 5 (`build_sandbox_run` /
+  `sandbox_policy_docker_command`) still check hard links before mounting, in
+  case one is added after the objective was created. Repositories are not
+  scanned at creation time because their attempts run from a fresh git worktree
+  and staged copies.
+
 ## Verification
 
 ```bash

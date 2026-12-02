@@ -210,8 +210,14 @@ async def _resolve_guest_pool(
     return _filter_guest_pool(base_pool, combined_exclude)
 
 
-@router.get("/townhall", response_class=HTMLResponse)
-async def townhall_page(request: Request, ctx: AppContext = CTX):
+async def render_townhall(
+    request: Request,
+    ctx: AppContext,
+    *,
+    status_code: int = 200,
+    orch_error: str = "",
+    orch_form: dict[str, str] | None = None,
+) -> HTMLResponse:
     choices = await _load_model_choices(ctx)
     folders = _debate_folders(ctx)
     sessions = await asyncio.to_thread(ctx.townhall.store.list_sessions, limit=30)
@@ -235,6 +241,7 @@ async def townhall_page(request: Request, ctx: AppContext = CTX):
         request,
         "townhall.html",
         "townhall",
+        status_code=status_code,
         folders=folders,
         sessions=sessions,
         schedules=schedules,
@@ -254,7 +261,14 @@ async def townhall_page(request: Request, ctx: AppContext = CTX):
         objectives=objectives,
         orch_workspaces=orch_workspaces,
         orch_enabled=orch is not None,
+        orch_error=orch_error,
+        orch_form=orch_form or {},
     )
+
+
+@router.get("/townhall", response_class=HTMLResponse)
+async def townhall_page(request: Request, ctx: AppContext = CTX):
+    return await render_townhall(request, ctx)
 
 
 @router.post("/townhall")

@@ -515,6 +515,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Log
+- 2026-12-02 (gemini): GN-89: added localized `shortcuts` (`/tasks/new`, `/chat`, `/quotas`) to `/manifest.webmanifest` in `baton/routes/api.py` and `baton/i18n.py`; expanded PWA manifest test in `tests/test_design.py`.
 - 2026-12-02 (gemini): GN-87: shared `.empty-state` pattern and bilingual next-step CTAs across Tasks, Projects, Chat, Town Hall and Quotas; 11 tests (including Playwright contrast/interaction checks) in `tests/test_empty_states.py`.
 - 2026-12-02 (claude-code): GN-81: `static/live.js` (`BatonLive.hold`/`refresh`, `baton:live` event), `task-queue.js` rebinds after updates instead of reloading; 4 tests in `tests/test_live_updates.py`, 3 browser tests in `tests/test_live_updates_browser.py`.
 - 2026-12-02 (claude-code): GN-91: `TownHallService.bind_updates()` and `recover_interrupted()`, `interrupted` status on the pages; 7 tests in `tests/test_townhall_updates.py` and `tests/test_self_update.py`. Added GN-98 (a Codex goal test fails on this PC, also on main).
@@ -532,6 +533,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 
 ### Done recently
+- 2026-12-02: GN-98: tests no longer read the owner's real Codex quota from `~/.codex`; a low Codex window stopped the Codex goal-loop test ([docs](docs/self-update.md#the-owners-real-codex-quota-gn-98-2026-12-02)).
 - 2026-12-02: GN-85: task pages read live PR state (open/draft/merged/closed, checks and merge conflicts) on open without a background watcher ([docs](docs/task-details.md#live-pr-state-on-open-gn-85-2026-12-02)).
 - 2026-12-02: GN-87: empty states with a concrete next step on Tasks, Projects, Chat, Town Hall and Quotas ([docs](docs/design.md#empty-states-with-a-next-step-gn-87-2026-12-02)).
 - 2026-12-02: GN-89: PWA manifest adds localized home-screen shortcuts for New task (`/tasks/new`), Chat (`/chat`) and Quotas (`/quotas`).

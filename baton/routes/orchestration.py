@@ -16,8 +16,9 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from ..orchestration import PROVIDER_LABELS, OrchestrationError
+from ..orchestration import PROVIDER_LABELS, OrchestrationError, WorkspaceHardlinksError
 from .deps import CTX, AppContext
+from .townhall import render_townhall
 
 router = APIRouter()
 
@@ -74,8 +75,17 @@ async def orchestration_create(
     svc = _svc(ctx)
     try:
         oid = await asyncio.to_thread(svc.create_objective, goal, criteria, workspace, constraints)
+    except WorkspaceHardlinksError as exc:
+        msg = ctx.t["or_hardlinks"].replace("{files}", ", ".join(exc.hardlinks))
+        return await render_townhall(
+            request, ctx, status_code=400, orch_error=msg,
+            orch_form={"goal": goal, "criteria": criteria, "constraints": constraints, "workspace": workspace},
+        )
     except OrchestrationError as exc:
-        raise HTTPException(400, str(exc)) from exc
+        return await render_townhall(
+            request, ctx, status_code=400, orch_error=str(exc),
+            orch_form={"goal": goal, "criteria": criteria, "constraints": constraints, "workspace": workspace},
+        )
     return _back(oid)
 
 

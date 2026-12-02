@@ -63,6 +63,7 @@ from townhall.workflow_policy import GateDecision, request_digest, task_capabili
 from townhall.workflow_store import EventKind, JournalConflict, WorkflowJournal, WorkflowView
 
 from .orchestration_review import HostEvidenceReview, recorded_verdicts, verdict_summary
+from .sandbox import find_hardlinks
 
 log = logging.getLogger(__name__)
 
@@ -106,6 +107,17 @@ _META_SQL = """CREATE TABLE IF NOT EXISTS huo_objectives (
 
 class OrchestrationError(ValueError):
     """A refusal the owner can read on the page (HTTP 400/409)."""
+
+
+class WorkspaceHardlinksError(OrchestrationError):
+    """The chosen work folder contains hard links and cannot be mounted safely."""
+
+    def __init__(self, hardlinks: list[str]) -> None:
+        self.hardlinks = tuple(hardlinks)
+        super().__init__(
+            "This work folder cannot be mounted in the orchestration sandbox because it contains "
+            f"hard links: {', '.join(self.hardlinks)}. Choose another folder or remove those hard links."
+        )
 
 
 @dataclass(frozen=True)
@@ -335,6 +347,10 @@ class OrchestrationService:
         ws = self._workspace(workspace_key)
         crit = _lines(criteria, "criterion", required=True)
         cons = _lines(constraints, "constraint", required=False)
+        if ws.kind == ResourceKind.WORK_FOLDER:
+            hardlinks = find_hardlinks(ws.path)
+            if hardlinks:
+                raise WorkspaceHardlinksError(hardlinks)
         objective_id = new_id()
         objective = Objective(
             objective_id, OWNER_ID, goal,

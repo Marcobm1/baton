@@ -124,6 +124,15 @@ async def task_new(
         details = details or draft["details"]
         details_limit = max(details_limit, len(details) + 1000)
     projects, _ = await ctx.hub.load()
+    # GN-97: a follow-up of a map task keeps its map link while the item is still open,
+    # so it is ticked on merge (GN-80), shows as running on the map and is not queued twice.
+    map_link_dropped = ""
+    if original and original.status_task_id:
+        project = next((p for p in projects if p.id == original.status_project_id), None)
+        if project and open_map_item(project, original.status_task_id, original.repo):
+            status_project_id, status_task_id = original.status_project_id, original.status_task_id
+        else:
+            map_link_dropped = original.status_task_id
     # GN-80: an earlier run of this map task already merged; launching it again needs "Run again".
     merged_run = None
     if status_project_id and status_task_id:
@@ -172,8 +181,21 @@ async def task_new(
         has_token=bool(ctx.settings.github_token), priorities=PRIORITIES,
         max_parallel=ctx.settings.max_parallel, draft_title=title, draft_details=details,
         initial=initial, followup=followup, details_limit=details_limit,
-        repo_missing=repo_missing,
+        repo_missing=repo_missing, map_link_dropped=map_link_dropped,
     )
+
+
+def open_map_item(project, item_id: str, repo: str) -> bool:
+    """True when `item_id` is still an open agent task on `project`'s map that runs in `repo`:
+    the same test task_create applies before it accepts a map task."""
+    try:
+        items = execution_items(project.status.source, project.status.owner_tag, project.status.archived_ids)
+        order = execution_order(items, item_id)
+    except ValueError:
+        return False  # gone, finished or the checklist is invalid: the follow-up runs unbound
+    item = order[-1] if order else None
+    return bool(item and not item.done and not item.owner
+                and (item.repo or project.repo).casefold() == repo.casefold())
 
 
 @router.get("/tasks/{task_id}", response_class=HTMLResponse)

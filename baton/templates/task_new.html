@@ -5,6 +5,7 @@
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if status_project_id %}<a class="back-link back-to-map" href="/p/{{ status_project_id|urlencode }}?tab=map{% if status_task_id %}#{{ status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
 <div class="page-head"><h2>{{ t.task_title }}</h2></div>
 {% if error %}<p class="warn small">{{ error }}</p>{% endif %}
+{% if map_link_dropped %}<p class="small muted map-link-dropped">{{ t.followup_map_dropped|format(map_link_dropped) }}</p>{% endif %}
 <form method="post" action="/tasks" class="task-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if status_task_id %}<input type="hidden" name="status_project_id" value="{{ status_project_id }}"><input type="hidden" name="status_task_id" value="{{ status_task_id }}">{% endif %}

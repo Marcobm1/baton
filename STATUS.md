@@ -77,6 +77,10 @@ links:
 - [ ] [GN-94] Say at once when an orchestration work folder can't be mounted (hard links)
   Check when the objective is created, name the files ([#13](docs/orca-t3code-review.md)). Verify: tests.
   Recommended: claude-code, sonnet, medium
+- [ ] [GN-96] "Continue" on a map task keeps its map link
+  A follow-up loses `status_project_id`/`status_task_id`: it isn't ticked on merge (GN-80), the map doesn't see it running
+  and "Queue after" would start the item again. Copy them, and let the form pick another agent. Verify: tests.
+  Recommended: claude-code, opus, high
 
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)

@@ -20,6 +20,45 @@
     {% if ranking_job %}<a class="btn ghost small" href="/ranking/{{ ranking_job }}#your-score">{{ t.rate_job }}</a>{% endif %}
   </div>
 
+  {% if pr_state %}
+  {% set pr_total = pr_state.checks.passed|length + pr_state.checks.failed|length + pr_state.checks.pending|length %}
+  <div class="pr-state" role="region" aria-label="{{ t.pr_state_label }}" data-pr-state="{{ pr_state.state }}">
+    <span class="pr-state-id">PR #{{ pr_state.number }}</span>
+    {% if pr_state.state == 'open' %}
+      <span class="pill {{ 'pr-muted' if pr_state.draft else 'pr-open' }}">{{ t.pr_state_draft if pr_state.draft else t.pr_state_open }}</span>
+      {% if pr_state.checks_state == 'passed' %}
+        <span class="pill pr-ok">{{ t.checks_passed }} ({{ pr_total }})</span>
+      {% elif pr_state.checks_state == 'failed' %}
+        <span class="pill pr-bad">{{ t.checks_failed }} ({{ pr_state.checks.failed|length }}/{{ pr_total }})</span>
+      {% elif pr_state.checks_state == 'pending' %}
+        <span class="pill pr-warn">{{ t.checks_pending }} ({{ pr_state.checks.pending|length }}/{{ pr_total }})</span>
+      {% elif pr_state.checks_state == 'none' %}
+        <span class="pill pr-muted">{{ t.checks_none }}</span>
+      {% elif pr_state.checks_state == 'unavailable' %}
+        <span class="pill pr-warn">{{ t.pr_checks_unavailable }}</span>
+      {% endif %}
+      {% if pr_state.conflicts == 'conflicting' %}
+        <span class="pill pr-bad">{{ t.pr_conflicts }}</span>
+      {% elif pr_state.conflicts == 'none' %}
+        <span class="pill pr-ok">{{ t.pr_no_conflicts }}</span>
+      {% elif pr_state.conflicts == 'unknown' %}
+        <span class="pill pr-muted">{{ t.pr_conflicts_unknown }}</span>
+      {% endif %}
+      {% if pr_state.checks.failed %}
+        <span class="pr-check-names small">{{ t.pr_failed_checks }}: {{ pr_state.checks.failed[:3]|join(', ') }}{% if pr_state.checks.failed|length > 3 %} (+{{ pr_state.checks.failed|length - 3 }}){% endif %}</span>
+      {% elif pr_state.checks.pending %}
+        <span class="pr-check-names small">{{ t.pr_pending_checks }}: {{ pr_state.checks.pending[:3]|join(', ') }}{% if pr_state.checks.pending|length > 3 %} (+{{ pr_state.checks.pending|length - 3 }}){% endif %}</span>
+      {% endif %}
+    {% elif pr_state.state == 'merged' %}
+      <span class="pill pr-ok">{{ t.pr_state_merged }}</span>
+    {% elif pr_state.state == 'closed' %}
+      <span class="pill pr-bad">{{ t.pr_state_closed }}</span>
+    {% else %}
+      <span class="pill pr-warn">{{ t.pr_state_error }}</span>
+    {% endif %}
+  </div>
+  {% endif %}
+
   {% if task.diff_stat and task.diff_stat.paths %}
   <details class="diff-files small">
     <summary>{{ t.changed_files }} ({{ task.diff_stat.files }})</summary>

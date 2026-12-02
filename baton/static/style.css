@@ -424,6 +424,20 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .spark span { flex: 1; background: var(--accent); border-radius: 3px 3px 1px 1px; opacity: .85; }
 .task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .8rem 0; }
 .task-actions:empty { display: none; }
+.pr-state { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .45rem;
+  margin: .65rem 0; padding: .5rem .7rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--panel-2); }
+.pr-state-id { font: 650 .74rem/1 var(--mono); color: var(--ink); }
+.pill.pr-open { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
+.pill.pr-ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 32%, var(--line));
+  background: color-mix(in srgb, var(--ok) 9%, var(--panel)); }
+.pill.pr-warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 32%, var(--line));
+  background: color-mix(in srgb, var(--warn) 9%, var(--panel)); }
+.pill.pr-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 32%, var(--line));
+  background: color-mix(in srgb, var(--bad) 9%, var(--panel)); }
+.pill.pr-muted { color: var(--muted); }
+.pr-check-names { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
 .inline-help { margin: .55rem 0; }
 .inline-help summary { cursor: pointer; font-weight: 550; }
 .inline-help p { margin: .4rem 0 0; }

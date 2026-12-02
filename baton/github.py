@@ -14,6 +14,7 @@ import asyncio
 import base64
 import datetime as dt
 import hashlib
+import logging
 import re
 import json
 import time
@@ -29,6 +30,36 @@ from .status_compact import compact
 from .config import Settings
 
 API = "https://api.github.com"
+_log = logging.getLogger(__name__)
+_PR_URL_RE = re.compile(r"^https://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/(\d+)/?$")
+
+
+def parse_pr_url(url: str) -> tuple[str, int] | None:
+    """Extract (owner/repo, number) from a GitHub pull request URL, or None."""
+    match = _PR_URL_RE.match((url or "").strip())
+    if not match:
+        return None
+    owner, repo, number = match.groups()
+    if owner in (".", "..") or repo in (".", ".."):
+        return None
+    return f"{owner}/{repo}", int(number)
+
+
+def _classify_checks(check_runs: list[dict[str, Any]], statuses: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Group GitHub check runs and legacy commit statuses into pending, passed and failed."""
+    out: dict[str, list[str]] = {"pending": [], "passed": [], "failed": []}
+    for run in check_runs:
+        name = run.get("name") or "check"
+        if run.get("status") != "completed":
+            out["pending"].append(name)
+        elif run.get("conclusion") == "success":
+            out["passed"].append(name)
+        elif run.get("conclusion") not in ("skipped", "neutral"):
+            out["failed"].append(name)
+    for st in statuses:
+        state = {"pending": "pending", "success": "passed"}.get(st.get("state"), "failed")
+        out[state].append(st.get("context") or "status")
+    return out
 
 # One page includes the rollup of both check runs and legacy commit statuses.
 _OPEN_PULLS = """
@@ -172,6 +203,116 @@ class Hub:
                 return []
             self._pulls[repo] = (time.monotonic(), pulls)
             return pulls
+
+    def invalidate_pulls(self, repo: str) -> None:
+        """Forget cached open pull requests for `repo` (e.g. after seeing one merged or closed)."""
+        self._pulls.pop(repo, None)
+
+    async def pull_state(self, repo: str, number: int) -> dict[str, Any] | None:
+        """Read a pull request's live state on demand when a task page opens (GN-85).
+
+        Returns None when no GitHub token is configured. Otherwise returns a dict with:
+        number, state ("open" | "merged" | "closed" | "error"), draft, conflicts
+        ("" | "none" | "conflicting" | "unknown"), checks_state
+        ("" | "passed" | "failed" | "pending" | "none" | "unavailable"),
+        checks ({"passed", "failed", "pending"}), and error.
+        """
+        if not self.settings.github_token:
+            return None
+        empty_checks = {"passed": [], "failed": [], "pending": []}
+        try:
+            async with self._client() as client:
+                response = await client.get(f"/repos/{repo}/pulls/{number}")
+                if response.status_code != 200:
+                    _log.warning("Could not read PR %s#%s: HTTP %s", repo, number, response.status_code)
+                    return {
+                        "number": number, "state": "error", "draft": False,
+                        "conflicts": "", "checks_state": "", "checks": empty_checks,
+                        "error": f"HTTP {response.status_code}",
+                    }
+                pr = response.json()
+                merged = bool(pr.get("merged") or pr.get("merged_at"))
+                raw_state = (pr.get("state") or "").lower()
+                if merged:
+                    state = "merged"
+                elif raw_state == "closed":
+                    state = "closed"
+                else:
+                    state = "open"
+                if state != "open":
+                    return {
+                        "number": number, "state": state, "draft": False,
+                        "conflicts": "", "checks_state": "", "checks": empty_checks,
+                        "error": "",
+                    }
+                draft = bool(pr.get("draft"))
+                mergeable = pr.get("mergeable")
+                mergeable_state = (pr.get("mergeable_state") or "").lower()
+                if mergeable is False or mergeable_state == "dirty":
+                    conflicts = "conflicting"
+                elif mergeable is True or mergeable_state in ("clean", "unstable", "blocked", "behind", "has_hooks"):
+                    conflicts = "none"
+                else:
+                    conflicts = "unknown"
+
+                head_sha = (pr.get("head") or {}).get("sha") or ""
+                if not head_sha:
+                    return {
+                        "number": number, "state": "open", "draft": draft,
+                        "conflicts": conflicts, "checks_state": "unavailable",
+                        "checks": empty_checks, "error": "",
+                    }
+                runs_res, status_res = await asyncio.gather(
+                    client.get(f"/repos/{repo}/commits/{head_sha}/check-runs", params={"per_page": 100}),
+                    client.get(f"/repos/{repo}/commits/{head_sha}/status"),
+                    return_exceptions=True,
+                )
+                runs_ok = False
+                check_runs: list[dict[str, Any]] = []
+                if isinstance(runs_res, httpx.Response) and runs_res.status_code == 200:
+                    try:
+                        check_runs = runs_res.json().get("check_runs", [])
+                        runs_ok = True
+                    except (ValueError, AttributeError) as exc:
+                        _log.warning("Could not parse check runs for %s#%s: %s", repo, number, exc.__class__.__name__)
+                else:
+                    detail = f"HTTP {runs_res.status_code}" if isinstance(runs_res, httpx.Response) else runs_res.__class__.__name__
+                    _log.warning("Could not read check runs for %s#%s: %s", repo, number, detail)
+
+                statuses: list[dict[str, Any]] = []
+                if isinstance(status_res, httpx.Response) and status_res.status_code == 200:
+                    try:
+                        statuses = status_res.json().get("statuses", [])
+                    except (ValueError, AttributeError) as exc:
+                        _log.warning("Could not parse commit statuses for %s#%s: %s", repo, number, exc.__class__.__name__)
+                elif isinstance(status_res, Exception):
+                    _log.warning("Could not read commit statuses for %s#%s: %s", repo, number, status_res.__class__.__name__)
+                elif isinstance(status_res, httpx.Response) and status_res.status_code != 404:
+                    _log.warning("Could not read commit statuses for %s#%s: HTTP %s", repo, number, status_res.status_code)
+
+                checks = _classify_checks(check_runs, statuses)
+                if not runs_ok and not statuses:
+                    checks_state = "unavailable"
+                elif checks["failed"]:
+                    checks_state = "failed"
+                elif checks["pending"]:
+                    checks_state = "pending"
+                elif checks["passed"]:
+                    checks_state = "passed"
+                else:
+                    checks_state = "none"
+                return {
+                    "number": number, "state": "open", "draft": draft,
+                    "conflicts": conflicts, "checks_state": checks_state,
+                    "checks": checks, "error": "",
+                }
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            _log.warning("Could not read PR %s#%s: %s", repo, number, exc.__class__.__name__)
+            return {
+                "number": number, "state": "error", "draft": False,
+                "conflicts": "", "checks_state": "", "checks": empty_checks,
+                "error": exc.__class__.__name__,
+            }
 
     def _client(self) -> httpx.AsyncClient:
         headers = {
@@ -551,25 +692,14 @@ class Hub:
         or neutral runs count as neither passed nor failed.
         """
         headers = self._sync_headers()
-        out: dict[str, list[str]] = {"pending": [], "passed": [], "failed": []}
         r = httpx.get(f"{API}/repos/{repo}/commits/{sha}/check-runs", headers=headers,
                       params={"per_page": 100}, timeout=30)
         if r.status_code != 200:
             raise GitHubError(f"Could not read the tests of {sha[:7]} ({r.status_code}).")
-        for run in r.json().get("check_runs", []):
-            name = run.get("name") or "check"
-            if run.get("status") != "completed":
-                out["pending"].append(name)
-            elif run.get("conclusion") == "success":
-                out["passed"].append(name)
-            elif run.get("conclusion") not in ("skipped", "neutral"):
-                out["failed"].append(name)
+        check_runs = r.json().get("check_runs", [])
         r = httpx.get(f"{API}/repos/{repo}/commits/{sha}/status", headers=headers, timeout=30)
-        if r.status_code == 200:
-            for st in r.json().get("statuses", []):
-                state = {"pending": "pending", "success": "passed"}.get(st.get("state"), "failed")
-                out[state].append(st.get("context") or "status")
-        return out
+        statuses = r.json().get("statuses", []) if r.status_code == 200 else []
+        return _classify_checks(check_runs, statuses)
 
     def comment(self, repo: str, number: int, body: str) -> None:
         r = httpx.post(f"{API}/repos/{repo}/issues/{number}/comments", headers=self._sync_headers(),

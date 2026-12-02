@@ -34,3 +34,32 @@ ways; they were combined into one:
   CLI's output format and would have turned the OpenCode log into JSON.
 - The report starts with `Summary:` and has a `Checks:` line, so the short
   lines at the top of the task page (`task_report.py`) still find them.
+
+## Live PR state on open (GN-85, 2026-12-02)
+
+When a task page opens for a task with a GitHub pull request that Baton has not
+yet recorded as merged (`task.pr_url` set and `not task.merged`), Baton reads
+the PR's current state on demand (`Hub.pull_state`) and shows it under the task
+actions:
+
+- **Lifecycle:** Open, Draft, Merged, or Closed. When a manually merged PR is
+  discovered on open, Baton saves `task.merged = True` and invalidates the
+  repository's cached `open_pulls` list, so subsequent opens of that merged task
+  make zero GitHub API calls. Closed (unmerged) PRs can still be reopened on
+  GitHub, so they are checked again on open.
+- **Checks (open PRs):** read from the head commit's GitHub Actions check runs
+  and legacy commit statuses in parallel, reusing the same `_classify_checks`
+  rules as auto-merge. Failed or pending check names are listed alongside the
+  counts; if check runs cannot be read (e.g. missing Checks permission), the
+  page says so instead of reporting "No reported tests".
+- **Merge conflicts (open PRs):** derived from GitHub's `mergeable` /
+  `mergeable_state` fields (`Merge conflicts`, `No conflicts`, or
+  `Checking conflicts…` while GitHub is still computing mergeability).
+- **No background watcher and no cache:** the page reads fresh on open only
+  (Telegram already reports finished tasks, and a background watcher would add
+  state and API calls for one user).
+- **REST over GraphQL:** `GET /repos/{repo}/pulls/{number}` degrades cleanly
+  when a token lacks Checks permission (still reporting open/merged/closed and
+  conflicts), costs one request for merged or closed PRs, and shares check
+  classification with `Hub.checks()`. Errors are logged and shown as a warning
+  pill instead of breaking the page.

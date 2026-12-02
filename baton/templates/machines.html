@@ -162,6 +162,27 @@
           </fieldset>
           <p class="muted small">{{ t.ntf_style_hint }}</p>
         </form>
+        {% if notifier.plain %}
+        <form method="post" action="/machines/notify/plain" class="ntf-plain" id="plain-reports">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <fieldset>
+            <legend class="small">{{ t.ntf_plain }}</legend>
+            <label class="small"><input type="checkbox" name="enabled" value="on"{% if notifier.plain.enabled %} checked{% endif %}> {{ t.ntf_plain_on }}</label>
+            <label class="small" for="plain-queue">{{ t.ntf_plain_queue }}</label>
+            <textarea id="plain-queue" name="queue" rows="6" spellcheck="false">{{ plain_draft if plain_draft is not none else notifier.plain.queue_text }}</textarea>
+            <div>
+              <button type="submit" class="btn ghost small">{{ t.ntf_style_save }}</button>
+              <button type="submit" name="reset" value="1" class="btn ghost small">{{ t.ntf_plain_reset }}</button>
+            </div>
+          </fieldset>
+          <p class="muted small">{{ t.ntf_plain_hint }}</p>
+          {% set last = notifier.plain.last %}
+          {% if last %}
+          <p class="small" role="status">{% if last.ok %}{{ t.ntf_plain_last_ok }}: {{ last.model }}{% else %}{{ t.ntf_plain_last_failed }}{% endif %}</p>
+          {% if last.skipped %}<ul class="muted small">{% for why in last.skipped %}<li>{{ why }}</li>{% endfor %}</ul>{% endif %}
+          {% endif %}
+        </form>
+        {% endif %}
         {% endif %}
         <form method="post" action="/machines/notify/test">
           <input type="hidden" name="csrf" value="{{ csrf }}">

@@ -99,3 +99,11 @@ photo with the short caption, followed by the detailed message.
 default. Short sends the old one-line notice. The webhook (ntfy) always gets the
 short plain notice. **Send test notification** shows a made-up detailed report
 when Detailed is on, so the format can be checked on the phone.
+
+## Plain-language reports (GN-99, 2026-12-02)
+
+With **Plain reports** on (default), a small model rewrites each Detailed
+Telegram report as three short parts: what happened, why it matters, what Marco
+must do. Models are tried in a fallback queue edited on `/machines`
+(`POST /machines/notify/plain`); if all fail, the Detailed report above goes
+out unchanged. Details: [plain-telegram-reports.md](plain-telegram-reports.md).

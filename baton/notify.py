@@ -26,7 +26,8 @@ import httpx
 
 from . import db
 from .config import DEFAULT_TITLE
-from .notify_report import DEFAULT_STYLE, STYLES, fit_task_html
+from .notify_report import BUDGET, DEFAULT_STYLE, STYLES, build_plain_html, fit_task_html
+from .plain_report import PlainReports
 
 STYLE_KEY = "notify_style"
 LOCAL_URL = "http://127.0.0.1:8787"
@@ -58,6 +59,7 @@ class Notifier:
         client_factory: Callable[[], httpx.Client] | None = None,
         public_url: str = "",
         next_in_chain: Callable[[Any], Any] | None = None,
+        plain: PlainReports | None = None,
     ):
         self.telegram_bot_token = (telegram_bot_token or "").strip()
         self.telegram_chat_id = (telegram_chat_id or "").strip()
@@ -71,6 +73,8 @@ class Notifier:
         self.public_url = (public_url or "").strip().rstrip("/")
         # Finds the task of the chain that starts after this one (GN-71).
         self.next_in_chain = next_in_chain
+        # Plain-language rewrites by a small model (GN-99); None = never.
+        self.plain = plain
         self._style: str | None = None
 
     # ------------------------------------------------------------ settings
@@ -99,18 +103,50 @@ class Notifier:
         task_id = str(getattr(task, "id", "") or "")
         return f"{self.public_url or LOCAL_URL}/tasks/{task_id}" if task_id else ""
 
-    def format_task_html(self, task: Any) -> str:
+    def _next_task(self, task: Any) -> Any:
+        if self.next_in_chain is None:
+            return None
+        try:
+            return self.next_in_chain(task)
+        except Exception as exc:
+            _log.warning("Could not find the next task of the chain (%s)", type(exc).__name__)
+            return None
+
+    def format_task_html(self, task: Any, *, next_task: Any = None) -> str:
         """The detailed Telegram message (HTML) for a finished task."""
-        next_task = None
-        if self.next_in_chain is not None:
-            try:
-                next_task = self.next_in_chain(task)
-            except Exception as exc:
-                _log.warning("Could not find the next task of the chain (%s)", type(exc).__name__)
+        if next_task is None:
+            next_task = self._next_task(task)
         return fit_task_html(
             task, lang=self.lang, app_name=self.app_name,
             task_url=self.task_url(task), next_task=next_task,
         )
+
+    @property
+    def plain_on(self) -> bool:
+        """Whether detailed Telegram reports are rewritten in plain language (GN-99)."""
+        return (self.plain is not None and self.telegram_ready and self.style == "detailed"
+                and self.plain.enabled)
+
+    def mask(self, text: str) -> str:
+        return _mask(text, self.telegram_bot_token, self.webhook_url)
+
+    def plain_task_html(self, task: Any, fallback: str | None, *, next_task: Any = None) -> str | None:
+        """The plain-language report, or `fallback` (today's report) when no model wrote it.
+
+        Slow (a model call, up to a minute per model): call it off the request thread."""
+        if self.plain is None:
+            return fallback
+        try:
+            done = self.plain.rewrite(task, lang=self.lang, mask=self.mask)
+        except Exception as exc:
+            _log.warning("Plain rewrite failed (%s); sending today's report", type(exc).__name__)
+            return fallback
+        if done is None:
+            return fallback
+        text, entry = done
+        out = build_plain_html(task, text, model_label=entry.label, lang=self.lang, app_name=self.app_name,
+                               task_url=self.task_url(task), next_task=next_task)
+        return out if len(out) <= BUDGET else fallback
 
     @property
     def telegram_ready(self) -> bool:
@@ -292,14 +328,24 @@ class Notifier:
         photo: tuple[Path, str] | None = None,
         on_sent: Callable[[bool], None] | None = None,
         telegram_html: str | None = None,
+        telegram_html_fn: Callable[[], str | None] | None = None,
     ) -> None:
+        """`telegram_html_fn`, when given, builds the Telegram HTML on the worker
+        thread (a slow model rewrite); `telegram_html` is used if it fails."""
         if not self.configured:
             return
 
         def _worker() -> None:
             try:
+                report = telegram_html
+                if telegram_html_fn is not None:
+                    try:
+                        report = telegram_html_fn() or telegram_html
+                    except Exception as exc:
+                        _log.warning("Could not build the Telegram report (%s); sending today's one",
+                                     type(exc).__name__)
                 ok, msgs = self.send_sync(title, body, severity=severity, photo=photo,
-                                          telegram_html=telegram_html)
+                                          telegram_html=report)
                 if not ok:
                     _log.warning("Notification delivery failed: %s", "; ".join(msgs))
                 if on_sent is not None:
@@ -367,14 +413,19 @@ class Notifier:
             )
             body = f"{body}\n{note}".strip()
         report = None
+        next_task = None
         if self.telegram_ready and self.style == "detailed":
+            next_task = self._next_task(task)
             try:
-                report = self.format_task_html(task)
+                report = self.format_task_html(task, next_task=next_task)
             except Exception as exc:
                 _log.warning("Could not build the detailed task report (%s); sending the short one",
                              type(exc).__name__)
+        # The rewrite runs on the delivery thread: it never delays the task.
+        plain = ((lambda: self.plain_task_html(task, report, next_task=next_task))
+                 if self.plain_on else None)
         self.send_async(title, body, severity="bad" if status == "failed" else "info", photo=photo,
-                        telegram_html=report)
+                        telegram_html=report, telegram_html_fn=plain)
 
     def format_permission(self, info: dict[str, Any]) -> tuple[str, str]:
         es = self.lang == "es"
@@ -416,7 +467,11 @@ class Notifier:
         report = None
         if self.telegram_ready and self.style == "detailed":
             # Show what a detailed task report looks like, with a made-up task.
-            sample = self.format_task_html(sample_task(es))
+            task = sample_task(es)
+            sample = self.format_task_html(task)
+            if self.plain_on:
+                # Rewritten by the queue, as a real report would be (GN-99).
+                sample = self.plain_task_html(task, sample) or sample
             report = f"<i>{html.escape(title, quote=False)}</i>\n{html.escape(body, quote=False)}\n\n{sample}"
         ok, msgs = self.send_sync(title, body, severity="info", telegram_html=report)
         return ok, " · ".join(msgs)

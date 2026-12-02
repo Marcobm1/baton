@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from baton import agent_chat, config, egress, ping, quotas
+from baton import agent_chat, config, egress, ping, plain_report, quotas
 
 
 def _host_codex_homes() -> set[Path]:
@@ -70,3 +70,14 @@ def _host_codex_logs_hidden(monkeypatch):
 
     monkeypatch.setattr(quotas, "codex_windows", codex_windows)
     monkeypatch.setattr(ping, "codex_windows", codex_windows)
+
+
+@pytest.fixture(autouse=True)
+def _host_models_hidden_from_plain_reports(monkeypatch):
+    # GN-99: a finished task's Telegram report is rewritten by a real model CLI
+    # (Claude Code, Codex, OpenCode). No test may call one: every model "fails"
+    # here, so the report goes out unchanged. Tests of the rewrite inject a runner.
+    def no_model(entry, report, **kwargs):
+        raise plain_report.RewriteError("no real model in tests")
+
+    monkeypatch.setattr(plain_report, "run_model", no_model)

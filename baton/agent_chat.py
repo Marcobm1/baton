@@ -54,6 +54,7 @@ from .sandbox import (
     sandbox_opencode_config,
     stop_container,
 )
+from .chat_approvals import AGENT_LABELS
 from .chat_documents import is_own_upload
 from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState
@@ -308,6 +309,7 @@ class Permission:
     deny: str | None
     expires: float
     timer: threading.Timer | None = None
+    created: float = field(default_factory=time.time)   # when it was asked (GN-83: waiting time)
 
 
 @dataclass
@@ -724,8 +726,7 @@ class AgentChats:
         orig_emit = chat.emit
         timers: dict[str, threading.Timer] = {}
         tlock = threading.Lock()
-        agent_label = {"opencode": "OpenCode", "gemini": "Gemini",
-                       "claude-code": "Claude Code", "codex": "Codex"}.get(chat.agent, chat.agent)
+        agent_label = AGENT_LABELS.get(chat.agent, chat.agent)
 
         def _wrapped_emit(event_type: str, /, **data: Any) -> None:
             orig_emit(event_type, **data)
@@ -842,6 +843,11 @@ class AgentChats:
     def get(self, chat_id: str) -> Any | None:
         with self._lock:
             return self._chats.get(chat_id)
+
+    def open_chats(self) -> list[Any]:
+        """The conversations open right now (a snapshot)."""
+        with self._lock:
+            return list(self._chats.values())
 
     def for_thread(self, thread_id: str) -> Any | None:
         """The live conversation behind a saved thread, if its agent is still running."""

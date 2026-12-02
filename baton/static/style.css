@@ -691,6 +691,8 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
   padding: .1rem .4rem; border-radius: 999px; background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); }
 .attn-failed .attn-tag { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--bad); }
 .attn-open_pr .attn-tag { background: var(--accent-soft); color: var(--accent); }
+.attn-approval .attn-tag { background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); }
+.attn-wait { white-space: nowrap; flex: none; }
 .attn-label { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-head-tags { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; }
 .c-sub { margin: .2rem 0 0; }

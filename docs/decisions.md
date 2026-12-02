@@ -4,6 +4,7 @@ Decisions moved out of `STATUS.md` by `baton status compact`, newest first. The
 ones that still shape daily work stay in `STATUS.md`; the detail lives in the
 linked topic docs.
 
+- 2026-12-02 (claude-code): HU-08: colleagues answer from the sandbox on an empty folder; quota floor 25 %, 1 %/turn; managed jobs never publish ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
 - 2026-12-02 (claude-code): HU-06: managed jobs commit only on their own local branch, never push, open a PR or merge; publishing waits for exact owner approval (HU-08) ([docs](docs/orchestration-bridge.md#approval-publication-and-restart-hu-06)).
 - 2026-12-01 (claude-code): GN-80: Baton itself ticks (and archives) a map task in its project's STATUS.md when the task's PR merged in another repository, in one commit; a private source repo is not linked ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).
 - 2026-12-01 (claude-code): HU-03 records every orchestration decision as the server-side owner; mandates grant exactly the plan's capabilities, and those that change files stay locked until HU-04 (`BATON_ORCHESTRATION_WRITES=1`) ([docs](docs/orchestration-interface.md)).

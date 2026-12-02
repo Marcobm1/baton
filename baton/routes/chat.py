@@ -13,12 +13,12 @@ from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_handover, chat_steps, chat_workers
+from .. import chat_approvals, chat_handover, chat_steps, chat_workers
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_plan import normalize as normalize_plan
@@ -208,8 +208,11 @@ async def chat_page(
     agent: Literal["local", "opencode", "gemini", "claude-code", "codex"] | None = None,
     thread: str = "",
     folder: str = "",
+    approval: str = "",
     ctx: AppContext = CTX,
 ):
+    # Set by /approvals/... when the question in the inbox was already answered or expired (GN-83).
+    approval = approval if approval in (chat_approvals.ANSWERED, chat_approvals.EXPIRED) else ""
     active_thread = await asyncio.to_thread(_load_thread, ctx, thread) if thread else None
     if agent is None:
         if active_thread and active_thread["agent"] in VALID_AGENTS:
@@ -284,6 +287,7 @@ async def chat_page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
         selected_folder=folder, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
+        approval=approval,
     )
 
 
@@ -306,6 +310,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "step_msg_done", "step_msg_skipped", "step_waiting")},
         "expires": t["ag_perm_expires"], "allowed": t["ag_allowed"], "denied": t["ag_denied"],
         "timeout": t["ag_timeout"], "cancelled": t["ag_cancelled"], "expired": t["ag_expired"],
+        "answered": t["ag_already_answered"],
         "input": t["ag_input"], "output": t["ag_output"], "command": t["ag_command"],
         "st_pending": t["ag_st_pending"], "st_in_progress": t["ag_st_in_progress"],
         "st_completed": t["ag_st_completed"], "st_failed": t["ag_st_failed"],
@@ -792,9 +797,33 @@ async def agents_permission(request: Request, chat_id: str, ctx: AppContext = CT
     allow = body.get("allow")
     if not isinstance(allow, bool):
         raise HTTPException(400, "allow must be true or false")
-    if not await asyncio.to_thread(chat.answer, str(body.get("id") or ""), allow):
+    permission_id = str(body.get("id") or "")
+    if not await asyncio.to_thread(chat.answer, permission_id, allow):
+        # Checked again (GN-83): answered on another device (409) or no longer pending (404).
+        if chat_approvals.state(chat, permission_id) == chat_approvals.ANSWERED:
+            raise HTTPException(409, ctx.t["ag_already_answered"])
         raise HTTPException(404, ctx.t["ag_expired"])
     return JSONResponse({"ok": True})
+
+
+@router.get("/approvals/{chat_id}/{permission_id}")
+async def approval_open(chat_id: str, permission_id: str, agent: str = "", thread: str = "",
+                        ctx: AppContext = CTX):
+    """A link in "Needs attention" (GN-83): checked again when it is opened.
+
+    Still pending: the conversation, where the question waits with its buttons.
+    Otherwise the same thread with a notice saying it was already answered or
+    expired. `agent` and `thread` are only used once the conversation is gone;
+    a live one is trusted over them.
+    """
+    chat = ctx.agent_chats.get(chat_id)
+    status = chat_approvals.state(chat, permission_id)
+    if chat is not None:
+        agent, thread = chat.agent, str(getattr(chat, "_thread_id", "") or "")
+    href = chat_approvals.thread_href(agent, thread[:100]) if agent in CHAT_AGENTS else "/chat?"
+    if status != chat_approvals.PENDING:
+        href += ("" if href.endswith("?") else "&") + "approval=" + status
+    return RedirectResponse(href.rstrip("?"), status_code=303)
 
 
 @router.post("/api/agents/{chat_id}/cancel")

@@ -1389,7 +1389,7 @@
       box.classList.add("ag-perm-" + outcome);
       var label = {
         allowed: T.allowed, denied: T.denied, timeout: T.timeout,
-        cancelled: T.cancelled, expired: T.expired
+        cancelled: T.cancelled, expired: T.expired, answered: T.answered
       }[outcome] || ((T.error || "Error:") + " " + (detail || ""));
       if (!box.querySelector(".ag-outcome")) box.appendChild(el("p", "ag-outcome", label));
     }
@@ -1415,7 +1415,9 @@
           yes.disabled = no.disabled = true;
           unregisterPendingPerm(ev.id);
           Promise.resolve(sendAnswer(pair[1])).catch(function (err) {
-            settlePerm(ev.id, err && err.status === 404 ? "expired" : "error", err && err.message);
+            // Checked again on the server (GN-83): 409 answered elsewhere, 404 no longer pending.
+            var status = err && err.status;
+            settlePerm(ev.id, status === 409 ? "answered" : status === 404 ? "expired" : "error", err && err.message);
           });
         });
       });

@@ -14,7 +14,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import ranking_view, task_map
+from .. import chat_approvals, ranking_view, task_map
 from ..github import GitHubError
 from ..project_detail import finished_items, summary_headline
 from ..task_store import Task, UpdateInProgress, new_id, queue_key
@@ -106,7 +106,17 @@ async def projects_page(
         elif t.finished and rk not in latest_tasks:
             latest_tasks[rk] = t
 
-    attention: list[dict] = []
+    # Chat approvals first (GN-83): an agent is stopped until they are answered, and
+    # each one is denied by itself after 10 minutes.
+    attention: list[dict] = [{
+        "kind": "approval",
+        "project": item["agent_label"],
+        "label": item["title"] or item["folder"],
+        "count": 1,
+        "href": item["href"],
+        "waiting": item["waiting"],
+        "folder": item["folder"],
+    } for item in chat_approvals.pending(ctx.agent_chats.open_chats())]
     for p in projects:
         actions = p.status.sections.owner_actions
         if actions:

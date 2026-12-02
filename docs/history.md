@@ -514,6 +514,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Log
+- 2026-12-02 (claude-code): HU-09: `attempt_workspace.Publication`, `bridge._recover_publications`/`mark_unresolved`, `HostEvidenceReader._absent`; 13 tests in `tests/test_hu09_publication.py`.
 - 2026-12-02 (claude-code): GN-82: finished Gemini's WIP (stopped by a 404): merged with GN-90's phone top bar, `conn_status` macro, `live.js` tracking, EN/ES strings; unit + real server-drop browser tests at 1280/360 px.
 - 2026-12-02 (claude-code): GN-83: `baton/chat_approvals.py` (pending + state), `Permission.created`, `AgentChats.open_chats`, `/approvals/...` redirect, `approval=` notice on /chat, 409 on a second answer; 4 tests in `tests/test_chat_approvals.py`.
 - 2026-12-02 (claude-code): GN-86: `followup_start` in `routes/tasks.py`, `Runner._start_ref`, `start_from` column, prompt and review notes, EN/ES form notices; 7 tests in `tests/test_followup_pr.py` with a real git origin.
@@ -543,6 +544,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 
 ### Done recently
+- 2026-12-02: GN-77: approval timeouts and answers now record `permission_done` under `cond` before waking the agent subprocess (ACP, Claude Code, Codex), stopping goals from sending an extra turn ([docs](docs/agents-chat.md#approval-timeout-ordering-gn-77-2026-12-02)).
 - 2026-12-02: GN-88: script-built menus, toggles, popovers and `<dialog>`s now keep `aria-expanded`, restore focus on Escape, add non-colour cues, and meet 44 px phone targets ([docs](docs/design.md#accessible-script-built-menus-and-dialogs-gn-88-2026-12-02)).
 - 2026-12-02: HU-09: folder publication is all or nothing (journal, undo on error and restart); deletion evidence needs a readable folder or commit ([docs](docs/orchestration-bridge.md#all-or-nothing-publication-and-deletion-evidence-hu-09-2026-12-02)).
 - 2026-12-02: GN-82: connection dot (`role="status"`) in the sidebar and phone top bar turns amber/red when fetches, streams or `/healthz` fail, says "Last data X min ago" and retries on `visibilitychange`/`online` ([docs](docs/live-updates.md#connection-indicator-gn-82-2026-12-02)).

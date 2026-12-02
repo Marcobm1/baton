@@ -9,9 +9,12 @@ want a small model to rewrite each report before it is sent.
 
 When a task ends (merged, PR left open, failed, cancelled), Huo gives the
 rewriting model only what it already sends today: the title, the result, the
-agent's summary and checks, the PR state and the link. The model answers in my
+agent's summary and checks, the PR state and the link, plus the task's own
+description (added on 2026-12-02, see below). The model answers in my
 language (Spanish), in short plain sentences:
 
+1. **What the task was for**, from its description, so I remember what I asked
+   before reading what happened.
 1. **What happened**, in one or two sentences anyone could follow.
 2. **Why it matters** for me (what I can now do, or what broke).
 3. **What I have to do**, if anything ("nothing", "review PR #123", "start Docker").
@@ -54,7 +57,7 @@ report is never lost. Each message says in small print which model rewrote it.
   `plain_report_queue` (JSON list of `agent model` lines).
 - `baton/notify_report.py`: `build_plain_html` keeps today's first lines
   (state, title, agent, duration) and last lines (PR, next task of the chain,
-  task link), puts the model's three parts in between (escaped: the answer is
+  task link), puts the model's four parts in between (escaped: the answer is
   data and can never add markup or links) and ends with
   `<i>Reescrito por <model> (<CLI>)</i>`.
 - `baton/notify.py`: `notify_task` builds today's detailed report first, then
@@ -96,3 +99,21 @@ notice of the same task does not call a model again.
 
 Tests: `tests/test_plain_report.py` (fake models only; `tests/conftest.py`
 makes every real model "fail" so no test can start a CLI).
+
+## What the task was for (2026-12-02)
+
+Reading the first reports, I often didn't remember what a task was about: the
+title alone (`[GN-84] Read-only patch view…`) isn't enough on a phone. The
+rewrite now starts with **De qué iba la tarea**, one or two sentences from the
+task's description, before **Qué ha pasado**.
+
+- `plain_report.task_description()` gives the model the description on one
+  line, without the "Recommended: agent, model, effort" line the map adds, and
+  cut at 1500 characters (`DESCRIPTION_LIMIT`) so the agent's own report still
+  fits in the 6000 characters the model reads.
+- The description goes through the same masking as the rest of the input. It
+  is text I wrote for the agent, so the rewriting model sees nothing a task
+  agent doesn't already see; the fallback models (OpenCode Go, local Qwen) see
+  it too.
+- When no model can rewrite the report, today's detailed report is sent as
+  before: it has the title, not the description.

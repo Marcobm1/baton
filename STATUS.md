@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: Plain Telegram reports start with what the task was for ("De qué iba la tarea"), written from its description ([docs](docs/plain-telegram-reports.md#what-the-task-was-for-2026-12-02)).
 - 2026-12-02: GN-99: Detailed Telegram reports are rewritten in plain language (what happened, why it matters, what to do) by a model queue set on /machines; today's report if all fail ([docs](docs/plain-telegram-reports.md#how-it-is-built-2026-12-02)).
 - 2026-12-02: HU-10: orchestration turns reach only their provider's API hosts, Codex/Gemini are refused (no turn cap), and colleagues share the workers' quota admission ([docs](docs/orchestration-bridge.md#provider-network-turn-caps-and-one-quota-admission-hu-10-2026-12-02)).
-- 2026-12-02: GN-77: approval timeouts and answers now record `permission_done` under `cond` before waking the agent subprocess (ACP, Claude Code, Codex), stopping goals from sending an extra turn ([docs](docs/agents-chat.md#approval-timeout-ordering-gn-77-2026-12-02)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -67,9 +67,9 @@ links:
 - 2026-12-02 (gemini): GN-94: check work-folder hard links on objective creation (not `GET /townhall`) and re-render `/townhall` with HTTP 400 naming the files; Check 3–5 remain ([docs](docs/orchestration-bridge.md#early-work-folder-hard-link-check-gn-94-2026-12-02)).
 
 ## Log
+- 2026-12-02 (claude-code): plain reports: `plain_report.task_description`, a fourth heading in `PLAIN_HEADINGS`, 2 new tests; Marco asked for the task's purpose before what happened.
 - 2026-12-02 (claude-code): GN-99: `baton/plain_report.py`, `notify_report.build_plain_html`, `POST /machines/notify/plain`; 17 tests in `tests/test_plain_report.py`; real smoke run: Sonnet/Haiku 5.5 3-4 s, GPT-6-Luna 7 s, GLM 5.3 60 s.
 - 2026-12-02 (claude-code): HU-10: `baton/egress.py` + `egress_proxy.py`, `baton egress-check`, `PolicyExecutionBridge.admit_colleague`/`turn_cap_denial`, colleague `--max-turns`/`steps`; 20 tests in `tests/test_hu10_limits.py`.
 - 2026-12-02 (claude-code): added GN-99 (plain-language Telegram reports with a fallback model queue; Marco's idea).
 - 2026-12-02 (gemini): GN-77: atomic `pending` + `permission`/`permission_done` ordering before subprocess I/O in `agent_chat.py`, `chat_claude.py`, `chat_codex.py`; regression test for all 3 transports in `tests/test_chat_goal.py` + 50 Windows runs.
 - 2026-12-02 (gemini): GN-88: keyboard/focus/aria-expanded/44 px/non-colour updates across `base.html`, `theme.js`, `lightbox.js`, `chat*`, `task-queue.js`, `task-map*`, `style.css`; 6 tests in `tests/test_accessibility.py` (1280 & 360 px Playwright).
-- 2026-12-02 (claude-code): HU-09: `attempt_workspace.Publication`, `bridge._recover_publications`/`mark_unresolved`, `HostEvidenceReader._absent`; 13 tests in `tests/test_hu09_publication.py`.

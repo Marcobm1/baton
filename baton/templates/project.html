@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ p.status.name }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/">{{ t.projects }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur" title="{{ p.status.name }}">{{ p.status.name }}</span>
+{%- endblock %}
 {% block refresh %}{% if tab != 'map' %}{{ super() }}{% endif %}{% endblock %}
 {% block styles %}{% if tab == 'map' %}<link rel="stylesheet" href="/static/task-map.css?v={{ css_v }}">{% endif %}{% endblock %}
 {% block main %}

@@ -98,10 +98,19 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.15rem 1rem cal
 
 /* Phone first: a slim top bar and a horizontally scrollable tab bar at the bottom. */
 .sidebar { display: none; }
-.mobile-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+.mobile-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6rem;
   padding: .6rem 1rem; padding-top: max(.6rem, env(safe-area-inset-top));
   background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line); }
+.mobile-brand { flex: none; }
+.mobile-loc { flex: 1; min-width: 0; display: flex; align-items: center; gap: .35rem;
+  font-size: .92rem; line-height: 1.25; white-space: nowrap; overflow: hidden; }
+.mobile-loc-parent { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis;
+  color: var(--muted); text-decoration: none; font-weight: 500; }
+.mobile-loc-parent:hover { color: var(--ink); }
+.mobile-loc-sep { flex: none; color: var(--faint); font-size: .95rem; line-height: 1; }
+.mobile-loc-cur { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  color: var(--ink); font-weight: 650; letter-spacing: -.01em; }
 .tab-bar { position: fixed; inset: auto 0 0 0; z-index: 5; display: flex; align-items: stretch;
   overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
   height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding: 0 .3rem env(safe-area-inset-bottom); gap: .1rem;
@@ -128,7 +137,7 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.15rem 1rem cal
 .brand-name { font-weight: 650; font-size: .95rem; letter-spacing: -.01em; }
 .brand-version { font: .66rem var(--mono); color: var(--faint); }
 
-.theme-cycle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 8px;
+.theme-cycle { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel); color: var(--ink) !important; cursor: pointer; }
 .theme-cycle:hover { background: var(--panel-2); }
 .theme-cycle [data-when] { display: none; }

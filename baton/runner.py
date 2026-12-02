@@ -810,11 +810,16 @@ class Runner:
                         change: attempt_workspace.StagedChanges, target: Path) -> str:
         """Copy checked changes to `target` under the host's authority fence, so a
         Stop, a revocation or an expired approval during the run publishes nothing.
-        Returns why nothing was published, or ""."""
+        Returns why nothing was published, or "". A publication that stopped
+        part-way and could not be undone raises `PublicationUnresolved` (HU-09)."""
         assert self.policy_bridge is not None
         try:
             with self.policy_bridge.publication_fence(task):
-                attempt_workspace.publish(staged, change, target=target)
+                attempt_workspace.publish(staged, change, target=target,
+                                          journal_dir=self.policy_bridge.publication_dir(),
+                                          label=task.policy_key)
+        except attempt_workspace.PublicationUnresolved:
+            raise
         except (attempt_workspace.StagingError, RuntimeError) as exc:
             # StagingError: the target changed meanwhile; RuntimeError: PolicyViolationError.
             return str(exc)
@@ -858,6 +863,14 @@ class Runner:
                 self._committing.add(task.id)   # publication is short and not interrupted
             try:
                 refused = self._publish_staged(task, staged, change, folder)
+            except attempt_workspace.PublicationUnresolved as exc:
+                # Some files may hold the attempt's version: the attempt is neither
+                # failed (a retry could repeat it) nor done. Restart retries the undo.
+                task.status = "failed"
+                task.message = str(exc)[:500]
+                self._log(task, f"!! {task.message}")
+                self.policy_bridge.mark_unresolved(task, str(exc))
+                return
             finally:
                 with self._lock:
                     self._committing.discard(task.id)
@@ -984,7 +997,13 @@ class Runner:
                     raise RuntimeError("Managed worker changed its assigned Git branch or commit.")
                 ok, reason, change = self._check_staged(task, staged)
                 if ok:
-                    refused = self._publish_staged(task, staged, change, wt)
+                    try:
+                        refused = self._publish_staged(task, staged, change, wt)
+                    except attempt_workspace.PublicationUnresolved as exc:
+                        # The worktree is Baton's own and is discarded just below,
+                        # uncommitted: no partial state survives, so no undo is owed.
+                        exc.publication.forget()
+                        refused = str(exc)
                     if refused:
                         ok, reason = False, refused
                 if ok:

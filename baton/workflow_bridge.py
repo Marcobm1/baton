@@ -999,7 +999,9 @@ class PolicyExecutionBridge:
 
     def recover(self) -> None:
         """Repair legacy admissions interrupted before queue insertion and terminal deliveries,
-        and remove attempt staging folders a stopped run left behind (HU-08)."""
+        remove attempt staging folders a stopped run left behind (HU-08) and undo
+        publications it cut part-way (HU-09)."""
+        self._recover_publications()
         try:
             removed = attempt_workspace.clear_leftovers(self.staging_dir())
         except OSError as exc:
@@ -1310,6 +1312,64 @@ class PolicyExecutionBridge:
 
     def staging_dir(self) -> Path:
         return Path(self.store.dir) / "attempts"
+
+    def publication_dir(self) -> Path:
+        """Journals and backups of publications in progress (HU-09). Kept apart from
+        `staging_dir`, whose leftovers a restart deletes."""
+        return Path(self.store.dir) / "publications"
+
+    def mark_unresolved(self, task: QueueTask, reason: str) -> None:
+        """Hold an attempt whose publication may have left some files changed: no
+        settlement (so the coordinator neither accepts nor retries it) and its write
+        scope stays blocked, until a restart undoes it or the owner settles it."""
+        if not task.policy_key:
+            return
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("""UPDATE host_attempts SET status='unresolved', reason=?, updated_at=?
+                            WHERE policy_key=? AND outcome IS NULL""",
+                         (reason[:2000], self.clock().isoformat(), task.policy_key))
+
+    def _recover_publications(self) -> None:
+        """Undo publications a stopped run left part-way (HU-09).
+
+        A work folder is the owner's: every path the journal names is put back,
+        and only when all of them hold their earlier content again is the attempt
+        settled as failed (a retry then starts from the restored folder).
+        Otherwise it stays unresolved and the journal stays for the next restart.
+        A task worktree is Baton's own and was never committed, so its journal is
+        only dropped."""
+        try:
+            pending = attempt_workspace.pending_publications(self.publication_dir())
+        except OSError as exc:
+            log.warning("Could not list interrupted publications: %s", type(exc).__name__)
+            return
+        for pub in pending:
+            with db_connect(self.store.dir) as conn:
+                row = self._find_by_policy_key(conn, pub.label) if pub.label else None
+            spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"])) if row is not None else None
+            caps = task_capabilities(spec) if spec is not None else ()
+            if caps and caps[0].resource.kind == ResourceKind.REPOSITORY:
+                pub.forget()
+                continue
+            left = pub.rollback()
+            now_iso = self.clock().isoformat()
+            if left:
+                log.warning("An interrupted publication could not be undone (%d file(s))", len(left))
+                reason = ("Publication was cut part-way and these files could not be put back: "
+                          + "; ".join(left[:10]) + ". Baton keeps their backups until this is resolved.")
+                status, outcome = "unresolved", None
+            else:
+                pub.forget()
+                reason = "Publication was cut part-way; every file was put back, so nothing was published."
+                status, outcome = HostOutcome.FAILED.value, HostOutcome.FAILED.value
+            if row is None:
+                continue
+            with self._lock, db_connect(self.store.dir) as conn:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute("""UPDATE host_attempts SET status=?, outcome=?, reason=?, updated_at=?
+                                WHERE policy_key=? AND outcome IS NULL""",
+                             (status, outcome, reason[:2000], now_iso, pub.label))
 
     def _report_path(self, policy_key: str) -> Path:
         name = hashlib.sha256(policy_key.encode("utf-8")).hexdigest()[:32]

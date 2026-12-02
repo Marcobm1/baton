@@ -121,3 +121,4 @@ to these IDs; agents do not need to read it.
 
 ### Ideas from Orca and T3 Code (OR)
 - [x] [GN-81] 2026-12-02 Update the task list and the project inbox in place instead of reloading the page
+- [x] [GN-87] 2026-12-02 Empty states with a next step on Tasks, Projects, Chat, Town Hall and Quotas (#7)

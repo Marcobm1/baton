@@ -246,6 +246,75 @@
     });
   }
 
+  // ------------------------------------- 1a. Empty-state next-step actions (GN-87)
+  function scrollBehavior() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+  }
+
+  document.querySelectorAll("[data-th-focus-topic]").forEach(function (link) {
+    link.addEventListener("click", function (ev) {
+      var topic = document.getElementById("th-topic");
+      if (!topic) return;
+      ev.preventDefault();
+      topic.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+      topic.focus();
+    });
+  });
+
+  document.querySelectorAll("[data-th-try-demo]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var form = document.querySelector("[data-th-form]");
+      if (!form) return;
+      var demoBox = form.querySelector("[data-th-demo]");
+      if (demoBox && !demoBox.checked) {
+        demoBox.checked = true;
+        demoBox.dispatchEvent(new Event("change"));
+      }
+      var slots = Array.from(form.querySelectorAll("[data-th-slot]"));
+      slots.slice(0, 2).forEach(function (slot, idx) {
+        var famSel = slot.querySelector("[data-th-family]");
+        var modelSel = slot.querySelector("[data-th-model]");
+        if (famSel && !famSel.value) {
+          var choices = Array.from(famSel.options).filter(function (o) { return o.value && !o.disabled; });
+          if (choices[idx]) {
+            famSel.value = choices[idx].value;
+            famSel.dispatchEvent(new Event("change"));
+          }
+        }
+        if (modelSel && !modelSel.value && !modelSel.disabled) {
+          var mChoice = Array.from(modelSel.options).find(function (o) { return o.value && !o.disabled; });
+          if (mChoice) {
+            modelSel.value = mChoice.value;
+            modelSel.dispatchEvent(new Event("change"));
+          }
+        }
+      });
+      var topic = document.getElementById("th-topic");
+      if (topic) {
+        if (!topic.value.trim()) {
+          topic.value = btn.getAttribute("data-demo-topic") || "";
+        }
+        topic.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
+        topic.focus();
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-open-details]").forEach(function (link) {
+    link.addEventListener("click", function (ev) {
+      var targetId = link.getAttribute("data-open-details");
+      var target = targetId ? document.getElementById(targetId) : null;
+      var details = target ? (target.tagName === "DETAILS" ? target : target.closest("details")) : null;
+      if (!details) return;
+      ev.preventDefault();
+      details.open = true;
+      details.scrollIntoView({ behavior: scrollBehavior(), block: "nearest" });
+      var fieldId = link.getAttribute("data-focus-target");
+      var field = fieldId ? document.getElementById(fieldId) : null;
+      if (field) field.focus();
+    });
+  });
+
   // ------------------------------------- 1b. Status of running sessions in the list
   // The page no longer reloads itself while a session runs (that wiped a
   // half-written form), so ask for the list and repaint only the status.

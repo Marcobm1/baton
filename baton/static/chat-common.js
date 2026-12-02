@@ -237,10 +237,31 @@
     function render(threads) {
       listEl.innerHTML = "";
       if (!threads || !threads.length) {
-        var empty = document.createElement("p");
-        empty.className = "muted small thread-empty";
-        empty.textContent = labels.empty || "No conversations yet.";
-        listEl.appendChild(empty);
+        var box = document.createElement("div");
+        box.className = "thread-empty";
+        var q = searchEl ? searchEl.value.trim() : "";
+        var msg = document.createElement("p");
+        msg.className = "muted small";
+        msg.textContent = q ? (labels.searchEmpty || "No matching conversations.") : (labels.empty || "No conversations yet.");
+        box.appendChild(msg);
+        if (q) {
+          var clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.className = "btn ghost small";
+          clearBtn.textContent = labels.clearSearch || "Clear search";
+          clearBtn.addEventListener("click", function () {
+            searchEl.value = "";
+            refresh();
+            searchEl.focus();
+          });
+          box.appendChild(clearBtn);
+        } else if (labels.emptyHint) {
+          var hint = document.createElement("p");
+          hint.className = "muted small thread-empty-hint";
+          hint.textContent = labels.emptyHint;
+          box.appendChild(hint);
+        }
+        listEl.appendChild(box);
         return;
       }
       threads.forEach(function (th) {

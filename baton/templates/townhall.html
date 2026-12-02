@@ -149,7 +149,15 @@
     </details>
     {% endif %}
     {% else %}
-    <p class="muted">{{ t.th_empty }}</p>
+    <div class="empty-state is-compact" data-empty-state="townhall">
+      <span class="empty-icon" aria-hidden="true">{{ icon('townhall') }}</span>
+      <h3 class="empty-title">{{ t.empty_th_title }}</h3>
+      <p class="empty-body">{{ t.empty_th_body }}</p>
+      <div class="empty-actions">
+        <a class="btn ghost small" href="#th-topic" data-th-focus-topic>{{ t.empty_th_start }}</a>
+        <button type="button" class="btn ghost small" data-th-try-demo data-demo-topic="{{ t.empty_th_demo_topic }}">{{ icon('play') }} {{ t.empty_th_demo }}</button>
+      </div>
+    </div>
     {% endif %}
   </section>
 </div>
@@ -235,10 +243,16 @@
     {% endfor %}
   </ul>
   {% else %}
-  <p class="muted">{{ t.th_sched_empty }}</p>
+  <div class="empty-state is-compact" data-empty-state="townhall-schedules">
+    <p class="empty-title">{{ t.empty_th_sched_title }}</p>
+    <p class="empty-body">{{ t.empty_th_sched_body }}</p>
+    <div class="empty-actions">
+      <a class="btn ghost small" href="#th-sched-new" data-open-details="th-sched-new" data-focus-target="sc-name">{{ icon('plus') }} {{ t.th_sched_new }}</a>
+    </div>
+  </div>
   {% endif %}
   <details class="th-sched-new">
-    <summary>{{ t.th_sched_new }}</summary>
+    <summary id="th-sched-new">{{ t.th_sched_new }}</summary>
     <form class="th-form" method="post" action="/townhall/schedules" data-th-form>
       <input type="hidden" name="csrf" value="{{ csrf }}">
 

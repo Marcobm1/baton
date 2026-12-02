@@ -60,7 +60,16 @@
   {% endfor %}
 </div>
 {% else %}
-<p class="muted">{{ t.no_quotas }}</p>
+<div class="empty-state" data-empty-state="quotas">
+  <span class="empty-icon" aria-hidden="true">{{ icon('quotas') }}</span>
+  <h3 class="empty-title">{{ t.empty_quotas_title }}</h3>
+  <p class="empty-body">{{ t.empty_quotas_body }}</p>
+  <code class="empty-cmd">baton ping all</code>
+  <div class="empty-actions">
+    <a class="btn" href="/quotas">{{ icon('reload') }} {{ t.refresh }}</a>
+    <a class="btn ghost" href="/chat">{{ icon('chat') }} {{ t.empty_open_chat }}</a>
+  </div>
+</div>
 {% endif %}
 
 {% if go_error %}<p class="small"><span class="stale">OpenCode Go: {{ go_error|stored }}</span></p>{% endif %}
@@ -89,6 +98,15 @@
   </article>
   {% endfor %}
 </div>
-{% else %}<p class="muted">{{ t.no_tokens }}</p>{% endif %}
+{% else %}
+<div class="empty-state is-compact" data-empty-state="tokens">
+  <p class="empty-title">{{ t.empty_tokens_title }}</p>
+  <p class="empty-body">{{ t.empty_tokens_body }}</p>
+  <div class="empty-actions">
+    <a class="btn ghost small" href="/tasks/new">{{ icon('plus') }} {{ t.task_button }}</a>
+    <a class="btn ghost small" href="/chat">{{ icon('chat') }} {{ t.empty_open_chat }}</a>
+  </div>
+</div>
+{% endif %}
 </section>
 {% endblock %}

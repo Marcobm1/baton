@@ -64,7 +64,56 @@ typing is dropped too. A request is cut after 15 s.
 A failed request (network, a non-200 answer, or a redirect to another page such
 as sign-in) leaves the list as it was and turns the status line amber:
 "Could not update · Updated 3 min ago · Retry". **Retry** fetches at once.
-GN-82 builds the connection indicator on this.
+
+## Connection indicator (GN-82, 2026-12-02)
+
+`base.html` renders a connection status indicator (`role="status"`,
+`aria-live="polite"`) in both the desktop sidebar and the phone's top bar,
+hidden until `static/live.js` boots so browsers without scripts see no stale
+indicator.
+
+Three states, driven by `static/live.js` on every page (not only `data-live`
+pages):
+
+- **Connected** (green dot): quiet in the phone's top bar (dot only, label
+  available to screen readers) and a calm row in the sidebar footer.
+- **Reconnecting** (amber pulsing dot, `prefers-reduced-motion` disables the
+  pulse): first failed poll/fetch, an `EventSource` stream error while
+  reconnecting, or an active retry. Shows `"Last data X min ago"` and a retry
+  button.
+- **Disconnected** (red dot): two or more consecutive failures, an abnormally
+  closed `EventSource` stream, or browser `offline`. Shows `"Last data X min
+  ago"` and lets the person tap the indicator or the retry button to try again.
+
+How failures are noticed without duplicating logic in every page script:
+
+- **`data-live` pages** (`/`, `/tasks`): fed directly from `live.js`'s own
+  polling; after a failure the next retry is capped at 10 s instead of waiting
+  for a 60 s interval.
+- **Same-origin `fetch` and `EventSource`**: `live.js` loads before page
+  scripts and wraps `window.fetch` and `window.EventSource` for same-origin
+  requests only, observing network errors, 5xx responses (such as 502/503 from
+  Tailscale Serve while Huo restarts), and unexpected stream errors while
+  ignoring intentional aborts, caller `.close()` and page unloads
+  (`beforeunload` / `pagehide`).
+- **Quiet pages without `data-live`** (`/quotas`, `/ranking`, idle `/chat`,
+  etc.): probes `/healthz` on `visibilitychange` when returning to the tab,
+  every 30 s while visible if no other request succeeded recently, and every
+  10 s while degraded.
+- **Returning to the tab (`visibilitychange`) and `online`**: immediately
+  retries (the live refresh on `data-live` pages when degraded, or `/healthz`
+  elsewhere) instead of waiting for the next timer tick.
+
+### Alternatives considered (GN-82)
+
+- **A dedicated heartbeat WebSocket or SSE stream on every tab**: instant drop
+  detection, but holds an open connection per tab and duplicates streams pages
+  already open. Observing existing fetches/streams plus `/healthz` on wake and
+  idle uses zero extra connections.
+- **Putting `role="status"` on the retry `<button>`**: screen readers treat
+  button children as presentational and may miss live updates; keeping
+  `role="status"` on `.conn-indicator` beside `<button data-conn-retry>` keeps
+  both live announcements and keyboard focus intact.
 
 ## The queue on `/tasks`
 
@@ -103,9 +152,14 @@ marking a part `data-live` and overriding the `refresh` block with
 ## Tests
 
 - `tests/test_live_updates.py`: the pages mark their live parts, keep the
-  reload only in `<noscript>`, and the projects page never polls `?refresh=1`.
+  reload only in `<noscript>`, the projects page never polls `?refresh=1`, and
+  every page renders the bilingual sidebar and mobile connection indicators
+  with `role="status"`.
 - `tests/test_live_updates_browser.py` (opt-in, `BATON_VISUAL_SMOKE=1`, with
   Playwright's fake clock): typed text and selected rows survive an update, the
   list then updates without a reload, the queue still works on the new rows, a
   failed update says so and Retry recovers; the project inbox shows a new
-  failed task in place.
+  failed task in place; dropping the real uvicorn server turns the indicator
+  amber then red with `"Last data …"` on both 1280 px desktop and 360 px phone
+  and `visibilitychange` recovers when Huo comes back; non-`data-live` pages
+  track `EventSource` errors and `/healthz` probes.

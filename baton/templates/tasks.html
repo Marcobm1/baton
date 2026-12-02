@@ -13,7 +13,17 @@
   </div>
 </div>
 <div id="tasks-live" data-live="{{ 10 if any_running else 60 }}">
-{% if not tasks %}<p class="muted">{{ t.no_tasks }}</p>{% endif %}
+{% if not tasks %}
+<div class="empty-state" data-empty-state="tasks">
+  <span class="empty-icon" aria-hidden="true">{{ icon('tasks') }}</span>
+  <h3 class="empty-title">{{ t.empty_tasks_title }}</h3>
+  <p class="empty-body">{{ t.empty_tasks_body }}</p>
+  <div class="empty-actions">
+    <a class="btn" href="/tasks/new">{{ icon('plus') }} {{ t.task_button }}</a>
+    <a class="btn ghost" href="/">{{ icon('projects') }} {{ t.empty_browse_projects }}</a>
+  </div>
+</div>
+{% endif %}
 {% macro row(x) %}
   <li class="task-row st-{{ x.status }}"{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
     {% if x.id in queue %}<input type="checkbox" class="queue-check" aria-label="{{ x.title }}">
@@ -72,8 +82,17 @@
     {% endfor %}
   </nav>
   {% endif %}
-  <ul class="task-list">{% for x in history['items'] %}{{ row(x) }}{% else %}<li class="muted">{{ t.no_tasks }}</li>{% endfor %}</ul>
+  {% if history['items'] %}
+  <ul class="task-list">{% for x in history['items'] %}{{ row(x) }}{% endfor %}</ul>
   {{ m.pager(history, base, '#history') }}
+  {% else %}
+  <div class="empty-state is-compact" data-empty-state="tasks-filtered">
+    <p class="empty-title">{{ t.empty_tasks_filtered }}</p>
+    <div class="empty-actions">
+      <a class="btn ghost small" href="/tasks#history">{{ t.empty_clear_filter }}</a>
+    </div>
+  </div>
+  {% endif %}
 </section>
 {% endif %}
 </div>

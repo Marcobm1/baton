@@ -392,6 +392,9 @@
     initialThreads: boot.threads || [],
     labels: {
       empty: T.history_empty,
+      emptyHint: T.history_empty_hint,
+      searchEmpty: T.search_empty,
+      clearSearch: T.clear_search,
       untitled: T.untitled,
       rename: T.rename,
       del: T.del,

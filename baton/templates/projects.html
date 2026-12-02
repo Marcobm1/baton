@@ -27,7 +27,25 @@
   {% if errors %}
   <div class="warn"><strong>{{ t.errors }}:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
   {% endif %}
-  {% if not count %}<p class="muted">{{ t.no_projects }}</p>{% endif %}
+  {% if not count %}
+  <div class="empty-state" data-empty-state="projects">
+    <span class="empty-icon" aria-hidden="true">{{ icon('projects') }}</span>
+    <h3 class="empty-title">{{ t.empty_projects_title }}</h3>
+    <p class="empty-body">{{ t.empty_projects_body }}</p>
+    <code class="empty-cmd">{{ t.empty_projects_cmd }}</code>
+    <div class="empty-actions">
+      <a class="btn" href="/?refresh=1">{{ icon('reload') }} {{ t.refresh }}</a>
+      <a class="btn ghost" href="/chat">{{ icon('chat') }} {{ t.empty_open_chat }}</a>
+    </div>
+  </div>
+  {% elif status_filter != 'all' and not groups[status_filter] %}
+  <div class="empty-state is-compact" data-empty-state="projects-filtered">
+    <p class="empty-title">{{ t.empty_projects_filtered }}</p>
+    <div class="empty-actions">
+      <a class="btn ghost small" href="/">{{ t.empty_projects_show_all }}</a>
+    </div>
+  </div>
+  {% endif %}
 
   {% if attention %}
   <section class="attn-box" aria-label="{{ t.needs_attention }}">

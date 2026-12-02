@@ -258,11 +258,32 @@ async def chat_page(
                 "sessions": sessions,
             }
     local_folders = await asyncio.to_thread(ctx.chat_folders) if agent == "local" else []
+    is_agent = agent in ("opencode", "gemini", "claude-code", "codex")
+    can_chat = bool(
+        oc["available"] and oc["folders"] and (agent == "opencode" or oc["groups"])
+    ) if is_agent else bool(view["models"])
+    alt_agents: list[dict[str, str]] = []
+    if not can_chat:
+        has_folders = bool(
+            local_folders if agent == "local"
+            else (oc["folders"] if oc["available"] else await asyncio.to_thread(ctx.chat_folders))
+        )
+        if agent != "local" and view["models"]:
+            alt_agents.append({"id": "local", "label": ctx.t["ag_local"]})
+        if has_folders:
+            for ag_id, label_key, finder in (
+                ("claude-code", "ag_claude", ctx.find_claude_fn),
+                ("codex", "ag_codex", ctx.find_codex_fn),
+                ("gemini", "ag_gemini", ctx.find_agy_fn),
+                ("opencode", "ag_opencode", ctx.find_opencode_fn),
+            ):
+                if ag_id != agent and finder():
+                    alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
     chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
-        selected_folder=folder, local_folders=local_folders, chat_js=chat_js,
+        selected_folder=folder, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
     )
 
 
@@ -273,7 +294,9 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
         "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],
         "regenerate": t["chat_regenerate"], "edit": t["chat_edit"],
-        "history_empty": t["chat_history_empty"], "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
+        "history_empty": t["chat_history_empty"], "history_empty_hint": t["chat_history_empty_hint"],
+        "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],
+        "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
         "rename": t["chat_rename"], "del": t["chat_delete"], "del_confirm": t["chat_delete_confirm"],
         "perm_title": t["ag_perm_title"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.

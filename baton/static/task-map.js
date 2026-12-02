@@ -103,6 +103,53 @@
   var helpEl = document.getElementById("tm-help");
   var menuEl = document.getElementById("tm-menu");
   var lastSelection = null;
+  var helpOpener = null;
+  var menuOpener = null;
+  var menuActed = false;
+
+  function openHelp(opener) {
+    helpOpener = opener || document.activeElement;
+    helpEl.showModal();
+  }
+  helpEl.addEventListener("close", function () {
+    var target = helpOpener;
+    helpOpener = null;
+    if (target && target.isConnected && typeof target.focus === "function") target.focus();
+  });
+
+  function syncPopTriggers() {
+    var displayOpen = !!mainEl.querySelector(".tm-display-pop");
+    var groupsOpen = !!mainEl.querySelector(".tm-groups-pop");
+    var groupCreateOpen = !!mainEl.querySelector('.tm-pop[data-anchor-id="tm-group"]');
+    var gBtn = document.getElementById("tm-groups");
+    if (gBtn) {
+      gBtn.setAttribute("aria-expanded", String(groupsOpen));
+      gBtn.classList.toggle("on", groupsOpen || ui.hiddenGroups.size > 0);
+    }
+    var dBtn = document.getElementById("tm-display");
+    if (dBtn) {
+      dBtn.setAttribute("aria-expanded", String(displayOpen));
+      dBtn.classList.toggle("on", displayOpen);
+    }
+    var ngBtn = document.getElementById("tm-group");
+    if (ngBtn) {
+      ngBtn.setAttribute("aria-expanded", String(groupCreateOpen));
+      ngBtn.classList.toggle("on", groupCreateOpen);
+    }
+  }
+
+  function closePop(restoreFocus) {
+    var pop = mainEl.querySelector(".tm-pop");
+    if (!pop) return false;
+    var anchorId = pop.dataset.anchorId || "";
+    pop.remove();
+    syncPopTriggers();
+    if (restoreFocus && anchorId) {
+      var back = document.getElementById(anchorId);
+      if (back && typeof back.focus === "function") back.focus();
+    }
+    return true;
+  }
 
   phone.addEventListener("change", function () { setView(phone.matches ? "board" : "graph"); });
 
@@ -352,6 +399,7 @@
       var again = plan.tasks.some(function (step) { return step.merged; });
       var dialog = document.getElementById("tm-chain");
       if (dialog.open) return;
+      var chainOpener = document.activeElement;
       var list = dialog.querySelector("ol");
       list.replaceChildren();
       lines.forEach(function (line) {
@@ -369,7 +417,14 @@
       dialog.returnValue = "";
       dialog.showModal();
       await new Promise(function (resolve) { dialog.addEventListener("close", resolve, {once: true}); });
-      if (dialog.returnValue !== "confirm") return;
+      if (dialog.returnValue !== "confirm") {
+        if (chainOpener && chainOpener !== document.body && chainOpener.isConnected && !menuEl.contains(chainOpener) && typeof chainOpener.focus === "function") {
+          chainOpener.focus();
+        } else {
+          focusCard(t.id);
+        }
+        return;
+      }
       response = await fetch(url + "&confirm=true" + (again ? "&run_again=true" : ""), {method: "POST", headers: headers, body: JSON.stringify(plan)});
       if (!response.ok) throw new Error((await response.json()).detail);
       await reloadFromServer(true);
@@ -1273,6 +1328,7 @@
     var editable = canEdit();
     var displayOpen = !!mainEl.querySelector(".tm-display-pop");
     var groupsOpen = !!mainEl.querySelector(".tm-groups-pop");
+    var groupCreateOpen = !!mainEl.querySelector('.tm-pop[data-anchor-id="tm-group"]');
     var shownGroups = state.groups.length - state.groups.filter(function (g) { return ui.hiddenGroups.has(g.id); }).length;
     var chain = ui.view === "graph" && ui.selected && T(ui.selected) ? chainOf(ui.selected) : null;
 
@@ -1288,7 +1344,7 @@
       '<span class="tm-seg tm-view">' + ["graph", "board"].map(function (view) {
         return '<button type="button" data-view="' + view + '" aria-pressed="' + (ui.view === view) + '">' + esc(S[view]) + '</button>';
       }).join("") + '</span><div class="tm-chips"' + (ui.view === "board" ? " hidden" : "") + '>' + chips + "</div>" +
-      '<button type="button" class="tm-btn' + (groupsOpen || ui.hiddenGroups.size ? " on" : "") + '" id="tm-groups" aria-haspopup="true">' +
+      '<button type="button" class="tm-btn' + (groupsOpen || ui.hiddenGroups.size ? " on" : "") + '" id="tm-groups" aria-haspopup="dialog" aria-expanded="' + groupsOpen + '">' +
         esc(S.groups) + (ui.hiddenGroups.size ? " " + shownGroups + "/" + state.groups.length : "") + " " + ic("down") + "</button>" +
       (filtersOn() ? '<button type="button" class="tm-btn" id="tm-clear-filters">' + esc(S.clear_filters) + "</button>" : "") +
       (chain ? '<span class="tm-legend" id="tm-legend"><span class="tm-legend-up">' +
@@ -1298,7 +1354,7 @@
       '<button type="button" class="tm-btn" id="tm-save-now" hidden>' + esc(S.save_now) + "</button>" +
       '<span id="tm-sync" class="tm-sync"></span>' +
       '<input class="tm-search" id="tm-search" aria-label="' + esc(S.filter) + '" placeholder="' + esc(S.filter) + '" value="' + esc(ui.filter) + '">' +
-      '<button type="button" class="tm-btn' + (displayOpen ? " on" : "") + '" id="tm-display"' + (ui.view === "board" ? " hidden" : "") + '>' + esc(S.display) + " " + ic("down") + "</button>" +
+      '<button type="button" class="tm-btn' + (displayOpen ? " on" : "") + '" id="tm-display" aria-haspopup="dialog" aria-expanded="' + displayOpen + '"' + (ui.view === "board" ? " hidden" : "") + '>' + esc(S.display) + " " + ic("down") + "</button>" +
       '<span class="tm-seg"' + (ui.view === "board" ? " hidden" : "") + '>' +
         '<button type="button" id="tm-zout" aria-label="' + esc(S.zoom_out) + '" title="' + esc(S.zoom_out) + '">' + ic("minus") + '</button>' +
         '<span class="tm-zoomv">' + Math.round(ui.zoom * 100) + "%</span>" +
@@ -1310,7 +1366,7 @@
       '<button type="button" class="tm-btn" id="tm-reload" title="' + esc(S.reload) + '" aria-label="' + esc(S.reload) + '">' + ic("reload") + '</button>' +
       '<button type="button" class="tm-btn" id="tm-shortcuts" aria-label="' + esc(S.shortcuts) + '" title="' + esc(S.shortcuts) + '">?</button>' +
       '<button type="button" class="tm-btn" id="tm-md">' + esc(S.source) + "</button>" +
-      (editable ? '<button type="button" class="tm-btn" id="tm-group">' + esc(S.new_group) + "</button>" : "") +
+      (editable ? '<button type="button" class="tm-btn' + (groupCreateOpen ? " on" : "") + '" id="tm-group" aria-haspopup="dialog" aria-expanded="' + groupCreateOpen + '">' + esc(S.new_group) + "</button>" : "") +
       (editable ? '<button type="button" class="tm-btn primary" id="tm-new">' + esc(S.new_task) + "</button>" : "");
 
     renderSync();
@@ -1341,7 +1397,7 @@
     document.getElementById("tm-fit").onclick = fitToScreen;
     document.getElementById("tm-reload").onclick = function () { reloadFromServer(true); };
     document.getElementById("tm-md").onclick = openMarkdown;
-    document.getElementById("tm-shortcuts").onclick = function () { helpEl.showModal(); };
+    document.getElementById("tm-shortcuts").onclick = function (e) { openHelp(e.currentTarget); };
     barEl.querySelectorAll("[data-view]").forEach(function (btn) {
       btn.onclick = function () {
         setView(btn.dataset.view);
@@ -1390,36 +1446,38 @@
 
   function toggleDisplayPop(anchor) {
     var existing = mainEl.querySelector(".tm-display-pop");
-    if (existing) { existing.remove(); renderBar(); return; }
-    var other = mainEl.querySelector(".tm-pop");
-    if (other) other.remove();
+    if (existing) { closePop(true); return; }
+    closePop(false);
 
     var pop = document.createElement("div");
     pop.className = "tm-pop tm-display-pop";
+    pop.dataset.anchorId = "tm-display";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", S.display || "Display");
     var r = anchor.getBoundingClientRect();
     var mr = mainEl.getBoundingClientRect();
     pop.style.left = Math.max(8, Math.min(mr.width - 276, r.right - mr.left - 268)) + "px";
     pop.style.top = "8px";
 
-    function fillPop() {
+    function fillPop(focusSel) {
       pop.innerHTML =
         '<div class="tm-dp-row">' +
           '<span class="tm-dp-label"><span>' + esc(S.orient) + '</span><span class="tm-mono">L</span></span>' +
           '<div class="tm-dp-seg">' +
-            '<button type="button" data-dir="lr" class="' + (ui.orientation === "lr" ? "on" : "") + '">' + esc(S.orient_lr) + "</button>" +
-            '<button type="button" data-dir="tb" class="' + (ui.orientation === "tb" ? "on" : "") + '">' + esc(S.orient_tb) + "</button>" +
+            '<button type="button" data-dir="lr" aria-pressed="' + (ui.orientation === "lr") + '" class="' + (ui.orientation === "lr" ? "on" : "") + '">' + esc(S.orient_lr) + "</button>" +
+            '<button type="button" data-dir="tb" aria-pressed="' + (ui.orientation === "tb") + '" class="' + (ui.orientation === "tb" ? "on" : "") + '">' + esc(S.orient_tb) + "</button>" +
           "</div>" +
         "</div>" +
         '<div class="tm-dp-row">' +
           '<span class="tm-dp-label"><span>' + esc(S.order) + '</span><span class="tm-mono">M</span></span>' +
           '<div class="tm-dp-seg">' +
-            '<button type="button" data-ord="auto" class="' + (ui.autoOrder ? "on" : "") + '">' + esc(S.order_auto) + "</button>" +
-            '<button type="button" data-ord="manual" class="' + (!ui.autoOrder ? "on" : "") + '">' + esc(S.order_manual) + "</button>" +
+            '<button type="button" data-ord="auto" aria-pressed="' + ui.autoOrder + '" class="' + (ui.autoOrder ? "on" : "") + '">' + esc(S.order_auto) + "</button>" +
+            '<button type="button" data-ord="manual" aria-pressed="' + (!ui.autoOrder) + '" class="' + (!ui.autoOrder ? "on" : "") + '">' + esc(S.order_manual) + "</button>" +
           "</div>" +
         "</div>" +
         '<div class="tm-dp-row">' +
           '<span class="tm-dp-label"><span>' + esc(S.spacing) + '</span><span class="tm-mono" id="tm-dp-gapv">' + ui.gap + " px</span></span>" +
-          '<input type="range" class="tm-dp-range" id="tm-dp-gap" min="' + GAP_MIN + '" max="' + GAP_MAX + '" step="' + GAP_STEP + '" value="' + ui.gap + '">' +
+          '<input type="range" class="tm-dp-range" id="tm-dp-gap" aria-label="' + esc(S.spacing) + '" min="' + GAP_MIN + '" max="' + GAP_MAX + '" step="' + GAP_STEP + '" value="' + ui.gap + '">' +
         "</div>" +
         '<div class="tm-dp-checks">' +
           '<label class="tm-dp-chk"><input type="checkbox" id="tm-dp-compact"' + (ui.compact ? " checked" : "") + "><span>" + esc(S.compact) + "</span></label>" +
@@ -1430,17 +1488,19 @@
 
       pop.querySelectorAll("[data-dir]").forEach(function (b) {
         b.onclick = function () {
+          var sel = '[data-dir="' + b.dataset.dir + '"]';
           ui.orientation = b.dataset.dir;
           savePrefs();
-          fillPop();
+          fillPop(sel);
           render();
         };
       });
       pop.querySelectorAll("[data-ord]").forEach(function (b) {
         b.onclick = function () {
+          var sel = '[data-ord="' + b.dataset.ord + '"]';
           ui.autoOrder = b.dataset.ord === "auto";
           savePrefs();
-          fillPop();
+          fillPop(sel);
           render();
         };
       });
@@ -1456,11 +1516,24 @@
       pop.querySelector("#tm-dp-hidedone").onchange = function (e) { ui.hideDone = e.target.checked; savePrefs(); render(); };
       pop.querySelector("#tm-dp-fold").onchange = function (e) { ui.foldDone = e.target.checked; savePrefs(); render(); };
       pop.querySelector("#tm-dp-trans").onchange = function (e) { ui.hideTransitive = e.target.checked; savePrefs(); render(); };
+      if (focusSel) {
+        var el = pop.querySelector(focusSel);
+        if (el) el.focus();
+      }
     }
 
+    pop.onkeydown = function (e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closePop(true);
+      }
+    };
     fillPop();
     mainEl.appendChild(pop);
     renderBar();
+    var first = pop.querySelector("button, input");
+    if (first) first.focus();
   }
 
   function clearFilters() {
@@ -1474,18 +1547,20 @@
   // Group filter: one checkbox per group; "Only" keeps a single group.
   function toggleGroupsPop(anchor) {
     var existing = mainEl.querySelector(".tm-groups-pop");
-    if (existing) { existing.remove(); renderBar(); return; }
-    var other = mainEl.querySelector(".tm-pop");
-    if (other) other.remove();
+    if (existing) { closePop(true); return; }
+    closePop(false);
 
     var pop = document.createElement("div");
     pop.className = "tm-pop tm-groups-pop";
+    pop.dataset.anchorId = "tm-groups";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", S.groups || "Groups");
     var r = anchor.getBoundingClientRect();
     var mr = mainEl.getBoundingClientRect();
     pop.style.left = Math.max(8, Math.min(mr.width - 264, r.left - mr.left)) + "px";
     pop.style.top = "8px";
 
-    function fillPop() {
+    function fillPop(focusSel) {
       pop.innerHTML = state.groups.map(function (g, idx) {
         var all = state.tasks.filter(function (t) { return t.group === g.id; });
         var open = all.filter(function (t) { return !t.done; }).length;
@@ -1504,21 +1579,35 @@
       });
       pop.querySelectorAll("[data-only]").forEach(function (b) {
         b.onclick = function () {
+          var sel = '[data-only="' + CSS.escape(b.dataset.only) + '"]';
           ui.hiddenGroups = new Set(state.groups.map(function (g) { return g.id; }).filter(function (id) { return id !== b.dataset.only; }));
-          fillPop();
+          fillPop(sel);
           render();
         };
       });
       pop.querySelector("#tm-gf-all").onclick = function () {
         ui.hiddenGroups.clear();
-        fillPop();
+        fillPop("#tm-gf-all");
         render();
       };
+      if (focusSel) {
+        var el = pop.querySelector(focusSel);
+        if (el) el.focus();
+      }
     }
 
+    pop.onkeydown = function (e) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closePop(true);
+      }
+    };
     fillPop();
     mainEl.appendChild(pop);
     renderBar();
+    var first = pop.querySelector("input, button");
+    if (first) first.focus();
   }
 
   function setView(view) {
@@ -1960,10 +2049,14 @@
 
   // --------------------------------------------------------- group popover
   function openGroupPop(anchor) {
-    var existing = mainEl.querySelector(".tm-pop");
-    if (existing) existing.remove();
+    var existing = mainEl.querySelector('.tm-pop[data-anchor-id="tm-group"]');
+    if (existing) { closePop(true); return; }
+    closePop(false);
     var pop = document.createElement("div");
     pop.className = "tm-pop";
+    pop.dataset.anchorId = "tm-group";
+    pop.setAttribute("role", "dialog");
+    pop.setAttribute("aria-label", S.new_group || "New group");
     var r = anchor.getBoundingClientRect();
     var mr = mainEl.getBoundingClientRect();
     pop.style.left = Math.max(8, r.right - mr.left - 255) + "px";
@@ -1973,6 +2066,7 @@
       '<label class="tm-f"><span>' + esc(S.group_pfx) + '</span><input type="text" id="tm-g-pfx" class="tm-mono" maxlength="4" placeholder="AP"></label>' +
       '<div style="display:flex;gap:6px"><button type="button" class="tm-btn primary" id="tm-g-ok">' + esc(S.create) + '</button><button type="button" class="tm-btn" id="tm-g-cancel">' + esc(S.cancel) + "</button></div>";
     mainEl.appendChild(pop);
+    renderBar();
 
     var name = document.getElementById("tm-g-name");
     var pfx = document.getElementById("tm-g-pfx");
@@ -1990,16 +2084,16 @@
       var p = pfx.value.trim();
       if (!n || !/^[A-Z][A-Z0-9]{0,3}$/.test(p)) { showToast(S.err_group, true, false); return; }
       if (G(p)) { showToast(S.err_group_dup, true, false); return; }
-      pop.remove();
+      closePop(true);
       commit("Add group " + n + " (" + p + ")", function () {
         state.groups.push({ id: p, name: n });
       });
     }
     document.getElementById("tm-g-ok").onclick = ok;
-    document.getElementById("tm-g-cancel").onclick = function () { pop.remove(); };
+    document.getElementById("tm-g-cancel").onclick = function () { closePop(true); };
     pop.onkeydown = function (e) {
       if (e.key === "Enter") ok();
-      if (e.key === "Escape") pop.remove();
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closePop(true); }
     };
   }
 
@@ -2014,7 +2108,7 @@
   stageEl.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
     var pop = mainEl.querySelector(".tm-pop");
-    if (pop) { pop.remove(); renderBar(); }
+    if (pop) closePop(false);
     var port = e.target.closest(".tm-port");
     var card = e.target.closest(".tm-card");
     if (port && card && canEdit()) {
@@ -2370,12 +2464,13 @@
     if (nearest) selectCard(nearest.dataset.id);
   }
 
-  root.addEventListener("contextmenu", function (e) {
-    var card = e.target.closest(".tm-card");
-    var edge = e.target.closest(".tm-edge-hit");
-    var lane = e.target.closest(".tm-lane");
-    if (!card && !edge && !(lane && canEdit())) return;
-    e.preventDefault();
+  function openContextMenu(target, x, y, opener) {
+    var card = target && target.closest ? target.closest(".tm-card") : null;
+    var edge = target && target.closest ? target.closest(".tm-edge-hit") : null;
+    var lane = target && target.closest ? target.closest(".tm-lane") : null;
+    if (!card && !edge && !(lane && canEdit())) return false;
+    menuOpener = opener || card || document.activeElement;
+    menuActed = false;
     menuEl.replaceChildren();
     function action(label, run, disabled) {
       var button = document.createElement("button");
@@ -2383,7 +2478,7 @@
       button.setAttribute("role", "menuitem");
       button.textContent = label;
       button.disabled = !!disabled;
-      button.onclick = function () { menuEl.hidePopover(); run(); };
+      button.onclick = function () { menuActed = true; menuEl.hidePopover(); run(); };
       menuEl.appendChild(button);
     }
     if (card) {
@@ -2417,22 +2512,62 @@
     }
     menuEl.showPopover();
     var box = menuEl.getBoundingClientRect();
-    menuEl.style.left = Math.max(0, Math.min(e.clientX, innerWidth - box.width)) + "px";
-    menuEl.style.top = Math.max(0, Math.min(e.clientY, innerHeight - box.height)) + "px";
-    menuEl.querySelector("button:not(:disabled)").focus();
+    menuEl.style.left = Math.max(0, Math.min(x, innerWidth - box.width)) + "px";
+    menuEl.style.top = Math.max(0, Math.min(y, innerHeight - box.height)) + "px";
+    var firstBtn = menuEl.querySelector("button:not(:disabled)");
+    if (firstBtn) firstBtn.focus();
+    return true;
+  }
+
+  root.addEventListener("contextmenu", function (e) {
+    if (openContextMenu(e.target, e.clientX, e.clientY, e.target.closest(".tm-card") || document.activeElement)) {
+      e.preventDefault();
+    }
+  });
+
+  menuEl.addEventListener("toggle", function (e) {
+    if (e.newState === "closed") {
+      var target = menuOpener;
+      var acted = menuActed;
+      menuOpener = null;
+      menuActed = false;
+      if (!acted && target && target.isConnected && typeof target.focus === "function") target.focus();
+    }
   });
 
   menuEl.onkeydown = function (e) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      menuEl.hidePopover();
+      return;
+    }
+    var buttons = Array.from(menuEl.querySelectorAll("button:not(:disabled)"));
+    if (!buttons.length) return;
+    if (e.key === "Home") { e.preventDefault(); buttons[0].focus(); return; }
+    if (e.key === "End") { e.preventDefault(); buttons[buttons.length - 1].focus(); return; }
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
-    var buttons = Array.from(menuEl.querySelectorAll("button:not(:disabled)"));
     var i = buttons.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1);
     buttons[(i + buttons.length) % buttons.length].focus();
   };
 
+  document.addEventListener("pointerdown", function (e) {
+    var pop = mainEl.querySelector(".tm-pop");
+    if (!pop) return;
+    var anchorId = pop.dataset.anchorId || "";
+    var anchor = anchorId ? document.getElementById(anchorId) : null;
+    if (pop.contains(e.target) || (anchor && anchor.contains(e.target))) return;
+    closePop(false);
+  });
+
   // --------------------------------------------------------- keyboard shortcuts
   document.addEventListener("keydown", function (e) {
     if (helpEl.open || mdpEl.open || document.getElementById("tm-chain").open || menuEl.matches(":popover-open")) return;
+    if (e.key === "Escape" && closePop(true)) {
+      e.preventDefault();
+      return;
+    }
     var typing = e.target && e.target.closest("input,textarea,select");
     var mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === "z" && !typing) {
@@ -2450,9 +2585,12 @@
       return;
     }
     if (mod || e.altKey) return;
-    if (e.key === "?") {
+    if ((e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) && e.target && e.target.matches(".tm-card")) {
+      var rect = e.target.getBoundingClientRect();
+      if (openContextMenu(e.target, rect.left + 12, rect.bottom + 4, e.target)) e.preventDefault();
+    } else if (e.key === "?") {
       e.preventDefault();
-      helpEl.showModal();
+      openHelp(document.activeElement);
     } else if (e.key.startsWith("Arrow") && !panelEl.contains(e.target)) {
       e.preventDefault();
       moveSelection(e.key);
@@ -2465,8 +2603,6 @@
       var s = document.getElementById("tm-search");
       if (s) s.focus();
     } else if (e.key === "Escape") {
-      var pop = mainEl.querySelector(".tm-pop");
-      if (pop) pop.remove();
       ui.selEdge = null;
       closePanel();
     } else if ((e.key === "Delete" || e.key === "Backspace") && ui.selEdge && canEdit()) {

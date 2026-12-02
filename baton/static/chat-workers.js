@@ -194,12 +194,16 @@
       o.value = value;
       sel.appendChild(o);
     }
-    function open(sourceText) {
+    function open(sourceText, openerEl) {
       if (!form || !form.allowed) return;
+      var opener = openerEl || document.activeElement;
       var dialog = el("dialog", "worker-dialog");
+      dialog.setAttribute("aria-labelledby", "worker-dialog-title");
       var box = el("form", "worker-form");
       box.method = "dialog";
-      box.appendChild(el("h3", "", T.worker_form_title || "New worker"));
+      var heading = el("h3", "", T.worker_form_title || "New worker");
+      heading.id = "worker-dialog-title";
+      box.appendChild(heading);
       var where = (form.where_kind === "folder" ? T.worker_where_folder : T.worker_where_repo) || "";
       box.appendChild(el("p", "muted small", where.replace("{where}", form.where)));
       var src = String(sourceText || "").trim();
@@ -288,7 +292,11 @@
           });
       });
       dialog.appendChild(box);
-      dialog.addEventListener("close", function () { dialog.remove(); });
+      dialog.addEventListener("click", function (e) { if (e.target === dialog) dialog.close(); });
+      dialog.addEventListener("close", function () {
+        dialog.remove();
+        if (opener && opener.isConnected && typeof opener.focus === "function") opener.focus();
+      });
       document.body.appendChild(dialog);
       dialog.showModal();
       title.focus();

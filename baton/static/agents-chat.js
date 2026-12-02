@@ -468,8 +468,12 @@
   var newWorker = document.querySelector("[data-new-worker]");
   if (newWorker) newWorker.addEventListener("click", function () {
     var menu = newWorker.closest("details");
-    if (menu) menu.open = false;
-    workers.open("");
+    var trigger = menu ? menu.querySelector("summary") : newWorker;
+    if (menu) {
+      menu.open = false;
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+    }
+    workers.open("", trigger);
   });
   var notes = BC.createNotes({ csrf: csrf, T: T, onChange: function () { syncComposer(); } });
   function queueApi(id, action) {
@@ -553,6 +557,7 @@
             var row = el("button", "cc-pop-mode" + (active ? " is-active" : "") + (item.danger ? " is-danger" : ""));
             row.type = "button";
             row.disabled = !!item.radio.disabled;
+            if (active) row.setAttribute("aria-current", "true");
             var top = el("span", "cc-pop-mode-head");
             top.appendChild(el("span", "cc-pop-mode-title", item.title));
             if (active && window.HuoIcon) top.appendChild(el("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));
@@ -585,6 +590,7 @@
             var active = goalTurns === n;
             var row = el("button", "cc-pop-mode" + (active ? " is-active" : "") + (n ? " is-warn" : ""));
             row.type = "button";
+            if (active) row.setAttribute("aria-current", "true");
             var top = el("span", "cc-pop-mode-head");
             top.appendChild(el("span", "cc-pop-mode-title",
               !n ? T.goal_off : n === 1 ? T.goal_turns_one : T.goal_turns.replace("{n}", n)));

@@ -108,14 +108,14 @@
         <span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="32" height="32"></span>
         <span class="brand-text"><span class="brand-name">{{ title }}</span></span>
       </a>
-      <button type="button" class="side-toggle" data-sidebar-toggle
+      <button type="button" class="side-toggle" data-sidebar-toggle aria-controls="side-nav" aria-expanded="true"
               data-label-collapse="{{ t.sidebar_collapse }}" data-label-expand="{{ t.sidebar_expand }}"
               aria-label="{{ t.sidebar_collapse }}" title="{{ t.sidebar_collapse }}">
         {{ icon('sidebar') }}
       </button>
     </div>
     {% set alert_n = active_alerts_count() if active_alerts_count is defined else 0 %}
-    <nav class="side-nav" aria-label="{{ t.nav_panel }}">
+    <nav id="side-nav" class="side-nav" aria-label="{{ t.nav_panel }}">
       {% for key, href, label in sections %}
       {% if key == system_keys[0] %}<hr class="side-sep">{% endif %}
       <a href="{{ href }}" title="{{ label }}" aria-label="{{ label }}"{% if nav == key %} aria-current="page"{% endif %}>{{ icon(key) }}<span class="side-text">{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</a>
@@ -123,9 +123,12 @@
     </nav>
     <div class="side-foot">
       {{ conn_status('sidebar') }}
-      <button type="button" class="theme-cycle side-theme-cycle" data-theme-cycle aria-label="{{ t.theme }}" title="{{ t.theme }}">
+      <button type="button" class="theme-cycle side-theme-cycle" data-theme-cycle
+              data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
+              data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
+              aria-label="{{ t.theme }}" title="{{ t.theme }}">
         <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
-        <span class="side-text">{{ t.theme }}</span>
+        <span class="side-text" data-theme-label>{{ t.theme }}</span>
       </button>
       {% if auth_enabled %}
       <form method="post" action="/logout" class="side-logout">
@@ -141,7 +144,10 @@
     <div class="mobile-loc">{% block mobile_loc %}<span class="mobile-loc-cur">{{ nav_label.text }}</span>{% endblock %}</div>
     <div class="mobile-top-right">
       {{ conn_status('mobile') }}
-      <button type="button" class="theme-cycle" data-theme-cycle aria-label="{{ t.theme }}">
+      <button type="button" class="theme-cycle" data-theme-cycle
+              data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
+              data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
+              aria-label="{{ t.theme }}" title="{{ t.theme }}">
         <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
       </button>
     </div>
@@ -155,10 +161,10 @@
     <a href="{{ href }}" {% if nav == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span></a>
     {% endfor %}
     <details class="tab-more" data-tab-more>
-      <summary{% if nav in sections|map(attribute=0)|reject('in', tab_keys)|list %} aria-current="page"{% endif %}>{{ icon('more') }}<span>{{ t.nav_more }}</span>{% if alert_n %}<span class="tab-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</summary>
-      <div class="tab-more-sheet">
+      <summary aria-haspopup="menu" aria-expanded="false" aria-controls="tab-more-sheet"{% if nav in sections|map(attribute=0)|reject('in', tab_keys)|list %} aria-current="page"{% endif %}>{{ icon('more') }}<span>{{ t.nav_more }}</span>{% if alert_n %}<span class="tab-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</summary>
+      <div id="tab-more-sheet" class="tab-more-sheet" role="menu" aria-label="{{ t.nav_more }}">
         {% for key, href, label in sections if key not in tab_keys %}
-        <a href="{{ href }}" {% if nav == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge">{{ alert_n }}</span>{% endif %}</a>
+        <a href="{{ href }}"{% if nav == key %} aria-current="page"{% endif %} role="menuitem">{{ icon(key) }}<span>{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge">{{ alert_n }}</span>{% endif %}</a>
         {% endfor %}
       </div>
     </details>

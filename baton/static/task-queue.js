@@ -56,7 +56,10 @@ function setup(tools, signal) {
     row.querySelector(".queue-check").addEventListener("change", update);
     row.querySelectorAll("[data-move]").forEach(button => {
       button.disabled = button.dataset.move === "up" ? index === 0 : index === rows.length - 1;
-      button.addEventListener("click", () => submit(button.dataset.move, [id]));
+      button.addEventListener("click", async () => {
+        pendingFocus = {id, move: button.dataset.move};
+        if (!await submit(button.dataset.move, [id])) pendingFocus = null;
+      });
     });
     row.querySelectorAll("a").forEach(link => link.draggable = false);
   }
@@ -322,6 +325,7 @@ function setup(tools, signal) {
 }
 
 let current = null;  // {controller, busy} of the rows on the page now
+let pendingFocus = null;  // {id, move} restored after a keyboard reorder swaps #tasks-live
 
 function boot() {
   if (current) current.controller.abort();
@@ -330,6 +334,17 @@ function boot() {
   if (!tools) return;
   const controller = new AbortController();
   current = {controller, busy: setup(tools, controller.signal)};
+  if (pendingFocus) {
+    const wanted = pendingFocus;
+    pendingFocus = null;
+    const row = document.querySelector(`[data-queue-id="${CSS.escape(wanted.id)}"]`);
+    if (row) {
+      const target = row.querySelector(`[data-move="${wanted.move}"]:not(:disabled)`)
+        || row.querySelector("[data-move]:not(:disabled)")
+        || row.querySelector(".task-title");
+      if (target) target.focus({preventScroll: true});
+    }
+  }
 }
 
 // Never update the list under a drag, a pending save, selected rows or an error being read.

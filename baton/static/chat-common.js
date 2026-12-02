@@ -205,7 +205,8 @@
     var listEl = document.querySelector("[data-thread-list]");
     var searchEl = document.querySelector("[data-thread-search]");
     var backdrop = document.querySelector("[data-sidebar-backdrop]");
-    var toggleBtns = Array.from(document.querySelectorAll("[data-sidebar-toggle]"));
+    var sidebarEl = shell ? shell.querySelector(".chat-sidebar") : null;
+    var toggleBtns = shell ? Array.from(shell.querySelectorAll("[data-sidebar-toggle]")) : [];
     var newBtn = document.querySelector("[data-sidebar-new]");
     if (!shell || !listEl) return { refresh: function () {}, setActive: function () {}, closeDrawer: function () {} };
 
@@ -214,15 +215,38 @@
     var labels = opts.labels || {};
     var activeId = opts.activeId || "";
     var timer = null;
+    var opener = null;
 
-    function setOpen(on) {
-      shell.classList.toggle("sidebar-open", !!on);
-      toggleBtns.forEach(function (b) { b.setAttribute("aria-expanded", String(!!on)); });
+    function setOpen(on, restoreFocus) {
+      var open = !!on;
+      shell.classList.toggle("sidebar-open", open);
+      toggleBtns.forEach(function (b) { b.setAttribute("aria-expanded", String(open)); });
+      if (open) {
+        if (sidebarEl) void sidebarEl.offsetWidth;
+        var first = newBtn || searchEl || (sidebarEl && sidebarEl.querySelector("a[href], button:not(:disabled), input"));
+        if (first && typeof first.focus === "function") first.focus();
+      } else if (restoreFocus) {
+        var back = opener && opener.isConnected ? opener : toggleBtns[0];
+        opener = null;
+        if (back && typeof back.focus === "function") back.focus();
+      } else {
+        opener = null;
+      }
     }
     toggleBtns.forEach(function (b) {
-      b.addEventListener("click", function () { setOpen(!shell.classList.contains("sidebar-open")); });
+      b.addEventListener("click", function () {
+        var opening = !shell.classList.contains("sidebar-open");
+        if (opening) opener = b;
+        setOpen(opening, !opening);
+      });
     });
-    if (backdrop) backdrop.addEventListener("click", function () { setOpen(false); });
+    if (backdrop) backdrop.addEventListener("click", function () { setOpen(false, false); });
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Escape" || ev.defaultPrevented || !shell.classList.contains("sidebar-open")) return;
+      if (document.querySelector("[data-cc-popover]:not([hidden]), [data-chat-menu][open], dialog[open]")) return;
+      ev.preventDefault();
+      setOpen(false, true);
+    });
     if (newBtn && opts.onNew) {
       newBtn.addEventListener("click", function () {
         setOpen(false);
@@ -272,6 +296,7 @@
         var link = document.createElement("a");
         link.className = "thread-link";
         link.href = "/chat?agent=" + encodeURIComponent(th.agent) + "&thread=" + encodeURIComponent(th.id);
+        if (th.id === activeId) link.setAttribute("aria-current", "page");
         var title = document.createElement("span");
         title.className = "thread-title";
         title.textContent = th.title || labels.untitled || "Untitled";
@@ -347,7 +372,13 @@
 
     function markActive() {
       listEl.querySelectorAll(".thread-item").forEach(function (el) {
-        el.classList.toggle("is-active", el.dataset.threadId === activeId);
+        var on = el.dataset.threadId === activeId;
+        el.classList.toggle("is-active", on);
+        var a = el.querySelector(".thread-link");
+        if (a) {
+          if (on) a.setAttribute("aria-current", "page");
+          else a.removeAttribute("aria-current");
+        }
       });
     }
 
@@ -403,23 +434,95 @@
     var folderBadge = root.querySelector("[data-chat-folder-badge]");
     var branchBadge = root.querySelector("[data-chat-branch-badge]");
     var menuEl = root.querySelector("[data-chat-menu]");
+    var menuTrigger = menuEl ? menuEl.querySelector("summary") : null;
+    var menuPop = menuEl ? menuEl.querySelector(".chat-menu-pop") : null;
     var toTaskLinks = Array.from(root.querySelectorAll("[data-to-task]"));
     var renameBtn = root.querySelector("[data-thread-rename]");
     var deleteBtn = root.querySelector("[data-thread-delete]");
     var csrf = opts.csrf || "";
     var labels = opts.labels || {};
     var state = { threadId: "", title: "" };
+    var menuOpenedByKey = false;
 
-    function closeMenu() {
-      if (menuEl) menuEl.open = false;
+    function syncMenuExpanded() {
+      if (menuTrigger && menuEl) menuTrigger.setAttribute("aria-expanded", String(!!menuEl.open));
+    }
+
+    function menuItems() {
+      if (!menuPop) return [];
+      return Array.from(menuPop.querySelectorAll('[role="menuitem"]')).filter(function (el) {
+        return !el.hidden && !el.disabled && el.offsetParent !== null;
+      });
+    }
+
+    function closeMenu(restoreFocus) {
+      if (!menuEl) return;
+      var wasOpen = menuEl.open;
+      menuEl.open = false;
+      syncMenuExpanded();
+      if (restoreFocus && wasOpen && menuTrigger) menuTrigger.focus();
     }
 
     if (menuEl) {
+      syncMenuExpanded();
+      if (menuTrigger) {
+        menuTrigger.addEventListener("keydown", function (ev) {
+          if (ev.key === "Enter" || ev.key === " ") {
+            if (!menuEl.open) menuOpenedByKey = true;
+          } else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            menuOpenedByKey = false;
+            if (!menuEl.open) { menuEl.open = true; syncMenuExpanded(); }
+            var items = menuItems();
+            if (items.length) items[ev.key === "ArrowUp" ? items.length - 1 : 0].focus();
+          }
+        });
+      }
+      menuEl.addEventListener("toggle", function () {
+        syncMenuExpanded();
+        if (menuEl.open && menuOpenedByKey) {
+          menuOpenedByKey = false;
+          var items = menuItems();
+          if (items.length) items[0].focus();
+        } else {
+          menuOpenedByKey = false;
+        }
+      });
+      menuEl.addEventListener("keydown", function (ev) {
+        if (!menuEl.open) return;
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeMenu(true);
+          return;
+        }
+        var items = menuItems();
+        if (!items.length) return;
+        var idx = items.indexOf(document.activeElement);
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          items[(idx + 1) % items.length].focus();
+        } else if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          items[(idx <= 0 ? items.length : idx) - 1].focus();
+        } else if (ev.key === "Home") {
+          ev.preventDefault();
+          items[0].focus();
+        } else if (ev.key === "End") {
+          ev.preventDefault();
+          items[items.length - 1].focus();
+        }
+      });
       document.addEventListener("click", function (ev) {
-        if (menuEl.open && !menuEl.contains(ev.target)) closeMenu();
+        if (menuEl.open && !menuEl.contains(ev.target)) closeMenu(false);
       });
       document.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape" && menuEl.open) closeMenu();
+        if (ev.key === "Escape" && menuEl.open && !ev.defaultPrevented &&
+            !document.querySelector("[data-cc-popover]:not([hidden]), dialog[open]")) {
+          ev.preventDefault();
+          closeMenu(true);
+        }
       });
     }
 
@@ -930,6 +1033,7 @@
         extra.catalogTabs.forEach(function (tab) {
           var tb = mk("button", "cc-pop-tab" + (tab.active ? " is-active" : ""), tab.label);
           tb.type = "button";
+          tb.setAttribute("aria-pressed", String(!!tab.active));
           tb.addEventListener("click", function () {
             tab.onPick();
             open(cfg.id);
@@ -965,6 +1069,7 @@
           var row = mk("button", "cc-pop-opt" + (active ? " is-active" : ""));
           row.type = "button";
           row.disabled = !!opt.disabled;
+          if (active) row.setAttribute("aria-current", "true");
           var main = mk("span", "cc-pop-opt-main", text);
           row.appendChild(main);
           var right = mk("span", "cc-pop-opt-right");
@@ -1008,8 +1113,15 @@
       draw("");
       if (searchInput) {
         searchInput.addEventListener("input", function () { draw(searchInput.value); });
-        setTimeout(function () { searchInput.focus(); }, 0);
       }
+    }
+
+    function focusInsidePopover() {
+      if (!popover) return;
+      var target = popover.querySelector(".cc-pop-search") ||
+        popover.querySelector(".cc-pop-opt.is-active:not(:disabled), .cc-pop-mode.is-active:not(:disabled)") ||
+        popover.querySelector("button:not(:disabled), input:not(:disabled), a[href]");
+      if (target && typeof target.focus === "function") target.focus();
     }
 
     function open(id) {
@@ -1024,9 +1136,12 @@
       btn.setAttribute("aria-expanded", "true");
       popover.innerHTML = "";
       var head = mk("div", "cc-pop-head");
-      head.appendChild(mk("span", "cc-pop-title", cfg.title || id));
+      var titleEl = mk("span", "cc-pop-title", cfg.title || id);
+      titleEl.id = "cc-pop-title";
+      head.appendChild(titleEl);
       if (cfg.shortcut) head.appendChild(mk("kbd", "cc-pop-kbd", cfg.shortcut));
       popover.appendChild(head);
+      popover.setAttribute("aria-labelledby", "cc-pop-title");
       var body = mk("div", "cc-pop-body");
       popover.appendChild(body);
       if (cfg.renderPopover) {
@@ -1036,6 +1151,7 @@
       }
       popover.hidden = false;
       positionPopover(btn);
+      focusInsidePopover();
     }
 
     function sync() {
@@ -1084,6 +1200,43 @@
       close(false);
     });
 
+    if (popover) {
+      popover.addEventListener("keydown", function (ev) {
+        if (!openId) return;
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          close(true);
+          return;
+        }
+        var optsList = Array.from(popover.querySelectorAll(".cc-pop-opt:not(:disabled), .cc-pop-mode:not(:disabled)"));
+        if (!optsList.length) return;
+        var active = document.activeElement;
+        if (active && active.classList && active.classList.contains("cc-pop-search")) {
+          if (ev.key === "ArrowDown") {
+            ev.preventDefault();
+            optsList[0].focus();
+          }
+          return;
+        }
+        var idx = optsList.indexOf(active);
+        if (idx < 0) return;
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          optsList[(idx + 1) % optsList.length].focus();
+        } else if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          optsList[(idx - 1 + optsList.length) % optsList.length].focus();
+        } else if (ev.key === "Home") {
+          ev.preventDefault();
+          optsList[0].focus();
+        } else if (ev.key === "End") {
+          ev.preventDefault();
+          optsList[optsList.length - 1].focus();
+        }
+      });
+    }
+
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
         if (openId) {
@@ -1091,16 +1244,8 @@
           close(true);
           return;
         }
-        var shell = document.querySelector("[data-chat-shell]");
-        if (shell && shell.classList.contains("sidebar-open")) {
-          shell.classList.remove("sidebar-open");
-          return;
-        }
-        var menu = root.querySelector("[data-chat-menu]");
-        if (menu && menu.open) {
-          menu.open = false;
-          return;
-        }
+        if (ev.defaultPrevented) return;
+        if (document.querySelector("[data-chat-shell].sidebar-open, [data-chat-menu][open], dialog[open]")) return;
         if (opts.isBusy && opts.isBusy() && opts.onCancel) {
           ev.preventDefault();
           opts.onCancel();

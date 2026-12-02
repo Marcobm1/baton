@@ -37,9 +37,9 @@ The page used to show two long forms side by side, with the history below them.
 Now the first screen holds what is used every time:
 
 - **New session** (left): question, folder, participants and the start button.
-  Mode, rounds, time limit, moderator, guest pool and turn cap are under
-  **Advanced options**. A closed `<details>` still submits its fields, so the
-  defaults apply when it is never opened.
+  Mode, rounds, total and per-turn time limits, moderator, guest pool and turn
+  cap are under **Advanced options**. A closed `<details>` still submits its
+  fields, so the defaults apply when it is never opened.
 - **Past sessions** (right): the six most recent; the rest fold under "N older".
 - **Scheduled reviews** (below): the list, then the form to add one, folded.
 
@@ -112,3 +112,19 @@ stopped while this session was running." and an end time. Its turns stay. The
 page shows **Interrupted** and a note instead of the live log and **Cancel**.
 `interrupted` is a Baton status: the library's `SessionStatus` lists only the
 other four, but it stores the status as text and shows it as it is.
+
+## Per-turn time limit (GN-92, 2026-12-02)
+
+From the [Orca and T3 Code review](orca-t3code-review.md) (#12): `SessionConfig`
+and `ScheduleSpec` in `ai-townhall` already had `turn_timeout_seconds`, but the
+Huo forms never exposed it, so every session fell back to the fixed 120 s
+default — too short for slower OpenCode models reading large repositories.
+
+Both the **New session** form (under **Advanced options**) and the **Schedule a
+recurring review** form now include `turn_timeout_seconds` (**Turn limit (s)** /
+**Límite por turno (seg.)**), defaulting to `120` s and clamped server-side to
+`10–600` s (`clamp_turn_timeout()` in `baton/townhall_bridge.py`). Inside
+`TownHallEngine`, each debate/open-floor turn receives
+`min(turn_timeout_seconds, remaining_session_budget)` and the final synthesis
+receives `turn_timeout_seconds` directly, so raising the turn limit does not
+bypass the total session limit (`max_seconds`).

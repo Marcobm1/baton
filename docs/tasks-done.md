@@ -66,6 +66,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-94] 2026-12-02 Say at once when an orchestration work folder can't be mounted (hard links)
 - [x] [GN-96] 2026-12-02 Let the owner settle an "unresolved" Huo attempt
 - [x] [GN-77] 2026-12-02 Flaky on Windows: after an approval times out, the goal sometimes sends one more turn
+- [x] [GN-96] 2026-12-02 Let the owner settle an "unresolved" Huo attempt ([#204](https://github.com/Marcobm1/baton/pull/204))
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

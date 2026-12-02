@@ -30,14 +30,6 @@ links:
   remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the quota poll, behind one
   setting; keep the interactive chat. Verify: each place says why it is off.
   Recommended: claude-code, opus, high
-- [ ] [GN-94] Say at once when an orchestration work folder can't be mounted (hard links)
-  Check when the objective is created, name the files ([#13](docs/orca-t3code-review.md)). Verify: tests.
-  Recommended: claude-code, sonnet, medium
-- [ ] [GN-96] Let the owner settle an "unresolved" Huo attempt
-  HU-06 leaves a run cut by a restart that may have pushed or written in a work folder as `unresolved` (no outcome, blocks
-  overlapping writes); since HU-09 also a publication whose undo failed (journal in `<data>/publications/`, reason names the files). Show it on the objective page with what to check, and let Marco record succeeded/failed/cancelled.
-  Verify: bridge + page tests with a fake interrupted run.
-  Recommended: claude-code, opus, high
 - [ ] [GN-100] (Marco) Start Docker Desktop, run `baton egress-check claude-code` and `baton egress-check opencode`, confirm the HU-10 pilot profile
   Both must print PASS; evidence in `<data>/egress-checks/`. Fix a wrong host list with `BATON_EGRESS_HOSTS_<AGENT>` ([profile](docs/orchestration-bridge.md#pilot-profile-proposed-for-marco-to-confirm)). Keep writes locked.
 - [ ] [GN-101] Count Codex turns on the host so Codex can work and review in orchestration (after: GN-100)
@@ -67,9 +59,9 @@ links:
 - 2026-12-02 (gemini): GN-94: check work-folder hard links on objective creation (not `GET /townhall`) and re-render `/townhall` with HTTP 400 naming the files; Check 3–5 remain ([docs](docs/orchestration-bridge.md#early-work-folder-hard-link-check-gn-94-2026-12-02)).
 
 ## Log
+- 2026-12-02 (claude-code): map: ticked GN-96 (#204, merged before the tick landed) and removed a duplicate open GN-94 line left by a conflict merge (already done in docs/tasks-done.md).
 - 2026-12-02 (claude-code): plain reports: `plain_report.task_description`, a fourth heading in `PLAIN_HEADINGS`, 2 new tests; Marco asked for the task's purpose before what happened.
 - 2026-12-02 (claude-code): GN-99: `baton/plain_report.py`, `notify_report.build_plain_html`, `POST /machines/notify/plain`; 17 tests in `tests/test_plain_report.py`; real smoke run: Sonnet/Haiku 5.5 3-4 s, GPT-6-Luna 7 s, GLM 5.3 60 s.
 - 2026-12-02 (claude-code): HU-10: `baton/egress.py` + `egress_proxy.py`, `baton egress-check`, `PolicyExecutionBridge.admit_colleague`/`turn_cap_denial`, colleague `--max-turns`/`steps`; 20 tests in `tests/test_hu10_limits.py`.
 - 2026-12-02 (claude-code): added GN-99 (plain-language Telegram reports with a fallback model queue; Marco's idea).
 - 2026-12-02 (gemini): GN-77: atomic `pending` + `permission`/`permission_done` ordering before subprocess I/O in `agent_chat.py`, `chat_claude.py`, `chat_codex.py`; regression test for all 3 transports in `tests/test_chat_goal.py` + 50 Windows runs.
-- 2026-12-02 (gemini): GN-88: keyboard/focus/aria-expanded/44 px/non-colour updates across `base.html`, `theme.js`, `lightbox.js`, `chat*`, `task-queue.js`, `task-map*`, `style.css`; 6 tests in `tests/test_accessibility.py` (1280 & 360 px Playwright).

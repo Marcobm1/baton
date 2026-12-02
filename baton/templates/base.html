@@ -75,6 +75,22 @@
 {%- elif name == 'stop' %}<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>
 {%- endif %}</svg>
 {%- endmacro %}
+{# Connection status dot (sidebar + phone top bar), driven by static/live.js (GN-82). #}
+{% macro conn_status(where) -%}
+<div class="conn-status conn-{{ where }}" data-conn-status="{{ where }}" data-state="connected" hidden
+     data-connected="{{ t.conn_connected }}" data-reconnecting="{{ t.conn_reconnecting }}"
+     data-lost="{{ t.conn_lost }}" data-last-data="{{ t.conn_last_data }}">
+  <span class="conn-indicator" role="status" aria-live="polite" aria-atomic="true" title="{{ t.conn_connected }}">
+    <span class="conn-dot" aria-hidden="true"></span>
+    <span class="conn-copy">
+      <span class="conn-state" data-conn-text>{{ t.conn_connected }}</span>
+      <span class="conn-detail" data-conn-detail hidden></span>
+    </span>
+  </span>
+  <button type="button" class="conn-retry" data-conn-retry hidden
+          aria-label="{{ t.live_retry }}" title="{{ t.live_retry }}">{{ icon('reload') }}</button>
+</div>
+{%- endmacro %}
 {# Daily work first, then the system pages. On a phone the first four are
    tabs and the rest sit behind "More". #}
 {% set sections = [('projects', '/', t.projects), ('tasks', '/tasks', t.tasks_nav),
@@ -104,6 +120,7 @@
       {% endfor %}
     </nav>
     <div class="side-foot">
+      {{ conn_status('sidebar') }}
       <button type="button" class="theme-cycle side-theme-cycle" data-theme-cycle aria-label="{{ t.theme }}" title="{{ t.theme }}">
         <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
         <span class="side-text">{{ t.theme }}</span>
@@ -119,9 +136,12 @@
 
   <header class="mobile-top">
     <a class="brand" href="/"><span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="30" height="30"></span><span class="brand-name">{{ title }}</span></a>
-    <button type="button" class="theme-cycle" data-theme-cycle aria-label="{{ t.theme }}">
-      <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
-    </button>
+    <div class="mobile-top-right">
+      {{ conn_status('mobile') }}
+      <button type="button" class="theme-cycle" data-theme-cycle aria-label="{{ t.theme }}">
+        <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
+      </button>
+    </div>
   </header>
 
   {% if code_stale() %}<a class="stale-code" href="/machines#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}

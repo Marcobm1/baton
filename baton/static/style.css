@@ -669,6 +669,66 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 .live-retry { display: inline; background: transparent; border: 0; padding: .35rem .2rem; margin: -.35rem 0; color: inherit;
   font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .live-retry:hover { background: transparent; color: var(--ink); }
+
+/* Connection status dot in the phone top bar and sidebar (static/live.js, GN-82). */
+.mobile-top-right { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+.conn-status { display: flex; align-items: center; gap: .35rem; min-width: 0; font-size: .8rem; line-height: 1.2; color: var(--muted); }
+.conn-indicator { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 22%, transparent); }
+.conn-copy { display: flex; flex-direction: column; min-width: 0; }
+.conn-state { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn-detail { font-size: .72rem; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn-retry { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0;
+  border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer;
+  transition: background .12s; }
+.conn-retry .icon { width: 14px; height: 14px; }
+.conn-retry:hover { background: var(--panel-2); }
+.conn-status[data-state="reconnecting"],
+.conn-status[data-state="error"] { cursor: pointer; }
+.conn-status[data-state="reconnecting"] { color: var(--warn); }
+.conn-status[data-state="reconnecting"] .conn-dot { background: var(--warn);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 26%, transparent); animation: conn-pulse 1.6s ease-in-out infinite; }
+.conn-status[data-state="error"] { color: var(--bad); }
+.conn-status[data-state="error"] .conn-dot { background: var(--bad);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 26%, transparent); }
+.conn-status[data-state="reconnecting"] .conn-retry { color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.conn-status[data-state="error"] .conn-retry { color: var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+@keyframes conn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+@media (prefers-reduced-motion: reduce) {
+  .conn-status[data-state="reconnecting"] .conn-dot { animation: none; }
+}
+.conn-sidebar { width: 100%; justify-content: space-between; padding: .42rem .65rem; margin-bottom: .15rem;
+  border-radius: 8px; border: 1px solid transparent; }
+.conn-sidebar[data-state="reconnecting"] { background: color-mix(in srgb, var(--warn) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--warn) 38%, var(--line)); }
+.conn-sidebar[data-state="error"] { background: color-mix(in srgb, var(--bad) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--bad) 38%, var(--line)); }
+@media (min-width: 900px) {
+  :root[data-sidebar="collapsed"] .conn-sidebar { width: 36px; height: 36px; padding: 0; margin-bottom: 0;
+    justify-content: center; position: relative; }
+  :root[data-sidebar="collapsed"] .conn-sidebar .conn-copy,
+  :root[data-sidebar="collapsed"] .conn-sidebar .conn-retry {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+.conn-mobile { flex: 0 1 auto; }
+.conn-mobile[data-state="connected"] { padding: .35rem; }
+.conn-mobile[data-state="connected"] .conn-copy {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.conn-mobile[data-state="reconnecting"],
+.conn-mobile[data-state="error"] { padding: .2rem .25rem .2rem .5rem; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--panel); max-width: min(58vw, 13.5rem); }
+.conn-mobile[data-state="reconnecting"] { background: color-mix(in srgb, var(--warn) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+.conn-mobile[data-state="error"] { background: color-mix(in srgb, var(--bad) 8%, var(--panel));
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.conn-mobile .conn-state { font-size: .74rem; }
+.conn-mobile .conn-detail { font-size: .66rem; }
+.conn-mobile .conn-retry { width: 26px; height: 26px; }
 .attn-box { margin: 0 0 1.15rem; padding: .7rem .95rem; border-radius: var(--radius-sm);
   background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); }
 .attn-eyebrow { margin: 0 0 .5rem; }

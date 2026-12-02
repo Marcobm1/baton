@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Show when the phone has lost Huo
+next: Pending chat approvals in "Needs attention"
 updated: 2026-12-02
-updated_by: claude-code
+updated_by: gemini
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,6 +14,7 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: GN-82: connection status dot (`role="status"`) in the sidebar and phone top bar, amber/red on failed fetches or streams with "Last data …" and immediate retry on `visibilitychange` ([docs](docs/live-updates.md#connection-indicator-gn-82-2026-12-02)).
 - 2026-12-02: GN-86: "Continue" on a task whose PR is still open starts the worktree from the PR's head; the new PR still targets the base ([docs](docs/task-details.md#continue-on-a-task-whose-pr-is-still-open-gn-86-2026-12-02)).
 - 2026-12-02: GN-98: tests no longer read the owner's real Codex quota from `~/.codex`; a low Codex window stopped the Codex goal-loop test ([docs](docs/self-update.md#the-owners-real-codex-quota-gn-98-2026-12-02)).
 - 2026-12-02: GN-76: auto-merge resolves conflicts that are only STATUS.md and its archives (main's file + the task's own lines, clashing new IDs renumbered, compacted) and merges ([docs](docs/auto-merge.md#conflicts-that-are-only-statusmd-gn-76-2026-12-02)).
@@ -21,13 +22,9 @@ links:
 
 ## Next
 ### Ideas from Orca and T3 Code (OR)
-- [ ] [GN-82] Show when the phone has lost Huo (after: GN-81)
-  Status dot in the phone's top bar and the sidebar, `role="status"`, amber/red when fetches or streams fail, "Last data X min ago",
-  retry on `visibilitychange` (#2). Build on `static/live.js` (its failed state and Retry, [docs](docs/live-updates.md)).
-  Verify: browser test dropping the server (see `tests/test_live_updates_browser.py`).
-  Recommended: claude-code, sonnet, medium
+- [x] [GN-82] 2026-12-02 Show when the phone has lost Huo (after: GN-81)
 - [ ] [GN-83] Pending chat approvals in "Needs attention"
-  Agent, waiting time, link; re-checked on open and answer (#3). Verify: listed, answered, expired.
+  List pending chat approvals that the server can verify in "Needs attention" on `/`, showing agent, waiting time and link to the thread; re-check on open and answer ("Already answered" / "Expired") (#3 in `docs/orca-t3code-review.md`). Verify: tests for listed, answered and expired approvals.
   Recommended: claude-code, opus, high
 - [ ] [GN-84] Read-only patch view on a task with a PR
   Per-file on demand, one column, tied to the shown commit, size limit (#4). Verify: fake PR, 360 px.
@@ -66,6 +63,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-12-02 (gemini): GN-82: `static/live.js` drives the sidebar and phone top-bar connection dot across all pages by observing same-origin `fetch`/`EventSource` plus `/healthz` on wake/idle, avoiding a permanent heartbeat stream per tab ([docs](docs/live-updates.md#connection-indicator-gn-82-2026-12-02)).
 - 2026-12-02 (claude-code): GN-86: a follow-up of an open PR starts from its branch (`Task.start_from`, checked live on form, submit and run) and opens its own PR against the base ([docs](docs/task-details.md#continue-on-a-task-whose-pr-is-still-open-gn-86-2026-12-02)).
 - 2026-12-02 (claude-code): GN-76: on STATUS.md-only conflicts the base branch's file wins and the task's own lines are re-applied (`baton/status_merge.py`); any other conflicting file still leaves the PR open ([docs](docs/auto-merge.md#conflicts-that-are-only-statusmd-gn-76-2026-12-02)).
 - 2026-12-02 (gemini): GN-85: `Hub.pull_state` reads PR state on demand over REST (no background watcher, no cache, zero calls once merged); manual merges flip `task.merged` and clear cached open PRs ([docs](docs/task-details.md#live-pr-state-on-open-gn-85-2026-12-02)).
@@ -76,6 +74,7 @@ links:
 - 2026-12-02 (claude-code): HU-08: colleagues answer from the sandbox on an empty folder; quota floor 25 %, 1 %/turn; managed jobs never publish ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
 
 ## Log
+- 2026-12-02 (gemini): GN-82: connection dot (`role="status"`) in `base.html`, tokenised styles in `style.css`, EN/ES strings in `i18n.py`, fetch/EventSource/`/healthz`/`visibilitychange` tracking in `live.js`; unit + real server-drop browser tests in `tests/test_live_updates*.py`.
 - 2026-12-02 (claude-code): GN-86: `followup_start` in `routes/tasks.py`, `Runner._start_ref`, `start_from` column, prompt and review notes, EN/ES form notices; 7 tests in `tests/test_followup_pr.py` with a real git origin.
 - 2026-12-02 (claude-code): GN-98: autouse fixture in `tests/conftest.py` hides the host's Codex home from `quotas.codex_windows`/`ping`; regression test in `tests/test_chat_goal.py`; cause in `docs/self-update.md`.
 - 2026-12-02 (claude-code): GN-76: `status_merge.merge_status` + `review_merge.sync_with_base` (before the tests and on a 405, up to 3 rounds), `GitHubError.status`; 11 tests in `tests/test_status_merge.py` with fake repos; replayed GN-71/GN-50.

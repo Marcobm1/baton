@@ -615,6 +615,63 @@ class PolicyExecutionBridge:
             )
         return None
 
+    def _mandate_fence(
+        self, conn: sqlite3.Connection, request: AttemptRequest,
+    ) -> tuple[HostMandateRecord | None, str | None]:
+        """Cheap host fence: owner Stop, mandate presence, revocation, revision and epoch."""
+        if conn.execute("SELECT 1 FROM host_stops WHERE objective_id = ?",
+                        (request.key.objective_id,)).fetchone():
+            return None, "Owner stopped this objective."
+        latest_row = conn.execute(
+            """SELECT * FROM host_mandates
+               WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
+            (request.key.objective_id,),
+        ).fetchone()
+        if latest_row is None:
+            return None, "No owner-approved mandate registered on host."
+        latest = self._mandate_from_row(latest_row)
+        if latest.revoked:
+            return latest, f"Host mandate revoked: {latest.revoked_reason or 'revoked'}."
+        if latest.mandate.revision != request.mandate_revision:
+            return latest, (
+                f"Attempt mandate revision {request.mandate_revision} does not match "
+                f"active host mandate revision {latest.mandate.revision}."
+            )
+        if request.lead_epoch != latest.active_epoch:
+            return latest, f"Stale lead epoch {request.lead_epoch}; host requires epoch {latest.active_epoch}."
+        return latest, None
+
+    def _approval_denial(
+        self,
+        conn: sqlite3.Connection,
+        mandate: Mandate,
+        request: AttemptRequest,
+        task_spec: WorkflowTask,
+        *,
+        gate: GateDecision | None,
+        checking_start: bool,
+    ) -> tuple[str | None, bool]:
+        """Mandate expiry and the owner's attempt approval, judged at the current clock.
+
+        At start the approval consumed at enqueue is read back from the attempt row, so a
+        queued attempt whose approval expired while it waited stays fenced (HU-06).
+        """
+        now = self.clock()
+        if now >= datetime.fromisoformat(mandate.expires_at):
+            return "Host mandate expired.", True
+        if not needs_attempt_gate(mandate, task_spec):
+            return None, False
+        if checking_start:
+            row = self._find_attempt(conn, request.key)
+            gate = GateDecision(**json.loads(row["approval_json"])) if row and row["approval_json"] else None
+        if (gate is None or gate.owner_id != mandate.approved_by
+                or gate.objective_id != request.key.objective_id
+                or gate.mandate_revision != mandate.revision or not gate.matches(request, now)):
+            return "Mandatory owner GateDecision missing, expired or invalid.", checking_start
+        if not checking_start and self._gate_already_consumed(conn, gate.decision_id):
+            return f"GateDecision {gate.decision_id!r} was already consumed.", False
+        return None, False
+
     def _evaluate_policy(
         self,
         conn: sqlite3.Connection,
@@ -633,26 +690,10 @@ class PolicyExecutionBridge:
         if task_spec.objective_id != request.key.objective_id or task_spec.task_id != request.key.task_id:
             return None, None, "Task specification does not match attempt key.", False
 
-        latest_row = conn.execute(
-            """SELECT * FROM host_mandates
-               WHERE objective_id = ? ORDER BY revision DESC LIMIT 1""",
-            (request.key.objective_id,),
-        ).fetchone()
-        if latest_row is None:
-            return None, None, "No owner-approved mandate registered on host.", True
-        latest = self._mandate_from_row(latest_row)
-        if latest.revoked:
-            return latest, None, f"Host mandate revoked: {latest.revoked_reason or 'revoked'}.", True
-        if latest.mandate.revision != request.mandate_revision:
-            return latest, None, (
-                f"Attempt mandate revision {request.mandate_revision} does not match "
-                f"active host mandate revision {latest.mandate.revision}."
-            ), True
-        if request.lead_epoch != latest.active_epoch:
-            return latest, None, (
-                f"Stale lead epoch {request.lead_epoch}; host requires epoch {latest.active_epoch}."
-            ), True
-
+        latest, denial = self._mandate_fence(conn, request)
+        if denial is not None:
+            return latest, None, denial, True
+        assert latest is not None
         mandate = latest.mandate
         # Validate every task capability against the host's own mandate copy.
         caps = task_capabilities(task_spec)
@@ -731,20 +772,10 @@ class PolicyExecutionBridge:
                     ), False
 
         # Read the clock after potentially slow host probes, immediately before admission or launch.
-        now = self.clock()
-        if now >= datetime.fromisoformat(mandate.expires_at):
-            return latest, None, "Host mandate expired.", True
-
-        if needs_attempt_gate(mandate, task_spec):
-            if checking_start:
-                row = self._find_attempt(conn, request.key)
-                gate = GateDecision(**json.loads(row["approval_json"])) if row and row["approval_json"] else None
-            if (gate is None or gate.owner_id != mandate.approved_by
-                    or gate.objective_id != request.key.objective_id
-                    or gate.mandate_revision != mandate.revision or not gate.matches(request, now)):
-                return latest, None, "Mandatory owner GateDecision missing, expired or invalid.", checking_start
-            if not checking_start and self._gate_already_consumed(conn, gate.decision_id):
-                return latest, None, f"GateDecision {gate.decision_id!r} was already consumed.", False
+        denial, cancel = self._approval_denial(conn, mandate, request, task_spec, gate=gate,
+                                               checking_start=checking_start)
+        if denial is not None:
+            return latest, None, denial, cancel
 
         return latest, primary, None, False
 
@@ -902,8 +933,15 @@ class PolicyExecutionBridge:
             row = self._find_by_policy_key(conn, task.policy_key)
             if row is None or row["queue_task_id"] != task.id or row["status"] != "running":
                 raise PolicyViolationError("Missing active attempt binding.")
-            denial, _ = self._start_denial(conn, row, task)
-            if denial:
+            # Only the authority checks: the slow host probes (Docker, quota, hardlinks) ran
+            # in `before_start` and must not run while the Runner's cancel lock is held.
+            request = AttemptRequest.from_dict(json.loads(row["request_json"]))
+            spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+            latest, denial = self._mandate_fence(conn, request)
+            if denial is None and latest is not None:
+                denial, _ = self._approval_denial(conn, latest.mandate, request, spec, gate=None,
+                                                  checking_start=True)
+            if denial is not None:
                 raise PolicyViolationError(denial)
             yield
 

@@ -843,11 +843,12 @@ class Runner:
                 task.status = "no-changes"
                 task.message = "The agent finished without changing anything."
                 return
-            if task.policy_key:
-                raise RuntimeError(
-                    f"Managed commit to {branch!r} refused: the portable mandate cannot "
-                    "authorize branch operations or exact publication."
-                )
+            # A managed task commits only on its own local branch, checked just above
+            # (HU-06). It never pushes or opens a PR, even from a queue row admitted
+            # before HU-06 with open_pr set: publishing needs the owner's current,
+            # exact approval of repository, commit and destination, which no
+            # attempt approval can give.
+            publish = task.open_pr and not task.policy_key
             with self._lock:
                 if task.id in self._cancelled:
                     raise Cancelled()
@@ -866,7 +867,7 @@ class Runner:
                 step("Changes committed")
                 self._check_cancelled(task)
 
-                if task.open_pr:
+                if publish:
                     self._write_git(task, repo_dir, "push", "-u", "origin", task.branch, cwd=wt)
                     step("Branch pushed to GitHub")
                     self._check_cancelled(task)
@@ -886,7 +887,7 @@ class Runner:
                 with self._lock:
                     self._committing.discard(task.id)
 
-            if task.open_pr:
+            if publish:
                 # Policy-governed tasks (HU-01) NEVER auto-merge regardless of host defaults.
                 if self.auto_merge and not task.policy_key:
                     try:
@@ -903,6 +904,9 @@ class Runner:
                         step(f"Not merged: {str(exc)[:300]}")
                 if not task.merged:
                     self._check_cancelled(task)
+            elif task.policy_key:
+                task.message = (f"Done: the changes are committed on the local branch {task.branch}. "
+                                 "Managed tasks never push or open a pull request.")
             else:
                 task.message = f"Done: the changes are on the local branch {task.branch}."
             task.status = "done"

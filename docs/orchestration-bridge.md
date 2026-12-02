@@ -50,17 +50,33 @@ Five additive tables live in the same WAL-mode SQLite database as `tasks`:
 
 Admission writes the queue job, attempt binding and single-use approval in one
 SQLite transaction. Dispatch runs after commit. Start checks the saved decision
-against the host owner, objective, revision, request digest and current time.
-Process creation shares the host fence with revocation. A legacy queued attempt
-with a mandatory gate and no stored approval fails closed.
+against the host owner, objective, revision, request digest and current time,
+so an approval that expires while the job waits in the queue cancels it.
+A legacy queued attempt with a mandatory gate and no stored approval fails closed.
 
-The pinned portable policy rejects branch capabilities. Huo uses the same
-validator for mandates and tasks. A file write grant covers workspace content
-only. Before committing, the runner inspects the actual worktree branch and
-HEAD. A dirty managed repository job fails with the branch name. Its changes
-stay in the worktree for inspection. Publishing would require a protocol for
-current owner approval of the exact repository, source commit and destination.
-An attempt approval cannot authorize that effect. The pilot write lock stays on.
+Process creation shares the host fence with revocation (`launch_fence`): with
+the Runner's cancel lock held, it re-reads only the authority state — owner
+Stop, revocation, mandate revision, lead epoch, mandate expiry and the stored
+approval. The slow host probes (Docker, quota, hardlinks, workspace) ran in
+`before_start` moments earlier and are not repeated under that lock, so a
+Cancel or Stop never waits on a Docker call.
+
+The pinned portable policy rejects branch capabilities (`commit`, `open_pr`),
+so Huo now uses the same validator for mandates and tasks: Town Hall and Huo
+admit the same repository operations. A file write grant covers workspace
+content only. After the worker ends, the runner checks that the worktree is
+still on its assigned branch at the starting HEAD, checks every changed path
+against the grants, and commits on that local branch (`baton/<job>`) — the
+commit SHA becomes evidence. A managed job never pushes, opens a PR or merges,
+even from a queue row admitted before HU-06 with `open_pr` set. Publishing
+needs the owner's current approval of the exact repository, source commit and
+destination; an attempt approval cannot give that, so it is left to HU-08.
+The pilot write lock stays on.
+
+| Tried alternative | Why not |
+| --- | --- |
+| Refuse every managed commit (first HU-06 draft) | Every repository write job ended as `failed`, so the coordinator could retry it and spend quota for nothing, and the diff stayed only in a loose worktree. |
+| Keep Huo's branch-aware `commit`/`open_pr` grants | Town Hall's portable policy never admits them, so the two policies disagreed about what can run; and an attempt approval is not an exact publication approval. |
 
 Startup reconciles legacy admissions missing a queue row as stable no-job
 refusals. It restores Stop intent across the host registry and workflow journal

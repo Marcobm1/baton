@@ -507,20 +507,51 @@ def test_check5_hardened_docker_command_ro_egress_env_and_hardlinks(tmp_path):
 
 
 # ----------------------------------------------------------- DS-03 Check 6 tests
-def test_managed_artifact_write_cannot_commit_push_or_open_pr(tmp_path):
+@pytest.mark.parametrize("legacy_open_pr", [False, True])
+def test_managed_write_commits_on_its_own_branch_and_never_publishes(tmp_path, legacy_open_pr):
+    """HU-06: the result is committed on the task's own local branch only. A queue row admitted
+    before HU-06 with open_pr set still never pushes, opens a PR or merges."""
     script = "import pathlib; pathlib.Path('src/app.py').write_bytes(b'changed')"
-    clock, clone, _, store, _, bridge, _, _, pr_log, merges = _build_env(
+    clock, clone, _, store, runner, bridge, _, _, pr_log, merges = _build_env(
         tmp_path, script_code=script, auto_merge=True,
     )
     spec = _repo_task()
     bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
     initial = _git(clone, "rev-parse", "HEAD")
+    runner.set_overheated(True)                 # hold the queue to edit the row like a legacy one
+    rec = bridge.submit_attempt(_attempt_request(), spec)
+    if legacy_open_pr:
+        queued = store.get(rec.queue_task_id)
+        queued.open_pr = True
+        store.save(queued)
+    runner.set_overheated(False)
+    done = _wait_for_task(store, rec.queue_task_id)
+
+    assert done.status == "done", done.message
+    assert "never push" in done.message
+    head = _git(clone, "rev-parse", done.branch)
+    assert head != initial and _git(clone, "rev-parse", f"{done.branch}~1") == initial
+    assert _git(clone, "diff", "--name-only", initial, head) == "src/app.py"
+    assert not _git(clone, "ls-remote", "origin", "refs/heads/" + done.branch)
+    assert not done.pr_url and not pr_log and not merges
+    final = bridge.get_attempt(rec.key)
+    assert final is not None and final.outcome == HostOutcome.SUCCEEDED
+    assert {"kind": "commit", "sha": head, "branch": done.branch} in final.evidence
+
+
+def test_managed_worker_that_moves_its_branch_is_not_committed(tmp_path):
+    script = ("import pathlib, subprocess; pathlib.Path('src/app.py').write_bytes(b'changed'); "
+              "subprocess.run(['git', 'checkout', '-q', '-b', 'elsewhere'], check=True)")
+    clock, clone, _, store, _, bridge, _, _, pr_log, _ = _build_env(tmp_path, script_code=script)
+    spec = _repo_task()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    initial = _git(clone, "rev-parse", "HEAD")
     rec = bridge.submit_attempt(_attempt_request(), spec)
     done = _wait_for_task(store, rec.queue_task_id)
-    assert done.status == "failed" and done.branch in done.message
+    assert done.status == "failed" and "changed its assigned Git branch" in done.message
     assert _git(clone, "rev-parse", done.branch) == initial
-    assert not _git(clone, "ls-remote", "origin", "refs/heads/" + done.branch)
-    assert not pr_log and not merges
+    assert _git(clone, "rev-parse", "elsewhere") == initial and not pr_log
+    assert bridge.get_attempt(rec.key).outcome == HostOutcome.FAILED
 
 
 def test_check6_repo_out_of_scope_write_or_delete_triggers_policy_violation(tmp_path):
@@ -817,3 +848,29 @@ def test_authority_changes_between_start_and_process_creation(tmp_path, change):
         bridge.advance_epoch(OBJECTIVE, 2, actor_id=OWNER)
     with pytest.raises(PolicyViolationError), bridge.launch_fence(task):
         pytest.fail("A fenced process would have started")
+
+
+def test_launch_fence_checks_authority_without_slow_host_probes(tmp_path):
+    """The fence runs under the Runner's cancel lock: Docker, quota and folder probes ran in
+    before_start and must not run again there, yet a Stop recorded in between still blocks."""
+    probes = {"on": True}
+
+    def sandbox_ready(_agent):
+        if not probes["on"]:
+            raise AssertionError("slow probe ran under the launch fence")
+        return True
+
+    clock, _, folder, store, runner, bridge, *_ = _build_env(tmp_path, sandbox_ready=sandbox_ready)
+    runner.set_overheated(True)
+    spec = _folder_task()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    job = bridge.submit_attempt(_attempt_request(spec.task_id), spec)
+    task = store.get(job.queue_task_id)
+    assert bridge.before_start(task)[0]
+    probes["on"] = False
+    with bridge.launch_fence(task):
+        pass
+    with connect(store.dir) as conn:
+        conn.execute("INSERT INTO host_stops VALUES (?)", (OBJECTIVE,))
+    with pytest.raises(PolicyViolationError, match="Owner stopped"), bridge.launch_fence(task):
+        pytest.fail("A stopped objective would have started a process")

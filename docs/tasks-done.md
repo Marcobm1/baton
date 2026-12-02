@@ -65,6 +65,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-98] 2026-12-02 `test_claude_code_and_codex_follow_the_same_loop[codex-gpt-6.2-sol]` fails on Marco's PC, also on clean main
 - [x] [GN-94] 2026-12-02 Say at once when an orchestration work folder can't be mounted (hard links)
 - [x] [GN-96] 2026-12-02 Let the owner settle an "unresolved" Huo attempt
+- [x] [GN-77] 2026-12-02 Flaky on Windows: after an approval times out, the goal sometimes sends one more turn
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

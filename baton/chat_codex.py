@@ -540,43 +540,44 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
         )
         perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
         perm.timer.daemon = True
+        safe_input = {k: v for k, v in params.items() if k not in ("threadId", "turnId")}
         with self.cond:
             self.pending[perm.id] = perm
-        perm.timer.start()
-
-        safe_input = {k: v for k, v in params.items() if k not in ("threadId", "turnId")}
-        self.emit(
-            "permission",
-            id=perm.id,
-            tool=tid,
-            title=title,
-            kind=kind,
-            command=command,
-            input=_clip(_as_text(safe_input), 5000) if safe_input else "",
-            locations=locs,
-            diffs=[],
-            can_allow=True,
-            expires=perm.expires,
-        )
+            self.emit(
+                "permission",
+                id=perm.id,
+                tool=tid,
+                title=title,
+                kind=kind,
+                command=command,
+                input=_clip(_as_text(safe_input), 5000) if safe_input else "",
+                locations=locs,
+                diffs=[],
+                can_allow=True,
+                expires=perm.expires,
+            )
+            perm.timer.start()
 
     def answer(self, permission_id: str, allow: bool, why: str = "") -> bool:
         with self.cond:
             perm = self.pending.pop(permission_id, None)
-        if perm is None:
-            return False
+            if perm is None:
+                return False
+            if why == "cancelled":
+                decision = "cancel"
+            elif allow:
+                # Allow once only: NEVER acceptForSession or execpolicy amendments.
+                decision, why = "accept", "allowed"
+            else:
+                decision, why = "decline", (why or "denied")
+            self.last_active = time.time()
+            # Record before answering Codex (GN-77): otherwise `turn/completed` can
+            # reach `_finish_turn()` before `permission_done` is in `events`.
+            self.emit("permission_done", id=permission_id, outcome=why)
         if perm.timer:
             perm.timer.cancel()
-        if why == "cancelled":
-            decision = "cancel"
-        elif allow:
-            # Allow once only: NEVER acceptForSession or execpolicy amendments.
-            decision, why = "accept", "allowed"
-        else:
-            decision, why = "decline", (why or "denied")
         if self.client:
             self.client.respond(perm.rpc_id, {"decision": decision})
-        self.last_active = time.time()
-        self.emit("permission_done", id=permission_id, outcome=why)
         return True
 
     def _resolve_all(self, why: str) -> None:

@@ -561,21 +561,20 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         with self.cond:
             self.pending[perm.id] = perm
             self._perm_inputs[perm.id] = dict(tool_input)
-        perm.timer.start()
-
-        self.emit(
-            "permission",
-            id=perm.id,
-            tool=tid,
-            title=f"{display}: {title}" if title != display else display,
-            kind=_tool_kind(tool_name),
-            command=command,
-            input=_clip(_as_text(tool_input), 5000) if tool_input else "",
-            locations=locs,
-            diffs=diffs,
-            can_allow=True,
-            expires=perm.expires,
-        )
+            self.emit(
+                "permission",
+                id=perm.id,
+                tool=tid,
+                title=f"{display}: {title}" if title != display else display,
+                kind=_tool_kind(tool_name),
+                command=command,
+                input=_clip(_as_text(tool_input), 5000) if tool_input else "",
+                locations=locs,
+                diffs=diffs,
+                can_allow=True,
+                expires=perm.expires,
+            )
+            perm.timer.start()
 
     def _send_perm_response(self, rid: str, allow: bool, orig_input: dict[str, Any], reason: str) -> None:
         if not self.client:
@@ -594,21 +593,23 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         with self.cond:
             perm = self.pending.pop(permission_id, None)
             orig_input = self._perm_inputs.pop(permission_id, {})
-        if perm is None:
-            return False
+            if perm is None:
+                return False
+            if why == "cancelled":
+                send_allow, msg = False, "Cancelled by user."
+            elif allow:
+                why, send_allow, msg = "allowed", True, ""
+            else:
+                why = why or "denied"
+                send_allow = False
+                msg = "Timed out waiting for approval." if why == "timeout" else "Denied by user."
+            self.last_active = time.time()
+            # Record before answering Claude (GN-77): otherwise its `result` can
+            # reach `_finish_turn()` before `permission_done` is in `events`.
+            self.emit("permission_done", id=permission_id, outcome=why)
         if perm.timer:
             perm.timer.cancel()
-        if why == "cancelled":
-            self._send_perm_response(str(perm.rpc_id), False, orig_input, "Cancelled by user.")
-        elif allow:
-            why = "allowed"
-            self._send_perm_response(str(perm.rpc_id), True, orig_input, "")
-        else:
-            why = why or "denied"
-            msg = "Timed out waiting for approval." if why == "timeout" else "Denied by user."
-            self._send_perm_response(str(perm.rpc_id), False, orig_input, msg)
-        self.last_active = time.time()
-        self.emit("permission_done", id=permission_id, outcome=why)
+        self._send_perm_response(str(perm.rpc_id), send_allow, orig_input, msg)
         return True
 
     def _resolve_all(self, why: str) -> None:

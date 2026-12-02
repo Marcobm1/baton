@@ -514,6 +514,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Log
+- 2026-12-02 (claude-code): GN-98: autouse fixture in `tests/conftest.py` hides the host's Codex home from `quotas.codex_windows`/`ping`; regression test in `tests/test_chat_goal.py`; cause in `docs/self-update.md`.
 - 2026-12-02 (claude-code): GN-84: `baton/pr_patch.py`, `Hub.pull_files` + `head_sha` in `pull_state`, `/tasks/{id}/pr-files[/patch]` fragments, `static/pr-patch.js`, EN/ES strings; 16 tests in `tests/test_pr_patch.py` (incl. 360 px browser).
 - 2026-12-02 (claude-code): GN-96: `settle_unresolved`/`interruption` in the bridge, `owner_settlement_json`, `/settle` route and EN/ES card, owner verdict in `orchestration_review.py`; tests in `test_workflow_bridge.py`, `test_orchestration_settle.py`.
 - 2026-12-02 (gemini): GN-94: `WorkspaceHardlinksError` + `find_hardlinks` check in `OrchestrationService.create_objective`, inline HTTP 400 error with preserved inputs on `/townhall` (EN/ES `or_hardlinks`), 3 tests in `tests/test_orchestration.py`.
@@ -539,6 +540,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 
 ### Done recently
+- 2026-12-02: GN-82: connection dot (`role="status"`) in the sidebar and phone top bar turns amber/red when fetches, streams or `/healthz` fail, says "Last data X min ago" and retries on `visibilitychange`/`online` ([docs](docs/live-updates.md#connection-indicator-gn-82-2026-12-02)).
 - 2026-12-02: GN-83: chat approvals waiting for the owner show first in "Needs attention" (agent, waiting time, link), re-checked on open and on answer ([docs](docs/agents-chat.md#approvals-in-needs-attention-gn-83-2026-12-02)).
 - 2026-12-02: GN-84: a task with a PR lists the PR's changed files on demand and opens each file's patch in one column, pinned to the shown commit, with size limits and a new-push notice ([docs](docs/task-details.md#read-only-patch-view-gn-84-2026-12-02)).
 - 2026-12-02: GN-96: an attempt a restart left `unresolved` shows on the objective page with what to check; Marco records succeeded (accepted on his word), failed (may retry) or cancelled ([docs](docs/orchestration-bridge.md#settling-an-interrupted-attempt-gn-96-2026-12-02)).

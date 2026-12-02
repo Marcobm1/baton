@@ -346,3 +346,39 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   on `/p/{id}`, `Town Hall › Topic/Goal`, `Ranking › #id`, `Chat › Notes`,
   `Models › Tools`). The parent caps at `45 %` width with ellipsis so the
   current title always keeps at least half the bar on narrow phones.
+
+## Accessible script-built menus and dialogs (GN-88, 2026-12-02)
+
+- **Independent toggles & state labels:** `theme.js` scopes its desktop rail
+  handler to `.sidebar [data-sidebar-toggle]` and `chat-common.js` scopes the
+  chat drawer toggle to `[data-chat-shell] [data-sidebar-toggle]`, preventing
+  the two controls from fighting over `aria-expanded` on `/chat`. Theme cycle
+  buttons announce their active choice in `aria-label`, `title` and the desktop
+  rail label (`Theme: Auto/Light/Dark`, localized).
+- **Keyboard, Escape, and focus return:**
+  - Native `<dialog>` elements (`#artifact-lightbox`, `.worker-dialog`,
+    `#tm-help`, `#tm-chain`) carry `aria-label`/`aria-labelledby`, move focus
+    inside on open, and return focus to their opener on `close` (whether closed
+    by Escape, close button, or backdrop click).
+  - `<details>` menus (`[data-tab-more]` on phones and `[data-chat-menu]` in
+    chat) sync `aria-expanded` on `<summary>`, support `ArrowDown`/`ArrowUp`/
+    `Home`/`End` across enabled items, and return focus to `<summary>` on
+    Escape.
+  - Script-built popovers (`.cc-popover` in chat; `.tm-groups-pop`,
+    `.tm-display-pop`, new-group `.tm-pop`, and `#tm-menu` in the task map)
+    keep `aria-expanded` on their triggers, move focus inside on open, expose
+    active choices with `aria-current="true"` or `aria-pressed`, and return
+    focus to their opener on Escape. On `< 960 px`, the closed chat history
+    drawer uses `visibility: hidden` so Tab cannot reach off-screen links.
+  - Keyboard reordering (`↑` / `↓`) in `/tasks` restores focus to the moved
+    task across `live.js` swaps.
+- **Not by colour alone:** connection dots (`.conn-dot`) and chat tool dots
+  (`.ag-dot`) vary by shape (solid circle, dashed ring, rotated square) in
+  addition to colour and text labels; task-map upstream highlights use a dashed
+  stroke distinct from solid downstream edges.
+- **44 px phone touch targets:** on phone widths, top-bar controls, More sheet
+  items, chat header/drawer/composer/popover buttons, task-queue controls,
+  task-map toolbar/panel/menu buttons, and the lightbox close button enforce a
+  44 px minimum target height (and 44 px width for icon-only controls). Verified
+  by a Playwright keyboard-only walk at 1280 and 360 px plus a 44 px size check
+  in `tests/test_accessibility.py`.

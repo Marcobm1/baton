@@ -197,11 +197,11 @@
   </details>
 </article>
 {% if task.artifacts %}
-<dialog id="artifact-lightbox" class="lightbox">
+<dialog id="artifact-lightbox" class="lightbox" aria-label="{{ t.artifacts_title }}">
   <div class="lightbox-body">
     <button type="button" class="btn ghost small lightbox-close" data-lb-close>{{ t.close_label }} {{ icon('x') }}</button>
     <img data-lb-img alt="">
-    <p class="small muted" data-lb-cap hidden></p>
+    <p id="artifact-lightbox-cap" class="small muted" data-lb-cap hidden></p>
   </div>
 </dialog>
 <script src="/static/lightbox.js?v={{ css_v }}" defer></script>

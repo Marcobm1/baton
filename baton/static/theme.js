@@ -3,12 +3,24 @@
 (function () {
   var d = document.documentElement, order = ["auto", "light", "dark"];
   function current() { return d.dataset.theme || "auto"; }
+  function themeName(btn, theme) {
+    var key = "label" + theme.charAt(0).toUpperCase() + theme.slice(1);
+    return btn.dataset[key] || theme;
+  }
   function paint() {
     var theme = current();
     document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
       b.setAttribute("aria-pressed", String(b.dataset.themeChoice === theme));
     });
-    document.querySelectorAll("[data-theme-cycle]").forEach(function (b) { b.dataset.current = theme; });
+    document.querySelectorAll("[data-theme-cycle]").forEach(function (b) {
+      b.dataset.current = theme;
+      var prefix = b.dataset.labelPrefix || "Theme";
+      var label = prefix + ": " + themeName(b, theme);
+      b.setAttribute("aria-label", label);
+      b.title = label;
+      var text = b.querySelector("[data-theme-label]");
+      if (text) text.textContent = label;
+    });
   }
   function apply(theme) {
     if (theme === "auto") delete d.dataset.theme; else d.dataset.theme = theme;
@@ -23,17 +35,19 @@
   });
   paint();
 
+  // Scope to the global navigation rail so /chat's history drawer toggle stays independent.
+  var railToggles = Array.from(document.querySelectorAll(".sidebar [data-sidebar-toggle]"));
   function isCollapsed() { return d.dataset.sidebar === "collapsed"; }
   function paintSidebar() {
     var collapsed = isCollapsed();
-    document.querySelectorAll("[data-sidebar-toggle]").forEach(function (b) {
+    railToggles.forEach(function (b) {
       var label = collapsed ? (b.dataset.labelExpand || "Expand sidebar") : (b.dataset.labelCollapse || "Collapse sidebar");
       b.setAttribute("aria-expanded", String(!collapsed));
       b.setAttribute("aria-label", label);
       b.title = label;
     });
   }
-  document.querySelectorAll("[data-sidebar-toggle]").forEach(function (b) {
+  railToggles.forEach(function (b) {
     b.addEventListener("click", function () {
       var next = isCollapsed() ? "expanded" : "collapsed";
       d.dataset.sidebar = next;
@@ -49,11 +63,68 @@
   }
 })();
 
-// Phone "More" menu: close it with a tap outside or Escape.
+// Phone "More" menu: sync aria-expanded, keyboard arrow navigation, and return focus on Escape.
 (function () {
   var more = document.querySelector("[data-tab-more]");
   if (!more) return;
-  document.addEventListener("click", function (ev) { if (more.open && !more.contains(ev.target)) more.open = false; });
-  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") more.open = false; });
+  var summary = more.querySelector("summary");
+  var sheet = more.querySelector(".tab-more-sheet");
+  function items() {
+    return sheet ? Array.from(sheet.querySelectorAll('a[href], button:not(:disabled)')) : [];
+  }
+  function sync() {
+    if (summary) summary.setAttribute("aria-expanded", String(!!more.open));
+  }
+  function close(restoreFocus) {
+    if (!more.open) return;
+    more.open = false;
+    sync();
+    if (restoreFocus && summary) summary.focus();
+  }
+  more.addEventListener("toggle", sync);
+  sync();
+  if (summary) {
+    summary.addEventListener("keydown", function (ev) {
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!more.open) { more.open = true; sync(); }
+        var list = items();
+        if (list.length) list[ev.key === "ArrowUp" ? list.length - 1 : 0].focus();
+      }
+    });
+  }
+  more.addEventListener("keydown", function (ev) {
+    if (!more.open) return;
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      close(true);
+      return;
+    }
+    var list = items();
+    if (!list.length) return;
+    var idx = list.indexOf(document.activeElement);
+    if (ev.key === "ArrowDown") {
+      ev.preventDefault();
+      list[(idx + 1) % list.length].focus();
+    } else if (ev.key === "ArrowUp") {
+      ev.preventDefault();
+      list[(idx <= 0 ? list.length : idx) - 1].focus();
+    } else if (ev.key === "Home") {
+      ev.preventDefault();
+      list[0].focus();
+    } else if (ev.key === "End") {
+      ev.preventDefault();
+      list[list.length - 1].focus();
+    }
+  });
+  document.addEventListener("click", function (ev) { if (more.open && !more.contains(ev.target)) close(false); });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && more.open && !ev.defaultPrevented) {
+      ev.preventDefault();
+      close(true);
+    }
+  });
 })();
 

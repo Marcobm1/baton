@@ -919,6 +919,7 @@
             var row = mkEl("button", "cc-pop-mode" + (active ? " is-active" : "") + (item.warn ? " is-warn" : ""));
             row.type = "button";
             row.disabled = !!item.radio.disabled;
+            if (active) row.setAttribute("aria-current", "true");
             var top = mkEl("span", "cc-pop-mode-head");
             top.appendChild(mkEl("span", "cc-pop-mode-title", item.title));
             if (active && window.HuoIcon) top.appendChild(mkEl("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));
@@ -946,6 +947,7 @@
             var active = loopOn === item[0];
             var row = mkEl("button", "cc-pop-mode" + (active ? " is-active" : ""));
             row.type = "button";
+            if (active) row.setAttribute("aria-current", "true");
             var top = mkEl("span", "cc-pop-mode-head");
             top.appendChild(mkEl("span", "cc-pop-mode-title", item[1]));
             if (active && window.HuoIcon) top.appendChild(mkEl("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));

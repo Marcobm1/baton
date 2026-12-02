@@ -98,11 +98,11 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.15rem 1rem cal
 
 /* Phone first: a slim top bar and a horizontally scrollable tab bar at the bottom. */
 .sidebar { display: none; }
-.mobile-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6rem;
-  padding: .6rem 1rem; padding-top: max(.6rem, env(safe-area-inset-top));
+.mobile-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .4rem;
+  padding: .35rem .65rem; padding-top: max(.35rem, env(safe-area-inset-top));
   background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line); }
-.mobile-brand { flex: none; }
+.mobile-brand { flex: none; min-width: 44px; min-height: 44px; justify-content: center; border-radius: 8px; }
 .mobile-loc { flex: 1; min-width: 0; display: flex; align-items: center; gap: .35rem;
   font-size: .92rem; line-height: 1.25; white-space: nowrap; overflow: hidden; }
 .mobile-loc-parent { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis;
@@ -129,6 +129,7 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.15rem 1rem cal
   border-radius: 999px; background: var(--bad); color: var(--on-accent); font: 700 .6rem/15px var(--mono); text-align: center; }
 
 .brand { display: flex; align-items: center; gap: .6rem; color: var(--ink); text-decoration: none; min-width: 0; }
+.mobile-top .mobile-brand { min-width: 44px; min-height: 44px; justify-content: center; border-radius: 8px; }
 .mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
   background: transparent; overflow: hidden; flex: none; }
 .mark-img { width: 100%; height: 100%; display: block; }
@@ -137,7 +138,7 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.15rem 1rem cal
 .brand-name { font-weight: 650; font-size: .95rem; letter-spacing: -.01em; }
 .brand-version { font: .66rem var(--mono); color: var(--faint); }
 
-.theme-cycle { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 8px;
+.theme-cycle { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel); color: var(--ink) !important; cursor: pointer; }
 .theme-cycle:hover { background: var(--panel-2); }
 .theme-cycle [data-when] { display: none; }
@@ -683,7 +684,8 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 .mobile-top-right { flex: none; display: flex; align-items: center; gap: .45rem; min-width: 0; }
 .conn-status { display: flex; align-items: center; gap: .35rem; min-width: 0; font-size: .8rem; line-height: 1.2; color: var(--muted); }
 .conn-indicator { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; }
-.conn-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ok);
+/* Connection states vary by shape as well as colour (GN-88): solid circle, dashed ring, rotated square. */
+.conn-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ok);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 22%, transparent); }
 .conn-copy { display: flex; flex-direction: column; min-width: 0; }
 .conn-state { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -696,10 +698,10 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 .conn-status[data-state="reconnecting"],
 .conn-status[data-state="error"] { cursor: pointer; }
 .conn-status[data-state="reconnecting"] { color: var(--warn); }
-.conn-status[data-state="reconnecting"] .conn-dot { background: var(--warn);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 26%, transparent); animation: conn-pulse 1.6s ease-in-out infinite; }
+.conn-status[data-state="reconnecting"] .conn-dot { background: transparent; border: 2px dashed var(--warn);
+  box-shadow: none; animation: conn-pulse 1.6s ease-in-out infinite; }
 .conn-status[data-state="error"] { color: var(--bad); }
-.conn-status[data-state="error"] .conn-dot { background: var(--bad);
+.conn-status[data-state="error"] .conn-dot { background: var(--bad); border-radius: 2px; transform: rotate(45deg);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 26%, transparent); }
 .conn-status[data-state="reconnecting"] .conn-retry { color: var(--warn);
   border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
@@ -737,7 +739,7 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
   border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
 .conn-mobile .conn-state { font-size: .74rem; }
 .conn-mobile .conn-detail { font-size: .66rem; }
-.conn-mobile .conn-retry { width: 26px; height: 26px; }
+.conn-mobile .conn-retry { width: 44px; height: 44px; }
 .attn-box { margin: 0 0 1.15rem; padding: .7rem .95rem; border-radius: var(--radius-sm);
   background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); }
 .attn-eyebrow { margin: 0 0 .5rem; }
@@ -852,7 +854,7 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
   background: var(--panel); color: var(--ink); max-width: min(94vw, 1100px); max-height: 92vh; box-shadow: var(--shadow); }
 .lightbox::backdrop { background: color-mix(in srgb, var(--ink) 65%, transparent); }
 .lightbox-body { display: flex; flex-direction: column; gap: .6rem; padding: .85rem; align-items: center; }
-.lightbox-close { align-self: flex-end; }
+.lightbox-close { align-self: flex-end; min-height: 44px; min-width: 44px; }
 .lightbox img { max-width: 100%; max-height: 76vh; border-radius: 6px; object-fit: contain; }
 .lightbox p { margin: 0; text-align: center; }
 
@@ -894,7 +896,7 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
   display: grid; gap: .1rem; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line);
   box-shadow: var(--shadow); }
 .tab-bar .tab-more-sheet a { flex-direction: row; justify-content: flex-start; gap: .65rem; min-width: 0;
-  padding: .6rem .7rem; border-radius: 8px; font-size: .9rem; }
+  min-height: 44px; padding: .6rem .75rem; border-radius: 8px; font-size: .9rem; }
 .tab-bar .tab-more-sheet a[aria-current="page"] { background: var(--selected); }
 .tab-bar .tab-more-sheet a[aria-current="page"]::after { content: none; }
 
@@ -954,8 +956,13 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
 .queue-tools, .queue-moves { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .queue-tools { margin-top: .75rem; }
 .queue-tools label { display: inline-flex; align-items: center; gap: .35rem; }
-.queue-tools button, .queue-moves button { min-height: 2.5rem; }
-.queue-moves button { min-width: 2.5rem; }
+.queue-tools button, .queue-moves button { min-height: 44px; }
+.queue-moves button { min-width: 44px; justify-content: center; }
+@media (max-width: 640px) {
+  .queue-tools select, .queue-tools label { min-height: 44px; }
+  .queue-grip { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
+  .live-retry { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .35rem; margin: 0; }
+}
 .queue-help { margin: .4rem 0 0; }
 /* Queued rows: the whole row is the handle (mouse: drag; phone: hold, then drag; ⠿ at once). */
 .task-row[data-queue-id] { position: relative; cursor: grab; -webkit-touch-callout: none; }

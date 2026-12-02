@@ -22,9 +22,9 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .chat-pane { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .chat-sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 85vw); z-index: 40;
                 background: var(--sidebar); border-right: 1px solid var(--line); padding: .85rem;
-                display: flex; flex-direction: column; gap: .65rem;
-                transform: translateX(-105%); transition: transform .18s ease; box-shadow: var(--shadow); }
-.chat-shell.sidebar-open .chat-sidebar { transform: translateX(0); }
+                display: flex; flex-direction: column; gap: .65rem; visibility: hidden;
+                transform: translateX(-105%); transition: transform .18s ease, visibility 0s linear .18s; box-shadow: var(--shadow); }
+.chat-shell.sidebar-open .chat-sidebar { transform: translateX(0); visibility: visible; transition: transform .18s ease, visibility 0s; }
 .chat-sidebar-backdrop { display: none; position: fixed; inset: 0; z-index: 35;
                          background: color-mix(in srgb, var(--ink) 35%, transparent); }
 .chat-shell.sidebar-open .chat-sidebar-backdrop { display: block; }
@@ -56,7 +56,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 
 @media (min-width: 960px) {
   .chat-shell { grid-template-columns: 260px minmax(0, 1fr); align-items: stretch; }
-  .chat-sidebar { position: static; top: auto; height: 100%; min-height: 0; width: auto;
+  .chat-sidebar { position: static; top: auto; height: 100%; min-height: 0; width: auto; visibility: visible;
                   transform: none; border: 0; border-right: 1px solid var(--line); border-radius: 0;
                   z-index: 1; box-shadow: none; background: var(--sidebar); }
   .chat-sidebar-backdrop, .sidebar-toggle { display: none; }
@@ -296,11 +296,12 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .chat-hint { margin: -.3rem 0 0; text-align: center; }
 
 @media (max-width: 599px) {
-  .chat-topbar { padding: .4rem .7rem; }
+  .chat-topbar { padding: .35rem .55rem; gap: .35rem; }
+  .chat-topbar-actions { gap: .25rem; }
   .chat-meta-chip { max-width: 8rem; }
   .chat-scroll { padding: .75rem .75rem 1.1rem; }
   .chat-dock { padding: .35rem .65rem .55rem; }
-  .cc-chip { max-width: 9.5rem; font-size: .75rem; padding: 0 .45rem; }
+  .cc-chip { max-width: 9.5rem; font-size: .78rem; padding: 0 .6rem; }
   .cc-popover { left: 0; right: 0; width: auto; max-height: 46vh; }
   .composer-status .status-left { display: none; }
   .composer-status { justify-content: flex-end; }
@@ -337,12 +338,12 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ag-fixed-actions { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .ag-note { margin: 0; }
 
-/* Compact one-line tool rows with status dots. */
+/* Compact one-line tool rows with status indicators (shape + colour + text label). */
 @keyframes ag-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
-.ag-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; background: var(--muted); }
-.ag-dot.ag-pending, .ag-dot.ag-in_progress { background: var(--warn); animation: ag-pulse 1.2s ease-in-out infinite; }
+.ag-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; background: var(--muted); }
+.ag-dot.ag-pending, .ag-dot.ag-in_progress { background: transparent; border: 2px dashed var(--warn); animation: ag-pulse 1.2s ease-in-out infinite; }
 .ag-dot.ag-completed { background: var(--ok); }
-.ag-dot.ag-failed { background: var(--bad); }
+.ag-dot.ag-failed { background: var(--bad); border-radius: 2px; transform: rotate(45deg); }
 
 .ag-tool-group { border: 0; background: transparent; padding: .15rem 0; font-size: .84rem; }
 .ag-tool-group > summary { cursor: pointer; display: flex; align-items: center; gap: .5rem;
@@ -460,8 +461,8 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ctx-compact.is-offer { border-color: var(--warn); color: var(--ink); font-weight: 600; }
 .ctx-bar[hidden] { display: none; }
 @media (max-width: 599px) {
-  .ctx-compact { padding: .3rem .7rem; }                 /* a finger needs more than a pointer */
-  .ctx-meter.has-compact .ctx-bar { display: none; }     /* no room for both: the text has the percentage */
+  .ctx-compact { min-height: 44px; padding: .3rem .75rem; }  /* a finger needs more than a pointer */
+  .ctx-meter.has-compact .ctx-bar { display: none; }          /* no room for both: the text has the percentage */
 }
 
 /* Local model tool-calling harness bar, warning banner, and inline tool/permission cards. */
@@ -678,3 +679,19 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 /* Messages while a local model works (CH-13): one handed to the running loop. */
 .cc-queue-item.is-steering .cc-queue-text { color: var(--muted); }
 .cc-queue-note { font-size: .76rem; color: var(--accent); white-space: nowrap; }
+
+/* Phone 44 px touch targets (GN-88). Placed at the end so it wins over desktop compact sizes. */
+@media (max-width: 599px) {
+  .sidebar-toggle, .chat-new-icon, .chat-menu-trigger { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .chat-menu-pop .chat-menu-item { min-height: 44px; }
+  .chat-new-wide { min-height: 44px; }
+  .thread-link { min-height: 44px; justify-content: center; }
+  .thread-act { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; padding: 0; }
+  .cc-chip { height: auto; min-height: 44px; }
+  .cc-icon-chip { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
+  .cc-send { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
+  .cc-pop-opt, .cc-pop-mode, .cc-pop-tab { min-height: 44px; }
+  .scroll-bottom { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
+  .cc-goal-end, .cc-plan-line { min-height: 44px; }
+  .worker-form .worker-actions button { min-height: 44px; }
+}

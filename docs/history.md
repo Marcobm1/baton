@@ -515,6 +515,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Log
+- 2026-12-02 (claude-code): HU-06, finishing Codex's partial branch: `launch_fence` re-checks only authority (no Docker/quota probes under the cancel lock); managed jobs commit locally instead of failing; 6 new tests in `tests/test_workflow_bridge.py` and `tests/test_orchestration.py`.
 - 2026-12-01 (claude-code): GN-80: `Hub.tick_map_task` (one Git-data commit: tick + PR link + `compact`), `review_merge.tick_in_project` after a merge, `Runner.merged_map_run` guard + "Run again" on the form and map dialog; 9 tests in `tests/test_map_tick.py`.
 - 2026-12-01 (claude-code): added GN-81 to GN-95 from a Town Hall review of Orca and T3 Code ([review](docs/orca-t3code-review.md)).
 - 2026-12-01 (claude-code): whole-row drag for the task queue with Pointer Events, live preview and the server's rules shown before the drop (Marco's request).
@@ -523,6 +524,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 
 ### Done recently
+- 2026-12-02: GN-97: "Continue" on a map task keeps its map link while the item is open, so it is ticked on merge, shown running and not queued twice ([docs](docs/map-upkeep.md#continue-on-a-map-task-gn-97)).
 - 2026-12-02: HU-08 (Town Hall map): workers run on a copy of their granted files; results need checked evidence and an AI-02 review; quota keeps a floor ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
 - 2026-12-02: HU-06 (Town Hall map): approval re-checked at start and launch, atomic queue admission, Stop and restart recovery, managed jobs commit only locally ([docs](docs/orchestration-bridge.md#approval-publication-and-restart-hu-06)).
 - 2026-12-01: GN-80: a map task merged in another repository is ticked (with its PR link) and archived in its own project; relaunching merged work needs "Run again" ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).

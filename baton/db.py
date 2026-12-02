@@ -214,6 +214,9 @@ _SCHEMA_SQL = (
         request_digest TEXT NOT NULL,
         consumed_at TEXT NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS host_stops (
+        objective_id TEXT PRIMARY KEY
+    )""",
     """CREATE TABLE IF NOT EXISTS host_managed_threads (
         thread_id TEXT PRIMARY KEY,
         objective_id TEXT NOT NULL,
@@ -373,6 +376,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # Durable AttemptKey link for policy-governed Town Hall orchestration tasks (HU-01).
         conn.execute("ALTER TABLE tasks ADD COLUMN policy_key TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_policy_key ON tasks(policy_key)")
+    attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
+    if "approval_json" not in attempt_cols:
+        conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")
     msg_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_messages)")}
     if msg_cols and "tools" not in msg_cols:
         # Tool calls of an assistant turn (JSON list), so a reopened chat

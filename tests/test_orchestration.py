@@ -635,3 +635,26 @@ def test_mobile_page_has_no_sideways_scroll(tmp_path, monkeypatch):
         assert second["x"] > first["x"] + first["width"] - 1      # left to right on a wide screen
         page.screenshot(path=str(out / "orchestration-desktop.png"), full_page=True)
         browser.close()
+
+
+@pytest.mark.parametrize("journal_first", [False, True])
+def test_restart_completes_interrupted_stop(tmp_path, monkeypatch, journal_first):
+    app, _ = make_app(tmp_path, monkeypatch)
+    ctx = app.state.ctx
+    client = TestClient(app, follow_redirects=False)
+    oid = create(client, ctx)
+    confirm(client, ctx, oid)
+    approve(client, ctx, oid)
+    svc = ctx.orchestration
+    task, = ctx.store.all()
+    if journal_first:
+        svc._coordinator(oid).request_stop(oid, owner_id=OWNER_ID)
+    else:
+        svc.bridge.revoke_mandate(oid, reason="Owner pressed Stop", actor_id=OWNER_ID, stop=True)
+        assert svc.bridge.get_mandate(oid).revoked
+    restarted = web.create_app(Settings(data_dir=tmp_path / "data", self_update=False)).state.ctx
+    svc = restarted.orchestration
+    svc.recover_stops()
+    assert svc.load(oid).state == WorkflowState.CANCELLED
+    assert svc.bridge.get_mandate(oid).revoked
+    assert ctx.store.get(task.id).status == "cancelled"

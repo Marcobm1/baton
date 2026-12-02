@@ -547,21 +547,36 @@ class OrchestrationService:
         self.kick(objective_id)
 
     def stop(self, objective_id: str) -> None:
-        """Stop: record it first, fence the host (no new start), then cancel what runs."""
+        """Persist the host fence and Stop intent together before updating the journal."""
         with self._lock(objective_id):
             view = self.load(objective_id)
             if view.state in CLOSED_STATES:
                 return
+            self.bridge.revoke_mandate(objective_id, reason="Owner pressed Stop", actor_id=OWNER_ID, stop=True)
             self._coordinator(objective_id).request_stop(objective_id, owner_id=OWNER_ID)
-            record = self.bridge.get_mandate(objective_id)
-            if record is not None and not record.revoked:
-                self.bridge.revoke_mandate(objective_id, reason="Owner pressed Stop", actor_id=OWNER_ID)
         self.kick(objective_id)
+
+    def recover_stops(self) -> None:
+        """Fence every legacy journal-first Stop before cancellation can dispatch other jobs."""
+        stops = self.bridge.stopped_objectives()
+        with closing(self._connect()) as conn:
+            ids = [row[0] for row in conn.execute("SELECT objective_id FROM huo_objectives")]
+        for objective_id in ids:
+            view = self.load(objective_id)
+            if view.state in (WorkflowState.STOPPING, WorkflowState.CANCELLED) and objective_id not in stops:
+                self.bridge.revoke_mandate(objective_id, reason="Owner pressed Stop", actor_id=OWNER_ID, stop=True)
+                stops.add(objective_id)
+        for objective_id in stops:
+            self.advance(objective_id)
 
     # --------------------------------------------------------------- reconciling
     def advance(self, objective_id: str) -> None:
         with self._lock(objective_id):
             view = self.load(objective_id)
+            if objective_id in self.bridge.stopped_objectives() and view.state not in CLOSED_STATES:
+                view = self._coordinator(objective_id).request_stop(objective_id, owner_id=OWNER_ID)
+            if view.state in (WorkflowState.STOPPING, WorkflowState.CANCELLED):
+                self.bridge.cancel_revoked(objective_id, "Owner pressed Stop")
             if view.state not in RUNNING_STATES:
                 return
             after = self._coordinator(objective_id).advance(objective_id)

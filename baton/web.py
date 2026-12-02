@@ -218,6 +218,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # Tasks that were running when Baton stopped can't be resumed: mark them
     # failed. Queued tasks keep their place and start when the server is up.
     runner.recover()
+    policy_bridge.recover()
+    orchestration.recover_stops()
     updater = SelfUpdate(HERE.resolve().parent, runner, settings.self_update, restart)
     update_requested = asyncio.Event()
 

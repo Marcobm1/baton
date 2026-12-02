@@ -289,9 +289,9 @@ class TaskStore:
         with self.lock, db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
             for task in tasks:
-                self._save(conn, task)
+                self.save_in_transaction(conn, task)
 
-    def _save(self, conn, task):
+    def save_in_transaction(self, conn, task):
         params = (
             task.id, task.repo, task.title, task.details, task.agent, task.where,
             task.created_at, task.status, task.branch, task.base, task.worktree,

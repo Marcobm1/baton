@@ -47,6 +47,45 @@ OpenCode and local-AI work is reviewed, always by Claude Code.
   method: a merge commit, like the rest of the history. With auto-merge on,
   PRs are opened as ready (GitHub can't merge drafts).
 
+## Conflicts that are only STATUS.md (GN-76, 2026-12-02)
+
+Every task edits `STATUS.md` (its tick, log line, decision) at the same places
+as the tasks that merged while it ran, so Git stops with a conflict and GitHub
+refuses the merge (405). On 2026-11-30 GN-50 and GN-71 stopped there and Marco
+merged them by hand. Now Baton resolves them when that is safe:
+
+- **When.** Right after opening the PR (so the tests run once, on what will be
+  merged), and again if GitHub refuses the merge with 405 because the base
+  branch moved during the tests (up to 3 rounds). Baton fetches the base and
+  tries `git merge --no-commit` in the task's worktree.
+- **Only STATUS.md and its archives** (`docs/tasks-done.md`, `docs/decisions.md`,
+  `docs/history.md`). Any other conflicting file: the merge is aborted and the
+  PR stays open, naming the files. No conflicts at all: nothing is merged into
+  the branch and GitHub merges it as before.
+- **How** (`baton/status_merge.py`): the base branch's file wins, and the task's
+  own edits are re-applied on top: the diff from the merge base to the task's
+  file. Lines it removed go only where they are found without doubt; lines it
+  added go after the same neighbour line, or at the top of the newest-first
+  sections (Done recently, Decisions, Log), or after the tasks main added at
+  the same place. A task entry the task changed (a tick, a new description)
+  is taken whole from the task. Front-matter keys it changed take its value;
+  `updated` never goes back in time. Then `baton status compact` runs on the
+  result.
+- **Task IDs.** A new task ID of the branch that the base branch already gives
+  to another task gets the next free number for that prefix (counting the
+  archive), in every line the task added. GN-71's GN-72 would have become
+  GN-75, the number Marco gave it by hand. Other files of the PR that mention
+  the old ID are not changed; the step and the merge commit name the rename.
+- **Then** Baton commits the merge, pushes, waits for the tests on the new
+  commit and merges it with that commit's `sha`.
+- **Checked against the real cases**: replaying GN-71's and GN-50's branches
+  gives the hand merges' lines (GN-71 would still stay open: it also
+  conflicted in `docs/machines.md`).
+
+Alternatives not taken: `git merge-file --union` keeps both sides of every
+conflict, so a changed front-matter key or a tick appears twice; asking an
+agent to resolve the conflict costs quota and is not predictable.
+
 ## What full permissions mean (the accepted trade-off)
 
 The agent still starts inside the task's own git worktree, and Baton still

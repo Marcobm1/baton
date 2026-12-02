@@ -10,9 +10,12 @@ from pathlib import Path
 from typing import Callable
 
 from .agents import AGENTS, REVIEW_PROMPT, REVIEWED_AGENTS, extract_summary
+from .git_lock import GitLockTimeout
+from .github import GitHubError
 from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, parse_rating, review_verdict
+from .status_merge import STATUS_FILES, clashing_ids, merge_status
 from .task_models import catalog
 from .task_store import Cancelled, LeftOpen, Task, pr_number
 
@@ -180,10 +183,96 @@ def run_review(
     return runner._git(wt, "rev-parse", "HEAD")
 
 
+def _blob_text(runner, wt: Path, rev: str, rel: str) -> str:
+    data = runner._git_blob(wt, rev, rel)
+    if not data:
+        return ""
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise LeftOpen(f"{rel} is not UTF-8 text, so Baton cannot merge it") from exc
+
+
+def sync_with_base(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], step) -> str | None:
+    """Merge the base branch into the task's branch when that is needed and safe (GN-76).
+
+    Needed: the base branch moved and the only conflicts are STATUS.md and its
+    archives, or a new task ID of the branch is already taken on the base branch.
+    Then main's files are kept, the task's own lines re-applied on top
+    (``status_merge``), the result compacted, committed and pushed; returns the
+    new commit. Returns None when GitHub can merge on its own (up to date, or no
+    conflicts). Any other conflict raises LeftOpen naming the files.
+    """
+    runner._write_git(task, repo_dir, "fetch", "origin", task.base)
+    theirs_ref = f"origin/{task.base}"
+    if runner._git(wt, "rev-list", "--count", f"HEAD..{theirs_ref}") == "0":
+        return None
+    merge_base = runner._git(wt, "merge-base", "HEAD", theirs_ref)
+    base, ours, theirs = ({name: _blob_text(runner, wt, rev, name) for name in STATUS_FILES}
+                          for rev in (merge_base, "HEAD", theirs_ref))
+    renames = clashing_ids(base, ours, theirs)
+    with runner._lock:
+        if task.id in runner._cancelled:
+            raise Cancelled()
+        runner._committing.add(task.id)
+    merging = False
+    try:
+        runner._write_git(task, repo_dir, *ident, "merge", "--no-ff", "--no-commit", theirs_ref,
+                          cwd=wt, check=False)
+        merging = bool(runner._git(wt, "rev-parse", "-q", "--verify", "MERGE_HEAD", check=False))
+        if not merging:
+            raise LeftOpen(f"Git could not merge {task.base} into the branch to check for conflicts")
+        conflicted = runner._git(wt, "diff", "--name-only", "--diff-filter=U").splitlines()
+        if not conflicted and not renames:
+            return None                 # GitHub merges it as it is
+        other = [name for name in conflicted if name not in STATUS_FILES]
+        if other:
+            more = f" and {len(other) - 5} more" if len(other) > 5 else ""
+            raise LeftOpen(f"it has merge conflicts with {task.base} in {', '.join(other[:5])}{more}")
+        merged = merge_status(base, ours, theirs)
+        for name, text in merged.files.items():
+            target = wt / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8", newline="")
+            runner._write_git(task, repo_dir, "add", "--", name, cwd=wt)
+        if runner._git(wt, "diff", "--name-only", "--diff-filter=U"):
+            raise LeftOpen(f"Baton could not resolve the STATUS.md conflicts with {task.base}")
+        renamed = ", ".join(f"{old} -> {new}" for old, new in merged.renames.items())
+        what = " and ".join(x for x in ("conflicts in " + ", ".join(conflicted) if conflicted else "",
+                                         f"renamed new task IDs taken on {task.base}: {renamed}"
+                                         if renamed else "") if x)
+        message = (f"Merge {task.base} into {task.branch}\n\nBaton kept {task.base}'s STATUS.md and "
+                   f"archives and re-applied this task's own lines ({what}), then compacted them.")
+        runner._write_git(task, repo_dir, *ident, "commit", "-m", message, cwd=wt)
+        merging = False
+        runner._write_git(task, repo_dir, "push", "origin", task.branch, cwd=wt)
+    finally:
+        if merging:
+            runner._git(wt, "merge", "--abort", check=False)
+        with runner._lock:
+            runner._committing.discard(task.id)
+    step(f"Merged {task.base} into the branch: kept its STATUS.md and re-applied this task's lines"
+         + (f"; renamed {renamed}" if renamed else ""))
+    runner._check_cancelled(task)
+    return runner._git(wt, "rev-parse", "HEAD")
+
+
+MERGE_ROUNDS = 3   # STATUS.md-only conflicts resolved before giving up (main keeps moving)
+
+
 def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], step) -> None:
     """Tests, review when needed, merge. Raises LeftOpen to stop."""
     number = pr_number(task.pr_url)
     sha = runner._git(wt, "rev-parse", "HEAD")
+    # Resolve STATUS.md-only conflicts before the tests run, so they run once
+    # on what will be merged (GN-76).
+    try:
+        sha = sync_with_base(runner, task, repo_dir, wt, ident, step) or sha
+    except (LeftOpen, Cancelled, GitLockTimeout):
+        raise
+    except Exception as exc:  # GitHub's own merge check still runs below
+        runner._log(task, f"!! Could not check for conflicts with {task.base} ({type(exc).__name__}): "
+                          f"{str(exc)[:200]}")
     tests = runner._wait_for_tests(task, sha, step)
     # Claude Code, Codex and Gemini are trusted to merge on their own
     # (also in a repository without tests); OpenCode and local AI are not.
@@ -193,16 +282,29 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
         if new_sha != sha and tests == "passed":
             runner._wait_for_tests(task, new_sha, step, must_exist=True)
         sha = new_sha
-    with runner._lock:
-        if task.id in runner._cancelled:
-            raise Cancelled()
-        runner._committing.add(task.id)
-    try:
-        runner.github.merge(task.repo, number, sha)
-        task.merged = True
-    finally:
+    for round_ in range(MERGE_ROUNDS + 1):
         with runner._lock:
-            runner._committing.discard(task.id)
+            if task.id in runner._cancelled:
+                raise Cancelled()
+            runner._committing.add(task.id)
+        try:
+            runner.github.merge(task.repo, number, sha)
+            task.merged = True
+            break
+        except GitHubError as exc:
+            # 405: GitHub cannot merge it, usually because the base branch moved
+            # meanwhile and now conflicts. Other refusals stop here as before.
+            if exc.status != 405 or round_ == MERGE_ROUNDS:
+                raise
+            refused = exc
+        finally:
+            with runner._lock:
+                runner._committing.discard(task.id)
+        new_sha = sync_with_base(runner, task, repo_dir, wt, ident, step)
+        if not new_sha:
+            raise refused
+        sha = new_sha
+        runner._wait_for_tests(task, sha, step, must_exist=tests == "passed")
     delete_branch = getattr(runner.github, "delete_branch", None)
     if callable(delete_branch) and task.branch.startswith("baton/"):
         try:

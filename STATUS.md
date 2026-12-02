@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: GN-98: tests no longer read the owner's real Codex quota from `~/.codex`; a low Codex window stopped the Codex goal-loop test ([docs](docs/self-update.md#the-owners-real-codex-quota-gn-98-2026-12-02)).
 - 2026-12-02: GN-76: auto-merge resolves conflicts that are only STATUS.md and its archives (main's file + the task's own lines, clashing new IDs renumbered, compacted) and merges ([docs](docs/auto-merge.md#conflicts-that-are-only-statusmd-gn-76-2026-12-02)).
 - 2026-12-02: GN-85: task pages read live PR state (open/draft/merged/closed, checks and merge conflicts) on open without a background watcher ([docs](docs/task-details.md#live-pr-state-on-open-gn-85-2026-12-02)).
-- 2026-12-02: GN-87: empty states with a concrete next step on Tasks, Projects, Chat, Town Hall and Quotas ([docs](docs/design.md#empty-states-with-a-next-step-gn-87-2026-12-02)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -53,11 +53,6 @@ links:
   Find the race between the timeout and the goal's next-turn decision; fix the code if it is real, not only the test.
   Verify: the test passes 50 runs in a row on Windows.
   Recommended: codex, gpt-6.2-sol, high
-- [ ] [GN-98] `test_claude_code_and_codex_follow_the_same_loop[codex-gpt-6.2-sol]` fails on Marco's PC, also on clean main
-  Seen 2026-12-02 while doing GN-91: `automatic(events)` is `[]` instead of `[(1, 2), (2, 2)]` (`tests/test_chat_goal.py:216`);
-  the Claude Code case passes. Find what on this computer the Codex goal loop depends on and remove it. Verify: `pytest -q` here.
-  Recommended: claude-code, opus, high
-
 - [ ] [GN-94] Say at once when an orchestration work folder can't be mounted (hard links)
   Check when the objective is created, name the files ([#13](docs/orca-t3code-review.md)). Verify: tests.
   Recommended: claude-code, sonnet, medium
@@ -84,9 +79,9 @@ links:
 - 2026-12-02 (claude-code): HU-06: managed jobs commit only on their own local branch, never push, open a PR or merge; publishing waits for exact owner approval (HU-08) ([docs](docs/orchestration-bridge.md#approval-publication-and-restart-hu-06)).
 
 ## Log
+- 2026-12-02 (claude-code): GN-98: autouse fixture in `tests/conftest.py` hides the host's Codex home from `quotas.codex_windows`/`ping`; regression test in `tests/test_chat_goal.py`; cause in `docs/self-update.md`.
 - 2026-12-02 (claude-code): GN-76: `status_merge.merge_status` + `review_merge.sync_with_base` (before the tests and on a 405, up to 3 rounds), `GitHubError.status`; 11 tests in `tests/test_status_merge.py` with fake repos; replayed GN-71/GN-50.
 - 2026-12-02 (gemini): GN-85: `Hub.pull_state` + `parse_pr_url` + shared `_classify_checks`, `.pr-state` strip on `/tasks/{id}` (bilingual EN/ES), manual-merge persistence; 15 tests in `tests/test_pr_state.py`.
 - 2026-12-02 (gemini): GN-89: added localized `shortcuts` (`/tasks/new`, `/chat`, `/quotas`) to `/manifest.webmanifest` in `baton/routes/api.py` and `baton/i18n.py`; expanded PWA manifest test in `tests/test_design.py`.
 - 2026-12-02 (gemini): GN-92: exposed `turn_timeout_seconds` (10–600 s, default 120 s) on Town Hall session and schedule forms, wired to `SessionConfig`/`ScheduleSpec`; added form, clamping, schedule and engine tests in `tests/test_townhall.py`.
 - 2026-12-02 (gemini): GN-87: shared `.empty-state` pattern and bilingual next-step CTAs across Tasks, Projects, Chat, Town Hall and Quotas; 11 tests (including Playwright contrast/interaction checks) in `tests/test_empty_states.py`.
-- 2026-12-02 (claude-code): GN-81: `static/live.js` (`BatonLive.hold`/`refresh`, `baton:live` event), `task-queue.js` rebinds after updates instead of reloading; 4 tests in `tests/test_live_updates.py`, 3 browser tests in `tests/test_live_updates_browser.py`.

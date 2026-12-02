@@ -113,3 +113,21 @@ ready sandbox already inject `sandbox_command` / `agent_sandbox_command`, and
 tests of `baton.sandbox` itself are not affected. Rule in `AGENTS.md`: a test
 must not depend on what this computer has installed or signed in.
 
+### The owner's real Codex quota (GN-98, 2026-12-02)
+
+`test_claude_code_and_codex_follow_the_same_loop[codex-gpt-6.2-sol]` failed on
+the PC, also on clean main: the goal sent no automatic message (`[]`). The test
+app is built with a default `Settings`, whose `codex_home` is `~/.codex`, so a
+Codex chat goal read the owner's real Codex session logs. With under 10 % left
+in his Codex window the goal stopped with "quota" before its first automatic
+message. Claude Code passed because its quota comes from `data_dir`, which tests
+point at `tmp_path`.
+
+`tests/conftest.py` now hides the host's Codex home (the `Settings` default,
+`~/.codex` and `CODEX_HOME`) from `quotas.codex_windows` in every test: it reads
+no windows there, as on a computer where Codex never ran. A Codex home a test
+writes under `tmp_path` is still read. Reproduce the old failure with a fake
+home whose Codex logs say 95 % used (`USERPROFILE`/`HOME` pointing at it) and
+`pytest --noconftest`; `test_the_owners_real_codex_quota_never_reaches_a_test`
+guards it.
+

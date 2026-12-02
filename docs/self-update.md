@@ -16,8 +16,9 @@ total. The task log records each retry.
 Before changing files the updater reserves
 the local queue under the same lock used to submit and dispatch tasks. It
 checks both persisted tasks and active workers, including cleanup after a
-merge. A local task submitted during validation receives HTTP 503 and can be
-retried. Cloud tasks execute independently on GitHub.
+merge, and running Town Hall sessions ([GN-91](townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
+A local task or Town Hall session submitted during validation receives HTTP 503
+and can be retried. Cloud tasks execute independently on GitHub.
 
 Only a clean main branch whose HEAD still matches the server's startup commit
 can advance. A fast-forward preserves its history. After the pull, Baton

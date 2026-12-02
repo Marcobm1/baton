@@ -191,7 +191,7 @@
 }
 .th-pill.is-completed { color: var(--ok); }
 .th-pill.is-running { color: var(--warn); }
-.th-pill.is-failed, .th-pill.is-cancelled { color: var(--bad); }
+.th-pill.is-failed, .th-pill.is-cancelled, .th-pill.is-interrupted { color: var(--bad); }
 
 .th-live-head {
   display: flex;

@@ -146,6 +146,9 @@ class Runner:
         # committing") a single step, so a cancel can never slip in between.
         self._lock = threading.Lock()
         self._updating = False
+        # Work outside the queue that a self-update or restart must wait for
+        # (GN-91: Town Hall sessions); see add_update_guard().
+        self._update_guards: list[Callable[[], bool]] = []
         self._overheated = False
         self._thermal_stops: set[str] = set()
         self.on_finished: Callable[[Task], None] | None = None
@@ -186,11 +189,20 @@ class Runner:
         """Local tasks waiting to start, in the order they will start."""
         return ordered_queue(self.store.all())
 
+    def add_update_guard(self, busy: Callable[[], bool]) -> None:
+        """Make updates and restarts also wait while `busy()` is true (GN-91).
+
+        `busy` runs under the queue lock, so it must be quick and must never wait
+        for a lock that is held while calling into this runner. Work it guards
+        should start inside `queue_admission()` and refuse when that says no, so
+        it cannot slip in between the check and the restart."""
+        self._update_guards.append(busy)
+
     def reserve_update(self) -> bool:
         with self._lock:
             if self._updating or self._active or any(
                 t.where == "local" and t.status in ("running", "queued") for t in self.store.all()
-            ):
+            ) or any(busy() for busy in self._update_guards):
                 return False
             self._updating = True
             return True

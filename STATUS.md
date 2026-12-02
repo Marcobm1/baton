@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-02: GN-91: self-updates and restarts wait for running Town Hall sessions; a session cut by a restart shows as interrupted ([docs](docs/townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
 - 2026-12-02: GN-97: "Continue" on a map task keeps its map link while the item is open, so it is ticked on merge, shown running and not queued twice ([docs](docs/map-upkeep.md#continue-on-a-map-task-gn-97)).
 - 2026-12-02: HU-08 (Town Hall map): workers run on a copy of their granted files; results need checked evidence and an AI-02 review; quota keeps a floor ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
-- 2026-12-02: HU-06 (Town Hall map): approval re-checked at start and launch, atomic queue admission, Stop and restart recovery, managed jobs commit only locally ([docs](docs/orchestration-bridge.md#approval-publication-and-restart-hu-06)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -67,10 +67,11 @@ links:
   Find the race between the timeout and the goal's next-turn decision; fix the code if it is real, not only the test.
   Verify: the test passes 50 runs in a row on Windows.
   Recommended: codex, gpt-6.2-sol, high
-
-- [ ] [GN-91] Self-update waits for Town Hall sessions; a restart marks cut sessions interrupted
-  `reserve_update()` counts only queue tasks; a restart killed `b185da689e40` ([#11](docs/orca-t3code-review.md)). Verify: tests.
+- [ ] [GN-98] `test_claude_code_and_codex_follow_the_same_loop[codex-gpt-6.2-sol]` fails on Marco's PC, also on clean main
+  Seen 2026-12-02 while doing GN-91: `automatic(events)` is `[]` instead of `[(1, 2), (2, 2)]` (`tests/test_chat_goal.py:216`);
+  the Claude Code case passes. Find what on this computer the Codex goal loop depends on and remove it. Verify: `pytest -q` here.
   Recommended: claude-code, opus, high
+
 - [ ] [GN-92] Town Hall turn time limit on the form (120 s timed out DeepSeek and GLM every round)
   Default 120 s, up to 600 s, as `turn_timeout_seconds` ([#12](docs/orca-t3code-review.md)). Verify: form and engine tests.
   Recommended: claude-code, sonnet, medium
@@ -90,6 +91,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-12-02 (claude-code): GN-91: work outside the queue holds updates through `Runner.add_update_guard()` and starts through `queue_admission()`; Town Hall is the first user ([docs](docs/townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
 - 2026-12-02 (claude-code): GN-97: a follow-up of a map task inherits its map link only while the item is still open there; otherwise it runs unbound and the form says so ([docs](docs/map-upkeep.md#continue-on-a-map-task-gn-97)).
 - 2026-12-02 (claude-code): HU-08: colleagues answer from the sandbox on an empty folder; quota floor 25 %, 1 %/turn; managed jobs never publish ([docs](docs/orchestration-bridge.md#containment-evidence-review-and-quota-hu-08)).
 - 2026-12-02 (claude-code): HU-06: managed jobs commit only on their own local branch, never push, open a PR or merge; publishing waits for exact owner approval (HU-08) ([docs](docs/orchestration-bridge.md#approval-publication-and-restart-hu-06)).
@@ -97,12 +99,11 @@ links:
 - 2026-12-01 (claude-code): HU-03 records every orchestration decision as the server-side owner; mandates grant exactly the plan's capabilities, and those that change files stay locked until HU-04 (`BATON_ORCHESTRATION_WRITES=1`) ([docs](docs/orchestration-interface.md)).
 - 2026-12-01 (antigravity): Town Hall HU-01 reuses Huo's single `TaskStore`/`Runner`, CH-07 thread links, and hardened Docker sandbox with `tasks.policy_key`, enforcing DS-03 checks 3–6 against `host_mandates` and unconditionally disabling auto-merge ([docs](docs/orchestration-bridge.md)).
 - 2026-11-30: GN-71: detailed Telegram task reports; Short / Detailed on /machines ([how](docs/machines.md#detailed-telegram-task-reports-gn-71-2026-11-30)).
-- 2026-11-30: what only grows leaves `STATUS.md`: `baton status compact` moves finished tasks to `docs/tasks-done.md` (Baton still reads them), decisions past 8 to `docs/decisions.md`, older log lines to `docs/history.md` ([why](docs/status-size.md)).
 
 ## Log
+- 2026-12-02 (claude-code): GN-91: `TownHallService.bind_updates()` and `recover_interrupted()`, `interrupted` status on the pages; 7 tests in `tests/test_townhall_updates.py` and `tests/test_self_update.py`. Added GN-98 (a Codex goal test fails on this PC, also on main).
 - 2026-12-02 (claude-code): GN-97: `task_new` copies `status_project_id`/`status_task_id` from the original (`open_map_item`); 2 tests in `tests/test_map_tick.py`.
 - 2026-12-02 (claude-code): HU-08 from the `wip/hu-08-early` draft, adapted to HU-06/HU-07; 18 tests in `tests/test_hu08_containment.py`.
 - 2026-12-02 (claude-code): added GN-97 ("Continue" on a map task keeps its map link), first merged as GN-96 and renumbered because HU-06 also took GN-96.
 - 2026-12-02 (claude-code): HU-06, finishing Codex's partial branch: `launch_fence` re-checks only authority (no Docker/quota probes under the cancel lock); managed jobs commit locally instead of failing; 6 new tests in `tests/test_workflow_bridge.py` and `tests/test_orchestration.py`.
 - 2026-12-01 (claude-code): GN-80: `Hub.tick_map_task` (one Git-data commit: tick + PR link + `compact`), `review_merge.tick_in_project` after a merge, `Runner.merged_map_run` guard + "Run again" on the form and map dialog; 9 tests in `tests/test_map_tick.py`.
-- 2026-12-01 (claude-code): added GN-81 to GN-95 from a Town Hall review of Orca and T3 Code ([review](docs/orca-t3code-review.md)).

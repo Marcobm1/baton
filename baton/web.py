@@ -227,6 +227,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # Tasks that were running when Baton stopped can't be resumed: mark them
     # failed. Queued tasks keep their place and start when the server is up.
     runner.recover()
+    # Town Hall sessions cut the same way say so instead of "running" forever (GN-91),
+    # and from now on updates and restarts wait for running ones.
+    townhall_svc.recover_interrupted()
+    townhall_svc.bind_updates(runner)
     policy_bridge.recover()
     orchestration.recover_stops()
     updater = SelfUpdate(HERE.resolve().parent, runner, settings.self_update, restart)
@@ -396,6 +400,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                     loop.call_soon_threadsafe(update_requested.set)
 
             runner.on_finished = finished
+
+            def townhall_ended():
+                if updater.reason == "busy":
+                    loop.call_soon_threadsafe(update_requested.set)
+
+            townhall_svc.on_session_end = townhall_ended
             update_task = asyncio.create_task(update_loop())
         try:
             yield
@@ -409,6 +419,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)
         runner.on_finished = task_finished
+        townhall_svc.on_session_end = None
         if update_task:
             update_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):

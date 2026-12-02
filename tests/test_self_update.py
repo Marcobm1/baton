@@ -89,6 +89,33 @@ def test_waits_without_changing_checkout(checkout, reason):
     update.restart.assert_not_called()
 
 
+def test_update_and_restart_wait_for_a_town_hall_session(checkout, tmp_path):
+    """GN-91: a restart killed a running debate; only queue tasks were counted."""
+    from townhall import CallableAdapter, SessionConfig
+
+    from baton.townhall_bridge import TownHallService, build_core_participants
+    from test_townhall import _Slow, _wait
+
+    update, _ = checkout
+    slow = _Slow()
+    svc = TownHallService(tmp_path / "townhall", adapter=CallableAdapter(slow))
+    svc.bind_updates(update.runner)
+    sid = svc.start_session(SessionConfig(topic="Ship?", participants=build_core_participants()))
+    try:
+        update.check()
+        assert update.reason == "busy" and update.pending
+        assert update.git("rev-parse", "HEAD") == update.running
+        assert update.restart_now() == (False, "busy")
+        update.restart.assert_not_called()
+    finally:
+        slow.release.set()
+    _wait(lambda: svc.get_active(sid).done)
+    update.validate = lambda: None
+    update.check()
+    assert update.reason == "restart" and update.restarting
+    update.restart.assert_called_once()
+
+
 def test_failed_tests_restore_revision_and_dependencies(checkout, monkeypatch):
     update, publisher = checkout
     (publisher / "pyproject.toml").write_text("")

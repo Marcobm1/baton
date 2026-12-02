@@ -75,3 +75,40 @@ there for at most 15 minutes, and at most the 20 most recent ones, so a page tha
 is following it gets the end. A running session is never dropped. A page opened
 later falls back to the saved record (the events route already did this). A page
 still reading a dropped session keeps working, because it holds its own reference.
+
+## Updates and restarts wait for sessions (GN-91, 2026-12-02)
+
+From the [Orca and T3 Code review](orca-t3code-review.md) (#11): a self-update
+restarted Baton two minutes into a debate (`b185da689e40`), and the session
+still said "running" afterwards. Two causes:
+
+- `Runner.reserve_update()`, the step that closes the queue before an update or a
+  **Restart**, counted only queue tasks. A debate runs in its own thread, outside
+  the queue, so the updater never saw it.
+- The thread died with the process, so nothing ever saved an outcome.
+
+**Waiting.** At start-up the app calls `TownHallService.bind_updates(runner)`. It
+registers a check with `Runner.add_update_guard()`: while a session runs,
+`reserve_update()` says no, so the update shows "Waiting for running and queued
+tasks and Town Hall sessions" and **Restart** answers busy. A session now starts
+only through `runner.queue_admission()`, the gate the task queue already uses,
+and is counted as running before the gate opens again. So no session can start
+between the update's check and the restart. While an update is reserved, a new
+session or **Run now** gets HTTP 503 ("Updating… retry"). A due schedule is
+skipped without being marked as run, so it starts on the first tick after the
+update. When a session ends, a waiting update is woken at once, as after a task.
+
+Why a generic guard rather than teaching the runner about Town Hall: the runner
+stays unaware of Town Hall, and other work outside the queue (chats, for
+example) can be added the same way. What we lose: a long debate can delay an
+update by up to its time limit (at most an hour). That is the same rule as for
+tasks, and it is better than losing the debate.
+
+**After a restart anyway** (a crash, Stop in the Task Scheduler, a manual
+restart from outside Baton), `TownHallService.recover_interrupted()` runs once
+at start-up, next to `runner.recover()`. Every session saved as `running` that
+is not running in this process becomes `interrupted`, with the error "Baton
+stopped while this session was running." and an end time. Its turns stay. The
+page shows **Interrupted** and a note instead of the live log and **Cancel**.
+`interrupted` is a Baton status: the library's `SessionStatus` lists only the
+other four, but it stores the status as text and shows it as it is.

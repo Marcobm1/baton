@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from townhall import Participant, SessionConfig, render_markdown
 
 from .. import quotas
+from ..task_store import UpdateInProgress
 from ..task_models import opencode_groups, readable_model_name
 from ..townhall_bridge import (
     DEFAULT_GUEST_POOL,
@@ -304,7 +305,11 @@ async def townhall_create(
         language=ctx.settings.lang,
         isolate_workspace=not use_demo,
     )
-    sid = ctx.townhall.start_session(cfg, demo=use_demo)
+    try:
+        sid = ctx.townhall.start_session(cfg, demo=use_demo)
+    except UpdateInProgress as exc:
+        # GN-91: no session starts while a self-update holds the queue.
+        raise HTTPException(503, ctx.t["update_testing"]) from exc
     return RedirectResponse(f"/townhall/{sid}", status_code=303)
 
 
@@ -435,7 +440,10 @@ async def townhall_schedule_run(
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
-    sid = ctx.townhall.trigger_schedule_now(schedule_id, demo=(demo_mode == "1"))
+    try:
+        sid = ctx.townhall.trigger_schedule_now(schedule_id, demo=(demo_mode == "1"))
+    except UpdateInProgress as exc:
+        raise HTTPException(503, ctx.t["update_testing"]) from exc
     return RedirectResponse(f"/townhall/{sid}" if sid else "/townhall", status_code=303)
 
 

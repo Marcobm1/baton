@@ -1,7 +1,12 @@
-"""Opt-in browser checks for in-place updates, GN-81 (BATON_VISUAL_SMOKE=1)."""
+"""Opt-in browser checks for in-place updates and connection indicator, GN-81/GN-82 (BATON_VISUAL_SMOKE=1)."""
 import os
+import re
+import socket
+import time
+from threading import Thread
 
 import pytest
+import uvicorn
 
 import test_chat_browser as visual
 from test_queue import _task, _web
@@ -120,3 +125,145 @@ def test_project_inbox_updates_in_place(chromium, tmp_path, monkeypatch):
         server.should_exit = True
         worker.join(timeout=10)
         sock.close()
+
+
+def _serve_on(app, port: int = 0):
+    """Start uvicorn on a specific TCP port (or an ephemeral one) and wait until listening."""
+    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
+    sock = socket.create_server(("127.0.0.1", port))
+    worker = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
+    worker.start()
+    deadline = time.monotonic() + 10
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert server.started, "uvicorn did not start in time"
+    return server, worker, sock
+
+
+def _stop_server(server, worker, sock):
+    if server is not None:
+        server.should_exit = True
+    if worker is not None:
+        worker.join(timeout=10)
+    if sock is not None:
+        sock.close()
+
+
+def _simulate_tab_return(page):
+    """Hide and re-show the document so live.js receives a real visibilitychange."""
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+
+
+@pytest.mark.parametrize("width", [1280, 360])
+def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitychange(
+    chromium, tmp_path, monkeypatch, width
+):
+    app = _web(tmp_path, monkeypatch, tmp_path, tmp_path / "gates", lang="en").app
+    runner = app.state.ctx.runner
+    runner.set_overheated(True)
+    runner.store.save_many([_task("a", created=0), _task("b", created=1)])
+    server, worker, sock = _serve_on(app)
+    port = sock.getsockname()[1]
+    browser, expect = chromium
+    mobile = width == 360
+    where = "mobile" if mobile else "sidebar"
+    context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=mobile, is_mobile=mobile)
+    try:
+        page = context.new_page()
+        page.clock.install()
+        page.goto(f"http://127.0.0.1:{port}/tasks")
+        page.evaluate("window.notReloaded = true")
+        conn = page.locator(f'[data-conn-status="{where}"]')
+        role_status = conn.locator('[role="status"]')
+        expect(conn).to_be_visible()
+        expect(conn).to_have_attribute("data-state", "connected")
+        expect(role_status).to_contain_text("Connected")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        # Actually drop the server: TCP connections now fail with ECONNREFUSED.
+        _stop_server(server, worker, sock)
+        server = worker = sock = None
+
+        # First failed poll -> amber ("Reconnecting…") + "Last data ...".
+        page.clock.run_for(11_000)
+        expect(conn).to_have_attribute("data-state", "reconnecting")
+        expect(role_status).to_contain_text("Reconnecting")
+        expect(conn.locator("[data-conn-detail]")).to_be_visible()
+        expect(conn.locator("[data-conn-retry]")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        # Repeated failures + 2 minutes elapsed -> red ("Disconnected") + "Last data 2 min".
+        page.clock.run_for(110_000)
+        expect(conn).to_have_attribute("data-state", "error")
+        expect(role_status).to_contain_text("Disconnected")
+        expect(role_status).to_contain_text(re.compile(r"Last data 2 min"))
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        visual.ARTIFACTS.mkdir(exist_ok=True)
+        page.screenshot(path=visual.ARTIFACTS / f"conn-lost-{width}.png")
+
+        # Bring Huo back up on the same port and return to the tab: visibilitychange retries at once.
+        runner.store.save(_task("c", created=2))
+        server, worker, sock = _serve_on(app, port=port)
+        _simulate_tab_return(page)
+        expect(conn).to_have_attribute("data-state", "connected")
+        expect(role_status).to_contain_text("Connected")
+        expect(conn.locator("[data-conn-retry]")).to_be_hidden()
+        expect(page.locator("[data-queue-id]")).to_have_count(3)
+        assert page.evaluate("window.notReloaded === true")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.screenshot(path=visual.ARTIFACTS / f"conn-recovered-{width}.png")
+    finally:
+        context.close()
+        _stop_server(server, worker, sock)
+
+
+def test_connection_indicator_on_non_live_page_tracks_visibility_and_streams(chromium, tmp_path, monkeypatch):
+    app = _web(tmp_path, monkeypatch, tmp_path, tmp_path / "gates", lang="en").app
+    server, worker, sock = _serve_on(app)
+    port = sock.getsockname()[1]
+    browser, expect = chromium
+    context = browser.new_context(viewport={"width": 360, "height": 800}, has_touch=True, is_mobile=True)
+    try:
+        page = context.new_page()
+        page.clock.install()
+        # /quotas has no data-live regions; live.js still tracks streams, fetches, and /healthz.
+        page.goto(f"http://127.0.0.1:{port}/quotas")
+        conn = page.locator('[data-conn-status="mobile"]')
+        role_status = conn.locator('[role="status"]')
+        expect(conn).to_be_visible()
+        expect(conn).to_have_attribute("data-state", "connected")
+
+        # An EventSource error on a same-origin stream turns the indicator amber, then red when closed.
+        page.route("**/api/fake-stream", lambda route: route.abort())
+        page.evaluate("window._testEs = new EventSource('/api/fake-stream')")
+        expect(conn).to_have_attribute("data-state", re.compile(r"reconnecting|error"))
+        page.evaluate("window._testEs.close()")
+        page.unroute("**/api/fake-stream")
+
+        # Clicking Retry checks /healthz and brings the indicator back to connected.
+        conn.locator("[data-conn-retry]").click()
+        expect(conn).to_have_attribute("data-state", "connected")
+
+        # Drop the real server and return to the tab: /healthz fails immediately on visibilitychange.
+        _stop_server(server, worker, sock)
+        server = worker = sock = None
+        _simulate_tab_return(page)
+        expect(conn).to_have_attribute("data-state", "reconnecting")
+        page.clock.run_for(65_000)
+        expect(conn).to_have_attribute("data-state", "error")
+        expect(role_status).to_contain_text("Disconnected")
+        expect(role_status).to_contain_text(re.compile(r"Last data 1 min"))
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+        # Server returns; visibilitychange recovers immediately.
+        server, worker, sock = _serve_on(app, port=port)
+        _simulate_tab_return(page)
+        expect(conn).to_have_attribute("data-state", "connected")
+    finally:
+        context.close()
+        _stop_server(server, worker, sock)

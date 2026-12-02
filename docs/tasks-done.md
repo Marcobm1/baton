@@ -63,6 +63,7 @@ to these IDs; agents do not need to read it.
   A new task ID that already exists on main gets the next free one (GN-71's GN-72 clashed). Verify with fake repos for each case.
   Recommended: claude-code, opus, high
 - [x] [GN-98] 2026-12-02 `test_claude_code_and_codex_follow_the_same_loop[codex-gpt-6.2-sol]` fails on Marco's PC, also on clean main
+- [x] [GN-94] 2026-12-02 Say at once when an orchestration work folder can't be mounted (hard links)
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
@@ -132,6 +133,6 @@ to these IDs; agents do not need to read it.
 - [x] [GN-87] 2026-12-02 Empty states with a next step on Tasks, Projects, Chat, Town Hall and Quotas (#7)
 - [x] [GN-85] 2026-12-02 Read the PR's state when a task page opens
 - [x] [GN-86] 2026-12-02 "Continue" on a task whose PR is still open starts from the PR's head
-- [x] [GN-83] 2026-12-02 Pending chat approvals in "Needs attention"
 - [x] [GN-90] 2026-12-02 Section title and Project › Task in the phone's top bar (#10)
+- [x] [GN-83] 2026-12-02 Pending chat approvals in "Needs attention"
 - [x] [GN-82] 2026-12-02 Show when the phone has lost Huo (after: GN-81)

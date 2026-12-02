@@ -686,3 +686,101 @@ def test_restart_completes_interrupted_stop(tmp_path, monkeypatch, journal_first
     assert svc.load(oid).state == WorkflowState.CANCELLED
     assert svc.bridge.get_mandate(oid).revoked
     assert ctx.store.get(task.id).status == "cancelled"
+
+
+def test_work_folder_with_hardlinks_is_refused_at_objective_creation(tmp_path, monkeypatch):
+    """GN-94: a work folder with hard links is refused when the objective is created, naming the files."""
+    from baton.orchestration import WorkspaceHardlinksError
+
+    app, _ = make_app(tmp_path, monkeypatch, work_folder=True)
+    ctx = app.state.ctx
+    client = TestClient(app, follow_redirects=False)
+    folder = tmp_path / "briefs"
+    outside = tmp_path / "outside.txt"
+    outside.write_text("host secret\n", encoding="utf-8")
+    link_dir = folder / "nested"
+    link_dir.mkdir(exist_ok=True)
+    link_a = link_dir / "first_link.txt"
+    link_b = link_dir / "second_link.txt"
+    try:
+        os.link(str(outside), str(link_a))
+        os.link(str(outside), str(link_b))
+    except OSError:
+        pytest.skip("Filesystem does not support hardlinks")
+
+    # Create one repo objective first so the "New objective" <details> would normally start closed.
+    create(client, ctx, goal="Existing repo objective", workspace=REPO)
+    assert len(ctx.orchestration.list_objectives()) == 1
+
+    res = client.post("/townhall/orchestrations", data={
+        "csrf": ctx.csrf_token,
+        "goal": "Audit the briefs",
+        "criteria": "Notes written",
+        "constraints": "Read-only only",
+        "workspace": "folder:briefs",
+    })
+    assert res.status_code == 400
+    html = res.text
+    assert 'role="alert"' in html and "data-orch-create-error" in html
+    assert "hard links" in html
+    assert str(Path("nested") / "first_link.txt") in html
+    assert str(Path("nested") / "second_link.txt") in html
+    # The form stays open and keeps what the owner typed so they can pick another folder.
+    assert '<details class="th-sched-new" open>' in html
+    assert "Audit the briefs" in html
+    assert "Notes written" in html
+    assert "Read-only only" in html
+    assert 'value="folder:briefs" selected' in html
+    # Nothing was created in the journal or metadata table.
+    assert len(ctx.orchestration.list_objectives()) == 1
+
+    # Service-level check raises WorkspaceHardlinksError with the relative paths.
+    with pytest.raises(WorkspaceHardlinksError) as exc_info:
+        ctx.orchestration.create_objective("Audit", "Done", "folder:briefs")
+    assert set(exc_info.value.hardlinks) == {
+        str(Path("nested") / "first_link.txt"),
+        str(Path("nested") / "second_link.txt"),
+    }
+
+    # Once the hard links are gone, creation succeeds.
+    link_a.unlink()
+    link_b.unlink()
+    ok = client.post("/townhall/orchestrations", data={
+        "csrf": ctx.csrf_token, "goal": "Audit the briefs", "criteria": "Notes written",
+        "workspace": "folder:briefs",
+    })
+    assert ok.status_code == 303
+    assert len(ctx.orchestration.list_objectives()) == 2
+
+
+def test_work_folder_hardlink_error_is_localized_and_escaped(tmp_path, monkeypatch):
+    from baton import orchestration
+
+    app, _ = make_app(tmp_path, monkeypatch, lang="es", work_folder=True)
+    ctx = app.state.ctx
+    client = TestClient(app, follow_redirects=False)
+    monkeypatch.setattr(orchestration, "find_hardlinks", lambda _path: ["sub/<script>alert(1)</script>.txt"])
+
+    res = client.post("/townhall/orchestrations", data={
+        "csrf": ctx.csrf_token, "goal": "Revisar carpeta", "criteria": "Resumen listo",
+        "workspace": "folder:briefs",
+    })
+    assert res.status_code == 400
+    assert "enlaces duros" in res.text
+    assert "<script>alert(1)</script>" not in res.text
+    assert "sub/&lt;script&gt;alert(1)&lt;/script&gt;.txt" in res.text
+    assert ctx.orchestration.list_objectives() == []
+
+
+def test_repository_objective_creation_skips_hardlink_scan(tmp_path, monkeypatch):
+    from baton import orchestration
+
+    app, _ = make_app(tmp_path, monkeypatch, work_folder=True)
+    ctx = app.state.ctx
+    client = TestClient(app, follow_redirects=False)
+    monkeypatch.setattr(
+        orchestration, "find_hardlinks",
+        lambda _path: (_ for _ in ()).throw(AssertionError("should not scan repositories")),
+    )
+    oid = create(client, ctx, workspace=REPO)
+    assert ctx.orchestration.load(oid).state == WorkflowState.NEW

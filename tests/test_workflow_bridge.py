@@ -22,6 +22,7 @@ from baton.task_store import Task as QueueTask, TaskStore
 from baton.web import create_app
 from baton.workflow_bridge import (
     AttemptConflictError,
+    AttemptNotUnresolvedError,
     PolicyExecutionBridge,
     PolicyViolationError,
     parse_git_porcelain_z,
@@ -868,6 +869,90 @@ def test_recover_legacy_binding_and_uncertain_publication(tmp_path):
     replay = bridge.submit_attempt(req, spec)
     assert replay.status == "unresolved" and replay.to_settlement() is None
     assert replay.queue_task_id == job.queue_task_id and len(store.all()) == 1
+
+def _interrupt_folder_writer(store, runner, bridge, req, spec):
+    """A launched folder writer cut by a restart: the runner's recovery marks its task failed."""
+    job = bridge.submit_attempt(req, spec)
+    task = store.get(job.queue_task_id)
+    task.status = "running"
+    store.save(task)
+    with connect(store.dir) as conn:
+        conn.execute("UPDATE host_attempts SET status='running', container_name='baton-attempt-x' WHERE policy_key=?",
+                     (job.policy_key,))
+    runner.recover()
+    bridge.recover()
+    return job
+
+
+def test_owner_settles_an_interrupted_folder_writer(tmp_path):
+    """GN-96: an unresolved attempt holds its write scope and quota until the owner
+    records what really happened; then it settles like any other attempt."""
+    clock, _, _, store, runner, bridge, _, stopped, *_ = _build_env(tmp_path)
+    runner.set_overheated(True)
+    spec = _folder_task()
+    req = _attempt_request(spec.task_id)
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    job = _interrupt_folder_writer(store, runner, bridge, req, spec)
+    rec = bridge.get_attempt(req.key)
+    assert rec.status == "unresolved" and rec.to_settlement() is None and rec.owner_settlement is None
+    assert stopped == ["baton-attempt-x"]
+    assert bridge.lookup(req.key) == job.queue_task_id      # still in flight for the coordinator
+
+    check = bridge.interruption(req.key)
+    assert check == {"kind": "work_folder", "repo": "folder:briefs", "branch": "", "may_have_pushed": False,
+                     "write_scopes": ["write_artifact summary.md"], "since": clock().isoformat()}
+    # It still blocks an overlapping writer of the same objective.
+    other = _attempt_request("again", 1)
+    blocked = bridge.submit_attempt(other, _folder_task("again"))
+    assert blocked.outcome == HostOutcome.REFUSED and "Overlapping write scope" in blocked.reason
+
+    with pytest.raises(ValueError, match="succeeded, failed or cancelled"):
+        bridge.settle_unresolved(req.key, HostOutcome.REFUSED, actor_id=OWNER, decision_id="d0")
+    settled = bridge.settle_unresolved(req.key, HostOutcome.FAILED, actor_id=OWNER, decision_id="d1",
+                                       note="  Nothing\n was written.  ")
+    assert settled.status == "failed" and settled.outcome == HostOutcome.FAILED
+    assert settled.usage is None                             # the worker started: charged in full
+    assert settled.owner_settlement == {"outcome": "failed", "actor": OWNER, "decision_id": "d1",
+                                        "at": clock().isoformat(), "note": "Nothing was written."}
+    settlement = bridge.lookup(req.key)
+    assert isinstance(settlement, AttemptSettlement) and settlement.outcome == HostOutcome.FAILED
+    assert settlement.job_id == job.queue_task_id and "Settled by the owner" in settlement.reason
+    assert bridge.interruption(req.key) is None
+    # Settled once: a second answer is refused, and the write scope is free again.
+    with pytest.raises(AttemptNotUnresolvedError):
+        bridge.settle_unresolved(req.key, HostOutcome.SUCCEEDED, actor_id=OWNER, decision_id="d2")
+    assert bridge.get_attempt(req.key).outcome == HostOutcome.FAILED
+    freed = bridge.submit_attempt(_attempt_request("again", 2), _folder_task("again"))
+    assert freed.outcome is None and freed.status == "queued"
+
+
+def test_only_unresolved_attempts_can_be_settled_by_the_owner(tmp_path):
+    clock, _, _, store, runner, bridge, *_ = _build_env(tmp_path)
+    runner.set_overheated(True)
+    spec = _repo_task()
+    req = _attempt_request()
+    bridge.register_mandate(_make_mandate(clock, spec.capabilities), registered_by=OWNER)
+    job = bridge.submit_attempt(req, spec)
+    with pytest.raises(AttemptNotUnresolvedError):         # queued, not interrupted
+        bridge.settle_unresolved(req.key, HostOutcome.SUCCEEDED, actor_id=OWNER, decision_id="d1")
+    assert bridge.interruption(req.key) is None
+    # A legacy PR job cut by a restart: the check names the repository and its branch.
+    task = store.get(job.queue_task_id)
+    task.open_pr, task.status = True, "running"
+    store.save(task)
+    runner.recover()
+    bridge.recover()
+    check = bridge.interruption(req.key)
+    assert check["kind"] == "repository" and check["may_have_pushed"] is True
+    assert check["repo"] == REPO_NAME and check["branch"] == f"baton/{job.queue_task_id}"
+    with pytest.raises(ValueError, match="decision"):
+        bridge.settle_unresolved(req.key, HostOutcome.CANCELLED, actor_id=OWNER, decision_id="")
+    done = bridge.settle_unresolved(req.key, HostOutcome.CANCELLED, actor_id=OWNER, decision_id="d3")
+    assert done.outcome == HostOutcome.CANCELLED and done.to_settlement().outcome == HostOutcome.CANCELLED
+    with pytest.raises(AttemptNotUnresolvedError):
+        bridge.settle_unresolved(_attempt_request(number=9).key, HostOutcome.FAILED, actor_id=OWNER,
+                                 decision_id="d4")
+
 
 @pytest.mark.parametrize("change", ["expired", "revoked", "epoch"])
 def test_authority_changes_between_start_and_process_creation(tmp_path, change):

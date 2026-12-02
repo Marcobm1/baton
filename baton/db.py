@@ -382,6 +382,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")
+    if "owner_settlement_json" not in attempt_cols:
+        # GN-96: the owner's own outcome for an attempt a restart left unresolved.
+        conn.execute("ALTER TABLE host_attempts ADD COLUMN owner_settlement_json TEXT")
     msg_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_messages)")}
     if msg_cols and "tools" not in msg_cols:
         # Tool calls of an assistant turn (JSON list), so a reopened chat

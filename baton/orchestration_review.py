@@ -227,8 +227,38 @@ class HostEvidenceReview:
         )
         return items, reader
 
+    def owner_verdict(self, task: Task, result: AttemptSettlement) -> ReviewVerdict | None:
+        """GN-96: the owner checked an interrupted run by hand and kept its result.
+
+        Read from the host's durable record, so it holds after a restart too. The
+        host has no evidence of its own for such a run, so the verdict cites the
+        owner's recorded decision and says so; nothing else is accepted this way."""
+        host = self.bridge.get_attempt(result.key)
+        owner = getattr(host, "owner_settlement", None) if host is not None else None
+        if not owner or owner.get("outcome") != HostOutcome.SUCCEEDED.value \
+                or host.outcome != HostOutcome.SUCCEEDED or host.result_id != result.result_id:
+            return None
+        decision = str(owner.get("decision_id") or "")
+        actor = str(owner.get("actor") or "")
+        if not decision or not actor:
+            return None
+        summary = "Accepted by the owner after checking an interrupted run; the host holds no evidence of its own."
+        if owner.get("note"):
+            summary += f" Note: {owner['note']}"
+        criteria = [c.criterion_id for c in task.criteria] or ["result"]
+        findings = tuple(
+            CriterionFinding(cid, FindingStatus.PASSED, (f"owner-decision:{decision}",),
+                             "The owner verified the result by hand.")
+            for cid in criteria
+        )
+        return ReviewVerdict(new_id(), task.objective_id, "result", result.result_id or "", actor, True,
+                             findings, summary=summary[:2000])
+
     def review(self, task: Task, attempt: AttemptRecord, result: AttemptSettlement) -> ReviewVerdict:
         target = result.result_id or ""
+        owner = self.owner_verdict(task, result)
+        if owner is not None:
+            return owner
         found = self.evidence(task, attempt, result)
         if isinstance(found, str):
             return self._reject(task, target, FindingStatus.UNRESOLVABLE_EVIDENCE, found)

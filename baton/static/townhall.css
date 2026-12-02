@@ -274,6 +274,19 @@
 .orch-leads { border: 0; padding: 0; margin: .7rem 0; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
 .orch-leads legend { color: var(--muted); margin-bottom: .3rem; }
 .orch-approve { margin-top: .8rem !important; color: var(--ink) !important; }
+/* GN-96: an interrupted attempt the owner must check. */
+.orch-unresolved { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.orch-checks { margin: .3rem 0 .8rem; padding-left: 1.2rem; overflow-wrap: anywhere; }
+.orch-checks li { margin: .2rem 0; }
+.orch-outcomes { border: 0; padding: 0; margin: .4rem 0 .8rem; display: flex; flex-direction: column; gap: .5rem; }
+.orch-outcomes legend { color: var(--muted); margin-bottom: .3rem; }
+.th-form .orch-outcome {
+  display: flex; align-items: flex-start; gap: .5rem; min-height: 44px; margin: 0;
+  font: 400 .86rem var(--sans); color: var(--ink); cursor: pointer;
+}
+.orch-head .muted code { overflow-wrap: anywhere; }
+.orch-outcome input { margin-top: .2rem; flex: none; }
+.th-pill.is-unresolved { color: var(--warn); }
 .orch-status { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; margin-bottom: .6rem; }
 .orch-next { margin: 0; font-weight: 550; }
 .orch-facts {

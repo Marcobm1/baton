@@ -165,6 +165,45 @@
 </section>
 {% endif %}
 
+{# GN-96: a restart cut these runs after they may have pushed or written files.
+   Every value below comes from the host's own records and is autoescaped. #}
+{% for u in o.unresolved %}
+{% set c = u.check %}
+<section class="th-card orch-decide orch-unresolved" id="settle-{{ u.task }}-{{ u.number }}">
+  <h2>{{ t.or_settle_title }} <code>{{ u.task }}</code> #{{ u.number }}</h2>
+  <p class="small">{{ t.or_settle_help }}</p>
+  <p class="muted small">{{ u.instruction }}</p>
+  <h3>{{ t.or_settle_check }}</h3>
+  <ul class="small orch-checks">
+    {% if c.kind == 'work_folder' %}
+    <li>{{ t.or_check_folder }} <code>{{ o.workspace.label }}</code>{% if c.write_scopes %}: {% for s in c.write_scopes %}<code>{{ s }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}.</li>
+    {% endif %}
+    {% if c.may_have_pushed %}
+    <li>{{ t.or_check_push }} <code>{{ c.repo }}</code> · <code>{{ c.branch }}</code>{% if c.github_url %} · <a href="{{ c.github_url }}" rel="noopener noreferrer" target="_blank">{{ t.or_check_github }}</a>{% endif %}</li>
+    {% elif c.kind == 'repository' and c.branch %}
+    <li>{{ t.or_check_branch }} <code>{{ c.branch }}</code></li>
+    {% endif %}
+    {% if u.job_id %}<li><a href="/tasks/{{ u.job_id|urlencode }}">{{ t.or_check_log }}</a></li>{% endif %}
+    <li>{{ t.or_check_held }}</li>
+  </ul>
+  <form class="th-form" method="post" action="/townhall/orchestrations/{{ o.id }}/settle">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="attempt" value="{{ u.attempt }}">
+    <fieldset class="orch-outcomes">
+      <legend>{{ t.or_settle_what }}</legend>
+      {% for out in ('succeeded', 'failed', 'cancelled') %}
+      <label class="orch-outcome"><input type="radio" name="outcome" value="{{ out }}" required>
+        <span><strong>{{ t['or_settle_' ~ out] }}</strong> — <span class="muted">{{ t['or_settle_' ~ out ~ '_help'] }}</span></span></label>
+      {% endfor %}
+    </fieldset>
+    <label for="or-settle-note-{{ loop.index }}">{{ t.or_settle_note }}</label>
+    <input id="or-settle-note-{{ loop.index }}" name="note" type="text" maxlength="500">
+    <label class="th-check orch-approve"><input type="checkbox" name="checked" value="1" required> <span>{{ t.or_settle_checked }}</span></label>
+    <div class="th-actions"><span></span><button type="submit" class="btn primary">{{ t.or_settle }}</button></div>
+  </form>
+</section>
+{% endfor %}
+
 {% if a.override %}
 <details class="th-card orch-decide">
   <summary>{{ t.or_override_title }}</summary>

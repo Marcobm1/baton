@@ -221,6 +221,25 @@ async def orchestration_attempt(
     return await _act(objective_id, _svc(ctx).approve_attempt, objective_id, attempt)
 
 
+@router.post("/townhall/orchestrations/{objective_id}/settle")
+async def orchestration_settle(
+    request: Request,
+    objective_id: str,
+    csrf: str = Form(""),
+    attempt: str = Form(""),
+    outcome: str = Form(""),
+    note: str = Form(""),
+    checked: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """GN-96: the owner records what an interrupted (`unresolved`) attempt really did."""
+    ctx.check_post(request, csrf)
+    if checked != "1":
+        _FLASH[objective_id] = ctx.t["or_settle_tick"]
+        return _back(objective_id)
+    return await _act(objective_id, _svc(ctx).settle_attempt, objective_id, attempt, outcome, note)
+
+
 @router.post("/townhall/orchestrations/{objective_id}/override")
 async def orchestration_override(
     request: Request,

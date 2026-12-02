@@ -1,5 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ t.task_title }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  {% set proj_label = (selected|repo_label).rsplit('/', 1)[-1] if selected else '' %}
+  {% if proj_label -%}
+    <a class="mobile-loc-parent" href="{% if status_project_id %}/p/{{ status_project_id|urlencode }}{% else %}/tasks?repo={{ selected|urlencode }}{% endif %}" title="{{ selected|repo_label }}">{{ proj_label }}</a>
+  {%- else -%}
+    <a class="mobile-loc-parent" href="/tasks">{{ t.tasks_nav }}</a>
+  {%- endif %}
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.task_title }}</span>
+{%- endblock %}
 {% block refresh %}{% endblock %}
 {% block main %}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if status_project_id %}<a class="back-link back-to-map" href="/p/{{ status_project_id|urlencode }}?tab=map{% if status_task_id %}#{{ status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>

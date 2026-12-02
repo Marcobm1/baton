@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t.notes_nav }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/chat">{{ t.chat_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.notes_nav }}</span>
+{%- endblock %}
 {% block main %}
 <section class="notes-page">
 <div class="page-head page-head-back"><a class="back-link" href="/chat">← {{ t.chat_nav }}</a></div>

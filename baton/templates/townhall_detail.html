@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ session.topic[:48] }} · {{ t.th_title }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/townhall">{{ t.townhall_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur" title="{{ session.topic }}">{{ session.topic }}</span>
+{%- endblock %}
 {% block refresh %}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 

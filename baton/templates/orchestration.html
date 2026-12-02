@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ o.goal[:48] }} · {{ t.or_title }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/townhall#orchestrations">{{ t.townhall_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur" title="{{ o.goal }}">{{ o.goal }}</span>
+{%- endblock %}
 {% block refresh %}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 

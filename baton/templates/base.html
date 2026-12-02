@@ -83,6 +83,8 @@
                    ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking)] %}
 {% set system_keys = ['quotas', 'models', 'machines', 'ranking'] %}
 {% set tab_keys = ['projects', 'tasks', 'chat', 'quotas'] %}
+{% set nav_label = namespace(text=title) %}
+{% for key, href, label in sections %}{% if key == nav %}{% set nav_label.text = label %}{% endif %}{% endfor %}
 <div class="shell">
   <aside class="sidebar">
     <div class="side-top">
@@ -118,7 +120,8 @@
   </aside>
 
   <header class="mobile-top">
-    <a class="brand" href="/"><span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="30" height="30"></span><span class="brand-name">{{ title }}</span></a>
+    <a class="brand mobile-brand" href="/" aria-label="{{ title }}" title="{{ title }}"><span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="28" height="28"></span></a>
+    <div class="mobile-loc">{% block mobile_loc %}<span class="mobile-loc-cur">{{ nav_label.text }}</span>{% endblock %}</div>
     <button type="button" class="theme-cycle" data-theme-cycle aria-label="{{ t.theme }}">
       <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
     </button>

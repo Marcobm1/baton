@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t.tools_nav }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/models">{{ t.models_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.tools_nav }}</span>
+{%- endblock %}
 {% block main %}
 <section class="tools-page">
 <div class="page-head page-head-back"><a class="back-link" href="/models">← {{ t.models_nav }}</a></div>

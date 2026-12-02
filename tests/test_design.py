@@ -456,3 +456,105 @@ def test_pwa_manifest_icons_and_unauthenticated_access(tmp_path, monkeypatch):
     ]
 
 
+def _mobile_top(html: str) -> str:
+    start = html.index('<header class="mobile-top">')
+    return html[start:html.index("</header>", start)]
+
+
+@pytest.mark.parametrize("lang,expected", [
+    ("en", {
+        "/": "Projects", "/tasks": "Tasks", "/chat": "Chat", "/townhall": "Town Hall",
+        "/quotas": "Quota windows", "/models": "Models", "/machines": "Machines", "/ranking": "Ranking",
+    }),
+    ("es", {
+        "/": "Proyectos", "/tasks": "Tareas", "/chat": "Chat", "/townhall": "Town Hall",
+        "/quotas": "Cuotas", "/models": "Modelos", "/machines": "Máquinas", "/ranking": "Ranking",
+    }),
+])
+def test_mobile_top_shows_section_title_on_every_section(tmp_path, monkeypatch, lang, expected):
+    async def no_projects(self, force=False):
+        return [], []
+
+    monkeypatch.setattr(github.Hub, "load", no_projects)
+    client = TestClient(create_app(Settings(data_dir=tmp_path, lang=lang, self_update=False)))
+    for path, label in expected.items():
+        bar = _mobile_top(client.get(path).text)
+        assert f'<span class="mobile-loc-cur">{label}</span>' in bar, (path, bar)
+        assert 'class="brand-name"' not in bar, path
+        assert 'aria-label="Huo"' in bar, path
+
+
+def test_mobile_top_shows_project_and_task_breadcrumbs(tmp_path, monkeypatch):
+    from baton.status import parse
+    from baton.task_store import Task
+
+    status = parse("---\nname: Baton Hub\nstatus: active\npriority: high\n---\n\n## Next\n- [ ] Demo\n")
+    project = github.Project(
+        "Marcobm1/baton", "Marcobm1/baton", "STATUS.md", "main", False,
+        "https://github.com/Marcobm1/baton", None, status,
+    )
+
+    async def one_project(self, force=False):
+        return [project], []
+
+    monkeypatch.setattr(github.Hub, "load", one_project)
+    work_dir = tmp_path / "analisis"
+    work_dir.mkdir()
+    app = create_app(Settings(
+        data_dir=tmp_path, lang="en", self_update=False,
+        work_folders=(("Analisis", str(work_dir)),),
+    ))
+    store = app.state.ctx.store
+    t_repo = Task(
+        id="task-repo", repo="Marcobm1/baton", title="Fix mobile header",
+        details="", agent="claude-code", where="local", status="done", created_at=1.0,
+    )
+    t_map = Task(
+        id="task-map", repo="Marcobm1/baton", title="Linked map task",
+        details="", agent="claude-code", where="local", status="done", created_at=2.0,
+        status_project_id="Marcobm1/baton", status_task_id="GN-90",
+    )
+    t_folder = Task(
+        id="task-folder", repo="folder:analisis", title="Review notes",
+        details="", agent="claude-code", where="local", status="done", created_at=3.0,
+    )
+    for t in (t_repo, t_map, t_folder):
+        store.save(t)
+
+    client = TestClient(app)
+
+    # Task detail: Project › Task (links to repo filter, or to project page when linked to a map item).
+    bar_repo = _mobile_top(client.get("/tasks/task-repo").text)
+    assert 'href="/tasks?repo=Marcobm1/baton"' in bar_repo
+    assert ">baton</a>" in bar_repo
+    assert '<span class="mobile-loc-sep" aria-hidden="true">›</span>' in bar_repo
+    assert ">Fix mobile header</span>" in bar_repo
+
+    bar_map = _mobile_top(client.get("/tasks/task-map").text)
+    assert 'href="/p/Marcobm1/baton"' in bar_map
+    assert ">baton</a>" in bar_map
+    assert ">Linked map task</span>" in bar_map
+
+    bar_folder = _mobile_top(client.get("/tasks/task-folder").text)
+    assert ">Analisis</a>" in bar_folder
+    assert ">Review notes</span>" in bar_folder
+
+    # New task: Project › New task when preselected, Tasks › New task otherwise.
+    bar_new_repo = _mobile_top(client.get("/tasks/new?repo=Marcobm1/baton").text)
+    assert ">baton</a>" in bar_new_repo and ">New task</span>" in bar_new_repo
+    bar_new_plain = _mobile_top(client.get("/tasks/new").text)
+    assert ">Tasks</a>" in bar_new_plain and ">New task</span>" in bar_new_plain
+
+    # Project detail: Projects › Project name.
+    bar_proj = _mobile_top(client.get("/p/Marcobm1/baton").text)
+    assert 'href="/"' in bar_proj and ">Projects</a>" in bar_proj
+    assert ">Baton Hub</span>" in bar_proj
+
+    # Sub-pages under Chat and Models.
+    bar_notes = _mobile_top(client.get("/notes").text)
+    assert ">Chat</a>" in bar_notes and ">Notes</span>" in bar_notes
+    bar_tools = _mobile_top(client.get("/tools").text)
+    assert ">Models</a>" in bar_tools and ">Tools</span>" in bar_tools
+
+
+

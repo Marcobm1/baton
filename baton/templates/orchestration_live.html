@@ -5,7 +5,7 @@
    and then the script reloads the whole page instead of swapping this part. #}
 {% set a = o.actions %}
 <div class="orch-live-body" data-seq="{{ o.sequence }}"
-     data-phase="{{ o.state }}|{{ a.confirm_lead }}|{{ a.recommend_again }}|{{ a.retry_plan }}|{{ a.approve_mandate }}|{{ a.approve_attempt }}|{{ a.resume }}|{{ a.override|join(',') }}|{{ o.planning }}"
+     data-phase="{{ o.state }}|{{ a.confirm_lead }}|{{ a.recommend_again }}|{{ a.retry_plan }}|{{ a.approve_mandate }}|{{ a.approve_attempt }}|{{ a.resume }}|{{ a.override|join(',') }}|{{ a.settle|join(',') }}|{{ o.planning }}"
      data-closed="{{ '1' if o.closed else '' }}">
   <div class="orch-status">
     <span class="th-pill is-{{ o.state }}">{{ t.get('or_st_' ~ o.state, o.state) }}</span>
@@ -16,6 +16,7 @@
       {% elif a.retry_plan %}{{ t.or_next_plan_failed }}
       {% elif a.approve_mandate %}{{ t.or_next_mandate }}
       {% elif a.approve_attempt %}{{ t.or_next_attempt }}
+      {% elif a.settle %}{{ t.or_next_settle }}
       {% elif o.state == 'paused' %}{{ t.or_next_paused }}
       {% elif o.state == 'active' %}{{ t.or_next_active }}
       {% elif o.state == 'stopping' %}{{ t.or_next_stopping }}
@@ -63,6 +64,7 @@
           <div class="orch-attempt small">
             <strong>#{{ at.number }}</strong>
             {% if at.outcome %}<span class="th-pill is-{{ at.outcome }}">{{ t.get('or_out_' ~ at.outcome, at.outcome) }}</span>
+            {% elif at.unresolved %}<a class="th-pill is-unresolved" href="#settle-{{ task.id }}-{{ at.number }}">{{ t.or_unresolved }}</a>
             {% elif at.status %}<span class="th-pill is-running">{{ at.status }}</span>{% endif %}
             {% if at.job_id %}<a href="/tasks/{{ at.job_id|urlencode }}">{{ t.or_queue_task }}</a>{% endif %}
             {% if at.usage %}<span class="muted">· {% for u, n in at.usage.items() %}{{ u }} {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</span>

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -37,6 +38,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from townhall import Participant
 from townhall.workflow import (
@@ -60,7 +62,7 @@ from townhall.workflow_coordinator import WorkflowCoordinator
 from townhall.workflow_host import HostRunnerAdapter, HuoBridgeClient
 from townhall.workflow_lead import ReadOnlyLeadAdapter
 from townhall.workflow_policy import GateDecision, request_digest, task_capabilities, validate_artifact_path
-from townhall.workflow_store import EventKind, JournalConflict, WorkflowJournal, WorkflowView
+from townhall.workflow_store import EventKind, HostOutcome, JournalConflict, WorkflowJournal, WorkflowView
 
 from .orchestration_review import HostEvidenceReview, recorded_verdicts, verdict_summary
 from .sandbox import find_hardlinks
@@ -92,6 +94,9 @@ MAX_GOAL = 2000
 MAX_LINE = 500
 MAX_LINES = 10
 OWNER_REVIEW_GATE = "owner-review"
+# GN-96: what the owner may record for an interrupted (`unresolved`) attempt.
+OWNER_OUTCOMES = ("succeeded", "failed", "cancelled")
+_GITHUB_REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")
 
 _META_SQL = """CREATE TABLE IF NOT EXISTS huo_objectives (
     objective_id TEXT PRIMARY KEY,
@@ -612,6 +617,41 @@ class OrchestrationService:
                 raise OrchestrationError(str(exc)) from exc
         self.kick(objective_id)
 
+    def settle_attempt(self, objective_id: str, attempt: str, outcome: str, note: str = "") -> None:
+        """GN-96: the owner records what an interrupted run really did.
+
+        A restart can cut a run that may already have pushed or written in a work
+        folder; the host keeps it `unresolved` (no outcome, quota and write scope
+        held) because only the owner can check. Succeeded accepts the task on the
+        owner's word, failed lets the coordinator retry within the mandate,
+        cancelled ends the task without a retry."""
+        try:
+            chosen = HostOutcome(outcome)
+        except ValueError:
+            chosen = None
+        if chosen is None or chosen.value not in OWNER_OUTCOMES:
+            raise OrchestrationError("Choose succeeded, failed or cancelled.")
+        note = " ".join((note or "").split())[:MAX_LINE]
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            key = next((k for k, rec in view.attempts.items()
+                        if f"{k.task_id}#{k.number}" == attempt and rec.settlement is None), None)
+            if key is None:
+                raise OrchestrationError("That attempt is no longer waiting for your check; reload the page.")
+            decision_id = new_id()
+            try:
+                self.bridge.settle_unresolved(key, chosen, actor_id=OWNER_ID, decision_id=decision_id, note=note)
+            except ValueError as exc:
+                raise OrchestrationError(str(exc)) from exc
+            self._note(
+                objective_id,
+                {"owner_settlement": {"attempt": attempt, "outcome": chosen.value, "decision_id": decision_id,
+                                      "note": note}},
+                f"Owner checked interrupted attempt {attempt}: {chosen.value}." + (f" {note}" if note else ""),
+                actor_id=OWNER_ID,
+            )
+        self.kick(objective_id)
+
     # ------------------------------------------------------ override, resume, Stop
     def override_lead(self, objective_id: str, lead_id: str, reason: str = "", lead_model: str = "") -> None:
         reason = (reason or "").strip()[:MAX_LINE] or "Owner overrode the active lead."
@@ -790,6 +830,12 @@ class OrchestrationService:
             for unit, bal in view.budgets.items()
         }
         state = view.state
+        unresolved = [
+            {"attempt": f"{task['id']}#{at['number']}", "task": task["id"], "number": at["number"],
+             "instruction": task["instruction"], "job_id": at["job_id"], "reason": at["reason"],
+             "check": at["check"] or {}}
+            for task in tasks for at in task["attempts"] if at["unresolved"]
+        ]
         return {
             "id": objective_id,
             "goal": view.objective.goal,
@@ -841,6 +887,7 @@ class OrchestrationService:
                 "reservation": dict(pending.reservation),
             } if pending else None,
             "budgets": budgets,
+            "unresolved": unresolved,
             "handoffs": [
                 {
                     "id": r.offer.offer_id, "from": r.offer.outgoing_lead_id, "to": r.offer.incoming_lead_id,
@@ -864,6 +911,7 @@ class OrchestrationService:
                 "approve_attempt": pending is not None and state == WorkflowState.PAUSED,
                 "resume": state == WorkflowState.PAUSED and pending is None and not view.policy_hold,
                 "override": self.override_choices(view),
+                "settle": [u["attempt"] for u in unresolved],
                 "stop": state not in CLOSED_STATES and state != WorkflowState.STOPPING,
             },
             "closed": state in CLOSED_STATES,
@@ -924,8 +972,25 @@ class OrchestrationService:
             elif kind == "report":
                 entry |= {"sha256": str(item.get("sha256", ""))}
             evidence.append(entry)
+        unresolved = settlement is None and host is not None and host.status == "unresolved"
+        check = None
+        if unresolved:
+            try:
+                check = self.bridge.interruption(key)
+            except Exception as exc:
+                log.warning("Reading interrupted attempt %s failed: %s", key.task_id, type(exc).__name__)
+        if check and check.get("may_have_pushed") and check.get("branch") \
+                and _GITHUB_REPO.fullmatch(str(check.get("repo", ""))):
+            # Where a push or PR from that branch would show up. Built from the host's
+            # own repo key and branch name, never from model text.
+            query = quote(f"is:pr head:{check['branch']}", safe=":/")
+            check = check | {"github_url": f"https://github.com/{check['repo']}/pulls?q={query}"}
+        owner = host.owner_settlement if host is not None else None
         return {
             "number": key.number,
+            "unresolved": unresolved,
+            "check": check,
+            "owner_settled": bool(owner),
             "job_id": record.job_id or (host.queue_task_id if host is not None else None),
             "status": host.status if host is not None else "",
             "outcome": settlement.outcome.value if settlement is not None else "",

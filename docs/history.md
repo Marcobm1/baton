@@ -514,6 +514,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-02 (baton status compact)
 
 ### Log
+- 2026-12-02 (claude-code): GN-98: autouse fixture in `tests/conftest.py` hides the host's Codex home from `quotas.codex_windows`/`ping`; regression test in `tests/test_chat_goal.py`; cause in `docs/self-update.md`.
 - 2026-12-02 (claude-code): GN-76: `status_merge.merge_status` + `review_merge.sync_with_base` (before the tests and on a 405, up to 3 rounds), `GitHubError.status`; 11 tests in `tests/test_status_merge.py` with fake repos; replayed GN-71/GN-50.
 - 2026-12-02 (gemini): GN-85: `Hub.pull_state` + `parse_pr_url` + shared `_classify_checks`, `.pr-state` strip on `/tasks/{id}` (bilingual EN/ES), manual-merge persistence; 15 tests in `tests/test_pr_state.py`.
 - 2026-12-02 (gemini): GN-89: added localized `shortcuts` (`/tasks/new`, `/chat`, `/quotas`) to `/manifest.webmanifest` in `baton/routes/api.py` and `baton/i18n.py`; expanded PWA manifest test in `tests/test_design.py`.
@@ -533,6 +534,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-01 (claude-code): added GN-80 (tick a map task in its own project when its PR merges in another repo) after HU-03 ran three times.
 
 ### Done recently
+- 2026-12-02: GN-86: "Continue" on a task whose PR is still open starts the worktree from the PR's head; the new PR still targets the base ([docs](docs/task-details.md#continue-on-a-task-whose-pr-is-still-open-gn-86-2026-12-02)).
 - 2026-12-02: GN-82: connection dot (`role="status"`) in the sidebar and phone top bar turns amber/red when fetches, streams or `/healthz` fail, says "Last data X min ago" and retries on `visibilitychange`/`online` ([docs](docs/live-updates.md#connection-indicator-gn-82-2026-12-02)).
 - 2026-12-02: GN-83: chat approvals waiting for the owner show first in "Needs attention" (agent, waiting time, link), re-checked on open and on answer ([docs](docs/agents-chat.md#approvals-in-needs-attention-gn-83-2026-12-02)).
 - 2026-12-02: GN-90: phone top bar shows the current section title on top-level pages and a `Parent › Current` breadcrumb (including `Project › Task`) on detail pages ([docs](docs/design.md#phone-top-bar-location-gn-90-2026-12-02)).

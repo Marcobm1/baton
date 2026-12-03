@@ -218,8 +218,7 @@ def test_phone_bar_is_pinned_above_the_tab_bar_and_filters_open_the_chips(make, 
             page = context.new_page()
             page.add_init_script("window.EventSource = undefined")
             assert page.goto("http://testserver/tasks?q=login&agent=gemini").ok
-            bar, panel, button = page.locator("#task-search-bar"), page.locator("#task-filter-panel"), \
-                page.locator("[data-filters-toggle]")
+            panel, button = page.locator("#task-filter-panel"), page.locator("[data-filters-toggle]")
             expect(page.locator(".task-search-input")).to_have_value("login")
             expect(button).to_have_text("Filters · 1")
             expect(panel).to_be_hidden()

@@ -111,9 +111,17 @@
     helpOpener = opener || document.activeElement;
     helpEl.showModal();
   }
+  // "close" and "toggle" arrive a task later than the key that closed them. By
+  // then the owner may already be somewhere else (a menu opened with Shift+F10),
+  // so only give focus back when it is lost or still inside what closed.
+  function focusLostTo(el) {
+    var active = document.activeElement;
+    return !active || active === document.body || el.contains(active);
+  }
   helpEl.addEventListener("close", function () {
     var target = helpOpener;
     helpOpener = null;
+    if (!focusLostTo(helpEl)) return;
     if (target && target.isConnected && typeof target.focus === "function") target.focus();
   });
 
@@ -2531,7 +2539,9 @@
       var acted = menuActed;
       menuOpener = null;
       menuActed = false;
-      if (!acted && target && target.isConnected && typeof target.focus === "function") target.focus();
+      if (!acted && focusLostTo(menuEl) && target && target.isConnected && typeof target.focus === "function") {
+        target.focus();
+      }
     }
   });
 

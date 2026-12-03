@@ -60,8 +60,8 @@ links:
 
 ## Log
 - 2026-12-03 (codex): HU-12 wired the Go five-hour window into application admission and tested quota, shared reservations and independent review with writes locked.
+- 2026-12-03 (claude-code): task map: help's `close` and the card menu's `toggle` (both a task late) give focus back only if it was lost; fixes the keyboard walk that failed Huo's self-update on Marco's PC (3/6 runs before, 10/10 after).
 - 2026-12-02 (claude-code): map: ticked GN-96 (#204, merged before the tick landed) and removed a duplicate open GN-94 line left by a conflict merge (already done in docs/tasks-done.md).
 - 2026-12-02 (claude-code): plain reports: `plain_report.task_description`, a fourth heading in `PLAIN_HEADINGS`, 2 new tests; Marco asked for the task's purpose before what happened.
 - 2026-12-02 (claude-code): GN-99: `baton/plain_report.py`, `notify_report.build_plain_html`, `POST /machines/notify/plain`; 17 tests in `tests/test_plain_report.py`; real smoke run: Sonnet/Haiku 5.5 3-4 s, GPT-6-Luna 7 s, GLM 5.3 60 s.
 - 2026-12-02 (claude-code): HU-10: `baton/egress.py` + `egress_proxy.py`, `baton egress-check`, `PolicyExecutionBridge.admit_colleague`/`turn_cap_denial`, colleague `--max-turns`/`steps`; 20 tests in `tests/test_hu10_limits.py`.
-- 2026-12-02 (claude-code): added GN-99 (plain-language Telegram reports with a fallback model queue; Marco's idea).

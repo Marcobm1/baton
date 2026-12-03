@@ -170,3 +170,58 @@ refreshes the rows with the list. On the task page `task-live.js` keeps both
 times ticking every 15 seconds from `data-started` / `data-activity`, uses
 `data-now` (the server's clock) to correct a phone whose clock is off, and
 takes new times from each SSE update (`started_at`, `activity_at`).
+
+## One primary next step (GN-111, 2026-12-03)
+
+The task page offered every action with the same weight. Now `baton/next_step.py`
+picks one, from what the page already has, and shows it first as the only filled
+button, with a short muted reason beside it (under it on a phone). The rest stay
+as they were, as secondary (ghost) buttons. Idea from Orca's
+`source-control-next-step-decision.ts` and T3 Code's usage-limit card.
+
+| State (checked in this order) | Primary step | Reason |
+| --- | --- | --- |
+| Merged (`task.merged` or the live PR) | "Merged · nothing left to do" (a label) | — |
+| Failed on a usage limit | "Run again with <agent>" | "<agent> hit its usage limit; it resets in 2h 10m · Codex: 80 % left" |
+| Failed, anything else | "Retry as follow-up" | the failure word ("Timed out", "Agent error"…) |
+| PR open with conflicts | "Resolve conflicts" | "The pull request conflicts with main." |
+| PR open, checks failed | "Fix N failing checks" | "Failed: lint, pytest" |
+| PR open, checks passed, no conflicts | "Open PR to merge" (the PR link) | "All N checks passed…" (+ "it is a draft") |
+| Anything else (running, queued, checks pending…) | none: the page is as before | |
+
+Conflicts come before failing checks: the checks run again once the conflicts are
+resolved. A merged task whose map item is still unticked shows the existing "Mark
+the item as done" box instead of the merged label.
+
+- **Every step is a link to the New task form**, prefilled and editable, never a
+  task sent straight to the queue: `/tasks/new?followup=<id>&step=retry|checks|conflicts`,
+  plus `&agent=` (and optionally `&model=`) for "Run again with". `task_new` now
+  honours an explicit agent/model with `?followup=`; without one the follow-up
+  keeps the original's choice, as before. The prefilled reply goes under "My reply"
+  in the usual follow-up context (original task, summary, PR link). Pages keep
+  working without scripts.
+- **Failing check names are read live** by the form, from the same
+  `Hub.pull_state` call GN-86 already makes (`followup_start` now also returns
+  GitHub's answer), not passed in the link. A follow-up of an open PR starts from
+  its head (GN-86), so "Resolve conflicts" works on the PR's branch.
+- **Ranking for a usage limit.** The other agents this computer can run
+  (`agents_available`), each with its lowest quota window from
+  `quotas.all_windows()`; agents whose quota is used up are dropped, agents with
+  no reading go after the ones with a reading. IA local is never offered (it is a
+  much smaller model, not a substitute). The first is the primary step; the others
+  are listed under it with "35 % left" / "quota not read yet". The reset time is
+  `quotas.next_reset()` for the agent that failed (the last exhausted window wins).
+  The quota files are only read for a run that stopped on a limit. If no other
+  agent can run, the step is "Retry as follow-up" with the reset time as reason.
+- **Quota failures for Codex and OpenCode** (`task_report._limit_failure`). Until
+  now only Claude's were detected. Codex and OpenCode count as stopped by a limit
+  only when the run ended with a non-zero exit code and one of the last 8 lines is
+  an error the CLI printed (`ERROR: …`, `Error: …`, `AI_APICallError: …`, a JSON
+  `error`/`turn.failed` event) that mentions a usage/rate limit, quota or 429. The
+  raw tail is read, not the assistant's turns: Codex's own `ERROR:` line is not an
+  assistant turn. An agent's answer that merely talks about rate limits does not
+  count. Gemini runs are never classified this way for now, and IA local spends no
+  quota. The "Result" line now names the agent ("Codex reported a usage limit…").
+- Tests: `tests/test_next_step.py` (each state, ranking, prefilled texts, quota
+  lines, route and form); `tests/test_next_step_browser.py` (opt-in, 360 px and
+  desktop, light/dark, EN/ES: no sideways scroll, 44 px primary button).

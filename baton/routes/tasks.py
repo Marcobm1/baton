@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 
-from .. import ranking_view, task_card, task_defaults
+from .. import next_step, quotas, ranking_view, task_card, task_defaults
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -96,15 +96,22 @@ async def task_new(
     followup: str = "",
     from_thread: str = "",
     from_townhall: str = "",
+    step: Literal["", "retry", "checks", "conflicts"] = "",
     ctx: AppContext = CTX,
 ):
     original = None
     details_limit = 5000
+    explicit_agent = False
     if followup:
         original = ctx.store.get(followup)
         if not original or not original.finished:
             raise HTTPException(404, "Unknown finished task")
-        repo, agent, model, effort = original.repo, original.agent, original.model, original.effort
+        repo = original.repo
+        # GN-111: "Run again with Codex" names the agent (and may name a model); it wins
+        # over the original's choice. Without one the follow-up keeps the original's.
+        explicit_agent = bool(agent)
+        if not explicit_agent:
+            agent, model, effort = original.agent, original.model, original.effort
         title = f"{ctx.t['followup']}: {original.title}"[:200]
         details = ctx.followup_context(original)
         details_limit += len(details)
@@ -140,7 +147,17 @@ async def task_new(
         else:
             map_link_dropped = original.status_task_id
     # GN-86: a follow-up of a task whose PR is still open starts from that PR's head.
-    _, followup_pr = await followup_start(ctx, original, repo)
+    _, followup_pr, live_pr = await followup_start(ctx, original, repo)
+    if original and step:
+        # GN-111: a prefilled follow-up from the task page's next step. The failing
+        # check names come from the same live read, not from the link.
+        failed_checks = list(((live_pr or {}).get("checks") or {}).get("failed") or [])
+        failure = task_report(original, ctx.store.read_log(original.id))["failure"] if step == "retry" else ""
+        prefix, reply = next_step.followup_text(step, original, ctx.t, failed_checks=failed_checks,
+                                                failure=failure)
+        title = f"{prefix}: {original.title}"[:200]
+        details += reply
+        details_limit += len(reply)
     # GN-80: an earlier run of this map task already merged; launching it again needs "Run again".
     merged_run = None
     if status_project_id and status_task_id:
@@ -169,7 +186,7 @@ async def task_new(
         repo_missing = "" if repo in repos else repo
     if original and original.repo not in repos and original.repo not in folder_keys:
         raise HTTPException(409, "The original repository is unavailable. Refresh the projects list.")
-    if original and original.where == "cloud":
+    if original and original.where == "cloud" and not explicit_agent:
         initial = {"agent": "cloud", "model": "", "effort": "", "source": "", "missing": ""}
     elif original and original.agent == initial["agent"] == "local":
         initial.update(model=original.model, source="", missing="")
@@ -194,25 +211,26 @@ async def task_new(
     )
 
 
-async def followup_start(ctx: AppContext, original: Task | None, repo: str) -> tuple[str, str]:
+async def followup_start(ctx: AppContext, original: Task | None, repo: str) -> tuple[str, str, dict | None]:
     """GN-86: where a follow-up of `original` in `repo` starts.
 
-    Returns (branch, state): the open PR branch its worktree starts from ("" = the
-    base branch), and the PR's state for the form: "open", "merged", "closed",
+    Returns (branch, state, live): the open PR branch its worktree starts from ("" =
+    the base branch), the PR's state for the form: "open", "merged", "closed",
     "unknown" (no token, or GitHub did not answer: it starts from the base), or ""
-    when there is no PR to build on (cloud task, work folder, other repository).
+    when there is no PR to build on (cloud task, work folder, other repository), and
+    GitHub's answer itself (None when not asked), whose failing checks GN-111 names.
     Asked live on every form and submit, never cached: a PR merged a minute ago must
     not bring its commits in twice."""
     if not original or original.where != "local" or original.repo.casefold() != repo.casefold():
-        return "", ""
+        return "", "", None
     pr_ref = parse_pr_url(original.pr_url)
     if not pr_ref or pr_ref[0].casefold() != repo.casefold() or not is_task_branch(original.branch):
-        return "", ""
+        return "", "", None
     if original.merged:
-        return "", "merged"
+        return "", "merged", None
     live = await ctx.hub.pull_state(*pr_ref)
     state = live["state"] if live and live["state"] in ("open", "merged", "closed") else "unknown"
-    return (original.branch if state == "open" else ""), state
+    return (original.branch if state == "open" else ""), state, live
 
 
 def open_map_item(project, item_id: str, repo: str) -> bool:
@@ -282,6 +300,17 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
                 pending = {"project": project, "item": item}
                 break
     rendered_log = format_task_log(task.agent, log)
+    report = task_report(task, log)
+    # GN-111: one primary next step. Quota windows and agent availability are only
+    # read for a run stopped by a usage limit (reading Codex's logs is not free).
+    available = windows = None
+    if task.status == "failed" and report["failure"] == "quota":
+        available, windows = await asyncio.gather(
+            asyncio.to_thread(ctx.runner.agents_available),
+            asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home))
+    next_action = next_step.decide(task, report, pr_state, ctx.t, available=available, windows=windows)
+    if pending and next_action and next_action["kind"] == "merged":
+        next_action = None   # merged, but its map item is still open: ticking it is the next step
     now = time.time()   # one clock for the "running 6m" text and data-now (GN-110)
     # A worker launched from a chat conversation links back to it (CH-07).
     chat_thread = None
@@ -290,7 +319,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         if th:
             chat_thread = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
     return ctx.page(
-        request, "task.html", "tasks", task=task, report=task_report(task, log), pending=pending,
+        request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
         structured=parse_structured_report(task.summary), pr_state=pr_state, pr_files_url=pr_files_url,
         log="\n".join(rendered_log.splitlines()[-200:]), can_cancel=ctx.runner.can_cancel(task.id),
         report_error=report_error, ranking_job=ctx.store.record_task(task),
@@ -525,7 +554,7 @@ async def task_create(
         details_limit += len(ctx.followup_context(original))
     start_from = ""
     if original and not in_folder and where != "cloud":
-        start_from, _ = await followup_start(ctx, original, repo)
+        start_from, _, _ = await followup_start(ctx, original, repo)
     title, details = title.strip()[:200], details.strip()[:details_limit]
     if not title:
         raise HTTPException(400, "A title is needed")

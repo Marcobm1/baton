@@ -161,3 +161,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-110] 2026-12-03 Task rows as three-line cards, with running/last-step/took times
 - [x] [GN-117] 2026-12-03 Notification control: failures only, quiet hours, per-repo mute
 - [x] [GN-108] 2026-12-03 Typing in chat on the phone: Enter adds a line, composer stays above the keyboard
+- [x] [GN-111] 2026-12-03 One primary next step on the task page (retry, run again with another agent on quota, fix checks)

@@ -459,6 +459,15 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .spark span { flex: 1; background: var(--accent); border-radius: 3px 3px 1px 1px; opacity: .85; }
 .task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .8rem 0; }
 .task-actions:empty { display: none; }
+/* GN-111: the one primary next step, its muted reason beside it (under it on a phone). */
+.next-step { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; margin: .8rem 0 .3rem; }
+.next-step-primary { min-height: 44px; }
+.next-step-reason { flex: 1 1 16rem; min-width: 0; }
+.next-step-done { display: inline-flex; align-items: center; gap: .35rem; font-weight: 650; color: var(--ok); }
+.next-step-others { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin: 0; padding: 0; list-style: none; }
+.next-step-others li { display: inline-flex; align-items: center; gap: .4rem; }
+.next-step-others .btn { min-height: 44px; }
+@media (max-width: 560px) { .next-step-primary { flex: 1 1 100%; justify-content: center; } }
 .pr-state { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .45rem;
   margin: .65rem 0; padding: .5rem .7rem; border-radius: var(--radius-sm);
   border: 1px solid var(--line); background: var(--panel-2); }

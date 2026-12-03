@@ -577,6 +577,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-03 (baton status compact)
 
 ### Log
+- 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.
 - 2026-12-03 (claude-code): GN-66 closed: `docs/gemini-terms.md` records the 2026-12-01 terms (checked on antigravity.google/terms) and where each Huo use stands.
 - 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).
 - 2026-12-03 (codex): GN-117 saves notification preferences in SQLite and applies Telegram quiet hours to text, photos and retries. Verified the request payloads and the EN/ES form at 360/1280 px without JavaScript.
@@ -601,6 +602,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-02: Plain Telegram reports start with what the task was for ("De qué iba la tarea"), written from its description ([docs](docs/plain-telegram-reports.md#what-the-task-was-for-2026-12-02)).
 
 ### Done recently
+- 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
 - 2026-12-03: GN-117: Machines controls task notices, muted repositories and Telegram quiet hours ([docs](docs/machines.md#notification-preferences-gn-117)).
 - 2026-12-03: GN-110: task rows are three-line cards, and the task page says "running 6m · last step 3m ago" (amber after 10 min) and "took 4m" ([docs](docs/task-details.md#task-rows-and-task-times-gn-110-2026-12-03)).
 - 2026-12-03: GN-107: typed text in the New task form, chat composers and Town Hall forms survives a reload ("Draft restored · Discard"; cleared on submit, never over a prefill, 7 days; [docs](docs/drafts.md)).

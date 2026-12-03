@@ -20,8 +20,23 @@
     {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
     {% if task.diff_stat %} · <span class="diff-chip"><span class="diff-ins">+{{ task.diff_stat.insertions }}</span> <span class="diff-del">-{{ task.diff_stat.deletions }}</span> · {{ task.diff_stat.files }} {{ t.files_changed }}</span>{% endif %}</p>
 
+  {% if next_step %}
+  {# GN-111: one primary action with its reason; the other actions below stay secondary.
+     Plain links: a follow-up opens the editable New task form, never the queue directly. #}
+  <section class="next-step next-{{ next_step.kind }}" aria-label="{{ t.next_step_label }}" data-next-step="{{ next_step.kind }}">
+    {% if next_step.href %}<a class="btn next-step-primary" href="{{ next_step.href }}">{{ next_step.label }}{% if next_step.kind == 'merge' %} ↗{% endif %}</a>
+    {% else %}<span class="next-step-done">{{ icon('check') }} {{ next_step.label }}</span>{% endif %}
+    <span class="next-step-reason small muted">{{ next_step.reason }}</span>
+    {% if next_step.others %}
+    <ul class="next-step-others" aria-label="{{ t.next_others_label }}">
+      {% for o in next_step.others %}<li><a class="btn ghost small" href="{{ o.href }}">{{ o.label }}</a> <span class="small muted">{{ o.note }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
   <div class="task-actions">
-    {% if task.pr_url %}<a class="btn" href="{{ task.pr_url }}">{{ t.open_pr_link }} ↗</a>
+    {% if task.pr_url and not (next_step and next_step.kind == 'merge') %}<a class="btn{% if next_step %} ghost{% endif %}" href="{{ task.pr_url }}">{{ t.open_pr_link }} ↗</a>
     {% elif task.branch and report.pushed %}<a class="btn ghost small" href="https://github.com/{{ task.repo }}/tree/{{ task.branch|urlencode }}">{{ task.branch }} ↗</a>{% endif %}
     {% if task.issue_url %}<a class="btn" href="{{ task.issue_url }}">{{ t.open_issue_link }} ↗</a>{% endif %}
     {% if not pending and task.finished %}<a class="btn ghost" href="/tasks/new?followup={{ task.id|urlencode }}">{{ t.continue_task }}</a>{% endif %}
@@ -142,9 +157,9 @@
     <p class="muted">{{ t.cloud_after }}</p>
   {% else %}
     {% if report.failure or task.message or task.status != 'done' %}
-    <p><strong>{{ t.result }}</strong> · {{ t['failure_' ~ report.failure] if report.failure else task.message|stored or t['st_' ~ task.status] }}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
+    <p><strong>{{ t.result }}</strong> · {% if report.failure == 'quota' %}{{ t.failure_quota|format(agents.get(task.agent, task.agent)) }}{% elif report.failure %}{{ t['failure_' ~ report.failure] }}{% else %}{{ task.message|stored or t['st_' ~ task.status] }}{% endif %}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
     {% endif %}
-    {% if report.reason %}<p>{{ t.oc_cli_reason if task.agent == 'opencode' else t.cli_reason }} · {{ report.reason }}</p>{% endif %}
+    {% if report.reason %}<p>{{ t.oc_cli_reason if task.agent == 'opencode' else (t.codex_cli_reason if task.agent == 'codex' else t.cli_reason) }} · {{ report.reason }}</p>{% endif %}
     {% if not task.summary and report.summary %}<p><strong>{{ t.agent_summary }}</strong> · {{ report.summary|truncate(240) }}</p>{% endif %}
     {% if report.checks and not task.summary %}<p><strong>{{ t.checks }}</strong> · {{ report.checks|truncate(240) }}</p>{% endif %}
   {% endif %}

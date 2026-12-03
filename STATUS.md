@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: GN-111: the task page leads with one next step and its reason (retry, run again with the agent with most quota left, fix checks, resolve conflicts, open PR); Codex/OpenCode usage limits detected ([docs](docs/task-details.md#one-primary-next-step-gn-111-2026-12-03)).
 - 2026-12-03: GN-108: on touch screens Enter adds a line in both chats (the button sends), the tab bar hides while typing and the viewport resizes to the keyboard ([docs](docs/chat-typing-phone.md)).
 - 2026-12-03: GN-103: a Docker Desktop outage shows on /machines and goes to Telegram once, with the crash log line and the known fix, then "recovered" ([docs](docs/machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
-- 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -28,8 +28,6 @@ links:
   `?q=` over title, repo and summary plus agent and "PR open" chips in `routes/tasks.py`, kept by the pager and the
   status/repo chips; filter before `task_card.card` runs. Verify with route tests and a 360 px browser check (light/dark).
   Recommended: claude-code, sonnet, high
-- [ ] [GN-111] One primary next step on the task page (retry, run again with another agent on quota, fix checks) (after: GN-110)
-  Recommended: claude-code, opus, high
 - [ ] [GN-112] "Needs you" badge on Tasks with seen state and "Mark all seen" (after: GN-109)
   Reuse `task_card.needs_owner` (open PR, owner checkpoint) so the badge and the rows' "Your turn" agree.
   Recommended: claude-code, opus, high
@@ -74,9 +72,9 @@ links:
 - 2026-12-02 (claude-code): HU-09: a cut publication is undone, never rolled forward; only a fully restored folder settles `failed`, else `unresolved` ([docs](docs/orchestration-bridge.md#all-or-nothing-publication-and-deletion-evidence-hu-09-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): GN-111: `baton/next_step.py` decides the step; `task_new` honours `?followup=&agent=&model=` and prefills `&step=`; `task_report._limit_failure` (Codex/OpenCode); `tests/test_next_step.py`.
 - 2026-12-03 (claude-code): GN-108: `BatonChat.bindComposerKeys` (chat-common.js) replaces both Enter handlers; `html.composer-focus` hides the tab bar; viewport meta gets `interactive-widget=resizes-content`; `tests/test_chat_composer_browser.py`.
 - 2026-12-03 (claude-code): self-update gives `pytest` 30 minutes (was 15; the update to cf73234 timed out and rolled back); added GN-122 to make the suite faster.
 - 2026-12-03 (claude-code): GN-103: `baton/docker_watch.py` checks the engine on the minute tick (every 3 min, 2 failures) and uses the alert engine (`docker_down`, `set_condition`, `on_resolved`); `BATON_DOCKER_WATCH=0` turns it off.
 - 2026-12-03 (codex): GN-104 retries failed tests once by exact ID and shows the recovered test names after restart ([docs](docs/self-update.md#retrying-failed-tests-once-gn-104-2026-12-03)).
 - 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](docs/orca-t3code-review-2.md)).
-- 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.

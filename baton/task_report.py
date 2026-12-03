@@ -148,10 +148,21 @@ def format_task_log(agent: str, log: str) -> str:
     return log
 
 
+# What a CLI says when the account's usage limit stops it. Claude: "You've hit your
+# weekly limit"; Codex: "You've hit your usage limit…", "Quota exceeded…", "…429 Too
+# Many Requests"; OpenCode: the provider's "Rate limit exceeded" / 429.
+_QUOTA_RE = re.compile(r"rate.limit|usage.limit|hit your (?:session |weekly )?limit|"
+                       r"quota.{0,30}(?:exceed|exhaust)|out of (?:usage|credits)|"
+                       r"insufficient_quota|too many requests", re.I)
+# GN-111: Codex and OpenCode only count as stopped by a limit when one of the last
+# lines is an error the CLI printed ("ERROR: …", "Error: …", "AI_APICallError: …",
+# a JSON error event), not when the agent's own answer talks about rate limits.
+_ERROR_LINE_RE = re.compile(r"(?:^|[\s\[\]()>|■│])(?:[A-Za-z_]*Error|ERROR|error)\b\s*[:\]]"
+                            r"|stream error|\"type\"\s*:\s*\"(?:error|turn\.failed)\"")
+
+
 def _claude_failure(reason: str) -> str:
-    if re.search(r"rate.limit|usage.limit|hit your (?:session |weekly )?limit|"
-                 r"quota.{0,30}(?:exceed|exhaust)|out of (?:usage|credits)|"
-                 r"insufficient_quota|too many requests", reason, re.I):
+    if _QUOTA_RE.search(reason):
         return "quota"
     model = r"(?:model|fable|mythos)"
     restriction = (r"(?:additional access|extra usage|not (?:available|enabled|allowed) "
@@ -180,6 +191,19 @@ def _opencode_failure(lines: list[str], is_opencode: bool) -> tuple[str, str]:
     joined = " ".join(lines[-6:])[-1000:]
     if _OPENCODE_GO_RE.search(joined) or (is_opencode and re.search(r"insufficient balance", joined, re.I)):
         return "opencode_go", joined
+    return "", ""
+
+
+def _limit_failure(output: str) -> tuple[str, str]:
+    """("quota", the CLI's error line) when Codex or OpenCode stopped on a usage limit.
+
+    Reads the raw tail of the run, not `_agent_lines()`: for Codex those keep only
+    the assistant's turns and would drop the CLI's own "ERROR:" line. Gemini runs
+    are never classified this way (GN-111 leaves them out for now)."""
+    tail = [line.strip() for line in output.splitlines() if line.strip()][-8:]
+    for line in reversed(tail):
+        if _ERROR_LINE_RE.search(line) and _QUOTA_RE.search(line):
+            return "quota", line[-1000:]
     return "", ""
 
 
@@ -227,6 +251,8 @@ def task_report(task: Task, log: str) -> dict:
             reason = " ".join(lines[-4:])[-1000:]
             if reason:
                 failure = _claude_failure(reason)
+        elif task.agent in ("codex", "opencode") and finish and int(finish[1]):
+            failure, reason = _limit_failure(output)
 
     fields = {}
     for line in lines:

@@ -85,11 +85,17 @@ configured clone to confirm the Git registration and task branch. This also
 finds old worktrees whose task no longer has a saved path. Git checks tracked,
 untracked and ignored files and removes the worktree without `--force`. Locked
 worktrees, paths outside the task worktree directory, folders without a matching
-task, and configured work folders stay in place.
+task, and configured work folders stay in place. The task branch's checked-out
+commit must be reachable from an `origin` remote-tracking ref in the local clone.
+This keeps a worktree with local commits that Baton cannot confirm were
+published and lets the scan run offline. Active tasks and branches used by
+queued or running follow-ups also keep their worktrees.
 
-A restart marks interrupted tasks failed. Run the prune after any processes
-from the previous server have stopped. The new server has no process handles
-for those runs, so it leaves their worktrees for this explicit cleanup.
+A restart marks interrupted tasks failed. Run the CLI prune after any
+processes from the previous server have stopped. The CLI has no minimum age
+and can also check old records without a finish timestamp. The
+[Machines card and daily cleanup](machines.md#disk-and-worktrees-gn-119)
+always apply the saved retention period.
 
 The regression tests use temporary Git repositories and fake agents. They
 exercise clean and dirty endings, a failed Git removal, a restart, and a

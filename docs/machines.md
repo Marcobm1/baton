@@ -3,6 +3,34 @@
 Baton monitors **this computer** automatically and can receive read-only
 health heartbeats from extra computers or servers (over Tailscale or HTTPS).
 
+## Disk and worktrees (GN-119)
+
+The **Disk and worktrees** card on **Machines** previews the number of eligible
+local task worktrees and the estimated total size of their regular files. The
+estimate skips links and junctions. **Clean now** checks eligibility again
+before removing worktrees, then shows the count actually removed. Both forms
+work without JavaScript and use the same cross-site protection as other Machine
+settings.
+
+Automatic cleanup starts off, with a retention period of seven days. The
+retention period applies to the preview and **Clean now** too. For example, with
+seven days selected, a task finished six days ago keeps its worktree so a
+follow-up can still use it. Tasks without a known finish time stay in place.
+The retention setting and the last automatic run date live in SQLite. When
+enabled, the background loop runs cleanup on its first tick each local day,
+including after a restart if the date has not been claimed yet.
+
+All three paths reuse the [CLI cleanup checks](cancelling-tasks.md#cleaning-up-leftover-worktrees).
+The card and the daily run log each removed task ID in Baton's server log.
+The regression tests use disposable Git repositories for the preview, POST,
+retention guards, and daily runs across a restart. Opt-in browser checks use the
+shared Playwright fixture at 360 and 1280 px in light and dark themes, with
+English and Spanish text and JavaScript disabled.
+
+The [review](orca-t3code-review-2.md#accepted-gn-107-to-gn-121) drew on Orca's
+separate preview and cleanup policy. Baton uses one finished-task retention
+setting and keeps local branches. [Orca policy at `17768dba`](https://github.com/stablyai/orca/blob/17768dba/src/shared/workspace-cleanup/workspace-cleanup-policy.ts)
+
 ## Phase M1: Local + remote machines & push agent (2026-11-25)
 
 - **Push architecture (read-only):** remote machines run

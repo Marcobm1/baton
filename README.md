@@ -368,8 +368,10 @@ has started committing the result (a matter of seconds) the task can no longer
 be cancelled. The button uses the same cross-site protection as the task form.
 See [`docs/cancelling-tasks.md`](docs/cancelling-tasks.md) for the details.
 
-For leftovers from finished tasks, run `baton prune-worktrees` to preview
-eligible folders. Use `baton prune-worktrees --apply` to remove them.
+For leftovers from finished tasks, open **Machines → Disk and worktrees** to
+preview eligible folders, clean them now, or enable daily cleanup. From a
+terminal, use `baton prune-worktrees` to preview or pass `--apply` to remove
+eligible folders.
 See [worktree cleanup](docs/cancelling-tasks.md#cleaning-up-leftover-worktrees).
 
 On Windows Baton calls `opencode.exe` directly, never npm's `opencode.cmd`

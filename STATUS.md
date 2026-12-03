@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Search and filters on /tasks, with a search bar above the phone tab bar"
 updated: 2026-12-03
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,10 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: GN-119: /machines previews reclaimable worktrees and offers manual or opt-in daily cleanup ([docs](docs/machines.md#disk-and-worktrees-gn-119)).
+
 - 2026-12-03: GN-111: the task page leads with one next step and its reason (retry, run again with the agent with most quota left, fix checks, resolve conflicts, open PR); Codex/OpenCode usage limits detected ([docs](docs/task-details.md#one-primary-next-step-gn-111-2026-12-03)).
 - 2026-12-03: GN-108: on touch screens Enter adds a line in both chats (the button sends), the tab bar hides while typing and the viewport resizes to the keyboard ([docs](docs/chat-typing-phone.md)).
-- 2026-12-03: GN-103: a Docker Desktop outage shows on /machines and goes to Telegram once, with the crash log line and the known fix, then "recovered" ([docs](docs/machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -25,8 +26,9 @@ links:
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
 - [ ] [GN-109] Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
-  `?q=` over title, repo and summary plus agent and "PR open" chips in `routes/tasks.py`, kept by the pager and the
-  status/repo chips; filter before `task_card.card` runs. Verify with route tests and a 360 px browser check (light/dark).
+  In `routes/tasks.py`, filter title, repo and summary with `?q=` before building cards. Add agent and "PR open" chips
+  and preserve filters in pagination and status/repo links. Verify with route tests and a 360 px light/dark browser
+  check of the search bar above the phone tab bar. [Review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
   Recommended: claude-code, sonnet, high
 - [ ] [GN-112] "Needs you" badge on Tasks with seen state and "Mark all seen" (after: GN-109)
   Reuse `task_card.needs_owner` (open PR, owner checkpoint) so the badge and the rows' "Your turn" agree.
@@ -41,8 +43,7 @@ links:
   Recommended: claude-code, sonnet, high
 - [ ] [GN-118] "Can't reach Huo" offline page and an Android share target into New task
   Recommended: claude-code, sonnet, high
-- [ ] [GN-119] Worktree cleanup card on /machines (preview, Clean now, optional daily run)
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [GN-119] 2026-12-03 Worktree cleanup card on /machines (preview, Clean now, optional daily run)
 - [ ] [GN-120] Patch view on the phone: sticky file header, viewed marks, no nested scroller
   Recommended: claude-code, sonnet, high
 - [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
@@ -62,6 +63,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-12-03 (codex): GN-119: Machines cleanup always respects retention, and shared pruning checks publication using the clone's origin refs ([docs](docs/machines.md#disk-and-worktrees-gn-119)).
 - 2026-12-03 (claude-code): GN-103: a Docker outage is one `docker_down` alert (one open alert, one Telegram message) after 2 failed checks; Baton only reads Docker's log, never repairs ([docs](docs/machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
 - 2026-12-03 (claude-code): GN-66: Antigravity's new section 6 permits running unmodified `agy` as a subagent, headless or over ACP; Huo never touches its tokens, so no Gemini use is switched off ([docs](docs/gemini-terms.md#new-terms-2026-12-01-gn-66)).
 - 2026-12-03 (claude-code): GN-101: a Codex turn is each tool item (counted when it starts) or agent message in `codex exec --json`; the item past the cap stops the container; the report is the last agent message ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
@@ -69,12 +71,11 @@ links:
 - 2026-12-02 (claude-code): HU-10: one `--internal` network + allowlist proxy per turn; only CLIs with an enforced turn cap (Claude, OpenCode) run; colleague turns hold quota ([docs](docs/orchestration-bridge.md#provider-network-turn-caps-and-one-quota-admission-hu-10-2026-12-02)).
 - 2026-12-02 (gemini): GN-77: ACP, Claude and Codex chats emit `permission_done` under `cond` before writing the reply to the subprocess, and `permission` before starting its timer ([docs](docs/agents-chat.md#approval-timeout-ordering-gn-77-2026-12-02)).
 - 2026-12-02 (gemini): GN-88: isolate desktop rail vs chat drawer `[data-sidebar-toggle]`, restore focus on Escape across menus/popovers/`<dialog>`s, vary status dots by shape, and enforce 44 px phone targets ([docs](docs/design.md#accessible-script-built-menus-and-dialogs-gn-88-2026-12-02)).
-- 2026-12-02 (claude-code): HU-09: a cut publication is undone, never rolled forward; only a fully restored folder settles `failed`, else `unresolved` ([docs](docs/orchestration-bridge.md#all-or-nothing-publication-and-deletion-evidence-hu-09-2026-12-02)).
 
 ## Log
+- 2026-12-03 (codex): GN-119 adds a CSRF-protected cleanup card and a daily run recorded in SQLite, with disposable Git and no-JavaScript browser checks.
 - 2026-12-03 (claude-code): GN-111: `baton/next_step.py` decides the step; `task_new` honours `?followup=&agent=&model=` and prefills `&step=`; `task_report._limit_failure` (Codex/OpenCode); `tests/test_next_step.py`.
 - 2026-12-03 (claude-code): GN-108: `BatonChat.bindComposerKeys` (chat-common.js) replaces both Enter handlers; `html.composer-focus` hides the tab bar; viewport meta gets `interactive-widget=resizes-content`; `tests/test_chat_composer_browser.py`.
 - 2026-12-03 (claude-code): self-update gives `pytest` 30 minutes (was 15; the update to cf73234 timed out and rolled back); added GN-122 to make the suite faster.
 - 2026-12-03 (claude-code): GN-103: `baton/docker_watch.py` checks the engine on the minute tick (every 3 min, 2 failures) and uses the alert engine (`docker_down`, `set_condition`, `on_resolved`); `BATON_DOCKER_WATCH=0` turns it off.
 - 2026-12-03 (codex): GN-104 retries failed tests once by exact ID and shows the recovered test names after restart ([docs](docs/self-update.md#retrying-failed-tests-once-gn-104-2026-12-03)).
-- 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](docs/orca-t3code-review-2.md)).

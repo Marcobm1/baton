@@ -107,3 +107,42 @@ Telegram report as three short parts: what happened, why it matters, what Marco
 must do. Models are tried in a fallback queue edited on `/machines`
 (`POST /machines/notify/plain`); if all fail, the Detailed report above goes
 out unchanged. Details: [plain-telegram-reports.md](plain-telegram-reports.md).
+
+## Notification preferences (GN-117)
+
+Open **Machines → Mobile notifications** and save the preferences beside the
+Telegram report style. The native form works without JavaScript.
+
+- **All** (default) sends the existing task notices for finished tasks,
+  failures and chains stopped by an upstream task. **Failures only** sends
+  failed tasks. **Off** disables task notices. `BATON_NOTIFY_TASKS=0` disables
+  them regardless of the choice on Machines.
+- **Muted repositories** takes one GitHub `owner/repo` per line. A case-insensitive
+  full-name match skips every task notice for that repository, including failures,
+  on both Telegram and webhooks. Approval requests always go through their own
+  delivery path, even if task notifications are off or the repository is muted.
+- **Telegram quiet hours** start disabled, with `23:00–07:30` and `Europe/Madrid`
+  filled in. Use an IANA zone such as `America/New_York` to change the local clock.
+  The start minute is quiet and the end minute is audible. For the default window,
+  23:00 and midnight are quiet, and 07:30 is audible. An enabled window needs
+  distinct start and end times. `zoneinfo` uses IANA time-zone data, with the
+  pinned `tzdata` package supplying it on Windows.
+- Quiet hours use Telegram's `disable_notification` at delivery time for text,
+  photos and the plain-text retry of an HTML report. Approval requests stay
+  audible. Failures and critical alerts stay audible by default and have a
+  separate opt-in to deliver them silently. The webhook keeps its usual payload
+  and delivery timing. [Telegram text and photo options](https://core.telegram.org/bots/api#sendmessage)
+
+The form saves one JSON value in SQLite `meta` under `notify_preferences` so a
+save applies the whole set together. The task filter runs before finding photos
+or building a report. A delivery worker checks the clock after a potential
+plain-language rewrite.
+
+The [review](orca-t3code-review-2.md#accepted-gn-107-to-gn-121) drew on Orca's
+separate completion and input settings and per-source mute. Baton uses the task
+repository as the mute key and Telegram for silent delivery. [Orca reference at `17768dba`](https://github.com/stablyai/orca/blob/17768dba/src/shared/notifications/notification-settings-types.ts)
+
+`tests/test_notify_preferences.py` exercises filtering, persistence, the Madrid
+clock in winter and summer, and the request payloads with HTTP mocks.
+`tests/test_notify_preferences_browser.py` checks the native form with JavaScript
+disabled in English and Spanish, at 360 and 1280 px in both themes.

@@ -804,6 +804,9 @@ def test_check5_and_check6_readonly_folder_write_fails_closed_and_missing_bridge
     rec = bridge.submit_attempt(_attempt_request("read_only", 1), ro_spec)
     done = _wait_for_task(store, rec.queue_task_id)
     assert sandbox_calls[0]["read_only"] is True
+    # Python and pytest must not write __pycache__ or .pytest_cache (HU-05 pilot).
+    assert sandbox_calls[0]["extra_env"]["PYTHONDONTWRITEBYTECODE"] == "1"
+    assert sandbox_calls[0]["extra_env"]["PYTEST_ADDOPTS"] == "-p no:cacheprovider"
     assert done.status == "failed"
     assert "Policy violation" in done.message and "rogue.txt" in done.message
     assert bridge.lookup(rec.key).outcome == HostOutcome.POLICY_VIOLATION

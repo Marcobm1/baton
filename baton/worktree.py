@@ -10,7 +10,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Iterator
+from typing import TYPE_CHECKING, Callable, Iterable, Iterator
 
 from .git_lock import GitLockError, is_lock_error, run_locked
 from .ping import _NO_WINDOW
@@ -105,6 +105,7 @@ def task_worktree_path(data_dir: Path, task: Task) -> Path | None:
 
 def remove_clean_worktree(
     repo_dir: Path, wt: Path, branch: str, *, preview: bool = False, git: Callable[..., str] = git_run,
+    require_published: bool = False,
 ) -> str:
     """Leave a reason when kept, or return an empty string on success."""
     def remove() -> str:
@@ -128,6 +129,11 @@ def remove_clean_worktree(
         if git(wt, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--ignored",
                "--ignore-submodules=none"):
             return "contains changes, untracked files, or ignored files"
+        # A local branch alone only protects commits until somebody deletes it.
+        # Use the clone's record of origin so maintenance needs no network or credentials.
+        if require_published and not git(wt, "for-each-ref", "--count=1", "--format=%(refname)",
+                                         "--contains=HEAD", "refs/remotes/origin/"):
+            return "HEAD is not known to be published on origin"
         if not preview:
             if wt.resolve() != wt:
                 return "the worktree path changed during the check"
@@ -139,18 +145,34 @@ def remove_clean_worktree(
     return run_locked(repo_dir, remove)
 
 
-def prune_task_worktrees(store: TaskStore, repos: LocalRepos, *, apply: bool = False) -> Iterator[tuple[str, str]]:
+def prune_task_worktrees(
+    store: TaskStore, repos: LocalRepos, *, apply: bool = False,
+    finished_before: float | None = None, work_folders: Iterable[Path] = (),
+    on_candidate: Callable[[Path], None] | None = None,
+) -> Iterator[tuple[str, str]]:
     """Yield the result for each existing worktree belonging to a finished local task."""
-    for task in store.all():
-        if not task.finished:
+    folders = {folder.expanduser().resolve() for folder in work_folders}
+    tasks = store.all()
+    active = [task for task in tasks if task.status in ("running", "queued")]
+    active_paths = {Path(task.worktree).resolve() for task in active if task.worktree}
+    followup_branches = {(task.repo.casefold(), task.start_from) for task in active if task.start_from}
+    for task in tasks:
+        if not task.finished or (finished_before is not None
+                                 and (not task.finished_at or task.finished_at > finished_before)):
             continue
         try:
             wt = task_worktree_path(store.dir, task)
-            if wt is None or not wt.is_dir():
+            if wt is None or any(wt.is_relative_to(folder) or folder.is_relative_to(wt) for folder in folders):
+                continue
+            if wt in active_paths or (task.repo.casefold(), task.branch) in followup_branches or not wt.is_dir():
                 continue
             repo = repos.get(task.repo)
-            reason = (remove_clean_worktree(repo, wt, task.branch, preview=not apply)
-                      if repo else "local clone not configured")
+            if not repo:
+                reason = "local clone not configured"
+            elif any(repo.resolve().is_relative_to(folder) for folder in folders):
+                reason = "the configured clone is in a work folder"
+            else:
+                reason = remove_clean_worktree(repo, wt, task.branch, preview=not apply, require_published=True)
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             yield task.id, f"Kept ({type(exc).__name__}): Git or the worktree could not be checked or removed"
             continue
@@ -160,6 +182,8 @@ def prune_task_worktrees(store: TaskStore, repos: LocalRepos, *, apply: bool = F
             store.clear_worktree(task)
             yield task.id, "Removed"
         else:
+            if on_candidate is not None:
+                on_candidate(wt)
             yield task.id, "Would remove"
 
 

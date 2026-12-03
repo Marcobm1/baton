@@ -287,16 +287,19 @@ def cmd_monitor_agent(args) -> int:
 
 
 def cmd_prune_worktrees(args) -> int:
-    from .config import _load_dotenv, configured_data_dir
+    from .config import _load_dotenv, configured_data_dir, parse_work_folders
     from .task_store import TaskStore
     from .worktree import LocalRepos, prune_task_worktrees
 
     env_file = Path(os.environ.get("BATON_ENV_FILE", ".env"))
-    for key in ("BATON_LOCAL_ROOT", "BATON_LOCAL_PATHS"):
+    for key in ("BATON_LOCAL_ROOT", "BATON_LOCAL_PATHS", "BATON_WORK_FOLDERS"):
         _load_dotenv(env_file, only=key)
     repos = LocalRepos(os.environ.get("BATON_LOCAL_ROOT", ""), os.environ.get("BATON_LOCAL_PATHS", ""))
+    folders = [Path(path) for _, path in parse_work_folders(os.environ.get("BATON_WORK_FOLDERS", ""))]
     print("Applying worktree cleanup." if args.apply else "Preview only. Use --apply to remove candidates.")
-    for task_id, result in prune_task_worktrees(TaskStore(configured_data_dir()), repos, apply=args.apply):
+    for task_id, result in prune_task_worktrees(
+        TaskStore(configured_data_dir()), repos, apply=args.apply, work_folders=folders,
+    ):
         print(f"{task_id}: {result}")
     return 0
 

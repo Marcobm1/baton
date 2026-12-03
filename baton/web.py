@@ -65,6 +65,7 @@ from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
 from .workflow_bridge import PolicyExecutionBridge
+from .worktree_cleanup import WorktreeCleanup
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 
@@ -196,6 +197,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         folders=lambda: {"folder:" + work_folder_slug(name): Path(raw).expanduser()
                          for name, raw in settings.work_folders},
     )
+    worktree_cleanup = WorktreeCleanup(store, runner.repos, list(runner.folders().values()))
     # Town Hall orchestration (HU-03): objectives run on this same queue through
     # the policy bridge (HU-01), which only governs tasks carrying a policy_key.
     policy_bridge = PolicyExecutionBridge(
@@ -313,6 +315,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         orchestration=orchestration,
         ranking=ranking,
         runner=runner,
+        worktree_cleanup=worktree_cleanup,
         updater=updater,
         update_requested=update_requested,
         templates=templates,
@@ -359,6 +362,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("token usage", ctx.refresh_usage)
         steps.run("machines and alerts", _machines_and_alerts)
         steps.run("Docker engine", docker_watch.tick)
+        steps.run("worktree cleanup", worktree_cleanup.tick)
         if scheduler.enabled:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)

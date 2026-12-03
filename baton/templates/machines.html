@@ -127,6 +127,37 @@
   {% endif %}
 
   <div class="mach-drawers">
+    <section class="mach-card worktree-card" id="worktrees" aria-labelledby="worktrees-title">
+      <h3 class="mach-name" id="worktrees-title">{{ t.wt_title }}</h3>
+      {% if cleanup_notice %}<p class="mach-ok" role="status">{{ cleanup_notice }}</p>{% endif %}
+      <div class="worktree-preview">
+        <p>
+          <strong>{{ t.wt_preview_one if cleanup_count == 1 else t.wt_preview_many.format(count=cleanup_count) }}</strong>
+          {% if cleanup_count %}
+          <span class="muted small"> · {{ t.wt_unknown_size if cleanup_size is none else
+            (cleanup_size ~ ' B' if cleanup_size < 1024 else cleanup_size|filesizeformat(true)) }}</span>
+          {% endif %}
+        </p>
+        <form method="post" action="/machines/worktrees/clean">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn ghost small"{% if not cleanup_count %} disabled{% endif %}>{{ t.wt_clean }}</button>
+        </form>
+      </div>
+      <form method="post" action="/machines/worktrees/settings" class="worktree-settings">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="worktree-toggle small">
+          <input type="checkbox" name="enabled" value="true"{% if cleanup_enabled %} checked{% endif %}>
+          {{ t.wt_daily }}
+        </label>
+        <label class="worktree-days small">
+          {{ t.wt_days }}
+          <input type="number" name="days" value="{{ cleanup_days }}" min="1" max="{{ cleanup_max_days }}" required>
+        </label>
+        <p class="muted small">{{ t.wt_hint }}</p>
+        <button type="submit" class="btn ghost small">{{ t.save }}</button>
+      </form>
+    </section>
+
     <details class="mach-drawer"{% if error %} open{% endif %}>
       <summary>{{ icon('plus') }} {{ t.mach_add_title }}</summary>
       <form method="post" action="/machines/add" class="mach-add-row">

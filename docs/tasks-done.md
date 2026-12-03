@@ -74,6 +74,7 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, sonnet, low
 - [x] [HU-14] 2026-12-03 Refuse stale quota readings in pilot admission ([HU-13](https://github.com/Marcobm1/townhall/pull/34)).
 - [x] [GN-100] 2026-12-03 (Marco) Start Docker Desktop, run `baton egress-check claude-code` and `baton egress-check opencode`, confirm the HU-10 pilot profile (done by claude-code with Marco's permission: both PASS, evidence in `<data>/egress-checks/`)
+- [x] [GN-66] 2026-12-03 Obsolete: the Antigravity terms changed on 2026-12-01 and now permit Huo's uses (unmodified `agy` as a subagent, headless or over ACP); nothing switched off ([docs](docs/gemini-terms.md#new-terms-2026-12-01-gn-66))
 - [x] [GN-101] 2026-12-03 Count Codex turns on the host so Codex can work and review in orchestration
 
 ### Interface (UI)

@@ -30,6 +30,9 @@
   var mkEl = BC.el, md = BC.md, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var attachCopyButton = BC.attachCopyButton, createAssistantBubble = BC.createAssistantBubble;
   var scroller = BC.createScroller(scrollBtn, scrollEl);
+  // What is typed here survives a reload and follows the conversation (GN-107).
+  var drafts = window.BatonDrafts ? window.BatonDrafts.field(text, { before: form }) : { switchTo: function () {}, rekey: function () {}, drop: function () {} };
+  function draftKey(id) { return "chat:local:" + (id || "new"); }
   var attachments = BC.createAttachments(root, text, {
     csrf: csrf, T: T,
     // A local model's context is known, so a document's chip can say how much of it it takes.
@@ -181,7 +184,7 @@
       delConfirm: T.del_confirm
     },
     onAfterRename: function () { sidebar.refresh(threadId); },
-    onAfterDelete: function () { startNew(); sidebar.refresh(""); }
+    onAfterDelete: function () { drafts.drop(); startNew(); sidebar.refresh(""); }
   });
 
   try { var eff = localStorage.getItem("baton-chat-effort"); if (eff && effortSel.querySelector('option[value="' + CSS.escape(eff) + '"]')) effortSel.value = eff; } catch (e) {}
@@ -314,6 +317,7 @@
       agent: "local", model: modelSel.value, effort: effortSel.value
     }).then(function (th) {
       threadId = th.id;
+      drafts.rekey(draftKey(threadId));
       header.setThread(threadId, th.title || "");
       history.replaceState(null, "", "/chat?agent=local&thread=" + encodeURIComponent(threadId));
       return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/messages", "POST", payload);
@@ -346,6 +350,7 @@
 
   function applyThread(th) {
     threadId = th.id || "";
+    drafts.switchTo(draftKey(threadId));
     lastUsedTokens = 0;
     header.setThread(threadId, th.title || "");
     if (th.model && modelSel.querySelector('option[value="' + CSS.escape(th.model) + '"]')) {
@@ -372,6 +377,7 @@
     clearQueue();
     abortActive();
     threadId = "";
+    drafts.switchTo(draftKey(""));
     lastUsedTokens = 0;
     attachments.clear();
     header.setThread("", "");
@@ -404,7 +410,7 @@
     onSelect: function (th) { loadThread(th.id); },
     onRenamedActive: function (title) { header.setTitle(title); },
     onActiveMeta: function (th) { if (th && th.title) header.setTitle(th.title); },
-    onDeletedActive: startNew
+    onDeletedActive: function () { drafts.drop(); startNew(); }
   });
 
   // ----------------------------------------------------------- messages & tools
@@ -1046,6 +1052,7 @@
   if (boot.active_thread && boot.active_thread.agent === "local") {
     applyThread(boot.active_thread);
   } else {
+    drafts.switchTo(draftKey(""));
     renderAll();
     showState();
     syncHarnessUi();

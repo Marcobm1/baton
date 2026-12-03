@@ -66,8 +66,10 @@ def default_log_path() -> Path:
 
 def hide_home(text: str, home: Path) -> str:
     """Replace the user's home folder (written with `\\`, `/` or `\\\\`) with `<HOME>`."""
-    raw = str(home)
-    variants = {raw.replace("\\", "\\\\"), raw.replace("\\", "/"), raw}
+    # Build every spelling from the forward-slash form, so it works whichever
+    # OS turned `home` into a string (Linux keeps `C:/Users/x` with `/`).
+    forward = str(home).replace("\\", "/")
+    variants = {forward, forward.replace("/", "\\"), forward.replace("/", "\\\\")}
     for variant in sorted((v for v in variants if len(v) > 3), key=len, reverse=True):
         text = re.sub(re.escape(variant), "<HOME>", text, flags=re.IGNORECASE)
     return text

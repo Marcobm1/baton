@@ -110,6 +110,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-99] 2026-12-02 Telegram reports rewritten in plain language by a small model, with a fallback queue
 - [x] [GN-105] 2026-12-03 Ignore `.env` backups in Git
 - [x] [GN-104] 2026-12-03 Self-update: rerun the failing tests once before rolling back
+- [x] [GN-103] 2026-12-03 Say on /machines and Telegram when Docker Desktop is down or crashed, with the known fix
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
@@ -158,3 +159,4 @@ to these IDs; agents do not need to read it.
 ### Phone and everyday UX, from Orca and T3 Code (UX)
 - [x] [GN-107] 2026-12-03 Drafts survive in the task form, chat and Town Hall
 - [x] [GN-110] 2026-12-03 Task rows as three-line cards, with running/last-step/took times
+- [x] [GN-117] 2026-12-03 Notification control: failures only, quiet hours, per-repo mute

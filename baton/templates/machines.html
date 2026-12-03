@@ -27,7 +27,7 @@
       <div class="alert-main">
         <span class="alert-sev sev-{{ a.severity }}">{{ t['al_sev_' ~ a.severity] }}</span>
         <strong>{{ a.machine_name }}</strong>
-        <span>{{ a.message }}</span>
+        <span class="alert-msg">{{ a.message }}</span>
         <span class="alert-meta">{{ a.opened_at|when }}{% if a.acked_at %} · {{ t.al_acked }}{% endif %}</span>
       </div>
       {% if not a.acked_at %}

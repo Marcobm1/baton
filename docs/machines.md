@@ -146,3 +146,43 @@ repository as the mute key and Telegram for silent delivery. [Orca reference at 
 clock in winter and summer, and the request payloads with HTTP mocks.
 `tests/test_notify_preferences_browser.py` checks the native form with JavaScript
 disabled in English and Spanish, at 360 and 1280 px in both themes.
+
+## Docker Desktop down or crashed (GN-103, 2026-12-03)
+
+On 2026-12-03 Docker Desktop 4.75 crashed at start on stale sockets
+(`%LOCALAPPDATA%\Docker\run\dockerInference` and
+`%LOCALAPPDATA%\docker-secrets-engine\engine.sock`: "remove ... The file cannot
+be accessed by the system") and sandboxed tasks waited without a word.
+
+**How it works (`baton/docker_watch.py`):**
+
+- The minute tick calls `DockerWatch.tick()`, which asks the engine at most every
+  3 minutes with the same `sandbox.docker_running()` the sandbox readiness check
+  uses. No `docker` on the PC (`absent`) means nothing to watch.
+- Two failed checks in a row (about 3 to 6 minutes) open the alert; one slow start
+  is not an outage. `BATON_DOCKER_WATCH=0` turns the watch off.
+- The outage is an alert of the existing engine (`kind = docker_down`, on this PC,
+  severity Critical): it shows in the active alerts on `/machines`, in the
+  sidebar badge, and `on_opened` sends it to Telegram. While it stays open, later
+  checks only refresh its text, so **one outage is one Telegram message**, also
+  across a Baton restart (the open alert lives in `baton.sqlite3`).
+- When the engine answers again the alert closes and `on_resolved` sends a
+  "recovered" message (`AlertEngine.set_condition`, new for conditions a watcher
+  checks itself; metric alerts are unchanged).
+- If Docker's log (`%LOCALAPPDATA%\Docker\log\host\com.docker.backend.exe.log`)
+  has a "backend crashed" line from this outage, the alert carries the last one,
+  with the user's home folder replaced by `<HOME>` and the line capped at 300
+  characters, plus the known fix: quit Docker Desktop, rename the `Docker\run`
+  and `docker-secrets-engine` folders, start Docker again (turning Docker AI off
+  also helped). A crash line older than the last time Docker answered is ignored;
+  without a crash line the alert only says Docker does not answer.
+- Texts are in `baton/i18n.py` (`dock_*`, English and Spanish; the language is
+  `BATON_LANG`). Telegram alerts of this kind may be up to 1,200 characters
+  (others stay at 400) so the fix is not cut.
+
+**What it never does:** it only reads the log. It never deletes, renames or
+changes a Docker folder, never starts or stops Docker, and sends no secret.
+
+**Tests (`tests/test_docker_watch.py`):** a fake engine probe and a fake log cover
+up, down, crashed, recovered, one alert per outage and the Spanish texts. The
+suite's `conftest.py` makes the real probe answer "no Docker here".

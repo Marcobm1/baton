@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "2026-12-03: re-check Antigravity's terms; if unchanged, lock Gemini's automated uses"
 updated: 2026-12-03
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -54,9 +54,9 @@ links:
 - 2026-12-02 (gemini): GN-94: check work-folder hard links on objective creation (not `GET /townhall`) and re-render `/townhall` with HTTP 400 naming the files; Check 3–5 remain ([docs](docs/orchestration-bridge.md#early-work-folder-hard-link-check-gn-94-2026-12-02)).
 
 ## Log
+- 2026-12-03 (codex): HU-14: pilot admission refuses stale or reset quota windows for workers and colleagues. Both HU-13 probes passed with writes locked ([docs](docs/orchestration-bridge.md#five-hour-reading-freshness-hu-14-2026-12-03)).
 - 2026-12-03 (claude-code): GN-93: with Marco's permission, `.env` edited only in `BATON_WORK_FOLDERS` (+`Analisis`, +`Piloto` for HU-05) and `BATON_ORCHESTRATION_WRITES=0`, backup outside the repo, Huo restarted; both folders and the private `Marcobm1/pilot-sandbox` show in the task form.
 - 2026-12-03 (claude-code): GN-102: `map_review.ask_model` passes `str(Path(folder) / "review.txt")` to `--file`; the test now asserts it is absolute.
 - 2026-12-03 (codex): HU-12 wired the Go five-hour window into application admission and tested quota, shared reservations and independent review with writes locked.
 - 2026-12-03 (claude-code): task map: help's `close` and the card menu's `toggle` (both a task late) give focus back only if it was lost; fixes the keyboard walk that failed Huo's self-update on Marco's PC (3/6 runs before, 10/10 after).
 - 2026-12-02 (claude-code): map: ticked GN-96 (#204, merged before the tick landed) and removed a duplicate open GN-94 line left by a conflict merge (already done in docs/tasks-done.md).
-- 2026-12-02 (claude-code): plain reports: `plain_report.task_description`, a fourth heading in `PLAIN_HEADINGS`, 2 new tests; Marco asked for the task's purpose before what happened.

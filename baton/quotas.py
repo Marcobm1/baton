@@ -162,6 +162,30 @@ def claude_statusline_windows(data_dir: Path) -> list[Window]:
 GO_METERS = (("rolling", "5h"), ("weekly", "week"), ("monthly", "month"))
 
 
+def _go_reason(raw: str, key: str, limit: int = 200) -> str:
+    """The human reason in an OpenCode refusal, one line, without the key."""
+    if not raw:
+        return ""
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = raw
+    found = ""
+    if isinstance(data, dict):
+        err = data.get("error")
+        for value in (data.get("message"), err.get("message") if isinstance(err, dict) else err,
+                      data.get("detail"), data.get("type")):
+            if isinstance(value, str) and value.strip():
+                found = value
+                break
+    elif isinstance(data, str):
+        found = data
+    found = " ".join(found.split())
+    if len(key) >= 8:  # real keys are long; a short test key would mangle ordinary words
+        found = found.replace(key, "…")
+    return found[:limit]
+
+
 def fetch_opencode_go(key: str, data_dir: Path, client=None) -> tuple[bool, str]:
     """Ask opencode.ai how much of your Go allowance is used; save the answer.
 
@@ -179,6 +203,7 @@ def fetch_opencode_go(key: str, data_dir: Path, client=None) -> tuple[bool, str]
         except Exception as e:
             return False, f"no answer ({type(e).__name__})"
         status = r.status_code
+        raw = r.text if status != 200 else ""
         try:
             body = r.json() if status == 200 else None
         except ValueError:
@@ -193,7 +218,11 @@ def fetch_opencode_go(key: str, data_dir: Path, client=None) -> tuple[bool, str]
                 status = getattr(resp, "status", 200)
                 raw = resp.read().decode("utf-8", errors="replace")
         except urllib.error.HTTPError as e:
-            status, raw = e.code, ""
+            status = e.code
+            try:
+                raw = e.read().decode("utf-8", errors="replace") if e.fp else ""
+            except OSError:  # silent: the reason is optional; the status still explains the refusal
+                raw = ""
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             return False, f"no answer ({type(e).__name__})"
         try:
@@ -201,10 +230,12 @@ def fetch_opencode_go(key: str, data_dir: Path, client=None) -> tuple[bool, str]
         except ValueError:
             return False, "unexpected answer"
 
-    if status == 401:
-        return False, "key not valid (401)"
-    if status == 403:
-        return False, "this key has no OpenCode Go subscription (403)"
+    if status in (401, 403):
+        # OpenCode explains a refusal in the answer (e.g. the key's workspace has no
+        # active Go subscription): show that reason, never the key (GN-123).
+        reason = _go_reason(raw, key)
+        text = "key not valid (401)" if status == 401 else "this key has no OpenCode Go subscription (403)"
+        return False, f"{text}: {reason}" if reason else text
     if status != 200:
         return False, f"HTTP {status}"
     try:

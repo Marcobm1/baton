@@ -23,6 +23,38 @@ links:
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
+### Phone and everyday UX, from Orca and T3 Code (UX)
+- [ ] [GN-107] Drafts survive in the task form, chat and Town Hall
+  Spec and checks: [review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-108] Typing in chat on the phone: Enter adds a line, composer stays above the keyboard (after: GN-107)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-110] Task rows as three-line cards, with running/last-step/took times
+  Recommended: claude-code, opus, high
+- [ ] [GN-109] Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-111] One primary next step on the task page (retry, run again with another agent on quota, fix checks) (after: GN-110)
+  Recommended: claude-code, opus, high
+- [ ] [GN-112] "Needs you" badge on Tasks with seen state and "Mark all seen" (after: GN-109)
+  Recommended: claude-code, opus, high
+- [ ] [GN-113] Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [GN-115] Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-114] Chat list shows time and running/approval/failed state (after: GN-115)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-116] Usage-limit card in chat with the reset time and "send at reset" (after: GN-114)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-117] Notification control: failures only, quiet hours, per-repo mute
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [GN-118] "Can't reach Huo" offline page and an Android share target into New task
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-119] Worktree cleanup card on /machines (preview, Clean now, optional daily run)
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [GN-120] Patch view on the phone: sticky file header, viewed marks, no nested scroller
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
+  Recommended: claude-code, sonnet, high
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
@@ -59,9 +91,9 @@ links:
 - 2026-12-02 (claude-code): GN-84: patches come from GitHub's compare API (`base...sha`) as escaped HTML fragments loaded on open, pinned to the SHA the page showed; the last 4 commits' files stay in memory ([docs](docs/task-details.md#read-only-patch-view-gn-84-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](docs/orca-t3code-review-2.md)).
 - 2026-12-03 (claude-code): GN-66 closed: `docs/gemini-terms.md` records the 2026-12-01 terms (checked on antigravity.google/terms) and where each Huo use stands.
 - 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).
 - 2026-12-03 (claude-code): added GN-103 (Docker down alert), GN-104 (self-update reruns failing tests once) and GN-105 (ignore `.env` backups), from today's incidents.
 - 2026-12-03 (claude-code): GN-100: Docker Desktop 4.75 crashed at start on stale AF_UNIX sockets (`Docker\run\dockerInference`, `docker-secrets-engine\engine.sock`); with Marco's permission renamed both folders and turned `EnableDockerAI` off, then both `baton egress-check` profiles printed PASS.
 - 2026-12-03 (codex): HU-14: pilot admission refuses stale or reset quota windows for workers and colleagues. Both HU-13 probes passed with writes locked ([docs](docs/orchestration-bridge.md#five-hour-reading-freshness-hu-14-2026-12-03)).
-- 2026-12-03 (claude-code): GN-93: with Marco's permission, `.env` edited only in `BATON_WORK_FOLDERS` (+`Analisis`, +`Piloto` for HU-05) and `BATON_ORCHESTRATION_WRITES=0`, backup outside the repo, Huo restarted; both folders and the private `Marcobm1/pilot-sandbox` show in the task form.

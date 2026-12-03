@@ -1016,9 +1016,7 @@
   // Attaching or removing an image changes what the button does, like typing.
   var attachBar = $("[data-attach-bar]");
   if (attachBar && window.MutationObserver) new MutationObserver(syncSend).observe(attachBar, { childList: true });
-  text.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); }
-  });
+  BC.bindComposerKeys(text, ask);
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (busy && chat && !hasDraft()) stopTurn();

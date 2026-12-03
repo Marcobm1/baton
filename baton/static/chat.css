@@ -9,6 +9,14 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
                       padding: 0 0 calc(var(--tab-h) + env(safe-area-inset-bottom));
                       display: flex; flex-direction: column; overflow: hidden; }
 
+/* Typing on a phone (GN-108): the tab bar steps aside while the composer has focus, so the
+   header and the composer both fit above the keyboard (the viewport meta resizes the page
+   to the space left, interactive-widget=resizes-content). Set by BatonChat.bindComposerKeys. */
+@media (max-width: 899px) {
+  html.composer-focus .tab-bar { display: none; }
+  html.composer-focus body.page-chat main { padding-bottom: env(safe-area-inset-bottom); }
+}
+
 @media (min-width: 900px) {
   body.page-chat .shell { display: grid; height: 100vh; height: 100dvh; overflow: hidden; }
   body.page-chat main { padding: 0; height: 100vh; height: 100dvh; }

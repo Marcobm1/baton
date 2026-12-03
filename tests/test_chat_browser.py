@@ -166,7 +166,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
 
         composer = page.locator("[data-text]")
         composer.fill("run echo Preview ready")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         approval = page.locator(".ag-perm-actions")
         expect(approval.get_by_role("button", name="Allow")).to_be_visible()
         expect(approval.get_by_role("button", name="Deny")).to_be_visible()
@@ -182,7 +182,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(send).to_have_attribute("aria-label", "Stop")
         composer.fill("Also bump the retry count")
         expect(send).to_have_attribute("aria-label", "Add to queue")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         queued = page.locator(".cc-queue-item")
         expect(queued).to_have_count(1)
         expect(composer).to_have_value("")
@@ -206,7 +206,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         plan = page.locator("[data-plan]")
         expect(plan).to_be_hidden()
         composer.fill("plan")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         expect(plan.locator("summary")).to_contain_text("1 of 3")
         expect(plan.locator("summary")).to_contain_text("Write the fix")
         expect(page.locator("[data-log]")).not_to_contain_text("Plan:")       # no grey line in the conversation
@@ -216,7 +216,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         page.screenshot(path=ARTIFACTS / f"chat-plan-{layout}-{theme}.png", animations="disabled")
         # ...follows the agent, and a reload brings it back.
         composer.fill("plan more")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         expect(plan.locator("summary")).to_contain_text("2 of 3")
         page.reload()
         expect(page.locator("[data-plan] summary")).to_contain_text("2 of 3")
@@ -239,7 +239,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         # ...and the agent receives the path of the saved text, not the text itself.
         composer = page.locator("[data-text]")
         composer.fill("Summarise the notes")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         expect(page.locator("[data-log]")).to_contain_text("[Attached document:")
         expect(page.locator("[data-log]")).to_contain_text("doc_01_notes.md")
         expect(page.locator("[data-attach-bar]")).to_be_hidden()
@@ -247,7 +247,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         # CH-09: a line the agent writes as a proposed note becomes a card; only a click keeps it.
         expect(page.locator('[data-cc-chip="notes"]')).to_contain_text("Notes")
         composer.fill("propose")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         cards = page.locator(".note-proposal")
         expect(cards).to_have_count(2)
         expect(page.locator("[data-log]")).not_to_contain_text("NOTE-PROPOSAL")
@@ -283,7 +283,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(compact).to_be_enabled()
         # The same conversation goes on, and a reload still shows where it was compacted.
         composer.fill("after compacting")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         expect(page.locator("[data-log]")).to_contain_text("previous: /compact")
         page.reload()
         expect(page.locator("[data-log]")).to_contain_text("→ 600 tokens. The conversation goes on.")
@@ -297,7 +297,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         page.get_by_role("button", name="Up to 3 more turns").click()
         expect(chip).to_contain_text("Goal · 3")
         composer.fill("run echo goal")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         banner = page.locator("[data-goal]")
         expect(banner).to_contain_text("automatic 0 of 3")
         expect(banner).to_contain_text("run echo goal")
@@ -318,7 +318,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator("[data-log]")).to_contain_text("Goal stopped: it used its 3 automatic turns.")
         # CH-06: a step for the owner is a card, not a code block. Copy, Done and Skip; nothing runs it.
         composer.fill("step Sign in to the GitHub CLI")
-        composer.press("Enter")
+        composer.press("Control+Enter")
         card = page.locator(".step-card").last
         expect(card).to_contain_text("Sign in to the GitHub CLI")
         expect(card.locator(".step-run")).to_have_text("gh auth login")

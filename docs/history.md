@@ -577,6 +577,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-03 (baton status compact)
 
 ### Log
+- 2026-12-03 (claude-code): GN-66 closed: `docs/gemini-terms.md` records the 2026-12-01 terms (checked on antigravity.google/terms) and where each Huo use stands.
 - 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).
 - 2026-12-03 (codex): GN-117 saves notification preferences in SQLite and applies Telegram quiet hours to text, photos and retries. Verified the request payloads and the EN/ES form at 360/1280 px without JavaScript.
 - 2026-12-03 (claude-code): GN-110: `baton/task_card.py` builds the row lines and times (last step = newer of the step stamp and the log's mtime); `tasks.html` row macro, task page timing, `task-live.js` ticks; `tests/test_task_rows.py`, `tests/test_task_rows_browser.py` (opt-in).

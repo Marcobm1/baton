@@ -75,7 +75,7 @@ def test_each_round_is_drawn_as_it_happens(chromium, loop_server, layout, width,
         expect(chip).to_contain_text("Bucle: visible")
 
         page.locator("[data-text]").fill("¿Cuánto es 6*7?")
-        page.locator("[data-text]").press("Enter")
+        page.locator("[data-text]").press("Control+Enter")
         rounds = page.locator(".loop-round")
         expect(rounds).to_have_count(2, timeout=15_000)
         expect(page.locator(".msg-assistant .msg-body").last).to_contain_text("It is 42.")

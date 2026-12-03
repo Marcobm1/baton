@@ -43,7 +43,10 @@ HU-10 closes the provider network and budget limits:
     Docker network and allowlist proxy (`baton.egress`). No route, no launch.
   - Turn caps: only providers whose CLI enforces the mandate's turn cap may
     work or answer as colleagues (`TURN_CAP_ENFORCEMENT`); the others are
-    refused at Check 3/4 and before a colleague turn.
+    refused at Check 3/4 and before a colleague turn. Since GN-101 Baton
+    enforces Codex's cap itself (`baton.codex_turns`): it runs `codex exec
+    --json`, counts the tool and message items as they arrive and stops the
+    container at the cap.
   - One quota admission for workers and colleagues: a colleague turn holds
     its own quote (per-turn quote x `COLLEAGUE_MAX_TURNS`) while it runs, and
     both checks subtract every other worker reservation and colleague hold in
@@ -93,6 +96,7 @@ from townhall.workflow_store import AttemptSettlement, HostOutcome
 from . import attempt_workspace
 from .egress import EgressError, EgressGateway, EgressRoute
 from .agents import FOLDER_PREFIX, READ_RULES
+from .codex_turns import CodexTurnCounter
 from .db import connect as db_connect
 from .sandbox import (
     AGENT_SANDBOX_PROFILES,
@@ -123,13 +127,16 @@ DEFAULT_QUOTA_PER_TURN = 1        # declared worst case: one turn may use 1 % of
 # HU-10: a colleague answers one prompt (plan or review) with no workspace; three
 # agentic turns cover a draft with a retry. Each CLI enforces it (see below).
 COLLEAGUE_MAX_TURNS = 3
-# How Baton makes each CLI stop at the turn cap. Codex (`codex exec`) and Gemini
-# (`agy -p`) have no such limit, so they are refused for orchestration until the
-# host counts their turns itself (HU-10).
+# How Baton makes each CLI stop at the turn cap. `codex exec` has no such limit,
+# so the host counts its `--json` items and stops the container (GN-101). Gemini
+# (`agy -p`) has neither, so it is refused for orchestration (HU-10).
 TURN_CAP_ENFORCEMENT: dict[str, str] = {
     "claude-code": "claude --max-turns",
+    "codex": "host-counted `codex exec --json` items",
     "opencode": "OpenCode agent `steps`",
 }
+# Providers whose cap the host enforces by reading their output (GN-101).
+HOST_COUNTED_TURNS = frozenset({"codex"})
 MAX_REPORT_CHARS = 20_000
 _TERMINAL_OUTCOMES = frozenset({
     HostOutcome.SUCCEEDED,
@@ -191,6 +198,9 @@ class SandboxRunSpec:
     read_only: bool
     egress_mode: str
     max_turns: int
+    # GN-101: set when the CLI cannot stop itself; the runner feeds it the run's
+    # output while it runs and stops the container when it passes the cap.
+    turn_counter: CodexTurnCounter | None = None
 
 
 @dataclass(frozen=True)
@@ -354,7 +364,8 @@ def _build_container_agent_cmd(
     if agent == "codex":
         sandbox_mode = "read-only" if read_only else "workspace-write"
         # The attempt's staging folder never holds Git metadata (HU-08), repository or not.
-        cmd = ["codex", "exec", "-s", sandbox_mode, "--color", "never", "-C", CONTAINER_WORKSPACE,
+        # `--json`: one event per line, so the host can count turns (GN-101).
+        cmd = ["codex", "exec", "--json", "-s", sandbox_mode, "--color", "never", "-C", CONTAINER_WORKSPACE,
                "--skip-git-repo-check"]
         if model:
             cmd.extend(["-m", model])
@@ -1312,6 +1323,7 @@ class PolicyExecutionBridge:
             read_only=read_only,
             egress_mode=egress_mode,
             max_turns=max_turns,
+            turn_counter=CodexTurnCounter(max_turns) if task.agent in HOST_COUNTED_TURNS else None,
         )
 
     def release_sandbox_run(self, container_name: str) -> None:

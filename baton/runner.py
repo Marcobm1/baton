@@ -63,6 +63,7 @@ from .agents import (
 )
 from . import attempt_workspace, folder_changes
 from .artifacts import collect_worktree_artifacts
+from .codex_turns import LogFollower
 from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .proc import attach_job, close_job, kill_tree
@@ -646,6 +647,7 @@ class Runner:
         step(f"Running {label}…")
         container_name = ""
         run_timeout = self.timeout
+        turn_counter = None
         if managed:
             if self.policy_bridge is None:
                 raise RuntimeError("Managed policy task cannot run without a policy bridge.")
@@ -655,6 +657,7 @@ class Runner:
             env = spec.env
             run_timeout = spec.timeout
             container_name = spec.container_name
+            turn_counter = spec.turn_counter
             # Closes the attempt's egress route (HU-10) when the run ends.
             delegations = self.policy_bridge.sandbox_session(spec)
         else:
@@ -692,6 +695,15 @@ class Runner:
                 self._procs[task.id] = proc
                 if container_name:
                     self._containers[task.id] = container_name
+            follower = None
+            if turn_counter is not None:
+                # GN-101: the CLI cannot stop itself at the cap; Baton counts its
+                # turns in the log as they arrive and stops the container.
+                def at_cap(proc=proc, name=container_name):
+                    if self.policy_bridge is not None:
+                        self.policy_bridge.stop_container_fn(name)
+                    kill_tree(proc)
+                follower = LogFollower(log_path, start, turn_counter, at_cap).start()
             try:
                 proc.communicate(input=stdin_text, timeout=run_timeout)
             except subprocess.TimeoutExpired:
@@ -703,6 +715,8 @@ class Runner:
                 # The pipe broke: the agent was killed while reading its prompt.
                 proc.wait()
             finally:
+                if follower is not None:
+                    follower.finish()
                 with self._lock:
                     self._procs.pop(task.id, None)
                     self._containers.pop(task.id, None)
@@ -726,6 +740,13 @@ class Runner:
             task.summary = extract_summary(str(result.get("response") or "")) or extract_summary(output)
             if record_gemini(self.store.dir, task.model or model, result.get("usage") or {}, "task"):
                 self._log(task, "== Gemini tokens recorded for the Quotas page")
+        elif turn_counter is not None:
+            # JSON mode escapes the answer's line breaks: the report is read from
+            # the decoded text of the last agent message (GN-101).
+            task.summary = extract_summary(turn_counter.last_message)
+            self._log(task, f"== Turns counted by Baton: {turn_counter.turns} of {turn_counter.cap}")
+            if turn_counter.over_cap:
+                raise RuntimeError(turn_counter.cap_message())
         else:
             task.summary = extract_summary(output)
         return proc

@@ -291,16 +291,19 @@ def test_opencode_worker_gets_the_turn_cap_as_agent_steps(tmp_path):
     assert config["agents"]["baton-policy-rw"]["steps"] == 4
 
 
-def test_codex_and_gemini_are_refused_without_an_enforced_turn_cap(tmp_path):
+def test_gemini_is_refused_without_an_enforced_turn_cap(tmp_path):
+    """Codex was refused here too until GN-101 (tests/test_gn101_codex_turns.py)."""
     clock, _, _, _, _, bridge, _, _, _, _ = _build_env(tmp_path)
-    bridge.register_mandate(_make_mandate(clock, _folder_task().capabilities), registered_by=OWNER)
-    rec = bridge.submit_attempt(_attempt_request("write_summary", 1, worker_id="codex"), _folder_task())
-    assert rec.outcome == HostOutcome.REFUSED and "no turn cap Baton can enforce" in rec.reason
-    assert "no turn cap" in bridge.colleague_denial("codex")
     bridge.automation_allowed = lambda agent: True
+    providers = (ProviderEligibility("worker", "gemini", ("public",)),)
+    bridge.register_mandate(_make_mandate(clock, _folder_task().capabilities, providers=providers,
+                                          cost={"quota_percent:gemini": 20}), registered_by=OWNER)
+    rec = bridge.submit_attempt(_attempt_request("write_summary", 1, worker_id="gemini"), _folder_task())
+    assert rec.outcome == HostOutcome.REFUSED and "no turn cap Baton can enforce" in rec.reason
     assert "no turn cap" in bridge.colleague_denial("gemini")
     assert bridge.colleague_denial("claude-code") is None
-    assert set(workflow_bridge.TURN_CAP_ENFORCEMENT) == {"claude-code", "opencode"}
+    assert bridge.colleague_denial("codex") is None
+    assert set(workflow_bridge.TURN_CAP_ENFORCEMENT) == {"claude-code", "codex", "opencode"}
 
 
 def test_colleague_turn_caps_match_and_reach_each_cli():

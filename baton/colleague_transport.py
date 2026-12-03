@@ -18,7 +18,11 @@ hardened policy sandbox (`sandbox_policy_docker_command`):
   through the turn's own egress route (`baton.egress`): an internal Docker
   network whose allowlist proxy reaches the provider's API hosts and nothing else;
 - the CLI stops after `COLLEAGUE_MAX_TURNS` agentic turns (`claude --max-turns`,
-  OpenCode agent `steps`). Providers without such a cap are refused by `admit`.
+  OpenCode agent `steps`). `codex exec` has no such option, so since GN-101
+  Codex turns do not go through Town Hall's adapter: Baton runs `codex exec
+  --json` itself, counts the items while they arrive (`baton.codex_turns`),
+  stops the container at the cap and answers with the last agent message.
+  Providers without any cap (Gemini) are refused by `admit`.
 
 A turn is refused, without starting anything, when Huo's admission for that
 provider says no (automation allowed, sandbox ready, enforceable turn cap, and
@@ -45,9 +49,11 @@ from townhall.cli_adapters import (
     GeminiCLIAdapter,
     OpenCodeCLIAdapter,
     opencode_readonly_config,
+    sanitize_env,
 )
 from townhall.models import TurnRequest, TurnResult
 
+from .codex_turns import CodexTurnCounter, run_counted
 from .egress import EgressError, EgressGateway
 from .sandbox import (
     DEFAULT_AGENTS_SANDBOX_IMAGE,
@@ -66,6 +72,8 @@ _CLIS: dict[str, tuple[str, type]] = {
     "opencode": ("opencode", OpenCodeCLIAdapter),
 }
 COLLEAGUE_PROVIDERS = tuple(_CLIS)
+# Providers whose turns Baton counts itself instead of the CLI (GN-101).
+HOST_COUNTED = frozenset({"codex"})
 # Equal to `workflow_bridge.COLLEAGUE_MAX_TURNS`, which sizes the turn's quota hold
 # (a test checks they match).
 COLLEAGUE_MAX_TURNS = 3
@@ -89,7 +97,7 @@ def _opencode_config(max_turns: int) -> str:
     return json.dumps(config)
 
 
-def _refused(request: TurnRequest, error: str) -> TurnResult:
+def _refused(request: TurnRequest, error: str, duration: float = 0.0) -> TurnResult:
     return TurnResult(
         participant_id=request.participant.id,
         participant_name=request.participant.name,
@@ -97,9 +105,26 @@ def _refused(request: TurnRequest, error: str) -> TurnResult:
         phase=request.phase,
         round_num=request.round_num,
         content="",
+        duration_seconds=duration,
         error=error,
         created_at=time.time(),
     )
+
+
+def _codex_args(request: TurnRequest) -> list[str]:
+    """Town Hall's read-only `codex exec` options, plus `--json` so turns can be counted."""
+    args = ["exec", "--json", "-s", "read-only", "--color", "never", "--skip-git-repo-check"]
+    if request.participant.model:
+        args.extend(["-m", request.participant.model])
+    if request.participant.effort:
+        args.extend(["-c", f"model_reasoning_effort={json.dumps(request.participant.effort)}"])
+    args.append("-")                       # the prompt arrives on stdin
+    return args
+
+
+def _prompt(request: TurnRequest) -> str:
+    """The system and user prompts as one text, as Town Hall's CLI adapters send them."""
+    return "\n\n".join(p.strip() for p in (request.system_prompt, request.user_prompt) if p and p.strip())
 
 
 class ContainedColleagueAdapter:
@@ -163,6 +188,8 @@ class ContainedColleagueAdapter:
                     )
                 except ValueError as exc:
                     return _refused(request, f"The colleague sandbox could not be built: {exc}")
+                if self.provider in HOST_COUNTED:
+                    return self._run_counted(request, prefix, name, empty)
                 # The prompt reaches the CLI on stdin (or as one argument for agy and
                 # OpenCode), never through a shell; no workspace path is passed on.
                 result = adapter_cls(binary=prefix).run_turn(replace(request, workspace=""))
@@ -173,6 +200,34 @@ class ContainedColleagueAdapter:
                 return result
         finally:
             self._egress.close(route)
+
+    def _run_counted(self, request: TurnRequest, prefix: list[str], name: str, cwd: str) -> TurnResult:
+        """A Codex turn: Baton counts its `--json` items and stops it at the cap (GN-101)."""
+        counter = CodexTurnCounter(self._max_turns)
+        run = run_counted(
+            [*prefix, *_codex_args(request)], stdin_text=_prompt(request), counter=counter,
+            timeout=request.timeout_seconds, env=sanitize_env(), cwd=cwd,
+            stop=lambda: self._stop(name), cancel_event=request.cancel_event,
+        )
+        if run.error:
+            return _refused(request, run.error, run.duration)
+        if run.returncode != 0:
+            self._stop(name)
+            detail = counter.failure or run.stderr_tail.strip()
+            return _refused(request, f"Codex exited {run.returncode}: {detail}"[:500], run.duration)
+        answer = counter.last_message.strip()
+        if not answer:
+            return _refused(request, counter.failure or "Codex ended without an answer.", run.duration)
+        return TurnResult(
+            participant_id=request.participant.id,
+            participant_name=request.participant.name,
+            model=request.participant.model,
+            phase=request.phase,
+            round_num=request.round_num,
+            content=answer,
+            duration_seconds=run.duration,
+            created_at=time.time(),
+        )
 
 
 def contained_adapters(

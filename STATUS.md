@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: GN-110: task rows are three-line cards, and the task page says "running 6m · last step 3m ago" (amber after 10 min) and "took 4m" ([docs](docs/task-details.md#task-rows-and-task-times-gn-110-2026-12-03)).
 - 2026-12-03: GN-107: typed text in the New task form, chat composers and Town Hall forms survives a reload ("Draft restored · Discard"; cleared on submit, never over a prefill, 7 days; [docs](docs/drafts.md)).
 - 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
-- 2026-12-03: GN-101: Codex can work and review in orchestration: Baton counts its `codex exec --json` items and stops the container at the turn cap ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -24,7 +24,6 @@ links:
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
-- [x] [GN-107] 2026-12-03 Drafts survive in the task form, chat and Town Hall
 - [ ] [GN-108] Typing in chat on the phone: Enter adds a line, composer stays above the keyboard (after: GN-107)
   On touch screens Enter inserts a newline and only the send button sends (desktop keeps Enter = send, Shift+Enter = line) in
   `chat.js` and `agents-chat.js`; add `enterkeyhint`, `interactive-widget=resizes-content` in the viewport meta, and hide the
@@ -33,13 +32,14 @@ links:
   adds a line, the send button sends, the composer is not covered, and desktop Enter still sends. The drafts script
   (`docs/drafts.md`) must keep working.
   Recommended: claude-code, sonnet, high
-- [ ] [GN-110] Task rows as three-line cards, with running/last-step/took times
-  Recommended: claude-code, opus, high
 - [ ] [GN-109] Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
+  `?q=` over title, repo and summary plus agent and "PR open" chips in `routes/tasks.py`, kept by the pager and the
+  status/repo chips; filter before `task_card.card` runs. Verify with route tests and a 360 px browser check (light/dark).
   Recommended: claude-code, sonnet, high
 - [ ] [GN-111] One primary next step on the task page (retry, run again with another agent on quota, fix checks) (after: GN-110)
   Recommended: claude-code, opus, high
 - [ ] [GN-112] "Needs you" badge on Tasks with seen state and "Mark all seen" (after: GN-109)
+  Reuse `task_card.needs_owner` (open PR, owner checkpoint) so the badge and the rows' "Your turn" agree.
   Recommended: claude-code, opus, high
 - [ ] [GN-113] Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
   Recommended: codex, gpt-6.2-sol, high
@@ -88,9 +88,9 @@ links:
 - 2026-12-02 (claude-code): GN-84: patches come from GitHub's compare API (`base...sha`) as escaped HTML fragments loaded on open, pinned to the SHA the page showed; the last 4 commits' files stay in memory ([docs](docs/task-details.md#read-only-patch-view-gn-84-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): GN-110: `baton/task_card.py` builds the row lines and times (last step = newer of the step stamp and the log's mtime); `tasks.html` row macro, task page timing, `task-live.js` ticks; `tests/test_task_rows.py`, `tests/test_task_rows_browser.py` (opt-in).
 - 2026-12-03 (claude-code): GN-107: `baton/static/drafts.js` keeps typed text in `localStorage` for the New task form, chat composers and Town Hall forms; `docs/drafts.md` lists the keys; `tests/test_drafts_browser.py` (opt-in).
 - 2026-12-03 (codex): GN-104 retries failed tests once by exact ID and shows the recovered test names after restart ([docs](docs/self-update.md#retrying-failed-tests-once-gn-104-2026-12-03)).
 - 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](docs/orca-t3code-review-2.md)).
 - 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.
 - 2026-12-03 (claude-code): GN-66 closed: `docs/gemini-terms.md` records the 2026-12-01 terms (checked on antigravity.google/terms) and where each Huo use stands.
-- 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).

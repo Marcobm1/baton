@@ -17,7 +17,7 @@
          data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}" data-no-log="{{ t.no_log }}">
   <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% endif %}</h2>
   <p class="c-meta small">{{ task.repo|repo_label }} · {{ agents.get(task.agent, task.agent) }}
-    {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}
+    {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
     {% if task.diff_stat %} · <span class="diff-chip"><span class="diff-ins">+{{ task.diff_stat.insertions }}</span> <span class="diff-del">-{{ task.diff_stat.deletions }}</span> · {{ task.diff_stat.files }} {{ t.files_changed }}</span>{% endif %}</p>
 
   <div class="task-actions">
@@ -112,6 +112,15 @@
   {% endif %}
 
   {% if task.status == 'running' %}
+    {# GN-110: "running 6m · last step 3m ago", amber once nothing has happened for 10 minutes;
+       static/task-live.js keeps both times ticking from these data attributes. #}
+    <p id="task-timing" class="task-timing small" data-now="{{ now }}" data-started="{{ timing.started or '' }}"
+       data-activity="{{ timing.activity or '' }}" data-stale-after="{{ stale_after }}"
+       data-running-fmt="{{ t.running_for }}" data-idle-fmt="{{ t.last_step_ago }}" data-stale-help="{{ t.stale_help }}">
+      {%- if timing.started %}<span id="task-running">{{ t.running_for|format((now - timing.started)|short_dur) }}</span>{% endif %}
+      {%- if timing.started and timing.activity %}<span aria-hidden="true"> · </span>{% endif %}
+      {%- if timing.activity %}<span id="task-idle"{% if timing.stale %} class="stale-text" title="{{ t.stale_help }}"{% endif %}>{{ t.last_step_ago|format((now - timing.activity)|short_dur) }}</span>{% endif -%}
+    </p>
     <p><strong>{{ t.last_step }}</strong> · <span id="task-last-step">{{ task.steps|last or t.no_step }}</span></p>
     <p id="task-progress">{{ report.progress|truncate(240) if report.progress else t.no_progress }}</p>
   {% elif task.status == 'queued' %}

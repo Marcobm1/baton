@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 
-from .. import ranking_view, task_defaults
+from .. import ranking_view, task_card, task_defaults
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -53,11 +53,16 @@ async def tasks_page(
               for key in ("done", "no-changes", "failed", "cancelled", "sent")}
     if status != "all":
         history = [x for x in history if x.status == status]
+    page = ranking_view.paginate(history, page_number, ranking_view.PER_PAGE_TASKS)
+    # GN-110: what each visible row's three lines say; only running rows look at their log (its mtime).
+    now = time.time()
+    cards = {x.id: task_card.card(x, now, ctx.t, ctx.store.log_mtime(x.id) if x.status == "running" else None)
+             for x in [*active, *page["items"]]}
     return ctx.page(
         request, "tasks.html", "tasks", tasks=tasks, active=active, status=status,
         repo=repo, repos=dict(sorted(repos.items(), key=lambda kv: -kv[1])),
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
-        history=ranking_view.paginate(history, page_number, ranking_view.PER_PAGE_TASKS),
+        history=page, cards=cards,
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), priorities=PRIORITIES, any_running=bool(active),
     )
 
@@ -277,6 +282,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
                 pending = {"project": project, "item": item}
                 break
     rendered_log = format_task_log(task.agent, log)
+    now = time.time()   # one clock for the "running 6m" text and data-now (GN-110)
     # A worker launched from a chat conversation links back to it (CH-07).
     chat_thread = None
     if task.chat_thread_id:
@@ -289,6 +295,8 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         log="\n".join(rendered_log.splitlines()[-200:]), can_cancel=ctx.runner.can_cancel(task.id),
         report_error=report_error, ranking_job=ctx.store.record_task(task),
         queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
+        timing=task_card.timing(task, now, ctx.store.log_mtime(task.id)), now=now,
+        stale_after=task_card.STALE_AFTER,
     )
 
 
@@ -366,6 +374,10 @@ def _task_snapshot(ctx: AppContext, task: Task) -> dict:
         "status_label": ctx.t.get(f"st_{task.status}", task.status),
         "finished": task.finished,
         "last_step": task.steps[-1] if task.steps else "",
+        # GN-110: the page ticks "running 6m · last step 3m ago" itself from these two times.
+        "started_at": task.started_at,
+        "activity_at": task_card.last_activity(task, ctx.store.log_mtime(task.id), time.time())
+        if task.status == "running" else None,
         "progress": report.get("progress") or "",
         "steps": list(task.steps),
         "log": "\n".join(rendered.splitlines()[-200:]),

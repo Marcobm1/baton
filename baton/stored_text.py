@@ -75,6 +75,8 @@ _ES: list[tuple[str, str]] = [
     (r"unexpected answer", "respuesta inesperada"),
     (r"key not valid \(401\)", "clave no válida (401)"),
     (r"this key has no OpenCode Go subscription \(403\)", "esta clave no tiene suscripción a OpenCode Go (403)"),
+    (r"blocked by opencode\.ai's firewall \(403\), not a key problem",
+     "bloqueado por el cortafuegos de opencode.ai (403); no es un problema de la clave"),
     (r"Antigravity CLI \(agy\) not found \(install it or set BATON_AGY_BIN\)",
      "no se encuentra la CLI de Antigravity (agy): instálala o define BATON_AGY_BIN"),
     (r"could not run (agy|Codex|Claude Code): (\w+)", r"no se pudo ejecutar \1: \2"),

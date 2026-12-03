@@ -162,6 +162,17 @@ def claude_statusline_windows(data_dir: Path) -> list[Window]:
 GO_METERS = (("rolling", "5h"), ("weekly", "week"), ("monthly", "month"))
 
 
+# opencode.ai sits behind Cloudflare, which refuses Python's default User-Agent
+# ("Python-urllib/3.x") with error 1010 before OpenCode sees the key (2026-12-03).
+GO_USER_AGENT = "baton (+https://github.com/Marcobm1/baton)"
+
+
+def _blocked_by_firewall(raw: str) -> bool:
+    """A Cloudflare refusal (error 1010 and similar), not OpenCode's own answer."""
+    text = raw[:2000].lower()
+    return "cloudflare" in text or "error 1010" in text or "blocked access based on your browser" in text
+
+
 def _go_reason(raw: str, key: str, limit: int = 200) -> str:
     """The human reason in an OpenCode refusal, one line, without the key."""
     if not raw:
@@ -211,7 +222,8 @@ def fetch_opencode_go(key: str, data_dir: Path, client=None) -> tuple[bool, str]
     else:
         req = urllib.request.Request(
             GO_USAGE_URL,
-            headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+            headers={"Authorization": f"Bearer {key}", "Accept": "application/json",
+                     "User-Agent": GO_USER_AGENT},
         )
         try:
             with urllib.request.urlopen(req, timeout=20) as resp:
@@ -233,6 +245,8 @@ def fetch_opencode_go(key: str, data_dir: Path, client=None) -> tuple[bool, str]
     if status in (401, 403):
         # OpenCode explains a refusal in the answer (e.g. the key's workspace has no
         # active Go subscription): show that reason, never the key (GN-123).
+        if status == 403 and _blocked_by_firewall(raw):
+            return False, "blocked by opencode.ai's firewall (403), not a key problem"
         reason = _go_reason(raw, key)
         text = "key not valid (401)" if status == 401 else "this key has no OpenCode Go subscription (403)"
         return False, f"{text}: {reason}" if reason else text

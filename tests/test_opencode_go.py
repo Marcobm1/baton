@@ -60,6 +60,16 @@ def test_a_refusal_shows_opencodes_reason_without_the_key(tmp_path):
     assert quotas._go_reason("x" * 500, "") == "x" * 200
 
 
+def test_a_firewall_block_is_not_blamed_on_the_key(tmp_path):
+    cf = {"type": "https://developers.cloudflare.com/support/troubleshooting/http-status-codes/"
+                  "cloudflare-1xxx-errors/error-1010/", "title": "Error 1010: Access denied"}
+    c, _ = client(403, cf)
+    ok, msg = quotas.fetch_opencode_go("sk-secret", tmp_path, client=c)
+    assert not ok and msg == "blocked by opencode.ai's firewall (403), not a key problem"
+    from baton.stored_text import localize
+    assert localize(msg, "es").startswith("bloqueado por el cortafuegos de opencode.ai (403)")
+
+
 def test_settings_never_print_the_go_key(monkeypatch):
     from baton.config import Settings
     assert "sk-x" not in repr(Settings(opencode_go_key="sk-x"))
@@ -129,6 +139,7 @@ def test_quotas_uses_urllib_and_never_imports_httpx(tmp_path, monkeypatch):
     def fake_urlopen(req, timeout=20):
         seen["url"] = req.full_url
         seen["auth"] = req.get_header("Authorization")
+        assert req.get_header("User-agent") == quotas.GO_USER_AGENT  # Cloudflare blocks Python-urllib
         if seen["auth"] == "Bearer bad":
             raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, None)
         return FakeResp(json.dumps(GO_ANSWER).encode("utf-8"))

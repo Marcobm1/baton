@@ -21,6 +21,12 @@ class CommandFailure(RuntimeError):
         self.returncode = returncode
 
 
+# The whole suite took about 14 minutes on Marco's PC on 2026-12-03 and the next
+# update (cf73234) went past the old 15-minute limit and rolled back. 30 minutes
+# leaves room while GN-122 makes the suite faster.
+PYTEST_TIMEOUT = 1800
+
+
 def command(root, argv, label, timeout=120):
     # Git URLs, pip configuration and test output can contain private data.
     # Only record the failing operation and exit status.
@@ -205,7 +211,7 @@ class SelfUpdate:
             # Node ID paths must be relative to the checkout where both runs start.
             argv = [self.python, "-m", "pytest", "-q", "--rootdir=.", "-o", f"cache_dir={cache}"]
             try:
-                command(self.root, argv, "pytest -q", timeout=900)
+                command(self.root, argv, "pytest -q", timeout=PYTEST_TIMEOUT)
             except CommandFailure as first:
                 if first.returncode != 1:  # pytest's exit code for failed tests
                     raise
@@ -222,7 +228,7 @@ class SelfUpdate:
                     raise RuntimeError(f"{first}. Could not select failed tests by ID") from first
                 names = list(dict.fromkeys(names))
                 try:
-                    command(self.root, [*argv, "--", *failed], "pytest retry", timeout=900)
+                    command(self.root, [*argv, "--", *failed], "pytest retry", timeout=PYTEST_TIMEOUT)
                 except (OSError, RuntimeError) as retry:
                     raise RuntimeError(f"{first} [{', '.join(names)}]. Retry failed ({retry})") from retry
                 self.flaky_tests = names

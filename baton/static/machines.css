@@ -39,6 +39,7 @@
 .mach-drawer-body { margin-top: .7rem; display: flex; flex-direction: column; gap: .5rem; }
 .mach-drawer-body p { margin: 0; }
 .mach-drawer-body form { margin: 0; }
+#self-update .mach-drawer-body p { overflow-wrap: anywhere; }
 .ntf-plain fieldset { display: flex; flex-direction: column; gap: .4rem; }
 .ntf-plain textarea { width: 100%; min-width: 0; resize: vertical; font: .85rem/1.5 var(--mono); }
 .ntf-plain ul { margin: .2rem 0 0; padding-left: 1.2rem; }

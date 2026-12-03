@@ -2,6 +2,7 @@
 
 import json
 import os
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -129,10 +130,73 @@ def test_failed_tests_restore_revision_and_dependencies(checkout, monkeypatch):
     update.check()
     assert installs == [update.pending, update.running]
     assert update.git("rev-parse", "HEAD") == update.running
-    assert "pytest -q" in update.error and "rolled back" in update.error
+    assert "pytest -q (exit 1)" in update.error
+    assert "test_candidate.py::test_new" in update.error
+    assert "pytest retry (exit 1)" in update.error and "rolled back" in update.error
     assert json.loads(update.history.read_text())["result"] == update.error
     assert update.runner.reserve_update()
     update.restart.assert_not_called()
+
+
+@pytest.mark.parametrize("retry_exit", [0, 1])
+def test_update_retries_only_the_failed_tests_once(checkout, monkeypatch, tmp_path, retry_exit):
+    update, _ = checkout
+    name = "tests/test_accessibility.py::test_keyboard_walk"
+    other = "tests/test_other.py::TestMenu::test_focus"
+    node_ids = [f"{name}[private-parameter]", f"{name}[desktop]", other]
+    real_run = subprocess.run
+    calls = []
+
+    def fake_pytest(argv, **kwargs):
+        if argv[1:3] != ["-m", "pytest"]:
+            return real_run(argv, **kwargs)
+        calls.append(argv)
+        if len(calls) == 1:
+            assert argv[3:6] == ["-q", "--rootdir=.", "-o"]
+            cache_dir = Path(argv[6].removeprefix("cache_dir="))
+            assert argv[6:] == [f"cache_dir={cache_dir}"]
+            cache = cache_dir / "v/cache/lastfailed"
+            assert not cache.exists()
+            cache.parent.mkdir(parents=True)
+            cache.write_text(json.dumps(dict.fromkeys(node_ids, True)), encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 1, "private-output", "")
+        assert argv == [*calls[0], "--", *node_ids]
+        return subprocess.CompletedProcess(argv, retry_exit, "private-output", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_pytest)
+    update.check()
+    assert len(calls) == 2
+    history = update.history.read_text(encoding="utf-8")
+    assert "private-parameter" not in history and "private-output" not in history
+    if retry_exit:
+        assert update.git("rev-parse", "HEAD") == update.running
+        assert update.failed_target == update.pending
+        assert "pytest retry (exit 1)" in update.error and "rolled back" in update.error
+        assert name in update.error and other in update.error
+        assert update.flaky_tests == []
+        update.restart.assert_not_called()
+        return
+
+    assert update.git("rev-parse", "HEAD") == update.pending != update.running
+    assert not update.failed_target and not update.error
+    update.restart.assert_called_once()
+    assert json.loads(history)["flaky_tests"] == [name, other]
+
+    booted = SelfUpdate(update.root, update.runner, True, Mock())
+    rows = [json.loads(line) for line in update.history.read_text(encoding="utf-8").splitlines()]
+    assert [row["result"] for row in rows] == ["validated", "running"]
+    assert all(row["flaky_tests"] == [name, other] for row in rows)
+    assert booted.flaky_tests == [name, other] and not booted.error
+
+    from baton import web
+    monkeypatch.setattr(web, "SelfUpdate", lambda *args: booted)
+    app = create_app(Settings(data_dir=tmp_path, codex_home=tmp_path, lang="es"))
+    response = TestClient(app).get("/machines")
+    assert response.status_code == 200
+    card = response.text.split('id="self-update"', 1)[1].split("</details>", 1)[0]
+    assert "Pruebas que pasaron en el segundo intento" in card
+    assert f"<code>{name}</code>" in card and f"<code>{other}</code>" in card
+    assert "private-parameter" not in card and "private-output" not in card
 
 
 def test_disabled_and_non_git(tmp_path, checkout):

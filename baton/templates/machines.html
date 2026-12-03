@@ -201,7 +201,7 @@
     </details>
 
     {% if updater %}
-    <details class="mach-drawer" id="self-update"{% if updater.pending or updater.error or restart_result %} open{% endif %}>
+    <details class="mach-drawer" id="self-update"{% if updater.pending or updater.error or updater.flaky_tests or restart_result %} open{% endif %}>
       <summary>
         <span>{{ t.update_title }}</span>
         <span class="muted small"><code>{{ updater.running[:12] or '—' }}</code> · {{ t['update_' ~ updater.reason] }}</span>
@@ -214,6 +214,9 @@
            {{ t.update_checked }} {{ updater.checked|when }}</p>
         {% if updater.pending %}<p class="small">{{ t.update_pending }} <code>{{ updater.pending[:12] }}</code></p>{% endif %}
         {% if updater.error %}<p class="stale small">{{ t.update_error }}: {{ updater.error }}</p>{% endif %}
+        {% if updater.flaky_tests %}
+        <p class="small">{{ t.update_flaky_tests }}{% for name in updater.flaky_tests %} · <code>{{ name }}</code>{% endfor %}</p>
+        {% endif %}
         {% if updater.enabled or updater.restart %}
         <div class="task-actions">
           {% if updater.enabled %}

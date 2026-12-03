@@ -118,6 +118,10 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 DEFAULT_HOST_ID = "huo-local"
+# Running Python or pytest in a granted folder writes __pycache__/*.pyc and
+# .pytest_cache, which the write-scope check rightly reports as writes outside the
+# grant and pauses the workflow (HU-05 pilot, 2026-12-04). Workers run without them.
+PYTHON_QUIET_ENV = {"PYTHONDONTWRITEBYTECODE": "1", "PYTEST_ADDOPTS": "-p no:cacheprovider"}
 _WRITE_OPERATIONS = frozenset({Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT})
 _ACTIVE_ATTEMPT_STATUSES = ("queued", "running")
 _STAGED_OPERATIONS = frozenset({Operation.READ_ARTIFACT, Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT})
@@ -451,9 +455,12 @@ class PolicyExecutionBridge:
     @staticmethod
     def _default_automation_allowed(agent: str) -> bool | None:
         # Fail closed for unknown agents; Gemini automation requires explicit opt-in until GN-66 settles.
-        if agent in ("claude-code", "codex", "opencode"):
+        # OpenCode is off too: its sandbox image starts with no credentials and the policy
+        # sandbox gives it no local-model provider, so every model it is asked for (lead,
+        # reviewer or worker) ends with "Model unavailable" (HU-05 pilot, 2026-12-04).
+        if agent in ("claude-code", "codex"):
             return True
-        if agent == "gemini":
+        if agent in ("gemini", "opencode"):
             return False
         return None
 
@@ -1305,7 +1312,7 @@ class PolicyExecutionBridge:
                 egress_mode=egress_mode,
                 image=image,
                 opencode_config_json=opencode_cfg,
-                extra_env={"TOWNHALL_MAX_TURNS": str(max_turns)},
+                extra_env={"TOWNHALL_MAX_TURNS": str(max_turns), **PYTHON_QUIET_ENV},
                 egress_route=route,
             )
         except (EgressError, ValueError) as exc:

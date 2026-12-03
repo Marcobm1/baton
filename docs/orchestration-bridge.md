@@ -433,6 +433,29 @@ from the last message) or crosses it and then hangs for 60 s (stopped within
 seconds, container stopped, nothing published), for workers and colleagues.
 A live run with the real CLI is still to do (Docker was down on 2026-12-03).
 
+## What the HU-05 pilot found in the sandbox (2026-12-04)
+
+The first write pilot (objective A in `marcobm1/pilot-sandbox`) reached the worker
+and stopped on three gaps, all fixed here or switched off:
+
+- **OpenCode is off in orchestration.** Every orchestration turn (lead, reviewer
+  and worker) runs in the Docker sandbox (HU-08). Claude Code and Codex have a
+  sign-in volume there; the OpenCode image starts with no credentials and the
+  policy sandbox gives it no local-model provider, so every model ended with
+  "Model unavailable". `_default_automation_allowed("opencode")` is now `False`,
+  so Huo no longer recommends or offers it. Turning it back on needs a decision
+  on how a Go credential (or a local-model route) enters the sandbox.
+- **No `.pyc` or pytest cache.** Running Python in a granted folder wrote
+  `__pycache__/*.pyc`; the write-scope check reported it as a write outside the
+  grant and paused the workflow (the control worked, the write was noise).
+  Workers now run with `PYTHONDONTWRITEBYTECODE=1` and
+  `PYTEST_ADDOPTS=-p no:cacheprovider` (`PYTHON_QUIET_ENV`).
+- **`python -m pytest` inside the sandbox.** The agents image had neither a
+  `python` command nor pytest, so a "unit-tests" check could not run.
+  `docker/agents-sandbox.Dockerfile` adds `python-is-python3` and
+  `python3-pytest`; rebuild the image on the host for it to take effect:
+  `docker build -f docker/agents-sandbox.Dockerfile -t baton-agents-sandbox:latest .`
+
 ## Verification
 
 ```bash

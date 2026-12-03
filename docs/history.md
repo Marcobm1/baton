@@ -619,3 +619,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-03: GN-107: typed text in the New task form, chat composers and Town Hall forms survives a reload ("Draft restored · Discard"; cleared on submit, never over a prefill, 7 days; [docs](docs/drafts.md)).
 - 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
 - 2026-12-03: GN-101: Codex can work and review in orchestration: Baton counts its `codex exec --json` items and stops the container at the turn cap ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
+
+## Archived from STATUS.md on 2026-12-04 (baton status compact)
+
+### Log
+- 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.

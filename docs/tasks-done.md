@@ -107,6 +107,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-10] 2026-11-26 (Marco) Configure the Telegram bot, owner tag and chat scratch folder, and test notifications
 - [x] [GN-71] 2026-11-30 Longer Telegram task reports: summary, goals met and key details
 - [x] [GN-99] 2026-12-02 Telegram reports rewritten in plain language by a small model, with a fallback queue
+- [x] [GN-105] 2026-12-03 Ignore `.env` backups in Git
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools

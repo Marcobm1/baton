@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
 - 2026-12-03: GN-101: Codex can work and review in orchestration: Baton counts its `codex exec --json` items and stops the container at the turn cap ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 - 2026-12-03: GN-102: the map review attaches its input to OpenCode by absolute path (OpenCode answered "File not found" for a relative one).
-- 2026-12-03: HU-12: Huo admits OpenCode workers and reviewers using the OpenCode Go five-hour window ([docs](docs/orchestration-bridge.md#opencode-go-quota-admission-hu-12-2026-12-03)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -43,10 +43,6 @@ links:
   On 2026-12-03 a flaky keyboard test failed `pytest -q` and blocked an update until a new commit. Rerun only the failed tests once (`pytest --lf`); roll back only if they fail again, and record the flaky names on /machines and in the task log.
   Verify: tests with a fake pytest that fails then passes, and fails twice.
   Recommended: codex, gpt-6.2-sol, high
-- [ ] [GN-105] Ignore `.env` backups in Git
-  Add `.env.*` (keeping `.env.example` tracked) to `.gitignore` so a backup like `.env.bak-<date>` can never be committed; say where to keep backups in the README's `.env` section.
-  Verify: a test that `git check-ignore` matches `.env.bak-20261203` and not `.env.example`.
-  Recommended: claude-code, sonnet, high
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 
@@ -64,9 +60,9 @@ links:
 - 2026-12-02 (claude-code): GN-96: an owner "succeeded" on an interrupted attempt skips the evidence review; the `owner` verdict is read from the host record ([docs](docs/orchestration-bridge.md#settling-an-interrupted-attempt-gn-96-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.
 - 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).
 - 2026-12-03 (claude-code): added GN-103 (Docker down alert), GN-104 (self-update reruns failing tests once) and GN-105 (ignore `.env` backups), from today's incidents.
 - 2026-12-03 (claude-code): GN-100: Docker Desktop 4.75 crashed at start on stale AF_UNIX sockets (`Docker\run\dockerInference`, `docker-secrets-engine\engine.sock`); with Marco's permission renamed both folders and turned `EnableDockerAI` off, then both `baton egress-check` profiles printed PASS.
 - 2026-12-03 (codex): HU-14: pilot admission refuses stale or reset quota windows for workers and colleagues. Both HU-13 probes passed with writes locked ([docs](docs/orchestration-bridge.md#five-hour-reading-freshness-hu-14-2026-12-03)).
 - 2026-12-03 (claude-code): GN-93: with Marco's permission, `.env` edited only in `BATON_WORK_FOLDERS` (+`Analisis`, +`Piloto` for HU-05) and `BATON_ORCHESTRATION_WRITES=0`, backup outside the repo, Huo restarted; both folders and the private `Marcobm1/pilot-sandbox` show in the task form.
-- 2026-12-03 (claude-code): GN-102: `map_review.ask_model` passes `str(Path(folder) / "review.txt")` to `--file`; the test now asserts it is absolute.

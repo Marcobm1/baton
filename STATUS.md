@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: The OpenCode Go card works again: Huo sends its own User-Agent (Cloudflare refused Python's default with error 1010, shown as "no Go subscription").
 - 2026-12-03: GN-123: when opencode.ai refuses the Go key, Quotas shows OpenCode's reason (never the key).
 - 2026-12-03: GN-109: `/tasks` history has `?q=` search (title, repo, branch, summary) plus agent and "PR open" chips; on phones a search bar sits above the tab bar with "Filters · N" ([docs](docs/task-search.md)).
-- 2026-12-03: GN-119: /machines previews reclaimable worktrees and offers manual or opt-in daily cleanup ([docs](docs/machines.md#disk-and-worktrees-gn-119)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -68,9 +68,9 @@ links:
 - 2026-12-02 (gemini): GN-88: isolate desktop rail vs chat drawer `[data-sidebar-toggle]`, restore focus on Escape across menus/popovers/`<dialog>`s, vary status dots by shape, and enforce 44 px phone targets ([docs](docs/design.md#accessible-script-built-menus-and-dialogs-gn-88-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): OpenCode Go 403 was Cloudflare error 1010 on the `Python-urllib` User-Agent (checked without any key: default UA 403, `baton`/`curl` UA 401); `quotas.GO_USER_AGENT`, firewall refusals named as such.
 - 2026-12-03 (claude-code): GN-123: `quotas._go_reason` adds OpenCode's refusal text to the 401/403 message; Marco's new key still got 403 and only the reason can say why.
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.
 - 2026-12-03 (codex): GN-119 adds a CSRF-protected cleanup card and a daily run recorded in SQLite, with disposable Git and no-JavaScript browser checks.
 - 2026-12-03 (claude-code): GN-111: `baton/next_step.py` decides the step; `task_new` honours `?followup=&agent=&model=` and prefills `&step=`; `task_report._limit_failure` (Codex/OpenCode); `tests/test_next_step.py`.
 - 2026-12-03 (claude-code): GN-108: `BatonChat.bindComposerKeys` (chat-common.js) replaces both Enter handlers; `html.composer-focus` hides the tab bar; viewport meta gets `interactive-widget=resizes-content`; `tests/test_chat_composer_browser.py`.
-- 2026-12-03 (claude-code): self-update gives `pytest` 30 minutes (was 15; the update to cf73234 timed out and rolled back); added GN-122 to make the suite faster.

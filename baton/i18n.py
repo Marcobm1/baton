@@ -1115,6 +1115,10 @@ STRINGS = {
         "empty_tasks_title": "No tasks yet",
         "empty_tasks_body": "Send a task to an agent in a local clone, a work folder or GitHub Actions.",
         "empty_tasks_filtered": "No tasks match this filter.",
+        # GN-109: search and filters on /tasks.
+        "empty_tasks_search": "No tasks match “%s”.", "search_clear": "Clear search",
+        "search_tasks": "Search tasks", "search_tasks_ph": "Title, repo, branch or summary", "search_go": "Search",
+        "filters_btn": "Filters", "filter_status": "Status", "filter_agent": "Agent", "all_agents": "All agents",
         "empty_projects_title": "No projects tracked yet",
         "empty_projects_body": "Add a STATUS.md file to a repository, then refresh to see it here.",
         "empty_projects_cmd": 'baton new "My project"',
@@ -2249,6 +2253,10 @@ STRINGS = {
         "empty_tasks_title": "Todavía no hay tareas",
         "empty_tasks_body": "Envía una tarea a un agente en un clon local, una carpeta de trabajo o GitHub Actions.",
         "empty_tasks_filtered": "Ninguna tarea coincide con este filtro.",
+        # GN-109: búsqueda y filtros en /tasks.
+        "empty_tasks_search": "Ninguna tarea coincide con “%s”.", "search_clear": "Quitar búsqueda",
+        "search_tasks": "Buscar tareas", "search_tasks_ph": "Título, repo, rama o resumen", "search_go": "Buscar",
+        "filters_btn": "Filtros", "filter_status": "Estado", "filter_agent": "Agente", "all_agents": "Todos los agentes",
         "empty_projects_title": "Aún no hay proyectos en seguimiento",
         "empty_projects_body": "Añade un archivo STATUS.md a un repositorio y actualiza para verlo aquí.",
         "empty_projects_cmd": 'baton new "Mi proyecto"',

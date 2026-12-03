@@ -89,40 +89,72 @@
 <ul class="task-list">{% for x in active %}{{ row(x) }}{% endfor %}</ul>
 </section>
 {% endif %}
-{% set base = {'status': status if status != 'all' else none, 'repo': repo or none} %}
+{# GN-109: every link and the search form keep the other filters (status, repo, agent, PR open, q);
+   a new search or chip starts again at page 1. #}
+{% set base = {'status': status if status != 'all' else none, 'repo': repo or none, 'agent': agent or none,
+               'pr': 'open' if pr else none, 'q': query or none} %}
 {% macro q(changes) -%}?{{ base|combine(changes)|dictsort|selectattr(1)|list|urlencode }}{%- endmacro %}
-{% if total %}
+{% if has_history %}
 <section id="history">
-  <div class="jobs-head"><h3>{{ t.history }}</h3>
-    <nav class="chips" aria-label="{{ t.history }}">
-      <a class="chip" href="{{ q({'status': none}) }}#history"{% if status == 'all' %} aria-current="true"{% endif %}>{{ t.all_jobs }} <span class="count">{{ total }}</span></a>
-      {% for key, n in counts.items() %}
-      <a class="chip" href="{{ q({'status': key}) }}#history"{% if status == key %} aria-current="true"{% endif %}>{{ t['st_' ~ key]|capitalize }} <span class="count">{{ n }}</span></a>
-      {% endfor %}
-    </nav>
+  <div class="jobs-head"><h3>{{ t.history }}</h3></div>
+  {# A plain GET form: works without scripts. On a phone it is pinned above the tab bar and
+     "Filters" opens the chips (static/task-filters.js); without scripts the chips just show. #}
+  <div class="task-search-bar" id="task-search-bar">
+    <form class="task-search" method="get" action="/tasks#history" role="search">
+      {%- for key, value in base.items() if value and key != 'q' %}
+      <input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      <input class="task-search-input" type="search" name="q" value="{{ query }}" maxlength="100" autocomplete="off"
+             enterkeyhint="search" aria-label="{{ t.search_tasks }}" placeholder="{{ t.search_tasks_ph }}">
+      <button class="btn small task-search-go" type="submit">{{ t.search_go }}</button>
+      <button class="btn ghost small filters-btn" type="button" data-filters-toggle aria-expanded="false"
+              aria-controls="task-filter-panel">{{ t.filters_btn }}{% if filters_on %} · {{ filters_on }}{% endif %}</button>
+    </form>
+    <div class="task-filter-panel" id="task-filter-panel">
+      <nav class="chips status-chips" aria-label="{{ t.filter_status }}">
+        <a class="chip" href="{{ q({'status': none, 'page': none}) }}#history"{% if status == 'all' %} aria-current="true"{% endif %}>{{ t.all_jobs }} <span class="count">{{ total }}</span></a>
+        {% for key, n in counts.items() %}
+        <a class="chip" href="{{ q({'status': key}) }}#history"{% if status == key %} aria-current="true"{% endif %}>{{ t['st_' ~ key]|capitalize }} <span class="count">{{ n }}</span></a>
+        {% endfor %}
+      </nav>
+      {% if repos|length > 1 %}
+      <nav class="chips repo-chips" aria-label="{{ t.repo }}">
+        <a class="chip" href="{{ q({'repo': none}) }}#history"{% if not repo %} aria-current="true"{% endif %}>{{ t.all_repos }}</a>
+        {% for name, n in repos.items() %}
+        <a class="chip" href="{{ q({'repo': name}) }}#history"{% if repo == name %} aria-current="true"{% endif %}>{{ (name|repo_label).split('/')[-1] }} <span class="count">{{ n }}</span></a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+      {% if agent_chips|length > 1 %}
+      <nav class="chips agent-chips" aria-label="{{ t.filter_agent }}">
+        <a class="chip" href="{{ q({'agent': none}) }}#history"{% if not agent %} aria-current="true"{% endif %}>{{ t.all_agents }}</a>
+        {% for name, n in agent_chips.items() %}
+        <a class="chip" href="{{ q({'agent': name}) }}#history"{% if agent == name %} aria-current="true"{% endif %}>{{ t.where_cloud_short|capitalize if name == 'cloud' else agents.get(name, name) }} <span class="count">{{ n }}</span></a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+      {% if pr_any or pr %}
+      <nav class="chips pr-chips" aria-label="{{ t.pr_open_short }}">
+        <a class="chip" href="{{ q({'pr': none if pr else 'open'}) }}#history"{% if pr %} aria-current="true"{% endif %}>{{ t.pr_open_short }} <span class="count">{{ pr_count }}</span></a>
+      </nav>
+      {% endif %}
+    </div>
   </div>
-  {% if repos|length > 1 %}
-  <nav class="chips repo-chips" aria-label="{{ t.repo }}">
-    <a class="chip" href="{{ q({'repo': none}) }}#history"{% if not repo %} aria-current="true"{% endif %}>{{ t.all_repos }}</a>
-    {% for name, n in repos.items() %}
-    <a class="chip" href="{{ q({'repo': name}) }}#history"{% if repo == name %} aria-current="true"{% endif %}>{{ (name|repo_label).split('/')[-1] }} <span class="count">{{ n }}</span></a>
-    {% endfor %}
-  </nav>
-  {% endif %}
   {% if history['items'] %}
   <ul class="task-list">{% for x in history['items'] %}{{ row(x) }}{% endfor %}</ul>
   {{ m.pager(history, base, '#history') }}
   {% else %}
   <div class="empty-state is-compact" data-empty-state="tasks-filtered">
-    <p class="empty-title">{{ t.empty_tasks_filtered }}</p>
+    <p class="empty-title">{% if query %}{{ t.empty_tasks_search|format(query) }}{% else %}{{ t.empty_tasks_filtered }}{% endif %}</p>
     <div class="empty-actions">
-      <a class="btn ghost small" href="/tasks#history">{{ t.empty_clear_filter }}</a>
+      {% if query %}<a class="btn ghost small" href="{{ q({'q': none}) }}#history">{{ t.search_clear }}</a>{% endif %}
+      {% if filters_on or not query %}<a class="btn ghost small" href="/tasks#history">{{ t.empty_clear_filter }}</a>{% endif %}
     </div>
   </div>
   {% endif %}
 </section>
 {% endif %}
 </div>
-{# Outside #tasks-live: it binds the queue again after every update. #}
+{# Outside #tasks-live: they bind again after every update (the queue; the Filters button). #}
 <script src="/static/task-queue.js?v={{ css_v }}" defer></script>
+<script src="/static/task-filters.js?v={{ css_v }}" defer></script>
 {% endblock %}

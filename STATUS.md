@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Say on /machines and Telegram when Docker Desktop is down or crashed, with the known fix"
+next: "Typing in chat on the phone: Enter adds a line, composer stays above the keyboard"
 updated: 2026-12-03
-updated_by: codex
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: GN-107: typed text in the New task form, chat composers and Town Hall forms survives a reload ("Draft restored · Discard"; cleared on submit, never over a prefill, 7 days; [docs](docs/drafts.md)).
 - 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
 - 2026-12-03: GN-101: Codex can work and review in orchestration: Baton counts its `codex exec --json` items and stops the container at the turn cap ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
-- 2026-12-03: GN-102: the map review attaches its input to OpenCode by absolute path (OpenCode answered "File not found" for a relative one).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -24,10 +24,14 @@ links:
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
-- [ ] [GN-107] Drafts survive in the task form, chat and Town Hall
-  Spec and checks: [review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
-  Recommended: claude-code, sonnet, high
+- [x] [GN-107] 2026-12-03 Drafts survive in the task form, chat and Town Hall
 - [ ] [GN-108] Typing in chat on the phone: Enter adds a line, composer stays above the keyboard (after: GN-107)
+  On touch screens Enter inserts a newline and only the send button sends (desktop keeps Enter = send, Shift+Enter = line) in
+  `chat.js` and `agents-chat.js`; add `enterkeyhint`, `interactive-widget=resizes-content` in the viewport meta, and hide the
+  phone tab bar while the composer has focus. Spec: [review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
+  Verify with Playwright (`tests/test_chat_browser.py` style, `is_mobile`/`has_touch` at 360 px, light and dark): Enter
+  adds a line, the send button sends, the composer is not covered, and desktop Enter still sends. The drafts script
+  (`docs/drafts.md`) must keep working.
   Recommended: claude-code, sonnet, high
 - [ ] [GN-110] Task rows as three-line cards, with running/last-step/took times
   Recommended: claude-code, opus, high
@@ -84,9 +88,9 @@ links:
 - 2026-12-02 (claude-code): GN-84: patches come from GitHub's compare API (`base...sha`) as escaped HTML fragments loaded on open, pinned to the SHA the page showed; the last 4 commits' files stay in memory ([docs](docs/task-details.md#read-only-patch-view-gn-84-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): GN-107: `baton/static/drafts.js` keeps typed text in `localStorage` for the New task form, chat composers and Town Hall forms; `docs/drafts.md` lists the keys; `tests/test_drafts_browser.py` (opt-in).
 - 2026-12-03 (codex): GN-104 retries failed tests once by exact ID and shows the recovered test names after restart ([docs](docs/self-update.md#retrying-failed-tests-once-gn-104-2026-12-03)).
 - 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](docs/orca-t3code-review-2.md)).
 - 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.
 - 2026-12-03 (claude-code): GN-66 closed: `docs/gemini-terms.md` records the 2026-12-01 terms (checked on antigravity.google/terms) and where each Huo use stands.
 - 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).
-- 2026-12-03 (claude-code): added GN-103 (Docker down alert), GN-104 (self-update reruns failing tests once) and GN-105 (ignore `.env` backups), from today's incidents.

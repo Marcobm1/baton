@@ -24,6 +24,9 @@
   var scroller = BC.createScroller(scrollBtn, scrollEl);
   var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, onChange: function () { syncSend(); } });
   var sandboxReady = root.dataset.sandboxReady === "1";
+  // What is typed here survives a reload and follows the conversation (GN-107).
+  var drafts = window.BatonDrafts ? window.BatonDrafts.field(text, { before: form }) : { switchTo: function () {}, rekey: function () {}, drop: function () {} };
+  function draftKey(id) { return "chat:" + (root.dataset.agent || "opencode") + ":" + (id || "new"); }
 
   var agent = root.dataset.agent || "opencode";
   var suffix = agent === "opencode" ? "" : "-" + agent;
@@ -177,6 +180,7 @@
     },
     onAfterRename: function () { sidebar.refresh(threadId); },
     onAfterDelete: function () {
+      drafts.drop();
       clearView();
       history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
       sidebar.refresh("");
@@ -631,6 +635,7 @@
     if (chat) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
     forget();
     threadId = "";
+    drafts.switchTo(draftKey(""));
     header.setThread("", "");
     toolsView.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
@@ -649,6 +654,7 @@
   function renderSavedThread(th) {
     clearView();
     threadId = th.id || "";
+    drafts.switchTo(draftKey(threadId));
     header.setThread(threadId, th.title || "");
     sidebar.setActive(threadId);
     if (th.model) restoreModel(th.model);
@@ -756,6 +762,7 @@
     onRenamedActive: function (title) { header.setTitle(title); },
     onActiveMeta: function (th) { if (th && th.title) header.setTitle(th.title); },
     onDeletedActive: function () {
+      drafts.drop();
       clearView();
       history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
     }
@@ -927,6 +934,7 @@
     if (chat.thread_id) {
       if (chat.thread_id !== threadId) workers.setThread(chat.thread_id);
       threadId = chat.thread_id;
+      drafts.rekey(draftKey(threadId));
       header.setThread(threadId, undefined);
       history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     }
@@ -1033,12 +1041,15 @@
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+    // The draft belongs to the resumed conversation if there is one, else to a new chat.
+    if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {
       fetch("/api/agents/" + encodeURIComponent(saved.id), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (info) {
-          if (!info) { forget(); return; }
+          if (!info) { forget(); drafts.switchTo(draftKey("")); return; }
           chat = info;
+          drafts.switchTo(draftKey(info.thread_id || ""));
           if (info.thread_id) {
             threadId = info.thread_id;
             header.setThread(threadId, undefined);
@@ -1049,7 +1060,7 @@
           setBusy(info.busy);
           renderQueue(info.queue);
           listen();
-        }).catch(function () {});
+        }).catch(function () { if (!threadId) drafts.switchTo(draftKey("")); });
     }
   }
   document.addEventListener("visibilitychange", function () {

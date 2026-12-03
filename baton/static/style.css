@@ -1006,3 +1006,9 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
   .empty-state { padding: 1.2rem 1.15rem; }
   .empty-actions { width: 100%; }
 }
+
+/* "Draft restored · Discard" above a form or a chat composer (GN-107, drafts.js). */
+.draft-note { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; margin: 0 0 .4rem; }
+.draft-note[hidden] { display: none; }
+.draft-note .draft-discard { background: none; border: 0; padding: .45rem .3rem; min-height: 2.25rem; font: inherit;
+  color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

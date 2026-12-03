@@ -23,10 +23,9 @@ and can be retried. Cloud tasks execute independently on GitHub.
 Only a clean main branch whose HEAD still matches the server's startup commit
 can advance. A fast-forward preserves its history. After the pull, Baton
 compares the two actual commits to decide whether to reinstall with the
-service interpreter. The development extra includes pytest. Test failures
-record the command, exit code and available test names. A rollback uses
+service interpreter. The development extra includes pytest. A rollback uses
 `git reset --keep` and reinstalls the previous requirements if necessary.
-If the checkout has moved or rollback fails, the error on Quotas explains
+If the checkout has moved or rollback fails, the error on Machines explains
 which step needs attention. Keep the installation checkout dedicated to
 the service while it is updating.
 
@@ -47,6 +46,30 @@ a broken commit does not loop `pytest -q` and block task submission with HTTP
 503 every five minutes. Validation runs again automatically as soon as
 `origin/main` advances to a new commit, or immediately when you click **Update
 now** (`POST /self-update`).
+
+## Retrying failed tests once (GN-104, 2026-12-03)
+
+A keyboard focus race in `test_accessibility.py` held back an update until
+the fix in [#213](https://github.com/Marcobm1/baton/pull/213). Baton still runs
+the full `pytest -q` suite first. On pytest exit code 1, it reads the failed
+node IDs from a fresh cache created for that update. It passes those IDs to
+one more pytest run, including the exact parametrized cases. Both runs use
+the checkout as the pytest root so the cached paths resolve there. The queue
+stays reserved through both runs.
+
+If the retry succeeds, validation continues to restart. The `validated` and
+`running` entries in `updates.jsonl` include `flaky_tests` with the test names
+that passed on retry. The **Baton updates** card on `/machines` restores these
+names after restart and shows them until the next update attempt. Test
+parameters and captured output are omitted from both places.
+
+A second failure takes the existing rollback path and records both pytest
+outcomes and the available test names. A timeout, collection error, or missing
+failure IDs also takes the rollback path when validation cannot complete.
+
+`tests/test_self_update.py` uses a fake pytest and a disposable Git checkout to
+verify the retry selection, successful restart handoff, rollback and restored
+Machines card.
 
 ## Code on disk newer than the running process
 

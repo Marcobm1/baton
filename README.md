@@ -82,16 +82,18 @@ the folder where you run it.
 
 ### Keeping the native service up to date
 
-Open **Quotas → Baton updates** to see the running commit, when Baton last
-checked, any pending commit, the reason it is waiting and the last error.
+Open **Machines → Baton updates** to see the running commit, when Baton last
+checked, any pending commit, the reason it is waiting, the last error and
+which tests passed on retry.
 **Update now** requests the same check that runs at startup, every five
 minutes and after a local Baton task merges. Work already running or queued
 finishes first, including review and merge.
 
 Baton updates a clean checkout of `main` with `git pull --ff-only origin main`.
 It reinstalls the development dependencies in its virtual environment if
-`pyproject.toml` changed and runs `pytest -q` before restarting. A failed
-validation restores the previous revision and leaves the server running.
+`pyproject.toml` changed and runs `pytest -q` before restarting. Baton gives
+failed tests one retry. If validation still fails, Baton restores the previous
+revision and leaves the server running.
 On Windows the service must be installed as the scheduled task **Baton**.
 An existing installation needs one manual pull and restart to load the updater.
 

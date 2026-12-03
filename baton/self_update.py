@@ -7,11 +7,18 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import time
 import tomllib
 
 from .git_lock import GitLockError, is_lock_error, run_locked
 from .worktree import _remote_repo
+
+
+class CommandFailure(RuntimeError):
+    def __init__(self, label, returncode):
+        super().__init__(f"{label} (exit {returncode})")
+        self.returncode = returncode
 
 
 def command(root, argv, label, timeout=120):
@@ -28,17 +35,12 @@ def command(root, argv, label, timeout=120):
     if result.returncode:
         if argv[0] == "git" and is_lock_error(result.stderr):
             raise GitLockError(f"{label} (exit {result.returncode}): Git lock contention")
-        detail = ""
-        if label == "pytest -q":
-            # Only test identifiers, never parameter values or captured output.
-            failed = re.findall(r"^FAILED ([\w./-]+\.py::[\w:]+)", result.stdout, re.M)
-            if failed:
-                detail = ": " + ", ".join(failed[:3])
-        raise RuntimeError(f"{label} (exit {result.returncode}){detail}")
+        raise CommandFailure(label, result.returncode)
     return result.stdout.strip()
 
 
 _GIT_PIN = re.compile(r"\s*([A-Za-z0-9_.-]+)\s*@\s*git\+\S+@([0-9a-f]{40})\s*")
+_TEST_NAME = re.compile(r"[\w.-][\w./-]*\.py::\w+(?:::\w+)*")
 
 
 def stale_git_pins(root) -> list[str]:
@@ -76,6 +78,7 @@ class SelfUpdate:
         self.checked = None
         self.pending = ""
         self.error = ""
+        self.flaky_tests: list[str] = []
         self.failed_target = ""
         self._force_retry = False
         self.running = ""
@@ -128,8 +131,13 @@ class SelfUpdate:
                     continue
                 if isinstance(entry, dict) and isinstance(entry.get("result"), str):
                     last = entry
+                    names = last.get("flaky_tests")
+                    self.flaky_tests = (
+                        [name for name in names if isinstance(name, str) and _TEST_NAME.fullmatch(name)]
+                        if isinstance(names, list) else []
+                    )
                     # Only the newest failure counts: a later successful update
-                    # clears it, so Quotas doesn't show an old error as current.
+                    # clears it, so Machines doesn't show an old error as current.
                     if last["result"] in ("validated", "running"):
                         self.error = ""
                         self.failed_target = ""
@@ -176,9 +184,12 @@ class SelfUpdate:
 
     def record(self, old, new, result):
         self.history.parent.mkdir(parents=True, exist_ok=True)
+        entry = dict(date=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                     old=old, new=new, result=result)
+        if self.flaky_tests:
+            entry["flaky_tests"] = self.flaky_tests
         with self.history.open("a", encoding="utf-8") as log:
-            log.write(json.dumps(dict(date=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                                      old=old, new=new, result=result)) + "\n")
+            log.write(json.dumps(entry) + "\n")
 
     def install(self):
         command(self.root, [self.python, "-m", "pip", "install", "-e", ".[dev]"],
@@ -188,7 +199,33 @@ class SelfUpdate:
                     "pip install", timeout=600)
 
     def validate(self):
-        command(self.root, [self.python, "-m", "pytest", "-q"], "pytest -q", timeout=900)
+        # A fresh pytest cache gives us only this run's failures, including
+        # exact parametrized cases, independently of terminal summary settings.
+        with TemporaryDirectory(prefix="baton-pytest-") as cache:
+            # Node ID paths must be relative to the checkout where both runs start.
+            argv = [self.python, "-m", "pytest", "-q", "--rootdir=.", "-o", f"cache_dir={cache}"]
+            try:
+                command(self.root, argv, "pytest -q", timeout=900)
+            except CommandFailure as first:
+                if first.returncode != 1:  # pytest's exit code for failed tests
+                    raise
+                try:
+                    failed = json.loads((Path(cache) / "v/cache/lastfailed").read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    raise RuntimeError(f"{first}. Could not read failed test IDs") from first
+                if not isinstance(failed, dict) or not failed:
+                    raise RuntimeError(f"{first}. No failed test IDs available") from first
+                # Parameter IDs can include private values. Keep them in the
+                # selection passed to pytest and record only the test names.
+                names = [node_id.partition("[")[0] for node_id in failed]
+                if not all(_TEST_NAME.fullmatch(name) for name in names):
+                    raise RuntimeError(f"{first}. Could not select failed tests by ID") from first
+                names = list(dict.fromkeys(names))
+                try:
+                    command(self.root, [*argv, "--", *failed], "pytest retry", timeout=900)
+                except (OSError, RuntimeError) as retry:
+                    raise RuntimeError(f"{first} [{', '.join(names)}]. Retry failed ({retry})") from retry
+                self.flaky_tests = names
 
     def check(self, manual: bool = False):
         """Called by one worker shared by the timer, task completion and POST."""
@@ -229,6 +266,7 @@ class SelfUpdate:
     def apply(self, old, target):
         new = None
         dependencies = False
+        self.flaky_tests = []
         try:
             self.reason = "testing"
             if self.git("rev-list", "-1", f"{target}..{old}"):

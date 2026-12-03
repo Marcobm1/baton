@@ -1,6 +1,8 @@
-"""HU-12: exercise the application's live quota lookup with synthetic readings."""
+"""Exercise pilot admission through create_app with synthetic rows and on-disk readings."""
 
+import json
 import time
+from datetime import datetime, timezone
 
 import pytest
 from test_orchestration import Lead, finish, plan_json
@@ -17,15 +19,10 @@ GO_MODEL = "opencode-go/gpt-6-luna"
 
 
 @pytest.fixture
-def admission_app(tmp_path, monkeypatch):
+def file_app(tmp_path, monkeypatch):
     folder = tmp_path / "briefs"
     (folder / "src").mkdir(parents=True)
     (folder / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
-    windows = [
-        {"provider": "claude", "kind": "5h", "left": 80},
-        {"provider": "opencode", "kind": "week", "left": 99},
-    ]
-    monkeypatch.setattr(web.quotas, "all_windows", lambda data_dir, codex_home: windows)
     # Simulate installed sandboxes and keep admitted workers queued. Both quota
     # checks and the application's callback stay wired as in production.
     monkeypatch.setattr(workflow_bridge, "sandbox_setup", lambda agent, image: [])
@@ -34,25 +31,37 @@ def admission_app(tmp_path, monkeypatch):
         work_folders=[("Briefs", str(folder))], self_update=False,
     )).state.ctx
     ctx.runner.set_overheated(True)  # Pause launches while exercising real queue admission.
-    return ctx, windows
+    assert not ctx.orchestration.allow_writes
+    return ctx
 
 
-def register_opencode_worker(bridge):
+def fresh_row(provider, kind, left):
+    return {"provider": provider, "kind": kind, "left": left, "age_s": 30, "expired_reading": False}
+
+
+@pytest.fixture
+def admission_app(file_app, monkeypatch):
+    windows = [fresh_row("claude", "5h", 80), fresh_row("opencode", "week", 99)]
+    monkeypatch.setattr(web.quotas, "all_windows", lambda data_dir, codex_home: windows)
+    return file_app, windows
+
+
+def register_worker(bridge, agent="opencode"):
     caps = (Capability(Operation.READ_ARTIFACT, FOLDER_RES, "src/"),)
     bridge.register_mandate(_make_mandate(
-        bridge.clock, caps, providers=(ProviderEligibility("worker", "opencode", ("public",)),),
-        cost={"quota_percent:opencode": 20},
+        bridge.clock, caps, providers=(ProviderEligibility("worker", agent, ("public",)),),
+        cost={f"quota_percent:{agent}": 20},
     ), registered_by=OWNER)
     return caps
 
 
-def submit_opencode_worker(bridge, caps, task_id):
+def submit_worker(bridge, caps, task_id, agent="opencode"):
     return bridge.submit_attempt(
-        _attempt_request(task_id, worker_id="opencode"),
+        _attempt_request(task_id, worker_id=agent),
         Task(objective_id=OBJECTIVE, task_id=task_id, instruction="Read src/app.py and report what it does.",
              outputs=(Output("report"),), capabilities=caps,
              criteria=(TaskCriterion("explained", "Explain what the script prints.", "report"),)),
-        model=GO_MODEL,
+        model=GO_MODEL if agent == "opencode" else "sonnet",
     )
 
 
@@ -67,13 +76,20 @@ def test_app_admits_opencode_workers_and_colleagues_from_the_go_window(
 ):
     ctx, windows = admission_app
     if left is not None:
-        windows.append({"provider": "opencode", "kind": "5h", "left": left})
+        windows[0] = fresh_row("claude", "5h", left)
+        windows.append(fresh_row("opencode", "5h", left))
     assert ctx.runner.quota_left("opencode") == left
     bridge = ctx.orchestration.bridge
-    caps = register_opencode_worker(bridge)
+    claude_denial, release = bridge.admit_colleague("claude-code")
+    release()
+    if left in (24, 27):
+        assert colleague_reason in claude_denial
+    else:
+        assert claude_denial is None
+    caps = register_worker(bridge)
     denial, release = bridge.admit_colleague("opencode")
     release()
-    worker = submit_opencode_worker(bridge, caps, "read_app")
+    worker = submit_worker(bridge, caps, "read_app")
     if colleague_reason is None:
         assert denial is None
         assert worker.status == "queued" and ctx.store.get(worker.queue_task_id).model == GO_MODEL
@@ -87,18 +103,18 @@ def test_app_shares_the_opencode_reservation_between_workers_and_colleagues(admi
     ctx, windows = admission_app
     # 6% above the floor covers either the 3% colleague hold or 4% worker
     # reservation, but never both.
-    windows.append({"provider": "opencode", "kind": "5h", "left": 31})
+    windows.append(fresh_row("opencode", "5h", 31))
     bridge = ctx.orchestration.bridge
-    caps = register_opencode_worker(bridge)
+    caps = register_worker(bridge)
     denial, release = bridge.admit_colleague("opencode")
     assert denial is None
     try:
-        blocked = submit_opencode_worker(bridge, caps, "first")
+        blocked = submit_worker(bridge, caps, "first")
         assert blocked.outcome == HostOutcome.REFUSED and "3% held" in blocked.reason
     finally:
         release()
 
-    worker = submit_opencode_worker(bridge, caps, "second")
+    worker = submit_worker(bridge, caps, "second")
     assert worker.status == "queued"
     denial, release = bridge.admit_colleague("opencode")
     release()
@@ -107,7 +123,7 @@ def test_app_shares_the_opencode_reservation_between_workers_and_colleagues(admi
 
 def test_locked_app_admits_claude_worker_and_independent_opencode_reviewer(admission_app, monkeypatch):
     ctx, windows = admission_app
-    windows.append({"provider": "opencode", "kind": "5h", "left": 80})
+    windows.append(fresh_row("opencode", "5h", 80))
     svc = ctx.orchestration
     assert not svc.allow_writes
     monkeypatch.setattr(svc, "_spawn", lambda work: work())
@@ -132,3 +148,39 @@ def test_locked_app_admits_claude_worker_and_independent_opencode_reviewer(admis
     assert svc.load(oid).task_states["review"].value == "accepted"
     [review] = lead.reviews
     assert review.participant.id == "opencode" and review.participant.model == GO_MODEL
+
+
+@pytest.mark.parametrize("agent", ["claude-code", "opencode"])
+@pytest.mark.parametrize(("age", "reset_in", "used", "expected"), [
+    pytest.param(60, 3600, 70, 30, id="fresh"),
+    pytest.param(16 * 60, 3600, 70, None, id="over-15-minutes"),
+    pytest.param(4 * 3600, 3600, 70, None, id="hu13-four-hours"),
+    pytest.param(60, -30, 90, None, id="fresh-but-reset"),
+    pytest.param(179 * 3600, -174 * 3600, 90, None, id="hu13-expired"),
+])
+def test_file_quota_admission(file_app, agent, age, reset_in, used, expected):
+    now = time.time()
+    reset = now + reset_in
+    if agent == "opencode":
+        path = file_app.settings.data_dir / "opencode-go.json"
+        reading = {"usage": {"rolling": {
+            "percent": used, "resetsAt": datetime.fromtimestamp(reset, timezone.utc).isoformat(),
+        }}}
+    else:
+        path = file_app.settings.data_dir / "claude-usage.json"
+        reading = {"rate_limits": {"five_hour": {"used_percentage": used, "resets_at": reset}}}
+    path.write_text(json.dumps({**reading, "seen_at": now - age}), encoding="utf-8")
+
+    assert file_app.runner.quota_left(agent) == expected
+    bridge = file_app.orchestration.bridge
+    caps = register_worker(bridge, agent)
+    denial, release = bridge.admit_colleague(agent)
+    release()
+    worker = submit_worker(bridge, caps, "read_app", agent)
+    if expected is None:
+        assert denial and "unknown or below the floor" in denial
+        assert worker.outcome == HostOutcome.REFUSED and worker.queue_task_id is None
+        assert "quota unavailable or unknown" in worker.reason
+    else:
+        assert denial is None
+        assert worker.status == "queued"

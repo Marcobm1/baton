@@ -65,6 +65,8 @@ from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
 from .workflow_bridge import PolicyExecutionBridge
 
+ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
+
 HERE = Path(__file__).parent
 _md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
 _relative_link = re.compile(r"\]\((?![a-zA-Z][a-zA-Z0-9+.-]*:|#|/)([^)\s]+)\)")
@@ -171,6 +173,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         provider = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}.get(agent)
         for v in quotas.all_windows(settings.data_dir, settings.codex_home):
             if v["provider"] == provider and v["kind"] == "5h":
+                if v["expired_reading"] or not 0 <= v["age_s"] <= ADMISSION_MAX_QUOTA_AGE_SECONDS:
+                    return None
                 return v["left"]
         return None
 

@@ -363,6 +363,24 @@ The pilot keeps `BATON_ORCHESTRATION_WRITES=0`. The
 covers the intended host's live configuration and the evidence for its per-turn
 quota estimate and floor.
 
+## Five-hour reading freshness (HU-14, 2026-12-03)
+
+Worker and colleague admission both require a five-hour reading at most 15
+minutes old whose reported reset has not passed. After a reset, the Quotas
+page displays 100% free, but only a new observation can tell admission how
+much of the new window is available. The dashboard refreshes about every
+five minutes. A 15-minute limit tolerates delayed refreshes while bounding how
+long spending outside Baton can go unnoticed. A longer outage pauses admission
+even when the provider might still have enough quota.
+
+The two [HU-13 probes](https://github.com/Marcobm1/townhall/blob/main/docs/hu-13-recheck.md)
+are covered by `tests/test_hu12_app_admission.py`. The app probe checks fresh,
+missing, below-floor and underfunded windows. The file probe feeds the production
+readers temporary Claude and Go snapshots. At 30% left, both roles qualify
+with a fresh snapshot and are refused with a four-hour-old one. A reset also
+blocks both roles even if the snapshot is only a minute old, as well as in
+the original 179-hour case. These checks run with pilot writes locked.
+
 ## Verification
 
 ```bash

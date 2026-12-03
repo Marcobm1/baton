@@ -145,6 +145,8 @@ class Settings:
     telegram_chat_id: str = ""
     alert_webhook_url: str = field(default="", repr=False)
     notify_tasks: bool = True
+    # Alert (on /machines and Telegram) when Docker Desktop is down or crashed (GN-103).
+    docker_watch: bool = True
     # Address that opens Baton from the phone (e.g. the Tailscale Serve HTTPS
     # URL), used for links in notifications. Empty = http://127.0.0.1:8787.
     public_url: str = ""
@@ -223,6 +225,7 @@ class Settings:
             telegram_chat_id=os.environ.get("BATON_TELEGRAM_CHAT_ID", "").strip(),
             alert_webhook_url=os.environ.get("BATON_ALERT_WEBHOOK_URL", "").strip(),
             notify_tasks=os.environ.get("BATON_NOTIFY_TASKS", "1") != "0",
+            docker_watch=os.environ.get("BATON_DOCKER_WATCH", "1") != "0",
             public_url=os.environ.get("BATON_PUBLIC_URL", "").strip(),
             search_url=os.environ.get("BATON_SEARCH_URL", "").strip(),
             brave_api_key=os.environ.get("BATON_BRAVE_API_KEY", "").strip(),

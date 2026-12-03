@@ -77,11 +77,14 @@ class AlertEngine:
         *,
         thresholds: AlertThresholds | None = None,
         on_opened: Callable[[dict[str, Any]], None] | None = None,
+        on_resolved: Callable[[dict[str, Any]], None] | None = None,
         app_name: str = DEFAULT_TITLE,
     ):
         self.data_dir = Path(data_dir)
         self.thresholds = thresholds or AlertThresholds()
         self.on_opened = on_opened
+        # Only for conditions reported with `set_condition`: Telegram says they recovered.
+        self.on_resolved = on_resolved
         self.app_name = (app_name or DEFAULT_TITLE).strip() or DEFAULT_TITLE
         self._lock = threading.Lock()
         self._strikes: dict[tuple[str, str], int] = {}
@@ -93,6 +96,13 @@ class AlertEngine:
                 self.on_opened(alert)
             except Exception as exc:
                 _log.warning("Alert notification hook failed (%s)", type(exc).__name__)
+
+    def _emit_resolved(self, alert: dict[str, Any]) -> None:
+        if self.on_resolved is not None:
+            try:
+                self.on_resolved(alert)
+            except Exception as exc:
+                _log.warning("Alert recovery hook failed (%s)", type(exc).__name__)
 
     def _open_or_update(
         self,
@@ -153,7 +163,7 @@ class AlertEngine:
             "opened_at": now, "escalated": False,
         }
 
-    def _resolve_if_clear(self, conn, machine_id: str, kind: str, now: float) -> None:
+    def _resolve_if_clear(self, conn, machine_id: str, kind: str, now: float) -> bool:
         key = (machine_id, kind)
         self._strikes.pop(key, None)
         cur = conn.execute(
@@ -163,6 +173,8 @@ class AlertEngine:
         )
         if cur.rowcount > 0:
             self._last_resolved[key] = now
+            return True
+        return False
 
     def _eval_hysteresis(
         self,
@@ -391,6 +403,52 @@ class AlertEngine:
         for ev in opened:
             self._emit_opened(ev)
         return opened
+
+    def set_condition(
+        self,
+        *,
+        machine_id: str,
+        machine_name: str,
+        kind: str,
+        down_message: str | None,
+        ok_message: str = "",
+        severity: str = "bad",
+        now: float | None = None,
+    ) -> str | None:
+        """Open, refresh or close one alert for a condition a watcher checks itself
+        (e.g. the Docker engine, GN-103). `down_message` set: the condition holds;
+        None: it is gone.
+
+        One outage is one alert: while it is open, later calls only refresh its text,
+        so `on_opened` (Telegram) fires once. Closing it fires `on_resolved` with
+        `ok_message`. Returns "opened", "resolved" or None (nothing changed).
+        """
+        ts = time.time() if now is None else float(now)
+        opened = resolved = None
+        with self._lock, db.connect(self.data_dir) as conn:
+            if down_message is not None:
+                opened = self._open_or_update(
+                    conn, machine_id=machine_id, machine_name=machine_name, kind=kind,
+                    severity=severity, message=down_message, now=ts, immediate=True,
+                )
+            else:
+                row = conn.execute(
+                    "SELECT id, opened_at, severity FROM alerts WHERE machine_id = ? AND kind = ? "
+                    "AND resolved_at IS NULL ORDER BY id DESC LIMIT 1", (machine_id, kind),
+                ).fetchone()
+                if row is not None and self._resolve_if_clear(conn, machine_id, kind, ts):
+                    resolved = {
+                        "id": row["id"], "machine_id": machine_id, "machine_name": machine_name,
+                        "kind": kind, "severity": row["severity"], "message": ok_message,
+                        "opened_at": row["opened_at"], "resolved_at": ts,
+                    }
+        if opened:
+            self._emit_opened(opened)
+            return "opened"
+        if resolved:
+            self._emit_resolved(resolved)
+            return "resolved"
+        return None
 
     def active_alerts(self) -> list[dict[str, Any]]:
         with db.connect(self.data_dir) as conn:

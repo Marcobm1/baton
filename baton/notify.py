@@ -30,6 +30,9 @@ from .notify_report import BUDGET, DEFAULT_STYLE, STYLES, build_plain_html, fit_
 from .plain_report import PlainReports
 
 STYLE_KEY = "notify_style"
+# Alerts that carry a log line and the fix to follow need more than 400 characters (GN-103).
+LONG_ALERT_KINDS = frozenset({"docker_down"})
+LONG_ALERT_BODY = 1200
 LOCAL_URL = "http://127.0.0.1:8787"
 
 _log = logging.getLogger(__name__)
@@ -182,8 +185,22 @@ class Notifier:
         mname = str(alert.get("machine_name") or alert.get("machine_id") or self.app_name)
         esc = (" (escalada)" if es else " (escalated)") if alert.get("escalated") else ""
         title = f"{icon} {self.app_name} · {label}{esc} · {mname}"
-        body = str(alert.get("message") or alert.get("kind") or "")[:400]
+        limit = LONG_ALERT_BODY if alert.get("kind") in LONG_ALERT_KINDS else 400
+        body = str(alert.get("message") or alert.get("kind") or "")[:limit]
         return title, body
+
+    def format_resolved(self, alert: dict[str, Any]) -> tuple[str, str]:
+        """The message that says a condition reported by `AlertEngine.set_condition` is over."""
+        label = "RECUPERADO" if self.lang == "es" else "RECOVERED"
+        mname = str(alert.get("machine_name") or alert.get("machine_id") or self.app_name)
+        return f"✅ {self.app_name} · {label} · {mname}", str(alert.get("message") or "")[:400]
+
+    def notify_alert_resolved(self, alert: dict[str, Any]) -> None:
+        """Hook for `AlertEngine.on_resolved`: tell the channels the problem is gone."""
+        if not self.configured:
+            return
+        title, body = self.format_resolved(alert)
+        self.send_async(title, body, severity="info")
 
     def format_task(self, task: Any) -> tuple[str, str]:
         es = self.lang == "es"

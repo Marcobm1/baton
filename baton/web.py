@@ -34,6 +34,7 @@ from townhall.workflow import ResourceKind
 from . import __version__, chat_workers, quotas, stored_text, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
+from .docker_watch import DockerWatch
 from .background import Steps, secret_values
 from .auth import COOKIE_NAME, LoginRateLimiter, safe_next_path, verify_session_token
 from .chat_history import ChatHistory
@@ -128,7 +129,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         public_url=settings.public_url,
         next_in_chain=lambda task: next_in_chain(store, task),
     )
-    alerts = AlertEngine(settings.data_dir, on_opened=notifier.notify_alert, app_name=settings.title)
+    alerts = AlertEngine(settings.data_dir, on_opened=notifier.notify_alert,
+                         on_resolved=notifier.notify_alert_resolved, app_name=settings.title)
+    docker_watch = DockerWatch(alerts, lang=settings.lang, app_name=settings.title,
+                               enabled=settings.docker_watch)
     def chat_quota_left(agent: str, model: str) -> float | None:
         """The least % left among the agent's quota windows, if any is known (for chat goals)."""
         provider = {"claude-code": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
@@ -353,6 +357,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("map tasks", _dispatch_map_tasks)
         steps.run("token usage", ctx.refresh_usage)
         steps.run("machines and alerts", _machines_and_alerts)
+        steps.run("Docker engine", docker_watch.tick)
         if scheduler.enabled:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)

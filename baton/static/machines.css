@@ -57,6 +57,7 @@
              padding: .5rem .7rem; border-radius: var(--radius-sm); background: var(--panel-2); border: 1px solid var(--line); }
 .alert-row.is-acked { opacity: .72; }
 .alert-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .6rem; min-width: 0; flex: 1; }
+.alert-msg { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
 .alert-sev { font: 700 .64rem var(--mono); text-transform: uppercase; padding: .12rem .45rem; border-radius: 999px; }
 .alert-sev.sev-warn { background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); }
 .alert-sev.sev-bad { background: var(--bad); color: var(--on-accent); }

@@ -38,6 +38,16 @@ def _host_sandbox_not_ready(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_docker_not_watched(monkeypatch):
+    # GN-103: the minute tick asks the Docker engine whether it answers. No test may
+    # ask this computer's Docker (or raise an alert about it): "no Docker here".
+    # Tests of the watch inject their own probe.
+    from baton import docker_watch
+
+    monkeypatch.setattr(docker_watch, "engine_state", lambda: "absent")
+
+
+@pytest.fixture(autouse=True)
 def _host_docker_hidden_from_egress(monkeypatch):
     # HU-10: a managed worker or colleague opens an egress route (a Docker network
     # and a proxy container) before it starts. No test may touch the host's Docker:

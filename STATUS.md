@@ -74,4 +74,3 @@ links:
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.
 - 2026-12-03 (codex): GN-119 adds a CSRF-protected cleanup card and a daily run recorded in SQLite, with disposable Git and no-JavaScript browser checks.
 - 2026-12-03 (claude-code): GN-111: `baton/next_step.py` decides the step; `task_new` honours `?followup=&agent=&model=` and prefills `&step=`; `task_report._limit_failure` (Codex/OpenCode); `tests/test_next_step.py`.
-- 2026-12-03 (claude-code): GN-108: `BatonChat.bindComposerKeys` (chat-common.js) replaces both Enter handlers; `html.composer-focus` hides the tab bar; viewport meta gets `interactive-widget=resizes-content`; `tests/test_chat_composer_browser.py`.

@@ -29,10 +29,24 @@ links:
   remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the quota poll, behind one
   setting; keep the interactive chat. Verify: each place says why it is off.
   Recommended: claude-code, opus, high
-- [ ] [GN-103] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
+- [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 ### Machines and alerts (MA)
+- [ ] [GN-103] Say on /machines and Telegram when Docker Desktop is down or crashed, with the known fix
+  On 2026-12-03 Docker Desktop 4.75 crashed at start on stale sockets and tasks waited silently. Check the engine every few
+  minutes; when down, show it on /machines and send one alert with the backend's error line (no user paths) and the fix
+  (quit Docker, rename `Docker\run` and `docker-secrets-engine`, start). Never delete or rename anything by itself.
+  Verify: tests with a fake engine probe and log (up, down, crashed, recovered; one alert per outage).
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-104] Self-update: rerun the failing tests once before rolling back
+  On 2026-12-03 a flaky keyboard test failed `pytest -q` and blocked an update until a new commit. Rerun only the failed tests once (`pytest --lf`); roll back only if they fail again, and record the flaky names on /machines and in the task log.
+  Verify: tests with a fake pytest that fails then passes, and fails twice.
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [GN-105] Ignore `.env` backups in Git
+  Add `.env.*` (keeping `.env.example` tracked) to `.gitignore` so a backup like `.env.bak-<date>` can never be committed; say where to keep backups in the README's `.env` section.
+  Verify: a test that `git check-ignore` matches `.env.bak-20261203` and not `.env.example`.
+  Recommended: claude-code, sonnet, high
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 
@@ -51,8 +65,8 @@ links:
 
 ## Log
 - 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).
+- 2026-12-03 (claude-code): added GN-103 (Docker down alert), GN-104 (self-update reruns failing tests once) and GN-105 (ignore `.env` backups), from today's incidents.
 - 2026-12-03 (claude-code): GN-100: Docker Desktop 4.75 crashed at start on stale AF_UNIX sockets (`Docker\run\dockerInference`, `docker-secrets-engine\engine.sock`); with Marco's permission renamed both folders and turned `EnableDockerAI` off, then both `baton egress-check` profiles printed PASS.
 - 2026-12-03 (codex): HU-14: pilot admission refuses stale or reset quota windows for workers and colleagues. Both HU-13 probes passed with writes locked ([docs](docs/orchestration-bridge.md#five-hour-reading-freshness-hu-14-2026-12-03)).
 - 2026-12-03 (claude-code): GN-93: with Marco's permission, `.env` edited only in `BATON_WORK_FOLDERS` (+`Analisis`, +`Piloto` for HU-05) and `BATON_ORCHESTRATION_WRITES=0`, backup outside the repo, Huo restarted; both folders and the private `Marcobm1/pilot-sandbox` show in the task form.
 - 2026-12-03 (claude-code): GN-102: `map_review.ask_model` passes `str(Path(folder) / "review.txt")` to `--file`; the test now asserts it is absolute.
-- 2026-12-03 (codex): HU-12 wired the Go five-hour window into application admission and tested quota, shared reservations and independent review with writes locked.

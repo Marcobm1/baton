@@ -68,6 +68,10 @@ to these IDs; agents do not need to read it.
 - [x] [GN-77] 2026-12-02 Flaky on Windows: after an approval times out, the goal sometimes sends one more turn
 - [x] [GN-96] 2026-12-02 Let the owner settle an "unresolved" Huo attempt ([#204](https://github.com/Marcobm1/baton/pull/204))
 - [x] [HU-12] 2026-12-03 Connect OpenCode quota to Huo pilot admission ([Town Hall](https://github.com/Marcobm1/townhall/blob/main/STATUS.md#huo-execution-repo-and-non-repo-hu)).
+- [x] [GN-102] 2026-12-03 Attach the map review's input to OpenCode by absolute path
+  `map_review.ask_model` passes `--file review.txt` with the temp folder as cwd; OpenCode answers "File not found"
+  (seen in GN-99 with the same call). Pass `str(Path(folder) / "review.txt")`. Verify: a test asserting the absolute path.
+  Recommended: claude-code, sonnet, low
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

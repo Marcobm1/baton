@@ -28,7 +28,10 @@ def review_setup(monkeypatch):
 
     def fake_run(argv, **kwargs):
         assert "baton-helper" in argv and map_review.MODEL in argv
-        records = json.loads((Path(kwargs["cwd"]) / argv[argv.index("--file") + 1]).read_text(encoding="utf-8"))
+        attached = Path(argv[argv.index("--file") + 1])
+        # OpenCode answers "File not found" for a relative path, so it must be absolute.
+        assert attached.is_absolute() and attached == Path(kwargs["cwd"]) / "review.txt"
+        records = json.loads(attached.read_text(encoding="utf-8"))
         assert records["T1"]["task"] == "Build exporter"
         assert all("(Marco)" not in row.get("task", "") for row in records.values())
         assert "exporter" in records["E1"]["evidence"]

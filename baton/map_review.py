@@ -37,10 +37,13 @@ def ask_model(records):
     config["agents"]["baton-helper"]["permissions"] = [_rule("*", "deny"), *ALWAYS_DENIED]
     env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
     with tempfile.TemporaryDirectory() as folder:
-        (Path(folder) / "review.txt").write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
+        review_file = Path(folder) / "review.txt"
+        review_file.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
+        # OpenCode does not resolve a relative --file against the cwd ("File not found"), so pass
+        # the absolute path.
         argv = [exe, "run", "--standalone", "--auto", "--agent", "baton-helper",
                 "-m", MODEL, "--archived", "--title", "Cross-project task map review",
-                "--file", "review.txt", PROMPT]
+                "--file", str(review_file), PROMPT]
         result = subprocess.run(argv, cwd=folder,
                                 env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                 encoding="utf-8", timeout=300, **_NO_WINDOW)

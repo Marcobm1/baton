@@ -570,7 +570,12 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-01: GN-80: a map task merged in another repository is ticked (with its PR link) and archived in its own project; relaunching merged work needs "Run again" ([docs](docs/map-upkeep.md#a-task-that-runs-in-another-repository-gn-80)).
 - 2026-12-01: Queue: drag any queued row (mouse, or hold on a phone); the others slide aside and refused places show why ([how](docs/task-queue.md#dragging-a-row-2026-12-01)).
 
+
+
+- 2026-12-02: HU-10: orchestration turns reach only their provider's API hosts, Codex/Gemini are refused (no turn cap), and colleagues share the workers' quota admission ([docs](orchestration-bridge.md#provider-network-turn-caps-and-one-quota-admission-hu-10-2026-12-02)).
+
 ## Archived from STATUS.md on 2026-12-03 (baton status compact)
 
 ### Log
+- 2026-12-02 (claude-code): added GN-99 (plain-language Telegram reports with a fallback model queue; Marco's idea).
 - 2026-12-02 (gemini): GN-77: atomic `pending` + `permission`/`permission_done` ordering before subprocess I/O in `agent_chat.py`, `chat_claude.py`, `chat_codex.py`; regression test for all 3 transports in `tests/test_chat_goal.py` + 50 Windows runs.

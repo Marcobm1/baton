@@ -548,7 +548,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_OPENCODE_BIN` | found on PATH | Path to `opencode.exe` if it isn't found. |
 | `BATON_AGY_BIN` | PATH or winget's folder | Path to the Antigravity CLI (`agy.exe`) for Gemini. |
 | `BATON_OPENCODE_DB` | `~/.local/share/opencode/opencode.db` | OpenCode's database (tokens spent; read-only). |
-| `BATON_OPENCODE_GO_KEY` | — | Optional: your OpenCode Go key, only to show its quota. Type it yourself. |
+| `BATON_OPENCODE_GO_KEY` | — | Optional: your OpenCode Go key, used to read quota for the dashboard and Huo admission. Type it yourself. |
 | `BATON_ACCESS_KEY` | — | Optional (recommended when running local agents): locks the web UI and API behind a 30-day signed `HttpOnly` session cookie so local processes on `127.0.0.1` cannot call Baton endpoints. `/healthz` stays open. |
 | `BATON_TELEGRAM_BOT_TOKEN`, `BATON_TELEGRAM_CHAT_ID` | — | Optional Telegram Bot credentials for machine alerts and finished/failed task notices. |
 | `BATON_ALERT_WEBHOOK_URL` | — | Optional generic JSON Webhook or ntfy.sh URL for alerts and task notices. |

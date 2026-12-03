@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "2026-12-03: re-check Antigravity's terms; if unchanged, lock Gemini's automated uses"
 updated: 2026-12-03
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: HU-12: Huo admits OpenCode workers and reviewers using the OpenCode Go five-hour window ([docs](docs/orchestration-bridge.md#opencode-go-quota-admission-hu-12-2026-12-03)).
 - 2026-12-02: Plain Telegram reports start with what the task was for ("De qué iba la tarea"), written from its description ([docs](docs/plain-telegram-reports.md#what-the-task-was-for-2026-12-02)).
 - 2026-12-02: GN-99: Detailed Telegram reports are rewritten in plain language (what happened, why it matters, what to do) by a model queue set on /machines; today's report if all fail ([docs](docs/plain-telegram-reports.md#how-it-is-built-2026-12-02)).
-- 2026-12-02: HU-10: orchestration turns reach only their provider's API hosts, Codex/Gemini are refused (no turn cap), and colleagues share the workers' quota admission ([docs](docs/orchestration-bridge.md#provider-network-turn-caps-and-one-quota-admission-hu-10-2026-12-02)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -59,9 +59,9 @@ links:
 - 2026-12-02 (gemini): GN-94: check work-folder hard links on objective creation (not `GET /townhall`) and re-render `/townhall` with HTTP 400 naming the files; Check 3–5 remain ([docs](docs/orchestration-bridge.md#early-work-folder-hard-link-check-gn-94-2026-12-02)).
 
 ## Log
+- 2026-12-03 (codex): HU-12 wired the Go five-hour window into application admission and tested quota, shared reservations and independent review with writes locked.
 - 2026-12-03 (claude-code): task map: help's `close` and the card menu's `toggle` (both a task late) give focus back only if it was lost; fixes the keyboard walk that failed Huo's self-update on Marco's PC (3/6 runs before, 10/10 after).
 - 2026-12-02 (claude-code): map: ticked GN-96 (#204, merged before the tick landed) and removed a duplicate open GN-94 line left by a conflict merge (already done in docs/tasks-done.md).
 - 2026-12-02 (claude-code): plain reports: `plain_report.task_description`, a fourth heading in `PLAIN_HEADINGS`, 2 new tests; Marco asked for the task's purpose before what happened.
 - 2026-12-02 (claude-code): GN-99: `baton/plain_report.py`, `notify_report.build_plain_html`, `POST /machines/notify/plain`; 17 tests in `tests/test_plain_report.py`; real smoke run: Sonnet/Haiku 5.5 3-4 s, GPT-6-Luna 7 s, GLM 5.3 60 s.
 - 2026-12-02 (claude-code): HU-10: `baton/egress.py` + `egress_proxy.py`, `baton egress-check`, `PolicyExecutionBridge.admit_colleague`/`turn_cap_denial`, colleague `--max-turns`/`steps`; 20 tests in `tests/test_hu10_limits.py`.
-- 2026-12-02 (claude-code): added GN-99 (plain-language Telegram reports with a fallback model queue; Marco's idea).

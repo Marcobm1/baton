@@ -167,8 +167,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ranking = store.ranking
 
     def quota_left(agent: str) -> float | None:
-        """% left in the agent's 5 h window (Claude Code or Codex), if known."""
-        provider = {"claude-code": "claude", "codex": "codex"}.get(agent)
+        """% left in the agent's 5 h window (OpenCode Go for OpenCode), if known."""
+        provider = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}.get(agent)
         for v in quotas.all_windows(settings.data_dir, settings.codex_home):
             if v["provider"] == provider and v["kind"] == "5h":
                 return v["left"]

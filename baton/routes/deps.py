@@ -32,6 +32,7 @@ from ..ranking import Ranking
 from ..task_report import task_report
 from ..task_store import Task, TaskStore
 from ..townhall_bridge import TownHallService
+from ..worktree_cleanup import WorktreeCleanup
 
 _log = logging.getLogger(__name__)
 
@@ -60,6 +61,7 @@ class AppContext:
     townhall: TownHallService
     ranking: Ranking
     runner: Any
+    worktree_cleanup: WorktreeCleanup
     updater: Any
     update_requested: asyncio.Event
     templates: Jinja2Templates

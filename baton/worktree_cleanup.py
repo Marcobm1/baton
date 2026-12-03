@@ -1,0 +1,123 @@
+"""Saved retention and daily maintenance for Baton's finished-task worktrees."""
+
+import datetime as dt
+import json
+import logging
+import os
+import stat
+import threading
+import time
+from pathlib import Path
+
+from . import db
+from .task_store import TaskStore
+from .worktree import LocalRepos, prune_task_worktrees
+
+DEFAULT_DAYS = 7
+MAX_DAYS = 3650
+DAY_SECONDS = 86400
+PREFERENCES_KEY = "worktree_cleanup_preferences"
+LAST_RUN_KEY = "worktree_cleanup_last_day"
+_log = logging.getLogger(__name__)
+
+
+def _directory_size(path: Path) -> int:
+    """Sum regular-file sizes without following symlinks or Windows junctions."""
+    total = 0
+    pending = [path]
+    while pending:
+        directory = pending.pop()
+        info = directory.lstat()
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            continue
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                info = entry.stat(follow_symlinks=False)
+                if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    total += info.st_size
+                elif stat.S_ISDIR(info.st_mode):
+                    pending.append(Path(entry.path))
+    return total
+
+
+class WorktreeCleanup:
+    def __init__(self, store: TaskStore, repos: LocalRepos, work_folders: list[Path]):
+        self.store = store
+        self.repos = repos
+        self.work_folders = work_folders
+        self._lock = threading.Lock()
+
+    def preferences(self) -> tuple[bool, int]:
+        value = db.meta_value(self.store.dir, PREFERENCES_KEY)
+        if not value:
+            return False, DEFAULT_DAYS
+        try:
+            enabled, days = json.loads(value)
+        except (ValueError, TypeError):
+            _log.warning("Invalid saved worktree cleanup preference")
+            return False, DEFAULT_DAYS
+        if type(enabled) is not bool or type(days) is not int or not 1 <= days <= MAX_DAYS:
+            _log.warning("Invalid saved worktree cleanup preference")
+            return False, DEFAULT_DAYS
+        return enabled, days
+
+    def set_preferences(self, enabled: bool, days: int) -> None:
+        if not 1 <= days <= MAX_DAYS:
+            raise ValueError("Invalid worktree retention")
+        with self._lock:
+            db.set_meta_value(self.store.dir, PREFERENCES_KEY, json.dumps([enabled, days]))
+
+    def preview(self, days: int) -> tuple[int, int | None]:
+        size = 0
+        size_known = True
+
+        def measure(path: Path) -> None:
+            nonlocal size, size_known
+            try:
+                size += _directory_size(path)
+            except OSError as exc:
+                size_known = False
+                _log.warning("Worktree size could not be estimated (%s)", type(exc).__name__)
+
+        count = sum(result == "Would remove" for _, result in prune_task_worktrees(
+            self.store, self.repos, apply=False, finished_before=time.time() - days * DAY_SECONDS,
+            work_folders=self.work_folders, on_candidate=measure,
+        ))
+        return count, size if size_known else None
+
+    def _clean(self, days: int, now: float, source: str) -> int:
+        count = 0
+        for task_id, result in prune_task_worktrees(
+            self.store, self.repos, apply=True, finished_before=now - days * DAY_SECONDS,
+            work_folders=self.work_folders,
+        ):
+            if result == "Removed":
+                count += 1
+                _log.info("Removed worktree for task %s (%s cleanup)", task_id, source)
+            elif result.startswith("Kept ("):
+                _log.warning("Worktree cleanup for task %s: %s", task_id, result)
+        return count
+
+    def clean_now(self) -> int:
+        with self._lock:
+            _, days = self.preferences()
+            return self._clean(days, time.time(), "manual")
+
+    def tick(self, *, now: float | None = None) -> None:
+        """Claim at most one automatic run per local date, including across restarts."""
+        with self._lock:
+            enabled, days = self.preferences()
+            if not enabled:
+                return
+            now = time.time() if now is None else now
+            today = dt.date.fromtimestamp(now).isoformat()
+            with db.connect(self.store.dir) as conn:
+                claimed = conn.execute(
+                    "INSERT INTO meta(key, value) VALUES (?, ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE meta.value < excluded.value",
+                    (LAST_RUN_KEY, today),
+                ).rowcount
+            if claimed:
+                self._clean(days, now, "daily")

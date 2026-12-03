@@ -23,6 +23,7 @@ def test_prune_worktrees_previews_then_removes_only_clean_finished_tasks(tmp_pat
     (clean / "committed.txt").write_text("committed locally", encoding="utf-8")
     git(clean, "add", "committed.txt")
     git(clean, "commit", "-m", "Local task result")
+    git(clean, "push", "origin", "HEAD")
     legacy = add("legacy", "no-changes", recorded=False)
     failed = add("failed", "failed")
     cancelled = add("cancelled", "cancelled")

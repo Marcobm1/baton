@@ -11,6 +11,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from ..alerts import local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import DEFAULT_ZONE, NotificationPreferences
+from ..worktree_cleanup import DEFAULT_DAYS, MAX_DAYS
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -32,7 +33,7 @@ def _evaluate(ctx: AppContext, cards: list[dict]) -> None:
     )
 
 
-def _render_machines(
+async def _render_machines(
     request: Request,
     ctx: AppContext,
     *,
@@ -45,8 +46,12 @@ def _render_machines(
     restart_result: dict | None = None,
     plain_draft: str | None = None,
     preferences_draft: dict | None = None,
+    cleanup_notice: str = "",
     status_code: int = 200,
 ):
+    cleanup = ctx.worktree_cleanup
+    enabled, days = await asyncio.to_thread(cleanup.preferences)
+    count, size = await asyncio.to_thread(cleanup.preview, days)
     return ctx.page(
         request, "machines.html", "machines", status_code=status_code,
         plain_draft=plain_draft, preferences_draft=preferences_draft,
@@ -54,12 +59,14 @@ def _render_machines(
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
         updater=ctx.updater,
+        cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
+        cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
         created=created, error=error,
     )
 
 
 @router.get("/machines", response_class=HTMLResponse)
-async def machines_page(request: Request, ctx: AppContext = CTX):
+async def machines_page(request: Request, ctx: AppContext = CTX, cleaned: int | None = None):
     cards = await asyncio.to_thread(ctx.machines.list_machines)
     await asyncio.to_thread(_evaluate, ctx, cards)
     active = await asyncio.to_thread(ctx.alerts.active_alerts)
@@ -68,7 +75,39 @@ async def machines_page(request: Request, ctx: AppContext = CTX):
         request.query_params.get("notify", ""),
     )
     notify_result = {"ok": True, "msg": ctx.t[saved]} if saved else None
-    return _render_machines(request, ctx, cards=cards, active=active, recent=recent, notify_result=notify_result)
+    cleanup_notice = ""
+    if cleaned is not None and cleaned >= 0:
+        key = "wt_removed_one" if cleaned == 1 else "wt_removed_many"
+        cleanup_notice = ctx.t[key].format(count=cleaned)
+    elif request.query_params.get("cleanup") == "saved":
+        cleanup_notice = ctx.t["wt_saved"]
+    return await _render_machines(
+        request, ctx, cards=cards, active=active, recent=recent,
+        notify_result=notify_result, cleanup_notice=cleanup_notice,
+    )
+
+
+@router.post("/machines/worktrees/clean")
+async def worktrees_clean(request: Request, csrf: str = Form(""), ctx: AppContext = CTX):
+    ctx.check_post(request, csrf)
+    count = await asyncio.to_thread(ctx.worktree_cleanup.clean_now)
+    return RedirectResponse(f"/machines?cleaned={count}#worktrees", status_code=303)
+
+
+@router.post("/machines/worktrees/settings")
+async def worktrees_settings(
+    request: Request,
+    enabled: bool = Form(False),
+    days: str = Form(str(DEFAULT_DAYS)),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    ctx.check_post(request, csrf)
+    try:
+        await asyncio.to_thread(ctx.worktree_cleanup.set_preferences, enabled, int(days))
+    except ValueError as exc:
+        raise HTTPException(400, ctx.t["wt_invalid_days"].format(max_days=MAX_DAYS)) from exc
+    return RedirectResponse("/machines?cleanup=saved#worktrees", status_code=303)
 
 
 @router.post("/machines/add", response_class=HTMLResponse)
@@ -89,7 +128,7 @@ async def machines_add(
     cards = await asyncio.to_thread(ctx.machines.list_machines)
     active = await asyncio.to_thread(ctx.alerts.active_alerts)
     recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return _render_machines(request, ctx, cards=cards, active=active, recent=recent, created=created, error=error)
+    return await _render_machines(request, ctx, cards=cards, active=active, recent=recent, created=created, error=error)
 
 
 @router.post("/machines/notify/test", response_class=HTMLResponse)
@@ -103,7 +142,7 @@ async def notify_test(
     cards = await asyncio.to_thread(ctx.machines.list_machines)
     active = await asyncio.to_thread(ctx.alerts.active_alerts)
     recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return _render_machines(
+    return await _render_machines(
         request, ctx, cards=cards, active=active, recent=recent,
         notify_result={"ok": ok, "msg": msg},
     )
@@ -145,7 +184,7 @@ async def notify_plain(
         cards = await asyncio.to_thread(ctx.machines.list_machines)
         active = await asyncio.to_thread(ctx.alerts.active_alerts)
         recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-        return _render_machines(
+        return await _render_machines(
             request, ctx, cards=cards, active=active, recent=recent,
             notify_result={"ok": False, "msg": str(exc)}, plain_draft=queue, status_code=400,
         )
@@ -176,7 +215,7 @@ async def notify_preferences(
         cards = await asyncio.to_thread(ctx.machines.list_machines)
         active = await asyncio.to_thread(ctx.alerts.active_alerts)
         recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-        return _render_machines(
+        return await _render_machines(
             request, ctx, cards=cards, active=active, recent=recent, status_code=400,
             notify_result={"ok": False, "msg": ctx.t[str(exc)]}, preferences_draft=draft,
         )
@@ -200,7 +239,7 @@ async def machines_restart(
     cards = await asyncio.to_thread(ctx.machines.list_machines)
     active = await asyncio.to_thread(ctx.alerts.active_alerts)
     recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return _render_machines(
+    return await _render_machines(
         request, ctx, cards=cards, active=active, recent=recent,
         restart_result={"ok": ok, "msg": msg},
     )

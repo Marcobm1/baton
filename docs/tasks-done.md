@@ -163,3 +163,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-108] 2026-12-03 Typing in chat on the phone: Enter adds a line, composer stays above the keyboard
 - [x] [GN-111] 2026-12-03 One primary next step on the task page (retry, run again with another agent on quota, fix checks)
 - [x] [GN-109] 2026-12-03 Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
+- [x] [GN-119] 2026-12-03 Worktree cleanup card on /machines (preview, Clean now, optional daily run)

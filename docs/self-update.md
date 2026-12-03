@@ -154,3 +154,12 @@ home whose Codex logs say 95 % used (`USERPROFILE`/`HOME` pointing at it) and
 `pytest --noconftest`; `test_the_owners_real_codex_quota_never_reaches_a_test`
 guards it.
 
+
+## Test time limit (2026-12-03)
+
+The update runs `pytest -q` (and the GN-104 retry) with a limit of
+`PYTEST_TIMEOUT` = 30 minutes. It was 15: on 2026-12-03 the whole suite took
+about 14 minutes on Marco's PC, and after five merges in a day (drafts, task
+cards, notification settings, Docker watch) the update to `cf73234` passed the
+limit and rolled back ("pytest -q timed out"). The limit only stops a hung run;
+GN-122 is the real fix (a faster suite).

@@ -58,6 +58,11 @@ with **Contents: Read-only** and **Metadata: Read-only** on the repos you want
 to see). For the quota panel, point `BATON_HOST_CODEX_DIR` at your `~/.codex`
 folder and `BATON_HOST_DATA_DIR` at `~/.baton` (see [Quotas](#quota-panel)).
 
+Keep any backup of `.env` outside the repository, for example in
+`<data>/env-backups` (under `BATON_HOST_DATA_DIR`). `.gitignore` also ignores
+`.env.*` (such as `.env.bak-20261203`) so a backup cannot be committed by
+accident; only `.env.example` stays tracked.
+
 ## Quick start (without Docker)
 
 Python 3.11+:

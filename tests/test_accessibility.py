@@ -134,7 +134,11 @@ def _route_client(page, client: TestClient):
 
 @pytest.mark.parametrize("width,height", [(1280, 860), (360, 780)], ids=["desktop-1280", "phone-360"])
 def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, width, height):
-    """Keyboard-only walk of toggles, menus, popovers, dialogs, queue moves, and lightbox."""
+    """Keyboard-only walk of toggles, menus, popovers, dialogs, queue moves, and lightbox.
+
+    Focus moves into a popover or menu a frame after it becomes visible, so the
+    "focus is inside" checks wait for it instead of reading it at once (that read
+    failed Huo's self-update on Windows on 2026-12-03)."""
     pw = pytest.importorskip("playwright.sync_api")
     client, thread_id = _make_client(tmp_path, monkeypatch, lang="en")
     mobile = width < 900
@@ -267,7 +271,7 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             page.keyboard.press("Enter")
             pw.expect(page.locator("#tm-groups")).to_have_attribute("aria-expanded", "true")
             pw.expect(page.locator('.tm-groups-pop[role="dialog"]')).to_be_visible()
-            assert page.evaluate("document.querySelector('.tm-groups-pop').contains(document.activeElement)")
+            page.wait_for_function("document.querySelector('.tm-groups-pop').contains(document.activeElement)", timeout=5000)
             page.keyboard.press("Escape")
             pw.expect(page.locator(".tm-groups-pop")).to_have_count(0)
             pw.expect(page.locator("#tm-groups")).to_have_attribute("aria-expanded", "false")
@@ -280,7 +284,7 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 page.keyboard.press("Enter")
                 pw.expect(page.locator("#tm-display")).to_have_attribute("aria-expanded", "true")
                 pw.expect(page.locator('.tm-display-pop[role="dialog"]')).to_be_visible()
-                assert page.evaluate("document.querySelector('.tm-display-pop').contains(document.activeElement)")
+                page.wait_for_function("document.querySelector('.tm-display-pop').contains(document.activeElement)", timeout=5000)
                 page.keyboard.press("Escape")
                 pw.expect(page.locator(".tm-display-pop")).to_have_count(0)
                 pw.expect(page.locator("#tm-display")).to_have_attribute("aria-expanded", "false")
@@ -293,6 +297,18 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             page.keyboard.press("Escape")
             pw.expect(page.locator("#tm-help")).to_be_hidden()
             pw.expect(shortcuts_btn).to_be_focused()
+            # The dialog's "close" event comes a task later: it must not pull focus
+            # back from where the owner already went.
+            page.keyboard.press("Enter")
+            pw.expect(page.locator("#tm-help")).to_be_visible()
+            moved = page.evaluate("""async () => {
+                document.getElementById("tm-help").close();
+                document.getElementById("tm-groups").focus();
+                await new Promise((r) => setTimeout(r, 100));
+                return document.activeElement.id;
+            }""")
+            assert moved == "tm-groups"
+            shortcuts_btn.focus()
 
             surface = "#tm-board" if mobile else "#tm-graph"
             card = page.locator(f'{surface} .tm-card[data-id="AP-02"]')
@@ -300,7 +316,7 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             page.keyboard.press("Shift+F10")
             tm_menu = page.locator("#tm-menu")
             pw.expect(tm_menu).to_be_visible()
-            assert page.evaluate("document.getElementById('tm-menu').contains(document.activeElement)")
+            page.wait_for_function("document.getElementById('tm-menu').contains(document.activeElement)", timeout=5000)
             page.keyboard.press("ArrowDown")
             page.keyboard.press("Escape")
             pw.expect(tm_menu).to_be_hidden()

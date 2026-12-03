@@ -297,6 +297,18 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             page.keyboard.press("Escape")
             pw.expect(page.locator("#tm-help")).to_be_hidden()
             pw.expect(shortcuts_btn).to_be_focused()
+            # The dialog's "close" event comes a task later: it must not pull focus
+            # back from where the owner already went.
+            page.keyboard.press("Enter")
+            pw.expect(page.locator("#tm-help")).to_be_visible()
+            moved = page.evaluate("""async () => {
+                document.getElementById("tm-help").close();
+                document.getElementById("tm-groups").focus();
+                await new Promise((r) => setTimeout(r, 100));
+                return document.activeElement.id;
+            }""")
+            assert moved == "tm-groups"
+            shortcuts_btn.focus()
 
             surface = "#tm-board" if mobile else "#tm-graph"
             card = page.locator(f'{surface} .tm-card[data-id="AP-02"]')

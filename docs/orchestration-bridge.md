@@ -301,7 +301,8 @@ has no route.
 mandate's cap for workers, 3 for colleagues) and OpenCode gets its agent's
 `steps`. Codex (`codex exec`) and Gemini (`agy -p`) have no turn limit, so
 `TURN_CAP_ENFORCEMENT` refuses them as workers (Check 3/4) and as colleagues,
-with a reason that says so.
+with a reason that says so. Since [GN-101](#host-counted-codex-turns-gn-101-2026-12-03)
+Baton counts Codex's turns itself; Gemini is still refused.
 
 **One quota admission.** A colleague turn now holds its quote
 (`BATON_ORCHESTRATION_QUOTA_PER_TURN` × 3) from admission until it ends
@@ -316,7 +317,7 @@ ends the turns that held them.
 
 | Setting | Value |
 | --- | --- |
-| Providers | Claude Code and OpenCode (workers and colleagues); a reviewer must be the other one. Codex and Gemini refused (no turn cap; Gemini also GN-66). |
+| Providers | Claude Code, OpenCode and (since GN-101, host-counted) Codex, as workers and colleagues; a reviewer must be another one. Gemini refused (no turn cap; also GN-66). |
 | Network | Allowlist route per turn; default hosts above, checked with `baton egress-check claude-code` and `baton egress-check opencode`. |
 | Turn caps | Mandate cap for workers (form default 30, at most 200); 3 per colleague turn. |
 | Time caps | Mandate `max_seconds_per_attempt`, never above the runner timeout. |
@@ -335,7 +336,7 @@ credentials. Hermetic tests cover the rest (`tests/test_hu10_limits.py`).
 | `iptables` rules inside the container | Needs `NET_ADMIN`, which the sandbox drops on purpose; a CLI with that capability could undo the rules. |
 | Restrict DNS only (`--dns`, `--add-host`) | A CLI or a tool can connect to an IP address directly. |
 | One shared proxy and network per provider | Two attempts on the same internal network could talk to each other; a route per turn keeps them apart. |
-| Host-side turn counting for Codex now | Needs parsing `codex exec --json` for workers and a different colleague adapter; refusing is safe until then. |
+| Host-side turn counting for Codex now | Needs parsing `codex exec --json` for workers and a different colleague adapter; refusing is safe until then. (Done in GN-101.) |
 | Keep `--network=none` for tasks without `network_fetch` | The remote CLI could not reach its own API, so no worker could answer. |
 
 ## OpenCode Go quota admission (HU-12, 2026-12-03)
@@ -381,11 +382,62 @@ with a fresh snapshot and are refused with a four-hour-old one. A reset also
 blocks both roles even if the snapshot is only a minute old, as well as in
 the original 179-hour case. These checks run with pilot writes locked.
 
+## Host-counted Codex turns (GN-101, 2026-12-03)
+
+`codex exec` has no `--max-turns`, so HU-10 refused Codex. Now Baton holds it
+to the same cap from the outside (`baton/codex_turns.py`):
+
+1. Codex runs with `--json`: one JSON event per line on stdout, for example
+   `{"type":"item.started","item":{"id":"item_3","type":"command_execution",...}}`.
+2. `CodexTurnCounter` counts one turn per tool item (`command_execution`,
+   `file_change`, `mcp_tool_call`, `web_search`) and per `agent_message`, the
+   first time each item id appears; `reasoning`, `todo_list`, `error` and
+   lines that are not JSON do not count. Tools count when they *start*, so a
+   command past the cap is stopped while it runs.
+3. The run may use `cap` turns. The item that would be turn `cap + 1` stops
+   the container (`docker rm -f`) and kills the docker client, as `claude
+   --max-turns` refuses that turn. The attempt fails with "went past its turn
+   cap"; its staged files are never published.
+4. The report is the text of the last `agent_message`. In JSON mode the
+   answer's line breaks are escaped, so the `BATON_SUMMARY_BEGIN`/`_END`
+   markers are searched in the decoded text, not in the raw log.
+
+**Workers.** `build_sandbox_run` adds `--json` and a counter to the
+`SandboxRunSpec`. The runner keeps writing the output to the task log; a
+`LogFollower` thread reads the log as it grows (every 0.1 s), feeds the
+counter and stops the container at the cap. The log ends with
+`== Turns counted by Baton: N of cap`.
+
+**Colleagues.** Town Hall's `CodexCLIAdapter` waits for the process to end,
+so a Codex colleague turn no longer goes through it: `ContainedColleagueAdapter`
+runs the same read-only `codex exec` with `--json` in the same sandbox,
+reads stdout line by line (`run_counted`), stops at `COLLEAGUE_MAX_TURNS` (3)
+and answers with the last agent message. Cancel and timeout also stop the
+container.
+
+A turn counted this way is never lower than Claude's count for the same work
+(one Claude reply can carry a message *and* a tool call; Codex reports them
+as two items), so the cap is at least as strict and the quota quote
+(per-turn quote × cap) still covers the run.
+
+| Alternative | Why not |
+| --- | --- |
+| Count `turn.started` events | One `codex exec` is one turn in that sense, however many commands it runs. |
+| Read stdout through a pipe for workers too | The runner's log, cancel and timeout handling all assume the output goes to the log file; following the file changes nothing else. |
+| Parse the plain-text output | It has no stable item boundaries; JSON events have ids. |
+| Keep refusing Codex | Safe, but Marco wants Codex to work and review in orchestration. |
+
+Verified hermetically (`tests/test_gn101_codex_turns.py`): a fake process
+prints a `codex exec --json` stream that stays under the cap (done, report
+from the last message) or crosses it and then hangs for 60 s (stopped within
+seconds, container stopped, nothing published), for workers and colleagues.
+A live run with the real CLI is still to do (Docker was down on 2026-12-03).
+
 ## Verification
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py tests/test_gn101_codex_turns.py
 pytest -q
 ```
 

@@ -998,9 +998,7 @@
   };
 
   var autosize = BC.bindAutosize(text);
-  text.addEventListener("keydown", function (e) {
-    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (busy) enqueue(); else ask(); }
-  });
+  BC.bindComposerKeys(text, function () { if (busy) enqueue(); else ask(); });
   text.addEventListener("input", syncSend);
   var attachBar = root.querySelector("[data-attach-bar]");
   if (attachBar && window.MutationObserver) new MutationObserver(syncSend).observe(attachBar, { childList: true });

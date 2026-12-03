@@ -1318,6 +1318,41 @@
     return autosize;
   }
 
+  // Enter in a chat composer (GN-108). With a keyboard Enter sends and Shift+Enter adds a
+  // line. On a touch screen Enter adds a line (the on-screen Enter key cannot be Shift'd) and
+  // only the send button sends; Ctrl/Cmd+Enter still sends from a tablet's keyboard.
+  var touchQuery = window.matchMedia ? window.matchMedia("(pointer: coarse), (hover: none)") : null;
+  function isTouch() { return !!(touchQuery && touchQuery.matches); }
+
+  // Also keeps the phone tab bar out of the way while typing (html.composer-focus, style.css),
+  // so the header and the composer both fit above the keyboard.
+  function bindComposerKeys(textarea, onSend) {
+    if (!textarea) return;
+    function hint() { textarea.setAttribute("enterkeyhint", isTouch() ? "enter" : "send"); }
+    hint();
+    if (touchQuery && touchQuery.addEventListener) touchQuery.addEventListener("change", hint);
+    textarea.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
+      if (isTouch() && !e.ctrlKey && !e.metaKey) return;   // a new line
+      e.preventDefault();
+      onSend();
+    });
+    // Focusing the field hides the tab bar; it stays hidden while focus is anywhere in the dock
+    // (chips, their menu). The bar must neither come back when a chip takes focus from the
+    // field nor go away when a chip is tapped first: either moves the chip under the finger
+    // between touch start and click.
+    var root = document.documentElement;
+    var dock = textarea.closest("[data-chat-dock]") || textarea.form || textarea;
+    textarea.addEventListener("focus", function () { root.classList.add("composer-focus"); });
+    dock.addEventListener("focusout", function (e) {
+      if (!e.relatedTarget || !dock.contains(e.relatedTarget)) root.classList.remove("composer-focus");
+    });
+    // Tapping send must not blur the field, so the keyboard stays up after every message.
+    var form = textarea.form;
+    var send = form && form.querySelector("[data-send]");
+    if (send) send.addEventListener("mousedown", function (e) { e.preventDefault(); });
+  }
+
   function attachCopyButton(metaEl, getText, T) {
     if (!metaEl || metaEl.querySelector("[data-msg-copy]")) return;
     var copyLabel = (T && T.copy) || "Copy";
@@ -2012,6 +2047,7 @@
     selectedLabel: selectedLabel,
     shortFolder: shortFolder,
     bindAutosize: bindAutosize,
+    bindComposerKeys: bindComposerKeys,
     setSendState: setSendState,
     attachCopyButton: attachCopyButton,
     createAssistantBubble: createAssistantBubble,

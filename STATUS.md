@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Typing in chat on the phone: Enter adds a line, composer stays above the keyboard"
+next: "Search and filters on /tasks, with a search bar above the phone tab bar"
 updated: 2026-12-03
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-03: GN-108: on touch screens Enter adds a line in both chats (the button sends), the tab bar hides while typing and the viewport resizes to the keyboard ([docs](docs/chat-typing-phone.md)).
 - 2026-12-03: GN-103: a Docker Desktop outage shows on /machines and goes to Telegram once, with the crash log line and the known fix, then "recovered" ([docs](docs/machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
 - 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
-- 2026-12-03: GN-101: Codex can work and review in orchestration: Baton counts its `codex exec --json` items and stops the container at the turn cap ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -24,14 +24,7 @@ links:
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
-- [ ] [GN-108] Typing in chat on the phone: Enter adds a line, composer stays above the keyboard (after: GN-107)
-  On touch screens Enter inserts a newline and only the send button sends (desktop keeps Enter = send, Shift+Enter = line) in
-  `chat.js` and `agents-chat.js`; add `enterkeyhint`, `interactive-widget=resizes-content` in the viewport meta, and hide the
-  phone tab bar while the composer has focus. Spec: [review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
-  Verify with Playwright (`tests/test_chat_browser.py` style, `is_mobile`/`has_touch` at 360 px, light and dark): Enter
-  adds a line, the send button sends, the composer is not covered, and desktop Enter still sends. The drafts script
-  (`docs/drafts.md`) must keep working.
-  Recommended: claude-code, sonnet, high
+- [x] [GN-108] 2026-12-03 Typing in chat on the phone: Enter adds a line, composer stays above the keyboard
 - [ ] [GN-109] Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
   `?q=` over title, repo and summary plus agent and "PR open" chips in `routes/tasks.py`, kept by the pager and the
   status/repo chips; filter before `task_card.card` runs. Verify with route tests and a 360 px browser check (light/dark).
@@ -79,9 +72,9 @@ links:
 - 2026-12-02 (claude-code): HU-09: a cut publication is undone, never rolled forward; only a fully restored folder settles `failed`, else `unresolved` ([docs](docs/orchestration-bridge.md#all-or-nothing-publication-and-deletion-evidence-hu-09-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): GN-108: `BatonChat.bindComposerKeys` (chat-common.js) replaces both Enter handlers; `html.composer-focus` hides the tab bar; viewport meta gets `interactive-widget=resizes-content`; `tests/test_chat_composer_browser.py`.
 - 2026-12-03 (claude-code): GN-103: `baton/docker_watch.py` checks the engine on the minute tick (every 3 min, 2 failures) and uses the alert engine (`docker_down`, `set_condition`, `on_resolved`); `BATON_DOCKER_WATCH=0` turns it off.
 - 2026-12-03 (codex): GN-104 retries failed tests once by exact ID and shows the recovered test names after restart ([docs](docs/self-update.md#retrying-failed-tests-once-gn-104-2026-12-03)).
 - 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](docs/orca-t3code-review-2.md)).
 - 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.
 - 2026-12-03 (claude-code): GN-66 closed: `docs/gemini-terms.md` records the 2026-12-01 terms (checked on antigravity.google/terms) and where each Huo use stands.
-- 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).

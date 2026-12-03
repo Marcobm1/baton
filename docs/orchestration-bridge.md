@@ -338,6 +338,31 @@ credentials. Hermetic tests cover the rest (`tests/test_hu10_limits.py`).
 | Host-side turn counting for Codex now | Needs parsing `codex exec --json` for workers and a different colleague adapter; refusing is safe until then. |
 | Keep `--network=none` for tasks without `network_fetch` | The remote CLI could not reach its own API, so no worker could answer. |
 
+## OpenCode Go quota admission (HU-12, 2026-12-03)
+
+The [HU-11 recheck](https://github.com/Marcobm1/townhall/blob/main/docs/hu-11-recheck.md#reproducing-the-remaining-blocker)
+found that the app's quota callback skipped OpenCode even when the quota source
+reported an eligible window. The callback now maps `opencode` to the OpenCode Go
+provider in `quotas.all_windows` and uses its `5h` reading. The worker and
+colleague admission checks keep using the same callback and reservation ledger.
+A missing five-hour reading blocks admission even if the weekly reading exists.
+
+`python -m pytest -q tests/test_hu12_app_admission.py` exercises the real
+`create_app` quota wiring with synthetic quota windows and sandbox readiness.
+It covers a known window, a missing window, quota below the floor, and quota
+above the floor that is too small for the turn. At 31% left and a 25% floor,
+either a 3% colleague hold or a 4% worker reservation fits by itself. Each
+blocks the other while held. A read-only objective also admits a Claude Code
+worker and accepts its report after review by an explicit OpenCode Go model
+through the contained colleague adapter with a simulated reply.
+All six cases passed on Windows. The full suite reported 800 passed, 37 skipped,
+and two task-map keyboard focus failures. Both passed on a `pytest --lf` rerun.
+
+The pilot keeps `BATON_ORCHESTRATION_WRITES=0`. The
+[HU-13 recheck](https://github.com/Marcobm1/townhall/blob/main/STATUS.md#huo-execution-repo-and-non-repo-hu)
+covers the intended host's live configuration and the evidence for its per-turn
+quota estimate and floor.
+
 ## Verification
 
 ```bash

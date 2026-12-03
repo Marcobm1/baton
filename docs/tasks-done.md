@@ -147,3 +147,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-82] 2026-12-02 Show when the phone has lost Huo (after: GN-81)
 - [x] [GN-84] 2026-12-02 Read-only patch view on a task with a PR
 - [x] [GN-88] 2026-12-02 Accessible script-built menus and dialogs (keyboard, focus, 44 px targets)
+- [x] [GN-93] 2026-12-03 (Marco) Add `Analisis=C:\IA\pruebas-opencode\analisis-orca-t3code` to BATON_WORK_FOLDERS, restart (done by claude-code with Marco's permission; `Piloto` folder for HU-05 added too)

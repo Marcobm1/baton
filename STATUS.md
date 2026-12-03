@@ -68,6 +68,7 @@ links:
 - 2026-12-02 (gemini): GN-88: isolate desktop rail vs chat drawer `[data-sidebar-toggle]`, restore focus on Escape across menus/popovers/`<dialog>`s, vary status dots by shape, and enforce 44 px phone targets ([docs](docs/design.md#accessible-script-built-menus-and-dialogs-gn-88-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): Town Hall pin moved to b3e9611 (townhall #37): the lead's plan prompt now names the valid operations; the HU-05 pilot's first plan had been refused for `"read"`.
 - 2026-12-03 (claude-code): OpenCode Go 403 was Cloudflare error 1010 on the `Python-urllib` User-Agent (checked without any key: default UA 403, `baton`/`curl` UA 401); `quotas.GO_USER_AGENT`, firewall refusals named as such.
 - 2026-12-03 (claude-code): GN-123: `quotas._go_reason` adds OpenCode's refusal text to the 401/403 message; Marco's new key still got 403 and only the reason can say why.
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.

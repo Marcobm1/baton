@@ -623,4 +623,5 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-04 (baton status compact)
 
 ### Log
+- 2026-12-03 (claude-code): GN-123: `quotas._go_reason` adds OpenCode's refusal text to the 401/403 message; Marco's new key still got 403 and only the reason can say why.
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.

@@ -43,6 +43,31 @@ links:
   Recommended: claude-code, sonnet, high
 - [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
   Recommended: claude-code, sonnet, high
+### Orchestration fixes from the HU-05 pilot (HP)
+- [ ] [GN-124] When the lead's plan fails validation, give it the error and ask once more
+  HU-05 lost three rounds to shape slips ("read" for an operation, a bare-string artifact, a path as a check name),
+  each needing a new objective or a manual "ask again". In `_draft_plan`, on a `LeadOutputError` retry the lead once
+  with the refusal text fenced as data; never relax validation. Record both attempts in the journal. Tests with a fake
+  lead that fails then succeeds, and one that fails twice.
+  Recommended: claude-code, opus, high
+- [ ] [GN-125] Let the owner ask for a new plan after a mandate is refused
+  HU-05 plan v1 asked for `run_check ./`, the mandate refused it, and the only way out was stopping and registering the objective again. Offer "Ask the lead for a new plan" on a plan with no mandate (journaled, owner only, same validation), and show the mandate refusal next to the plan.
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-126] Say "stale" and offer "Refresh now" when a quota reading is too old
+  Admission said "unknown or below the floor of 25%" for a Claude reading 26 minutes old (HU-14 limit 15). Distinguish
+  stale from low in the message, and add an owner button on the orchestration page that runs the same refresh as
+  `baton ping claude|codex` for that provider (POST, CSRF, rate-limited), then retries admission.
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-127] Plan view: list each capability once, one per line
+  The plan card printed `read_artifact pilot/text.pyread_artifact tests/test_text.py…`: items glued together and every input read twice (from inputs and capabilities). Deduplicate with `task_capabilities` order kept and render a list; same in the JSON view.
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-128] Propose how OpenCode can work in orchestration (docs only, Marco decides)
+  OpenCode is off in orchestration since #239: its sandbox has no credentials and no local-model provider. Compare (a)
+  a dedicated OpenCode auth volume like Claude/Codex, (b) passing local `llama-server` models through the policy
+  sandbox (provider config + egress to the host), (c) leaving it off. For each: what credential enters the container,
+  egress hosts, quota admission (HU-12), and risks. No code.
+  Recommended: claude-code, opus, high
+
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
@@ -68,9 +93,9 @@ links:
 - 2026-12-02 (gemini): GN-88: isolate desktop rail vs chat drawer `[data-sidebar-toggle]`, restore focus on Escape across menus/popovers/`<dialog>`s, vary status dots by shape, and enforce 44 px phone targets ([docs](docs/design.md#accessible-script-built-menus-and-dialogs-gn-88-2026-12-02)).
 
 ## Log
+- 2026-12-04 (claude-code): mapped GN-124–128, follow-ups from the HU-05 pilot.
 - 2026-12-04 (claude-code): HU-05 pilot gaps: OpenCode off in orchestration (sandbox has no credentials), workers write no .pyc/pytest cache, agents image gets python + pytest (rebuild needed) ([doc](docs/orchestration-bridge.md#what-the-hu-05-pilot-found-in-the-sandbox-2026-12-04)).
 - 2026-12-03 (claude-code): Town Hall pin moved to 78a923e (townhall #39): capability scopes the mandate would refuse now fail when the plan is drafted, and the prompt explains each scope.
 - 2026-12-03 (claude-code): Town Hall pin moved to 758bf2c (townhall #38): the plan prompt spells out the artifact shape and that commit/open_pr are refused.
 - 2026-12-03 (claude-code): Town Hall pin moved to b3e9611 (townhall #37): the lead's plan prompt now names the valid operations; the HU-05 pilot's first plan had been refused for `"read"`.
 - 2026-12-03 (claude-code): OpenCode Go 403 was Cloudflare error 1010 on the `Python-urllib` User-Agent (checked without any key: default UA 403, `baton`/`curl` UA 401); `quotas.GO_USER_AGENT`, firewall refusals named as such.
-- 2026-12-03 (claude-code): GN-123: `quotas._go_reason` adds OpenCode's refusal text to the 401/403 message; Marco's new key still got 403 and only the reason can say why.

@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from ..alerts import local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
+from ..notify_preferences import DEFAULT_ZONE, NotificationPreferences
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -43,11 +44,12 @@ def _render_machines(
     notify_result: dict | None = None,
     restart_result: dict | None = None,
     plain_draft: str | None = None,
+    preferences_draft: dict | None = None,
     status_code: int = 200,
 ):
     return ctx.page(
         request, "machines.html", "machines", status_code=status_code,
-        plain_draft=plain_draft,
+        plain_draft=plain_draft, preferences_draft=preferences_draft,
         machines=cards, active_alerts=active, recent_alerts=recent,
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
@@ -62,7 +64,9 @@ async def machines_page(request: Request, ctx: AppContext = CTX):
     await asyncio.to_thread(_evaluate, ctx, cards)
     active = await asyncio.to_thread(ctx.alerts.active_alerts)
     recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    saved = {"saved": "ntf_style_saved", "plain": "ntf_plain_saved"}.get(request.query_params.get("notify", ""))
+    saved = {"saved": "ntf_style_saved", "plain": "ntf_plain_saved", "preferences": "ntf_preferences_saved"}.get(
+        request.query_params.get("notify", ""),
+    )
     notify_result = {"ok": True, "msg": ctx.t[saved]} if saved else None
     return _render_machines(request, ctx, cards=cards, active=active, recent=recent, notify_result=notify_result)
 
@@ -147,6 +151,37 @@ async def notify_plain(
         )
     await asyncio.to_thread(plain.set_enabled, enabled == "on")
     return RedirectResponse("/machines?notify=plain#notify", status_code=303)
+
+
+@router.post("/machines/notify/preferences", response_class=HTMLResponse)
+async def notify_preferences(
+    request: Request,
+    task_mode: str = Form(""),
+    quiet_enabled: bool = Form(False),
+    quiet_start: str = Form("23:00"),
+    quiet_end: str = Form("07:30"),
+    quiet_zone: str = Form(DEFAULT_ZONE),
+    quiet_failures: bool = Form(False),
+    muted_repos: str = Form(""),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    ctx.check_post(request, csrf)
+    draft = dict(task_mode=task_mode, quiet_enabled=quiet_enabled, quiet_start=quiet_start,
+                 quiet_end=quiet_end, quiet_zone=quiet_zone.strip() or DEFAULT_ZONE,
+                 quiet_failures=quiet_failures, muted_repos=muted_repos.strip())
+    try:
+        preferences = NotificationPreferences(**draft)
+    except ValueError as exc:
+        cards = await asyncio.to_thread(ctx.machines.list_machines)
+        active = await asyncio.to_thread(ctx.alerts.active_alerts)
+        recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
+        return _render_machines(
+            request, ctx, cards=cards, active=active, recent=recent, status_code=400,
+            notify_result={"ok": False, "msg": ctx.t[str(exc)]}, preferences_draft=draft,
+        )
+    await asyncio.to_thread(ctx.notifier.set_preferences, preferences)
+    return RedirectResponse("/machines?notify=preferences#notify", status_code=303)
 
 
 @router.post("/machines/restart", response_class=HTMLResponse)

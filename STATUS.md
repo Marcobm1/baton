@@ -29,8 +29,6 @@ links:
   remove) Gemini in queue tasks, chat workers, Town Hall, goal auto-continue and the quota poll, behind one
   setting; keep the interactive chat. Verify: each place says why it is off.
   Recommended: claude-code, opus, high
-- [ ] [GN-100] (Marco) Start Docker Desktop, run `baton egress-check claude-code` and `baton egress-check opencode`, confirm the HU-10 pilot profile
-  Both must print PASS; evidence in `<data>/egress-checks/`. Fix a wrong host list with `BATON_EGRESS_HOSTS_<AGENT>` ([profile](docs/orchestration-bridge.md#pilot-profile-proposed-for-marco-to-confirm)). Keep writes locked.
 - [ ] [GN-101] Count Codex turns on the host so Codex can work and review in orchestration (after: GN-100)
   HU-10 refuses Codex: `codex exec` has no turn limit. Run it with `--json`, count tool/agent items while it runs, stop
   the container at the mandate's cap, read the summary from the last agent message; same for colleague turns.
@@ -54,9 +52,9 @@ links:
 - 2026-12-02 (gemini): GN-94: check work-folder hard links on objective creation (not `GET /townhall`) and re-render `/townhall` with HTTP 400 naming the files; Check 3–5 remain ([docs](docs/orchestration-bridge.md#early-work-folder-hard-link-check-gn-94-2026-12-02)).
 
 ## Log
+- 2026-12-03 (claude-code): GN-100: Docker Desktop 4.75 crashed at start on stale AF_UNIX sockets (`Docker\run\dockerInference`, `docker-secrets-engine\engine.sock`); with Marco's permission renamed both folders and turned `EnableDockerAI` off, then both `baton egress-check` profiles printed PASS.
 - 2026-12-03 (codex): HU-14: pilot admission refuses stale or reset quota windows for workers and colleagues. Both HU-13 probes passed with writes locked ([docs](docs/orchestration-bridge.md#five-hour-reading-freshness-hu-14-2026-12-03)).
 - 2026-12-03 (claude-code): GN-93: with Marco's permission, `.env` edited only in `BATON_WORK_FOLDERS` (+`Analisis`, +`Piloto` for HU-05) and `BATON_ORCHESTRATION_WRITES=0`, backup outside the repo, Huo restarted; both folders and the private `Marcobm1/pilot-sandbox` show in the task form.
 - 2026-12-03 (claude-code): GN-102: `map_review.ask_model` passes `str(Path(folder) / "review.txt")` to `--file`; the test now asserts it is absolute.
 - 2026-12-03 (codex): HU-12 wired the Go five-hour window into application admission and tested quota, shared reservations and independent review with writes locked.
 - 2026-12-03 (claude-code): task map: help's `close` and the card menu's `toggle` (both a task late) give focus back only if it was lost; fixes the keyboard walk that failed Huo's self-update on Marco's PC (3/6 runs before, 10/10 after).
-- 2026-12-02 (claude-code): map: ticked GN-96 (#204, merged before the tick landed) and removed a duplicate open GN-94 line left by a conflict merge (already done in docs/tasks-done.md).

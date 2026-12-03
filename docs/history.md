@@ -577,6 +577,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-03 (baton status compact)
 
 ### Log
+- 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](docs/orca-t3code-review-2.md)).
 - 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.
 - 2026-12-03 (claude-code): GN-66 closed: `docs/gemini-terms.md` records the 2026-12-01 terms (checked on antigravity.google/terms) and where each Huo use stands.
 - 2026-12-03 (claude-code): GN-101: `baton/codex_turns.py` counts Codex turns; workers follow the task log, colleagues read stdout; HU-10's turn-cap list now includes Codex. Hermetic tests only (Docker down).
@@ -602,6 +603,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-02: Plain Telegram reports start with what the task was for ("De qué iba la tarea"), written from its description ([docs](docs/plain-telegram-reports.md#what-the-task-was-for-2026-12-02)).
 
 ### Done recently
+- 2026-12-03: GN-103: a Docker Desktop outage shows on /machines and goes to Telegram once, with the crash log line and the known fix, then "recovered" ([docs](docs/machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
 - 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.
 - 2026-12-03: GN-117: Machines controls task notices, muted repositories and Telegram quiet hours ([docs](docs/machines.md#notification-preferences-gn-117)).
 - 2026-12-03: GN-110: task rows are three-line cards, and the task page says "running 6m · last step 3m ago" (amber after 10 min) and "took 4m" ([docs](docs/task-details.md#task-rows-and-task-times-gn-110-2026-12-03)).

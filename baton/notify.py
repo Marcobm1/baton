@@ -15,9 +15,11 @@ Security invariants:
 from __future__ import annotations
 
 import html
+import json
 import logging
 import threading
 import time
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
@@ -26,6 +28,7 @@ import httpx
 
 from . import db
 from .config import DEFAULT_TITLE
+from .notify_preferences import META_KEY, NotificationPreferences
 from .notify_report import BUDGET, DEFAULT_STYLE, STYLES, build_plain_html, fit_task_html
 from .plain_report import PlainReports
 
@@ -79,6 +82,7 @@ class Notifier:
         # Plain-language rewrites by a small model (GN-99); None = never.
         self.plain = plain
         self._style: str | None = None
+        self._preferences: NotificationPreferences | None = None
 
     # ------------------------------------------------------------ settings
     @property
@@ -101,6 +105,23 @@ class Notifier:
             db.set_meta_value(self.data_dir, STYLE_KEY, style)
         self._style = style
         return style
+
+    @property
+    def preferences(self) -> NotificationPreferences:
+        if self.data_dir is not None:
+            try:
+                return NotificationPreferences(**json.loads(db.meta_value(self.data_dir, META_KEY, "{}")))
+            except Exception as exc:
+                _log.warning("Could not read notification preferences (%s)", type(exc).__name__)
+                # Keep delivering even if the preference row cannot be read.
+                return NotificationPreferences()
+        return self._preferences or NotificationPreferences()
+
+    def set_preferences(self, preferences: NotificationPreferences) -> None:
+        if self.data_dir is not None:
+            db.set_meta_value(self.data_dir, META_KEY, json.dumps(asdict(preferences)))
+        else:
+            self._preferences = preferences
 
     def task_url(self, task: Any) -> str:
         task_id = str(getattr(task, "id", "") or "")
@@ -236,9 +257,12 @@ class Notifier:
     # ------------------------------------------------------------ delivery
     def _send_telegram(
         self, client: httpx.Client, title: str, body: str, html_text: str | None = None,
+        *, silent: bool = False,
     ) -> tuple[bool, str]:
         url = f"https://api.telegram.org/bot{self.telegram_bot_token}/sendMessage"
         payload: dict[str, Any] = {"chat_id": self.telegram_chat_id, "disable_web_page_preview": True}
+        if silent:
+            payload["disable_notification"] = True
         if html_text:
             payload.update(text=html_text, parse_mode="HTML")
         else:
@@ -250,7 +274,7 @@ class Notifier:
             if html_text and resp.status_code == 400:
                 # Telegram refused the markup: still deliver the short plain notice.
                 _log.warning("Telegram refused the HTML report (HTTP 400); sending the short one")
-                return self._send_telegram(client, title, body)
+                return self._send_telegram(client, title, body, silent=silent)
             return False, _mask(
                 f"Telegram HTTP {resp.status_code}: {resp.text[:160]}",
                 self.telegram_bot_token, self.webhook_url,
@@ -282,14 +306,19 @@ class Notifier:
         body: str,
         photo_path: Path,
         mime: str,
+        *,
+        silent: bool = False,
     ) -> tuple[bool, str]:
         url = f"https://api.telegram.org/bot{self.telegram_bot_token}/sendPhoto"
         caption = f"{title}\n{body}".strip()[:1020]
+        data = {"chat_id": self.telegram_chat_id, "caption": caption}
+        if silent:
+            data["disable_notification"] = "true"
         try:
             with photo_path.open("rb") as fh:
                 resp = client.post(
                     url,
-                    data={"chat_id": self.telegram_chat_id, "caption": caption},
+                    data=data,
                     files={"photo": (photo_path.name, fh, mime)},
                 )
             if 200 <= resp.status_code < 300:
@@ -309,25 +338,29 @@ class Notifier:
         severity: str = "info",
         photo: tuple[Path, str] | None = None,
         telegram_html: str | None = None,
+        approval: bool = False,
     ) -> tuple[bool, list[str]]:
         """Send to all configured channels synchronously. Returns `(any_ok, messages)`.
 
         `telegram_html` replaces title + body on Telegram only (HTML parse mode);
-        the webhook always gets the short plain title and body."""
+        the webhook always gets the short plain title and body. Approvals bypass
+        quiet hours; other Telegram deliveries check the clock here after any rewrite."""
         if not self.configured:
             return False, ["No notification channels configured."]
         results: list[str] = []
         any_ok = False
         with self._client_factory() as client:
             if self.telegram_ready:
+                prefs = self.preferences
+                silent = not approval and (severity != "bad" or prefs.quiet_failures) and prefs.is_quiet()
                 if photo is not None:
-                    ok, msg = self._send_telegram_photo(client, title, body, photo[0], photo[1])
+                    ok, msg = self._send_telegram_photo(client, title, body, *photo, silent=silent)
                     if not ok or telegram_html:
                         # Photo refused, or it carried the short notice and the
                         # full report follows it as a message of its own.
-                        ok, msg = self._send_telegram(client, title, body, telegram_html)
+                        ok, msg = self._send_telegram(client, title, body, telegram_html, silent=silent)
                 else:
-                    ok, msg = self._send_telegram(client, title, body, telegram_html)
+                    ok, msg = self._send_telegram(client, title, body, telegram_html, silent=silent)
                 any_ok = any_ok or ok
                 results.append(msg)
             if self.webhook_ready:
@@ -346,6 +379,7 @@ class Notifier:
         on_sent: Callable[[bool], None] | None = None,
         telegram_html: str | None = None,
         telegram_html_fn: Callable[[], str | None] | None = None,
+        approval: bool = False,
     ) -> None:
         """`telegram_html_fn`, when given, builds the Telegram HTML on the worker
         thread (a slow model rewrite); `telegram_html` is used if it fails."""
@@ -362,7 +396,7 @@ class Notifier:
                         _log.warning("Could not build the Telegram report (%s); sending today's one",
                                      type(exc).__name__)
                 ok, msgs = self.send_sync(title, body, severity=severity, photo=photo,
-                                          telegram_html=report)
+                                          telegram_html=report, approval=approval)
                 if not ok:
                     _log.warning("Notification delivery failed: %s", "; ".join(msgs))
                 if on_sent is not None:
@@ -420,6 +454,8 @@ class Notifier:
         chain_stopped = status == "cancelled" and getattr(task, "message", "").startswith("Chain stopped because ")
         if status not in ("done", "failed") and not chain_stopped:
             return
+        if not self.preferences.allows_task(status, str(getattr(task, "repo", "") or "")):
+            return
         title, body = self.format_task(task)
         photo = self._first_task_photo(task) if status == "done" else None
         arts = getattr(task, "artifacts", None) or []
@@ -471,7 +507,7 @@ class Notifier:
         if not self.configured:
             return
         title, body = self.format_permission(info)
-        self.send_async(title, body, severity="warn")
+        self.send_async(title, body, severity="warn", approval=True)
 
     def send_test(self) -> tuple[bool, str]:
         es = self.lang == "es"

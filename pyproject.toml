@@ -18,6 +18,7 @@ dependencies = [
   "markdown-it-py==4.3.0",
   "python-multipart==0.0.34",
   "psutil==7.2.2",
+  "tzdata==2026.6",
   "pypdf==7.2.0",
   "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@fcf464abd251de4a0c95d055a0863bfd824c3231",
 ]

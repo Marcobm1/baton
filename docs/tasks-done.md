@@ -155,3 +155,8 @@ to these IDs; agents do not need to read it.
 - [x] [GN-84] 2026-12-02 Read-only patch view on a task with a PR
 - [x] [GN-88] 2026-12-02 Accessible script-built menus and dialogs (keyboard, focus, 44 px targets)
 - [x] [GN-93] 2026-12-03 (Marco) Add `Analisis=C:\IA\pruebas-opencode\analisis-orca-t3code` to BATON_WORK_FOLDERS, restart (done by claude-code with Marco's permission; `Piloto` folder for HU-05 added too)
+
+### Phone and everyday UX, from Orca and T3 Code (UX)
+- [x] [GN-107] 2026-12-03 Drafts survive in the task form, chat and Town Hall
+- [x] [GN-110] 2026-12-03 Task rows as three-line cards, with running/last-step/took times
+- [x] [GN-117] 2026-12-03 Notification control: failures only, quiet hours, per-repo mute

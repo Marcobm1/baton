@@ -1,0 +1,202 @@
+"""Task rows as three-line cards and the times shown for a task (GN-110).
+
+A row on /tasks reads, top to bottom:
+
+    ● Fix the login page                         5m ago
+    Failed · Timed out                (or "Your turn · Open PR", a summary line, the last step)
+    me/app · Claude Code · opus · ran 4m
+
+and a running task's page says "running 6m · last step 3m ago", in amber once
+nothing has happened for STALE_AFTER seconds. Everything here is computed from
+the stored task and, for running tasks, the log file's modification time: no
+log is read, so the list stays cheap to render every ten seconds.
+
+The runner stamps each step with the local time of day only ("12:04:31 Running
+claude-code…"), and steps are coarse: one "Running …" step can be followed by
+twenty minutes of agent work. So "last step" means the latest sign of life:
+the newer of the last step's stamp and the log's mtime (the agent's output goes
+to the log as it works).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+import time
+
+from .artifacts import parse_structured_report
+
+STALE_AFTER = 600       # seconds with no new step or log output before the time turns amber
+_STEP_TIME = re.compile(r"^(\d{2}):(\d{2}):(\d{2}) ")
+
+# English messages the runner stores for a failed task -> the short word shown in
+# the row (i18n key fail_<kind>). Anything else shows "Failed" plus the message.
+_FAILURES = [
+    ("timeout", re.compile(r"took longer than \d+ minutes|^Stopped after \d+ minutes")),
+    ("quota", re.compile(r"usage limit|rate limit|quota", re.I)),
+    ("exit", re.compile(r"stopped with exit code")),
+    ("chain", re.compile(r"^Chain stopped")),
+    ("hot", re.compile(r"GPU temperature")),
+    ("interrupted", re.compile(r"stopped while this task was running")),
+    ("policy", re.compile(r"^Policy violation|^Managed worker changed")),
+]
+
+
+def step_text(step: str) -> str:
+    """A step without the runner's "HH:MM:SS " stamp."""
+    return _STEP_TIME.sub("", step or "", count=1)
+
+
+def step_time(step: str, now: float) -> float | None:
+    """When a step was recorded, from its local "HH:MM:SS" stamp (None without one).
+
+    The stamp has no date: it is taken as today, or yesterday when that would put
+    it in the future (a run that went past midnight)."""
+    m = _STEP_TIME.match(step or "")
+    if not m:
+        return None
+    h, mi, s = (int(g) for g in m.groups())
+    if h > 23 or mi > 59 or s > 59:
+        return None
+    day = time.localtime(now)
+    ts = time.mktime((day.tm_year, day.tm_mon, day.tm_mday, h, mi, s, 0, 0, -1))
+    return ts - 86400 if ts > now + 60 else ts
+
+
+def last_activity(task, log_mtime: float | None, now: float) -> float | None:
+    """The latest sign of life of a running task: its last step or its log's mtime."""
+    seen = [x for x in (step_time(task.steps[-1], now) if task.steps else None, log_mtime, task.started_at)
+            if x is not None]
+    return max(seen) if seen else None
+
+
+def short_duration(seconds: float | None) -> str:
+    """'45s', '4m', '1h 05m', '2d 3h' (the same shape static/task-live.js writes)."""
+    if seconds is None:
+        return ""
+    s = int(max(0, seconds))
+    if s < 60:
+        return f"{s}s"
+    d, rem = divmod(s, 86400)
+    h, rem = divmod(rem, 3600)
+    m = rem // 60
+    if d:
+        return f"{d}d {h}h"
+    if h:
+        return f"{h}h {m:02d}m"
+    return f"{m}m"
+
+
+def relative_time(ts: float | None, now: float, t: dict) -> str:
+    """'just now', '5m ago', '3h ago', '2d ago', then the date after a week."""
+    if not ts:
+        return ""
+    s = max(0, now - ts)
+    if s < 60:
+        return t["time_now"]
+    if s < 3600:
+        amount = f"{int(s // 60)}m"
+    elif s < 86400:
+        amount = f"{int(s // 3600)}h"
+    elif s < 7 * 86400:
+        amount = f"{int(s // 86400)}d"
+    else:
+        return time.strftime("%Y-%m-%d", time.localtime(ts))
+    return t["time_ago"] % amount
+
+
+def failure_kind(message: str) -> str:
+    """The short failure word's key for a stored failure message ("" = plain "Failed")."""
+    for kind, pattern in _FAILURES:
+        if pattern.search(message or ""):
+            return kind
+    return ""
+
+
+def _plain(line: str) -> str:
+    """One Markdown line as plain text for a one-line preview."""
+    line = re.sub(r"^\s*(?:#{1,6}\s+|[-*+]\s+|\d+[.)]\s+|>\s*)", "", line)
+    line = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", line)        # [text](url) -> text
+    line = re.sub(r"(\*\*|__|`)", "", line)
+    return re.sub(r"^(?:Summary|Resumen):\s*", "", line.strip(), flags=re.I)
+
+
+def summary_line(summary: str) -> str:
+    """The first line of a task's summary (its "Summary:" section when structured)."""
+    structured = parse_structured_report(summary)
+    text = structured.get("summary", "") if structured else (summary or "")
+    for raw in text.splitlines():
+        line = _plain(raw)
+        if line and not re.fullmatch(r"BATON_SUMMARY_(?:BEGIN|END)", line):
+            return line[:300]
+    return ""
+
+
+def _took(task) -> float | None:
+    """How long a finished task ran (None if it never started or its clock went backwards)."""
+    if task.finished and task.started_at and task.finished_at and task.finished_at >= task.started_at:
+        return task.finished_at - task.started_at
+    return None
+
+
+def needs_owner(task) -> bool:
+    """Waiting on the owner: an open pull request to merge, or an owner checkpoint in the queue."""
+    if task.status == "done" and task.pr_url and not task.merged:
+        return True
+    return task.status == "queued" and (task.message or "").startswith("Waiting at an owner checkpoint")
+
+
+def card(task, now: float, t: dict, log_mtime: float | None = None) -> dict:
+    """What the three lines of a task's row show, besides title, repo and agent.
+
+    `line2` is one of:
+      {"kind": "failed", "word": "...", "text": "..."}   the failure word (+ message if unknown)
+      {"kind": "turn"}                                   your turn: open PR / owner checkpoint
+      {"kind": "step", "text": "...", "stale": bool}     a running task's last step
+      {"kind": "queue"}                                  the queue line (position, waiting for)
+      {"kind": "text", "text": "..."}                    the summary's first line or the message
+      {"kind": ""}                                       nothing to say
+    """
+    out: dict = {"line2": {"kind": ""}, "when": None, "duration": "", "stale": False, "idle": ""}
+    out["when"] = (task.finished_at if task.finished and task.finished_at else
+                   task.started_at if task.status == "running" and task.started_at else task.created_at)
+    out["when_text"] = relative_time(out["when"], now, t)
+    # UTC: valid for <time datetime> and safe on Windows, where astimezone() fails before 1970 + a day.
+    out["when_iso"] = (dt.datetime.fromtimestamp(out["when"], dt.timezone.utc).isoformat(timespec="seconds")
+                       if out["when"] else "")
+    if task.status == "running":
+        if task.started_at:
+            out["duration"] = t["running_for"] % short_duration(now - task.started_at)
+        seen = last_activity(task, log_mtime, now)
+        out["stale"] = seen is not None and now - seen > STALE_AFTER
+        if seen is not None:
+            out["idle"] = t["last_step_ago"] % short_duration(now - seen)
+        out["line2"] = {"kind": "step", "text": step_text(task.steps[-1]) if task.steps else "",
+                        "stale": out["stale"]}
+        return out
+    if _took(task) is not None:
+        out["duration"] = t["ran_for"] % short_duration(_took(task))
+    if needs_owner(task):
+        out["line2"] = {"kind": "turn"}
+    elif task.status == "failed":
+        kind = failure_kind(task.message)
+        out["line2"] = {"kind": "failed", "word": t["fail_" + kind] if kind else t["st_failed"].capitalize(),
+                        "text": "" if kind else (task.message or "")}
+    elif task.status == "queued" and task.where == "local":
+        out["line2"] = {"kind": "queue"}
+    else:
+        text = summary_line(task.summary) or task.message or ""
+        if text:
+            out["line2"] = {"kind": "text", "text": text}
+    return out
+
+
+def timing(task, now: float, log_mtime: float | None) -> dict:
+    """The task page's time line: running for, last sign of life (and whether it is stale), took."""
+    out = {"started": task.started_at, "activity": None, "stale": False, "took": ""}
+    if task.status == "running":
+        out["activity"] = last_activity(task, log_mtime, now)
+        out["stale"] = out["activity"] is not None and now - out["activity"] > STALE_AFTER
+    elif _took(task) is not None:
+        out["took"] = short_duration(_took(task))
+    return out

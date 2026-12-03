@@ -31,7 +31,7 @@ from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import __version__, chat_workers, quotas, stored_text, usage
+from . import __version__, chat_workers, quotas, stored_text, task_card, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -273,6 +273,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.filters["md"] = _render_md
     templates.env.filters["repo_md"] = _render_repo_md
     templates.env.filters["dur"] = _duration
+    templates.env.filters["short_dur"] = task_card.short_duration   # "45s", "4m", "1h 05m" (GN-110)
     templates.env.filters["ordinal"] = lambda n: ordinal(n, settings.lang)
     templates.env.filters["tok"] = usage.human
     # Task messages and quota errors are stored in English; show them in the page's language.

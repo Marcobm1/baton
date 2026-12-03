@@ -149,8 +149,37 @@
         <p class="{{ 'mach-ok' if notify_result.ok else 'warn' }}" role="status">{{ notify_result.msg }}</p>
         {% endif %}
         {% if notifier and notifier.configured %}
-        <p class="small">{{ t.ntf_active }}: <strong>{{ notifier.channels|join(' · ') }}</strong>
-          {% if notifier.notify_tasks %} · {{ t.ntf_tasks_on }}{% endif %}</p>
+        <p class="small">{{ t.ntf_active }}: <strong>{{ notifier.channels|join(' · ') }}</strong></p>
+        {% set prefs = preferences_draft or notifier.preferences %}
+        <form method="post" action="/machines/notify/preferences" class="ntf-preferences">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="ntf-field small" for="ntf-task-mode">
+            {{ t.ntf_task_mode }}
+            <select id="ntf-task-mode" name="task_mode">
+              {% for mode in ('all', 'failures', 'off') %}
+              <option value="{{ mode }}"{% if prefs.task_mode == mode %} selected{% endif %}>{{ t['ntf_mode_' ~ mode] }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {% if not notifier.notify_tasks %}<p class="muted small">{{ t.ntf_tasks_env_off }}</p>{% endif %}
+          <label class="ntf-field small" for="ntf-muted-repos">
+            {{ t.ntf_muted_repos }}
+            <textarea id="ntf-muted-repos" name="muted_repos" rows="2" spellcheck="false" autocapitalize="none" aria-describedby="ntf-repos-hint">{{ prefs.muted_repos }}</textarea>
+          </label>
+          <p class="muted small" id="ntf-repos-hint">{{ t.ntf_muted_repos_hint }}</p>
+          <fieldset>
+            <legend class="small">{{ t.ntf_quiet_hours }}</legend>
+            <label class="ntf-check small"><input type="checkbox" name="quiet_enabled"{% if prefs.quiet_enabled %} checked{% endif %}> {{ t.ntf_quiet_enable }}</label>
+            <div class="ntf-hours">
+              <label class="ntf-field small">{{ t.ntf_quiet_start }} <input type="time" name="quiet_start" value="{{ prefs.quiet_start }}" required></label>
+              <label class="ntf-field small">{{ t.ntf_quiet_end }} <input type="time" name="quiet_end" value="{{ prefs.quiet_end }}" required></label>
+            </div>
+            <label class="ntf-field small">{{ t.ntf_quiet_zone }} <input type="text" name="quiet_zone" value="{{ prefs.quiet_zone }}" placeholder="Europe/Madrid" spellcheck="false" autocapitalize="none"></label>
+            <label class="ntf-check small"><input type="checkbox" name="quiet_failures"{% if prefs.quiet_failures %} checked{% endif %}> {{ t.ntf_quiet_failures }}</label>
+            <p class="muted small">{{ t.ntf_quiet_hint }}</p>
+          </fieldset>
+          <button type="submit" class="btn ghost small">{{ t.ntf_style_save }}</button>
+        </form>
         {% if notifier.telegram_ready %}
         <form method="post" action="/machines/notify/style" class="ntf-style">
           <input type="hidden" name="csrf" value="{{ csrf }}">

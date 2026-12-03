@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Drafts survive in the task form, chat and Town Hall"
+next: "Typing in chat on the phone: Enter adds a line, composer stays above the keyboard"
 updated: 2026-12-03
 updated_by: claude-code
 open_source: true
@@ -24,18 +24,22 @@ links:
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
-- [ ] [GN-107] Drafts survive in the task form, chat and Town Hall
-  Spec and checks: [review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
-  Recommended: claude-code, sonnet, high
 - [ ] [GN-108] Typing in chat on the phone: Enter adds a line, composer stays above the keyboard (after: GN-107)
+  On touch screens Enter inserts a newline and only the send button sends (desktop keeps Enter = send, Shift+Enter = line) in
+  `chat.js` and `agents-chat.js`; add `enterkeyhint`, `interactive-widget=resizes-content` in the viewport meta, and hide the
+  phone tab bar while the composer has focus. Spec: [review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
+  Verify with Playwright (`tests/test_chat_browser.py` style, `is_mobile`/`has_touch` at 360 px, light and dark): Enter
+  adds a line, the send button sends, the composer is not covered, and desktop Enter still sends. The drafts script
+  (`docs/drafts.md`) must keep working.
   Recommended: claude-code, sonnet, high
-- [ ] [GN-110] Task rows as three-line cards, with running/last-step/took times
-  Recommended: claude-code, opus, high
 - [ ] [GN-109] Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
+  `?q=` over title, repo and summary plus agent and "PR open" chips in `routes/tasks.py`, kept by the pager and the
+  status/repo chips; filter before `task_card.card` runs. Verify with route tests and a 360 px browser check (light/dark).
   Recommended: claude-code, sonnet, high
 - [ ] [GN-111] One primary next step on the task page (retry, run again with another agent on quota, fix checks) (after: GN-110)
   Recommended: claude-code, opus, high
 - [ ] [GN-112] "Needs you" badge on Tasks with seen state and "Mark all seen" (after: GN-109)
+  Reuse `task_card.needs_owner` (open PR, owner checkpoint) so the badge and the rows' "Your turn" agree.
   Recommended: claude-code, opus, high
 - [ ] [GN-113] Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
   Recommended: codex, gpt-6.2-sol, high
@@ -45,8 +49,6 @@ links:
   Recommended: claude-code, sonnet, high
 - [ ] [GN-116] Usage-limit card in chat with the reset time and "send at reset" (after: GN-114)
   Recommended: claude-code, sonnet, high
-- [ ] [GN-117] Notification control: failures only, quiet hours, per-repo mute
-  Recommended: codex, gpt-6.2-sol, high
 - [ ] [GN-118] "Can't reach Huo" offline page and an Android share target into New task
   Recommended: claude-code, sonnet, high
 - [ ] [GN-119] Worktree cleanup card on /machines (preview, Clean now, optional daily run)

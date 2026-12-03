@@ -33,6 +33,8 @@
   {% block styles %}{% endblock %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
+  {# Keeps typed text in forms and chat composers (GN-107, docs/drafts.md). #}
+  <script src="/static/drafts.js?v={{ css_v }}" data-restored="{{ t.draft_restored }}" data-discard="{{ t.draft_discard }}" defer></script>
   {# Updates the page parts marked data-live in place (GN-81, docs/live-updates.md). #}
   <script src="/static/live.js?v={{ css_v }}" defer></script>
 </head>

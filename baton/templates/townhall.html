@@ -61,7 +61,7 @@
 <div class="th-grid">
   <section class="th-card">
     <h2>{{ t.th_new }}</h2>
-    <form class="th-form" method="post" action="/townhall" data-th-form>
+    <form class="th-form" method="post" action="/townhall" data-th-form data-draft="townhall-new">
       <input type="hidden" name="csrf" value="{{ csrf }}">
 
       <label for="th-topic">{{ t.th_topic }}</label>
@@ -184,7 +184,7 @@
     <summary>{{ t.or_new }}</summary>
     {% if orch_error %}<div class="orch-flash" role="alert" data-orch-create-error>{{ orch_error }}</div>{% endif %}
     {% if orch_workspaces %}
-    <form class="th-form" method="post" action="/townhall/orchestrations">
+    <form class="th-form" method="post" action="/townhall/orchestrations" data-draft="orchestration-new"{% if orch_error %} data-draft-failed{% endif %}>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label for="or-goal">{{ t.or_objective }}</label>
       <textarea id="or-goal" name="goal" required maxlength="2000" placeholder="{{ t.or_goal_ph }}">{{ orch_form.goal if orch_form else '' }}</textarea>
@@ -254,7 +254,7 @@
   {% endif %}
   <details class="th-sched-new">
     <summary id="th-sched-new">{{ t.th_sched_new }}</summary>
-    <form class="th-form" method="post" action="/townhall/schedules" data-th-form>
+    <form class="th-form" method="post" action="/townhall/schedules" data-th-form data-draft="townhall-schedule">
       <input type="hidden" name="csrf" value="{{ csrf }}">
 
       <label for="sc-name">{{ t.th_sched_name }}</label>

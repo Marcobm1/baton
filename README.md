@@ -256,7 +256,9 @@ separately and does not show your subscription's windows.
 from its own endpoint with your Go key. If you want that card, type the key
 yourself in `.env` as `BATON_OPENCODE_GO_KEY`. Baton sends it only to
 `opencode.ai` in the `Authorization` header; it never shows it, logs it or
-writes it anywhere (it keeps only the percentages and reset dates).
+writes it anywhere (it keeps only the percentages and reset dates). When opencode.ai refuses the key (401/403), the Quotas page
+shows the reason OpenCode gives (for example, that the key's workspace has no active Go
+subscription), never the key.
 
 Claude Code status line (`~/.claude/settings.json`):
 

@@ -577,6 +577,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-03 (baton status compact)
 
 ### Log
+- 2026-12-03 (claude-code): GN-103: `baton/docker_watch.py` checks the engine on the minute tick (every 3 min, 2 failures) and uses the alert engine (`docker_down`, `set_condition`, `on_resolved`); `BATON_DOCKER_WATCH=0` turns it off.
 - 2026-12-03 (codex): GN-104 retries failed tests once by exact ID and shows the recovered test names after restart ([docs](docs/self-update.md#retrying-failed-tests-once-gn-104-2026-12-03)).
 - 2026-12-03 (claude-code): added GN-107 to GN-121 from a second Orca/T3 Code review by four Sonnet subagents ([review](orca-t3code-review-2.md)).
 - 2026-12-03 (claude-code): GN-105: `.gitignore` gets `.env.*` and `!.env.example`; README `.env` section says to keep backups outside the repo; `tests/test_gitignore_env.py` uses `git check-ignore`.
@@ -604,6 +605,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-02: Plain Telegram reports start with what the task was for ("De qué iba la tarea"), written from its description ([docs](docs/plain-telegram-reports.md#what-the-task-was-for-2026-12-02)).
 
 ### Done recently
+- 2026-12-03: GN-111: the task page leads with one next step and its reason (retry, run again with the agent with most quota left, fix checks, resolve conflicts, open PR); Codex/OpenCode usage limits detected ([docs](docs/task-details.md#one-primary-next-step-gn-111-2026-12-03)).
 - 2026-12-03: GN-108: on touch screens Enter adds a line in both chats (the button sends), the tab bar hides while typing and the viewport resizes to the keyboard ([docs](docs/chat-typing-phone.md)).
 - 2026-12-03: GN-103: a Docker Desktop outage shows on /machines and goes to Telegram once, with the crash log line and the known fix, then "recovered" ([docs](machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
 - 2026-12-03: GN-105: `.gitignore` ignores `.env.*` (keeping `.env.example`), so `.env` backups can't be committed; the README says to keep them in `<data>/env-backups`.

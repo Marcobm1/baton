@@ -44,6 +44,22 @@ def test_go_errors_are_explained_and_save_nothing(tmp_path):
     assert not (tmp_path / "opencode-go.json").exists()
 
 
+def test_a_refusal_shows_opencodes_reason_without_the_key(tmp_path):
+    body = {"type": "EntitlementError",
+            "message": "The workspace of key sk-secret has no active Go subscription.\n  Subscribe in the console."}
+    c, _ = client(403, body)
+    ok, msg = quotas.fetch_opencode_go("sk-secret", tmp_path, client=c)
+    assert not ok
+    assert msg.startswith("this key has no OpenCode Go subscription (403): ")
+    assert "no active Go subscription. Subscribe in the console." in msg
+    assert "sk-secret" not in msg
+    c, _ = client(401, {"error": {"message": "Invalid API key"}})
+    assert quotas.fetch_opencode_go("k", tmp_path, client=c)[1] == "key not valid (401): Invalid API key"
+    c, _ = client(403, {})
+    assert quotas.fetch_opencode_go("k", tmp_path, client=c)[1] == "this key has no OpenCode Go subscription (403)"
+    assert quotas._go_reason("x" * 500, "") == "x" * 200
+
+
 def test_settings_never_print_the_go_key(monkeypatch):
     from baton.config import Settings
     assert "sk-x" not in repr(Settings(opencode_go_key="sk-x"))

@@ -351,6 +351,31 @@ details > summary::marker { color: var(--faint); }
 .task-row:hover { background: var(--panel-2); }
 .task-title { font-weight: 600; color: var(--ink); text-decoration: none; }
 .task-title:hover { color: var(--accent); }
+/* GN-110: task rows as three-line cards. A stripe in the status colour, then
+   title + when / status word · detail (one line) / repo · agent · model · time. */
+.task-card { --st-color: var(--line); flex-wrap: nowrap; align-items: flex-start; border-left: 3px solid var(--st-color); }
+.task-card.st-running, .task-card.st-queued { --st-color: var(--warn); }
+.task-card.st-done, .task-card.st-sent { --st-color: var(--ok); }
+.task-card.st-failed { --st-color: var(--bad); }
+.task-card.st-cancelled, .task-card.st-no-changes { --st-color: var(--faint); }
+.task-body { flex: 1; min-width: 0; display: grid; gap: .2rem; }
+.task-line1 { display: flex; align-items: baseline; gap: .6rem; min-width: 0; }
+.task-line1 .task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.task-when { flex: none; color: var(--muted); white-space: nowrap; }
+.task-line2 { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; color: var(--ink); }
+.task-line2 .task-sep { flex: none; white-space: pre; color: var(--muted); }
+.task-line2-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.st-word { flex: none; font-weight: 600; color: var(--muted); }
+.st-running .st-word, .st-queued .st-word { color: var(--warn); }
+.st-done .st-word, .st-sent .st-word { color: var(--ok); }
+.st-failed .st-word { color: var(--bad); }
+.task-line2 .st-word.st-turn { color: var(--accent); }
+.task-line3 { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .4rem; min-width: 0; }
+.task-line3 > span:first-child { overflow-wrap: anywhere; }
+.stale-text { color: var(--warn); cursor: help; }
+.task-timing { margin: .2rem 0 .4rem; color: var(--muted); }
+.task-timing .stale-text { font-weight: 600; }
 .task-summary, .task-review { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .task-summary h3, .task-review h3 { margin: 0; }
 .cancel-form, .priority-form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: 1rem 0; }
@@ -961,6 +986,11 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
 @media (max-width: 640px) {
   .queue-tools select, .queue-tools label { min-height: 44px; }
   .queue-grip { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
+  /* A queued card keeps its whole width for the text: the grip and arrows go under it. */
+  .task-card[data-queue-id] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .6rem; }
+  .task-card[data-queue-id] .queue-check { grid-column: 1; grid-row: 1; margin-top: .2rem; }
+  .task-card[data-queue-id] .task-body { grid-column: 2; grid-row: 1; }
+  .task-card[data-queue-id] .queue-moves { grid-column: 2; grid-row: 2; }
   .live-retry { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .35rem; margin: 0; }
 }
 .queue-help { margin: .4rem 0 0; }

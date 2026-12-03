@@ -328,7 +328,7 @@ def test_web_queue_priority_and_cancel(tmp_path, monkeypatch):
     page = c.get(f"/tasks/{second}").text
     assert "queued, 1st" in page and f'href="/tasks/{first}"' in page and "Waiting for" in page
     assert f'action="/tasks/{second}/priority"' in page and f'action="/tasks/{second}/cancel"' in page
-    assert "queued, 1st" in c.get("/tasks").text
+    assert 'queue-info">1st · ' in c.get("/tasks").text      # the row's line 2 (GN-110)
 
     # Changing the priority: same CSRF protection as creating a task.
     url = f"/tasks/{second}/priority"
@@ -375,7 +375,7 @@ def test_web_restart_keeps_queued_tasks(tmp_path, monkeypatch):
     assert store.get("20260101-000000-running").status == "failed"
     assert store.get("20260101-000001-low").status == "queued"
     html = c.get("/tasks").text
-    assert "en cola, 1.ª" in html and "en cola, 2.ª" in html
+    assert 'queue-info">1.ª · ' in html and 'queue-info">2.ª · ' in html
     assert html.index("Task 20260101-000002-high") > 0
     assert "en cola, 2.ª" in c.get("/tasks/20260101-000001-low").text
     # When the server starts (lifespan), the saved queue runs in its order.

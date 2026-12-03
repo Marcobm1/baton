@@ -344,5 +344,12 @@ class TaskStore:
         except OSError:
             return ""
 
+    def log_mtime(self, task_id: str) -> float | None:
+        """When the task's log last grew (None without a log); cheaper than reading it."""
+        try:
+            return (self.logs / f"{task_id}.log").stat().st_mtime
+        except OSError:
+            return None
+
     def log_tail(self, task_id: str, lines: int = 200) -> str:
         return "\n".join(self.read_log(task_id).splitlines()[-lines:])

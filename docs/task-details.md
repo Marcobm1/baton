@@ -132,3 +132,41 @@ PR's head, like T3 Code's "Work on PR".
 - **The agents are told.** The task prompt says the worktree already holds the
   open PR's work; the reviewer is asked to judge `git diff
   origin/<pr branch>...HEAD`, this task's own work.
+
+## Task rows and task times (GN-110, 2026-12-03)
+
+Each row on `/tasks` (queue and history) is a three-line card, built by
+`baton/task_card.py` and drawn by the `row` macro in `tasks.html`:
+
+1. A stripe in the status colour, the title (two lines at most) and when it
+   happened: finished, started or created ("5m ago", "hace 5m", a date after a week).
+2. The status word, then one line (cut with an ellipsis): the failure word for a
+   failed task ("Timed out", "Agent error", "Chain stopped"…, or "Failed" plus the
+   message when the message is not one Baton knows); "Your turn · PR open" when a
+   pull request waits for the owner or the queue stopped at an owner checkpoint;
+   the last step while running; the place in the queue; otherwise the first line
+   of the summary (its "Summary:" section when the report is structured) or the
+   stored message.
+3. Repo · agent · model · effort, "running 6m" or "ran 4m", the diff size and links.
+
+The status is always written as a word, not only a colour. The queue's checkbox,
+grip and arrows stay outside the card's text so `task-queue.js` works as before;
+on a phone they go under the text so the card keeps its width.
+
+The task page adds "running 6m · last step 3m ago" while running and "took 4m"
+once finished. **"Last step" is the latest sign of life**: the newer of the
+last step's stamp and the log file's modification time. The runner stamps steps
+with the time of day only, and its steps are coarse (one "Running Claude Code…"
+step can be followed by twenty minutes of agent output), so the step alone would
+turn amber while the agent is busy; the log grows as the agent writes. It turns
+amber after 10 minutes with neither (`STALE_AFTER`), on the page and in the row.
+Only running tasks look at their log, and only its mtime: the list never reads
+a log, so rendering it every ten seconds stays cheap. Failure words therefore
+come from the stored message, not from the log (the task page still reads the
+log for Claude's quota and access advice).
+
+Times are rendered by the server, so they work without scripts; `live.js`
+refreshes the rows with the list. On the task page `task-live.js` keeps both
+times ticking every 15 seconds from `data-started` / `data-activity`, uses
+`data-now` (the server's clock) to correct a phone whose clock is off, and
+takes new times from each SSE update (`started_at`, `activity_at`).

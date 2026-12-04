@@ -52,9 +52,7 @@
   var queueBox = root.querySelector("[data-queue]");
   function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
   function syncSend() {
-    var queueing = !!busy && hasDraft();
-    BC.setSendState(send, !!busy && !queueing, T);
-    if (queueing) { send.title = T.queue_add; send.setAttribute("aria-label", T.queue_add); }
+    BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
   }
   function clearQueue() {
     queue = []; steering = []; sendNext = null; queueHeld = false;
@@ -181,7 +179,11 @@
       newChat: T.new_chat,
       untitled: T.untitled,
       rename: T.rename,
-      delConfirm: T.del_confirm
+      deleted: T.deleted,
+      undo: T.undo,
+      deleteFailed: T.delete_failed,
+      renameFailed: T.rename_failed,
+      renameLabel: T.rename_label
     },
     onAfterRename: function () { sidebar.refresh(threadId); },
     onAfterDelete: function () { drafts.drop(); startNew(); sidebar.refresh(""); }
@@ -404,7 +406,11 @@
       untitled: T.untitled,
       rename: T.rename,
       del: T.del,
-      delConfirm: T.del_confirm
+      deleted: T.deleted,
+      undo: T.undo,
+      deleteFailed: T.delete_failed,
+      renameFailed: T.rename_failed,
+      renameLabel: T.rename_label
     },
     onNew: startNew,
     onSelect: function (th) { loadThread(th.id); },
@@ -484,6 +490,7 @@
     var streaming = m.meta === T.thinking || m.meta === T.writing || m.meta === T.lh_running_tools || m.meta === T.lh_waiting_perm;
     if (!streaming && m.content) {
       attachCopyButton(b.meta, function () { return m.content; }, T);
+      BC.attachQuoteButton(b.meta, function () { return m.content; }, T);
     }
     if (!streaming && isLastAssistant && !busy && ready()) {
       var regen = document.createElement("button");
@@ -520,6 +527,7 @@
           var p = document.createElement("span");
           p.textContent = shown.text;
           el.querySelector(".msg-body").appendChild(p);
+          BC.foldLong(el.querySelector(".msg-body"), shown.text, T);
         }
       }
     });

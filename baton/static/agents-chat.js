@@ -176,7 +176,11 @@
       newChat: T.new_chat,
       untitled: T.untitled,
       rename: T.rename,
-      delConfirm: T.del_confirm
+      deleted: T.deleted,
+      undo: T.undo,
+      deleteFailed: T.delete_failed,
+      renameFailed: T.rename_failed,
+      renameLabel: T.rename_label
     },
     onAfterRename: function () { sidebar.refresh(threadId); },
     onAfterDelete: function () {
@@ -396,7 +400,9 @@
     if (step) box.appendChild(el("div", "msg-tag", T.step_title));
     var shown = goal === "continue" ? T.goal_continue.replace("{n}", n).replace("{max}", max)
       : step ? (step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", textShown) : textShown;
-    box.appendChild(el("div", "msg-body", shown));
+    var bodyEl = el("div", "msg-body", shown);
+    box.appendChild(bodyEl);
+    if (!auto) BC.foldLong(bodyEl, shown, T);
     return box;
   }
 
@@ -445,9 +451,7 @@
   // then it adds the message to the queue.
   function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
   function syncSend() {
-    var queueing = busy && hasDraft();
-    BC.setSendState(send, busy && !queueing, T);
-    if (queueing) { send.title = T.queue_add; send.setAttribute("aria-label", T.queue_add); }
+    BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
   }
 
   // ------------------------------------------------------------- queue
@@ -746,7 +750,11 @@
       untitled: T.untitled,
       rename: T.rename,
       del: T.del,
-      delConfirm: T.del_confirm
+      deleted: T.deleted,
+      undo: T.undo,
+      deleteFailed: T.delete_failed,
+      renameFailed: T.rename_failed,
+      renameLabel: T.rename_label
     },
     onNew: function () {
       clearView();

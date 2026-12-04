@@ -623,6 +623,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-04 (baton status compact)
 
 ### Log
+- 2026-12-04 (claude-code): GN-122: faster test suite: host's agy/logs hidden from test apps, compiled templates reused, pytest-xdist `-n auto` ([docs](docs/testing.md)).
 - 2026-12-04 (claude-code): GN-129: named checks run on the host after the worker; their records are evidence the reviewer verifies ([docs](docs/named-checks.md)).
 - 2026-12-04 (claude-code): mapped GN-129 (host-run named checks), the HU-05 pilot's open blocker.
 - 2026-12-04 (claude-code): mapped GN-124–128, follow-ups from the HU-05 pilot.
@@ -637,6 +638,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.
 
 ### Done recently
+- 2026-12-04: GN-127: the plan view and its JSON list each capability once, in order ([docs](docs/hu-05-followups.md#gn-127-plan-view-list-each-capability-once-one-per-line)).
 - 2026-12-04: GN-126: admission tells "stale" from "low", and the objective page has a rate-limited "Refresh now" like `baton ping` ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 - 2026-12-04: GN-124: a lead plan that Town Hall's validation refuses goes back to the lead once, with the refusal quoted as data; both attempts are journaled ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
 - 2026-12-04: GN-129: Huo runs a plan's `run_check` from the owner's `named-checks.json` (no network, time limit) and the reviewer gets exit code and output as evidence ([docs](docs/named-checks.md)).

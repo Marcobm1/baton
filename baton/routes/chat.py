@@ -301,7 +301,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "history_empty": t["chat_history_empty"], "history_empty_hint": t["chat_history_empty_hint"],
         "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],
         "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
-        "rename": t["chat_rename"], "del": t["chat_delete"], "del_confirm": t["chat_delete_confirm"],
+        "rename": t["chat_rename"], "del": t["chat_delete"],
+        # GN-115: delete with Undo, rename in place, Quote, fold long messages, send/queue/stop.
+        **{key: t["chat_" + key] for key in (
+            "deleted", "undo", "delete_failed", "rename_failed", "quote", "show_more", "show_less",
+            "queue", "rename_label")},
         "perm_title": t["ag_perm_title"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
         **{key: t[key] for key in (

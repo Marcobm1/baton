@@ -166,6 +166,8 @@ to these IDs; agents do not need to read it.
 - [x] [GN-109] 2026-12-03 Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
 - [x] [GN-119] 2026-12-03 Worktree cleanup card on /machines (preview, Clean now, optional daily run)
 - [x] [GN-112] 2026-12-04 "Needs you" badge on Tasks with seen state and "Mark all seen"
+- [x] [GN-113] 2026-12-04 Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
+- [x] [GN-115] 2026-12-04 Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
 
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [x] [GN-129] 2026-12-04 Run a plan's named checks on the host and give their output to the reviewer as evidence

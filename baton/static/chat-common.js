@@ -199,6 +199,112 @@
     };
   }
 
+  // ---- Delete with Undo and rename in place (GN-115) ------------------------------------------
+  // Deleting hides the conversation and waits five seconds before the DELETE is sent, so a slip
+  // costs one tap on "Undo" instead of a confirm() box on every delete. Leaving the page
+  // sends it at once (keepalive), so the wait never turns a delete into a "maybe".
+  var UNDO_MS = 5000;
+  var hiddenThreads = {};     // id -> true while its delete waits; the sidebar leaves it out
+  var pendingDelete = null;
+  function threadsChanged() { document.dispatchEvent(new CustomEvent("baton-threads-changed")); }
+  function sendDelete(id, csrf, leaving) {
+    return fetch("/api/chat-threads/" + encodeURIComponent(id), {
+      method: "DELETE", headers: { "X-Baton-CSRF": csrf }, keepalive: !!leaving
+    });
+  }
+  function showUndoBar(message, undoLabel, isError) {
+    var bar = document.querySelector("[data-undo-bar]");
+    if (bar) bar.remove();
+    bar = el("div", "chat-undo" + (isError ? " is-error" : ""));
+    bar.setAttribute("data-undo-bar", "");
+    bar.setAttribute("role", isError ? "alert" : "status");
+    bar.appendChild(el("span", "", message));
+    var btn = null;
+    if (undoLabel) {
+      btn = el("button", "", undoLabel);
+      btn.type = "button";
+      bar.appendChild(btn);
+    }
+    document.body.appendChild(bar);
+    return { bar: bar, button: btn };
+  }
+  // o: { id, csrf, labels, onHide(), onUndo(), onDeleted() }
+  function deleteWithUndo(o) {
+    if (pendingDelete) pendingDelete.commit(false);   // one at a time: the earlier one is final now
+    var labels = o.labels || {};
+    var done = false, timer = null;
+    var ui = showUndoBar(labels.deleted || "Conversation deleted.", labels.undo || "Undo", false);
+    var entry = {
+      commit: function (leaving) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (pendingDelete === entry) pendingDelete = null;
+        if (!leaving) ui.bar.remove();
+        sendDelete(o.id, o.csrf, leaving).then(function (r) {
+          if (!r.ok) throw new Error("status " + r.status);
+          delete hiddenThreads[o.id];
+          if (o.onDeleted) o.onDeleted();
+          threadsChanged();
+        }).catch(function () {
+          delete hiddenThreads[o.id];
+          threadsChanged();
+          if (!leaving) showUndoBar(labels.deleteFailed || "Could not delete the conversation.", "", true);
+        });
+      }
+    };
+    ui.button.addEventListener("click", function () {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (pendingDelete === entry) pendingDelete = null;
+      ui.bar.remove();
+      delete hiddenThreads[o.id];
+      if (o.onUndo) o.onUndo();
+      threadsChanged();
+    });
+    pendingDelete = entry;
+    hiddenThreads[o.id] = true;
+    timer = setTimeout(function () { entry.commit(false); }, UNDO_MS);
+    if (o.onHide) o.onHide();
+    threadsChanged();
+  }
+  window.addEventListener("pagehide", function () { if (pendingDelete) pendingDelete.commit(true); });
+
+  // The name becomes a text field where it stands. Enter or leaving the field saves, Esc cancels.
+  // o: { label, onSave(name), onClose() }
+  function renameInPlace(host, current, o) {
+    var input = document.createElement("input");
+    input.type = "text";
+    input.className = "rename-input";
+    input.value = current || "";
+    input.maxLength = 120;
+    input.setAttribute("aria-label", o.label || "Rename");
+    input.setAttribute("enterkeyhint", "done");
+    var finished = false;
+    function finish(save) {
+      if (finished) return;
+      finished = true;
+      var next = input.value.trim();
+      input.remove();
+      host.hidden = false;
+      if (save && next && next !== String(current || "").trim()) o.onSave(next);
+      if (o.onClose) o.onClose();
+    }
+    input.addEventListener("keydown", function (ev) {
+      if (ev.isComposing) return;
+      if (ev.key === "Enter") { ev.preventDefault(); finish(true); }
+      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+    });
+    input.addEventListener("blur", function () { finish(true); });
+    input.addEventListener("click", function (ev) { ev.stopPropagation(); });
+    host.hidden = true;
+    host.parentNode.insertBefore(input, host);
+    input.focus();
+    input.select();
+    return input;
+  }
+
   // Sidebar thread history controller shared by local and agents chat.
   function initSidebar(opts) {
     var shell = document.querySelector("[data-chat-shell]");
@@ -215,6 +321,7 @@
     var labels = opts.labels || {};
     var activeId = opts.activeId || "";
     var timer = null;
+    var lastThreads = [];
     var opener = null;
 
     function setOpen(on, restoreFocus) {
@@ -260,7 +367,9 @@
 
     function render(threads) {
       listEl.innerHTML = "";
-      if (!threads || !threads.length) {
+      lastThreads = threads || [];
+      threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id]; });
+      if (!threads.length) {
         var box = document.createElement("div");
         box.className = "thread-empty";
         var q = searchEl ? searchEl.value.trim() : "";
@@ -326,17 +435,21 @@
         ren.appendChild(icon("edit"));
         ren.addEventListener("click", function (ev) {
           ev.stopPropagation();
-          var next = window.prompt(labels.rename || "Rename", th.title || "");
-          if (!next || !next.trim()) return;
-          var cleanTitle = next.trim();
-          fetch("/api/chat-threads/" + encodeURIComponent(th.id), {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
-            body: JSON.stringify({ title: cleanTitle })
-          }).then(function (r) {
-            if (!r.ok) return;
-            if (th.id === activeId && opts.onRenamedActive) opts.onRenamedActive(cleanTitle);
-            refresh();
+          renameInPlace(link, th.title || "", {
+            label: labels.renameLabel || labels.rename || "Rename",
+            onSave: function (cleanTitle) {
+              fetch("/api/chat-threads/" + encodeURIComponent(th.id), {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
+                body: JSON.stringify({ title: cleanTitle })
+              }).then(function (r) {
+                if (!r.ok) throw new Error("status " + r.status);
+                if (th.id === activeId && opts.onRenamedActive) opts.onRenamedActive(cleanTitle);
+                refresh();
+              }).catch(function () {
+                showUndoBar(labels.renameFailed || "Could not rename the conversation.", "", true);
+              });
+            }
           });
         });
 
@@ -348,17 +461,20 @@
         del.appendChild(icon("x"));
         del.addEventListener("click", function (ev) {
           ev.stopPropagation();
-          if (!window.confirm(labels.delConfirm || "Delete this conversation?")) return;
-          fetch("/api/chat-threads/" + encodeURIComponent(th.id), {
-            method: "DELETE",
-            headers: { "X-Baton-CSRF": csrf }
-          }).then(function (r) {
-            if (!r.ok) return;
-            if (th.id === activeId) {
-              activeId = "";
-              if (opts.onDeletedActive) opts.onDeletedActive();
+          var wasActive = th.id === activeId;
+          deleteWithUndo({
+            id: th.id, csrf: csrf, labels: labels,
+            onHide: function () {
+              if (wasActive) {
+                activeId = "";
+                if (opts.onDeletedActive) opts.onDeletedActive();
+              }
+              render(lastThreads);
+            },
+            onUndo: function () {
+              // The open conversation was already cleared from the page: open it again.
+              if (wasActive) location.href = link.href;
             }
-            refresh();
           });
         });
 
@@ -418,6 +534,8 @@
     });
 
     if (Array.isArray(opts.initialThreads)) render(opts.initialThreads);
+    // A delete started, was undone or went through (here or from the header menu).
+    document.addEventListener("baton-threads-changed", function () { refresh(); });
 
     return {
       refresh: refresh,
@@ -575,18 +693,24 @@
     if (renameBtn) {
       renameBtn.addEventListener("click", function () {
         closeMenu();
-        if (!state.threadId) return;
-        var next = window.prompt(labels.rename || "Rename", state.title || "");
-        if (!next || !next.trim()) return;
-        var cleanTitle = next.trim();
-        fetch("/api/chat-threads/" + encodeURIComponent(state.threadId), {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
-          body: JSON.stringify({ title: cleanTitle })
-        }).then(function (r) {
-          if (!r.ok) return;
-          setTitle(cleanTitle);
-          if (opts.onAfterRename) opts.onAfterRename(cleanTitle);
+        if (!state.threadId || !titleEl) return;
+        var id = state.threadId;
+        renameInPlace(titleEl, state.title || "", {
+          label: labels.renameLabel || labels.rename || "Rename",
+          onSave: function (cleanTitle) {
+            fetch("/api/chat-threads/" + encodeURIComponent(id), {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
+              body: JSON.stringify({ title: cleanTitle })
+            }).then(function (r) {
+              if (!r.ok) throw new Error("status " + r.status);
+              if (state.threadId !== id) return;
+              setTitle(cleanTitle);
+              if (opts.onAfterRename) opts.onAfterRename(cleanTitle);
+            }).catch(function () {
+              showUndoBar(labels.renameFailed || "Could not rename the conversation.", "", true);
+            });
+          }
         });
       });
     }
@@ -595,15 +719,19 @@
       deleteBtn.addEventListener("click", function () {
         closeMenu();
         if (!state.threadId) return;
-        if (!window.confirm(labels.delConfirm || "Delete this conversation?")) return;
         var doomed = state.threadId;
-        fetch("/api/chat-threads/" + encodeURIComponent(doomed), {
-          method: "DELETE",
-          headers: { "X-Baton-CSRF": csrf }
-        }).then(function (r) {
-          if (!r.ok) return;
-          setThread("", "");
-          if (opts.onAfterDelete) opts.onAfterDelete();
+        var chatRoot = document.querySelector("[data-chat-root]");
+        var agent = chatRoot ? chatRoot.getAttribute("data-agent") : "";
+        deleteWithUndo({
+          id: doomed, csrf: csrf, labels: labels,
+          onHide: function () {
+            setThread("", "");
+            if (opts.onAfterDelete) opts.onAfterDelete();
+          },
+          onUndo: function () {
+            // The page was already cleared: open the conversation again.
+            location.href = "/chat?agent=" + encodeURIComponent(agent || "local") + "&thread=" + encodeURIComponent(doomed);
+          }
         });
       });
     }
@@ -1297,16 +1425,25 @@
     return txt;
   }
 
-  // Send button: round arrow icon (stop square while busy), text kept for screen readers.
-  function setSendState(btn, busy, T) {
+  // Send button (GN-115): it says what a tap does. "send" is the arrow, "queue" (the agent is
+  // busy and something is written) a plus that adds to the queue, "stop" a square. The label is
+  // always there for screen readers; it is also drawn in the queue and stop states
+  // (and on wide screens), where the icon alone is easy to misread. A boolean still works:
+  // true = stop.
+  function setSendState(btn, mode, T) {
     if (!btn) return;
-    var label = busy ? (T.stop || "Stop") : (T.send || "Send");
+    if (mode === true) mode = "stop";
+    else if (!mode) mode = "send";
+    var label = mode === "stop" ? (T.stop || "Stop") : mode === "queue" ? (T.queue || "Queue") : (T.send || "Send");
+    var tip = mode === "queue" ? (T.queue_add || label) : label;
     var icon = btn.querySelector(".cc-send-icon"), text = btn.querySelector(".cc-send-text");
-    if (icon && text) { icon.innerHTML = iconHtml(busy ? "stop" : "send"); text.textContent = label; }
+    var glyph = mode === "stop" ? "stop" : mode === "queue" ? "plus" : "send";
+    if (icon && text) { icon.innerHTML = iconHtml(glyph); text.textContent = label; }
     else btn.textContent = label;
-    btn.setAttribute("aria-label", label);
-    btn.title = label;
-    if (busy) btn.setAttribute("data-busy", ""); else btn.removeAttribute("data-busy");
+    btn.setAttribute("aria-label", tip);
+    btn.title = tip;
+    btn.setAttribute("data-mode", mode);
+    if (mode === "stop") btn.setAttribute("data-busy", ""); else btn.removeAttribute("data-busy");
   }
 
   function bindAutosize(textarea) {
@@ -1371,6 +1508,59 @@
     metaEl.appendChild(btn);
   }
 
+  // "Quote" (GN-115): puts what the assistant wrote into the composer as a Markdown quote, so
+  // the next message can answer one part of it. If part of the message is selected, only that
+  // part is quoted. On a touch screen a tap often clears the selection first: the whole
+  // message is quoted then, and the owner trims it in the composer.
+  var QUOTE_MAX = 4000;
+  function selectedWithin(box) {
+    var sel = window.getSelection ? window.getSelection() : null;
+    if (!box || !sel || sel.isCollapsed || !sel.rangeCount) return "";
+    if (!box.contains(sel.getRangeAt(0).commonAncestorContainer)) return "";
+    return sel.toString().trim();
+  }
+  function quoteBlock(source) {
+    var plain = String(source || "").replace(/\r/g, "").trim();
+    if (plain.length > QUOTE_MAX) plain = plain.slice(0, QUOTE_MAX).replace(/\s+\S*$/, "") + " …";
+    return plain.split("\n").map(function (line) { return line ? "> " + line : ">"; }).join("\n");
+  }
+  function attachQuoteButton(metaEl, getText, T) {
+    if (!metaEl || metaEl.querySelector("[data-msg-quote]")) return;
+    var btn = el("button", "", (T && T.quote) || "Quote");
+    btn.type = "button";
+    btn.setAttribute("data-msg-quote", "");
+    btn.addEventListener("click", function () {
+      var box = document.querySelector("[data-text]");
+      if (!box || box.disabled) return;
+      var quoted = quoteBlock(selectedWithin(metaEl.closest(".msg")) || getText());
+      if (!quoted) return;
+      var current = box.value.replace(/\s+$/, "");
+      box.value = (current ? current + "\n\n" : "") + quoted + "\n\n";
+      box.dispatchEvent(new Event("input"));   // the draft, the height and the send button follow
+      box.focus();
+      try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) {}
+      box.scrollTop = box.scrollHeight;
+    });
+    metaEl.appendChild(btn);
+  }
+
+  // A very long message of the owner's (a pasted log) folds to a few lines with "Show more".
+  var FOLD_CHARS = 900, FOLD_LINES = 12;
+  function foldLong(body, plain, T) {
+    var text = String(plain || "");
+    if (!body || (text.length < FOLD_CHARS && text.split("\n").length <= FOLD_LINES)) return;
+    body.classList.add("is-folded");
+    var btn = el("button", "msg-fold", (T && T.show_more) || "Show more");
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", function () {
+      var open = body.classList.toggle("is-folded") === false;
+      btn.textContent = open ? ((T && T.show_less) || "Show less") : ((T && T.show_more) || "Show more");
+      btn.setAttribute("aria-expanded", String(open));
+    });
+    body.insertAdjacentElement("afterend", btn);
+  }
+
   function createAssistantBubble(T) {
     var article = el("article", "msg msg-assistant");
     article.innerHTML =
@@ -1400,7 +1590,7 @@
       meta: metaEl,
       metaText: metaSpan,
       thinkTimer: thinkTimer,
-      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); }
+      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); attachQuoteButton(metaEl, getText, T); }
     };
   }
 
@@ -2050,6 +2240,8 @@
     bindComposerKeys: bindComposerKeys,
     setSendState: setSendState,
     attachCopyButton: attachCopyButton,
+    attachQuoteButton: attachQuoteButton,
+    foldLong: foldLong,
     createAssistantBubble: createAssistantBubble,
     createToolsView: createToolsView,
     createPlanView: createPlanView,

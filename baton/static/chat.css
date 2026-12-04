@@ -626,6 +626,22 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .step-card.is-done .step-state { color: var(--ok); }
 .step-card.is-settled .step-note { display: none; }
 
+/* Usage limit (GN-116): when the agent resets, send the last message then, or switch agent. */
+.limit-card { border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm); background: var(--panel); padding: .65rem .75rem; display: flex;
+  flex-direction: column; gap: .35rem; margin: .5rem 0; min-width: 0; }
+.limit-title { color: var(--ink); }
+.limit-when { margin: 0; font-size: .9rem; color: var(--ink); }
+.limit-cli { margin: 0; overflow-wrap: anywhere; }
+.limit-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .2rem; }
+.limit-actions .btn { min-height: 2.1rem; max-width: 100%; white-space: normal; text-align: center; }
+.limit-status { margin: 0; }
+.limit-status.is-bad { color: var(--bad); }
+.limit-card.is-retired { border-left-color: var(--muted); }
+@media (max-width: 640px) {
+  .limit-actions .btn { flex: 1 1 100%; }
+}
+
 /* Workers (CH-07): a plan item or an answer sent to a task of the queue. The
    launch buttons only show where this conversation can have workers. */
 [data-agents]:not(.has-workers) .worker-launch,

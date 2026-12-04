@@ -2081,6 +2081,130 @@
     if (open.length) settleStepCard(open[open.length - 1], outcome, T);
   }
 
+  // The usage limit stopped a turn (GN-116): a card that says when the agent resets and
+  // offers two ways on. "Send at reset" is a timer in Baton (the server sends the last
+  // message once, and only if nobody has written since); "Switch" opens a new chat with
+  // another agent and leaves the last message in its box as a draft. Nothing here asks the
+  // provider anything: the reset time is what the server worked out from the CLIs' readings.
+  //   opts: T, agent, text (the CLI's line), fetchInfo(), schedule(), cancel(),
+  //         lastText() (what the owner last wrote), poll() (called while a send is due)
+  function fmtLeft(seconds) {
+    var s = Math.max(0, Math.round(seconds));
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    if (d) return d + "d " + h + "h";
+    if (h) return h + "h " + (m < 10 ? "0" : "") + m + "m";
+    return Math.max(m, 1) + "m";
+  }
+  function fmtAt(ts) {
+    var d = new Date(ts * 1000);
+    var time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return d.toDateString() === new Date().toDateString()
+      ? time : d.toLocaleDateString([], { weekday: "short" }) + " " + time;
+  }
+  function createLimitCard(opts) {
+    var T = opts.T || {};
+    var box = el("div", "limit-card");
+    box.dataset.state = "loading";
+    var title = el("strong", "limit-title", (T.limit_title || "").replace("{agent}", opts.agent || ""));
+    var when = el("p", "limit-when", T.limit_loading || "");
+    var cli = el("p", "limit-cli small muted", opts.text || "");
+    cli.hidden = !opts.text;
+    var actions = el("div", "limit-actions");
+    var status = el("p", "limit-status small muted", "");
+    status.setAttribute("role", "status");
+    status.hidden = true;
+    [title, when, cli, actions, status].forEach(function (n) { box.appendChild(n); });
+    var info = null, ticker = 0, retired = false, lastPoll = 0;
+
+    function say(text, bad) {
+      status.textContent = text || "";
+      status.hidden = !text;
+      status.classList.toggle("is-bad", !!bad);
+    }
+    function button(label, cls, run) {
+      var b = el("button", "btn small " + cls, label);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        actions.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+        say("");
+        run().catch(function (e) { say((T.error || "Error:") + " " + ((e && e.message) || ""), true); draw(); });
+      });
+      actions.appendChild(b);
+    }
+    function text() {
+      if (!info) return;
+      if (info.scheduled) when.textContent = (T.limit_scheduled || "").replace("{time}", fmtAt(info.scheduled));
+      else if (info.resets_at) {
+        when.textContent = (T.limit_resets || "").replace("{time}", fmtAt(info.resets_at))
+          .replace("{left}", fmtLeft(info.resets_at - Date.now() / 1000));
+      } else when.textContent = T.limit_unknown || "";
+    }
+    function draw() {
+      if (retired || !info) return;
+      box.dataset.state = info.scheduled ? "scheduled" : "open";
+      title.textContent = (T.limit_title || "").replace("{agent}", info.label || opts.agent || "");
+      text();
+      actions.replaceChildren();
+      if (info.scheduled) {
+        button(T.limit_cancel || "Cancel", "ghost limit-cancel", function () {
+          return opts.cancel().then(function () { info.scheduled = null; say(T.limit_state_cancelled || ""); draw(); });
+        });
+      } else if (info.resets_at && info.can_resend) {
+        button((T.limit_send || "").replace("{time}", fmtAt(info.resets_at)), "limit-send", function () {
+          return opts.schedule().then(function (next) { info = next; draw(); });
+        });
+      }
+      (info.others || []).forEach(function (other) {
+        var a = el("a", "btn small ghost limit-switch", (T.limit_switch || "").replace("{agent}", other.label));
+        a.href = "/chat?agent=" + encodeURIComponent(other.agent);
+        a.dataset.agent = other.agent;
+        if (other.left != null) a.title = (T.limit_left || "").replace("{pct}", Math.round(other.left));
+        a.addEventListener("click", function () {
+          // The draft is written before the page changes; the new chat shows it with "Draft restored".
+          var last = opts.lastText && opts.lastText();
+          if (last && window.BatonDrafts && window.BatonDrafts.stash) window.BatonDrafts.stash("chat:" + other.agent + ":new", last);
+        });
+        actions.appendChild(a);
+      });
+      actions.hidden = !actions.children.length;
+    }
+    // Once a minute is plenty for "in 2h 10m"; while a send is due, ask whether it started.
+    function tick() {
+      if (retired || !box.isConnected) return;
+      text();
+      if (info && info.scheduled && Date.now() / 1000 > info.scheduled && Date.now() - lastPoll > 5000) {
+        lastPoll = Date.now();
+        if (opts.poll) opts.poll();
+      }
+    }
+    function load() {
+      return opts.fetchInfo().then(function (data) {
+        info = data;
+        draw();
+        if (!ticker) ticker = setInterval(tick, 5000);
+      }).catch(function (e) { when.textContent = ""; say((T.error || "Error:") + " " + ((e && e.message) || ""), true); });
+    }
+    // The card is over: nothing to press any more. `state` says why, when it is known.
+    function retire(state) {
+      retired = true;
+      clearInterval(ticker);
+      box.dataset.state = "retired";
+      box.classList.add("is-retired");
+      actions.replaceChildren();
+      actions.hidden = true;
+      if (state) say(T["limit_state_" + state] || "", state === "failed");
+    }
+    return {
+      el: box, load: load, retire: retire,
+      // The server's word on a send: sent, skipped, failed or cancelled (on another device).
+      settle: function (state) {
+        if (state === "scheduled" || state === "cancelled") { if (!retired) load(); return; }
+        retire(state);
+      },
+      get scheduled() { return !!(info && info.scheduled); }
+    };
+  }
+
   // The agent's plan above the composer (CH-03): one line when folded
   // ("2 of 5 · running the tests"), the whole checklist when opened. It only
   // shows what the agent reported; nothing here runs anything.
@@ -2297,7 +2421,7 @@
 
   window.BatonChat = {
     esc: esc, el: el, md: md, createScroller: createScroller, formatTokens: formatTokens,
-    splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep,
+    splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock,

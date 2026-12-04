@@ -43,6 +43,7 @@
   }
   var chat = null, threadId = "", after = 0, source = null, busy = false, current = null;
   var refused = false;
+  var lastOwnText = "", limitCard = null;
   var toolsView = BC.createToolsView(log, {
     T: T,
     showToolName: true,
@@ -66,6 +67,43 @@
   }
   function add(node) { log.appendChild(node); empty.hidden = true; return node; }
   function note(cls, msg) { return toolsView.onNotice(msg, null, cls); }
+
+  // The usage limit stopped a turn (GN-116): a card with the reset time, "send at reset" and
+  // "switch agent". The server works out the time; the page only draws it.
+  function retireLimit(state) {
+    if (limitCard) limitCard.retire(state);
+    limitCard = null;
+  }
+  function showLimit(cliText) {
+    retireLimit();
+    var base = "/api/agents/" + encodeURIComponent(chat ? chat.id : "");
+    var card = BC.createLimitCard({
+      T: T, agent: agent, text: cliText,
+      fetchInfo: function () {
+        return fetch("/api/chat-limit?agent=" + encodeURIComponent(agent) + "&chat=" + encodeURIComponent(chat ? chat.id : "") +
+          "&text=" + encodeURIComponent((cliText || "").slice(0, 1000)), { cache: "no-store" })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "HTTP " + r.status); return j; }); });
+      },
+      schedule: function () { return api(base + "/resend"); },
+      cancel: function () { return api(base + "/resend/cancel"); },
+      lastText: function () { return lastOwnText; },
+      // A send is due: has the turn started? (The page may have been asleep or on another device.)
+      poll: function () {
+        if (!chat) return;
+        fetch("/api/agents/" + encodeURIComponent(chat.id), { cache: "no-store" })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (info) {
+            if (!info || !(info.busy || info.events > after)) return;
+            if (info.busy) setBusy(true);
+            listen();
+          }).catch(function () {});
+      }
+    });
+    add(card.el);
+    limitCard = card;
+    scroller.follow(false);
+    return card;
+  }
 
   function isLocalModel(m) {
     return typeof m === "string" && m.toLowerCase().indexOf("local-") === 0 && m.indexOf("/") > 0;
@@ -395,6 +433,7 @@
   // What the owner wrote as a goal carries a small label; an automatic "continue" is drawn apart.
   function userMessage(textShown, goal, n, max, step) {
     var auto = goal === "continue" || !!step;
+    if (!auto) lastOwnText = textShown;       // what "Switch to" carries to another agent (GN-116)
     var box = add(el("article", "msg msg-user" + (auto ? " msg-auto" : "")));
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
     if (step) box.appendChild(el("div", "msg-tag", T.step_title));
@@ -641,6 +680,8 @@
     threadId = "";
     drafts.switchTo(draftKey(""));
     header.setThread("", "");
+    retireLimit();
+    lastOwnText = "";
     toolsView.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
     empty.hidden = false;
@@ -674,7 +715,14 @@
     syncHeaderContext();
     syncComposer();
     notes.refresh(folderSel.value);
-    (th.messages || []).forEach(function (m) {
+    var savedLimit = null;
+    (th.messages || []).forEach(function (m, index, all) {
+      if (m.role === "system" && m.meta === "usage-limit") {
+        // Only the last message can still be acted on; an older card is just what happened.
+        if (index === all.length - 1) savedLimit = showLimit(m.content || "");
+        else note("warn", T.error + " " + (m.content || ""));
+        return;
+      }
       if (m.role === "user") {
         // A goal's automatic message was saved as "<n>/<max>".
         var auto = m.meta === "goal-continue" ? (m.content || "").split("/") : null;
@@ -735,6 +783,8 @@
       renderQueue(chat.queue);
       listen();
     }
+    // After `chat` is known: a live conversation can send again, a closed one can only switch.
+    if (savedLimit) savedLimit.load();
   }
 
   var sidebar = BC.initSidebar({
@@ -832,6 +882,8 @@
     after = ev.seq + 1;
     if (ev.type === "user") {
       stopCurrentThink(); finishCurrent(); current = null; toolsView.resetGroup(); refused = false;
+      // The owner wrote: the usage-limit card is over. Baton's own resend (GN-116) says it was sent.
+      retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
       userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step);
@@ -880,8 +932,12 @@
       note("muted small ag-settings", settingsText(ev));
     } else if (ev.type === "notice") {
       note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || ""));
+    } else if (ev.type === "resend") {
+      if (limitCard) { limitCard.settle(ev.state); if (ev.state !== "scheduled" && ev.state !== "cancelled") limitCard = null; }
+      return;
     } else if (ev.type === "error") {
-      stopCurrentThink(); current = null; note("warn", T.error + " " + ev.text);
+      stopCurrentThink(); current = null;
+      if (ev.limit) showLimit(ev.text).load(); else note("warn", T.error + " " + ev.text);
     } else if (ev.type === "done") {
       stopCurrentThink();
       finishCurrent();

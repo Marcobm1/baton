@@ -61,6 +61,7 @@ from .chat_context import COMPACT_COMMAND, ContextState
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange
+from .task_report import is_quota_error
 from .usage import record_gemini
 
 _log = logging.getLogger(__name__)
@@ -477,11 +478,19 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
             if self.alive:      # closing the conversation is not an error
                 if "did not answer" in str(exc):
                     self.cancel()
-                self.emit("error", text=str(exc)[:1000])
+                self._emit_error(str(exc)[:1000])
         finally:
             self._resolve_all("cancelled")
             self._compact_end(cancelled=self._stopped)
             self._finish_turn()
+
+    def _emit_error(self, text: str) -> None:
+        """A turn or the process ended in an error. `limit` marks the account's usage limit
+        (GN-116): the page then draws a card with the reset time instead of a plain line."""
+        if is_quota_error(text):
+            self.emit("error", text=text, limit=True)
+        else:
+            self.emit("error", text=text)
 
     # ------------------------------------------------------------ compact
     def can_compact(self) -> bool:
@@ -519,7 +528,7 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
             self.cond.notify_all()
         self._resolve_all("cancelled")
         if was:
-            self.emit("error", text=(f"{self.profile.label} stopped. " + stderr).strip()[:1500])
+            self._emit_error((f"{self.profile.label} stopped. " + stderr).strip()[:1500])
             self.emit("closed")
 
     # ---------------------------------------------------- agent -> Baton
@@ -866,7 +875,8 @@ class AgentChats:
             chats = list(self._chats.values())
         closed = 0
         for chat in chats:
-            idle = not chat.busy and not chat.pending
+            # A message waiting for a usage limit to reset (GN-116) keeps its conversation open.
+            idle = not chat.busy and not chat.pending and not getattr(chat, "resend_at", None)
             if not chat.alive or (idle and now - chat.last_active > self.idle_seconds):
                 if self.close(chat.id):
                     closed += 1

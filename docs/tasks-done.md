@@ -168,6 +168,8 @@ to these IDs; agents do not need to read it.
 - [x] [GN-112] 2026-12-04 "Needs you" badge on Tasks with seen state and "Mark all seen"
 - [x] [GN-113] 2026-12-04 Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
 - [x] [GN-115] 2026-12-04 Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
+- [x] [GN-114] 2026-12-04 Chat list shows time and running/approval/failed state (after: GN-115)
+- [x] [GN-116] 2026-12-04 Usage-limit card in chat with the reset time and "send at reset" (after: GN-114)
 
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [x] [GN-129] 2026-12-04 Run a plan's named checks on the host and give their output to the reviewer as evidence

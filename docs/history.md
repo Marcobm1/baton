@@ -623,6 +623,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-04 (baton status compact)
 
 ### Log
+- 2026-12-04 (claude-code): mapped GN-124–128, follow-ups from the HU-05 pilot.
 - 2026-12-04 (claude-code): a managed repository task starts from its prerequisites' commits (HU-05: the verify task never saw the implement task's work).
 - 2026-12-04 (claude-code): the runner discards Python caches a worker's run created before the write-scope check (HU-05 pilot paused twice on `__pycache__`).
 - 2026-12-04 (claude-code): HU-05 pilot gaps: OpenCode off in orchestration (sandbox has no credentials), workers write no .pyc/pytest cache, agents image gets python + pytest (rebuild needed) ([doc](docs/orchestration-bridge.md#what-the-hu-05-pilot-found-in-the-sandbox-2026-12-04)).
@@ -634,6 +635,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.
 
 ### Done recently
+- 2026-12-04: GN-122: `pytest -q` runs in parallel (pytest-xdist) and no test app waits for the host's `agy` or logs: 1 min 48 s on the PC, 2 min 19 s with CI's 4 workers ([docs](docs/testing.md)).
 - 2026-12-04: GN-129: Huo runs a plan's `run_check` from the owner's `named-checks.json` (no network, time limit) and the reviewer gets exit code and output as evidence ([docs](docs/named-checks.md)).
 - 2026-12-03: The OpenCode Go card works again: Huo sends its own User-Agent (Cloudflare refused Python's default with error 1010, shown as "no Go subscription").
 - 2026-12-03: GN-123: when opencode.ai refuses the Go key, Quotas shows OpenCode's reason (never the key).

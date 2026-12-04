@@ -49,7 +49,7 @@ from .machines import MachineStore
 from .models import LocalModels
 from .notify import Notifier
 from .plain_report import PlainReports
-from .ping import Scheduler, find_agy, find_claude, find_codex
+from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
 from .runner import (
     AGENTS as AGENTS,
@@ -200,15 +200,31 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     )
     ranking = store.ranking
 
-    def quota_left(agent: str) -> float | None:
-        """% left in the agent's 5 h window (OpenCode Go for OpenCode), if known."""
+    def five_hour_window(agent: str) -> dict | None:
         provider = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}.get(agent)
         for v in quotas.all_windows(settings.data_dir, settings.codex_home):
             if v["provider"] == provider and v["kind"] == "5h":
-                if v["expired_reading"] or not 0 <= v["age_s"] <= ADMISSION_MAX_QUOTA_AGE_SECONDS:
-                    return None
-                return v["left"]
+                return v
         return None
+
+    def quota_staleness(agent: str) -> tuple[str, int] | None:
+        """GN-126: ("reset" | "stale", age in seconds) when admission cannot use the reading."""
+        v = five_hour_window(agent)
+        if v is None:
+            return None
+        age = max(0, int(v["age_s"]))
+        if v["expired_reading"]:
+            return "reset", age
+        if not 0 <= v["age_s"] <= ADMISSION_MAX_QUOTA_AGE_SECONDS:
+            return "stale", age
+        return None
+
+    def quota_left(agent: str) -> float | None:
+        """% left in the agent's 5 h window (OpenCode Go for OpenCode), if known."""
+        v = five_hour_window(agent)
+        if v is None or quota_staleness(agent) is not None:
+            return None
+        return v["left"]
 
     runner = Runner(
         store, LocalRepos(settings.local_root, settings.local_paths),
@@ -229,6 +245,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # the policy bridge (HU-01), which only governs tasks carrying a policy_key.
     policy_bridge = PolicyExecutionBridge(
         runner, quota_floor=settings.orchestration_quota_floor,
+        quota_staleness=quota_staleness, quota_max_age=ADMISSION_MAX_QUOTA_AGE_SECONDS,
         quota_per_turn=settings.orchestration_quota_per_turn,
     )
 
@@ -360,6 +377,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         find_agy_fn=lambda: find_agy(),
         find_claude_fn=lambda: find_claude(),
         find_codex_fn=lambda: find_codex(),
+        refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
 
     async def update_loop():

@@ -284,6 +284,16 @@ def ping_codex(binary: str | None = None, timeout: int = 180) -> tuple[bool, str
     return (r.returncode == 0), ("ok" if r.returncode == 0 else f"codex exited with {r.returncode}")
 
 
+def refresh(name: str, data_dir: Path, model: str = "haiku") -> tuple[bool, str]:
+    """The one manual refresh behind `baton ping claude|codex` and the owner's
+    "Refresh now" button (GN-126): ask that CLI once, spending a little quota."""
+    if name == "claude":
+        return ping_claude(data_dir, model=model)
+    if name == "codex":
+        return ping_codex()
+    return False, f"no refresh for {name}"
+
+
 def in_hours(spec: str, hour: int | None = None) -> bool:
     """'8-24' -> True from 08:00 to 23:59 local time. Empty spec = always."""
     if not spec.strip():

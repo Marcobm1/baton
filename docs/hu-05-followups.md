@@ -26,7 +26,8 @@ Recommended: claude-code, sonnet, high
 
 Admission said "unknown or below the floor of 25%" for a Claude reading 26 minutes old (HU-14 limit 15). Distinguish stale from low in the message, and add an owner button on the orchestration page that runs the same refresh as `baton ping claude|codex` for that provider (POST, CSRF, rate-limited), then retries admission.
 
-Recommended: claude-code, sonnet, high
+Done 2026-12-04: [orchestration-bridge.md](orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04),
+tests in `tests/test_gn126_refresh_stale.py`.
 
 ## GN-127: Plan view: list each capability once, one per line
 

@@ -11,9 +11,9 @@ from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, quotas, ranking_view, task_card, task_defaults, task_filter
+from .. import next_step, pwa, quotas, ranking_view, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -28,6 +28,8 @@ from ..task_map import execution_items, execution_order
 from .deps import CTX, AppContext
 
 router = APIRouter()
+LOG_LINES = 200
+HIDDEN_POLL_MULTIPLIER = 10
 
 
 @router.get("/tasks", response_class=HTMLResponse)
@@ -76,7 +78,7 @@ async def tasks_page(
         query=query, has_history=bool(everything),
         filters_on=sum([status != "all", bool(repo), bool(agent), pr_on]),
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
-        history=page, cards=cards,
+        history=page, cards=cards, needs_keys=task_card.needs_owner_keys(tasks),
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), priorities=PRIORITIES, any_running=bool(active),
     )
 
@@ -95,6 +97,19 @@ async def edit_queue(request: Request, ids: Annotated[list[str], Form()],
     return {"ok": True}
 
 
+@router.get("/share", response_class=HTMLResponse)
+async def share_target(request: Request, title: str = "", text: str = "", url: str = "",
+                       ctx: AppContext = CTX):
+    """GN-118: Android's share sheet opens New task with what was shared, prefilled.
+
+    GET with the content in the query (a share target cannot send a CSRF token). It only
+    fills the form: nothing starts until the owner reads it and sends it. Rendered here and
+    not redirected, so a long shared text never has to fit in a second address.
+    """
+    draft_title, draft_details = pwa.shared_draft(title, text, url)
+    return await task_new(request, title=draft_title, details=draft_details, shared=True, ctx=ctx)
+
+
 @router.get("/tasks/new", response_class=HTMLResponse)
 async def task_new(
     request: Request,
@@ -111,6 +126,7 @@ async def task_new(
     from_thread: str = "",
     from_townhall: str = "",
     step: Literal["", "retry", "checks", "conflicts"] = "",
+    shared: bool = False,
     ctx: AppContext = CTX,
 ):
     original = None
@@ -185,8 +201,9 @@ async def task_new(
         *(asyncio.to_thread(ctx.catalog_fn, a) for a in agents),
     )
     catalogs = dict(zip(agents, choices, strict=True))
+    history = ctx.store.all()
     initial = task_defaults.initial_choice(
-        {"agent": agent, "model": model, "effort": effort}, ctx.store.all(),
+        {"agent": agent, "model": model, "effort": effort}, history,
         available, catalogs, oc_list,
     )
     # A draft can name another repository (Repo: line); match its letter case
@@ -194,6 +211,14 @@ async def task_new(
     listed = {r.casefold(): r for r in repos}
     folders = ctx.work_folders()
     folder_keys = {f["key"] for f in folders}
+    # GN-121: with no repository asked for, start from the one the newest task used.
+    # Only a repository still on the list: one that left it falls back to the first.
+    crumb_repo = repo          # the phone's breadcrumb names a repository only when the address did
+    if not repo:
+        repo = task_defaults.last_repo(history, set(repos) | (set() if status_task_id else folder_keys))
+    # GN-121: and the priority of that newest task, kept by the server so the phone
+    # and the computer agree.
+    priority = task_defaults.last_priority(history, PRIORITIES)
     repo_missing = ""
     if repo and repo not in repos and repo not in folder_keys:
         repo = listed.get(repo.casefold(), repo)
@@ -217,11 +242,13 @@ async def task_new(
         catalogs=catalogs,
         status_project_id=status_project_id, status_task_id=status_task_id, merged_run=merged_run,
         cloud=ctx.settings.cloud_tasks and not status_task_id, error=error[:300], auto_merge=ctx.settings.auto_merge,
-        has_token=bool(ctx.settings.github_token), priorities=PRIORITIES,
+        has_token=bool(ctx.settings.github_token), priorities=PRIORITIES, priority=priority,
+        crumb_repo=crumb_repo, reuse=not (followup or status_task_id),
         max_parallel=ctx.settings.max_parallel, draft_title=title, draft_details=details,
         initial=initial, followup=followup, details_limit=details_limit,
         repo_missing=repo_missing, map_link_dropped=map_link_dropped, followup_pr=followup_pr,
         followup_pr_url=original.pr_url if original else "",
+        shared=shared and bool(title or details),
     )
 
 
@@ -313,7 +340,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             if item:
                 pending = {"project": project, "item": item}
                 break
-    rendered_log = format_task_log(task.agent, log)
+    log_start, log_lines = _log_window(task.agent, log)
     report = task_report(task, log)
     # GN-111: one primary next step. Quota windows and agent availability are only
     # read for a run stopped by a usage limit (reading Codex's logs is not free).
@@ -335,7 +362,8 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
     return ctx.page(
         request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
         structured=parse_structured_report(task.summary), pr_state=pr_state, pr_files_url=pr_files_url,
-        log="\n".join(rendered_log.splitlines()[-200:]), can_cancel=ctx.runner.can_cancel(task.id),
+        log="\n".join(log_lines), log_start=log_start, log_lines=log_lines,
+        can_cancel=ctx.runner.can_cancel(task.id),
         report_error=report_error, ranking_job=ctx.store.record_task(task),
         queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
         timing=task_card.timing(task, now, ctx.store.log_mtime(task.id)), now=now,
@@ -388,6 +416,16 @@ async def task_pr_patch(request: Request, task_id: str, sha: str = "", path: str
     return response
 
 
+@router.get("/api/recent-tasks")
+async def recent_tasks(repo: str = "", ctx: AppContext = CTX):
+    """GN-121: the newest local tasks of `repo`, for "Reuse a recent task" in New task.
+
+    Read only. Fetched when the owner opens the list or changes the repository, so
+    the form page never carries every repository's task text."""
+    items = task_defaults.recent_for_repo(ctx.store.all(), repo) if repo else []
+    return JSONResponse({"tasks": items}, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/tasks/{task_id}/artifacts/{filename}")
 async def task_artifact(task_id: str, filename: str, ctx: AppContext = CTX):
     """Serve a validated local raster image artifact for a task (authenticated via middleware)."""
@@ -408,10 +446,31 @@ async def task_artifact(task_id: str, filename: str, ctx: AppContext = CTX):
     )
 
 
-def _task_snapshot(ctx: AppContext, task: Task) -> dict:
-    raw_log = ctx.store.read_log(task.id)
-    rendered = format_task_log(task.agent, raw_log)
-    report = task_report(task, raw_log)
+def _log_window(agent: str, raw: str) -> tuple[int, list[str]]:
+    lines = format_task_log(agent, raw).splitlines()
+    return max(0, len(lines) - LOG_LINES), lines[-LOG_LINES:]
+
+
+def _log_patch(previous: tuple[int, list[str]] | None, current: tuple[int, list[str]]) -> dict:
+    """Keep the shared prefix at matching line numbers, then replace the suffix."""
+    start, lines = current
+    kept = 0
+    if previous is not None:
+        old_start, old_lines = previous
+        if start >= old_start:
+            for old, new in zip(old_lines[start - old_start:], lines, strict=False):
+                if old != new:
+                    break
+                kept += 1
+    return {"start": start, "from": start + kept, "lines": lines[kept:]}
+
+
+def _read_live_log(ctx: AppContext, task: Task) -> tuple[tuple[int, list[str]], str]:
+    raw = ctx.store.read_log(task.id)
+    return _log_window(task.agent, raw), task_report(task, raw)["progress"] or ""
+
+
+def _task_snapshot(ctx: AppContext, task: Task, mtime: float | None, progress: str) -> dict:
     return {
         "status": task.status,
         "status_label": ctx.t.get(f"st_{task.status}", task.status),
@@ -419,37 +478,47 @@ def _task_snapshot(ctx: AppContext, task: Task) -> dict:
         "last_step": task.steps[-1] if task.steps else "",
         # GN-110: the page ticks "running 6m · last step 3m ago" itself from these two times.
         "started_at": task.started_at,
-        "activity_at": task_card.last_activity(task, ctx.store.log_mtime(task.id), time.time())
+        "activity_at": task_card.last_activity(task, mtime, time.time())
         if task.status == "running" else None,
-        "progress": report.get("progress") or "",
+        "progress": progress,
         "steps": list(task.steps),
-        "log": "\n".join(rendered.splitlines()[-200:]),
         "can_cancel": ctx.runner.can_cancel(task.id),
     }
 
 
 @router.get("/api/tasks/{task_id}/events")
-async def task_events(request: Request, task_id: str, ctx: AppContext = CTX):
-    """Server-sent events streaming live status, steps, progress, and log tail for one task."""
+async def task_events(request: Request, task_id: str, hidden: bool = False, ctx: AppContext = CTX):
+    """Stream task metadata and changes to the rendered log window."""
     initial = ctx.store.get(task_id)
     if not initial:
         raise HTTPException(404, "Unknown task")
 
     async def stream():
-        last_payload: str | None = None
+        last_snapshot = last_window = log_version = None
+        progress = ""
         last_sent = time.monotonic()
-        poll = max(0.02, ctx.task_sse_poll)
+        poll = max(0.02, ctx.task_sse_poll) * (HIDDEN_POLL_MULTIPLIER if hidden else 1)
         keepalive = max(poll, ctx.task_sse_keepalive)
         while True:
             task = await asyncio.to_thread(ctx.store.get, task_id)
             if task is None:
                 yield 'event: done\ndata: {"status": "deleted"}\n\n'
                 return
-            snap = await asyncio.to_thread(_task_snapshot, ctx, task)
-            encoded = json.dumps(snap, ensure_ascii=False)
-            if encoded != last_payload:
-                yield f"event: update\ndata: {encoded}\n\n"
-                last_payload = encoded
+            stat = await asyncio.to_thread(ctx.store.log_stat, task_id)
+            version = (task.agent, stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat else (task.agent,)
+            update = {}
+            if version != log_version or (last_snapshot and task.status != last_snapshot["status"]):
+                window, progress = await asyncio.to_thread(_read_live_log, ctx, task)
+                if window != last_window:
+                    update["log_patch"] = _log_patch(last_window, window)
+                    last_window = window
+                log_version = version
+            snapshot = await asyncio.to_thread(_task_snapshot, ctx, task, stat.st_mtime if stat else None, progress)
+            if snapshot != last_snapshot:
+                update.update(snapshot)
+                last_snapshot = snapshot
+            if update:
+                yield f"event: update\ndata: {json.dumps(update, ensure_ascii=False)}\n\n"
                 last_sent = time.monotonic()
             if task.status not in ("queued", "running"):
                 yield f"event: done\ndata: {json.dumps({'status': task.status})}\n\n"

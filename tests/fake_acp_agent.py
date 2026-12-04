@@ -23,6 +23,7 @@ With `--gemini` it acts like `agy acp` instead: Gemini models, the effort as
 import json
 import os
 import re
+import time
 import sys
 from pathlib import Path
 
@@ -233,6 +234,12 @@ for line in sys.stdin:
         send({"jsonrpc": "2.0", "id": rid, "result": {"configOptions": options()}})
     elif method == "session/prompt":
         text = "".join(p.get("text", "") for p in params["prompt"])
+        # GN-116: "hit the limit <unix time>" stops with a usage-limit error until that time has passed.
+        limit = re.match(r"hit the limit (\d+)", text)
+        if limit and time.time() < int(limit.group(1)):
+            send({"jsonrpc": "2.0", "id": rid, "error": {
+                "code": -32603, "message": f"Claude AI usage limit reached|{limit.group(1)}"}})
+            continue
         result = prompt(params["sessionId"], text)
         # What agy does (seen 2026-11-29): the figures arrive just before the turn's answer.
         context["used"] = 600 if text == "/compact" else context["used"] + 4100

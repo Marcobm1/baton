@@ -176,6 +176,12 @@ def _claude_failure(reason: str) -> str:
     return "other"
 
 
+def is_quota_error(text: str) -> bool:
+    """Whether a CLI's error text says the account's usage limit stopped it (GN-116 uses it
+    for a chat turn's error; a task run still goes through `_limit_failure`)."""
+    return bool(_QUOTA_RE.search(text or ""))
+
+
 _OPENCODE_GO_RE = re.compile(
     r"OpenCode Go covers only requests to the OpenCode Go provider"
     r"|insufficient balance.*opencode go"

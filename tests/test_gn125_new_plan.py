@@ -2,7 +2,9 @@
 
 Hermetic like test_orchestration.py: the lead is a scripted prompt-only adapter. HU-05's
 case: plan v1 asks for a check the owner never set up, the mandate is refused, and the
-only way out used to be registering the objective again.
+only way out used to be registering the objective again. (HU-05's plan asked for
+`run_check ./`; since Town Hall 78a923e a path scope is refused when the plan is drafted,
+so the mandate-level case is a well-formed name missing from `named-checks.json`.)
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from townhall.workflow_store import EventKind
 from baton.orchestration import OWNER_ID
 
 
-def with_check(raw: str, scope: str = "./") -> str:
+def with_check(raw: str, scope: str = "unit-tests") -> str:
     plan = json.loads(raw)
     for task in plan["tasks"]:
         task["capabilities"].append({"operation": "run_check", "resource": {"kind": "repository", "key": REPO},
@@ -26,7 +28,7 @@ def with_check(raw: str, scope: str = "./") -> str:
 
 
 def refused_mandate(tmp_path, monkeypatch, *, lang="en"):
-    """An objective whose plan v1 asks for `run_check ./` and whose mandate Huo refused."""
+    """An objective whose plan v1 asks for `run_check unit-tests` (not set up) and whose mandate Huo refused."""
     app, lead = make_app(tmp_path, monkeypatch, answer=with_check(plan_json(rationale="First try.")), lang=lang)
     ctx = app.state.ctx
     client = TestClient(app, follow_redirects=False)
@@ -46,16 +48,16 @@ def ask_again(ctx, client, oid):
 def test_the_refusal_stays_next_to_the_plan_with_the_button_to_ask_again(tmp_path, monkeypatch):
     ctx, client, oid, _ = refused_mandate(tmp_path, monkeypatch)
     notes = [ev for ev in ctx.orchestration.journal.events(oid) if ev.payload.get("mandate_refused")]
-    assert len(notes) == 1 and "invalid named check" in notes[0].reason
+    assert len(notes) == 1 and "Unknown named check" in notes[0].reason
 
     # Not a flash message: it is still there after a reload, in the card that holds the plan's grants.
     for _ in range(2):
         html = client.get(f"/townhall/orchestrations/{oid}").text
         card = html[html.index("Approve the mandate"):]
-        assert "Huo refused the mandate:" in card and "invalid named check" in card
+        assert "Huo refused the mandate:" in card and "Unknown named check" in card
         assert "Ask the lead for a new plan" in card
     snap = client.get(f"/api/townhall/orchestrations/{oid}").json()
-    assert "invalid named check" in snap["mandate_refusal"] and snap["actions"]["replan"] is True
+    assert "Unknown named check" in snap["mandate_refusal"] and snap["actions"]["replan"] is True
 
 
 def test_a_new_plan_replaces_the_refused_one_as_revision_2_under_the_owner(tmp_path, monkeypatch):
@@ -79,8 +81,8 @@ def test_a_new_plan_replaces_the_refused_one_as_revision_2_under_the_owner(tmp_p
 
     # The lead was told why: the refusal, as data, and what it asked for before.
     prompt = [r for r in lead.requests if r.phase == "lead_plan"][-1].user_prompt
-    assert "<<<MANDATE_REFUSAL>>>" in prompt and "invalid named check" in prompt
-    assert "run_check ./" in prompt
+    assert "<<<MANDATE_REFUSAL>>>" in prompt and "Unknown named check" in prompt
+    assert "run_check unit-tests" in prompt
 
     # The old refusal belongs to the old plan: the page no longer shows it, and the mandate can be approved.
     html = client.get(f"/townhall/orchestrations/{oid}").text

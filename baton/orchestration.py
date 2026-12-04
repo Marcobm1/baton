@@ -159,6 +159,14 @@ def capability_text(cap: Capability) -> str:
     return f"{cap.operation.value} {cap.scope}"
 
 
+def task_capability_lines(task: Any) -> list[str]:
+    """A task's capabilities as text, each once, in `task_capabilities` order.
+
+    `task_capabilities` adds a read for every declared input and a write for
+    every output, so a file the plan also lists as a capability appears twice."""
+    return list(dict.fromkeys(capability_text(c) for c in task_capabilities(task)))
+
+
 def _listed_files(root: Path, *, limit: int = 200, depth: int = 3) -> tuple[list[str], bool]:
     """Up to `limit` relative file names (no hidden ones, no links), and whether
     the list was cut."""
@@ -1128,7 +1136,7 @@ class OrchestrationService:
                 "state": state.value,
                 "layer": layer[task_id],
                 "depends_on": list(task.depends_on),
-                "capabilities": [capability_text(c) for c in task_capabilities(task)],
+                "capabilities": task_capability_lines(task),
                 "attempts": sorted(attempts.get(task_id, []), key=lambda a: a["number"]),
             })
         return out

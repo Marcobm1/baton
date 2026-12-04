@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ t.task_title }} · {{ title }}{% endblock %}
 {% block mobile_loc -%}
-  {% set proj_label = (selected|repo_label).rsplit('/', 1)[-1] if selected else '' %}
+  {% set proj_label = (crumb_repo|repo_label).rsplit('/', 1)[-1] if crumb_repo else '' %}
   {% if proj_label -%}
-    <a class="mobile-loc-parent" href="{% if status_project_id %}/p/{{ status_project_id|urlencode }}{% else %}/tasks?repo={{ selected|urlencode }}{% endif %}" title="{{ selected|repo_label }}">{{ proj_label }}</a>
+    <a class="mobile-loc-parent" href="{% if status_project_id %}/p/{{ status_project_id|urlencode }}{% else %}/tasks?repo={{ crumb_repo|urlencode }}{% endif %}" title="{{ crumb_repo|repo_label }}">{{ proj_label }}</a>
   {%- else -%}
     <a class="mobile-loc-parent" href="/tasks">{{ t.tasks_nav }}</a>
   {%- endif %}
@@ -15,6 +15,7 @@
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if status_project_id %}<a class="back-link back-to-map" href="/p/{{ status_project_id|urlencode }}?tab=map{% if status_task_id %}#{{ status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
 <div class="page-head"><h2>{{ t.task_title }}</h2></div>
 {% if error %}<p class="warn small">{{ error }}</p>{% endif %}
+{% if shared %}<p class="small muted share-note">{{ t.share_note }}</p>{% endif %}
 {% if map_link_dropped %}<p class="small muted map-link-dropped">{{ t.followup_map_dropped|format(map_link_dropped) }}</p>{% endif %}
 {% if followup_pr == "open" %}<p class="small muted followup-from-pr">{{ t.followup_from_pr|format(followup_pr_url) }}</p>
 {% elif followup_pr == "closed" %}<p class="small muted followup-from-pr">{{ t.followup_pr_closed|format(followup_pr_url) }}</p>
@@ -32,6 +33,14 @@
     <select name="repo" required>{% for r in repos %}<option value="{{ r }}" {% if r == selected %}selected{% endif %}>{{ r }}{% if not local[r] %} ({{ t.no_clone }}){% endif %}</option>{% endfor %}{% if folders %}<optgroup label="{{ t.work_folders }}">{% for f in folders %}<option value="{{ f.key }}" {% if f.key == selected %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</optgroup>{% endif %}</select>
     {% if folders %}<p class="warn small" id="folder-note" data-agents="{{ folder_agents|join(',') }}" hidden>{{ t.folder_task_note }}</p>{% endif %}
   </label>
+  {% if reuse %}
+  {# GN-121: the list is fetched by task-form.js from /api/recent-tasks for the chosen repository. #}
+  <details class="wide recent-tasks" id="recent-tasks" hidden data-error="{{ t.reuse_error }}" data-filled="{{ t.reuse_filled }}">
+    <summary>{{ t.reuse_recent }}</summary>
+    <ul class="recent-list" id="recent-list"></ul>
+    <p class="small muted" id="recent-note" role="status" hidden></p>
+  </details>
+  {% endif %}
   <label class="wide">{{ t.task_name }}
     <input name="title" required maxlength="200" autofocus value="{{ draft_title }}">
   </label>
@@ -75,7 +84,7 @@
     </div>
     {% endif %}
     <label id="priority-settings">{{ t.priority }}
-      <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == 'normal' %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
+      <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == priority %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
     </label>
     <details class="inline-help small muted">
       <summary>{{ t.merge_queue_help_label }}</summary>

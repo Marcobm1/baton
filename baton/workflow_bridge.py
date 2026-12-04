@@ -110,7 +110,7 @@ from .sandbox import (
     sandbox_setup,
     stop_container,
 )
-from .task_store import Task as QueueTask, new_id as new_queue_task_id
+from .task_store import Task as QueueTask, new_id as new_queue_task_id, prerequisite_start
 
 if TYPE_CHECKING:
     from .runner import Runner
@@ -450,6 +450,37 @@ class PolicyExecutionBridge:
         self._egress_routes: dict[str, EgressRoute] = {}
         self._lock = threading.Lock()
         self.runner.policy_bridge = self
+
+    @staticmethod
+    def _prerequisite_commits(conn: sqlite3.Connection, objective_id: str, spec: WorkflowTask,
+                              seen: set[str] | None = None) -> list[str]:
+        """Commits a repository task must start from: the last successful attempt of
+        each prerequisite (a prerequisite accepts at most one attempt, and stops
+        attempting once accepted). A prerequisite that committed nothing passes on
+        its own prerequisites' commits. Without this every task started from the
+        base branch and never saw the work before it (HU-05 pilot, 2026-12-04)."""
+        seen = set() if seen is None else seen
+        commits: list[str] = []
+        for dep in spec.depends_on:
+            if dep in seen:
+                continue
+            seen.add(dep)
+            row = conn.execute(
+                """SELECT task_spec_json, evidence_json FROM host_attempts
+                   WHERE objective_id = ? AND task_id = ? AND outcome = ?
+                   ORDER BY number DESC LIMIT 1""",
+                (objective_id, dep, HostOutcome.SUCCEEDED.value),
+            ).fetchone()
+            if row is None:
+                continue
+            shas = [e["sha"] for e in json.loads(row["evidence_json"] or "[]")
+                    if e.get("kind") == "commit" and e.get("sha")]
+            if shas:
+                commits.append(shas[-1])
+            else:
+                dep_spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+                commits.extend(PolicyExecutionBridge._prerequisite_commits(conn, objective_id, dep_spec, seen))
+        return list(dict.fromkeys(commits))
 
     # ------------------------------------------------------------ default probes
     @staticmethod
@@ -1094,6 +1125,8 @@ class PolicyExecutionBridge:
                 effort=effort,
                 chat_thread_id=chat_thread_id,
                 policy_key=pkey,
+                start_from="" if in_folder else prerequisite_start(
+                    self._prerequisite_commits(conn, request.key.objective_id, task_spec)),
             )
             conn.execute(
                 """INSERT INTO host_attempts(

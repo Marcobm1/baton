@@ -11,9 +11,9 @@ from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, quotas, ranking_view, task_card, task_defaults, task_filter
+from .. import next_step, pwa, quotas, ranking_view, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -97,6 +97,19 @@ async def edit_queue(request: Request, ids: Annotated[list[str], Form()],
     return {"ok": True}
 
 
+@router.get("/share", response_class=HTMLResponse)
+async def share_target(request: Request, title: str = "", text: str = "", url: str = "",
+                       ctx: AppContext = CTX):
+    """GN-118: Android's share sheet opens New task with what was shared, prefilled.
+
+    GET with the content in the query (a share target cannot send a CSRF token). It only
+    fills the form: nothing starts until the owner reads it and sends it. Rendered here and
+    not redirected, so a long shared text never has to fit in a second address.
+    """
+    draft_title, draft_details = pwa.shared_draft(title, text, url)
+    return await task_new(request, title=draft_title, details=draft_details, shared=True, ctx=ctx)
+
+
 @router.get("/tasks/new", response_class=HTMLResponse)
 async def task_new(
     request: Request,
@@ -113,6 +126,7 @@ async def task_new(
     from_thread: str = "",
     from_townhall: str = "",
     step: Literal["", "retry", "checks", "conflicts"] = "",
+    shared: bool = False,
     ctx: AppContext = CTX,
 ):
     original = None
@@ -187,8 +201,9 @@ async def task_new(
         *(asyncio.to_thread(ctx.catalog_fn, a) for a in agents),
     )
     catalogs = dict(zip(agents, choices, strict=True))
+    history = ctx.store.all()
     initial = task_defaults.initial_choice(
-        {"agent": agent, "model": model, "effort": effort}, ctx.store.all(),
+        {"agent": agent, "model": model, "effort": effort}, history,
         available, catalogs, oc_list,
     )
     # A draft can name another repository (Repo: line); match its letter case
@@ -196,6 +211,14 @@ async def task_new(
     listed = {r.casefold(): r for r in repos}
     folders = ctx.work_folders()
     folder_keys = {f["key"] for f in folders}
+    # GN-121: with no repository asked for, start from the one the newest task used.
+    # Only a repository still on the list: one that left it falls back to the first.
+    crumb_repo = repo          # the phone's breadcrumb names a repository only when the address did
+    if not repo:
+        repo = task_defaults.last_repo(history, set(repos) | (set() if status_task_id else folder_keys))
+    # GN-121: and the priority of that newest task, kept by the server so the phone
+    # and the computer agree.
+    priority = task_defaults.last_priority(history, PRIORITIES)
     repo_missing = ""
     if repo and repo not in repos and repo not in folder_keys:
         repo = listed.get(repo.casefold(), repo)
@@ -219,11 +242,13 @@ async def task_new(
         catalogs=catalogs,
         status_project_id=status_project_id, status_task_id=status_task_id, merged_run=merged_run,
         cloud=ctx.settings.cloud_tasks and not status_task_id, error=error[:300], auto_merge=ctx.settings.auto_merge,
-        has_token=bool(ctx.settings.github_token), priorities=PRIORITIES,
+        has_token=bool(ctx.settings.github_token), priorities=PRIORITIES, priority=priority,
+        crumb_repo=crumb_repo, reuse=not (followup or status_task_id),
         max_parallel=ctx.settings.max_parallel, draft_title=title, draft_details=details,
         initial=initial, followup=followup, details_limit=details_limit,
         repo_missing=repo_missing, map_link_dropped=map_link_dropped, followup_pr=followup_pr,
         followup_pr_url=original.pr_url if original else "",
+        shared=shared and bool(title or details),
     )
 
 
@@ -389,6 +414,16 @@ async def task_pr_patch(request: Request, task_id: str, sha: str = "", path: str
                         sha=sha, file=file, lines=lines, error="")
     response.headers["Cache-Control"] = "private, max-age=3600"   # a commit's diff never changes
     return response
+
+
+@router.get("/api/recent-tasks")
+async def recent_tasks(repo: str = "", ctx: AppContext = CTX):
+    """GN-121: the newest local tasks of `repo`, for "Reuse a recent task" in New task.
+
+    Read only. Fetched when the owner opens the list or changes the repository, so
+    the form page never carries every repository's task text."""
+    items = task_defaults.recent_for_repo(ctx.store.all(), repo) if repo else []
+    return JSONResponse({"tasks": items}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/tasks/{task_id}/artifacts/{filename}")

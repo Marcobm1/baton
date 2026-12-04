@@ -561,6 +561,15 @@ ol.upcoming .btn.small { opacity: .85; }
 ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity: 1; }
 .preset-note { margin: .2rem 0 .5rem; color: var(--ok); }
 .preset-note.last { color: var(--muted); }
+/* "Reuse a recent task" in New task (GN-121, task-form.js): rows are 44 px tall for a thumb. */
+.recent-tasks[hidden] { display: none; }
+.recent-tasks summary { cursor: pointer; padding: .45rem 0; min-height: 2.25rem; }
+.recent-list { list-style: none; margin: .25rem 0; padding: 0; display: grid; gap: .3rem; }
+.recent-pick { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%;
+  min-height: 2.75rem; padding: .45rem .7rem; text-align: left; font: inherit; cursor: pointer;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: .5rem; }
+.recent-pick:hover, .recent-pick:focus-visible { background: var(--selected); }
+.recent-pick > span:first-child { overflow-wrap: anywhere; }
 .draft-main > span:not(.badge), .draft-main > details { flex: 1 1 10rem; min-width: 0; }
 @media (max-width: 640px) {
   ol.upcoming .draft-row { flex-direction: column; align-items: stretch; gap: .4rem; }
@@ -894,11 +903,28 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
 .pr-file-status { font: 600 .68rem var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .pr-file-added { color: var(--ok); }
 .pr-file-removed { color: var(--bad); }
+/* GN-120: the open file's header stays pinned under the top bar while its patch scrolls by,
+   and a "Viewed" button folds the file. On a phone the page scrolls, not the patch box. */
+.pr-file { scroll-margin-top: 4rem; }
+.pr-file[open] > summary { position: sticky; top: 0; z-index: 1; background: var(--panel-2);
+  border-bottom: 1px solid var(--line); }
+.pr-file > summary { flex-wrap: wrap; }
+.pr-viewed { flex: none; min-height: 44px; min-width: 44px; padding: 0 .7rem; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--panel); color: var(--muted); font: inherit; font-size: .78rem; cursor: pointer; }
+.pr-viewed[aria-pressed="true"] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); font-weight: 600; }
+.pr-viewed[aria-pressed="false"] span { visibility: hidden; }
+.pr-file.is-viewed > summary .pr-file-name { opacity: .6; }
+.pr-viewed-count { margin: .2rem 0 0; }
+@media (max-width: 899px) {
+  .pr-file[open] > summary { top: max(56px, calc(51px + env(safe-area-inset-top))); }
+  .pr-file { scroll-margin-top: calc(max(56px, calc(51px + env(safe-area-inset-top))) + .5rem); }
+}
 .pr-patch-body { padding: 0 .4rem .45rem; }
 .pr-patch-body > p { margin: .2rem .25rem .3rem; }
 pre.patch { margin: 0; padding: .3rem 0; max-height: 70vh; overflow: auto; border-radius: var(--radius-sm);
   border: 1px solid var(--line); background: var(--panel); font: .74rem/1.45 var(--mono); }
 pre.patch code { display: block; font: inherit; background: none; padding: 0; border-radius: 0; }
+@media (max-width: 899px) { pre.patch { max-height: none; overflow: visible; } }   /* GN-120: no nested scroller */
 /* Wrapped, not scrolled sideways: a 360 px phone reads the whole line. The +/- sign stays in the text. */
 .pl { display: block; min-height: 1.45em; padding: 0 .55rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pl-add { background: color-mix(in srgb, var(--ok) 13%, transparent); }

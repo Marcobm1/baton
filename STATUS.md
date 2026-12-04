@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "\"Can't reach Huo\" offline page and an Android share target into New task"
+next: "Let the owner ask for a new plan after a mandate is refused"
 updated: 2026-12-04
 updated_by: claude-code
 open_source: true
@@ -15,31 +15,14 @@ links:
 
 ## Done recently
 - 2026-12-04: GN-116: a usage limit in an agent chat shows a card with the reset time, "send my last message at reset" and "switch agent" ([docs](docs/usage-limit.md)).
-- 2026-12-04: GN-114: the chat list groups rows Today / Yesterday / Earlier, shows a relative time and a dot for running / waiting for approval / failed ([docs](docs/chat-list.md)).
-- 2026-12-04: GN-115: chat delete has a 5 s Undo, rename happens in place, long messages fold, the send button says send/queue/stop, answers have Quote ([docs](docs/chat-polish.md)).
+- 2026-12-04: GN-121: New task starts from the last repository and priority (read from the task history) and lists five recent tasks of the repo to reuse ([docs](docs/new-task-memory.md)).
+- 2026-12-04: GN-120: the PR patch view pins the open file's header, has per-device "Viewed" marks that fold a file, and no nested scroller on the phone ([docs](docs/patch-view-phone.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
-### Phone and everyday UX, from Orca and T3 Code (UX)
-- [ ] [GN-118] "Can't reach Huo" offline page and an Android share target into New task
-  Two small PWA additions (Huo already serves `/manifest.webmanifest` from `baton/routes/api.py`, linked in `base.html`):
-  1. A minimal service worker (`/sw.js`, scope `/`) whose only job is an offline page: on a failed navigation it shows
-     "Can't reach Huo" with a Retry button and the address it tried. It must never cache pages, API answers or anything
-     with a token (cache only the offline page itself); the login and CSRF flow stay untouched.
-  2. A `share_target` in the manifest (GET, `title`/`text`/`url`) that opens `/tasks/new` with the shared text as the
-     task details (reuse the `title` and `details` query parameters of `task_new`; cap the length server-side).
-  Verify: unit tests for the route and the manifest, the worker never answering from a cache for anything but the
-  offline page, and an opt-in browser test (`BATON_VISUAL_SMOKE=1`, like `tests/test_usage_limit_browser.py`) that
-  goes offline and sees the page. Document it in `docs/` and add the decision to STATUS. Scope:
-  [Orca and T3 Code review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
-  Recommended: claude-code, sonnet, high
-- [ ] [GN-120] Patch view on the phone: sticky file header, viewed marks, no nested scroller
-  Recommended: claude-code, sonnet, high
-- [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
-  Recommended: claude-code, sonnet, high
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [ ] [GN-130] (Marco) Set up `~/.baton/named-checks.json` and re-run HU-05 objective A (after: GN-129)
   Add `"marcobm1/pilot-sandbox": {"unit-tests": {"command": ["python", "-m", "pytest", "-q"]}}` ([format](docs/named-checks.md)),
@@ -73,9 +56,9 @@ links:
 - 2026-12-03 (claude-code): GN-66: Antigravity's new section 6 permits running unmodified `agy` as a subagent, headless or over ACP; Huo never touches its tokens, so no Gemini use is switched off ([docs](docs/gemini-terms.md#new-terms-2026-12-01-gn-66)).
 
 ## Log
+- 2026-12-04 (claude-code): GN-116 follow-up: merged main, fixed ruff errors that failed the PR's lint job.
 - 2026-12-04 (claude-code): GN-116: `baton/chat_limit.py` (reset time, timer), `AgentChat._emit_error` marks `limit`, routes `/api/chat-limit` and `/api/agents/{id}/resend[/cancel]`, `createLimitCard` in `chat-common.js`; tests in `tests/test_gn116_usage_limit.py` and `test_usage_limit_browser.py`.
+- 2026-12-04 (claude-code): GN-121: `task_defaults.last_repo`/`last_priority`/`recent_for_repo`, `GET /api/recent-tasks`, `loadRecent` in `task-form.js`; tests in `tests/test_gn121_*`.
+- 2026-12-04 (claude-code): GN-120: sticky `.pr-file[open] > summary`, `pre.patch` unscrolled under 900 px, `initViewed`/`paintViewed` in `pr-patch.js`, `data-viewed-key` in `_pr_files.html`; tests in `tests/test_pr_patch.py`.
+- 2026-12-04 (claude-code): GN-118: `baton/pwa.py` (`shared_draft`, offline page, worker text), `/sw.js`, `/share`, `share_target` in the manifest, `X-Huo` header, `static/sw-register.js`; tests in `tests/test_gn118_offline_share.py` and `test_offline_browser.py`.
 - 2026-12-04 (claude-code): GN-114: `_list_threads` adds `state` to `/api/chat-threads`; `chat_threads.failed` column and `ChatHistory.set_failed`; `relTime`, `dayGroup`, `setState` in `initSidebar`; tests in `tests/test_gn114_chat_list.py` and `test_chat_list_state_browser.py`.
-- 2026-12-04 (claude-code): GN-115: `deleteWithUndo`, `renameInPlace`, `foldLong`, `setSendState(mode)`, `attachQuoteButton` in `chat-common.js`; tests in `tests/test_gn115_chat_polish.py` and `test_chat_polish_browser.py`.
-- 2026-12-04 (codex): GN-113: task detail watch controls and log patches with slower hidden-tab polling; route and 360 px browser tests.
-- 2026-12-04 (claude-code): GN-112: `task_card.needs_owner_key(s)`, `TaskStore.maybe_waiting_on_owner`, badge in `base.html`, bar and "New" marks on `/tasks`, `static/needs-you.js`; tests in `tests/test_gn112_needs_you.py`.
-- 2026-12-04 (claude-code): GN-127: `task_capability_lines` dedupes a task's capabilities for the plan view and JSON; tests in `tests/test_gn127_plan_caps.py`.

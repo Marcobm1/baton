@@ -170,6 +170,9 @@ to these IDs; agents do not need to read it.
 - [x] [GN-115] 2026-12-04 Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
 - [x] [GN-114] 2026-12-04 Chat list shows time and running/approval/failed state (after: GN-115)
 - [x] [GN-116] 2026-12-04 Usage-limit card in chat with the reset time and "send at reset" (after: GN-114)
+- [x] [GN-118] 2026-12-04 "Can't reach Huo" offline page and an Android share target into New task
+- [x] [GN-120] 2026-12-04 Patch view on the phone: sticky file header, viewed marks, no nested scroller
+- [x] [GN-121] 2026-12-04 Faster New task: remember repo and priority, reuse a recent task
 
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [x] [GN-129] 2026-12-04 Run a plan's named checks on the host and give their output to the reviewer as evidence

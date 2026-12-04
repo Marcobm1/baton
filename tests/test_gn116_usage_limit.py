@@ -204,15 +204,15 @@ def test_nothing_to_send_or_no_sane_time_is_refused():
 
 # ---------------------------------------------------------- through the real app
 
-def _hit_the_limit(env, seconds=3600):
-    cid = create(env, agent="opencode").json()["id"]
+def _hit_the_limit(app_env, seconds=3600):
+    cid = create(app_env, agent="opencode").json()["id"]
     at = int(time.time()) + seconds
-    chat = say(env, cid, f"hit the limit {at}")
+    chat = say(app_env, cid, f"hit the limit {at}")
     finished(chat)
     return cid, chat, at
 
 
-def test_a_turn_stopped_by_the_limit_shows_a_card_and_is_saved_for_a_reload(env):
+def test_a_turn_stopped_by_the_limit_shows_a_card_and_is_saved_for_a_reload(env):  # noqa: F811
     cid, chat, at = _hit_the_limit(env)
     events = stream(env, cid)
     error = next(e for e in events if e["type"] == "error")
@@ -231,7 +231,7 @@ def test_a_turn_stopped_by_the_limit_shows_a_card_and_is_saved_for_a_reload(env)
     assert closed["resets_at"] == at and closed["can_resend"] is False
 
 
-def test_send_at_reset_sends_the_last_message_again_once_and_it_is_saved(env, monkeypatch):
+def test_send_at_reset_sends_the_last_message_again_once_and_it_is_saved(env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(chat_limit, "SEND_MARGIN_S", 0.0)
     cid, chat, at = _hit_the_limit(env, seconds=2)
     client, headers = env["client"], env["headers"]
@@ -250,7 +250,7 @@ def test_send_at_reset_sends_the_last_message_again_once_and_it_is_saved(env, mo
     assert texts == [f"hit the limit {at}"] * 2
 
 
-def test_cancel_stops_the_send_and_the_conversation_stays_open_while_it_waits(env):
+def test_cancel_stops_the_send_and_the_conversation_stays_open_while_it_waits(env):  # noqa: F811
     cid, chat, at = _hit_the_limit(env)
     client, headers, chats = env["client"], env["headers"], env["chats"]
     assert client.post(f"/api/agents/{cid}/resend", headers=headers).status_code == 202
@@ -263,7 +263,7 @@ def test_cancel_stops_the_send_and_the_conversation_stays_open_while_it_waits(en
     assert chats.reap_idle() == 1                               # now it is idle like any other
 
 
-def test_send_at_reset_is_refused_without_a_limit_or_without_a_time(env, monkeypatch):
+def test_send_at_reset_is_refused_without_a_limit_or_without_a_time(env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(quotas, "all_windows", lambda *a, **k: [])
     client, headers = env["client"], env["headers"]
     cid = create(env, agent="opencode").json()["id"]
@@ -278,7 +278,7 @@ def test_send_at_reset_is_refused_without_a_limit_or_without_a_time(env, monkeyp
     assert r.status_code == 409 and "cuándo se restablece" in r.json()["detail"]
 
 
-def test_the_card_knows_the_quota_readings_and_which_other_agents_this_computer_has(env, monkeypatch):
+def test_the_card_knows_the_quota_readings_and_which_other_agents_this_computer_has(env, monkeypatch):  # noqa: F811
     cid = create(env, agent="opencode").json()["id"]
     finished(say(env, cid, "hello"))
     chat = env["chats"].get(cid)

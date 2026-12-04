@@ -449,7 +449,13 @@ and stopped on three gaps, all fixed here or switched off:
   `__pycache__/*.pyc`; the write-scope check reported it as a write outside the
   grant and paused the workflow (the control worked, the write was noise).
   Workers now run with `PYTHONDONTWRITEBYTECODE=1` and
-  `PYTEST_ADDOPTS=-p no:cacheprovider` (`PYTHON_QUIET_ENV`).
+  `PYTEST_ADDOPTS=-p no:cacheprovider` (`PYTHON_QUIET_ENV`). Claude Code did
+  not pass that to its own commands, so the second pilot run paused the same
+  way; since then the runner also calls `attempt_workspace.discard_python_caches`
+  before the check. It deletes a new `__pycache__` folder only if every file in
+  it is a `.pyc`, and a new `.pytest_cache` folder, never one with a link or a
+  staged file, and logs how many files it removed. Anything else outside the
+  grant still pauses the workflow.
 - **`python -m pytest` inside the sandbox.** The agents image had neither a
   `python` command nor pytest, so a "unit-tests" check could not run.
   `docker/agents-sandbox.Dockerfile` adds `python-is-python3` and

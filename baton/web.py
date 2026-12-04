@@ -518,11 +518,18 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return response
 
     @app.middleware("http")
+    async def mark_huo(request: Request, call_next):
+        # GN-118: the offline page tells Huo's own answers from a proxy's gateway error.
+        response = await call_next(request)
+        response.headers["X-Huo"] = "1"
+        return response
+
+    @app.middleware("http")
     async def require_auth(request: Request, call_next):
         if not auth_enabled:
             return await call_next(request)
         path = request.url.path
-        if (path in ("/healthz", "/manifest.webmanifest") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):
+        if (path in ("/healthz", "/manifest.webmanifest", "/sw.js") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):
             return await call_next(request)
         if path == "/login" and request.method in ("GET", "HEAD", "POST"):
             return await call_next(request)

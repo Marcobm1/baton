@@ -1138,6 +1138,11 @@ STRINGS = {
         "shortcut_chat_desc": "Open local and agent chat",
         "shortcut_quotas": "Quotas",
         "shortcut_quotas_desc": "Check plan quota windows",
+        "offline_title": "Can't reach %s",
+        "offline_text": "This device cannot reach %s. Check that it is online and that Tailscale or your VPN is connected; the app is probably fine.",
+        "offline_retry": "Try again",
+        "offline_auto": "Checking again by itself every few seconds.",
+        "share_note": "Shared from another app. Read it before sending: nothing has been started.",
 
         # Empty states with a next step (GN-87)
         "empty_open_chat": "Open chat",
@@ -2306,6 +2311,11 @@ STRINGS = {
         "shortcut_chat_desc": "Abrir el chat local y de agentes",
         "shortcut_quotas": "Cuotas",
         "shortcut_quotas_desc": "Consultar las ventanas de cuota",
+        "offline_title": "No se puede llegar a %s",
+        "offline_text": "Este dispositivo no llega a %s. Comprueba que tiene conexión y que Tailscale o tu VPN está conectada; lo normal es que la app esté bien.",
+        "offline_retry": "Reintentar",
+        "offline_auto": "Vuelvo a comprobarlo solo cada pocos segundos.",
+        "share_note": "Compartido desde otra app. Léelo antes de enviar: todavía no se ha iniciado nada.",
 
         # Empty states with a next step (GN-87)
         "empty_open_chat": "Abrir chat",

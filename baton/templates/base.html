@@ -30,6 +30,8 @@
   <link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v={{ css_v }}">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v={{ css_v }}">
   <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
+  {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
+  <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
   {% block styles %}{% endblock %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>

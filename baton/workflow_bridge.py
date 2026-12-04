@@ -134,6 +134,7 @@ _ACTIVE_ATTEMPT_STATUSES = ("queued", "running")
 _STAGED_OPERATIONS = frozenset({Operation.READ_ARTIFACT, Operation.WRITE_ARTIFACT, Operation.DELETE_ARTIFACT})
 QUOTA_UNIT_PREFIX = "quota_percent:"
 DEFAULT_QUOTA_FLOOR = 25          # % of the 5 h window that orchestration never spends
+DEFAULT_QUOTA_MAX_AGE = 15 * 60   # seconds: the oldest 5 h reading admission accepts (HU-14)
 DEFAULT_QUOTA_PER_TURN = 1        # declared worst case: one turn may use 1 % of the window
 # HU-10: a colleague answers one prompt (plan or review) with no workspace; three
 # agentic turns cover a draft with a retry. Each CLI enforces it (see below).
@@ -424,6 +425,8 @@ class PolicyExecutionBridge:
         stop_container_fn: Callable[[str], None] | None = None,
         egress_for_provider: Callable[[str, Mandate, WorkflowTask], str] | None = None,
         quota_left: Callable[[str], float | None] | None = None,
+        quota_staleness: Callable[[str], tuple[str, int] | None] | None = None,
+        quota_max_age: int = DEFAULT_QUOTA_MAX_AGE,
         quota_floor: int = DEFAULT_QUOTA_FLOOR,
         quota_per_turn: int = DEFAULT_QUOTA_PER_TURN,
         turn_capped: Callable[[str], bool | None] | None = None,
@@ -448,6 +451,9 @@ class PolicyExecutionBridge:
         if not 0 <= quota_floor < 100 or quota_per_turn < 1:
             raise ValueError("quota_floor must be 0-99 and quota_per_turn at least 1")
         self.quota_left = quota_left if quota_left is not None else runner.quota_left
+        # GN-126: why a reading cannot be used, ("stale" | "reset", age in seconds), or None.
+        self.quota_staleness = quota_staleness or (lambda _agent: None)
+        self.quota_max_age = quota_max_age
         self.quota_floor = quota_floor
         self.quota_per_turn = quota_per_turn
         self.turn_capped = turn_capped or (lambda agent: agent in TURN_CAP_ENFORCEMENT)
@@ -528,6 +534,22 @@ class PolicyExecutionBridge:
             return None
         return left > self.quota_floor
 
+    def quota_denial_text(self, agent: str) -> str:
+        """Why the quota signal is not affirmative, in words that tell the owner what to do
+        (GN-126): an old or reset reading needs a refresh; a low or missing one does not."""
+        problem = self.quota_staleness(agent)
+        if problem is not None:
+            kind, age_s = problem
+            if kind == "reset":
+                return (f"Quota reading for {agent} is from before its window reset ({age_s // 60} min old): "
+                        "refresh it to see the new window.")
+            return (f"Quota reading for {agent} is stale: {age_s // 60} min old, limit "
+                    f"{self.quota_max_age // 60} min. Refresh it and try again.")
+        left = self._read_quota_left(agent)
+        if left is None:
+            return f"Quota for {agent} is unknown: no reading yet."
+        return f"Quota for {agent} is below the floor of {self.quota_floor}% ({left:.0f}% left)."
+
     def turn_cap_denial(self, agent: str) -> str | None:
         """HU-10: refuse a provider whose CLI cannot be held to a turn cap."""
         if self.turn_capped(agent) is True:
@@ -552,7 +574,7 @@ class PolicyExecutionBridge:
         if denial:
             return denial
         if self.quota_available(agent) is not True:
-            return f"Quota for {agent} is unknown or below the floor of {self.quota_floor}%."
+            return self.quota_denial_text(agent)
         return None
 
     def _colleague_quota_denial(self, conn: sqlite3.Connection, agent: str) -> str | None:
@@ -643,7 +665,7 @@ class PolicyExecutionBridge:
             return None
         left = self._read_quota_left(agent)
         if left is None:
-            return f"Quota left for {agent!r} is unknown."
+            return f"Quota left for {agent!r} is unknown. {self.quota_denial_text(agent)}"
         others = self._held(conn, unit, exclude_policy_key=exclude_policy_key)
         headroom = left - self.quota_floor - others
         if amount > headroom:
@@ -1028,7 +1050,10 @@ class PolicyExecutionBridge:
         if self.sandbox_ready(request.worker_id) is not True:
             return latest, primary, f"Docker sandbox isolation is not ready for {request.worker_id!r}.", False
         if self.quota_available(request.worker_id) is not True:
-            return latest, primary, f"Provider quota unavailable or unknown for {request.worker_id!r}.", False
+            return latest, primary, (
+                f"Provider quota unavailable or unknown for {request.worker_id!r}: "
+                f"{self.quota_denial_text(request.worker_id)}"
+            ), False
         unit = self.cost_unit(request.worker_id)
         if not unit or unit not in mandate.limits.cost:
             return latest, primary, f"Provider cost unit {unit!r} has no declared limit in host mandate.", False

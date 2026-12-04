@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
+import threading
 import time
 from typing import Annotated
 
@@ -20,11 +22,19 @@ from ..orchestration import PROVIDER_LABELS, OrchestrationError, WorkspaceHardli
 from .deps import CTX, AppContext
 from .townhall import render_townhall
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 # A refusal is shown once on the next render of that objective's page. Huo has
 # one owner, so a small in-memory map is enough (lost on restart, by design).
 _FLASH: dict[str, str] = {}
+# GN-126: "Refresh now" asks the provider's CLI for a new 5 h reading (it spends a little
+# quota), so each provider is refreshed at most once per interval and never twice at once.
+REFRESH_PROVIDERS = {"claude-code": "claude", "codex": "codex"}
+REFRESH_MIN_INTERVAL = 60.0
+_refresh_at: dict[str, float] = {}
+_refreshing: set[str] = set()
+_refresh_lock = threading.Lock()
 SSE_POLL = 1.0
 SSE_KEEPALIVE = 15.0
 
@@ -55,6 +65,19 @@ async def _act(objective_id: str, fn, *args, **kwargs) -> RedirectResponse:
             _FLASH.clear()
         _FLASH[objective_id] = str(exc)
     return _back(objective_id)
+
+
+def _stale_readings(ctx: AppContext) -> list[dict]:
+    """Providers whose 5 h reading admission refuses as too old (GN-126), for the Refresh button."""
+    bridge = _svc(ctx).bridge
+    out = []
+    for agent in REFRESH_PROVIDERS:
+        problem = bridge.quota_staleness(agent)
+        if problem is not None:
+            kind, age_s = problem
+            out.append({"agent": agent, "label": PROVIDER_LABELS.get(agent, agent), "kind": kind,
+                        "minutes": age_s // 60, "limit": bridge.quota_max_age // 60})
+    return out
 
 
 def _labels() -> dict[str, str]:
@@ -95,7 +118,7 @@ async def orchestration_page(request: Request, objective_id: str, ctx: AppContex
     return ctx.page(
         request, "orchestration.html", "townhall",
         o=snap, labels=_labels(), flash=_FLASH.pop(objective_id, ""),
-        allow_writes=_svc(ctx).allow_writes,
+        allow_writes=_svc(ctx).allow_writes, stale_readings=_stale_readings(ctx),
     )
 
 
@@ -264,3 +287,45 @@ async def orchestration_resume(request: Request, objective_id: str, csrf: str = 
 async def orchestration_stop(request: Request, objective_id: str, csrf: str = Form(""), ctx: AppContext = CTX):
     ctx.check_post(request, csrf)
     return await _act(objective_id, _svc(ctx).stop, objective_id)
+
+
+@router.post("/townhall/orchestrations/{objective_id}/quota-refresh")
+async def orchestration_quota_refresh(
+    request: Request, objective_id: str, csrf: str = Form(""), provider: str = Form(""), ctx: AppContext = CTX,
+):
+    """GN-126: the owner refreshes one provider's quota reading (the same refresh as
+    `baton ping claude|codex`), then admission is checked again and the answer shown."""
+    ctx.check_post(request, csrf)
+    svc = _svc(ctx)
+    await _snapshot(ctx, objective_id)   # 404 for an unknown objective
+    name = REFRESH_PROVIDERS.get(provider)
+    label = PROVIDER_LABELS.get(provider, provider)
+    t = ctx.t
+    if name is None:
+        _FLASH[objective_id] = t["or_q_unknown"]
+        return _back(objective_id)
+    with _refresh_lock:
+        wait = REFRESH_MIN_INTERVAL - (time.monotonic() - _refresh_at.get(provider, -REFRESH_MIN_INTERVAL))
+        if provider in _refreshing:
+            _FLASH[objective_id] = t["or_q_busy"].format(label=label)
+            return _back(objective_id)
+        if wait > 0:
+            _FLASH[objective_id] = t["or_q_wait"].format(label=label, n=int(wait) + 1)
+            return _back(objective_id)
+        _refreshing.add(provider)
+    try:
+        ok, msg = await asyncio.to_thread(ctx.refresh_quota_fn, name)
+    except Exception as exc:
+        log.warning("Quota refresh for %s failed: %s", provider, type(exc).__name__)
+        ok, msg = False, type(exc).__name__
+    finally:
+        with _refresh_lock:
+            _refreshing.discard(provider)
+            _refresh_at[provider] = time.monotonic()
+    if not ok:
+        _FLASH[objective_id] = t["or_q_failed"].format(label=label, msg=msg)
+        return _back(objective_id)
+    denial = await asyncio.to_thread(svc.bridge.colleague_denial, provider)
+    _FLASH[objective_id] = (t["or_q_admitted"].format(label=label) if denial is None
+                            else t["or_q_refused"].format(label=label, reason=denial))
+    return _back(objective_id)

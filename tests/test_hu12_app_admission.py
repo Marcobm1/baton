@@ -81,8 +81,8 @@ def submit_worker(bridge, caps, task_id, agent="opencode"):
 
 @pytest.mark.parametrize(("left", "colleague_reason", "worker_reason"), [
     pytest.param(80, None, None, id="known"),
-    pytest.param(None, "unknown or below the floor", "quota unavailable or unknown", id="missing-five-hour-window"),
-    pytest.param(24, "unknown or below the floor", "quota unavailable or unknown", id="below-floor"),
+    pytest.param(None, "is unknown: no reading yet", "quota unavailable or unknown", id="missing-five-hour-window"),
+    pytest.param(24, "below the floor of 25% (24% left)", "quota unavailable or unknown", id="below-floor"),
     pytest.param(27, "Not enough quota", "Not enough quota", id="above-floor-but-short-of-quote"),
 ])
 def test_app_admits_opencode_workers_and_colleagues_from_the_go_window(
@@ -97,7 +97,7 @@ def test_app_admits_opencode_workers_and_colleagues_from_the_go_window(
     claude_denial, release = bridge.admit_colleague("claude-code")
     release()
     if left in (24, 27):
-        assert colleague_reason in claude_denial
+        assert claude_denial and (colleague_reason if left == 27 else "below the floor") in claude_denial
     else:
         assert claude_denial is None
     caps = register_worker(bridge)
@@ -192,9 +192,12 @@ def test_file_quota_admission(file_app, agent, age, reset_in, used, expected):
     release()
     worker = submit_worker(bridge, caps, "read_app", agent)
     if expected is None:
-        assert denial and "unknown or below the floor" in denial
+        stale = age in (16 * 60, 4 * 3600)
+        reset = age in (60, 179 * 3600)  # fresh-but-reset and hu13-expired
+        word = "stale" if stale else "window reset" if reset else "unknown"
+        assert denial and word in denial and "unknown or below the floor" not in denial
         assert worker.outcome == HostOutcome.REFUSED and worker.queue_task_id is None
-        assert "quota unavailable or unknown" in worker.reason
+        assert "quota unavailable or unknown" in worker.reason and word in worker.reason
     else:
         assert denial is None
         assert worker.status == "queued"

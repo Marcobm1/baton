@@ -39,6 +39,22 @@
 
 {% if flash %}<div class="orch-flash" role="alert">{{ flash }}</div>{% endif %}
 
+{# GN-126: a reading admission refuses as too old can be refreshed by the owner. #}
+{% if stale_readings %}
+<section class="th-card orch-decide" id="orch-quota">
+  <h2>{{ t.or_q_title }}</h2>
+  {% for r in stale_readings %}
+  <form method="post" action="/townhall/orchestrations/{{ o.id }}/quota-refresh" class="orch-quota-row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="provider" value="{{ r.agent }}">
+    <p class="small">{{ (t.or_q_reset if r.kind == 'reset' else t.or_q_stale).format(label=r.label, n=r.minutes, limit=r.limit) }}
+      <span class="muted">{{ t.or_q_help.format(label=r.label) }}</span></p>
+    <button type="submit" class="btn small">{{ t.or_q_refresh }}</button>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
 <details class="th-card orch-objective">
   <summary>{{ t.or_objective }}</summary>
   <h3>{{ t.or_criteria }}</h3>

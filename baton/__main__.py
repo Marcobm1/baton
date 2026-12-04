@@ -215,18 +215,15 @@ def cmd_quotas(args) -> int:
 
 
 def cmd_ping(args) -> int:
-    from .ping import ping_claude, ping_codex
+    from .ping import refresh
 
     s = _settings()
     rc = 0
-    if args.what in ("claude", "all"):
-        ok, msg = ping_claude(s.data_dir, model=s.ping_model)
-        print(f"claude: {msg}")
-        rc |= 0 if ok else 1
-    if args.what in ("codex", "all"):
-        ok, msg = ping_codex()
-        print(f"codex: {msg}")
-        rc |= 0 if ok else 1
+    for name in ("claude", "codex"):
+        if args.what in (name, "all"):
+            ok, msg = refresh(name, s.data_dir, s.ping_model)
+            print(f"{name}: {msg}")
+            rc |= 0 if ok else 1
     return rc
 
 

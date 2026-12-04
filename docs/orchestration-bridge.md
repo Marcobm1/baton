@@ -382,6 +382,33 @@ with a fresh snapshot and are refused with a four-hour-old one. A reset also
 blocks both roles even if the snapshot is only a minute old, as well as in
 the original 179-hour case. These checks run with pilot writes locked.
 
+## A stale reading says "stale" and can be refreshed (GN-126, 2026-12-04)
+
+In the HU-05 pilot, admission refused a Claude reading 26 minutes old with
+"unknown or below the floor of 25%", which sent the owner looking for a quota
+problem that did not exist. The reading was only older than the HU-14 limit.
+
+- **Four reasons, four messages** (`PolicyExecutionBridge.quota_denial_text`):
+  *stale* ("26 min old, limit 15 min. Refresh it and try again"), *reset* (the
+  reading predates its window's reset), *unknown* (no reading at all) and
+  *below the floor* ("20% left"). Workers and colleagues use the same text.
+  `web.py` supplies the probe (`quota_staleness`) from the same Quotas
+  readings that `quota_left` uses, so both always agree.
+- **Refresh now.** When Claude Code or Codex has a stale or reset reading, the
+  objective page shows a card with one button per provider. It is a POST
+  (`/townhall/orchestrations/{id}/quota-refresh`) that checks the CSRF token and
+  origin and runs `ping.refresh()`, the function `baton ping claude|codex` also
+  calls. It spends a little quota, so each provider can be refreshed once a
+  minute and never twice at the same time (in memory; lost on restart).
+- **Then admission is checked again** (`colleague_denial`) and the result is
+  shown at the top of the page: "admission passes now, run the step again", or
+  the reason it still refuses. Baton does not restart the step by itself: the
+  owner decides.
+- Gemini and OpenCode have no button: Baton cannot ask them for a reading
+  (OpenCode Go refreshes itself).
+
+Tests: `tests/test_gn126_refresh_stale.py` (fake refresh, no CLI runs).
+
 ## Host-counted Codex turns (GN-101, 2026-12-03)
 
 `codex exec` has no `--max-turns`, so HU-10 refused Codex. Now Baton holds it

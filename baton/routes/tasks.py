@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, quotas, ranking_view, task_card, task_defaults, task_filter
+from .. import next_step, pwa, quotas, ranking_view, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -97,6 +97,19 @@ async def edit_queue(request: Request, ids: Annotated[list[str], Form()],
     return {"ok": True}
 
 
+@router.get("/share", response_class=HTMLResponse)
+async def share_target(request: Request, title: str = "", text: str = "", url: str = "",
+                       ctx: AppContext = CTX):
+    """GN-118: Android's share sheet opens New task with what was shared, prefilled.
+
+    GET with the content in the query (a share target cannot send a CSRF token). It only
+    fills the form: nothing starts until the owner reads it and sends it. Rendered here and
+    not redirected, so a long shared text never has to fit in a second address.
+    """
+    draft_title, draft_details = pwa.shared_draft(title, text, url)
+    return await task_new(request, title=draft_title, details=draft_details, shared=True, ctx=ctx)
+
+
 @router.get("/tasks/new", response_class=HTMLResponse)
 async def task_new(
     request: Request,
@@ -113,6 +126,7 @@ async def task_new(
     from_thread: str = "",
     from_townhall: str = "",
     step: Literal["", "retry", "checks", "conflicts"] = "",
+    shared: bool = False,
     ctx: AppContext = CTX,
 ):
     original = None
@@ -224,6 +238,7 @@ async def task_new(
         initial=initial, followup=followup, details_limit=details_limit,
         repo_missing=repo_missing, map_link_dropped=map_link_dropped, followup_pr=followup_pr,
         followup_pr_url=original.pr_url if original else "",
+        shared=shared and bool(title or details),
     )
 
 

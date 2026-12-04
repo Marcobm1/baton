@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-04: GN-118: a service worker shows a "Can't reach Huo" page (never stores pages) and the installed app is an Android share target into New task ([docs](docs/offline-and-share.md)).
 - 2026-12-04: GN-114: the chat list groups rows Today / Yesterday / Earlier, shows a relative time and a dot for running / waiting for approval / failed ([docs](docs/chat-list.md)).
 - 2026-12-04: GN-115: chat delete has a 5 s Undo, rename happens in place, long messages fold, the send button says send/queue/stop, answers have Quote ([docs](docs/chat-polish.md)).
-- 2026-12-04: GN-113: running task logs have watch controls and a lighter stream with slower background polling ([docs](docs/task-details.md#watch-a-running-tasks-log-gn-113-2026-12-04)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -33,8 +33,7 @@ links:
   Verify with unit tests for the limit detection and a browser test on phone and desktop like
   `tests/test_chat_list_state_browser.py`. Scope: [Orca and T3 Code review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
   Recommended: claude-code, sonnet, high
-- [ ] [GN-118] "Can't reach Huo" offline page and an Android share target into New task
-  Recommended: claude-code, sonnet, high
+- [x] [GN-118] 2026-12-04 "Can't reach Huo" offline page and an Android share target into New task
 - [ ] [GN-120] Patch view on the phone: sticky file header, viewed marks, no nested scroller
   Recommended: claude-code, sonnet, high
 - [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
@@ -72,9 +71,9 @@ links:
 - 2026-12-03 (claude-code): GN-101: a Codex turn is each tool item (counted when it starts) or agent message in `codex exec --json`; the item past the cap stops the container; the report is the last agent message ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 
 ## Log
+- 2026-12-04 (claude-code): GN-118: `baton/pwa.py` (`shared_draft`, offline page, worker text), `/sw.js`, `/share`, `share_target` in the manifest, `X-Huo` header, `static/sw-register.js`; tests in `tests/test_gn118_offline_share.py` and `test_offline_browser.py`.
 - 2026-12-04 (claude-code): GN-114: `_list_threads` adds `state` to `/api/chat-threads`; `chat_threads.failed` column and `ChatHistory.set_failed`; `relTime`, `dayGroup`, `setState` in `initSidebar`; tests in `tests/test_gn114_chat_list.py` and `test_chat_list_state_browser.py`.
 - 2026-12-04 (claude-code): GN-115: `deleteWithUndo`, `renameInPlace`, `foldLong`, `setSendState(mode)`, `attachQuoteButton` in `chat-common.js`; tests in `tests/test_gn115_chat_polish.py` and `test_chat_polish_browser.py`.
 - 2026-12-04 (codex): GN-113: task detail watch controls and log patches with slower hidden-tab polling; route and 360 px browser tests.
 - 2026-12-04 (claude-code): GN-112: `task_card.needs_owner_key(s)`, `TaskStore.maybe_waiting_on_owner`, badge in `base.html`, bar and "New" marks on `/tasks`, `static/needs-you.js`; tests in `tests/test_gn112_needs_you.py`.
 - 2026-12-04 (claude-code): GN-127: `task_capability_lines` dedupes a task's capabilities for the plan view and JSON; tests in `tests/test_gn127_plan_caps.py`.
-- 2026-12-04 (claude-code): GN-126: `quota_denial_text` and `quota_staleness` in the bridge, `ping.refresh()` shared with `baton ping`, quota-refresh route and card on the objective page; tests in `tests/test_gn126_refresh_stale.py`.

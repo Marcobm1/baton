@@ -5,9 +5,9 @@ from __future__ import annotations
 import asyncio
 
 from fastapi import APIRouter
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
-from .. import quotas
+from .. import pwa, quotas
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -48,6 +48,13 @@ async def webmanifest(ctx: AppContext = CTX):
             {"src": "/static/huo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
             {"src": "/static/huo-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
         ],
+        # GN-118: Android lists the installed app in its share sheet; the shared title,
+        # text and address open New task prefilled (GET /share, docs/offline-and-share.md).
+        "share_target": {
+            "action": "/share",
+            "method": "GET",
+            "params": {"title": "title", "text": "text", "url": "url"},
+        },
         "shortcuts": [
             {
                 "name": t["shortcut_new_task"],
@@ -73,6 +80,14 @@ async def webmanifest(ctx: AppContext = CTX):
         ],
     }
     return JSONResponse(payload, media_type="application/manifest+json")
+
+
+@router.get("/sw.js")
+async def service_worker(ctx: AppContext = CTX):
+    """The service worker (GN-118). It must live at the root to control every page."""
+    body = pwa.service_worker_js(ctx.t, ctx.settings.title, ctx.settings.lang)
+    return Response(body, media_type="text/javascript",
+                    headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
 
 @router.get("/healthz")

@@ -173,3 +173,4 @@ to these IDs; agents do not need to read it.
   Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-126-say-stale-and-offer-refresh-now-when-a-quota-reading-is-too-old)
   Recommended: claude-code, sonnet, high
 - [x] [GN-127] 2026-12-04 Plan view: list each capability once, one per line
+- [x] [GN-128] 2026-12-04 Propose how OpenCode can work in orchestration (docs only, Marco decides)

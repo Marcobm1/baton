@@ -43,4 +43,6 @@ runs the items together, which is what the pilot's report showed). Test: `tests/
 
 OpenCode is off in orchestration since #239: its sandbox has no credentials and no local-model provider. Compare (a) a dedicated OpenCode auth volume like Claude/Codex, (b) passing local `llama-server` models through the policy sandbox (provider config + egress to the host), (c) leaving it off. For each: what credential enters the container, egress hosts, quota admission (HU-12), and risks. No code.
 
-Recommended: claude-code, opus, high
+Done 2026-12-04: [opencode-orchestration.md](opencode-orchestration.md). Recommendation: (a) now, starting
+with OpenCode as a read-only reviewer; (b) later, because it opens the first path from a sandboxed turn to the
+host. Marco decides in GN-131.

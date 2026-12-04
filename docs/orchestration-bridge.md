@@ -538,11 +538,48 @@ new lead, a plan already installed). One retry, not more: each one costs a lead
 turn of quota, and a lead that repeats a slip after reading the refusal needs the
 owner to look.
 
+## The owner can ask for a new plan before the mandate (GN-125, 2026-12-04)
+
+HU-05's plan v1 asked for `run_check ./`, Huo refused the mandate ("invalid named
+check") and the only way out was stopping and registering the objective again.
+Two changes:
+
+- **The refusal stays.** When `register_mandate` (or the journal) refuses a
+  mandate, `approve_mandate` writes a note (`mandate_refused`, with the plan
+  revision) before raising. The page shows its text at the top of the "Approve the
+  mandate" card, next to the grants it is about, until a new plan replaces it
+  (the old flash message vanished on the next load). The JSON view has
+  `mandate_refusal` and `actions.replan`.
+- **"Ask the lead for a new plan"** (`POST .../new-plan`, owner only, CSRF and
+  origin checked like every decision). Allowed only while the objective is
+  `planning`, has a plan and has no mandate; otherwise it refuses. It runs the
+  same read-only lead turn as the first plan, in the background, with the same
+  single retry on a refusal (GN-124) and the same validation. The lead is told
+  the owner did not approve the previous plan, which capabilities it asked for,
+  and Huo's mandate refusal, quoted as data between `<<<MANDATE_REFUSAL>>>` markers.
+
+**Why the journal sees an owner event.** Town Hall's coordinator installs only a
+first plan, and its amendments need an active mandate. The journal itself accepts
+an owner-authored `plan_installed` for the next revision before a mandate exists,
+and still checks the lead, its epoch and `validate_plan`. So Huo appends that event
+under the owner's name (the owner asked for it; `proposer_id` stays the lead) with
+a reason that names both. The lead always answers "revision 1", so Huo rewrites it
+as revision N+1 with parent N, and gives a fresh ID (`review-r2`) to every task whose
+ID an earlier revision used: Town Hall refuses a changed task under an old ID, and
+the lead cannot know which IDs are taken. A second plan can never replace one that
+has a mandate: the button disappears, and the journal refuses it. While the lead
+drafts, the approve card is hidden and `approve_mandate` refuses, so the owner can
+not approve the plan that is about to be replaced.
+
+Alternative not taken: let the lead propose through Town Hall's amendment path.
+That needs an active mandate, which is exactly what is missing. Changing Town Hall
+(a pinned dependency) would have been a bigger change for the same result.
+
 ## Verification
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py tests/test_gn101_codex_turns.py tests/test_gn129_named_checks.py tests/test_gn124_plan_retry.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py tests/test_gn101_codex_turns.py tests/test_gn129_named_checks.py tests/test_gn124_plan_retry.py tests/test_gn125_new_plan.py
 pytest -q
 ```
 

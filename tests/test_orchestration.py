@@ -277,7 +277,7 @@ def test_every_decision_checks_csrf_and_origin(tmp_path, monkeypatch):
     rec = ctx.orchestration.load(oid).lead_recommendation.recommendation_id
     posts = {
         "lead": {"recommendation": rec, "lead": "claude-code"},
-        "recommend": {}, "plan": {}, "mandate": {"approve": "1"}, "attempt": {"attempt": "x#1"},
+        "recommend": {}, "plan": {}, "new-plan": {}, "mandate": {"approve": "1"}, "attempt": {"attempt": "x#1"},
         "override": {"lead": "codex"}, "resume": {}, "stop": {},
     }
     for action, data in posts.items():

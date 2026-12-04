@@ -129,7 +129,7 @@ class ChatHistory:
                     (limit,),
                 ).fetchall()
         # The plan is for an open thread; the list does not carry it.
-        return [{k: v for k, v in dict(r).items() if k != "plan"} for r in rows]
+        return [{k: (bool(v) if k == "failed" else v) for k, v in dict(r).items() if k != "plan"} for r in rows]
 
     def get_thread(self, thread_id: str) -> dict[str, Any] | None:
         tid = (thread_id or "").strip()
@@ -158,6 +158,13 @@ class ChatHistory:
         with db.connect(self.data_dir) as conn:
             cur = conn.execute("UPDATE chat_threads SET plan = ? WHERE id = ?",
                                (json.dumps(plan, ensure_ascii=False) if plan else "", thread_id))
+            return cur.rowcount > 0
+
+    def set_failed(self, thread_id: str, failed: bool) -> bool:
+        """Remember that the agent's last turn ended with an error (the list shows a red dot).
+        Like the plan, it is not activity: the thread keeps its place and its time."""
+        with db.connect(self.data_dir) as conn:
+            cur = conn.execute("UPDATE chat_threads SET failed = ? WHERE id = ?", (1 if failed else 0, thread_id))
             return cur.rowcount > 0
 
     def create_thread(
@@ -242,9 +249,11 @@ class ChatHistory:
             new_title = row["title"]
             if not new_title and role == "user" and clean_content.strip():
                 new_title = _clip_title(clean_content.splitlines()[0])
+            # Writing again ends an earlier failure: the thread is no longer "failed" (GN-114).
             conn.execute(
-                "UPDATE chat_threads SET title = ?, updated_at = ? WHERE id = ?",
-                (new_title, now, thread_id),
+                "UPDATE chat_threads SET title = ?, updated_at = ?,"
+                " failed = CASE WHEN ? = 'user' THEN 0 ELSE failed END WHERE id = ?",
+                (new_title, now, role, thread_id),
             )
             msg_id = cur.lastrowid
         return {

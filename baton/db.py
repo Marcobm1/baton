@@ -155,7 +155,8 @@ _SCHEMA_SQL = (
         title TEXT NOT NULL,
         created_at REAL NOT NULL,
         updated_at REAL NOT NULL,
-        plan TEXT NOT NULL DEFAULT ''
+        plan TEXT NOT NULL DEFAULT '',
+        failed INTEGER NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -394,6 +395,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "plan" not in thread_cols:
         # The agent's latest plan (JSON list), so a reopened chat shows its panel again (CH-03).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN plan TEXT NOT NULL DEFAULT ''")
+    if thread_cols and "failed" not in thread_cols:
+        # The agent's last turn ended with an error and nobody has written since (GN-114).
+        conn.execute("ALTER TABLE chat_threads ADD COLUMN failed INTEGER NOT NULL DEFAULT 0")
 
 
 def managed_thread_objective(data_dir: Path, thread_id: str) -> str | None:

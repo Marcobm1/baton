@@ -165,6 +165,14 @@ to these IDs; agents do not need to read it.
 - [x] [GN-111] 2026-12-03 One primary next step on the task page (retry, run again with another agent on quota, fix checks)
 - [x] [GN-109] 2026-12-03 Search and filters on /tasks, with a search bar above the phone tab bar (after: GN-110)
 - [x] [GN-119] 2026-12-03 Worktree cleanup card on /machines (preview, Clean now, optional daily run)
+- [x] [GN-112] 2026-12-04 "Needs you" badge on Tasks with seen state and "Mark all seen"
+- [x] [GN-113] 2026-12-04 Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
+- [x] [GN-115] 2026-12-04 Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
+- [x] [GN-114] 2026-12-04 Chat list shows time and running/approval/failed state (after: GN-115)
+- [x] [GN-116] 2026-12-04 Usage-limit card in chat with the reset time and "send at reset" (after: GN-114)
+- [x] [GN-118] 2026-12-04 "Can't reach Huo" offline page and an Android share target into New task
+- [x] [GN-120] 2026-12-04 Patch view on the phone: sticky file header, viewed marks, no nested scroller
+- [x] [GN-121] 2026-12-04 Faster New task: remember repo and priority, reuse a recent task
 
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [x] [GN-129] 2026-12-04 Run a plan's named checks on the host and give their output to the reviewer as evidence
@@ -172,5 +180,6 @@ to these IDs; agents do not need to read it.
 - [x] [GN-126] 2026-12-04 Say "stale" and offer "Refresh now" when a quota reading is too old
   Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-126-say-stale-and-offer-refresh-now-when-a-quota-reading-is-too-old)
   Recommended: claude-code, sonnet, high
+- [x] [GN-125] 2026-12-04 Let the owner ask for a new plan after a mandate is refused
 - [x] [GN-127] 2026-12-04 Plan view: list each capability once, one per line
 - [x] [GN-128] 2026-12-04 Propose how OpenCode can work in orchestration (docs only, Marco decides)

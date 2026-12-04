@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "\"Needs you\" badge on Tasks with seen state and \"Mark all seen\""
+next: "Map the build tasks for the OpenCode option Marco chooses"
 updated: 2026-12-04
 updated_by: claude-code
 open_source: true
@@ -15,43 +15,25 @@ links:
 
 ## Done recently
 - 2026-12-04: GN-128: OpenCode in orchestration compared three ways (Go auth volume, local models, off); recommends the Go volume, reviewer-only first; Marco decides in GN-131 ([docs](docs/opencode-orchestration.md)).
-- 2026-12-04: GN-127: the plan view and its JSON list each capability once, in order ([docs](docs/hu-05-followups.md#gn-127-plan-view-list-each-capability-once-one-per-line)).
-- 2026-12-04: GN-126: admission tells "stale" from "low", and the objective page has a rate-limited "Refresh now" like `baton ping` ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
+- 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
+- 2026-12-04: GN-116: a usage limit in an agent chat shows a card with the reset time, "send my last message at reset" and "switch agent" ([docs](docs/usage-limit.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
-### Phone and everyday UX, from Orca and T3 Code (UX)
-- [ ] [GN-112] "Needs you" badge on Tasks with seen state and "Mark all seen" (after: GN-109)
-  Reuse `task_card.needs_owner` (open PR, owner checkpoint) so the badge and the rows' "Your turn" agree; a badge on the
-  Tasks tab and sidebar, seen state in `localStorage`, "Mark all seen" (`task_filter.pr_open` from GN-109 is looser: any unmerged PR).
-  Verify with route tests and a 360 px check (light/dark, EN/ES).
-  Recommended: claude-code, opus, high
-- [ ] [GN-113] Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
-  Recommended: codex, gpt-6.2-sol, high
-- [ ] [GN-115] Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
-  Recommended: claude-code, sonnet, high
-- [ ] [GN-114] Chat list shows time and running/approval/failed state (after: GN-115)
-  Recommended: claude-code, sonnet, high
-- [ ] [GN-116] Usage-limit card in chat with the reset time and "send at reset" (after: GN-114)
-  Recommended: claude-code, sonnet, high
-- [ ] [GN-118] "Can't reach Huo" offline page and an Android share target into New task
-  Recommended: claude-code, sonnet, high
-- [ ] [GN-120] Patch view on the phone: sticky file header, viewed marks, no nested scroller
-  Recommended: claude-code, sonnet, high
-- [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
-  Recommended: claude-code, sonnet, high
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [ ] [GN-130] (Marco) Set up `~/.baton/named-checks.json` and re-run HU-05 objective A (after: GN-129)
   Add `"marcobm1/pilot-sandbox": {"unit-tests": {"command": ["python", "-m", "pytest", "-q"]}}` ([format](docs/named-checks.md)),
   rebuild the agents image if not done yet, and check the verify task's review cites `check:unit-tests`.
-- [ ] [GN-125] Let the owner ask for a new plan after a mandate is refused
-  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-125-let-the-owner-ask-for-a-new-plan-after-a-mandate-is-refused)
-  Recommended: claude-code, sonnet, high
 - [ ] [GN-131] (Marco) Choose how OpenCode works in orchestration: (a) Go auth volume, (b) local models, (c) off (after: GN-128)
-  Read [docs/opencode-orchestration.md](docs/opencode-orchestration.md) and answer its four questions; an agent then maps the build tasks.
+  Read [docs/opencode-orchestration.md](docs/opencode-orchestration.md) and answer its four questions.
+- [ ] [GN-132] Map the build tasks for the OpenCode option Marco chooses (after: GN-131)
+  From Marco's answers in GN-131, add HP tasks here, each with a doc section and how to verify it
+  (for (a): auth volume, `opencode-go/*` admission on every window, read-only mount); for (c): tick this as not needed.
+  Check: `baton check STATUS.md` is ok and each new task links its section in `docs/opencode-orchestration.md`.
+  Recommended: claude-code, sonnet, medium
 
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
@@ -65,19 +47,19 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`).
 
 ## Decisions
+- 2026-12-04 (claude-code): GN-125: before a mandate the owner may replace the plan (next revision, fresh task IDs, owner-journaled); never after one exists ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
+- 2026-12-04 (claude-code): GN-116: "send at reset" is an in-memory timer on the live chat (lost if Huo restarts or the chat closes; never sends if the owner wrote since); the reset time is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 - 2026-12-04 (claude-code): GN-126: "Refresh now" is owner-only, once a minute per provider (Claude Code, Codex); Baton rechecks admission but never restarts the step ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 - 2026-12-04 (claude-code): GN-124: a plan refused by validation (`LeadOutputError`) is retried once with the refusal fenced as data; validation never relaxes ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 - 2026-12-04 (claude-code): GN-129: a check name means only what the owner's `named-checks.json` says per workspace (argv, no shell); unknown names refuse at the mandate and Check 3/4; checks run read-only with no network after Check 6 ([docs](docs/named-checks.md)).
 - 2026-12-03 (codex): GN-119: Machines cleanup always respects retention, and shared pruning checks publication using the clone's origin refs ([docs](docs/machines.md#disk-and-worktrees-gn-119)).
 - 2026-12-03 (claude-code): GN-103: a Docker outage is one `docker_down` alert (one open alert, one Telegram message) after 2 failed checks; Baton only reads Docker's log, never repairs ([docs](docs/machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
-- 2026-12-03 (claude-code): GN-66: Antigravity's new section 6 permits running unmodified `agy` as a subagent, headless or over ACP; Huo never touches its tokens, so no Gemini use is switched off ([docs](docs/gemini-terms.md#new-terms-2026-12-01-gn-66)).
-- 2026-12-03 (claude-code): GN-101: a Codex turn is each tool item (counted when it starts) or agent message in `codex exec --json`; the item past the cap stops the container; the report is the last agent message ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 
 ## Log
+- 2026-12-04 (claude-code): GN-128 follow-up: merged main; `start_goal` no longer announces a goal its first turn already ended (CI saw two "ended" events); test in `tests/test_chat_goal.py`.
 - 2026-12-04 (claude-code): GN-128: proposal [docs/opencode-orchestration.md](docs/opencode-orchestration.md) (credential, egress, HU-12 admission and risks per option); no code.
-- 2026-12-04 (claude-code): GN-127: `task_capability_lines` dedupes a task's capabilities for the plan view and JSON; tests in `tests/test_gn127_plan_caps.py`.
-- 2026-12-04 (claude-code): GN-126: `quota_denial_text` and `quota_staleness` in the bridge, `ping.refresh()` shared with `baton ping`, quota-refresh route and card on the objective page; tests in `tests/test_gn126_refresh_stale.py`.
-- 2026-12-04 (claude-code): GN-124: `_draft_plan` asks the lead once more after a refused plan, with the refusal; tests in `tests/test_gn124_plan_retry.py`.
-- 2026-12-04 (claude-code): GN-122: faster test suite: host's agy/logs hidden from test apps, compiled templates reused, pytest-xdist `-n auto` ([docs](docs/testing.md)).
-- 2026-12-04 (claude-code): GN-129: named checks run on the host after the worker; their records are evidence the reviewer verifies ([docs](docs/named-checks.md)).
+- 2026-12-04 (claude-code): GN-125: `request_new_plan`, `mandate_refused` note, `new-plan` route and card on the objective page; tests in `tests/test_gn125_new_plan.py`.
+- 2026-12-04 (claude-code): GN-125 follow-up: merged main, made the GN-125 tests independent of the host's named checks.
+- 2026-12-04 (claude-code): GN-116 follow-up: merged main, fixed ruff errors that failed the PR's lint job.
+- 2026-12-04 (claude-code): GN-116: `baton/chat_limit.py` (reset time, timer), `AgentChat._emit_error` marks `limit`, routes `/api/chat-limit` and `/api/agents/{id}/resend[/cancel]`, `createLimitCard` in `chat-common.js`; tests in `tests/test_gn116_usage_limit.py` and `test_usage_limit_browser.py`.

@@ -20,7 +20,8 @@ tests in `tests/test_gn124_plan_retry.py`.
 
 HU-05 plan v1 asked for `run_check ./`, the mandate refused it, and the only way out was stopping and registering the objective again. Offer "Ask the lead for a new plan" on a plan with no mandate (journaled, owner only, same validation), and show the mandate refusal next to the plan.
 
-Recommended: claude-code, sonnet, high
+Done 2026-12-04: [orchestration-bridge.md](orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04),
+tests in `tests/test_gn125_new_plan.py`.
 
 ## GN-126: Say "stale" and offer "Refresh now" when a quota reading is too old
 

@@ -18,9 +18,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_approvals, chat_handover, chat_steps, chat_workers
+from .. import chat_approvals, chat_handover, chat_limit, chat_steps, chat_workers, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
+from ..chat_limit import LimitError
 from ..chat_plan import normalize as normalize_plan
 from ..background import secret_values
 from ..chat_queue import QueueError
@@ -42,7 +43,8 @@ _AGENT_LABELS = {
 }
 
 
-def _agent_error(ctx: AppContext, exc: ChatError | QueueError | CompactError | GoalError | SettingsError,
+def _agent_error(ctx: AppContext,
+                 exc: ChatError | QueueError | CompactError | GoalError | SettingsError | LimitError,
                  status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
@@ -97,6 +99,7 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
         buf_tools: dict[str, dict] = {}
         last_persisted = start
         plan = None          # the latest plan seen, saved once at the end
+        errored = False      # a turn ended in an error and nobody wrote after it (GN-114)
 
         def flush(meta: str = "") -> None:
             """Save what the agent has said so far in this turn as one message."""
@@ -113,6 +116,7 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
             ev = events[idx]
             kind = ev.get("type")
             if kind == "user":
+                errored = False
                 if ev.get("queued"):
                     # A queued message is saved when it is delivered, not when it was
                     # written. One steered into a running turn splits that turn's text.
@@ -161,7 +165,12 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 ctx.chat_history.append_message(tid, "system", line, meta="settings")
                 last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
+                if kind == "error":
+                    errored = True
                 flush(str(ev.get("reason") or "") if kind == "done" else "")
+                if kind == "error" and ev.get("limit"):
+                    # The usage-limit card (GN-116) comes back after a reload; the CLI's line is its text.
+                    ctx.chat_history.append_message(tid, "system", str(ev.get("text") or "")[:500], meta="usage-limit")
                 last_persisted = idx + 1
 
         if force_partial and (buf_text or buf_thought or buf_tools):
@@ -170,6 +179,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
 
         if plan is not None:
             ctx.chat_history.set_plan(tid, plan)
+        if errored:
+            ctx.chat_history.set_failed(tid, True)
         chat._persisted_seq = last_persisted
 
 
@@ -188,6 +199,28 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
     if thread is not None and chat is not None:
         thread["live"] = {**_chat_payload(chat), "after": int(getattr(chat, "_persisted_seq", 0))}
     return thread
+
+
+def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "") -> list[dict]:
+    """The saved conversations, each with what it is doing now (GN-114).
+
+    `state` is "approval" (a live agent waits for the owner), "running" (a live agent is
+    in a turn), "failed" (its last turn ended in an error and nobody wrote since) or "".
+    Only agent threads can be live on the server; a local model's turn lives in the page.
+    """
+    threads = ctx.chat_history.list_threads(limit=limit, query=query)
+    for thread in threads:
+        chat = ctx.agent_chats.for_thread(thread["id"])
+        if chat is not None and chat.pending:
+            state = "approval"
+        elif chat is not None and chat.busy:
+            state = "running"
+        elif thread.get("failed"):
+            state = "failed"
+        else:
+            state = ""
+        thread["state"] = state
+    return threads
 
 
 async def _json_body(request: Request) -> dict:
@@ -222,8 +255,8 @@ async def chat_page(
     if not model and active_thread and active_thread["agent"] == "local" and active_thread["model"]:
         model = active_thread["model"]
 
-    threads = await asyncio.to_thread(ctx.chat_history.list_threads, limit=60)
-    view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
+    threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
+    view =await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
     ids = [m["id"] for m in view["models"]]
     running = [m["id"] for m in view["models"] if m["status"] in ("running", "external")]
     selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
@@ -301,7 +334,15 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "history_empty": t["chat_history_empty"], "history_empty_hint": t["chat_history_empty_hint"],
         "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],
         "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
-        "rename": t["chat_rename"], "del": t["chat_delete"], "del_confirm": t["chat_delete_confirm"],
+        "rename": t["chat_rename"], "del": t["chat_delete"],
+        # GN-115: delete with Undo, rename in place, Quote, fold long messages, send/queue/stop.
+        **{key: t["chat_" + key] for key in (
+            "deleted", "undo", "delete_failed", "rename_failed", "quote", "show_more", "show_less",
+            "queue", "rename_label")},
+        # GN-114: time and state in the conversation list.
+        **{key: t["chat_" + key] for key in (
+            "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
+            "state_failed", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
         **{key: t[key] for key in (
@@ -358,6 +399,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
             "ctx_compacted_to": t["ctx_compacted_to"], "ctx_compact_failed": t["ctx_compact_failed"],
+            # GN-116: the usage-limit card.
+            **{key: t[key] for key in (
+                "limit_title", "limit_resets", "limit_unknown", "limit_send", "limit_scheduled",
+                "limit_cancel", "limit_switch", "limit_left", "limit_state_sent", "limit_state_skipped",
+                "limit_state_failed", "limit_state_cancelled", "limit_loading")},
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -403,7 +449,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
 
 @router.get("/api/chat-threads")
 async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=200), ctx: AppContext = CTX):
-    threads = await asyncio.to_thread(ctx.chat_history.list_threads, limit=limit, query=q)
+    threads = await asyncio.to_thread(_list_threads, ctx, limit=limit, query=q)
     return JSONResponse({"threads": threads})
 
 
@@ -785,6 +831,72 @@ async def agents_events(request: Request, chat_id: str, after: int = Query(0, ge
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _agent_availability(ctx: AppContext) -> dict[str, str]:
+    """{agent: "" when this computer can chat with it, "missing" otherwise}, for ranking where to switch."""
+    finders = {"claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn,
+               "gemini": ctx.find_agy_fn, "opencode": ctx.find_opencode_fn}
+    return {agent: ("" if finder() else "missing") for agent, finder in finders.items()}
+
+
+def _limit_card(ctx: AppContext, agent: str, text: str, chat: Any | None) -> dict:
+    """The data behind the usage-limit card (GN-116). Reads quota readings and looks for the
+    agents' programs: it blocks, so the route runs it in a thread."""
+    windows = quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
+    info = chat_limit.card(agent, text, windows, _agent_availability(ctx))
+    waiting = chat_limit.pending(chat) if chat is not None else None
+    info["scheduled"] = waiting["at"] if waiting else None
+    # Only a live conversation can send again, and only a message that can be sent as it was.
+    info["can_resend"] = bool(chat is not None and chat.alive and chat_limit.last_message(chat))
+    return info
+
+
+@router.get("/api/chat-limit")
+async def chat_limit_card(agent: Literal["claude-code", "codex", "gemini", "opencode"], chat: str = "",
+                          text: str = Query("", max_length=1000), ctx: AppContext = CTX):
+    """What the usage-limit card shows. `chat` (the live conversation) adds whether a resend is waiting."""
+    live = ctx.agent_chats.get(chat) if chat else None
+    if live is not None and live.agent != agent:
+        live = None
+    if live is not None:
+        text = chat_limit.last_limit_text(live) or text
+    return JSONResponse(await asyncio.to_thread(_limit_card, ctx, agent, text, live))
+
+
+@router.post("/api/agents/{chat_id}/resend")
+async def agents_resend(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """"Send at reset": the owner's last message goes again once the limit that stopped
+    this turn has reset. The reset time is worked out here, not taken from the page."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    text = chat_limit.last_limit_text(chat)
+    if text is None:
+        raise _agent_error(ctx, LimitError("limit_err_not_limit"))
+    info = await asyncio.to_thread(_limit_card, ctx, chat.agent, text, chat)
+    if info["resets_at"] is None:
+        raise _agent_error(ctx, LimitError("limit_err_time"))
+
+    def fire(prompt_text: str, note: str) -> None:
+        # The same as the owner sending it: started here, so it is saved here too.
+        outcome = chat.submit(prompt_text, note=note, flags={"resent": True})
+        tid = getattr(chat, "_thread_id", "")
+        if tid and outcome == "started":
+            ctx.chat_history.append_message(tid, "user", note)
+
+    try:
+        chat_limit.schedule(chat, info["resets_at"], fire)
+    except LimitError as exc:
+        raise _agent_error(ctx, exc) from exc
+    info["scheduled"] = info["resets_at"]
+    return JSONResponse(info, status_code=202)
+
+
+@router.post("/api/agents/{chat_id}/resend/cancel")
+async def agents_resend_cancel(request: Request, chat_id: str, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    return JSONResponse({"cancelled": chat_limit.cancel(chat)})
 
 
 @router.post("/api/agents/{chat_id}/permission")

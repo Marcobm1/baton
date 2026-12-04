@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import re
 import sqlite3
 import threading
@@ -278,6 +279,19 @@ class TaskStore:
             ).fetchall()
         return [_task_from_row(row) for row in rows]
 
+    def maybe_waiting_on_owner(self) -> list[Task]:
+        """Tasks that may be waiting on the owner (GN-112), newest first.
+
+        A cheap pre-filter for the "Needs you" badge drawn on every page: unmerged
+        pull requests and owner checkpoints. `task_card.needs_owner` has the last word."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute(
+                "SELECT * FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0) "
+                "OR (status = 'queued' AND message LIKE 'Waiting at an owner checkpoint%') "
+                "ORDER BY created_at DESC").fetchall()
+        return [_task_from_row(r) for r in rows]
+
     def for_thread(self, thread_id: str) -> list[Task]:
         """The workers a chat conversation launched (CH-07), oldest first."""
         with db_connect(self.dir) as conn:
@@ -355,8 +369,12 @@ class TaskStore:
 
     def log_mtime(self, task_id: str) -> float | None:
         """When the task's log last grew (None without a log); cheaper than reading it."""
+        stat = self.log_stat(task_id)
+        return stat.st_mtime if stat else None
+
+    def log_stat(self, task_id: str) -> os.stat_result | None:
         try:
-            return (self.logs / f"{task_id}.log").stat().st_mtime
+            return (self.logs / f"{task_id}.log").stat()
         except OSError:
             return None
 

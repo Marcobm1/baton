@@ -59,14 +59,89 @@ function setFolder() {
   }
 }
 
+// GN-121: "Reuse a recent task": the newest local tasks of the chosen repository,
+// fetched from /api/recent-tasks. Picking one fills the title, details, agent, model
+// and effort; nothing is sent until the owner presses the submit button.
+const recent = document.querySelector("#recent-tasks");
+const recentList = document.querySelector("#recent-list");
+const recentNote = document.querySelector("#recent-note");
+let recentAsk = 0;
+
+// Sets a text field the way typing would, so the draft code (drafts.js) sees it.
+function setText(field, text) {
+  field.value = text;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function applyTask(task) {
+  setText(form.elements.title, task.title);
+  setText(form.elements.details, task.details);
+  const radio = form.querySelector(`input[name="where"][value="local:${task.agent}"]`);
+  if (radio && !radio.disabled) {            // an agent this computer lost keeps the current one
+    radio.checked = true;
+    setAgent();
+    if (task.agent === "opencode" && openCode) {
+      const select = openCode.querySelector("select");
+      if ([...select.options].some(o => o.value === task.model)) select.value = task.model;
+      setOpenCodeWarning();
+    } else if ([...model.options].some(o => o.value === task.model)) {
+      model.value = task.model;
+      setEfforts();
+      if ([...effort.options].some(o => o.value === task.effort)) effort.value = task.effort;
+    }
+  }
+  recentNote.textContent = recent.dataset.filled.replace("%s", task.title);
+  recentNote.hidden = false;
+  form.elements.title.focus();
+}
+
+async function loadRecent() {
+  if (!recent) return;
+  const ask = ++recentAsk;
+  const repo = form.elements.repo.value;
+  recentNote.hidden = true;
+  let tasks = [];
+  try {
+    const response = await fetch(`/api/recent-tasks?repo=${encodeURIComponent(repo)}`, { credentials: "same-origin" });
+    if (!response.ok) throw new Error(String(response.status));
+    tasks = (await response.json()).tasks;
+  } catch (error) {
+    if (ask !== recentAsk) return;
+    recentList.replaceChildren();
+    recent.hidden = false;                   // say so once instead of hiding a feature that failed
+    recentNote.textContent = recent.dataset.error;
+    recentNote.hidden = false;
+    return;
+  }
+  if (ask !== recentAsk) return;             // the repository changed again meanwhile
+  recentList.replaceChildren(...tasks.map(task => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "recent-pick";
+    const title = document.createElement("span");
+    title.textContent = task.title;
+    const meta = document.createElement("span");
+    meta.className = "small muted";
+    meta.textContent = [task.agent, task.model, task.effort].filter(Boolean).join(" · ");
+    button.append(title, meta);
+    button.addEventListener("click", () => applyTask(task));
+    item.append(button);
+    return item;
+  }));
+  recent.hidden = !tasks.length;
+  if (!tasks.length) recent.open = false;
+}
+
 form.addEventListener("change", event => {
-  if (event.target.name === "repo") { setFolder(); setAgent(); }
+  if (event.target.name === "repo") { setFolder(); setAgent(); loadRecent(); }
   if (event.target.name === "where") setAgent();
   if (event.target === model) setEfforts();
   if (event.target.name === "oc_model") setOpenCodeWarning();
 });
 setFolder();
 setAgent();
+loadRecent();
 
 // Start with the recommended (or last used) model and effort. The server has
 // already checked that they exist on this computer.

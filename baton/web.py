@@ -340,6 +340,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
+    # GN-112: the "Needs you" badge on Tasks (sidebar and phone tab bar) on every page.
+    templates.env.globals["needs_you_keys"] = lambda: task_card.needs_owner_keys(store.maybe_waiting_on_owner())
+    templates.env.globals["needs_owner_key"] = task_card.needs_owner_key
     static_v = templates.env.globals["css_v"]
 
     ctx = AppContext(
@@ -515,11 +518,18 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return response
 
     @app.middleware("http")
+    async def mark_huo(request: Request, call_next):
+        # GN-118: the offline page tells Huo's own answers from a proxy's gateway error.
+        response = await call_next(request)
+        response.headers["X-Huo"] = "1"
+        return response
+
+    @app.middleware("http")
     async def require_auth(request: Request, call_next):
         if not auth_enabled:
             return await call_next(request)
         path = request.url.path
-        if (path in ("/healthz", "/manifest.webmanifest") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):
+        if (path in ("/healthz", "/manifest.webmanifest", "/sw.js") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):
             return await call_next(request)
         if path == "/login" and request.method in ("GET", "HEAD", "POST"):
             return await call_next(request)

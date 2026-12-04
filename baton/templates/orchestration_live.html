@@ -5,7 +5,7 @@
    and then the script reloads the whole page instead of swapping this part. #}
 {% set a = o.actions %}
 <div class="orch-live-body" data-seq="{{ o.sequence }}"
-     data-phase="{{ o.state }}|{{ a.confirm_lead }}|{{ a.recommend_again }}|{{ a.retry_plan }}|{{ a.approve_mandate }}|{{ a.approve_attempt }}|{{ a.resume }}|{{ a.override|join(',') }}|{{ a.settle|join(',') }}|{{ o.planning }}"
+     data-phase="{{ o.state }}|{{ a.confirm_lead }}|{{ a.recommend_again }}|{{ a.retry_plan }}|{{ a.replan }}|{{ a.approve_mandate }}|{{ a.approve_attempt }}|{{ a.resume }}|{{ a.override|join(',') }}|{{ a.settle|join(',') }}|{{ o.planning }}"
      data-closed="{{ '1' if o.closed else '' }}">
   <div class="orch-status">
     <span class="th-pill is-{{ o.state }}">{{ t.get('or_st_' ~ o.state, o.state) }}</span>

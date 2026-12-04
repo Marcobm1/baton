@@ -224,7 +224,7 @@ def test_task_page_running_and_last_step_times(app):
                  'data-running-fmt="running %s"', 'data-idle-fmt="last step %s ago"'):
         assert attr in timing, attr
 
-    snap = _task_snapshot(client.app.state.ctx, store.get("live"))
+    snap = _task_snapshot(client.app.state.ctx, store.get("live"), mtime=store.log_mtime("live"), progress="")
     assert snap["started_at"] == pytest.approx(now - 360)
     assert snap["activity_at"] == pytest.approx(now - 180, abs=2)
 

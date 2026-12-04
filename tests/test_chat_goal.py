@@ -317,6 +317,33 @@ def test_a_turn_that_went_wrong_never_continues_and_the_owner_always_goes_first(
         assert chat._goal_after_turn(False) is not None
 
 
+def test_a_goal_whose_first_turn_ends_at_once_is_announced_ended_only_once():
+    # The turn runs on its own thread; seen in CI (2026-12-04): it ended the goal before
+    # start_goal announced it, so the page got two "ended" events. Here the turn ends inside prompt().
+    class Chat(PromptQueue, GoalState):
+        def __init__(self):
+            self.cond, self.events, self.pending = threading.Condition(), [], {}
+            self.busy, self.alive = False, True
+            self._queue_init()
+            self._goal_init()
+
+        def emit(self, kind, /, **data):
+            with self.cond:
+                self.events.append({"type": kind, **data})
+
+        def prompt(self, text, note="", **flags):
+            self.emit("user", text=text, note=note, **flags)
+            self.emit("text", text="GOAL-DONE")
+            self.emit("done", reason="end_turn")
+            with self.cond:
+                self._goal_after_turn(False)
+
+    chat = Chat()
+    chat.start_goal(chat_goal.with_rules("x", 3), note="x", cap=3)
+    goals = [e for e in chat.events if e["type"] == "goal"]
+    assert [(e["state"], e["reason"]) for e in goals] == [("ended", "done")]
+
+
 def test_the_quota_a_goal_watches_is_the_agents_own(env, monkeypatch):  # noqa: F811
     left = env["app"].state.agent_chats.quota_left
     windows = [{"provider": "claude", "kind": "5h", "left": 62.0}, {"provider": "claude", "kind": "7d", "left": 8.5},

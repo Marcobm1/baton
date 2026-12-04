@@ -122,6 +122,9 @@
 {% set d = o.draft %}
 <section class="th-card orch-decide">
   <h2>{{ t.or_mandate_title }}</h2>
+  {% if o.mandate_refusal %}
+  <p class="orch-error small" role="status" id="orch-mandate-refusal"><strong>{{ t.or_mandate_refused }}</strong> {{ o.mandate_refusal }}</p>
+  {% endif %}
   <p class="small">{{ t.or_mandate_help }}</p>
   <h3>{{ t.or_grants }}</h3>
   <ul class="orch-caps small">{% for g in d.grants %}<li><code>{{ g }}</code>{% if g in d.writes %} <span class="th-pill is-paused">{{ t.or_write }}</span>{% endif %}</li>{% endfor %}</ul>
@@ -169,6 +172,13 @@
     <label class="th-check"><input type="checkbox" name="allow_replanning" value="1"> <span>{{ t.or_replanning }}</span></label>
     <label class="th-check orch-approve"><input type="checkbox" name="approve" value="1" required> <span>{{ t.or_approve_check }}</span></label>
     <div class="th-actions"><span class="muted small">{{ t.or_no_merge }}</span><button type="submit" class="btn primary">{{ t.or_approve }}</button></div>
+  </form>
+  {% endif %}
+  {% if a.replan %}
+  <form class="orch-replan" method="post" action="/townhall/orchestrations/{{ o.id }}/new-plan">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="muted small">{{ t.or_replan_help }}</p>
+    <button type="submit" class="btn">{{ t.or_replan }}</button>
   </form>
   {% endif %}
 </section>

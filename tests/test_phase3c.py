@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import time
+from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 
 from baton import usage, web
 from baton.config import Settings
+from baton.routes import tasks as task_routes
 from baton.task_report import format_gemini_log, format_task_log, task_report
 from baton.task_store import Task, TaskStore
 
@@ -70,7 +74,8 @@ def test_format_gemini_log_and_task_page_rendering(tmp_path):
     assert "[result] SUCCESS" in html
 
 
-def test_task_sse_streams_live_updates_and_closes_on_finish(tmp_path):
+@pytest.mark.parametrize(("query", "interval"), [("", 0.03), ("?hidden=1", 0.3)])
+def test_task_sse_streams_live_updates_and_closes_on_finish(tmp_path, monkeypatch, query, interval):
     app = web.create_app(Settings(data_dir=tmp_path, lang="en"))
     app.state.ctx.task_sse_poll = 0.03
     store = app.state.ctx.store
@@ -88,26 +93,45 @@ def test_task_sse_streams_live_updates_and_closes_on_finish(tmp_path):
     page = client.get("/tasks/live-1").text
     assert "/static/task-live.js" in page
     assert 'data-task-id="live-1"' in page
+    assert page.index('id="task-log"') < page.index('id="task-details"')
     assert "setInterval" not in page
 
     # Unknown task returns 404.
     assert client.get("/api/tasks/missing/events").status_code == 404
 
-    def finish_soon():
-        time.sleep(0.08)
-        with open(store.log_path(task.id), "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"event": "step_update", "step_update": {"text_delta": "Progress: Step 2.\n"}}) + "\n")
-        task.steps.append("12:00:02 Agent finished (exit code 0)")
-        store.save(task)
-        time.sleep(0.08)
-        task.status = "done"
-        task.finished_at = time.time()
-        store.save(task)
+    reads = []
+    read_log, log_stat = store.read_log, store.log_stat
+    polls = 0
 
-    worker = threading.Thread(target=finish_soon)
-    worker.start()
+    def counted_read(task_id):
+        reads.append(task_id)
+        return read_log(task_id)
+
+    def change_log_on_poll(task_id):
+        nonlocal polls
+        polls += 1
+        if polls == 3:
+            with store.log_path(task.id).open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"event": "step_update", "step_update": {"text_delta": "Progress: Step 2.\n"}}) + "\n")
+        elif polls == 4:
+            task.steps.append("12:00:02 Agent finished (exit code 0)")
+            store.save(task)
+        elif polls == 5:
+            task.status = "done"
+            task.finished_at = time.time()
+            store.save(task)
+        return log_stat(task_id)
+
+    monkeypatch.setattr(store, "read_log", counted_read)
+    monkeypatch.setattr(store, "log_stat", change_log_on_poll)
+    waits = []
+
+    async def record_wait(seconds):
+        waits.append(seconds)
+
+    monkeypatch.setattr(task_routes, "asyncio", SimpleNamespace(to_thread=asyncio.to_thread, sleep=record_wait))
     events: list[tuple[str, dict]] = []
-    with client.stream("GET", "/api/tasks/live-1/events") as resp:
+    with client.stream("GET", "/api/tasks/live-1/events" + query) as resp:
         assert resp.status_code == 200
         assert resp.headers["content-type"].startswith("text/event-stream")
         ev_type = ""
@@ -116,15 +140,33 @@ def test_task_sse_streams_live_updates_and_closes_on_finish(tmp_path):
                 ev_type = line[7:].strip()
             elif line.startswith("data: "):
                 events.append((ev_type, json.loads(line[6:])))
-    worker.join(5.0)
-
     updates = [data for kind, data in events if kind == "update"]
     dones = [data for kind, data in events if kind == "done"]
-    assert len(updates) >= 2
-    assert any("Step 1." in u["log"] for u in updates)
-    assert any("Step 2." in u["log"] and '{"event":' not in u["log"] for u in updates)
+    assert len(updates) == 4
+    assert updates[0]["log_patch"] == {
+        "start": 0, "from": 0, "lines": ["== Running Gemini…", "Progress: Step 1."],
+    }
+    assert updates[1]["log_patch"] == {"start": 0, "from": 2, "lines": ["Progress: Step 2."]}
+    assert updates[2]["last_step"] == task.steps[-1]
+    assert "log_patch" not in updates[2]
+    assert "log_patch" not in updates[3]
+    assert len(reads) == 3  # initial, append, and completion; unchanged polls only stat
+    assert waits == [interval] * 5
     assert updates[-1]["status"] == "done"
     assert dones == [{"status": "done"}]
+    reopened = client.get("/api/tasks/live-1/events?hidden=1").text
+    assert '"lines": ["== Running Gemini…", "Progress: Step 1.", "Progress: Step 2."]' in reopened
+
+
+def test_log_patch_slides_repeated_lines_and_replaces_changed_suffix():
+    from baton.routes.tasks import _log_patch, _log_window
+
+    old = _log_window("codex", "repeat\n" * 199 + "part")
+    current = _log_window("codex", "repeat\n" * 199 + "partial\nnew\n")
+    assert _log_patch(old, current) == {"start": 1, "from": 199, "lines": ["partial", "new"]}
+    assert _log_patch(current, _log_window("codex", "fresh")) == {
+        "start": 0, "from": 0, "lines": ["fresh"],
+    }
 
 
 def test_task_sse_respects_access_key_auth(tmp_path):

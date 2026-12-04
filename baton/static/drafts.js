@@ -233,6 +233,9 @@
   });
 
   window.BatonDrafts = {
+    // Leaves `value` as the draft of the chat composer under `key` ("chat:<agent>:new"), for the
+    // page that opens next (the usage-limit card's "Switch to", GN-116).
+    stash: function (key, value) { write(key, { text: String(value || "") }); },
     // Keeps one chat textarea; call switchTo("chat:<agent>:<thread or new>") to start.
     field: function (el, options) {
       options = options || {};

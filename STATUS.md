@@ -4,8 +4,8 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "\"Needs you\" badge on Tasks with seen state and \"Mark all seen\""
-updated: 2026-12-03
-updated_by: codex
+updated: 2026-12-04
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -43,6 +43,26 @@ links:
   Recommended: claude-code, sonnet, high
 - [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
   Recommended: claude-code, sonnet, high
+### Orchestration fixes from the HU-05 pilot (HP)
+- [ ] [GN-129] Run a plan's named checks on the host and give their output to the reviewer as evidence
+  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-129-run-a-plans-named-checks-on-the-host-and-give-their-output-to-the-reviewer-as-evidence)
+  Recommended: claude-code, opus, high
+- [ ] [GN-124] When the lead's plan fails validation, give it the error and ask once more
+  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-124-when-the-leads-plan-fails-validation-give-it-the-error-and-ask-once-more)
+  Recommended: claude-code, opus, high
+- [ ] [GN-125] Let the owner ask for a new plan after a mandate is refused
+  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-125-let-the-owner-ask-for-a-new-plan-after-a-mandate-is-refused)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-126] Say "stale" and offer "Refresh now" when a quota reading is too old
+  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-126-say-stale-and-offer-refresh-now-when-a-quota-reading-is-too-old)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-127] Plan view: list each capability once, one per line
+  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-127-plan-view-list-each-capability-once-one-per-line)
+  Recommended: claude-code, sonnet, high
+- [ ] [GN-128] Propose how OpenCode can work in orchestration (docs only, Marco decides)
+  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-128-propose-how-opencode-can-work-in-orchestration-docs-only-marco-decides)
+  Recommended: claude-code, opus, high
+
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
@@ -68,9 +88,9 @@ links:
 - 2026-12-02 (gemini): GN-88: isolate desktop rail vs chat drawer `[data-sidebar-toggle]`, restore focus on Escape across menus/popovers/`<dialog>`s, vary status dots by shape, and enforce 44 px phone targets ([docs](docs/design.md#accessible-script-built-menus-and-dialogs-gn-88-2026-12-02)).
 
 ## Log
+- 2026-12-04 (claude-code): mapped GN-129 (host-run named checks), the HU-05 pilot's open blocker.
+- 2026-12-04 (claude-code): mapped GN-124–128, follow-ups from the HU-05 pilot.
 - 2026-12-04 (claude-code): a managed repository task starts from its prerequisites' commits (HU-05: the verify task never saw the implement task's work).
 - 2026-12-04 (claude-code): the runner discards Python caches a worker's run created before the write-scope check (HU-05 pilot paused twice on `__pycache__`).
 - 2026-12-04 (claude-code): HU-05 pilot gaps: OpenCode off in orchestration (sandbox has no credentials), workers write no .pyc/pytest cache, agents image gets python + pytest (rebuild needed) ([doc](docs/orchestration-bridge.md#what-the-hu-05-pilot-found-in-the-sandbox-2026-12-04)).
 - 2026-12-03 (claude-code): Town Hall pin moved to 78a923e (townhall #39): capability scopes the mandate would refuse now fail when the plan is drafted, and the prompt explains each scope.
-- 2026-12-03 (claude-code): Town Hall pin moved to 758bf2c (townhall #38): the plan prompt spells out the artifact shape and that commit/open_pr are refused.
-- 2026-12-03 (claude-code): Town Hall pin moved to b3e9611 (townhall #37): the lead's plan prompt now names the valid operations; the HU-05 pilot's first plan had been refused for `"read"`.

@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import os
 import shutil as shutil  # re-exported for tests patching runner.shutil.which
+import re
 import subprocess
 import threading
 import time
@@ -76,6 +77,7 @@ from .task_map import execution_items, execution_order
 from .task_queue import StaleQueue, move_tasks, ordered_queue, queue_version
 from .task_models import catalog
 from .task_store import (
+    PREREQUISITE_PREFIX,
     PRIORITIES as PRIORITIES,
     Cancelled as Cancelled,
     LeftOpen as LeftOpen,
@@ -100,6 +102,8 @@ from .worktree import (
     task_worktree_path,
 )
 
+
+_COMMIT_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
 class LocalRepos(_BaseLocalRepos):
     """LocalRepos wired to runner._remote_repo so legacy test patches keep working."""
@@ -922,6 +926,27 @@ class Runner:
             except (OSError, attempt_workspace.StagingError) as exc:
                 self._log(task, f"!! The attempt workspace was not removed ({type(exc).__name__})")
 
+    def _prerequisite_ref(self, task: Task, repo_dir: Path) -> str:
+        """A managed task that follows other tasks starts from their commits (HU-05
+        pilot): the one that contains all the others. Commits that went separate
+        ways cannot be combined here, so the attempt fails instead of silently
+        dropping one task's work."""
+        shas = task.start_from[len(PREREQUISITE_PREFIX):].split(",")
+        if not shas or any(not _COMMIT_SHA.fullmatch(sha) for sha in shas):
+            raise RuntimeError("The prerequisite commits recorded for this task are not valid.")
+        for sha in shas:
+            try:
+                self._git(repo_dir, "rev-parse", "--verify", f"{sha}^{{commit}}")
+            except RuntimeError as exc:
+                raise RuntimeError(f"A prerequisite commit ({sha[:12]}) is no longer in the clone.") from exc
+        for tip in shas:
+            if all(other == tip or self._git(repo_dir, "merge-base", other, tip, check=False) == other
+                   for other in shas):
+                self._log(task, f"== Starting from the prerequisite commit {tip[:12]}")
+                return tip
+        raise RuntimeError("The prerequisite tasks changed the repository on separate lines of work; "
+                           "Baton cannot combine them for this task yet.")
+
     def _start_ref(self, task: Task, repo_dir: Path) -> str:
         """Where the task's worktree starts: `origin/<base>`, or for a follow-up of a
         task whose PR was open when it was created, that PR's branch (GN-86).
@@ -934,6 +959,8 @@ class Runner:
         pr_branch = task.start_from
         if not pr_branch:
             return base_ref
+        if task.policy_key and pr_branch.startswith(PREREQUISITE_PREFIX):
+            return self._prerequisite_ref(task, repo_dir)
         if not is_task_branch(pr_branch) or task.policy_key:
             task.start_from = ""
             self._log(task, f"!! Not a task branch, starting from {base_ref}")

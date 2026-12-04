@@ -821,6 +821,10 @@ class Runner:
                       ) -> tuple[bool, str, attempt_workspace.StagedChanges]:
         """DS-03 Check 6 on the staging folder, before anything is published."""
         assert self.policy_bridge is not None
+        cached = attempt_workspace.discard_python_caches(staged)
+        if cached:
+            self._log(task, f"== Discarded {cached} Python cache file(s) the run created "
+                            "(__pycache__, .pytest_cache); they are never published")
         change = attempt_workspace.changes(staged)
         ok, reason = self.policy_bridge.verify_completion(
             task, changed_paths=change.changed, deleted_paths=change.deleted, complete=True,

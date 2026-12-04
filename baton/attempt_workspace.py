@@ -156,6 +156,40 @@ def stage(source: Path, parent: Path, include: Callable[[str], bool], *,
     return staged
 
 
+def discard_python_caches(staged: StagedAttempt) -> int:
+    """Delete the Python caches a worker's run created, before the write-scope check.
+
+    Running Python or pytest writes `__pycache__/*.pyc` and `.pytest_cache/`; the
+    check reported them as writes outside the grant and paused the workflow (HU-05
+    pilot, 2026-12-04; the agent did not honour PYTHONDONTWRITEBYTECODE). Only a
+    cache folder with no links and nothing that was staged is removed, and a
+    `__pycache__` only if every file in it is a `.pyc`; anything else stays and is
+    reported as before. The staging copy is never published as a whole, so this
+    publishes nothing new. Returns the number of files removed."""
+    removed = 0
+    for current, dirs, _files in os.walk(staged.root, followlinks=False):
+        here = Path(current)
+        for name in list(dirs):
+            if name not in ("__pycache__", ".pytest_cache"):
+                continue
+            folder = here / name
+            if folder.is_symlink():
+                continue
+            entries = list(_walk(folder))
+            rels = [(folder / rel).relative_to(staged.root).as_posix() for rel, _full, _link in entries]
+            if any(link for _rel, _full, link in entries) or any(r in staged.baseline for r in rels):
+                continue
+            if any(p.is_symlink() for p in folder.rglob("*")):
+                continue
+            if name == "__pycache__" and not all(rel.endswith(".pyc") and "/" not in rel
+                                                 for rel, _full, _link in entries):
+                continue
+            _rmtree(folder)
+            dirs.remove(name)
+            removed += len(entries)
+    return removed
+
+
 def changes(staged: StagedAttempt) -> StagedChanges:
     """List every file the worker created, modified or deleted in the staging folder."""
     seen: dict[str, str] = {}

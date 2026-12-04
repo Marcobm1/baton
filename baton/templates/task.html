@@ -13,7 +13,9 @@
 {% block refresh %}{% endblock %}
 {% block main %}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if task.status_project_id %}<a class="back-link back-to-map" href="/p/{{ task.status_project_id|urlencode }}?tab=map{% if task.status_task_id %}#{{ task.status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
-<article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"
+{# GN-112: opening a task that waits on the owner counts as seeing it (static/needs-you.js). #}
+{% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
+<article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}
          data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}" data-no-log="{{ t.no_log }}">
   <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% endif %}</h2>
   <p class="c-meta small">{{ task.repo|repo_label }} · {{ agents.get(task.agent, task.agent) }}

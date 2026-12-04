@@ -623,6 +623,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-04 (baton status compact)
 
 ### Log
+- 2026-12-04 (claude-code): mapped GN-129 (host-run named checks), the HU-05 pilot's open blocker.
 - 2026-12-04 (claude-code): mapped GN-124–128, follow-ups from the HU-05 pilot.
 - 2026-12-04 (claude-code): a managed repository task starts from its prerequisites' commits (HU-05: the verify task never saw the implement task's work).
 - 2026-12-04 (claude-code): the runner discards Python caches a worker's run created before the write-scope check (HU-05 pilot paused twice on `__pycache__`).
@@ -635,6 +636,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.
 
 ### Done recently
+- 2026-12-04: GN-124: a lead plan that Town Hall's validation refuses goes back to the lead once, with the refusal quoted as data; both attempts are journaled ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
 - 2026-12-04: GN-129: Huo runs a plan's `run_check` from the owner's `named-checks.json` (no network, time limit) and the reviewer gets exit code and output as evidence ([docs](docs/named-checks.md)).
 - 2026-12-03: The OpenCode Go card works again: Huo sends its own User-Agent (Cloudflare refused Python's default with error 1010, shown as "no Go subscription").
 - 2026-12-03: GN-123: when opencode.ai refuses the Go key, Quotas shows OpenCode's reason (never the key).

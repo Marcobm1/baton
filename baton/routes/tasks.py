@@ -76,7 +76,7 @@ async def tasks_page(
         query=query, has_history=bool(everything),
         filters_on=sum([status != "all", bool(repo), bool(agent), pr_on]),
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
-        history=page, cards=cards,
+        history=page, cards=cards, needs_keys=task_card.needs_owner_keys(tasks),
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), priorities=PRIORITIES, any_running=bool(active),
     )
 

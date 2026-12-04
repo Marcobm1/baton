@@ -13,6 +13,12 @@
   </div>
 </div>
 <div id="tasks-live" data-live="{{ 10 if any_running else 60 }}">
+{# GN-112: "N new for you · Mark all seen". Only static/needs-you.js knows what was seen, so it
+   shows this bar; data-needs-you-live carries the fresh keys to the badges after a live update. #}
+<div class="needs-bar" data-needs-bar data-needs-you-live="{{ needs_keys|join(' ') }}" hidden>
+  <span class="needs-bar-text" data-needs-count data-fmt="{{ t.needs_you_new }}"></span>
+  <button type="button" class="btn ghost small" data-needs-mark-all>{{ icon('check') }} {{ t.needs_mark_all }}</button>
+</div>
 {% if not tasks %}
 <div class="empty-state" data-empty-state="tasks">
   <span class="empty-icon" aria-hidden="true">{{ icon('tasks') }}</span>
@@ -27,10 +33,11 @@
 {# GN-110: each row is a three-line card.
    1. status stripe + title + when (finished, started or created)
    2. status word · failure word / "Your turn" / last step / queue place / summary's first line
+   A "Your turn" row carries its "Needs you" key; static/needs-you.js marks it "New" until seen (GN-112).
    3. repo · agent · model · running or ran time · diff · links
    The queue's checkbox, grip and arrows stay outside .task-body for task-queue.js. #}
 {% macro row(x) %}{% set c = cards.get(x.id, {}) %}{% set l2 = c.line2 or {} %}
-  <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}"{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
+  <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}"{% if c.needs_key %} data-needs-key="{{ c.needs_key }}"{% endif %}{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
     {% if x.id in queue %}<input type="checkbox" class="queue-check" aria-label="{{ x.title }}">
     <span class="queue-moves">
       <span class="queue-grip" aria-hidden="true">⠿</span>
@@ -40,6 +47,7 @@
     <div class="task-body">
       <div class="task-line1">
         <a class="task-title" href="/tasks/{{ x.id }}">{{ x.title }}</a>
+        {% if c.needs_key %}<span class="needs-new" hidden>{{ t.needs_new }}</span>{% endif %}
         {% if c.when_text %}<time class="task-when small" datetime="{{ c.when_iso }}" title="{{ c.when|when }}">{{ c.when_text }}</time>{% endif %}
       </div>
       <div class="task-line2 small">

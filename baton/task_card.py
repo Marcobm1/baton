@@ -146,6 +146,22 @@ def needs_owner(task) -> bool:
     return task.status == "queued" and (task.message or "").startswith("Waiting at an owner checkpoint")
 
 
+def needs_owner_key(task) -> str:
+    """What the "Needs you" badge counts for a task (GN-112), or "" when it waits on nobody.
+
+    "<id>:pr" for an open pull request and "<id>:checkpoint" for an owner checkpoint,
+    so a task seen at its checkpoint counts again when it later opens a pull request.
+    The browser keeps the keys already seen in localStorage (static/needs-you.js)."""
+    if not needs_owner(task):
+        return ""
+    return f"{task.id}:{'pr' if task.status == 'done' else 'checkpoint'}"
+
+
+def needs_owner_keys(tasks) -> list[str]:
+    """The badge's keys for these tasks, in their order, without the ones that wait on nobody."""
+    return [key for key in map(needs_owner_key, tasks) if key]
+
+
 def card(task, now: float, t: dict, log_mtime: float | None = None) -> dict:
     """What the three lines of a task's row show, besides title, repo and agent.
 
@@ -157,7 +173,7 @@ def card(task, now: float, t: dict, log_mtime: float | None = None) -> dict:
       {"kind": "text", "text": "..."}                    the summary's first line or the message
       {"kind": ""}                                       nothing to say
     """
-    out: dict = {"line2": {"kind": ""}, "when": None, "duration": "", "stale": False, "idle": ""}
+    out: dict = {"line2": {"kind": ""}, "when": None, "duration": "", "stale": False, "idle": "", "needs_key": ""}
     out["when"] = (task.finished_at if task.finished and task.finished_at else
                    task.started_at if task.status == "running" and task.started_at else task.created_at)
     out["when_text"] = relative_time(out["when"], now, t)
@@ -178,6 +194,7 @@ def card(task, now: float, t: dict, log_mtime: float | None = None) -> dict:
         out["duration"] = t["ran_for"] % short_duration(_took(task))
     if needs_owner(task):
         out["line2"] = {"kind": "turn"}
+        out["needs_key"] = needs_owner_key(task)
     elif task.status == "failed":
         kind = failure_kind(task.message)
         out["line2"] = {"kind": "failed", "word": t["fail_" + kind] if kind else t["st_failed"].capitalize(),

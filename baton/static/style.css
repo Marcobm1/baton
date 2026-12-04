@@ -371,6 +371,20 @@ details > summary::marker { color: var(--faint); }
 .st-done .st-word, .st-sent .st-word { color: var(--ok); }
 .st-failed .st-word { color: var(--bad); }
 .task-line2 .st-word.st-turn { color: var(--accent); }
+/* GN-112: "Needs you" — blue like "Your turn", so it never reads as a red alert. The count
+   drawn by the server waits for static/needs-you.js, which leaves out what was seen. */
+.needs-badge { background: var(--accent); }
+html.js [data-needs-badge]:not([data-counted]) { visibility: hidden; }
+[data-needs-badge][hidden], [data-needs-bar][hidden], .needs-new[hidden] { display: none; }
+.needs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem;
+  margin: 0 0 1rem; padding: .55rem .6rem .55rem .9rem; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); }
+.needs-bar-text { font-weight: 600; min-width: 0; }
+.needs-bar .btn { min-height: 44px; }
+.needs-new { flex: none; align-self: center; padding: .05rem .45rem; border-radius: 999px; background: var(--accent);
+  color: var(--on-accent); font: 700 .66rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.task-card.is-new { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
+.task-card.is-new:hover { background: var(--panel-2); }
 .task-line3 { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .4rem; min-width: 0; }
 .task-line3 > span:first-child { overflow-wrap: anywhere; }
 .stale-text { color: var(--warn); cursor: help; }

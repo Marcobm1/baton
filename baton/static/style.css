@@ -312,6 +312,22 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 .md code, p code, li code { background: var(--panel-2); padding: .05rem .35rem; border-radius: 5px; }
 .log { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .8rem; max-height: 480px;
   overflow: auto; white-space: pre-wrap; font: .78rem/1.55 var(--mono); }
+.task-watch { margin-block: 1rem; }
+.task-watch h3 { margin: 0 0 .4rem; }
+.task-log-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding-block: .35rem;
+  background: var(--panel); }
+.task-log-controls .btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.task-log-controls .btn:disabled { opacity: .55; cursor: default; }
+.task-watch-log { margin: .35rem 0 0; overflow-wrap: anywhere; scroll-margin-bottom: calc(var(--tab-h) + 1rem); }
+.task-watch-log.is-unwrapped { white-space: pre; overflow-wrap: normal; }
+.task-log-line { display: block; min-height: 1.55em; }
+.task-log-line.is-target { outline: 1px solid var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--panel-2)); }
+@media (max-width: 899px) {
+  .task-log-controls { position: sticky; top: max(56px, calc(51px + env(safe-area-inset-top))); z-index: 1; }
+  .task-log-controls .btn { min-height: 44px; }
+  .task-watch-log { max-height: none; overflow: clip; }
+  .task-watch-log.is-unwrapped .task-log-line { overflow: clip; text-overflow: ellipsis; }
+}
 .steps { padding-left: 1.1rem; }
 .tok-table { margin-top: .3rem; font-variant-numeric: tabular-nums; }
 .tok-table th { font: 600 .66rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }

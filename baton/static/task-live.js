@@ -11,7 +11,6 @@
 
   const noStep = root.dataset.noStep || "";
   const noProgress = root.dataset.noProgress || "";
-  const noLog = root.dataset.noLog || "";
 
   const statusEl = document.getElementById("task-status");
   const lastStepEl = document.getElementById("task-last-step");
@@ -79,19 +78,150 @@
       else idle.removeAttribute("title");
     }
   }
-  const timingTimer = timing ? setInterval(renderTiming, 15000) : 0;
+  const timingTimer = timing ? setInterval(function () {
+    if (!document.hidden) renderTiming();
+  }, 15000) : 0;
 
   let lastStatus = initialStatus;
   const url = "/api/tasks/" + encodeURIComponent(taskId) + "/events";
-  const source = new EventSource(url);
+  let source;
+  const updateLog = logEl && watchLog();
 
-  function updateLog(text) {
-    if (!logEl) return;
-    const atBottom = logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 32;
-    logEl.textContent = text || noLog;
-    if (atBottom) {
-      logEl.scrollTop = logEl.scrollHeight;
+  function watchLog() {
+    const toolbar = document.getElementById("task-log-controls");
+    const empty = document.getElementById("task-log-empty");
+    const follow = toolbar.querySelector("[data-log-follow]");
+    const latest = toolbar.querySelector("[data-log-latest]");
+    const error = toolbar.querySelector("[data-log-error]");
+    const wrap = toolbar.querySelector("[data-log-wrap]");
+    const copy = toolbar.querySelector("[data-log-copy]");
+    const feedback = toolbar.querySelector("[data-log-feedback]");
+    const mobile = matchMedia("(max-width: 899px)");
+    const tabBar = document.querySelector(".tab-bar");
+    const rows = logEl.children;
+    const errorLine = /^\s*!!\s|(?:^|[\s\[\]()>|■│])(?:[\w]*Error|ERROR|error)\b\s*[:\]]|stream error|"type"\s*:\s*"(?:error|turn\.failed)"|^== Agent finished \(exit code -?[1-9]\d*\)/;
+    let first = Number(logEl.dataset.start);
+    let following = false;
+    let lastError;
+    let highlighted;
+
+    function nearLatest() {
+      if (!rows.length) return true;
+      if (!mobile.matches) return logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 32;
+      const end = logEl.getBoundingClientRect().bottom;
+      return end >= toolbar.getBoundingClientRect().bottom &&
+        end <= innerHeight - (tabBar?.offsetHeight || 0) + 32;
     }
+
+    function setFollowing(value) {
+      following = value;
+      follow.textContent = value ? follow.dataset.following : follow.dataset.follow;
+      follow.setAttribute("aria-label", follow.dataset.follow);
+      follow.setAttribute("aria-pressed", String(value));
+    }
+
+    function jumpToLatest() {
+      setFollowing(true);
+      if (!rows.length || document.hidden) return;
+      if (mobile.matches) {
+        logEl.scrollIntoView({block: "end", inline: "nearest"});
+      } else {
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+    }
+
+    function refreshControls() {
+      lastError = Array.from(rows).reverse().find(row => errorLine.test(row.textContent));
+      error.disabled = !lastError;
+      logEl.hidden = latest.disabled = copy.disabled = wrap.disabled = !rows.length;
+      empty.hidden = !!rows.length;
+    }
+
+    async function copyLog() {
+      const text = Array.from(rows, row => row.textContent).join("\n");
+      try {
+        if (navigator.clipboard) {
+          await navigator.clipboard.writeText(text);
+        } else {
+          // LAN pages on plain HTTP cannot use the Clipboard API.
+          const area = document.createElement("textarea");
+          area.value = text;
+          area.readOnly = true;
+          area.style.cssText = "position:fixed;opacity:0";
+          document.body.append(area);
+          try {
+            area.select();
+            if (!document.execCommand("copy")) throw new Error("copy");
+          } finally {
+            area.remove();
+            copy.focus({preventScroll: true});
+          }
+        }
+        feedback.textContent = copy.dataset.copied;
+      } catch (_err) {
+        feedback.textContent = copy.dataset.copyFailed;
+      }
+    }
+
+    follow.addEventListener("click", () => following ? setFollowing(false) : jumpToLatest());
+    latest.addEventListener("click", jumpToLatest);
+    error.addEventListener("click", function () {
+      if (!lastError) return;
+      setFollowing(false);
+      highlighted?.classList.remove("is-target");
+      highlighted = lastError;
+      highlighted.classList.add("is-target");
+      highlighted.tabIndex = -1;
+      highlighted.focus({preventScroll: true});
+      if (mobile.matches) {
+        highlighted.scrollIntoView({block: "center", inline: "nearest"});
+      } else {
+        logEl.scrollTop += highlighted.getBoundingClientRect().top -
+          logEl.getBoundingClientRect().top - logEl.clientHeight / 3;
+      }
+    });
+    wrap.addEventListener("click", function () {
+      const unwrapped = logEl.classList.toggle("is-unwrapped");
+      wrap.setAttribute("aria-pressed", String(!unwrapped));
+      if (following) jumpToLatest();
+    });
+    copy.addEventListener("click", copyLog);
+    function pauseIfAway() {
+      if (following && !document.hidden && !nearLatest()) setFollowing(false);
+    }
+    window.addEventListener("scroll", pauseIfAway, {passive: true});
+    logEl.addEventListener("scroll", pauseIfAway, {passive: true});
+    mobile.addEventListener("change", pauseIfAway);
+    toolbar.hidden = false;
+    refreshControls();
+    // On a phone, keep the page at the top if opening the log would move it.
+    setFollowing(!mobile.matches || nearLatest());
+    if (following && !mobile.matches) jumpToLatest();
+
+    return function applyLogPatch(patch) {
+      const {start, from, lines} = patch;
+      if (start < first || start >= first + rows.length) {
+        logEl.replaceChildren();
+      } else {
+        for (let n = first; n < start; n++) rows[0].remove();
+      }
+      first = start;
+
+      // Reconnecting sends a snapshot. Reuse matching nodes so an unchanged
+      // tail doesn't disturb scrolling, keyboard focus, or a text selection.
+      const prefix = from - start;
+      let same = 0;
+      while (same < lines.length && rows[prefix + same]?.textContent === lines[same]) same++;
+      while (rows.length > prefix + same) logEl.lastElementChild.remove();
+      for (const text of lines.slice(same)) {
+        const row = document.createElement("span");
+        row.className = "task-log-line";
+        row.textContent = text;
+        logEl.appendChild(row);
+      }
+      refreshControls();
+      if (following) jumpToLatest();
+    };
   }
 
   function updateSteps(steps) {
@@ -104,7 +234,7 @@
     }
   }
 
-  source.addEventListener("update", function (ev) {
+  function onUpdate(ev) {
     let data;
     try {
       data = JSON.parse(ev.data);
@@ -117,38 +247,45 @@
     }
     // Transition from queued -> running swaps queue controls for running view.
     if (lastStatus === "queued" && data.status === "running") {
-      source.close();
-      location.reload();
+      reload();
       return;
     }
     lastStatus = data.status || lastStatus;
 
-    if (lastStepEl) {
+    if (lastStepEl && "last_step" in data) {
       lastStepEl.textContent = data.last_step || noStep;
     }
-    if (progressEl) {
+    if (progressEl && "progress" in data) {
       const prog = data.progress ? String(data.progress).slice(0, 240) : "";
       progressEl.textContent = prog || noProgress;
     }
     if (timing) {
-      if (data.started_at) timing.started = Number(data.started_at);
-      if (data.activity_at) timing.activity = Number(data.activity_at);
-      renderTiming();
+      if ("started_at" in data) timing.started = Number(data.started_at);
+      if ("activity_at" in data) timing.activity = Number(data.activity_at);
+      if (!document.hidden) renderTiming();
     }
     updateSteps(data.steps);
-    updateLog(data.log);
+    if (updateLog && data.log_patch) updateLog(data.log_patch);
     if (cancelForm && typeof data.can_cancel === "boolean") {
       cancelForm.hidden = !data.can_cancel;
     }
-  });
+  }
 
-  source.addEventListener("done", function () {
+  function reload() {
     source.close();
     if (timingTimer) clearInterval(timingTimer);
     location.reload();
-  });
+  }
 
-  window.addEventListener("beforeunload", function () {
-    source.close();
-  });
+  function connect() {
+    source?.close();
+    source = new EventSource(url + (document.hidden ? "?hidden=1" : ""));
+    source.addEventListener("update", onUpdate);
+    source.addEventListener("done", reload);
+    if (!document.hidden) renderTiming();
+  }
+  document.addEventListener("visibilitychange", connect);
+  window.addEventListener("pagehide", () => source.close());
+  window.addEventListener("pageshow", ev => { if (ev.persisted) connect(); });
+  connect();
 })();

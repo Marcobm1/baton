@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Task log watch mode (follow, jump to error, copy) and a lighter live stream"
+next: "Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote"
 updated: 2026-12-04
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-04: GN-113: running task logs have watch controls and a lighter stream with slower background polling ([docs](docs/task-details.md#watch-a-running-tasks-log-gn-113-2026-12-04)).
 - 2026-12-04: GN-112: a blue "Needs you" count on the Tasks link (sidebar, tab bar) counts the rows' "Your turn"; seen per browser in `localStorage`, "Mark all seen" on `/tasks` ([docs](docs/needs-you.md)).
 - 2026-12-04: GN-127: the plan view and its JSON list each capability once, in order ([docs](docs/hu-05-followups.md#gn-127-plan-view-list-each-capability-once-one-per-line)).
-- 2026-12-04: GN-126: admission tells "stale" from "low", and the objective page has a rate-limited "Refresh now" like `baton ping` ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -24,13 +24,12 @@ links:
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
-- [ ] [GN-113] Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
-  On a running task's page show the log outside the closed details, with Following / Jump to latest / Copy /
-  Jump to last error / wrap and no nested scroller on the phone (`static/task-live.js`, `task.html`); the SSE
-  stream sends only new lines and slows down while the tab is hidden ([idea](docs/orca-t3code-review-2.md)).
-  Verify with route/stream tests and a 360 px browser check (light/dark, EN/ES), like `tests/test_task_rows_browser.py`.
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [GN-113] 2026-12-04 Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
 - [ ] [GN-115] Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
+  Update the shared chat actions and composers for a five-second Undo, inline rename,
+  collapsible long prompts, send/queue/stop labels and per-message Quote.
+  Verify both Agents and Local AI chat with browser tests on phone and desktop.
+  Scope: [Orca and T3 Code review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
   Recommended: claude-code, sonnet, high
 - [ ] [GN-114] Chat list shows time and running/approval/failed state (after: GN-115)
   Recommended: claude-code, sonnet, high
@@ -75,9 +74,9 @@ links:
 - 2026-12-03 (claude-code): GN-101: a Codex turn is each tool item (counted when it starts) or agent message in `codex exec --json`; the item past the cap stops the container; the report is the last agent message ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 
 ## Log
+- 2026-12-04 (codex): GN-113: task detail watch controls and log patches with slower hidden-tab polling; route and 360 px browser tests.
 - 2026-12-04 (claude-code): GN-112: `task_card.needs_owner_key(s)`, `TaskStore.maybe_waiting_on_owner`, badge in `base.html`, bar and "New" marks on `/tasks`, `static/needs-you.js`; tests in `tests/test_gn112_needs_you.py`.
 - 2026-12-04 (claude-code): GN-127: `task_capability_lines` dedupes a task's capabilities for the plan view and JSON; tests in `tests/test_gn127_plan_caps.py`.
 - 2026-12-04 (claude-code): GN-126: `quota_denial_text` and `quota_staleness` in the bridge, `ping.refresh()` shared with `baton ping`, quota-refresh route and card on the objective page; tests in `tests/test_gn126_refresh_stale.py`.
 - 2026-12-04 (claude-code): GN-124: `_draft_plan` asks the lead once more after a refused plan, with the refusal; tests in `tests/test_gn124_plan_retry.py`.
 - 2026-12-04 (claude-code): GN-122: faster test suite: host's agy/logs hidden from test apps, compiled templates reused, pytest-xdist `-n auto` ([docs](docs/testing.md)).
-- 2026-12-04 (claude-code): GN-129: named checks run on the host after the worker; their records are evidence the reviewer verifies ([docs](docs/named-checks.md)).

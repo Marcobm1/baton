@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Map the build tasks for the OpenCode option Marco chooses"
+next: Map the build tasks for the OpenCode option Marco chooses
 updated: 2026-12-04
-updated_by: claude-code
+updated_by: human
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -29,7 +29,7 @@ links:
   rebuild the agents image if not done yet, and check the verify task's review cites `check:unit-tests`.
 - [ ] [GN-131] (Marco) Choose how OpenCode works in orchestration: (a) Go auth volume, (b) local models, (c) off (after: GN-128)
   Read [docs/opencode-orchestration.md](docs/opencode-orchestration.md) and answer its four questions.
-- [ ] [GN-132] Map the build tasks for the OpenCode option Marco chooses (after: GN-131)
+- [ ] [GN-132] Map the build tasks for the OpenCode option Marco chooses (after: GN-131, GN-130)
   From Marco's answers in GN-131, add HP tasks here, each with a doc section and how to verify it
   (for (a): auth volume, `opencode-go/*` admission on every window, read-only mount); for (c): tick this as not needed.
   Check: `baton check STATUS.md` is ok and each new task links its section in `docs/opencode-orchestration.md`.
@@ -39,6 +39,7 @@ links:
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
+
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.

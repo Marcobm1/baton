@@ -97,6 +97,7 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
         buf_tools: dict[str, dict] = {}
         last_persisted = start
         plan = None          # the latest plan seen, saved once at the end
+        errored = False      # a turn ended in an error and nobody wrote after it (GN-114)
 
         def flush(meta: str = "") -> None:
             """Save what the agent has said so far in this turn as one message."""
@@ -113,6 +114,7 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
             ev = events[idx]
             kind = ev.get("type")
             if kind == "user":
+                errored = False
                 if ev.get("queued"):
                     # A queued message is saved when it is delivered, not when it was
                     # written. One steered into a running turn splits that turn's text.
@@ -161,6 +163,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 ctx.chat_history.append_message(tid, "system", line, meta="settings")
                 last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
+                if kind == "error":
+                    errored = True
                 flush(str(ev.get("reason") or "") if kind == "done" else "")
                 last_persisted = idx + 1
 
@@ -170,6 +174,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
 
         if plan is not None:
             ctx.chat_history.set_plan(tid, plan)
+        if errored:
+            ctx.chat_history.set_failed(tid, True)
         chat._persisted_seq = last_persisted
 
 
@@ -188,6 +194,28 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
     if thread is not None and chat is not None:
         thread["live"] = {**_chat_payload(chat), "after": int(getattr(chat, "_persisted_seq", 0))}
     return thread
+
+
+def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "") -> list[dict]:
+    """The saved conversations, each with what it is doing now (GN-114).
+
+    `state` is "approval" (a live agent waits for the owner), "running" (a live agent is
+    in a turn), "failed" (its last turn ended in an error and nobody wrote since) or "".
+    Only agent threads can be live on the server; a local model's turn lives in the page.
+    """
+    threads = ctx.chat_history.list_threads(limit=limit, query=query)
+    for thread in threads:
+        chat = ctx.agent_chats.for_thread(thread["id"])
+        if chat is not None and chat.pending:
+            state = "approval"
+        elif chat is not None and chat.busy:
+            state = "running"
+        elif thread.get("failed"):
+            state = "failed"
+        else:
+            state = ""
+        thread["state"] = state
+    return threads
 
 
 async def _json_body(request: Request) -> dict:
@@ -222,8 +250,8 @@ async def chat_page(
     if not model and active_thread and active_thread["agent"] == "local" and active_thread["model"]:
         model = active_thread["model"]
 
-    threads = await asyncio.to_thread(ctx.chat_history.list_threads, limit=60)
-    view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
+    threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
+    view =await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
     ids = [m["id"] for m in view["models"]]
     running = [m["id"] for m in view["models"] if m["status"] in ("running", "external")]
     selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
@@ -306,6 +334,10 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{key: t["chat_" + key] for key in (
             "deleted", "undo", "delete_failed", "rename_failed", "quote", "show_more", "show_less",
             "queue", "rename_label")},
+        # GN-114: time and state in the conversation list.
+        **{key: t["chat_" + key] for key in (
+            "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
+            "state_failed", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
         **{key: t[key] for key in (
@@ -407,7 +439,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
 
 @router.get("/api/chat-threads")
 async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=200), ctx: AppContext = CTX):
-    threads = await asyncio.to_thread(ctx.chat_history.list_threads, limit=limit, query=q)
+    threads = await asyncio.to_thread(_list_threads, ctx, limit=limit, query=q)
     return JSONResponse({"threads": threads})
 
 

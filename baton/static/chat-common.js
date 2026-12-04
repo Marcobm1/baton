@@ -365,6 +365,30 @@
       return { local: "Local", opencode: "OC", gemini: "Gemini", "claude-code": "Claude", codex: "Codex" }[ag] || ag;
     }
 
+    // ---- Time and state in the list (GN-114) ----
+    // "now", "5m", "3h", "2d" from the thread's last activity (seconds since the epoch).
+    function relTime(ts) {
+      var secs = Math.max(0, Date.now() / 1000 - Number(ts || 0));
+      if (secs < 60) return labels.timeNow || "now";
+      var key = "timeDay", n = Math.floor(secs / 86400);
+      if (secs < 3600) { key = "timeMin"; n = Math.floor(secs / 60); }
+      else if (secs < 86400) { key = "timeHour"; n = Math.floor(secs / 3600); }
+      return (labels[key] || "{n}").replace("{n}", String(n));
+    }
+    // Today / Yesterday / Earlier by the browser's calendar day, not by 24-hour windows.
+    function dayGroup(ts) {
+      var d = new Date(Number(ts || 0) * 1000), now = new Date();
+      var start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      if (d.getTime() >= start) return "today";
+      if (d.getTime() >= start - 86400000) return "yesterday";
+      return "earlier";
+    }
+    var GROUP_LABEL = { today: ["groupToday", "Today"], yesterday: ["groupYesterday", "Yesterday"], earlier: ["groupEarlier", "Earlier"] };
+    var STATE_LABEL = { running: ["stateRunning", "Running"], approval: ["stateApproval", "Waiting for your approval"],
+                        failed: ["stateFailed", "Failed"] };
+    var localState = {};      // id -> state the page itself knows (a local model's turn runs in the page)
+    function stateOf(th) { return localState[th.id] || th.state || ""; }
+
     function render(threads) {
       listEl.innerHTML = "";
       lastThreads = threads || [];
@@ -397,23 +421,52 @@
         listEl.appendChild(box);
         return;
       }
+      var lastGroup = "";
       threads.forEach(function (th) {
+        var group = dayGroup(th.updated_at);
+        if (group !== lastGroup) {
+          lastGroup = group;
+          var head = document.createElement("div");
+          head.className = "thread-group";
+          head.dataset.group = group;
+          head.textContent = labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1];
+          listEl.appendChild(head);
+        }
+        var state = stateOf(th);
         var item = document.createElement("div");
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
         item.dataset.threadId = th.id;
+        if (state) item.dataset.state = state;
 
         var link = document.createElement("a");
         link.className = "thread-link";
         link.href = "/chat?agent=" + encodeURIComponent(th.agent) + "&thread=" + encodeURIComponent(th.id);
         if (th.id === activeId) link.setAttribute("aria-current", "page");
+        var top = document.createElement("span");
+        top.className = "thread-top";
+        if (state && STATE_LABEL[state]) {
+          var dot = document.createElement("span");
+          dot.className = "thread-dot";
+          dot.dataset.state = state;
+          dot.setAttribute("role", "img");
+          dot.title = labels[STATE_LABEL[state][0]] || STATE_LABEL[state][1];
+          dot.setAttribute("aria-label", dot.title);
+          top.appendChild(dot);
+        }
         var title = document.createElement("span");
         title.className = "thread-title";
         title.textContent = th.title || labels.untitled || "Untitled";
+        top.appendChild(title);
+        var when = document.createElement("time");
+        when.className = "thread-time small muted";
+        when.textContent = relTime(th.updated_at);
+        if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
+        top.appendChild(when);
         var meta = document.createElement("span");
         meta.className = "thread-meta small muted";
         var sub = [shortAgent(th.agent), th.folder_label || th.model].filter(Boolean).join(" · ");
         meta.textContent = sub;
-        link.appendChild(title);
+        link.appendChild(top);
         link.appendChild(meta);
         link.addEventListener("click", function (ev) {
           if (th.agent === currentAgent && opts.onSelect) {
@@ -537,8 +590,27 @@
     // A delete started, was undone or went through (here or from the header menu).
     document.addEventListener("baton-threads-changed", function () { refresh(); });
 
+    // While some conversation is busy, keep the dots and times fresh. Never redraw the list
+    // under a name being typed, in a hidden tab, or while a delete waits for its Undo.
+    var POLL_MS = 5000;
+    setInterval(function () {
+      if (document.hidden || pendingDelete || listEl.querySelector(".rename-input")) return;
+      if (lastThreads.some(function (th) { return th.state === "running" || th.state === "approval"; })) refresh();
+    }, POLL_MS);
+    // The times drift while the page stays open: redraw once a minute (same guards).
+    setInterval(function () {
+      if (document.hidden || pendingDelete || listEl.querySelector(".rename-input")) return;
+      render(lastThreads);
+    }, 60000);
+
     return {
       refresh: refresh,
+      // The page knows its own state for a local model's turn (it runs in the browser).
+      setState: function (id, state) {
+        if (!id) return;
+        if (state) localState[id] = state; else delete localState[id];
+        if (!listEl.querySelector(".rename-input")) render(lastThreads);
+      },
       setActive: function (id) { activeId = id || ""; markActive(); },
       closeDrawer: function () { setOpen(false); }
     };

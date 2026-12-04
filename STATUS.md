@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-04: GN-121: New task starts from the last repository and priority (read from the task history) and lists five recent tasks of the repo to reuse ([docs](docs/new-task-memory.md)).
 - 2026-12-04: GN-120: the PR patch view pins the open file's header, has per-device "Viewed" marks that fold a file, and no nested scroller on the phone ([docs](docs/patch-view-phone.md)).
 - 2026-12-04: GN-118: a service worker shows a "Can't reach Huo" page (never stores pages) and the installed app is an Android share target into New task ([docs](docs/offline-and-share.md)).
-- 2026-12-04: GN-114: the chat list groups rows Today / Yesterday / Earlier, shows a relative time and a dot for running / waiting for approval / failed ([docs](docs/chat-list.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -24,7 +24,6 @@ links:
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
-- [x] [GN-114] 2026-12-04 Chat list shows time and running/approval/failed state (after: GN-115)
 - [ ] [GN-116] Usage-limit card in chat with the reset time and "send at reset"
   When an agent chat turn fails because the provider's usage limit is reached, show a card in the conversation:
   "Claude resets at 14:00 (in 2h 10m)" with two actions, send the last message again at the reset, or switch agent.
@@ -32,10 +31,6 @@ links:
   Build on `_sync_agent_thread` / the chat events in `baton/routes/chat.py` and the card styles in `chat-common.js`.
   Verify with unit tests for the limit detection and a browser test on phone and desktop like
   `tests/test_chat_list_state_browser.py`. Scope: [Orca and T3 Code review](docs/orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
-  Recommended: claude-code, sonnet, high
-- [x] [GN-118] 2026-12-04 "Can't reach Huo" offline page and an Android share target into New task
-- [x] [GN-120] 2026-12-04 Patch view on the phone: sticky file header, viewed marks, no nested scroller
-- [ ] [GN-121] Faster New task: remember repo and priority, reuse a recent task (after: GN-107)
   Recommended: claude-code, sonnet, high
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [ ] [GN-130] (Marco) Set up `~/.baton/named-checks.json` and re-run HU-05 objective A (after: GN-129)
@@ -70,9 +65,9 @@ links:
 - 2026-12-03 (claude-code): GN-101: a Codex turn is each tool item (counted when it starts) or agent message in `codex exec --json`; the item past the cap stops the container; the report is the last agent message ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 
 ## Log
+- 2026-12-04 (claude-code): GN-121: `task_defaults.last_repo`/`last_priority`/`recent_for_repo`, `GET /api/recent-tasks`, `loadRecent` in `task-form.js`; tests in `tests/test_gn121_*`.
 - 2026-12-04 (claude-code): GN-120: sticky `.pr-file[open] > summary`, `pre.patch` unscrolled under 900 px, `initViewed`/`paintViewed` in `pr-patch.js`, `data-viewed-key` in `_pr_files.html`; tests in `tests/test_pr_patch.py`.
 - 2026-12-04 (claude-code): GN-118: `baton/pwa.py` (`shared_draft`, offline page, worker text), `/sw.js`, `/share`, `share_target` in the manifest, `X-Huo` header, `static/sw-register.js`; tests in `tests/test_gn118_offline_share.py` and `test_offline_browser.py`.
 - 2026-12-04 (claude-code): GN-114: `_list_threads` adds `state` to `/api/chat-threads`; `chat_threads.failed` column and `ChatHistory.set_failed`; `relTime`, `dayGroup`, `setState` in `initSidebar`; tests in `tests/test_gn114_chat_list.py` and `test_chat_list_state_browser.py`.
 - 2026-12-04 (claude-code): GN-115: `deleteWithUndo`, `renameInPlace`, `foldLong`, `setSendState(mode)`, `attachQuoteButton` in `chat-common.js`; tests in `tests/test_gn115_chat_polish.py` and `test_chat_polish_browser.py`.
 - 2026-12-04 (codex): GN-113: task detail watch controls and log patches with slower hidden-tab polling; route and 360 px browser tests.
-- 2026-12-04 (claude-code): GN-112: `task_card.needs_owner_key(s)`, `TaskStore.maybe_waiting_on_owner`, badge in `base.html`, bar and "New" marks on `/tasks`, `static/needs-you.js`; tests in `tests/test_gn112_needs_you.py`.

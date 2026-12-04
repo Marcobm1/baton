@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ t.task_title }} · {{ title }}{% endblock %}
 {% block mobile_loc -%}
-  {% set proj_label = (selected|repo_label).rsplit('/', 1)[-1] if selected else '' %}
+  {% set proj_label = (crumb_repo|repo_label).rsplit('/', 1)[-1] if crumb_repo else '' %}
   {% if proj_label -%}
-    <a class="mobile-loc-parent" href="{% if status_project_id %}/p/{{ status_project_id|urlencode }}{% else %}/tasks?repo={{ selected|urlencode }}{% endif %}" title="{{ selected|repo_label }}">{{ proj_label }}</a>
+    <a class="mobile-loc-parent" href="{% if status_project_id %}/p/{{ status_project_id|urlencode }}{% else %}/tasks?repo={{ crumb_repo|urlencode }}{% endif %}" title="{{ crumb_repo|repo_label }}">{{ proj_label }}</a>
   {%- else -%}
     <a class="mobile-loc-parent" href="/tasks">{{ t.tasks_nav }}</a>
   {%- endif %}
@@ -33,6 +33,14 @@
     <select name="repo" required>{% for r in repos %}<option value="{{ r }}" {% if r == selected %}selected{% endif %}>{{ r }}{% if not local[r] %} ({{ t.no_clone }}){% endif %}</option>{% endfor %}{% if folders %}<optgroup label="{{ t.work_folders }}">{% for f in folders %}<option value="{{ f.key }}" {% if f.key == selected %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</optgroup>{% endif %}</select>
     {% if folders %}<p class="warn small" id="folder-note" data-agents="{{ folder_agents|join(',') }}" hidden>{{ t.folder_task_note }}</p>{% endif %}
   </label>
+  {% if reuse %}
+  {# GN-121: the list is fetched by task-form.js from /api/recent-tasks for the chosen repository. #}
+  <details class="wide recent-tasks" id="recent-tasks" hidden data-error="{{ t.reuse_error }}" data-filled="{{ t.reuse_filled }}">
+    <summary>{{ t.reuse_recent }}</summary>
+    <ul class="recent-list" id="recent-list"></ul>
+    <p class="small muted" id="recent-note" role="status" hidden></p>
+  </details>
+  {% endif %}
   <label class="wide">{{ t.task_name }}
     <input name="title" required maxlength="200" autofocus value="{{ draft_title }}">
   </label>
@@ -76,7 +84,7 @@
     </div>
     {% endif %}
     <label id="priority-settings">{{ t.priority }}
-      <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == 'normal' %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
+      <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == priority %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
     </label>
     <details class="inline-help small muted">
       <summary>{{ t.merge_queue_help_label }}</summary>

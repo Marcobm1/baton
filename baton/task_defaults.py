@@ -18,6 +18,50 @@ def last_used(tasks) -> dict:
     return {"agent": last.agent, "model": last.model, "effort": last.effort}
 
 
+def last_repo(tasks, allowed) -> str:
+    """GN-121: the repository of the newest task that is still on the list `allowed`.
+
+    `tasks` come newest first (`TaskStore.all`) but this does not rely on it."""
+    for t in sorted(tasks, key=lambda t: t.created_at, reverse=True):
+        if t.repo in allowed:
+            return t.repo
+    return ""
+
+
+def last_priority(tasks, priorities) -> str:
+    """GN-121: the priority of the newest task, or "normal" when there is none.
+
+    Read from the task itself, so a priority changed later from the queue counts as
+    the owner's latest choice; that is the intended trade-off, not a second store."""
+    if not tasks:
+        return "normal"
+    newest = max(tasks, key=lambda t: t.created_at)
+    return newest.priority if newest.priority in priorities else "normal"
+
+
+RECENT_LIMIT = 5
+
+
+def recent_for_repo(tasks, repo: str, limit: int = RECENT_LIMIT, max_details: int = 5000) -> list[dict]:
+    """GN-121: the newest local tasks of `repo` that can be started again as they are.
+
+    One entry per title (the newest), no cloud tasks (they have no agent or model to
+    reuse), and none whose details are longer than the form accepts (a follow-up's
+    context): cutting them would start a different task than the one shown."""
+    seen, out = set(), []
+    for t in sorted(tasks, key=lambda t: t.created_at, reverse=True):
+        key = t.title.strip().casefold()
+        if (t.repo != repo or t.where != "local" or not t.title.strip() or key in seen
+                or len(t.details) > max_details):
+            continue
+        seen.add(key)
+        out.append({"id": t.id, "title": t.title, "details": t.details,
+                    "agent": t.agent, "model": t.model, "effort": t.effort})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def _usable(choice: dict, available: dict, catalogs: dict, oc_models: list) -> dict:
     """Keep only what this computer can run right now; {} if the agent itself can't."""
     agent = choice.get("agent", "")

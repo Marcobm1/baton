@@ -834,7 +834,32 @@ class Runner:
             task, changed_paths=change.changed, deleted_paths=change.deleted, complete=True,
             root=staged.root, refused=change.refused, report=task.summary,
         )
+        if ok:
+            self._run_named_checks(task, staged)
         return ok, reason, change
+
+    def _run_named_checks(self, task: Task, staged: attempt_workspace.StagedAttempt) -> None:
+        """GN-129: the host runs the task's named checks on the checked staging copy,
+        before publication; their results become evidence for the reviewer. Each
+        check's container is the task's current one, so Cancel stops it. A failing
+        check fails nothing here: the reviewer rejects a result whose check failed."""
+        assert self.policy_bridge is not None
+
+        def started(container: str, proc: subprocess.Popen) -> None:
+            with self._lock:
+                self._procs[task.id] = proc
+                self._containers[task.id] = container
+
+        try:
+            entries = self.policy_bridge.run_named_checks(task, staged.root, on_start=started)
+        finally:
+            with self._lock:
+                self._procs.pop(task.id, None)
+                self._containers.pop(task.id, None)
+        for entry in entries:
+            code = entry.get("exit_code")
+            self._log(task, f"== Named check {entry['check_name']}: {entry['observed_outcome']}"
+                            + (f" (exit code {code})" if code is not None else ""))
 
     def _publish_staged(self, task: Task, staged: attempt_workspace.StagedAttempt,
                         change: attempt_workspace.StagedChanges, target: Path) -> str:
@@ -1100,7 +1125,7 @@ class Runner:
                 head_sha = self._git(wt, "rev-parse", "HEAD", check=False)
                 if task.policy_key and self.policy_bridge is not None:
                     commit = head_sha
-                    self.policy_bridge.attest_commit(task, lambda rel: self._git_blob(wt, commit, rel))
+                    self.policy_bridge.attest_commit(task, lambda rel: self._git_blob(wt, commit, rel), commit)
                 step("Changes committed")
                 self._check_cancelled(task)
 

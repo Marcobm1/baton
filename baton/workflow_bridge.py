@@ -51,6 +51,12 @@ HU-10 closes the provider network and budget limits:
     its own quote (per-turn quote x `COLLEAGUE_MAX_TURNS`) while it runs, and
     both checks subtract every other worker reservation and colleague hold in
     the same unit before comparing with the floor.
+
+GN-129: a `run_check <name>` means only the command the owner set up for that
+workspace in `named-checks.json`; unknown names are refused at the mandate and
+at Check 3/4. After Check 6 the runner calls `run_named_checks`, which runs each
+one in the staging copy (no network, read-only, time limit) and records its
+result as `check` evidence for the reviewer (`docs/named-checks.md`).
 """
 
 from __future__ import annotations
@@ -93,7 +99,7 @@ from townhall.workflow_policy import (
 )
 from townhall.workflow_store import AttemptSettlement, HostOutcome
 
-from . import attempt_workspace
+from . import attempt_workspace, named_checks
 from .egress import EgressError, EgressGateway, EgressRoute
 from .agents import FOLDER_PREFIX, READ_RULES
 from .codex_turns import CodexTurnCounter
@@ -106,6 +112,7 @@ from .sandbox import (
     FULL_RULES,
     find_hardlinks,
     safe_container_name,
+    sandbox_check_docker_command,
     sandbox_policy_docker_command,
     sandbox_setup,
     stop_container,
@@ -421,6 +428,7 @@ class PolicyExecutionBridge:
         quota_per_turn: int = DEFAULT_QUOTA_PER_TURN,
         turn_capped: Callable[[str], bool | None] | None = None,
         egress_gateway: EgressGateway | None = None,
+        check_command_builder: Callable[..., list[str]] | None = None,
     ) -> None:
         self.runner = runner
         self.store = runner.store
@@ -444,6 +452,8 @@ class PolicyExecutionBridge:
         self.quota_per_turn = quota_per_turn
         self.turn_capped = turn_capped or (lambda agent: agent in TURN_CAP_ENFORCEMENT)
         self.egress_gateway = egress_gateway or EgressGateway()
+        # GN-129: wraps an owner's named check in its no-network container.
+        self.check_command_builder = check_command_builder or sandbox_check_docker_command
         # HU-10: quota held by colleague turns in flight, {token: (unit, amount)}; guarded by _lock.
         self._colleague_holds: dict[str, tuple[str, int]] = {}
         # Egress routes of launched workers, {container_name: route}; closed when the run ends.
@@ -685,6 +695,9 @@ class PolicyExecutionBridge:
             raise ValueError("mandate must declare at least one grant")
         for grant in mandate.grants:
             validate_policy_scope(grant)
+        unknown = self.named_check_denial(mandate.grants)
+        if unknown is not None:
+            raise ValueError(unknown)
 
         now = self.clock()
         if now >= datetime.fromisoformat(mandate.expires_at):
@@ -966,6 +979,9 @@ class PolicyExecutionBridge:
                     ), False
         except ValueError as exc:
             return latest, None, f"Invalid or forbidden capability: {exc}.", False
+        unknown = self.named_check_denial(caps)
+        if unknown is not None:
+            return latest, None, unknown, False
 
         # Resolve all referenced resources server-side.
         resources = tuple(dict.fromkeys(cap.resource for cap in caps))
@@ -1587,9 +1603,132 @@ class PolicyExecutionBridge:
         except OSError:
             return None
 
-    def attest_commit(self, task: QueueTask, read_blob: Callable[[str], bytes | None]) -> None:
+    # ------------------------------------------------------ GN-129 named checks
+    def named_checks_path(self) -> Path:
+        return Path(self.store.dir) / named_checks.CHECKS_FILE
+
+    def _workspace_key(self, resource: Resource) -> str:
+        ws = self.resolve_resource(resource)
+        return ws.repo_key if ws is not None else resource.key
+
+    def named_checks_for(self, resource: Resource) -> dict[str, named_checks.NamedCheck]:
+        """The checks the owner set up for this workspace. Raises ChecksConfigError."""
+        return named_checks.for_workspace(named_checks.load(self.named_checks_path()),
+                                          self._workspace_key(resource))
+
+    def named_check_denial(self, caps: tuple[Capability, ...] | list[Capability]) -> str | None:
+        """Why a `run_check` among `caps` cannot be honoured, or None (GN-129).
+        A name only means something if the owner set it up for that workspace."""
+        wanted = [cap for cap in caps if cap.operation == Operation.RUN_CHECK]
+        if not wanted:
+            return None
+        try:
+            table = named_checks.load(self.named_checks_path())
+        except named_checks.ChecksConfigError as exc:
+            return f"Named checks cannot be used: {exc}"
+        for cap in wanted:
+            if cap.scope not in named_checks.for_workspace(table, self._workspace_key(cap.resource)):
+                return (f"Unknown named check {cap.scope!r} for {cap.resource.kind.value}:{cap.resource.key}: "
+                        f"the owner has not set it up in {named_checks.CHECKS_FILE}.")
+        return None
+
+    def _check_path(self, policy_key: str, name: str) -> Path:
+        # Hashed names: a check called "con" or "nul" must not reach Windows as a device.
+        folder = hashlib.sha256(policy_key.encode("utf-8")).hexdigest()[:32]
+        file = hashlib.sha256(name.encode("utf-8")).hexdigest()[:32]
+        return Path(self.store.dir) / "attempt-checks" / folder / f"{file}.txt"
+
+    def read_check(self, policy_key: str, name: str) -> bytes | None:
+        """A named check's record as the host stored it, or None."""
+        if not named_checks.CHECK_NAME.fullmatch(name or ""):
+            return None
+        try:
+            return self._check_path(policy_key, name).read_bytes()
+        except OSError:
+            return None
+
+    def run_named_checks(
+        self,
+        task: QueueTask,
+        root: Path,
+        *,
+        on_start: Callable[[str, Any], None] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Run the task's `run_check` capabilities in the staging copy `root`, after
+        the worker and Check 6, and add each result to the attempt's evidence.
+
+        Each check runs in its own no-network container with the owner's command
+        and time limit. `on_start(container_name, process)` lets the runner stop it
+        on Cancel. Returns the evidence entries it recorded."""
+        if not task.policy_key:
+            return []
+        with db_connect(self.store.dir) as conn:
+            row = self._find_by_policy_key(conn, task.policy_key)
+        if row is None:
+            return []
+        spec = WorkflowTask.from_dict(json.loads(row["task_spec_json"]))
+        wanted = list(dict.fromkeys(cap for cap in task_capabilities(spec) if cap.operation == Operation.RUN_CHECK))
+        if not wanted:
+            return []
+        revision = "tree:" + attempt_workspace.tree_digest(root)
+        try:
+            table: dict[str, dict[str, named_checks.NamedCheck]] | None = named_checks.load(self.named_checks_path())
+            problem = ""
+        except named_checks.ChecksConfigError as exc:
+            table, problem = None, str(exc)
+        entries: list[dict[str, Any]] = []
+        for idx, cap in enumerate(wanted, start=1):
+            name = cap.scope
+            check = (named_checks.for_workspace(table, self._workspace_key(cap.resource)).get(name)
+                     if table is not None else None)
+            if check is None:
+                run = named_checks.CheckRun(
+                    name, (), "error",
+                    note=problem or f"The owner's {named_checks.CHECKS_FILE} no longer sets up this check.")
+            else:
+                container = safe_container_name(f"check-{idx}-{task.id}")
+                try:
+                    cmd = self.check_command_builder(root, list(check.command), container_name=container,
+                                                     image=self.sandbox_image, extra_env=dict(PYTHON_QUIET_ENV))
+                except ValueError as exc:
+                    run = named_checks.CheckRun(name, check.command, "error",
+                                                note=f"The check container was not started: {exc}")
+                else:
+                    def started(proc: Any, container: str = container) -> None:
+                        if on_start is not None:
+                            on_start(container, proc)
+
+                    run = named_checks.execute(
+                        check, cmd, cwd=root, env=_minimal_docker_host_env(),
+                        stop=lambda container=container: self.stop_container_fn(container), on_start=started,
+                    )
+            raw = named_checks.record(run)
+            path = self._check_path(task.policy_key, name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(raw)
+            entries.append({
+                "kind": "check", "check_name": name, "locator": f"check:{name}",
+                "input_revision": revision, "observed_outcome": run.outcome,
+                "digest": hashlib.sha256(raw).hexdigest(), "exit_code": run.exit_code, "bytes": len(raw),
+            })
+        with self._lock, db_connect(self.store.dir) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = self._find_by_policy_key(conn, task.policy_key)
+            if row is None:
+                return entries
+            evidence = [e for e in json.loads(row["evidence_json"] or "[]") if e.get("kind") != "check"]
+            conn.execute(
+                "UPDATE host_attempts SET evidence_json = ?, updated_at = ? WHERE policy_key = ?",
+                (_canonical_json(evidence + entries), self.clock().isoformat(), task.policy_key),
+            )
+        return entries
+
+    def attest_commit(self, task: QueueTask, read_blob: Callable[[str], bytes | None],
+                      commit_sha: str = "") -> None:
         """Re-hash written artifacts from the commit itself, so the evidence matches
-        what Git stored (line-ending filters can change the bytes)."""
+        what Git stored (line-ending filters can change the bytes). Named checks ran
+        on the staging copy the commit was just made from, so they now name the
+        commit as their input revision (GN-129)."""
         if not task.policy_key:
             return
         with self._lock, db_connect(self.store.dir) as conn:
@@ -1599,6 +1738,9 @@ class PolicyExecutionBridge:
                 return
             evidence = json.loads(row["evidence_json"] or "[]")
             for entry in evidence:
+                if entry.get("kind") == "check" and commit_sha:
+                    entry["input_revision"] = commit_sha
+                    continue
                 if entry.get("kind") != "artifact" or entry.get("action") != "write":
                     continue
                 blob = read_blob(str(entry.get("path", "")))

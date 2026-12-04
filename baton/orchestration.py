@@ -451,13 +451,42 @@ class OrchestrationService:
         grants = tuple(Capability(Operation.READ_ARTIFACT, resource, a.path) for a in snapshots)
         kind = "repository" if resource.kind == ResourceKind.REPOSITORY else "work folder"
         context = (f"Files in {kind} {resource.key!r} (the text of the first {len(snapshots)} "
-                   f"is attached below as granted inputs):\n" + _bounded_listing(resolved.path))
+                   f"is attached below as granted inputs):\n" + _bounded_listing(resolved.path)
+                   + "\n\n" + self._checks_context(resource))
         lead = Participant(lead_id, PROVIDER_LABELS.get(lead_id, lead_id), lead_id, meta["lead_model"])
         adapter = ReadOnlyLeadAdapter(self._lead_adapters(), timeout_seconds=self.lead_timeout)
         proposal = adapter.propose_plan(lead, view.objective, lead_epoch=epoch, workspace=snapshots,
                                         grants=grants, context=context)
         reason = (proposal.rationale or "Initial workflow plan.").strip()[:2000]
         self._coordinator(objective_id).install_plan(proposal.plan, actor_id=lead_id, reason=reason)
+
+    def _checks_context(self, resource: Resource) -> str:
+        """GN-129: what the lead may name in `run_check`: only the owner's checks."""
+        try:
+            checks = self.bridge.named_checks_for(resource)
+        except ValueError as exc:            # ChecksConfigError: the owner's file is broken
+            return f"Named checks: none can be used ({exc}). Do not use run_check."
+        if not checks:
+            return "No named checks are set up for this workspace, so do not use run_check."
+        lines = "\n".join(f"- {name}: runs `{check.command_text}`" for name, check in sorted(checks.items()))
+        return ("Named checks the owner set up for this workspace. A run_check capability may name only "
+                "one of these. Huo runs it after the worker, with no network, on the files the task's "
+                "grants cover (grant reading any file the check needs), and gives the reviewer its "
+                "exit code and output:\n" + lines)
+
+    def _draft_checks(self, grants: tuple[Capability, ...]) -> tuple[list[dict[str, Any]], str]:
+        """The named checks a mandate would grant, with the owner's command, or why not."""
+        out: list[dict[str, Any]] = []
+        for cap in grants:
+            if cap.operation != Operation.RUN_CHECK:
+                continue
+            try:
+                check = self.bridge.named_checks_for(cap.resource).get(cap.scope)
+            except ValueError as exc:            # ChecksConfigError
+                return out, str(exc)
+            out.append({"name": cap.scope, "command": check.command_text if check else "",
+                        "timeout": check.timeout if check else 0})
+        return out, ""
 
     # ------------------------------------------------------------------- mandate
     def mandate_draft(self, view: WorkflowView) -> dict[str, Any] | None:
@@ -472,9 +501,12 @@ class OrchestrationService:
         if view.active_lead_id and view.active_lead_id not in leads:
             leads.append(view.active_lead_id)
         n = len(plan.tasks)
+        checks, checks_error = self._draft_checks(grants)
         return {
             "plan_revision": plan.revision,
             "grants": [capability_text(c) for c in grants],
+            "checks": checks,
+            "checks_error": checks_error,
             "writes": writes,
             "writes_locked": bool(writes) and not self.allow_writes,
             "leads": leads,

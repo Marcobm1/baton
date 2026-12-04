@@ -603,6 +603,53 @@ def sandbox_policy_docker_command(
     return args
 
 
+def sandbox_check_docker_command(
+    folder: Path,
+    cmd: list[str],
+    *,
+    container_name: str,
+    image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,
+    pids_limit: int = 256,
+    memory_limit: str = "4g",
+    extra_env: dict[str, str] | None = None,
+    docker_bin: str | None = None,
+) -> list[str]:
+    """`docker run` argv for one owner-defined named check (GN-129).
+
+    Stricter than a worker's container: no network at all (`--network=none`),
+    the attempt's staging copy mounted read-only (a check cannot change what is
+    published), no sign-in volume and no provider configuration, dropped Linux
+    capabilities, `no-new-privileges`, PID and memory caps. `cmd` is the
+    owner's argument list; it never goes through a shell.
+    """
+    if not cmd:
+        raise ValueError("A named check needs a command.")
+    hardlinks = find_hardlinks(folder)
+    if hardlinks:
+        raise ValueError(f"Refusing sandbox mount with hardlinks in workspace: {', '.join(hardlinks)}")
+    exe = docker_bin or find_docker() or "docker"
+    src = os.path.realpath(folder)
+    args = [
+        exe, "run", "--rm", "-i", "--init",
+        "--name", container_name,
+        "--network=none",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true",
+        f"--pids-limit={pids_limit}",
+        f"--memory={memory_limit}",
+        "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE},readonly",
+        "-w", CONTAINER_WORKSPACE, *GIT_SAFE_WORKSPACE,
+    ]
+    for k, v in (extra_env or {}).items():
+        upper = k.upper()
+        if upper.startswith(_FORBIDDEN_SANDBOX_ENV_PREFIXES) or "TOKEN" in upper or "SECRET" in upper or "KEY" in upper:
+            raise ValueError(f"Forbidden environment variable for sandbox: {k!r}")
+        args.extend(["-e", f"{k}={v}"])
+    args.append(image)
+    args.extend(cmd)
+    return args
+
+
 def sandbox_login_command(
     agent: str,
     image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,

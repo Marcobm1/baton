@@ -479,11 +479,23 @@ separate ways it fails the attempt rather than drop one task's work (combining
 parallel write tasks is not supported yet). Work folders need none of this:
 accepted changes are published into the folder itself.
 
+## Named checks run on the host (GN-129, 2026-12-04)
+
+A plan's `run_check <name>` now runs on Huo. The owner maps names to fixed
+argument lists per workspace in `~/.baton/named-checks.json`; a mandate or an
+attempt naming a check the owner has not set up is refused. After the worker
+and Check 6, `run_named_checks` runs each check in the staging copy inside a
+container with `--network=none` and a read-only mount, within the owner's time
+limit, and adds a `check` evidence entry (outcome, exit code, digest of the
+stored record with the last 8 KB of output). `HostEvidenceReview` verifies the
+record and rejects a failed, missing or stale check before any model is asked.
+Design, format and limits: [named-checks.md](named-checks.md).
+
 ## Verification
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py tests/test_gn101_codex_turns.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py tests/test_gn101_codex_turns.py tests/test_gn129_named_checks.py
 pytest -q
 ```
 

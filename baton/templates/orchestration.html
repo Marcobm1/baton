@@ -109,6 +109,12 @@
   <p class="small">{{ t.or_mandate_help }}</p>
   <h3>{{ t.or_grants }}</h3>
   <ul class="orch-caps small">{% for g in d.grants %}<li><code>{{ g }}</code>{% if g in d.writes %} <span class="th-pill is-paused">{{ t.or_write }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% if d.checks or d.checks_error %}
+  <h3>{{ t.or_checks }}</h3>
+  <p class="small">{{ t.or_checks_help }}</p>
+  {% if d.checks_error %}<p class="orch-error small" role="status">{{ d.checks_error }}</p>{% endif %}
+  <ul class="orch-caps small">{% for c in d.checks %}<li><code>{{ c.name }}</code>: {% if c.command %}<code>{{ c.command }}</code> ({{ t.or_check_limit.format(n=c.timeout) }}){% else %}<span class="orch-error">{{ t.or_check_unknown }}</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
   {% if d.writes_locked %}
   <p class="orch-error small" role="status">{{ t.or_writes_locked }}</p>
   {% else %}

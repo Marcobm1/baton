@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-04: GN-127: the plan view and its JSON list each capability once, in order ([docs](docs/hu-05-followups.md#gn-127-plan-view-list-each-capability-once-one-per-line)).
 - 2026-12-04: GN-126: admission tells "stale" from "low", and the objective page has a rate-limited "Refresh now" like `baton ping` ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 - 2026-12-04: GN-124: a lead plan that Town Hall's validation refuses goes back to the lead once, with the refusal quoted as data; both attempts are journaled ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
-- 2026-12-04: GN-122: `pytest -q` runs in parallel (pytest-xdist) and no test app waits for the host's `agy` or logs: 1 min 48 s on the PC, 2 min 19 s with CI's 4 workers ([docs](docs/testing.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -50,9 +50,6 @@ links:
 - [ ] [GN-125] Let the owner ask for a new plan after a mandate is refused
   Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-125-let-the-owner-ask-for-a-new-plan-after-a-mandate-is-refused)
   Recommended: claude-code, sonnet, high
-- [ ] [GN-127] Plan view: list each capability once, one per line
-  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-127-plan-view-list-each-capability-once-one-per-line)
-  Recommended: claude-code, sonnet, high
 - [ ] [GN-128] Propose how OpenCode can work in orchestration (docs only, Marco decides)
   Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-128-propose-how-opencode-can-work-in-orchestration-docs-only-marco-decides)
   Recommended: claude-code, opus, high
@@ -79,9 +76,9 @@ links:
 - 2026-12-03 (claude-code): GN-101: a Codex turn is each tool item (counted when it starts) or agent message in `codex exec --json`; the item past the cap stops the container; the report is the last agent message ([docs](docs/orchestration-bridge.md#host-counted-codex-turns-gn-101-2026-12-03)).
 
 ## Log
+- 2026-12-04 (claude-code): GN-127: `task_capability_lines` dedupes a task's capabilities for the plan view and JSON; tests in `tests/test_gn127_plan_caps.py`.
 - 2026-12-04 (claude-code): GN-126: `quota_denial_text` and `quota_staleness` in the bridge, `ping.refresh()` shared with `baton ping`, quota-refresh route and card on the objective page; tests in `tests/test_gn126_refresh_stale.py`.
 - 2026-12-04 (claude-code): GN-124: `_draft_plan` asks the lead once more after a refused plan, with the refusal; tests in `tests/test_gn124_plan_retry.py`.
 - 2026-12-04 (claude-code): GN-122: faster test suite: host's agy/logs hidden from test apps, compiled templates reused, pytest-xdist `-n auto` ([docs](docs/testing.md)).
 - 2026-12-04 (claude-code): GN-129: named checks run on the host after the worker; their records are evidence the reviewer verifies ([docs](docs/named-checks.md)).
 - 2026-12-04 (claude-code): mapped GN-129 (host-run named checks), the HU-05 pilot's open blocker.
-- 2026-12-04 (claude-code): mapped GN-124–128, follow-ups from the HU-05 pilot.

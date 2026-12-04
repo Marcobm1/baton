@@ -33,7 +33,11 @@ tests in `tests/test_gn126_refresh_stale.py`.
 
 The plan card printed `read_artifact pilot/text.pyread_artifact tests/test_text.py…`: items glued together and every input read twice (from inputs and capabilities). Deduplicate with `task_capabilities` order kept and render a list; same in the JSON view.
 
-Recommended: claude-code, sonnet, high
+Done 2026-12-04: `task_capability_lines` in `baton/orchestration.py` feeds both the page and
+`/api/townhall/orchestrations/<id>`. `task_capabilities` itself adds a read for every input and a
+write for every output, so the same line used to come twice; now `dict.fromkeys` keeps the first
+occurrence and the order. The card already used one `<li>` per line (a plain-text copy of a list
+runs the items together, which is what the pilot's report showed). Test: `tests/test_gn127_plan_caps.py`.
 
 ## GN-128: Propose how OpenCode can work in orchestration (docs only, Marco decides)
 

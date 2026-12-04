@@ -704,6 +704,20 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .worker-form .worker-actions button { min-height: 44px; }
 }
 
+/* GN-114: day groups, a relative time and a state dot in the conversation list. */
+.thread-group { padding: .55rem .45rem .15rem; font-size: .7rem; font-weight: 650; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--faint); }
+.thread-group:first-child { padding-top: .15rem; }
+.thread-top { display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.thread-top .thread-title { flex: 1; min-width: 0; }
+.thread-time { flex: none; font-size: .72rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.thread-dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); }
+.thread-dot[data-state="running"] { animation: thread-pulse 1.4s ease-in-out infinite; }
+.thread-dot[data-state="approval"] { background: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 30%, transparent); }
+.thread-dot[data-state="failed"] { background: var(--bad); border-radius: 2px; }
+@keyframes thread-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .thread-dot[data-state="running"] { animation: none; } }
+
 /* GN-115: delete with Undo, rename in place, folded long messages, a send button that says what it does. */
 .chat-undo { position: fixed; top: .8rem; left: 50%; transform: translateX(-50%); z-index: 60;
   display: flex; align-items: center; gap: .75rem; max-width: min(26rem, calc(100vw - 1.6rem));

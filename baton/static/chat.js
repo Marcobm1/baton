@@ -410,7 +410,10 @@
       undo: T.undo,
       deleteFailed: T.delete_failed,
       renameFailed: T.rename_failed,
-      renameLabel: T.rename_label
+      renameLabel: T.rename_label,
+      groupToday: T.group_today, groupYesterday: T.group_yesterday, groupEarlier: T.group_earlier,
+      stateRunning: T.state_running, stateApproval: T.state_approval, stateFailed: T.state_failed,
+      timeNow: T.time_now, timeMin: T.time_min, timeHour: T.time_hour, timeDay: T.time_day
     },
     onNew: startNew,
     onSelect: function (th) { loadThread(th.id); },
@@ -998,7 +1001,8 @@
     }
   });
   var origSetBusy = setBusy;
-  setBusy = function (on) { origSetBusy(on); composer.sync(); };
+  // A local model's turn runs in this page, so the server cannot tell the list it is running (GN-114).
+  setBusy = function (on) { origSetBusy(on); composer.sync(); sidebar.setState(threadId, on ? "running" : ""); };
   var origRefresh = refresh;
   refresh = function () {
     origRefresh();

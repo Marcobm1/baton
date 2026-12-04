@@ -1,0 +1,120 @@
+# How OpenCode could work in orchestration (GN-128, proposal, 2026-12-04)
+
+Status: **proposal only, Marco decides** (task GN-131). No code changed.
+
+## Where we are
+
+Every orchestration turn (lead, colleague/reviewer, worker) runs in the policy
+sandbox (`sandbox_policy_docker_command`): an internal Docker network whose only
+way out is the allowlist proxy of HU-10 (`baton/egress.py`), which tunnels
+`CONNECT host:443` to the provider's hosts and never to the host computer or a
+private address.
+
+- Claude Code and Codex get their **own Docker auth volume**
+  (`AGENT_SANDBOX_PROFILES`, `baton sandbox-login <agent>`). Marco signs in
+  *inside* a container; Baton never reads or copies the files, it only asks the
+  CLI whether it is signed in (GN-67).
+- OpenCode has **no profile**: the image `baton-opencode-sandbox` starts with no
+  credentials, and the policy config (`baton-policy-ro`/`-rw`) has no
+  `provider` block. Any model ended with "Model unavailable" in the HU-05 pilot,
+  so #239 set `_default_automation_allowed("opencode")` to `False`.
+- The chat's "All permissions" sandbox *does* reach local models: it runs on
+  Docker's default network with `--add-host=host.docker.internal:host-gateway`
+  and a `local-*` provider pointing at `http://host.docker.internal:<port>/v1`
+  (`local_provider_config`, GN-46). The policy sandbox cannot do that on
+  purpose: no route to the host, and `host.docker.internal` is on the
+  proxy's `_NEVER` list.
+- Quota admission (HU-12, HU-14, GN-126) already maps `opencode` to the
+  OpenCode Go **5h** window and wants a reading at most 15 minutes old. That
+  reading exists only if `BATON_OPENCODE_GO_KEY` is set in `.env` (the one
+  documented exception in `quotas.py`). Admission uses only the agent name, not
+  the model, so today a local model would be charged against Go.
+
+Why it matters: OpenCode is the cheapest third provider. A reviewer must be a
+different provider from the worker, so with only Claude Code and Codex, one low
+quota stops every objective that needs a review.
+
+## The three options
+
+### (a) A dedicated OpenCode auth volume, like Claude Code and Codex
+
+Add `AGENT_SANDBOX_PROFILES["opencode"]`: volume
+`baton-sandbox-opencode-auth` mounted at OpenCode's data folder
+(`XDG_DATA_HOME=/home/agent/.local/share`, so it works with the Linux
+`--user`/`HOME=/tmp` override too), login command `opencode auth login`, and
+a status command that exits non-zero without a sign-in (to check on
+`@opencode/cli` 2.4.1; `opencode auth list` is the candidate).
+
+| Question | Answer |
+| --- | --- |
+| Credential in the container | Marco's **OpenCode Go key**, typed by Marco into `opencode auth login` inside the container and kept in the volume. Baton never sees it. The same key also sits in `.env` as `BATON_OPENCODE_GO_KEY` for the quota reading: two copies, each read by only one program. |
+| Egress hosts | Unchanged: `opencode.ai`, `models.dev` (`PROVIDER_EGRESS_HOSTS`, both PASS in GN-100's `baton egress-check opencode`). Other providers' API hosts stay closed, so a key for another provider in `auth.json` could not be used. |
+| Quota admission (HU-12) | Already wired: Go 5h window, 15-minute freshness, floor and holds. Two gaps: (1) only `opencode-go/*` models should pass (other OpenCode models have no credential and no quota reading); (2) Go also has week and month windows, and admission reads only 5h, so a spent monthly allowance passes admission and fails mid-turn. Use the smallest "left" of the three. The 1 %-per-turn quote is a Claude estimate; a turn's cost in Go percent depends on the model, so measure it. |
+| Risks | **Key exposure:** an agent can read the volume. Read-only turns cannot publish anything and egress only reaches opencode.ai. A write worker could copy the key into a granted file that gets published. Claude Code and Codex tokens already carry this risk; a staged-file scan for token-shaped strings would reduce it for all three. **History across turns:** OpenCode's data folder also keeps its session database, so a later turn could read earlier turns (another task, maybe another repository). Claude Code's `~/.claude` volume has the same property. Better: mount the volume read-only and keep the session database on a `--tmpfs` (to check: whether OpenCode can find `auth.json` apart from its database). **Terms:** running the unmodified official CLI headless is OpenCode's normal use, but Marco should read the Go terms on automated use, as GN-66 did for Gemini. |
+| Work | Small. A profile, `sandbox-login opencode`, status check, model filter in admission, three-window quota, tests with a fake CLI. Then (Marco) sign in and do a live check like GN-106. |
+
+### (b) Local `llama-server` models through the policy sandbox
+
+Give the policy config the same `local-*` provider block as the chat, and add a
+narrow route from the turn to the host's `llama-server`.
+
+The CONNECT proxy cannot do this as it is: `llama-server` speaks plain HTTP on
+`127.0.0.1:<port>`, an HTTP client sends `POST http://…` (not `CONNECT`) to a
+proxy, and the host is never allowed. The smallest safe shape is a **model
+relay**: a second listener in the turn's proxy container (already on Docker's
+default bridge) that forwards only `POST /v1/chat/completions` and
+`GET /v1/models` to a fixed `host.docker.internal:<port>`, with a size limit,
+the `Host: localhost:<port>` header the chat already sends, and one JSON log
+line per request. The turn's `baseURL` becomes `http://<proxy>:<relay port>/v1`
+and that name goes in `NO_PROXY`. The ports come only from `models.json`
+(Marco's file), never from a plan or a mandate.
+
+| Question | Answer |
+| --- | --- |
+| Credential in the container | **None.** `llama-server` has no key; the config only holds a URL. |
+| Egress hosts | One new kind of destination: the host's `llama-server` ports, only through the relay, only two paths. This **changes an HU-10 rule** ("the host itself is never allowed") for one fixed, owner-listed exception. To check: whether OpenCode 2.4.1 downloads `@ai-sdk/openai-compatible` from npm when it first sees the provider. If so, install it in the image; never allow `registry.npmjs.org`. `models.dev` may still be wanted; with `--standalone` maybe not (to check). |
+| Quota admission (HU-12) | Percent quota does not fit: a local model uses no quota, but admission today maps every OpenCode turn to Go. Needs a **model-aware cost unit** (`local_slot:<model>` instead of `quota_percent:opencode`). Admit when the model is running (`models.py` health `ok`) and its slot is free, and hold the slot for the turn, like a colleague hold. `llama-server` usually serves one request at a time, and a 27B model is slow, so the time cap matters more than the turn cap. |
+| Risks | **Host reach:** the relay is the first path from a sandboxed turn to this computer. A wrong rule could expose Baton itself (port 8787) or other `llama-server` endpoints (`/slots` can save files on the host when `--slot-save-path` is set). Fixed ports and paths keep it small, but it is new code to audit. **Abliterated models** (AGENTS.md: never full permissions): refuse them in orchestration for every role. As in `is_abliterated`, while any abliterated model is running, treat every `local-*` alias as abliterated. **Quality:** local models follow tool-use instructions less reliably, so expect more failed attempts and review rounds. **Load:** turns compete with Marco's chats and the 85 °C guard can stop the model mid-turn. **Gain:** code never leaves the PC, so local models could be the only workers allowed on `private` resources. |
+| Work | Medium to large: relay, model-aware cost unit and slot holds, abliterated refusal, image change, `baton egress-check opencode-local` evidence, tests. |
+
+### (c) Leave OpenCode off
+
+| Question | Answer |
+| --- | --- |
+| Credential in the container | None. |
+| Egress hosts | None (OpenCode never starts). |
+| Quota admission (HU-12) | Not used: the automation check refuses OpenCode first. The HU-12/14 code and tests stay as they are, ready for (a). |
+| Risks | No new risk. Cost: two providers only. When Claude Code or Codex is low or stale, objectives that need a different reviewer wait; the Go allowance is not used by orchestration. |
+| Work | None. |
+
+## Comparison
+
+| | (a) Go auth volume | (b) local models | (c) off |
+| --- | --- | --- | --- |
+| Credential in container | Go key, entered by Marco | none | none |
+| New egress | none | relay to host `llama-server` ports | none |
+| Admission | ready; add model filter + 3 windows | new model-aware slot unit | n/a |
+| Main risk | key readable by the turn (as Claude/Codex) | first sandbox path to the host | fewer providers |
+| Size | small | medium-large | none |
+
+## Recommendation
+
+**(a) now, (b) later only if Marco wants private-repo or zero-quota workers.**
+(a) copies a pattern Marco already accepted for Claude Code and Codex, its
+egress is already checked, and admission needs two small fixes. (b) is the only
+option that opens a path from a sandboxed turn to the host, so it deserves its
+own decision once (a) has run in the pilot. Start (a) with OpenCode as a
+**read-only colleague/reviewer** (nothing to publish, so the key-copy risk does
+not apply), then allow it as a write worker after a live check.
+
+## What Marco decides (GN-131)
+
+1. Which option: (a), (b), (a) then (b), or (c).
+2. For (a): reviewer-only first, or workers too? Mount the volume read-only with
+   sessions on a tmpfs (safer, needs a check) or as Claude/Codex do today?
+3. For (b): accept the one HU-10 exception (relay to the `llama-server` ports
+   in `models.json`)? Should local models be required for `private` resources?
+4. Read the OpenCode Go terms on automated use (as GN-66 did for Gemini).
+
+Once decided, an agent maps the build tasks (profile + sign-in + admission
+fixes for (a); relay + slot admission + abliterated refusal for (b)).

@@ -146,7 +146,11 @@ class GoalState:
         except RuntimeError:
             self.goal = None
             raise
-        self._goal_changed()
+        with self.cond:   # type: ignore[attr-defined]
+            # The turn runs on its own thread and may already have ended the goal, which
+            # emitted its final state; announcing it again would show it ended twice.
+            if self._goal_active():
+                self._goal_changed()
 
     def stop_goal(self, reason: str, detail: str = "") -> bool:
         """End the goal (the turn that is running is not touched). True when one was active."""

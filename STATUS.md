@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Propose how OpenCode can work in orchestration (docs only, Marco decides)"
+next: "Map the build tasks for the OpenCode option Marco chooses"
 updated: 2026-12-04
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-04: GN-128: OpenCode in orchestration compared three ways (Go auth volume, local models, off); recommends the Go volume, reviewer-only first; Marco decides in GN-131 ([docs](docs/opencode-orchestration.md)).
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 - 2026-12-04: GN-116: a usage limit in an agent chat shows a card with the reset time, "send my last message at reset" and "switch agent" ([docs](docs/usage-limit.md)).
-- 2026-12-04: GN-121: New task starts from the last repository and priority (read from the task history) and lists five recent tasks of the repo to reuse ([docs](docs/new-task-memory.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -27,9 +27,13 @@ links:
 - [ ] [GN-130] (Marco) Set up `~/.baton/named-checks.json` and re-run HU-05 objective A (after: GN-129)
   Add `"marcobm1/pilot-sandbox": {"unit-tests": {"command": ["python", "-m", "pytest", "-q"]}}` ([format](docs/named-checks.md)),
   rebuild the agents image if not done yet, and check the verify task's review cites `check:unit-tests`.
-- [ ] [GN-128] Propose how OpenCode can work in orchestration (docs only, Marco decides)
-  Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-128-propose-how-opencode-can-work-in-orchestration-docs-only-marco-decides)
-  Recommended: claude-code, opus, high
+- [ ] [GN-131] (Marco) Choose how OpenCode works in orchestration: (a) Go auth volume, (b) local models, (c) off (after: GN-128)
+  Read [docs/opencode-orchestration.md](docs/opencode-orchestration.md) and answer its four questions.
+- [ ] [GN-132] Map the build tasks for the OpenCode option Marco chooses (after: GN-131)
+  From Marco's answers in GN-131, add HP tasks here, each with a doc section and how to verify it
+  (for (a): auth volume, `opencode-go/*` admission on every window, read-only mount); for (c): tick this as not needed.
+  Check: `baton check STATUS.md` is ok and each new task links its section in `docs/opencode-orchestration.md`.
+  Recommended: claude-code, sonnet, medium
 
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
@@ -53,9 +57,9 @@ links:
 - 2026-12-03 (claude-code): GN-103: a Docker outage is one `docker_down` alert (one open alert, one Telegram message) after 2 failed checks; Baton only reads Docker's log, never repairs ([docs](docs/machines.md#docker-desktop-down-or-crashed-gn-103-2026-12-03)).
 
 ## Log
+- 2026-12-04 (claude-code): GN-128 follow-up: merged main; `start_goal` no longer announces a goal its first turn already ended (CI saw two "ended" events); test in `tests/test_chat_goal.py`.
+- 2026-12-04 (claude-code): GN-128: proposal [docs/opencode-orchestration.md](docs/opencode-orchestration.md) (credential, egress, HU-12 admission and risks per option); no code.
 - 2026-12-04 (claude-code): GN-125: `request_new_plan`, `mandate_refused` note, `new-plan` route and card on the objective page; tests in `tests/test_gn125_new_plan.py`.
 - 2026-12-04 (claude-code): GN-125 follow-up: merged main, made the GN-125 tests independent of the host's named checks.
 - 2026-12-04 (claude-code): GN-116 follow-up: merged main, fixed ruff errors that failed the PR's lint job.
 - 2026-12-04 (claude-code): GN-116: `baton/chat_limit.py` (reset time, timer), `AgentChat._emit_error` marks `limit`, routes `/api/chat-limit` and `/api/agents/{id}/resend[/cancel]`, `createLimitCard` in `chat-common.js`; tests in `tests/test_gn116_usage_limit.py` and `test_usage_limit_browser.py`.
-- 2026-12-04 (claude-code): GN-121: `task_defaults.last_repo`/`last_priority`/`recent_for_repo`, `GET /api/recent-tasks`, `loadRecent` in `task-form.js`; tests in `tests/test_gn121_*`.
-- 2026-12-04 (claude-code): GN-120: sticky `.pr-file[open] > summary`, `pre.patch` unscrolled under 900 px, `initViewed`/`paintViewed` in `pr-patch.js`, `data-viewed-key` in `_pr_files.html`; tests in `tests/test_pr_patch.py`.

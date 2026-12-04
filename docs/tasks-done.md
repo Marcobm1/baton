@@ -182,3 +182,4 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, sonnet, high
 - [x] [GN-125] 2026-12-04 Let the owner ask for a new plan after a mandate is refused
 - [x] [GN-127] 2026-12-04 Plan view: list each capability once, one per line
+- [x] [GN-128] 2026-12-04 Propose how OpenCode can work in orchestration (docs only, Marco decides)

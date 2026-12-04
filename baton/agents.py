@@ -252,6 +252,20 @@ Task: {title}
 {details}
 """
 
+# Docker Desktop started from inside an agent's process tree dies with it: Baton
+# closes the agent's Job Object (KILL_ON_JOB_CLOSE) when the agent exits, and an
+# update of the Claude desktop app ends its tree too. Such a Docker also cannot
+# remove its stale AF_UNIX sockets and then fails to start (2026-12-03 and
+# 2026-12-04). A scheduled task starts it outside every tree. See docs/docker-start.md.
+DOCKER_RULE = (
+    "If you need Docker and it does not answer, never start Docker Desktop yourself "
+    "(no Start-Process, start, \"Docker Desktop.exe\" or `docker desktop start`): it would "
+    "die when you finish. On the owner's Windows PC start it only with "
+    "`schtasks /run /tn \"Docker Desktop\"` and wait up to 3 minutes for `docker version`. "
+    "If it still fails, or the error says \"The file cannot be accessed by the system\", "
+    "do not rename or delete Docker's folders: stop and report it."
+)
+
 PROMPT = """You are working on the task below for the repository {repo}.
 Baton created this folder for you: a git worktree of {repo} on the new branch
 `{branch}`, based on `{base}`.{start_note} You are not in the owner's own working folder.
@@ -265,6 +279,7 @@ Rules:
   Baton commits everything in this folder and opens a pull request.
 - If the task is unclear, needs secrets, or would need anything destructive or
   outside this folder, stop and explain why instead of doing it.
+- {docker_rule}
 - Prefix progress updates with "Progress:".
 - {summary_request}
 
@@ -297,6 +312,7 @@ Rules:
 - Do not create a git repository here and do not commit anything.
 - If the task is unclear, needs secrets or passwords, or needs something risky that
   it does not ask for, stop and explain why instead of doing it.
+- {docker_rule}
 - Prefix progress updates with "Progress:".
 - {summary_request}
 
@@ -308,7 +324,7 @@ Task: {title}
 
 def build_folder_prompt(task: Task, path: Path | str) -> str:
     return FOLDER_PROMPT.format(path=path, title=task.title, summary_request=FOLDER_SUMMARY_REQUEST,
-                                details=task.details or "(no more details)")
+                                docker_rule=DOCKER_RULE, details=task.details or "(no more details)")
 
 
 def available_agents(
@@ -383,6 +399,7 @@ def build_prompt(task: Task, *, choices: str = "", owner_tag: str = DEFAULT_OWNE
         agent=task.agent,
         title=task.title,
         summary_request=SUMMARY_REQUEST,
+        docker_rule=DOCKER_RULE,
         next_task_request=next_task_request(choices, owner_tag=owner_tag),
         details=task.details or "(no more details)",
     )

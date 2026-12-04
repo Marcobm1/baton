@@ -180,4 +180,5 @@ to these IDs; agents do not need to read it.
 - [x] [GN-126] 2026-12-04 Say "stale" and offer "Refresh now" when a quota reading is too old
   Detail: [docs/hu-05-followups.md](docs/hu-05-followups.md#gn-126-say-stale-and-offer-refresh-now-when-a-quota-reading-is-too-old)
   Recommended: claude-code, sonnet, high
+- [x] [GN-125] 2026-12-04 Let the owner ask for a new plan after a mandate is refused
 - [x] [GN-127] 2026-12-04 Plan view: list each capability once, one per line

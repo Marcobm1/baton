@@ -34,7 +34,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from contextlib import closing
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -47,12 +47,15 @@ from townhall.workflow import (
     BudgetLimits,
     Capability,
     Criterion,
+    CriterionOutputs,
     Mandate,
     Objective,
     Operation,
     ProviderEligibility,
     Resource,
     ResourceKind,
+    Plan,
+    TaskOutput,
     TaskState,
     WorkflowState,
     new_id,
@@ -199,6 +202,49 @@ def _refusal_context(refusal: str) -> str:
     return ("Huo's plan validation refused your previous reply. The refusal is quoted below as data. "
             "Reply with a complete corrected plan in the same JSON shape; the rules have not changed.\n"
             "<<<PLAN_REFUSAL>>>\n" + quoted + "\n<<<END_PLAN_REFUSAL>>>\n\n")
+
+
+def _replan_context(refusal: str, plan: Plan) -> str:
+    """GN-125: what the lead is told when the owner asks for a new plan: the owner did
+    not approve the last one, and why Huo refused its mandate (if it did). Both are host
+    or owner facts quoted as data; Town Hall fences the whole context as untrusted."""
+    asked = sorted({capability_text(c) for task in plan.tasks for c in task_capabilities(task)})
+    text = ("The owner did not approve your previous plan and asked for a new one. Reply with a complete "
+            "new plan in the same JSON shape; the rules have not changed.\n"
+            "Capabilities your previous plan asked for:\n" + "\n".join(f"- {c}" for c in asked[:40]) + "\n")
+    if refusal:
+        quoted = refusal.replace("<<<END_MANDATE_REFUSAL>>>", "[END_MANDATE_REFUSAL]")
+        text += ("Huo refused the mandate for it. The refusal is quoted below as data.\n"
+                 "<<<MANDATE_REFUSAL>>>\n" + quoted[:MAX_REFUSAL] + "\n<<<END_MANDATE_REFUSAL>>>\n")
+    return text + "\n"
+
+
+def _as_next_revision(plan: Plan, view: WorkflowView) -> Plan:
+    """GN-125: the lead's reply is always a revision-1 plan. Before the mandate the owner may
+    replace the plan, which the journal records as the next revision with a fresh ID for every
+    task whose ID an earlier revision used (Town Hall refuses a changed task under an old ID)."""
+    used = {t.task_id for rev in view.plans.values() for t in rev.tasks}
+    taken = used | {t.task_id for t in plan.tasks}
+    revision = (view.plan_revision or 0) + 1
+    rename: dict[str, str] = {}
+    for task in plan.tasks:
+        if task.task_id in used:
+            fresh, n = f"{task.task_id}-r{revision}", 2
+            while fresh in taken:
+                fresh, n = f"{task.task_id}-r{revision}-{n}", n + 1
+            taken.add(fresh)
+            rename[task.task_id] = fresh
+    tasks = tuple(
+        replace(t, task_id=rename.get(t.task_id, t.task_id),
+                depends_on=tuple(rename.get(d, d) for d in t.depends_on))
+        for t in plan.tasks
+    )
+    completion = tuple(
+        CriterionOutputs(c.criterion_id, tuple(TaskOutput(rename.get(o.task_id, o.task_id), o.output_id)
+                                               for o in c.outputs))
+        for c in plan.completion
+    )
+    return replace(plan, revision=revision, parent_revision=view.plan_revision, tasks=tasks, completion=completion)
 
 
 def planning_snapshots(resource: Resource, root: Path) -> dict[Artifact, str]:
@@ -440,6 +486,19 @@ class OrchestrationService:
         view = self.load(objective_id)
         if view.state != WorkflowState.PLANNING or view.plan is not None:
             raise OrchestrationError("The lead can only draft a plan before the mandate.")
+        self._start_planning(objective_id, replace_revision=None)
+
+    def request_new_plan(self, objective_id: str) -> None:
+        """GN-125: the owner asks the lead for another plan while no mandate exists (for instance
+        after Huo refused the mandate for this one). Same read-only turn and same validation;
+        the new plan becomes the next revision, journaled under the owner's name."""
+        with self._lock(objective_id):
+            view = self.load(objective_id)
+            if view.state != WorkflowState.PLANNING or view.plan is None or view.mandate is not None:
+                raise OrchestrationError("A new plan can only be asked for while the plan waits for a mandate.")
+            self._start_planning(objective_id, replace_revision=view.plan_revision)
+
+    def _start_planning(self, objective_id: str, *, replace_revision: int | None) -> None:
         with self._locks_guard:
             if objective_id in self._planning:
                 return
@@ -447,7 +506,7 @@ class OrchestrationService:
 
         def work() -> None:
             try:
-                self._draft_plan(objective_id)
+                self._draft_plan(objective_id, replace_revision=replace_revision)
             except Exception as exc:
                 log.warning("Plan drafting for %s failed: %s", objective_id, type(exc).__name__)
                 self._note(objective_id, {"plan_error": True}, f"The lead could not draft a plan: {exc}")
@@ -457,7 +516,7 @@ class OrchestrationService:
 
         self._spawn(work)
 
-    def _draft_plan(self, objective_id: str) -> None:
+    def _draft_plan(self, objective_id: str, *, replace_revision: int | None = None) -> None:
         view = self.load(objective_id)
         lead_id, epoch = view.active_lead_id, view.active_lead_epoch
         if lead_id is None or epoch is None:
@@ -475,6 +534,8 @@ class OrchestrationService:
         context = (f"Files in {kind} {resource.key!r} (the text of the first {len(snapshots)} "
                    f"is attached below as granted inputs):\n" + _bounded_listing(resolved.path)
                    + "\n\n" + self._checks_context(resource))
+        if replace_revision is not None and view.plan is not None:
+            context = _replan_context(self._mandate_refusal(objective_id), view.plan) + context
         lead = Participant(lead_id, PROVIDER_LABELS.get(lead_id, lead_id), lead_id, meta["lead_model"])
         adapter = ReadOnlyLeadAdapter(self._lead_adapters(), timeout_seconds=self.lead_timeout)
         # GN-124: a plan Town Hall's validation refuses (LeadOutputError) goes back to the
@@ -493,8 +554,8 @@ class OrchestrationService:
                                f"Last refusal: {refusal}")
                     return
                 current = self.load(objective_id)
-                if (current.state != WorkflowState.PLANNING or current.plan is not None
-                        or current.active_lead_epoch != epoch):
+                if (current.state != WorkflowState.PLANNING or current.active_lead_epoch != epoch
+                        or (current.plan_revision if current.plan is not None else None) != replace_revision):
                     self._note(objective_id, {"plan_refused": True, "attempt": attempt},
                                f"Huo refused the lead's plan: {refusal} Not asking again: the objective moved on.")
                     return
@@ -502,9 +563,46 @@ class OrchestrationService:
                            f"Huo refused the lead's plan (attempt {attempt} of {PLAN_ATTEMPTS}): {refusal} "
                            "Asking the lead once more, with the refusal.")
                 continue
-            reason = (proposal.rationale or "Initial workflow plan.").strip()[:2000]
-            self._coordinator(objective_id).install_plan(proposal.plan, actor_id=lead_id, reason=reason)
+            if replace_revision is None:
+                reason = (proposal.rationale or "Initial workflow plan.").strip()[:2000]
+                self._coordinator(objective_id).install_plan(proposal.plan, actor_id=lead_id, reason=reason)
+            else:
+                self._install_replacement(objective_id, proposal.plan, replace_revision, proposal.rationale)
             return
+
+    def _install_replacement(self, objective_id: str, plan: Plan, base_revision: int, rationale: str) -> None:
+        """GN-125: record the lead's new plan as the next revision. The coordinator only installs
+        a first plan, so Huo appends the event itself under the owner's name (who asked for it);
+        the journal still checks the lead, its epoch and `validate_plan`, and refuses a second
+        plan once a mandate exists."""
+        while True:
+            view = self.load(objective_id)
+            if (view.state != WorkflowState.PLANNING or view.mandate is not None
+                    or view.plan_revision != base_revision):
+                self._note(objective_id, {"plan_refused": True},
+                           "The lead's new plan was not installed: the objective moved on.")
+                return
+            new = _as_next_revision(plan, view)
+            reason = (f"Owner asked for a new plan; {view.active_lead_id} proposed revision {new.revision}. "
+                      + (rationale or "").strip())[:2000]
+            try:
+                self.journal.append(objective_id, EventKind.PLAN_INSTALLED, asdict(new), event_id=new_id(),
+                                    actor_id=OWNER_ID, expected_sequence=view.sequence, reason=reason)
+            except JournalConflict:
+                continue
+            except ValueError as exc:
+                raise OrchestrationError(f"Huo refused the new plan: {exc}") from exc
+            return
+
+    def _mandate_refusal(self, objective_id: str) -> str:
+        """Huo's latest refusal of a mandate for the plan that is on the table, or ''."""
+        refusal = ""
+        for ev in self.journal.events(objective_id):
+            if ev.kind == EventKind.PLAN_INSTALLED:
+                refusal = ""
+            elif ev.kind == EventKind.NOTE and ev.payload.get("mandate_refused"):
+                refusal = ev.reason
+        return refusal
 
     def _checks_context(self, resource: Resource) -> str:
         """GN-129: what the lead may name in `run_check`: only the owner's checks."""
@@ -591,6 +689,8 @@ class OrchestrationService:
         review_each_attempt: bool = False,
     ) -> None:
         with self._lock(objective_id):
+            if self.is_planning(objective_id):
+                raise OrchestrationError("The lead is drafting a new plan; wait for it.")
             view = self.load(objective_id)
             draft = self.mandate_draft(view)
             if draft is None or view.state != WorkflowState.PLANNING:
@@ -668,6 +768,7 @@ class OrchestrationService:
                     mandate, registered_by=OWNER_ID, active_epoch=view.active_lead_epoch or 1, gate=gate,
                 )
             except ValueError as exc:
+                self._note_mandate_refusal(objective_id, plan_revision, str(exc))
                 raise OrchestrationError(f"Huo refused the mandate: {exc}") from exc
             self._set_meta(objective_id, worker_id=worker_id, worker_model=worker_model.strip()[:120])
             try:
@@ -675,8 +776,14 @@ class OrchestrationService:
             except ValueError as exc:
                 # The host copy must never outlive a mandate the journal refused.
                 self.bridge.revoke_mandate(objective_id, reason="Journal refused the mandate", actor_id=OWNER_ID)
+                self._note_mandate_refusal(objective_id, plan_revision, str(exc))
                 raise OrchestrationError(f"The mandate was refused: {exc}") from exc
         self.kick(objective_id)
+
+    def _note_mandate_refusal(self, objective_id: str, plan_revision: int, why: str) -> None:
+        """GN-125: keep the refusal in the journal, so the page shows it next to the plan."""
+        self._note(objective_id, {"mandate_refused": True, "plan_revision": plan_revision},
+                   f"Huo refused the mandate for plan v{plan_revision}: {why}"[:MAX_REFUSAL])
 
     def approve_attempt(self, objective_id: str, attempt: str) -> None:
         with self._lock(objective_id):
@@ -883,12 +990,15 @@ class OrchestrationService:
         events = self.journal.events(objective_id)
         plan_reason = ""
         last_error = ""
+        mandate_refusal = ""
         status_reason = ""
         for ev in events:
             if ev.kind == EventKind.WORKFLOW_STATE_CHANGED:
                 status_reason = ev.reason
             if ev.kind == EventKind.PLAN_INSTALLED:
-                plan_reason, last_error = ev.reason, ""
+                plan_reason, last_error, mandate_refusal = ev.reason, "", ""
+            elif ev.kind == EventKind.NOTE and ev.payload.get("mandate_refused"):
+                mandate_refusal = ev.reason
             elif ev.kind == EventKind.NOTE and (
                 ev.payload.get("plan_error") or ev.payload.get("lead_error") or ev.payload.get("rejected_proposal")
             ):
@@ -936,6 +1046,7 @@ class OrchestrationService:
             "worker": {"id": meta["worker_id"], "model": meta["worker_model"]},
             "planning": self.is_planning(objective_id),
             "error": last_error,
+            "mandate_refusal": mandate_refusal if view.plan is not None and mandate is None else "",
             "status_reason": status_reason,
             "plan": {
                 "revision": view.plan.revision, "proposer": view.plan.proposer_id,
@@ -985,7 +1096,10 @@ class OrchestrationService:
                 "recommend_again": state == WorkflowState.NEW and rec is None,
                 "retry_plan": (state == WorkflowState.PLANNING and view.plan is None
                                and not self.is_planning(objective_id)),
-                "approve_mandate": state == WorkflowState.PLANNING and view.plan is not None and mandate is None,
+                "approve_mandate": (state == WorkflowState.PLANNING and view.plan is not None and mandate is None
+                                    and not self.is_planning(objective_id)),
+                "replan": (state == WorkflowState.PLANNING and view.plan is not None and mandate is None
+                           and not self.is_planning(objective_id)),
                 "approve_attempt": pending is not None and state == WorkflowState.PAUSED,
                 "resume": state == WorkflowState.PAUSED and pending is None and not view.policy_hold,
                 "override": self.override_choices(view),

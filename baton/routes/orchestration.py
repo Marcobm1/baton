@@ -203,6 +203,13 @@ async def orchestration_plan(request: Request, objective_id: str, csrf: str = Fo
     return await _act(objective_id, _svc(ctx).request_plan, objective_id)
 
 
+@router.post("/townhall/orchestrations/{objective_id}/new-plan")
+async def orchestration_new_plan(request: Request, objective_id: str, csrf: str = Form(""), ctx: AppContext = CTX):
+    """GN-125: ask the lead for another plan while no mandate exists."""
+    ctx.check_post(request, csrf)
+    return await _act(objective_id, _svc(ctx).request_new_plan, objective_id)
+
+
 @router.post("/townhall/orchestrations/{objective_id}/mandate")
 async def orchestration_mandate(
     request: Request,

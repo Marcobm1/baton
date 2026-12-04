@@ -209,6 +209,16 @@ def changes(staged: StagedAttempt) -> StagedChanges:
     return StagedChanges(created=created, modified=modified, deleted=deleted, refused=sorted(refused))
 
 
+def tree_digest(root: Path) -> str:
+    """One SHA-256 for the whole staging folder: every file's path and content hash,
+    in a fixed order (links count by name only). Names the content a named check
+    ran on (GN-129)."""
+    h = hashlib.sha256()
+    for rel, full, is_link in _walk(Path(root)):
+        h.update(rel.encode("utf-8") + b"\0" + (b"link" if is_link else _sha256(full).encode()) + b"\n")
+    return h.hexdigest()
+
+
 def digest(staged: StagedAttempt, rel: str) -> tuple[str, int] | None:
     """SHA-256 and size of a staged file, or None if it is not a regular file there."""
     path = staged.root / rel

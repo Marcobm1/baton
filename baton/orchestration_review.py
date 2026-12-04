@@ -7,8 +7,10 @@ settles as succeeded:
 1. The host checks its own record first, without any model: the settlement
    must match the host attempt (result and job IDs), every evidence item must
    resolve and match its SHA-256 (files in the work folder, blobs of the
-   recorded commit, the stored worker report), and every output the task
-   declares as a file must be among them. Missing, mismatched or unavailable
+   recorded commit, the stored worker report, the records of the named checks
+   the host ran (GN-129)), every output the task declares as a file must be
+   among them, and every `run_check` it declares needs a host result; a check
+   that did not pass rejects the result here. Missing, mismatched or unavailable
    evidence rejects the result here. A recorded deletion needs positive proof
    (HU-09): the recorded commit or the work folder must be readable and the path
    absent from it; a folder or commit the host cannot read proves nothing.
@@ -34,7 +36,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from townhall import Participant
-from townhall.workflow import Resource, ResourceKind, Task, new_id
+from townhall.workflow import Operation, Resource, ResourceKind, Task, new_id
 from townhall.workflow_host import HostEvidencePayload, HostReconciliationError
 from townhall.workflow_policy import task_capabilities
 from townhall.workflow_review import (
@@ -74,11 +76,14 @@ class HostEvidenceReader:
     """Resolve evidence only from what the host controls: the registered folder,
     the recorded commit in the local clone, and the stored worker report."""
 
-    def __init__(self, *, kind: ResourceKind, root: Path | None, commit_sha: str, report: bytes | None) -> None:
+    def __init__(self, *, kind: ResourceKind, root: Path | None, commit_sha: str, report: bytes | None,
+                 checks: Callable[[str], bytes | None] | None = None) -> None:
         self.kind = kind
         self.root = Path(root).resolve() if root is not None else None
         self.commit_sha = commit_sha
         self.report = report
+        # GN-129: a named check's record as the host stored it, by check name.
+        self.checks = checks or (lambda _name: None)
 
     def _missing(self, item: EvidenceItem, why: str) -> ResolvedEvidence:
         return ResolvedEvidence(item, unresolvable_reason=why)
@@ -147,6 +152,16 @@ class HostEvidenceReader:
         return False, ""
 
     def resolve(self, item: EvidenceItem) -> ResolvedEvidence:
+        if item.kind == EvidenceKind.CHECK:
+            raw = self.checks(item.check_name)
+            if raw is None:
+                return self._missing(item, f"The host has no record of check {item.check_name!r}.")
+            # A repository check must name the recorded commit; anything else is stale.
+            return ResolvedEvidence(
+                item, content=raw[:MAX_CONTENT].decode("utf-8", errors="replace"),
+                verified_digest=_sha(raw) == item.digest,
+                expected_revision=self.commit_sha if self.kind == ResourceKind.REPOSITORY else "",
+            )
         if item.kind == EvidenceKind.DIFF:
             if self.root is None or self.kind != ResourceKind.REPOSITORY:
                 return self._missing(item, "No repository to read the commit from.")
@@ -275,6 +290,7 @@ class HostEvidenceReview:
         reader = HostEvidenceReader(
             kind=resource.kind, root=resolved.path if resolved is not None else None,
             commit_sha=payload.commit_sha, report=self.bridge.read_report(host.policy_key),
+            checks=lambda name: self.bridge.read_check(host.policy_key, name),
         )
         return items, reader
 
@@ -332,6 +348,12 @@ class HostEvidenceReview:
                     task, target, FindingStatus.MISSING_EVIDENCE,
                     f"Expected output {out.output_id!r} ({out.artifact.path}) has no verified file.",
                 )
+        # GN-129: every named check the task declares needs the host's own result.
+        ran = {i.check_name for i in items if i.kind == EvidenceKind.CHECK}
+        for cap in task_capabilities(task):
+            if cap.operation == Operation.RUN_CHECK and cap.scope not in ran:
+                return self._reject(task, target, FindingStatus.MISSING_EVIDENCE,
+                                    f"Named check {cap.scope!r} has no result recorded by the host.")
         reviewer = self.reviewer_for(task.objective_id, attempt.request.worker_id)
         if reviewer is None:
             return self._reject(task, target, FindingStatus.REVIEWER_ERROR,

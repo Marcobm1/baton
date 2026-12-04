@@ -6,7 +6,8 @@ I mapped these tasks after the first write pilot ([Town Hall report](https://git
 
 HU-05 objective A could not finish: the worker reported "python -m pytest -q passes" but `run_check` is never executed by Huo, so the reviewer (AI-02, host-resolved evidence only) rightly refused it ([report](https://github.com/Marcobm1/townhall/blob/main/docs/hu-05-pilot-report.md)). Design and build: a per-workspace mapping of check names to fixed commands chosen by the owner (never by the plan); run them in the attempt's sandbox copy after the worker, with no network and a time limit; record exit code and a bounded output tail as evidence for the reviewer. Unknown names refuse at the mandate. Doc first, then code and tests.
 
-Recommended: claude-code, opus, high
+Done 2026-12-04: [named-checks.md](named-checks.md). Marco's step (GN-130): set up
+`~/.baton/named-checks.json` for the pilot repository and re-run objective A.
 
 ## GN-124: When the lead's plan fails validation, give it the error and ask once more
 

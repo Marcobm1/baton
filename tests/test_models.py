@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import github, models
+from baton import github, models, web
 from baton.config import Settings
 from baton.i18n import strings
 from baton.web import create_app
@@ -143,6 +143,8 @@ def test_a_crash_shows_the_log(tmp_path, fake_server):
 def test_thermal_guard_without_page_visits(tmp_path, fake_server, monkeypatch, hot_at_startup):
     readings = models.parse_gpus("First, 0, 0, 100, 85, 0, 0\nSecond, 0, 0, 100, 85, 0, 0")
     monkeypatch.setattr(models.LocalModels, "gpus", lambda self: readings)
+    # The guard checks every 5 s; a test need not wait that long for its round (GN-122).
+    monkeypatch.setattr(web, "THERMAL_CHECK_SECONDS", 0.05)
     write_config(tmp_path, [model_item(tmp_path, "one")])
     lm = models.LocalModels(tmp_path)
     lm.start("one")

@@ -64,7 +64,7 @@ def test_dispatch_casefolds_repository_names(tmp_path):
     runner.submit(Task("t2", "owner/demo", "Two", "", "codex", "local", time.time() + 1,
                        branch="baton/t2", base="main", open_pr=False))
 
-    deadline = time.time() + 10
+    deadline = time.time() + 30   # generous: parallel workers slow the start (GN-122)
     while time.time() < deadline and not started.exists():
         time.sleep(0.05)
     assert started.exists()

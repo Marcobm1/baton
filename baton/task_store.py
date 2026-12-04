@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import os
 import re
 import sqlite3
 import threading
@@ -368,8 +369,12 @@ class TaskStore:
 
     def log_mtime(self, task_id: str) -> float | None:
         """When the task's log last grew (None without a log); cheaper than reading it."""
+        stat = self.log_stat(task_id)
+        return stat.st_mtime if stat else None
+
+    def log_stat(self, task_id: str) -> os.stat_result | None:
         try:
-            return (self.logs / f"{task_id}.log").stat().st_mtime
+            return (self.logs / f"{task_id}.log").stat()
         except OSError:
             return None
 

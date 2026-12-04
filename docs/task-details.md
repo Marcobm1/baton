@@ -225,3 +225,36 @@ the item as done" box instead of the merged label.
 - Tests: `tests/test_next_step.py` (each state, ranking, prefilled texts, quota
   lines, route and form); `tests/test_next_step_browser.py` (opt-in, 360 px and
   desktop, light/dark, EN/ES: no sideways scroll, 44 px primary button).
+
+## Watch a running task's log (GN-113, 2026-12-04)
+
+A running local task shows the last 200 rendered log lines above **Details**.
+**Follow** tracks new output, and scrolling away from the latest line pauses it.
+On a phone, opening a long log keeps the page at the top until you choose
+**Follow** or **Jump to latest**. **Jump to last error** pauses following and
+focuses the most recent visible line with an error marker such as `!!`,
+`ERROR:`, or Gemini's `[error]`. **Copy** copies the visible log window as
+plain text. **Wrap lines** starts on. With it off, a phone clips long lines
+with an ellipsis so the page remains the only vertical scroller. Copy still
+includes the whole line.
+
+The server-sent events connection starts with the current window, then sends a
+patch only when it changes. The patch gives the first retained line number,
+the first changed line number, and the new or revised lines. If lines 1–200
+are showing and line 201 arrives, the patch drops line 1 and sends line 201.
+If Gemini extends the last rendered line, the patch replaces that line.
+Line positions also let the browser keep matching DOM nodes when reconnecting.
+The server checks file metadata before rereading and formatting the log.
+When the file changes, formatting still reads the transcript so Gemini's text
+deltas and report extraction have the context they need.
+
+The browser reconnects on visibility changes with the right polling rate
+(one second in the foreground, ten seconds in the background by default).
+Returning to the tab gets the latest window immediately. The first snapshot on
+each connection makes reconnection work even after the underlying log changes
+or the browser misses updates.
+
+The route tests cover append, replacement, reconnect, completion, access
+control, and both polling rates. The opt-in browser test covers following,
+jumping, copy, wrapping, and visibility changes at 360 px in English and
+Spanish, in both themes.

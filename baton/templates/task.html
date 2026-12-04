@@ -16,7 +16,7 @@
 {# GN-112: opening a task that waits on the owner counts as seeing it (static/needs-you.js). #}
 {% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
 <article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}
-         data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}" data-no-log="{{ t.no_log }}">
+         data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}">
   <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% endif %}</h2>
   <p class="c-meta small">{{ task.repo|repo_label }} · {{ agents.get(task.agent, task.agent) }}
     {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
@@ -213,13 +213,31 @@
     <button type="submit" class="danger">{{ t.cancel_task }}</button>
   </form>
   {% endif %}
+  {% if task.where == 'local' and task.status == 'running' %}
+  <section class="task-watch" aria-labelledby="task-log-title">
+    <h3 id="task-log-title">{{ t.log }}</h3>
+    <div id="task-log-controls" class="task-log-controls" hidden>
+      <button type="button" class="btn ghost small" data-log-follow aria-controls="task-log"
+              data-follow="{{ t.log_follow }}" data-following="{{ t.log_following }}">{{ t.log_follow }}</button>
+      <button type="button" class="btn ghost small" data-log-latest>{{ t.log_latest }}</button>
+      <button type="button" class="btn ghost small" data-log-error>{{ t.log_last_error }}</button>
+      <button type="button" class="btn ghost small" data-log-wrap aria-pressed="true" aria-controls="task-log">{{ t.log_wrap }}</button>
+      <button type="button" class="btn ghost small" data-log-copy
+              data-copied="{{ t.chat_copied }}" data-copy-failed="{{ t.step_copy_failed }}">{{ t.chat_copy }}</button>
+      <span class="small muted" data-log-feedback role="status"></span>
+    </div>
+    <p id="task-log-empty"{% if log_lines %} hidden{% endif %}>{{ t.no_log }}</p>
+    <pre id="task-log" class="log task-watch-log" tabindex="0" aria-labelledby="task-log-title"
+         data-start="{{ log_start }}"{% if not log_lines %} hidden{% endif %}>{% for line in log_lines %}<span class="task-log-line">{{ line }}</span>{% endfor %}</pre>
+  </section>
+  {% endif %}
   <details id="task-details">
     <summary>{{ t.task_details_short }}</summary>
     {% if task.details %}<h3>{{ t.objective }}</h3><div class="md">{{ task.details|md|safe }}</div>{% endif %}
     {% if task.branch %}<p>{{ t.branch }} <code>{{ task.branch }}</code></p>{% endif %}
     {% if task.worktree %}<p class="small">{{ t.worktree_kept }} <code>{{ task.worktree }}</code></p>{% endif %}
     {% if task.steps or task.status == 'running' %}<h3>{{ t.steps }}</h3><ul id="task-steps" class="small steps">{% for s in task.steps %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
-    {% if task.where == 'local' %}<h3>{{ t.log }}</h3>{% if log or task.status == 'running' %}<pre id="task-log" class="log">{{ log or t.no_log }}</pre>{% else %}<p>{{ t.no_log }}</p>{% endif %}{% endif %}
+    {% if task.where == 'local' and task.status != 'running' %}<h3>{{ t.log }}</h3>{% if log %}<pre id="task-log" class="log">{{ log }}</pre>{% else %}<p>{{ t.no_log }}</p>{% endif %}{% endif %}
   </details>
 </article>
 {% if task.artifacts %}

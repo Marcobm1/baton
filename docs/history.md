@@ -623,6 +623,10 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-04 (baton status compact)
 
 ### Log
+- 2026-12-04 (claude-code): GN-115: `deleteWithUndo`, `renameInPlace`, `foldLong`, `setSendState(mode)`, `attachQuoteButton` in `chat-common.js`; tests in `tests/test_gn115_chat_polish.py` and `test_chat_polish_browser.py`.
+- 2026-12-04 (codex): GN-113: task detail watch controls and log patches with slower hidden-tab polling; route and 360 px browser tests.
+- 2026-12-04 (claude-code): GN-127: `task_capability_lines` dedupes a task's capabilities for the plan view and JSON; tests in `tests/test_gn127_plan_caps.py`.
+- 2026-12-04 (claude-code): GN-126: `quota_denial_text` and `quota_staleness` in the bridge, `ping.refresh()` shared with `baton ping`, quota-refresh route and card on the objective page; tests in `tests/test_gn126_refresh_stale.py`.
 - 2026-12-04 (claude-code): GN-112: `task_card.needs_owner_key(s)`, `TaskStore.maybe_waiting_on_owner`, badge in `base.html`, bar and "New" marks on `/tasks`, `static/needs-you.js`; tests in `tests/test_gn112_needs_you.py`.
 - 2026-12-04 (claude-code): GN-122: faster test suite: host's agy/logs hidden from test apps, compiled templates reused, pytest-xdist `-n auto` ([docs](docs/testing.md)).
 - 2026-12-04 (claude-code): GN-129: named checks run on the host after the worker; their records are evidence the reviewer verifies ([docs](docs/named-checks.md)).
@@ -639,6 +643,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-03 (claude-code): GN-109: `baton/task_filter.py` (q, agent, `pr=open`, faceted chip counts), `tasks_page`, `tasks.html` search bar + chip panel, `static/task-filters.js`; `tests/test_task_search.py`.
 
 ### Done recently
+- 2026-12-04: GN-118: a service worker shows a "Can't reach Huo" page (never stores pages) and the installed app is an Android share target into New task ([docs](docs/offline-and-share.md)).
+- 2026-12-04: GN-114: the chat list groups rows Today / Yesterday / Earlier, shows a relative time and a dot for running / waiting for approval / failed ([docs](docs/chat-list.md)).
+- 2026-12-04: GN-115: chat delete has a 5 s Undo, rename happens in place, long messages fold, the send button says send/queue/stop, answers have Quote ([docs](docs/chat-polish.md)).
 - 2026-12-04: GN-127: the plan view and its JSON list each capability once, in order ([docs](docs/hu-05-followups.md#gn-127-plan-view-list-each-capability-once-one-per-line)).
 - 2026-12-04: GN-126: admission tells "stale" from "low", and the objective page has a rate-limited "Refresh now" like `baton ping` ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 - 2026-12-04: GN-124: a lead plan that Town Hall's validation refuses goes back to the lead once, with the refusal quoted as data; both attempts are journaled ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).

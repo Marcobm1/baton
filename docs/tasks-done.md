@@ -169,6 +169,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-113] 2026-12-04 Task log watch mode (follow, jump to error, copy) and a lighter live stream (after: GN-111)
 - [x] [GN-115] 2026-12-04 Chat polish: undo delete, rename in place, fold long messages, clearer send button, Quote (after: GN-108)
 - [x] [GN-114] 2026-12-04 Chat list shows time and running/approval/failed state (after: GN-115)
+- [x] [GN-116] 2026-12-04 Usage-limit card in chat with the reset time and "send at reset" (after: GN-114)
 - [x] [GN-118] 2026-12-04 "Can't reach Huo" offline page and an Android share target into New task
 - [x] [GN-120] 2026-12-04 Patch view on the phone: sticky file header, viewed marks, no nested scroller
 - [x] [GN-121] 2026-12-04 Faster New task: remember repo and priority, reuse a recent task

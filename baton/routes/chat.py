@@ -18,9 +18,10 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_approvals, chat_handover, chat_steps, chat_workers
+from .. import chat_approvals, chat_handover, chat_limit, chat_steps, chat_workers, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
+from ..chat_limit import LimitError
 from ..chat_plan import normalize as normalize_plan
 from ..background import secret_values
 from ..chat_queue import QueueError
@@ -42,7 +43,8 @@ _AGENT_LABELS = {
 }
 
 
-def _agent_error(ctx: AppContext, exc: ChatError | QueueError | CompactError | GoalError | SettingsError,
+def _agent_error(ctx: AppContext,
+                 exc: ChatError | QueueError | CompactError | GoalError | SettingsError | LimitError,
                  status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
@@ -166,6 +168,9 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 if kind == "error":
                     errored = True
                 flush(str(ev.get("reason") or "") if kind == "done" else "")
+                if kind == "error" and ev.get("limit"):
+                    # The usage-limit card (GN-116) comes back after a reload; the CLI's line is its text.
+                    ctx.chat_history.append_message(tid, "system", str(ev.get("text") or "")[:500], meta="usage-limit")
                 last_persisted = idx + 1
 
         if force_partial and (buf_text or buf_thought or buf_tools):
@@ -394,6 +399,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
             "ctx_compacted_to": t["ctx_compacted_to"], "ctx_compact_failed": t["ctx_compact_failed"],
+            # GN-116: the usage-limit card.
+            **{key: t[key] for key in (
+                "limit_title", "limit_resets", "limit_unknown", "limit_send", "limit_scheduled",
+                "limit_cancel", "limit_switch", "limit_left", "limit_state_sent", "limit_state_skipped",
+                "limit_state_failed", "limit_state_cancelled", "limit_loading")},
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -821,6 +831,72 @@ async def agents_events(request: Request, chat_id: str, after: int = Query(0, ge
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _agent_availability(ctx: AppContext) -> dict[str, str]:
+    """{agent: "" when this computer can chat with it, "missing" otherwise}, for ranking where to switch."""
+    finders = {"claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn,
+               "gemini": ctx.find_agy_fn, "opencode": ctx.find_opencode_fn}
+    return {agent: ("" if finder() else "missing") for agent, finder in finders.items()}
+
+
+def _limit_card(ctx: AppContext, agent: str, text: str, chat: Any | None) -> dict:
+    """The data behind the usage-limit card (GN-116). Reads quota readings and looks for the
+    agents' programs: it blocks, so the route runs it in a thread."""
+    windows = quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
+    info = chat_limit.card(agent, text, windows, _agent_availability(ctx))
+    waiting = chat_limit.pending(chat) if chat is not None else None
+    info["scheduled"] = waiting["at"] if waiting else None
+    # Only a live conversation can send again, and only a message that can be sent as it was.
+    info["can_resend"] = bool(chat is not None and chat.alive and chat_limit.last_message(chat))
+    return info
+
+
+@router.get("/api/chat-limit")
+async def chat_limit_card(agent: Literal["claude-code", "codex", "gemini", "opencode"], chat: str = "",
+                          text: str = Query("", max_length=1000), ctx: AppContext = CTX):
+    """What the usage-limit card shows. `chat` (the live conversation) adds whether a resend is waiting."""
+    live = ctx.agent_chats.get(chat) if chat else None
+    if live is not None and live.agent != agent:
+        live = None
+    if live is not None:
+        text = chat_limit.last_limit_text(live) or text
+    return JSONResponse(await asyncio.to_thread(_limit_card, ctx, agent, text, live))
+
+
+@router.post("/api/agents/{chat_id}/resend")
+async def agents_resend(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """"Send at reset": the owner's last message goes again once the limit that stopped
+    this turn has reset. The reset time is worked out here, not taken from the page."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    text = chat_limit.last_limit_text(chat)
+    if text is None:
+        raise _agent_error(ctx, LimitError("limit_err_not_limit"))
+    info = await asyncio.to_thread(_limit_card, ctx, chat.agent, text, chat)
+    if info["resets_at"] is None:
+        raise _agent_error(ctx, LimitError("limit_err_time"))
+
+    def fire(prompt_text: str, note: str) -> None:
+        # The same as the owner sending it: started here, so it is saved here too.
+        outcome = chat.submit(prompt_text, note=note, flags={"resent": True})
+        tid = getattr(chat, "_thread_id", "")
+        if tid and outcome == "started":
+            ctx.chat_history.append_message(tid, "user", note)
+
+    try:
+        chat_limit.schedule(chat, info["resets_at"], fire)
+    except LimitError as exc:
+        raise _agent_error(ctx, exc) from exc
+    info["scheduled"] = info["resets_at"]
+    return JSONResponse(info, status_code=202)
+
+
+@router.post("/api/agents/{chat_id}/resend/cancel")
+async def agents_resend_cancel(request: Request, chat_id: str, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    return JSONResponse({"cancelled": chat_limit.cancel(chat)})
 
 
 @router.post("/api/agents/{chat_id}/permission")

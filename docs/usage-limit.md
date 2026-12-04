@@ -1,0 +1,79 @@
+# Usage-limit card in the chat (GN-116, 2026-12-04)
+
+When an agent chat turn stops because the provider's usage limit is reached, the conversation
+used to show the CLI's error line and nothing more. Now it shows a card:
+
+> **Claude Code hit its usage limit** — Resets at 14:00 (in 2h 10m)
+> `[Send my last message at 14:00]` `[Switch to Codex]` `[Switch to OpenCode]`
+
+Idea from T3 Code (`UsageLimitRecoveryCard.tsx`), see the
+[review](orca-t3code-review-2.md#accepted-gn-107-to-gn-121). It builds on
+[GN-114](chat-list.md) (a failed turn already turns the thread's dot red) and reuses the
+ranking [GN-111](task-details.md#one-primary-next-step-gn-111-2026-12-03) wrote for a task that hit a limit (`next_step.rank_agents`).
+Only the agent chats (Claude Code, Codex, Gemini, OpenCode) have it: a local model has no account limit.
+
+## How a limit is recognised
+
+`AgentChat._emit_error` marks an `error` event with `limit: true` when its text matches
+`task_report.is_quota_error`, the same pattern the task page uses ("usage limit", "hit your weekly
+limit", "quota exceeded", "429 Too Many Requests"...). It is a guess from words, so a turn that
+fails for another reason keeps its plain red line. **Not verified against every CLI's real wording**:
+the pattern is shared with GN-111, so a wording fix there fixes both.
+
+## Where the reset time comes from
+
+`chat_limit.reset_time`, in this order. It never reads a provider credential: only what the CLIs
+report themselves ([`quotas.py`](../baton/quotas.py)).
+
+1. The CLI's own line when it carries the time (`Claude AI usage limit reached|1800003600`).
+2. The window the line names: "weekly" → the 7-day window, "session" / "5 hour" → the 5-hour one.
+3. The provider's next reset in those readings (`quotas.next_reset`: the soonest, or the last
+   exhausted window).
+
+A time that is in the past, or more than 8 days away, is not a reset time. With no time at all the
+card says "does not know when it resets" and offers only *Switch*.
+
+## The two actions
+
+**Send my last message at 14:00.** `POST /api/agents/{id}/resend` schedules a `threading.Timer` on
+the live conversation (`chat_limit.schedule`). The server works out the time again; the page
+sends no time. At reset + 30 s it sends the owner's last message once (the same text the agent
+got the first time, flagged `resent` so the page can tell it from something the owner typed),
+and saves it in the history like any message of the owner's. It does **not** send if:
+
+- the owner has written since (the card is over: the page retires it at once, the timer then
+  finds the count of owner messages changed and says `skipped`);
+- a turn is running or messages are queued, or the conversation was closed.
+
+`POST /api/agents/{id}/resend/cancel` cancels it. A goal's messages and the answer to a step are
+not offered (a plain message would not continue that flow).
+
+The timer is **in memory**: if Huo restarts, or the conversation is closed, nothing is sent. The
+card says Huo has to keep running. While one waits, the idle reaper (30 minutes) leaves that
+conversation open (`chat.resend_at`). Alternative not taken: saving the schedule in SQLite and
+starting a new agent session at reset; it also needs the model, effort, mode and folder checks of
+`POST /api/agents` at a time nobody is watching, so it is a bigger decision.
+
+**Switch to X.** A plain link to `/chat?agent=X`. Before the page changes, the last message is
+left as the new chat's draft (`BatonDrafts.stash("chat:X:new", text)`, see [drafts](drafts.md)):
+the new chat shows it with "Draft restored · Discard" and nothing is sent without a click. The
+agents offered are the ones this computer has, most quota left first (`next_step.rank_agents`);
+a local model is left out, like on the task page.
+
+## What the page does
+
+- Live: an `error` event with `limit` draws the card (`showLimit` in `agents-chat.js`, the card
+  itself is `BatonChat.createLimitCard` in `chat-common.js`), then asks `GET /api/chat-limit`.
+- After a reload or on the phone: `_sync_agent_thread` saves the limit line as a system message
+  (`meta = "usage-limit"`). Only if it is the **last** message is the card drawn (and it can
+  send again only if its conversation is still alive); an older one is a plain red line.
+- The card redraws "in 2h 10m" every few seconds. While a send is due it asks `GET /api/agents/{id}`
+  whether the turn started (the page may have slept or been on another device), then follows it.
+- Events `resend` (`scheduled`, `cancelled`, `sent`, `skipped`, `failed`) keep a card on another
+  device in step.
+
+## Tests
+
+`tests/test_gn116_usage_limit.py` (detection, reset time, ranking, the timer with a fake clock,
+the routes against the fake ACP agent: `hit the limit <unix time>`), and the opt-in
+`tests/test_usage_limit_browser.py` (`BATON_VISUAL_SMOKE=1`, desktop and 360 px phone).

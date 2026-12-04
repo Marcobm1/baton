@@ -168,3 +168,4 @@ to these IDs; agents do not need to read it.
 
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [x] [GN-129] 2026-12-04 Run a plan's named checks on the host and give their output to the reviewer as evidence
+- [x] [GN-124] 2026-12-04 When the lead's plan fails validation, give it the error and ask once more

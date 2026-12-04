@@ -13,7 +13,8 @@ Done 2026-12-04: [named-checks.md](named-checks.md). Marco's step (GN-130): set 
 
 HU-05 lost four rounds to shape slips ("read" for an operation, a bare-string artifact, a path as a check name, "plan must bind each objective criterion exactly once"), each needing a new objective or a manual "ask again". In `_draft_plan`, on a `LeadOutputError` retry the lead once with the refusal text fenced as data; never relax validation. Record both attempts in the journal. Tests with a fake lead that fails then succeeds, and one that fails twice.
 
-Recommended: claude-code, opus, high
+Done 2026-12-04: [orchestration-bridge.md](orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04),
+tests in `tests/test_gn124_plan_retry.py`.
 
 ## GN-125: Let the owner ask for a new plan after a mandate is refused
 

@@ -491,11 +491,30 @@ stored record with the last 8 KB of output). `HostEvidenceReview` verifies the
 record and rejects a failed, missing or stale check before any model is asked.
 Design, format and limits: [named-checks.md](named-checks.md).
 
+## A refused plan goes back to the lead once (GN-124, 2026-12-04)
+
+Town Hall validates every plan the lead proposes and refuses a bad one with
+`LeadOutputError` (HU-05 lost four rounds this way: `read` for an operation, a
+bare-string artifact, a path as a check name, a criterion bound twice). Now
+`_draft_plan` asks the lead once more, with the same objective, snapshots and
+grants plus the refusal text. The refusal can echo the lead's own words, so it
+travels as data: inside `<<<PLAN_REFUSAL>>>` markers it cannot close, at the top
+of the context that Town Hall fences as untrusted, cut to 2000 characters.
+Validation never relaxes; only the prompt changes. The journal records both
+attempts: a note (`plan_refused`, `attempt: 1`) for the first refusal, then the
+installed plan or a second note that is also a `plan_error`, which the page
+shows next to "Ask the lead for a plan again" (a new round with its own single
+retry). Huo does not retry a provider failure (CLI down, timeout: not the
+plan's fault), nor once the objective moved on during the first turn (Stop, a
+new lead, a plan already installed). One retry, not more: each one costs a lead
+turn of quota, and a lead that repeats a slip after reading the refusal needs the
+owner to look.
+
 ## Verification
 
 ```bash
 ruff check baton tests
-pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py tests/test_gn101_codex_turns.py tests/test_gn129_named_checks.py
+pytest -q tests/test_workflow_bridge.py tests/test_orchestration.py tests/test_orchestration_settle.py tests/test_hu08_containment.py tests/test_hu09_publication.py tests/test_hu10_limits.py tests/test_gn101_codex_turns.py tests/test_gn129_named_checks.py tests/test_gn124_plan_retry.py
 pytest -q
 ```
 

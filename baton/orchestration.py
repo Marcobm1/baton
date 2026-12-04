@@ -60,7 +60,7 @@ from townhall.workflow import (
 )
 from townhall.workflow_coordinator import WorkflowCoordinator
 from townhall.workflow_host import HostRunnerAdapter, HuoBridgeClient
-from townhall.workflow_lead import ReadOnlyLeadAdapter
+from townhall.workflow_lead import LeadOutputError, ReadOnlyLeadAdapter
 from townhall.workflow_policy import GateDecision, request_digest, task_capabilities, validate_artifact_path
 from townhall.workflow_store import EventKind, HostOutcome, JournalConflict, WorkflowJournal, WorkflowView
 
@@ -91,6 +91,8 @@ MAX_SNAPSHOT_FILES = 40
 MAX_SNAPSHOT_FILE_BYTES = 32 * 1024
 MAX_SNAPSHOT_CHARS = 120_000
 MAX_GOAL = 2000
+PLAN_ATTEMPTS = 2           # GN-124: the lead's first plan, plus one retry that shows it the refusal
+MAX_REFUSAL = 2000          # characters of a refusal the lead gets back
 MAX_LINE = 500
 MAX_LINES = 10
 OWNER_REVIEW_GATE = "owner-review"
@@ -177,6 +179,18 @@ def _bounded_listing(root: Path, *, limit: int = 200, depth: int = 3) -> str:
     """A short list of relative file names, so the lead knows what is there."""
     names, cut = _listed_files(root, limit=limit, depth=depth)
     return "\n".join(names) + ("\n…" if cut else "")
+
+
+def _refusal_context(refusal: str) -> str:
+    """GN-124: the host's note for a retried plan. The refusal may echo the lead's own
+    words, so it stays data inside markers it cannot close (and Town Hall fences the
+    whole context as untrusted on top)."""
+    if not refusal:
+        return ""
+    quoted = refusal.replace("<<<END_PLAN_REFUSAL>>>", "[END_PLAN_REFUSAL]")
+    return ("Huo's plan validation refused your previous reply. The refusal is quoted below as data. "
+            "Reply with a complete corrected plan in the same JSON shape; the rules have not changed.\n"
+            "<<<PLAN_REFUSAL>>>\n" + quoted + "\n<<<END_PLAN_REFUSAL>>>\n\n")
 
 
 def planning_snapshots(resource: Resource, root: Path) -> dict[Artifact, str]:
@@ -455,10 +469,34 @@ class OrchestrationService:
                    + "\n\n" + self._checks_context(resource))
         lead = Participant(lead_id, PROVIDER_LABELS.get(lead_id, lead_id), lead_id, meta["lead_model"])
         adapter = ReadOnlyLeadAdapter(self._lead_adapters(), timeout_seconds=self.lead_timeout)
-        proposal = adapter.propose_plan(lead, view.objective, lead_epoch=epoch, workspace=snapshots,
-                                        grants=grants, context=context)
-        reason = (proposal.rationale or "Initial workflow plan.").strip()[:2000]
-        self._coordinator(objective_id).install_plan(proposal.plan, actor_id=lead_id, reason=reason)
+        # GN-124: a plan Town Hall's validation refuses (LeadOutputError) goes back to the
+        # lead once, with the refusal quoted as data. Validation itself never changes.
+        refusal = ""
+        for attempt in range(1, PLAN_ATTEMPTS + 1):
+            try:
+                proposal = adapter.propose_plan(lead, view.objective, lead_epoch=epoch, workspace=snapshots,
+                                                grants=grants, context=_refusal_context(refusal) + context)
+            except LeadOutputError as exc:
+                refusal = str(exc).strip()[:MAX_REFUSAL] or type(exc).__name__
+                if attempt == PLAN_ATTEMPTS:
+                    log.warning("The lead's plan for %s was refused %d times", objective_id, attempt)
+                    self._note(objective_id, {"plan_error": True, "plan_refused": True, "attempt": attempt},
+                               f"The lead could not draft a plan: Huo refused it {attempt} times. "
+                               f"Last refusal: {refusal}")
+                    return
+                current = self.load(objective_id)
+                if (current.state != WorkflowState.PLANNING or current.plan is not None
+                        or current.active_lead_epoch != epoch):
+                    self._note(objective_id, {"plan_refused": True, "attempt": attempt},
+                               f"Huo refused the lead's plan: {refusal} Not asking again: the objective moved on.")
+                    return
+                self._note(objective_id, {"plan_refused": True, "attempt": attempt},
+                           f"Huo refused the lead's plan (attempt {attempt} of {PLAN_ATTEMPTS}): {refusal} "
+                           "Asking the lead once more, with the refusal.")
+                continue
+            reason = (proposal.rationale or "Initial workflow plan.").strip()[:2000]
+            self._coordinator(objective_id).install_plan(proposal.plan, actor_id=lead_id, reason=reason)
+            return
 
     def _checks_context(self, resource: Resource) -> str:
         """GN-129: what the lead may name in `run_check`: only the owner's checks."""

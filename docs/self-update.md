@@ -55,7 +55,9 @@ the full `pytest -q` suite first. On pytest exit code 1, it reads the failed
 node IDs from a fresh cache created for that update. It passes those IDs to
 one more pytest run, including the exact parametrized cases. Both runs use
 the checkout as the pytest root so the cached paths resolve there. The queue
-stays reserved through both runs.
+stays reserved through both runs. Both runs are parallel (`-n auto` from
+`pyproject.toml`, GN-122); pytest-xdist still writes the failed IDs to that
+cache. See [testing.md](testing.md) for how long the suite takes.
 
 If the retry succeeds, validation continues to restart. The `validated` and
 `running` entries in `updates.jsonl` include `flaky_tests` with the test names

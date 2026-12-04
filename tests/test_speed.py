@@ -66,3 +66,37 @@ def test_the_gpu_alert_check_does_not_run_nvidia_smi(tmp_path, monkeypatch):
 
     monkeypatch.setattr(models.LocalModels, "gpus", no_gpu_query)
     assert alerts.local_gpu_busy(models.LocalModels(tmp_path), "en") is False
+
+
+def test_a_second_app_reuses_the_compiled_templates(tmp_path, monkeypatch):
+    # GN-122: compiling the page templates was most of create_app's time, and the
+    # test suite builds hundreds of apps.
+    import jinja2
+
+    from baton import web
+    from baton.config import Settings
+
+    web.create_app(Settings(data_dir=tmp_path / "a", self_update=False))
+    compiled = []
+    real = jinja2.Environment.compile
+    monkeypatch.setattr(jinja2.Environment, "compile",
+                        lambda self, *a, **k: compiled.append(1) or real(self, *a, **k))
+    app = web.create_app(Settings(data_dir=tmp_path / "b", self_update=False))
+    assert compiled == []
+    assert app.state.ctx.templates.env.get_template("base.html")
+
+
+def test_a_changed_template_is_compiled_again():
+    import jinja2
+
+    from baton.web import _CompiledTemplates
+
+    cache = _CompiledTemplates()
+
+    def render(source):
+        env = jinja2.Environment(loader=jinja2.DictLoader({"page.html": source}), bytecode_cache=cache)
+        return env.get_template("page.html").render(n=1)
+
+    assert render("one {{ n }}") == "one 1"
+    assert render("one {{ n }}") == "one 1"
+    assert render("two {{ n }}") == "two 1"      # new source: new code, never the old one

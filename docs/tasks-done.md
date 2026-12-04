@@ -111,6 +111,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-105] 2026-12-03 Ignore `.env` backups in Git
 - [x] [GN-104] 2026-12-03 Self-update: rerun the failing tests once before rolling back
 - [x] [GN-103] 2026-12-03 Say on /machines and Telegram when Docker Desktop is down or crashed, with the known fix
+- [x] [GN-122] 2026-12-04 Make the test suite fast enough for the self-update
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools

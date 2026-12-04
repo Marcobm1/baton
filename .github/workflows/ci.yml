@@ -22,7 +22,11 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
+      # GitHub's standard runners have 4 vCPUs; `-n auto` (pyproject) may count only
+      # the physical cores. Most tests wait on git and child processes (GN-122).
       - run: pytest -q
+        env:
+          PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
       - run: baton check STATUS.md
 
   lint:

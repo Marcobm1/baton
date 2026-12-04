@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from baton import agent_chat, config, egress, ping, plain_report, quotas
+from baton import agent_chat, config, egress, ping, plain_report, quotas, usage
 
 
 def _host_codex_homes() -> set[Path]:
@@ -80,6 +80,47 @@ def _host_codex_logs_hidden(monkeypatch):
 
     monkeypatch.setattr(quotas, "codex_windows", codex_windows)
     monkeypatch.setattr(ping, "codex_windows", codex_windows)
+
+
+def _host_usage_paths() -> set[Path]:
+    paths = {Path(config.Settings.claude_home), Path(config.Settings.opencode_db), *_HOST_CODEX_HOMES}
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        paths.add(Path(os.environ["CLAUDE_CONFIG_DIR"]))
+    if os.environ.get("BATON_OPENCODE_DB"):
+        paths.add(Path(os.environ["BATON_OPENCODE_DB"]))
+    return {p.resolve() for p in paths}
+
+
+_HOST_USAGE_PATHS = _host_usage_paths()
+
+
+@pytest.fixture(autouse=True)
+def _host_usage_logs_hidden(monkeypatch):
+    # GN-122: every app a test starts runs the minute tick once, and it read the
+    # host's Claude Code, Codex and OpenCode logs for token usage (~0.7 s on the
+    # owner's PC, and closing the test client waits for it). As on a computer
+    # where no agent ever ran; logs under a test's ``tmp_path`` are still read.
+    for name in ("read_claude_code", "read_codex", "read_opencode"):
+        real = getattr(usage, name)
+
+        def reader(path, since, found, *, _real=real):
+            if Path(path).resolve() in _HOST_USAGE_PATHS:
+                return None
+            return _real(path, since, found)
+
+        monkeypatch.setattr(usage, name, reader)
+
+
+@pytest.fixture(autouse=True)
+def _host_gemini_cli_hidden(monkeypatch):
+    # GN-122: the minute tick asked the host's signed-in `agy` for its Gemini quota
+    # (~2.6 s on the owner's PC, and closing the test client waits for it). No test
+    # may run the real CLI: here it "answers" nothing. Tests of the quota read call
+    # ``ping.fetch_gemini_quota`` or patch ``deps.fetch_gemini_quota`` themselves.
+    from baton.routes import deps
+
+    monkeypatch.setattr(deps, "fetch_gemini_quota",
+                        lambda data_dir, *args, **kwargs: (False, "no Gemini CLI in tests"))
 
 
 @pytest.fixture(autouse=True)

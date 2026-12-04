@@ -28,6 +28,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
@@ -68,6 +69,8 @@ from .workflow_bridge import PolicyExecutionBridge
 from .worktree_cleanup import WorktreeCleanup
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
+# How often the GPU temperature is checked; read on every round so a test can shorten it.
+THERMAL_CHECK_SECONDS = 5
 
 HERE = Path(__file__).parent
 _md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
@@ -98,6 +101,30 @@ def _duration(seconds: float | None) -> str:
     if h:
         return f"{h}h {m:02d}m"
     return f"{m}m"
+
+
+class _CompiledTemplates(BytecodeCache):
+    """Compiled templates kept for this process, keyed by name and source checksum.
+
+    Compiling the ~20 page templates is most of ``create_app``'s time (~0.35 s).
+    Baton itself builds one app per process, but the test suite builds hundreds
+    (GN-122). Jinja still reads every template's source at startup and only reuses
+    code compiled from the very same text, so nothing changes for a running app.
+    Every app gets the same Environment options from ``create_app``, so the code
+    is the same whichever app compiled it first.
+    """
+
+    def __init__(self):
+        self._code = {}
+
+    def load_bytecode(self, bucket):
+        bucket.code = self._code.get((bucket.key, bucket.checksum))
+
+    def dump_bytecode(self, bucket):
+        self._code[(bucket.key, bucket.checksum)] = bucket.code
+
+
+_compiled_templates = _CompiledTemplates()
 
 
 def next_in_chain(store: TaskStore, task):
@@ -292,6 +319,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # `git pull` asked for strings this process did not have and pages returned
     # 500 (/machines, where the Restart button lives, among them).
     templates.env.auto_reload = False
+    templates.env.bytecode_cache = _compiled_templates
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
@@ -396,7 +424,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     async def thermal_loop(stopping):
         while not stopping.is_set():
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(stopping.wait(), 5)
+                await asyncio.wait_for(stopping.wait(), THERMAL_CHECK_SECONDS)
             if not stopping.is_set():
                 try:
                     await asyncio.to_thread(thermal_check)

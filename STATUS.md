@@ -94,8 +94,8 @@ links:
 
 ## Log
 - 2026-12-04 (claude-code): mapped GN-124–128, follow-ups from the HU-05 pilot.
+- 2026-12-04 (claude-code): the runner discards Python caches a worker's run created before the write-scope check (HU-05 pilot paused twice on `__pycache__`).
 - 2026-12-04 (claude-code): HU-05 pilot gaps: OpenCode off in orchestration (sandbox has no credentials), workers write no .pyc/pytest cache, agents image gets python + pytest (rebuild needed) ([doc](docs/orchestration-bridge.md#what-the-hu-05-pilot-found-in-the-sandbox-2026-12-04)).
 - 2026-12-03 (claude-code): Town Hall pin moved to 78a923e (townhall #39): capability scopes the mandate would refuse now fail when the plan is drafted, and the prompt explains each scope.
 - 2026-12-03 (claude-code): Town Hall pin moved to 758bf2c (townhall #38): the plan prompt spells out the artifact shape and that commit/open_pr are refused.
 - 2026-12-03 (claude-code): Town Hall pin moved to b3e9611 (townhall #37): the lead's plan prompt now names the valid operations; the HU-05 pilot's first plan had been refused for `"read"`.
-- 2026-12-03 (claude-code): OpenCode Go 403 was Cloudflare error 1010 on the `Python-urllib` User-Agent (checked without any key: default UA 403, `baton`/`curl` UA 401); `quotas.GO_USER_AGENT`, firewall refusals named as such.

@@ -291,3 +291,73 @@ def test_patch_view_in_a_browser_at_360px(tmp_path, monkeypatch):
                 page.close()
         finally:
             browser.close()
+
+
+def test_files_fragment_has_viewed_marks_and_a_storage_key(tmp_path, monkeypatch):
+    """GN-120: each row carries its path and a Viewed button; the list key names the task and the commit."""
+    client, _store = _setup(tmp_path, monkeypatch, FakeGitHub())
+    html = client.get(f"/tasks/t-pr/pr-files?sha={HEAD}").text
+    assert f'data-viewed-key="baton.pr-viewed:t-pr:{HEAD}"' in html
+    assert html.count('class="pr-viewed"') == 5 and html.count("hidden>") >= 5   # shown only once scripts run
+    assert 'data-path="baton/app.py"' in html
+    assert strings("en")["pr_viewed_count"] in html
+    es = _setup(tmp_path / "es", monkeypatch, FakeGitHub(), lang="es")[0]
+    assert strings("es")["pr_viewed"] in es.get(f"/tasks/t-pr/pr-files?sha={HEAD}").text
+
+
+def test_viewed_marks_and_sticky_header_in_a_browser_at_360px(tmp_path, monkeypatch):
+    """GN-120: the file header stays pinned, the patch is not a nested scroller, Viewed folds and survives a reload."""
+    pw = pytest.importorskip("playwright.sync_api")
+    fake = FakeGitHub()
+    fake.files[0]["patch"] = "@@ -1,80 +1,80 @@\n" + "\n".join(f"+line number {i}" for i in range(80))
+    client, _store = _setup(tmp_path, monkeypatch, fake)
+
+    def serve(route):
+        res = client.request(route.request.method, route.request.url, headers=route.request.headers)
+        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
+                      body=res.content)
+
+    with pw.sync_playwright() as driver:
+        channel = os.environ.get("PLAYWRIGHT_CHANNEL")
+        if not channel and not Path(driver.chromium.executable_path).exists():
+            pytest.skip("Install Playwright Chromium or set PLAYWRIGHT_CHANNEL")
+        browser = driver.chromium.launch(channel=channel)
+        try:
+            page = browser.new_page(viewport={"width": 360, "height": 780})
+            page.add_init_script("window.EventSource = undefined")
+            page.route("http://testserver/**", serve)
+            errors: list[str] = []
+            page.on("pageerror", lambda exc: errors.append(str(exc)[:200]))
+            page.goto("http://testserver/tasks/t-pr")
+            page.locator("details.pr-files > summary").click()
+            first = page.locator("details.pr-file").first
+            first.wait_for()
+            assert page.locator(".pr-viewed-count").inner_text() == "0 of 5 viewed"
+            first.locator("summary").click()
+            page.locator("pre.patch .pl-add").first.wait_for()
+            # No nested scroller: the page scrolls, not the patch box.
+            assert page.locator("pre.patch").evaluate("el => el.scrollHeight <= el.clientHeight + 2")
+            # Sticky: after scrolling into the middle of the patch the header is still on screen.
+            page.locator("pre.patch .pl").nth(60).scroll_into_view_if_needed()
+            top = first.locator("summary").evaluate("el => el.getBoundingClientRect().top")
+            assert 0 <= top < 120, top
+            # Viewed folds the file, marks the row and keeps the count.
+            first.locator("button.pr-viewed").click()
+            assert first.get_attribute("open") is None
+            assert first.locator("button.pr-viewed").get_attribute("aria-pressed") == "true"
+            assert page.locator(".pr-viewed-count").inner_text() == "1 of 5 viewed"
+            # It survives a reload, and the owner can still open a viewed file.
+            page.reload()
+            page.locator("details.pr-files > summary").click()
+            page.locator("details.pr-file").first.wait_for()
+            assert page.locator("details.pr-file.is-viewed").count() == 1
+            assert page.locator(".pr-viewed-count").inner_text() == "1 of 5 viewed"
+            page.locator("details.pr-file").first.locator("summary").click()
+            page.locator("pre.patch .pl-add").first.wait_for()
+            assert page.locator("details.pr-file").first.locator("button.pr-viewed").get_attribute("aria-pressed") == "true"
+            # Un-marking works.
+            page.locator("details.pr-file").first.locator("button.pr-viewed").click()
+            assert page.locator("details.pr-file.is-viewed").count() == 0
+            assert not errors, errors
+        finally:
+            browser.close()

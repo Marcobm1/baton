@@ -37,6 +37,15 @@ def is_task_branch(name: str) -> bool:
     return bool(re.fullmatch(r"baton/[\w-]+(\.[\w-]+)*", name))
 
 
+# A managed repository task that follows other tasks starts from their commits,
+# kept in `start_from` as "commit:<sha>[,<sha>…]" (HU-05 pilot; the runner checks them).
+PREREQUISITE_PREFIX = "commit:"
+
+
+def prerequisite_start(commits: list[str]) -> str:
+    return PREREQUISITE_PREFIX + ",".join(commits) if commits else ""
+
+
 @dataclass
 class Task:
     id: str

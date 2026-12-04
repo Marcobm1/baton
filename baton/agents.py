@@ -357,7 +357,7 @@ def format_model_choices(
 def start_note(task: Task) -> str:
     """GN-86: say that the worktree already holds an open PR's work, so the agent
     builds on it instead of redoing it ("" for a task that starts from its base)."""
-    if not task.start_from:
+    if not task.start_from or task.start_from.startswith("commit:"):
         return ""
     return (f"\nIt starts from the head of the still-open pull request branch `{task.start_from}`"
             f" (the earlier task this one follows up), so that work is already here; your pull"
@@ -367,7 +367,7 @@ def start_note(task: Task) -> str:
 def review_start_note(task: Task) -> str:
     """GN-86: the commits of the open PR this follow-up started from were already
     there; the reviewer judges only what this task added on top of them."""
-    if not task.start_from:
+    if not task.start_from or task.start_from.startswith("commit:"):
         return ""
     return (f"\nThe commits of `origin/{task.start_from}` belong to the earlier task's pull"
             f" request, still open: review this task's work with"

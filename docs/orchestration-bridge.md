@@ -462,6 +462,23 @@ and stopped on three gaps, all fixed here or switched off:
   `python3-pytest`; rebuild the image on the host for it to take effect:
   `docker build -f docker/agents-sandbox.Dockerfile -t baton-agents-sandbox:latest .`
 
+## A task that follows other tasks starts from their work (HU-05 pilot, 2026-12-04)
+
+In a repository objective every managed task got its worktree from
+`origin/<base>`. Managed tasks never push, so their commits live only on local
+`baton/<job>` branches, and a task that depended on another never saw its work:
+the pilot's "verify" task found no `is_palindrome`, and the reviewer rightly
+rejected it. Now, when the bridge queues a repository task, it looks up the last
+successful attempt of each prerequisite in `host_attempts` (a task stops
+attempting once accepted, so that is the accepted one) and takes its commit; a
+prerequisite that committed nothing passes on its own prerequisites' commits.
+They travel in `start_from` as `commit:<sha>[,<sha>…]` (`task_store.prerequisite_start`).
+The runner (`_prerequisite_ref`) checks each value is a full SHA that exists in
+the clone and starts from the commit that contains all the others; if they went
+separate ways it fails the attempt rather than drop one task's work (combining
+parallel write tasks is not supported yet). Work folders need none of this:
+accepted changes are published into the folder itself.
+
 ## Verification
 
 ```bash

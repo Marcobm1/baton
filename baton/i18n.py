@@ -11,6 +11,9 @@ STRINGS = {
         "recommended": "Recommended",
         "your_turn": "Your turn",
         "mark_item_done": "Mark as done",
+        # GN-112: the "Needs you" badge on Tasks.
+        "needs_you_badge": "Needs you: %s", "needs_you_new": "%s new for you",
+        "needs_new": "New", "needs_mark_all": "Mark all seen",
         "pages": "Pages", "history": "History", "sections": "Sections", "notes": "Notes",
         "after_that": "After that", "nothing_next": "Nothing pending.", "nothing_done": "Nothing finished yet.",
         "details": "Details", "only_reviewed": "Reviewed scores only",
@@ -1166,6 +1169,8 @@ STRINGS = {
         "recommended": "Recomendado",
         "your_turn": "Te toca",
         "mark_item_done": "Marcar como hecha",
+        "needs_you_badge": "Te necesitan: %s", "needs_you_new": "%s nuevas para ti",
+        "needs_new": "Nueva", "needs_mark_all": "Marcar todo como visto",
         "pages": "Páginas", "history": "Historial", "sections": "Secciones", "notes": "Notas",
         "after_that": "Después", "nothing_next": "No queda nada pendiente.", "nothing_done": "Aún no hay nada terminado.",
         "details": "Detalles", "only_reviewed": "Solo notas revisadas",

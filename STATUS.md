@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-176: a PR whose checks really fail gets one automatic fix round: a follow-up by the same agent from the PR's branch with the failing jobs' log tails; if it fails too, one Telegram line ([docs](docs/merge-reliability.md#gn-176)).
 - 2026-12-07: GN-173: when a task's CI fails, Baton re-runs the failed GitHub Actions jobs once per commit; a pass is recorded in `~/.baton/flaky.json`, listed on /machines and sent as one Telegram line ([docs](docs/merge-reliability.md#gn-173)).
 - 2026-12-07: GN-170: fixed the flaky tests: `start_goal` announces the goal before its first turn, the bridge test waits up to 90 s, the GN-139 token check no longer matches substrings ([docs](docs/merge-reliability.md#gn-170)).
-- 2026-12-07: GN-172: before the commit, Baton runs the checks in the base's `.baton/preflight.json` (Baton: ruff, `node --check`, `baton check`) in the worktree; the same agent fixes a failure, up to two rounds ([docs](docs/merge-reliability.md#gn-172)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -40,10 +40,6 @@ links:
 - [ ] [GN-175] Left-open PRs stay mergeable; say when the queue waits on one (after: GN-174)
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-175).
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-176] One automatic fix round for a real CI failure (after: GN-172, GN-173)
-  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-176).
-  Recommended: claude-code, opus, high
-
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
@@ -78,9 +74,9 @@ links:
 - 2026-12-04 (claude-code): GN-124: a plan refused by validation (`LeadOutputError`) is retried once with the refusal fenced as data; validation never relaxes ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-176: `baton/fix_round.py`, `ChecksFailed`, `Runner._plan_fix_round`/`_queue_fix_round`, `Task.fix_of` column, `Hub.failed_logs`, `Notifier.format_fix_failed`; tests in `tests/test_gn176_fix_round.py`.
 - 2026-12-07 (claude-code): GN-173: `baton/flaky.py`, `Hub.rerun_failed_jobs`, re-run once in `wait_for_tests`, `Notifier.notify_flaky`, /machines drawer; tests in `tests/test_gn173_flaky_rerun.py`.
 - 2026-12-07 (claude-code): GN-170: `chat_goal.start_goal` emits the start before the turn; `_wait_for_task` default 90 s; tests adjusted.
 - 2026-12-07 (claude-code): GN-172: `baton/preflight.py`, `Runner._preflight`/`_check_cmd`, `_run_agent(prompt=)`; `.baton/preflight.json`; tests in `tests/test_gn172_preflight.py`.
 - 2026-12-07 (claude-code): GN-171: `baton/status_check.py` (strict map check, `--base`), `baton check --base/--owner-tag`, CI lint job checks PRs against their base; tests in `tests/test_gn171_strict_check.py`.
 - 2026-12-07 (claude-code): merge reliability: analysis and plan in `docs/merge-reliability.md`; AGENTS.md asks for ruff and `baton check`; the task prompt forbids deleting checklist lines; added GN-170 to GN-176; GN-177 (hotfix #289) done.
-- 2026-12-07 (claude-code): GN-156: `/api/needs` route in `routes/tasks.py`, polling, title and toast in `needs-you.js`; tests in `tests/test_gn156_needs_everywhere.py`.

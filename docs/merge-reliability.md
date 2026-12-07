@@ -172,3 +172,33 @@ One automatic fix round for a real CI failure.
 Before leaving a PR open for failed tests or lint, queue one follow-up from the PR branch (like "Continue", GN-86) with the
 failing job's log tail; never more than one per task; if it fails again, leave it open and send one Telegram line.
 Check: tests with a fake runner and GitHub for fixed, failed again, and quota exhausted.
+
+**Done 2026-12-07.** `wait_for_tests` now raises `ChecksFailed` (a `LeftOpen` that knows the commit
+and the failing check names) when the checks fail: after GN-173's one re-run failed again, or when no
+re-run was possible. `Runner._plan_fix_round` then builds the follow-up (`baton/fix_round.py`):
+
+- **Same agent, model and effort, from the PR's branch** (`start_from`, GN-86), with the map link kept
+  (GN-97) and `Task.fix_of` = the first task's id. Its own PR targets the base and includes the first
+  PR's commits; when it merges, GitHub marks the first PR as merged too, so a map chain waiting on the
+  first run goes on (`refresh_map_merge`).
+- **The failing jobs' log tails** (`Hub.failed_logs`: the newest attempt of each failed job, at most 3
+  jobs, the last 80 lines and 3,000 characters of each, without timestamps or colour codes) go into the
+  task's text between `BATON_CI_LOG_BEGIN` and `BATON_CI_LOG_END`, which the agent is told to treat as
+  data. Baton removes those two markers from the log itself, so a log cannot close the block early.
+  Without logs (GitHub refused, no "Actions: read") the round still runs and the agent reproduces it.
+- **Queued after the first task is saved as finished**, because a map item cannot be queued while its
+  own run still counts as running. If the queue refuses it (an update under way), the first task's
+  message says so.
+- **Never a second round.** A task with `fix_of` never gets one, and a task gets at most one (the store
+  is checked). No round either when the agent is unavailable or its quota window shows 0 % left; the
+  first task's message says why ("…; no automatic fix round: Codex has no quota left.").
+- **If the round fails too**, its PR is left open with "the automatic fix round failed on GitHub too",
+  and `Notifier.notify_task` sends one Telegram line ("Automatic fix failed too") instead of the usual
+  task notice, under the "failures" setting as well. The first task's own notice is unchanged: it is not
+  a failure while its round runs.
+
+Only check failures get a round. Conflicts, a blocking review, or checks that never started still leave
+the PR open as before. Rejected alternatives: fixing in the same task and pushing to the same branch (one
+long task holding the repository for two CI rounds, and two runs' work under one log and report);
+starting the round with the review agent (a different agent would redo the author's reasoning).
+Tests: `tests/test_gn176_fix_round.py`.

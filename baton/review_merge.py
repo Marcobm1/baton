@@ -18,7 +18,7 @@ from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, parse_rating, review_verdict
 from .status_merge import STATUS_FILES, clashing_ids, merge_status
 from .task_models import catalog
-from .task_store import Cancelled, LeftOpen, Task, pr_number
+from .task_store import Cancelled, ChecksFailed, LeftOpen, Task, pr_number
 
 
 def resolve_reviewer_model(
@@ -107,9 +107,11 @@ def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = Fal
         if rerun is not None and failed and ids <= stale and len(ids) == len(failed):
             failed, pending = [], [*pending, *failed]   # the new attempt has not shown up yet
         if failed:
-            names = ", ".join(sorted(set(failed))[:5])
+            failing = sorted(set(failed))
+            names = ", ".join(failing[:5])
             if rerun is not None:
-                raise LeftOpen(f"the tests failed on GitHub again after a re-run: {names}")
+                raise ChecksFailed(f"the tests failed on GitHub again after a re-run: {names}",
+                                   sha=sha, names=failing)
             # Only check runs (not old commit statuses) can be re-run, once per commit.
             if can_rerun and ids and len(ids) == len(failed) and waited < runner.ci_timeout:
                 if pending:     # GitHub re-runs a workflow only once all its jobs have finished
@@ -120,7 +122,7 @@ def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = Fal
                     stale = ids
                     _pause(runner, cancel_ev)
                     continue
-            raise LeftOpen("the tests failed on GitHub: " + names)
+            raise ChecksFailed("the tests failed on GitHub: " + names, sha=sha, names=failing)
         if not pending and c["passed"]:
             if rerun is not None:
                 _record_flake(runner, task, sha, rerun, step)

@@ -68,7 +68,7 @@ async def tasks_page(
     # finished task with an open PR on this page (one cached call per repo, no new requests).
     pr_repos = sorted({ref[0] for x in shown if x.status == "done" and x.pr_url and not x.merged
                        and (ref := parse_pr_url(x.pr_url))})
-    pulls_by_repo = dict(zip(pr_repos, await asyncio.gather(*(ctx.hub.open_pulls(r) for r in pr_repos))))
+    pulls_by_repo = dict(zip(pr_repos, await asyncio.gather(*(ctx.hub.open_pulls(r) for r in pr_repos)), strict=True))
     cards = {x.id: task_card.card(x, now, ctx.t, ctx.store.log_mtime(x.id) if x.status == "running" else None,
                                   pulls_by_repo)
              for x in shown}

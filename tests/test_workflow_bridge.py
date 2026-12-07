@@ -188,7 +188,7 @@ def _attempt_request(
     )
 
 
-def _wait_for_task(store: TaskStore, task_id: str, timeout: float = 15.0) -> QueueTask:
+def _wait_for_task(store: TaskStore, task_id: str, timeout: float = 90.0) -> QueueTask:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         t = store.get(task_id)

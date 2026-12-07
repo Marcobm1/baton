@@ -229,3 +229,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)
 - [x] [GN-171] 2026-12-07 `baton check` validates the task map exactly as the queue does
 - [x] [GN-172] 2026-12-07 Preflight before push: quick repo checks in the worktree, fixed by the same agent (after: GN-171)
+- [x] [GN-170] 2026-12-07 Fix the flaky tests seen on 2026-12-07

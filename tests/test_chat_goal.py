@@ -341,7 +341,8 @@ def test_a_goal_whose_first_turn_ends_at_once_is_announced_ended_only_once():
     chat = Chat()
     chat.start_goal(chat_goal.with_rules("x", 3), note="x", cap=3)
     goals = [e for e in chat.events if e["type"] == "goal"]
-    assert [(e["state"], e["reason"]) for e in goals] == [("ended", "done")]
+    # Announced when it starts, then ended exactly once.
+    assert [(e["state"], e["reason"]) for e in goals] == [("active", ""), ("ended", "done")]
 
 
 def test_the_quota_a_goal_watches_is_the_agents_own(env, monkeypatch):  # noqa: F811

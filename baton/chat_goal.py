@@ -141,16 +141,14 @@ class GoalState:
                 raise GoalError("goal_err_busy")
             self.goal = {"objective": " ".join(note.split())[:MAX_OBJECTIVE], "max": cap, "used": 0,
                          "state": "active", "reason": "", "detail": ""}
+            # Announce the start before the turn exists: the turn runs on its own thread and may
+            # already have counted an automatic message, so announcing afterwards raced (used 1, not 0).
+            self._goal_changed()
         try:
             self.prompt(text, note=note, goal="start")   # type: ignore[attr-defined]
         except RuntimeError:
             self.goal = None
             raise
-        with self.cond:   # type: ignore[attr-defined]
-            # The turn runs on its own thread and may already have ended the goal, which
-            # emitted its final state; announcing it again would show it ended twice.
-            if self._goal_active():
-                self._goal_changed()
 
     def stop_goal(self, reason: str, detail: str = "") -> bool:
         """End the goal (the turn that is running is not touched). True when one was active."""

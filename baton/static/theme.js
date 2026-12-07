@@ -22,9 +22,20 @@
       if (text) text.textContent = label;
     });
   }
+  // theme-color follows Huo's own choice, not just the system's (GN-147).
+  var COLORS = { light: "#faf9f5", dark: "#0c0c0d" };
+  function paintThemeColor(theme) {
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+      if (!m.dataset.media) m.dataset.media = m.getAttribute("media") || "";
+      if (!m.dataset.color) m.dataset.color = m.getAttribute("content") || "";
+      if (COLORS[theme]) { m.setAttribute("media", "all"); m.setAttribute("content", COLORS[theme]); }
+      else { m.setAttribute("media", m.dataset.media); m.setAttribute("content", m.dataset.color); }
+    });
+  }
   function apply(theme) {
     if (theme === "auto") delete d.dataset.theme; else d.dataset.theme = theme;
     try { localStorage.setItem("baton-theme", theme); } catch (e) {}
+    paintThemeColor(theme);
     paint();
   }
   document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
@@ -34,6 +45,12 @@
     b.addEventListener("click", function () { apply(order[(order.indexOf(current()) + 1) % order.length]); });
   });
   paint();
+  paintThemeColor(current());
+
+  // Pulsing dots pause while the tab is hidden.
+  function markHidden() { if (document.hidden) d.setAttribute("data-tab-hidden", ""); else d.removeAttribute("data-tab-hidden"); }
+  document.addEventListener("visibilitychange", markHidden);
+  markHidden();
 
   // Scope to the global navigation rail so /chat's history drawer toggle stays independent.
   var railToggles = Array.from(document.querySelectorAll(".sidebar [data-sidebar-toggle]"));

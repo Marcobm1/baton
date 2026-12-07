@@ -41,6 +41,7 @@
     {% if x.id in queue %}<span class="queue-moves"><span class="queue-grip" aria-hidden="true">⠿</span></span>{% endif %}
     <div class="task-body">
       <div class="task-line1">
+        <span class="st-glyph" aria-hidden="true"></span>
         <a class="task-title" href="/tasks/{{ x.id }}">{{ x.title }}</a>
         {% if c.needs_key %}<span class="needs-new" hidden>{{ t.needs_new }}</span>{% endif %}
         {% if c.when_text %}<time class="task-when small" datetime="{{ c.when_iso }}" title="{{ c.when|when }}">{{ c.when_text }}</time>{% endif %}
@@ -60,11 +61,12 @@
         {%- endif -%}
       </div>
       <div class="task-line3 muted small">
-        <span>{{ x.repo|repo_label }} · {% if x.where == 'cloud' %}{{ t.where_cloud_short }}{% else %}{{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}{% endif %}</span>
+        <span>{{ x.repo|repo_label }} · {% if x.where == 'cloud' %}{{ t.where_cloud_short }}{% else %}{% if c.mark %}<span class="agent-mark" data-mark="{{ c.mark }}" aria-hidden="true"></span> {% endif %}{{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}{% endif %}</span>
         {% if c.duration %}<span class="task-took">· {{ c.duration }}</span>{% endif %}
         {% if c.stale and c.idle %}<span class="stale-text" title="{{ t.stale_help }}">· {{ c.idle }}</span>{% endif %}
         {% if x.id in queue %}<span class="queue-info"><span class="pill prio-{{ x.priority }}">{{ t.priority }} · {{ t['prio_' ~ x.priority] }}</span></span>{% endif %}
         {% if x.diff_stat %}<span class="diff-chip" title="{{ x.diff_stat.files }} {{ t.files_changed }}"><span class="diff-ins">+{{ x.diff_stat.insertions }}</span> <span class="diff-del">-{{ x.diff_stat.deletions }}</span></span>{% endif %}
+        {% if c.pr_chip %}<span class="pill pr-chip {{ c.pr_chip.cls }}">{{ c.pr_chip.text }}</span>{% endif %}
         {% if x.pr_url and l2.kind != 'turn' %}<a href="{{ x.pr_url }}">PR ↗</a>{% elif x.issue_url %}<a href="{{ x.issue_url }}">Issue ↗</a>{% endif %}
       </div>
     </div>

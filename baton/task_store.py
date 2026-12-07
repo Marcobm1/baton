@@ -20,6 +20,15 @@ class LeftOpen(Exception):
     """The pull request stays open for the owner; the message says why."""
 
 
+class ChecksFailed(LeftOpen):
+    """GN-176: the PR stays open because its checks failed on GitHub at `sha`."""
+
+    def __init__(self, message: str, *, sha: str, names: list[str]):
+        super().__init__(message)
+        self.sha = sha
+        self.names = names
+
+
 class Cancelled(Exception):
     """Raised inside a task's thread when the owner cancelled it."""
 
@@ -101,6 +110,9 @@ class Task:
     # GN-86: a follow-up of a task whose PR was still open starts from that PR's
     # branch (a `baton/...` name) instead of `origin/<base>`; "" = start from the base.
     start_from: str = ""
+    # GN-176: the task whose failed CI this automatic fix round follows up ("" for
+    # other tasks). A task with it never gets a fix round of its own.
+    fix_of: str = ""
 
     @property
     def finished(self) -> bool:
@@ -185,6 +197,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         chat_thread_id=(row["chat_thread_id"] if "chat_thread_id" in row.keys() else "") or "",
         policy_key=(row["policy_key"] if "policy_key" in row.keys() else "") or "",
         start_from=(row["start_from"] if "start_from" in row.keys() else "") or "",
+        fix_of=(row["fix_of"] if "fix_of" in row.keys() else "") or "",
     )
 
 
@@ -192,8 +205,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -231,7 +244,8 @@ ON CONFLICT(id) DO UPDATE SET
     chat_thread_id = excluded.chat_thread_id,
     policy_key = excluded.policy_key,
     queue_rank = excluded.queue_rank,
-    start_from = excluded.start_from"""
+    start_from = excluded.start_from,
+    fix_of = excluded.fix_of"""
 
 
 class TaskStore:
@@ -347,7 +361,7 @@ class TaskStore:
             json.dumps(task.diff_stat) if task.diff_stat is not None else None,
             json.dumps(task.artifacts) if task.artifacts else None,
             task.status_project_id, task.status_task_id, json.dumps(task.predecessor_runs),
-            task.chat_thread_id, task.policy_key, task.queue_rank, task.start_from,
+            task.chat_thread_id, task.policy_key, task.queue_rank, task.start_from, task.fix_of,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

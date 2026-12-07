@@ -389,6 +389,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "start_from" not in cols:
         # GN-86: the open PR branch a follow-up starts from ("" = the base branch).
         conn.execute("ALTER TABLE tasks ADD COLUMN start_from TEXT NOT NULL DEFAULT ''")
+    if "fix_of" not in cols:
+        # GN-176: the task whose failed CI an automatic fix round follows up.
+        conn.execute("ALTER TABLE tasks ADD COLUMN fix_of TEXT NOT NULL DEFAULT ''")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")

@@ -13,6 +13,8 @@ Flow for one task:
      changed, pushes the branch and opens a pull request;
   5. with auto-merge on (the default), Baton waits for the repository's tests
      on GitHub, reviews OpenCode/local-AI work with Claude Code, and merges;
+     if the checks really fail, it queues one fix round from the PR's branch
+     with the failing log's tail (GN-176, `baton/fix_round.py`);
   6. once the task ends, remove its worktree if it contains no local changes.
 
 Modularized responsibilities:
@@ -65,7 +67,7 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import attempt_workspace, folder_changes, preflight
+from . import attempt_workspace, fix_round, folder_changes, preflight
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .flaky import FlakyLog
@@ -86,6 +88,7 @@ from .task_store import (
     PREREQUISITE_PREFIX,
     PRIORITIES as PRIORITIES,
     Cancelled as Cancelled,
+    ChecksFailed,
     LeftOpen as LeftOpen,
     Task as Task,
     TaskStore as TaskStore,
@@ -1112,6 +1115,52 @@ class Runner:
             return base_ref
         return pr_ref
 
+    def _plan_fix_round(self, task: Task, failure: ChecksFailed, step) -> Task | None:
+        """GN-176: the one automatic fix round for a PR whose checks failed on GitHub.
+
+        Returns the follow-up to queue once this task is saved as finished (a map
+        item cannot be queued while its own run still counts as running), or None,
+        with the reason added to the task's message. Never a second round: a fix
+        round's own failure only says so (``fix_round.FIX_FAILED``)."""
+        read_logs = getattr(self.github, "failed_logs", None)
+        if not callable(read_logs):
+            return None
+        try:
+            already = any(t.fix_of == task.id for t in self.store.all())
+            available = self.agents_available() if not task.fix_of else {}
+            left = self.quota_left(task.agent) if self.quota_left and not task.fix_of else None
+        except Exception as exc:  # no round; the PR is left open as before
+            self._log(task, f"!! Could not check for an automatic fix round ({type(exc).__name__})")
+            return None
+        why = fix_round.skip_reason(task, available=available, quota_left=left, already=already)
+        if why:
+            task.message += f"; {why}."
+            step(why[:1].upper() + why[1:])
+            return None
+        try:
+            logs = read_logs(task.repo, failure.sha)
+        except Exception as exc:  # the round still runs; the agent reproduces the failure
+            self._log(task, f"!! Could not read the failing jobs' logs ({type(exc).__name__}): "
+                            f"{str(exc)[:200]}")
+            logs = []
+        fix = fix_round.fix_task(task, failure.names, logs)
+        task.message += f" Baton queued one automatic fix round: task {fix.id}."
+        step(f"Queued one automatic fix round from {task.branch}: {fix.id}")
+        return fix
+
+    def _queue_fix_round(self, task: Task, fix: Task) -> None:
+        """Queue the round _plan_fix_round planned. If the queue refuses it (an update
+        under way, the map item queued meanwhile), the finished task says so."""
+        try:
+            self.submit(fix)
+        except Exception as exc:  # the PR stays open for the owner, as before GN-176
+            why = str(exc)[:200] or type(exc).__name__
+            self._log(task, f"!! Could not queue the automatic fix round ({type(exc).__name__}): {why}")
+            task.message = task.message.replace(
+                f" Baton queued one automatic fix round: task {fix.id}.",
+                f" The automatic fix round could not be queued: {why}")
+            self.store.save(task)
+
     def _interrupted_start(self, task: Task, repo_dir: Path) -> tuple[str, str]:
         """GN-153: "Continue from the branch" of a task a restart interrupted.
 
@@ -1160,6 +1209,7 @@ class Runner:
         wt: Path | None = None          # candidate path, even if Git add fails
         staged: attempt_workspace.StagedAttempt | None = None
         head_sha = ""
+        fix: Task | None = None         # GN-176: the fix round queued once this task is saved
         try:
             if is_folder_task(task):
                 # Its folder is the owner's own, never a worktree: no git command
@@ -1312,6 +1362,10 @@ class Runner:
                         raise
                     except GitLockTimeout:
                         raise
+                    except ChecksFailed as exc:
+                        task.message = f"Pull request left open for you: {exc}"
+                        step(f"Not merged: {exc}")
+                        fix = self._plan_fix_round(task, exc, step)
                     except LeftOpen as exc:
                         task.message = f"Pull request left open for you: {exc}"
                         step(f"Not merged: {exc}")
@@ -1356,6 +1410,8 @@ class Runner:
                 self._cleanup_worktree(task, repo_dir, wt)
             task.finished_at = time.time()
             self.store.save(task)
+            if fix is not None:
+                self._queue_fix_round(task, fix)
             if task.policy_key and self.policy_bridge is not None:
                 try:
                     self.policy_bridge.reconcile_task(task, commit_sha=head_sha)

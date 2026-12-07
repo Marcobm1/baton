@@ -26,6 +26,7 @@ import httpx
 
 from . import status as status_mod
 from . import pr_patch
+from .fix_round import log_tail
 from .flaky import failed_tests
 from .project_detail import sections
 from .status_compact import compact
@@ -814,6 +815,30 @@ class Hub:
                     raise GitHubError(f"GitHub did not re-run the failed jobs ({rerun.status_code}).",
                                       status=rerun.status_code)
                 out["runs"].append(run["id"])
+        return out
+
+    def failed_logs(self, repo: str, sha: str, max_jobs: int = 3) -> list[dict[str, str]]:
+        """The tail of each failed GitHub Actions job's log on `sha` (GN-176), newest
+        attempt only: [{"job": name, "tail": text}]. For the automatic fix round, so
+        the agent starts from the real error; "Actions: read" is enough."""
+        headers = self._sync_headers()
+        out: list[dict[str, str]] = []
+        with httpx.Client(base_url=API, headers=headers, timeout=30, follow_redirects=True) as client:
+            r = client.get(f"/repos/{repo}/actions/runs", params={"head_sha": sha, "per_page": 50})
+            if r.status_code != 200:
+                raise GitHubError(f"Could not list the workflow runs of {sha[:7]} ({r.status_code}).",
+                                  status=r.status_code)
+            for run in r.json().get("workflow_runs", []):
+                if run.get("conclusion") not in ("failure", "timed_out"):
+                    continue
+                jobs = client.get(f"/repos/{repo}/actions/runs/{run['id']}/jobs",
+                                  params={"filter": "latest", "per_page": 100})
+                for job in (jobs.json().get("jobs", []) if jobs.status_code == 200 else []):
+                    if job.get("conclusion") not in ("failure", "timed_out") or len(out) >= max_jobs:
+                        continue
+                    log = client.get(f"/repos/{repo}/actions/jobs/{job['id']}/logs")
+                    tail = log_tail(log.text) if log.status_code == 200 else ""
+                    out.append({"job": str(job.get("name") or "job"), "tail": tail})
         return out
 
     def comment(self, repo: str, number: int, body: str) -> None:

@@ -233,3 +233,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-173] 2026-12-07 Re-run failed CI jobs once; record flaky tests (after: GN-170)
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-173).
   Recommended: claude-code, opus, medium
+- [x] [GN-176] 2026-12-07 One automatic fix round for a real CI failure (after: GN-172, GN-173)

@@ -28,6 +28,7 @@ import httpx
 
 from . import db
 from .config import DEFAULT_TITLE
+from .fix_round import TITLE_PREFIX, fix_failed
 from .notify_preferences import META_KEY, NotificationPreferences
 from .notify_report import BUDGET, DEFAULT_STYLE, STYLES, build_plain_html, fit_task_html
 from .plain_report import PlainReports
@@ -459,6 +460,12 @@ class Notifier:
         if not self.configured or not self.notify_tasks:
             return
         status = str(getattr(task, "status", "") or "")
+        if fix_failed(task):
+            # GN-176: the one automatic fix round failed too; one line, sent like a failure.
+            if self.preferences.allows_task("failed", str(getattr(task, "repo", "") or "")):
+                title, body = self.format_fix_failed(task)
+                self.send_async(title, body, severity="bad")
+            return
         chain_stopped = status == "cancelled" and getattr(task, "message", "").startswith("Chain stopped because ")
         if status not in ("done", "failed") and not chain_stopped:
             return
@@ -520,6 +527,20 @@ class Notifier:
                 if es else
                 f"{repo}: {shown} failed on GitHub and passed on the re-run; recorded on /machines to fix.")
         url = str(entry.get("pr_url") or "")
+        return title, f"{line}\n{url}" if url else line
+
+    def format_fix_failed(self, task: Any) -> tuple[str, str]:
+        """GN-176: one line when the automatic fix round's checks failed too."""
+        es = self.lang == "es"
+        repo = str(getattr(task, "repo", "") or "")
+        title_text = str(getattr(task, "title", "") or "").removeprefix(TITLE_PREFIX)[:80]
+        title = (f"🛠 {self.app_name} · El arreglo automático también falló" if es
+                 else f"🛠 {self.app_name} · Automatic fix failed too")
+        line = (f"{repo}: «{title_text}» sigue fallando en GitHub tras su ronda automática de arreglo; "
+                "la pull request queda abierta para ti." if es else
+                f"{repo}: “{title_text}” still fails on GitHub after its automatic fix round; "
+                "the pull request is left open for you.")
+        url = str(getattr(task, "pr_url", "") or "") or self.task_url(task)
         return title, f"{line}\n{url}" if url else line
 
     def notify_flaky(self, entry: dict[str, Any]) -> None:

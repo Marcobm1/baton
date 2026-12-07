@@ -370,10 +370,25 @@ details > summary::marker { color: var(--faint); }
 /* GN-110: task rows as three-line cards. A stripe in the status colour, then
    title + when / status word · detail (one line) / repo · agent · model · time. */
 .task-card { --st-color: var(--line); flex-wrap: nowrap; align-items: flex-start; border-left: 3px solid var(--st-color); }
-.task-card.st-running, .task-card.st-queued { --st-color: var(--warn); }
+.task-card.st-running { --st-color: var(--warn); }
 .task-card.st-done, .task-card.st-sent { --st-color: var(--ok); }
 .task-card.st-failed { --st-color: var(--bad); }
-.task-card.st-cancelled, .task-card.st-no-changes { --st-color: var(--faint); }
+.task-card.st-cancelled, .task-card.st-no-changes, .task-card.st-queued { --st-color: var(--faint); }
+/* GN-148: status by shape, so colour is never the only signal: pulsing dot running, dashed
+   grey ring queued, check done, square failed, plain ring for the rest. */
+.st-glyph { flex: none; width: .7rem; height: .7rem; align-self: center; box-sizing: border-box; color: var(--st-color);
+  border: 2px solid currentColor; border-radius: 50%; }
+.st-running .st-glyph { background: currentColor; animation: st-pulse 1.6s ease-in-out infinite; }
+.st-queued .st-glyph { border-style: dashed; color: var(--muted); }
+.st-done .st-glyph, .st-sent .st-glyph { border: 0; border-radius: 0; width: auto; height: auto; font-size: .8rem; line-height: 1; }
+.st-done .st-glyph::before, .st-sent .st-glyph::before { content: "✓"; font-weight: 700; }
+.st-failed .st-glyph { border-radius: 2px; background: currentColor; }
+@keyframes st-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .st-running .st-glyph { animation: none; } }
+.agent-mark { display: inline-block; min-width: 1.5em; padding: 0 .25em; border: 1px solid currentColor; border-radius: 4px;
+  font: 600 .65em/1.5 var(--mono); text-align: center; opacity: .8; }
+.agent-mark::before { content: attr(data-mark); }
+.pr-chip { flex: none; }
 .task-body { flex: 1; min-width: 0; display: grid; gap: .2rem; }
 .task-line1 { display: flex; align-items: baseline; gap: .6rem; min-width: 0; }
 .task-line1 .task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
@@ -383,7 +398,7 @@ details > summary::marker { color: var(--faint); }
 .task-line2 .task-sep { flex: none; white-space: pre; color: var(--muted); }
 .task-line2-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .st-word { flex: none; font-weight: 600; color: var(--muted); }
-.st-running .st-word, .st-queued .st-word { color: var(--warn); }
+.st-running .st-word { color: var(--warn); }
 .st-done .st-word, .st-sent .st-word { color: var(--ok); }
 .st-failed .st-word { color: var(--bad); }
 .task-line2 .st-word.st-turn { color: var(--accent); }

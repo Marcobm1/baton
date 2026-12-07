@@ -15,8 +15,8 @@ links:
 
 ## Done recently
 - 2026-12-07: GN-147: coarse-pointer layer (16 px fields, press effect, invisible 44 px hit areas), one border-drawn chevron for every `<details>` with animated open, `theme-color` follows Huo's theme, pulses pause in a hidden tab ([docs](docs/t3code-review-3.md)).
+- 2026-12-07: GN-148: task rows show status by shape (pulsing dot, dashed grey ring when queued, check, square), a monochrome agent mark and a PR checks chip from the cached `open_pulls`.
 - 2026-12-07: GN-146: one `notice` macro (errors red, `role=alert`, long errors fold with Copy), one `notify.js` toast and one copy helper that says "Could not copy" ([docs](docs/design.md)).
-- 2026-12-07: GN-145: local-model approval waits now reach Telegram through the notifier's dictionary payload; a mocked end-to-end test proves one reminder is sent.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -40,6 +40,10 @@ links:
 - [ ] [GN-148] Task rows: status by shape, monochrome agent mark, PR checks chip (after: GN-143)
   Status glyph by shape (pulsing dot running, dashed grey ring queued, check done, square failed), monochrome agent mark, PR checks chip from cached `open_pulls`.
   Check: `pytest -q`; details in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+- [ ] [GN-147] Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
+  On coarse pointers: fields at 16 px (no zoom on focus), a `:active` press effect (off under reduced motion), invisible 44 px hit areas.
+  One rotating chevron for every `<details>`; `theme-color` follows Huo's own theme choice; pulses pause while the tab is hidden.
+  Check: `pytest -q` (incl. `tests/test_design.py`); details in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-149] Font-size and radius tokens, checked by `test_design.py` (after: GN-147)
 - [ ] [GN-150] Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
@@ -76,8 +80,8 @@ links:
 
 ## Log
 - 2026-12-07 (claude-code): GN-147: style.css touch block + chevron (old ▸ / › markers removed from `chat.css`, `machines.css`, `.pr-file`); `theme.js` syncs `theme-color` and sets `data-tab-hidden`; tests in `test_design.py`.
+- 2026-12-07 (claude-code): GN-148: `.st-glyph` shapes, `.agent-mark`, PR checks chip (`task_card.pr_checks_chip`, fed by cached `open_pulls`); queued rows are grey; tests in `tests/test_gn148_task_rows.py`.
 - 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.
 - 2026-12-07 (claude-code): GN-152: `static/back.js` (BatonBack, CloseWatcher) wired into the More sheet, chat drawer and filters; run bar, two-step Stop/Cancel and wake lock in `task.html`/`task-live.js`; tests in `tests/test_gn152_back_and_run_bar.py`.
 - 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.
 - 2026-12-07 (opencode): GN-145: adapted local-harness approval callbacks to the notifier's dictionary payload; added a mocked end-to-end Telegram reminder test.
-- 2026-12-07 (claude-code): GN-143: removed queue checkboxes, arrows, bulk bar, their JS/CSS/strings and the priority/cancel/top/bottom/up/down actions of `Runner.edit_queue`; tests updated.

@@ -149,9 +149,9 @@ Each row on `/tasks` (queue and history) is a three-line card, built by
    stored message.
 3. Repo · agent · model · effort, "running 6m" or "ran 4m", the diff size and links.
 
-The status is always written as a word, not only a colour. The queue's checkbox,
-grip and arrows stay outside the card's text so `task-queue.js` works as before;
-on a phone they go under the text so the card keeps its width.
+The status is always written as a word, not only a colour. The queue's
+grip stays outside the card's text so `task-queue.js` works as before;
+on a phone it goes under the text so the card keeps its width.
 
 The task page adds "running 6m · last step 3m ago" while running and "took 4m"
 once finished. **"Last step" is the latest sign of life**: the newer of the

@@ -254,14 +254,9 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             pw.expect(goal_chip).to_have_attribute("aria-expanded", "false")
             pw.expect(goal_chip).to_be_focused()
 
-            # 3. Task queue on /tasks: keyboard move keeps focus on the moved task.
+            # 3. Task queue on /tasks: drag only (GN-143), no arrows or checkboxes.
             page.goto("http://testserver/tasks")
-            second_up = page.locator('[data-queue-id="q-2"] [data-move="up"]')
-            second_up.focus()
-            page.keyboard.press("Enter")
-            pw.expect(page.locator("[data-queue-id]").first).to_have_attribute("data-queue-id", "q-2")
-            # At index 0, "up" is disabled so focus lands on q-2's "down" button.
-            pw.expect(page.locator('[data-queue-id="q-2"] [data-move="down"]')).to_be_focused()
+            assert page.locator("[data-move], .queue-check").count() == 0
 
             # 4. Task map: Groups popover, Display popover (desktop), Shortcuts dialog, card context menu.
             page.goto("http://testserver/p/me/demo?tab=map")
@@ -418,11 +413,8 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
             # Task queue at 360 px.
             page.goto("http://testserver/tasks")
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
-            for sel in ('[data-queue-id="q-2"] [data-move="up"]', '[data-queue-id="q-2"] [data-move="down"]',
-                        "#queue-tools [data-action='top']", "#queue-priority"):
-                b = box(page.locator(sel))
-                assert b["h"] >= 44, (sel, b)
-            assert box(page.locator('[data-queue-id="q-2"] [data-move="up"]'))["w"] >= 44
+            b = box(page.locator('[data-queue-id="q-2"] .queue-grip'))
+            assert b["h"] >= 44 and b["w"] >= 44, b
 
             # Artifact lightbox close button at 360 px.
             page.goto("http://testserver/tasks/t-art")

@@ -55,23 +55,15 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
         expect(page.locator("#note")).to_have_value("half a thought")
         expect(queued).to_have_count(2)
 
-        # Rows selected in the queue hold it too.
-        page.locator("#note").fill("")
-        queued.first.locator(".queue-check").check()
-        page.clock.run_for(3_000)
-        page.wait_for_timeout(300)
-        expect(queued).to_have_count(2)
-        expect(queued.first.locator(".queue-check")).to_be_checked()
-
         # Nothing held: the list is replaced in place, without reloading the page.
-        queued.first.locator(".queue-check").uncheck()
+        page.locator("#note").fill("")
         page.clock.run_for(3_000)
         expect(queued).to_have_count(3)
         expect(status).to_contain_text("Updated")
         assert page.evaluate("window.notReloaded === true")
 
-        # The queue script bound the new rows: a move saves and shows the server's order in place.
-        page.locator("[data-queue-id=c] [data-move=up]").click()
+        # The queue script bound the new rows: a drag saves and shows the server's order in place.
+        page.locator("[data-queue-id=c] .queue-grip").drag_to(queued.first, target_position={"x": 20, "y": 2})
         expect(queued.nth(1)).to_have_attribute("data-queue-id", "c")
         assert page.evaluate("window.notReloaded === true")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

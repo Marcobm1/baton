@@ -26,29 +26,27 @@ def test_move_chain_and_positions_survive_reload(waiting):
     def move(task, action, target=""):
         runner.edit_queue(queue_version(runner.queued()), [task], action, target=target)
 
-    move("a", "bottom")
+    move("a", "after", "d")
     assert [t.id for t in runner.queued()] == list("bdace")
     info = runner.queue_info()
     assert info["c"]["position"] == 4 and info["c"]["waiting_for"].id == "a"
     assert TaskStore(runner.store.dir).get("e").queue_rank == 4
     with pytest.raises(ValueError, match="predecessors"):
-        move("c", "top")
-    move("a", "up")
-    assert [t.id for t in runner.queued()] == list("baced")
+        move("c", "before", "b")
     move("a", "before", "b")
     assert [t.id for t in runner.queued()] == list("acebd")
-    move("a", "down")
-    assert [t.id for t in runner.queued()] == list("baced")
+    move("a", "after", "d")
+    assert [t.id for t in runner.queued()] == list("bdace")
     runner.store.save(_task("new"))
     assert runner.queued()[-1].id == "new"
 
 
-def test_bulk_edits_check_snapshot_csrf_and_origin(waiting):
+def test_drag_edits_check_snapshot_csrf_and_origin(waiting):
     client, runner = waiting
     html = client.get("/tasks").text
     fields = dict(csrf=re.search(r'data-csrf="([^"]+)', html)[1],
                   version=re.search(r'data-version="([^"]+)', html)[1],
-                  ids=["c", "d"], action="priority", priority="high")
+                  ids=["d"], action="before", target="a")
 
     def post(**kwargs):
         return client.post("/tasks/queue", data=fields, **kwargs)
@@ -56,16 +54,18 @@ def test_bulk_edits_check_snapshot_csrf_and_origin(waiting):
     assert post(headers={"origin": "https://other.invalid"}).status_code == 403
     assert client.post("/tasks/queue", data={**fields, "csrf": ""}).status_code == 403
     assert post().status_code == 200
-    assert [t.id for t in runner.queued()] == list("dacbe")
-    assert all(runner.store.get(i).priority == "high" for i in "cd")
-    fields.update(action="cancel")
-    assert post().status_code == 409
+    assert [t.id for t in runner.queued()] == list("dabce")
+    assert post().status_code == 409  # the page's version is now stale
     fields.update(version=queue_version(runner.queued()))
-    assert post().status_code == 200
-    assert all(runner.store.get(i).status == "cancelled" for i in "cd")
+    # GN-143: the bulk actions and several ids at once are gone.
+    for action in ("priority", "cancel", "top", "bottom", "up", "down"):
+        assert client.post("/tasks/queue", data={**fields, "action": action}).status_code == 400, action
+    assert client.post("/tasks/queue", data={**fields, "ids": ["b", "d"]}).status_code == 400
+    assert [t.id for t in runner.queued()] == list("dabce")
+    assert all(runner.store.get(i).status == "queued" for i in "abcde")
 
 
-def test_start_between_render_and_bulk_cancel_is_atomic(tmp_path, monkeypatch):
+def test_start_between_render_and_drag_is_atomic(tmp_path, monkeypatch):
     work, _ = make_repo(tmp_path)
     gates = tmp_path / "gates"
     client = _web(tmp_path, monkeypatch, work, gates)
@@ -75,13 +75,12 @@ def test_start_between_render_and_bulk_cancel_is_atomic(tmp_path, monkeypatch):
     runner.dispatch()
     try:
         assert runner.store.get("first").status == "running"
-        for action in ("top", "cancel"):
-            response = client.post("/tasks/queue", data={
-                "version": re.search(r'data-version="([^"]+)', page)[1],
-                "csrf": re.search(r'data-csrf="([^"]+)', page)[1],
-                "ids": ["first", "second"], "action": action,
-            })
-            assert response.status_code == 409
+        response = client.post("/tasks/queue", data={
+            "version": re.search(r'data-version="([^"]+)', page)[1],
+            "csrf": re.search(r'data-csrf="([^"]+)', page)[1],
+            "ids": ["second"], "action": "before", "target": "first",
+        })
+        assert response.status_code == 409
         assert runner.store.get("first").status == "running"
         assert runner.store.get("second").queue_rank is None
         assert runner.store.get("second").status == "queued"
@@ -90,15 +89,15 @@ def test_start_between_render_and_bulk_cancel_is_atomic(tmp_path, monkeypatch):
         _wait_done(runner.store, "second")
 
 
-def test_bulk_moves_cross_priority_and_keep_selection_order(waiting):
+def test_drop_takes_the_priority_of_its_neighbour(waiting):
     _, runner = waiting
     runner.set_priority("a", "high")
-    runner.edit_queue(queue_version(runner.queued()), ["d", "b"], "top")
-    assert [t.id for t in runner.queued()] == list("bdace")
-    assert all(runner.store.get(i).priority == "high" for i in "bd")
-    runner.edit_queue(queue_version(runner.queued()), ["b", "d"], "bottom")
-    assert [t.id for t in runner.queued()] == list("acebd")
-    assert all(runner.store.get(i).priority == "normal" for i in "bd")
+    runner.edit_queue(queue_version(runner.queued()), ["d"], "before", "a")
+    assert [t.id for t in runner.queued()] == list("dabce")
+    assert runner.store.get("d").priority == "high"
+    runner.edit_queue(queue_version(runner.queued()), ["d"], "after", "e")
+    assert [t.id for t in runner.queued()] == list("abced")
+    assert runner.store.get("d").priority == "normal"
 
 
 def test_dispatch_rereads_rank_after_fetching_checklist(tmp_path, monkeypatch):
@@ -114,7 +113,7 @@ def test_dispatch_rereads_rank_after_fetching_checklist(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "dispatch", lambda: None)
 
     def fetch_checklist(pid):
-        runner.edit_queue(queue_version(runner.queued()), ["second"], "top")
+        runner.edit_queue(queue_version(runner.queued()), ["second"], "before", "first")
         return "## Next\n### API (AP)\n- [ ] [AP-01] First\n"
 
     monkeypatch.setattr(runner.github, "map_source", fetch_checklist)

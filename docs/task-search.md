@@ -30,8 +30,8 @@ chip is also on). The search bar stays, so the text can be edited.
 ## Why only the history
 
 Search and filters apply to the history, as `?status=` and `?repo=` always did.
-"Right now" stays whole because the queue's checkboxes, drag-and-drop and
-priorities (`task-queue.js`) assume they see every queued row; hiding some could
+"Right now" stays whole because the queue's drag-and-drop
+(`task-queue.js`) assume they see every queued row; hiding some could
 reorder a queue the owner cannot see. A running task is one tap away anyway.
 
 ## Layout

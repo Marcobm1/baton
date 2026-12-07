@@ -473,6 +473,8 @@ and stopped on three gaps, all fixed here or switched off:
   so Huo no longer recommends or offers it. Turning it back on needs a decision
   on how a Go credential (or a local-model route) enters the sandbox: options
   compared in [opencode-orchestration.md](opencode-orchestration.md) (GN-128).
+  **Turned back on in GN-135 (2026-12-07)** with its own sign-in volume and only
+  OpenCode Go models: see [opencode-orchestration.md](opencode-orchestration.md#on-for-every-role-gn-135-2026-12-07).
 - **No `.pyc` or pytest cache.** Running Python in a granted folder wrote
   `__pycache__/*.pyc`; the write-scope check reported it as a write outside the
   grant and paused the workflow (the control worked, the write was noise).

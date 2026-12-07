@@ -32,16 +32,15 @@ def file_app(tmp_path, monkeypatch):
     )).state.ctx
     ctx.runner.set_overheated(True)  # Pause launches while exercising real queue admission.
     assert not ctx.orchestration.allow_writes
-    # OpenCode is off in orchestration by default (its sandbox has no credentials,
-    # HU-05 pilot); these tests check its quota admission for when it is turned on.
-    ctx.orchestration.bridge.automation_allowed = lambda agent: agent in ("claude-code", "codex", "opencode")
+    # OpenCode is on in orchestration by default since GN-135 (it was off after the
+    # HU-05 pilot); these tests check its quota admission with the default switch.
     return ctx
 
 
-def test_opencode_and_gemini_are_off_in_orchestration_by_default():
+def test_opencode_is_on_and_gemini_off_in_orchestration_by_default():
     allowed = workflow_bridge.PolicyExecutionBridge._default_automation_allowed
     assert allowed("claude-code") is True and allowed("codex") is True
-    assert allowed("opencode") is False and allowed("gemini") is False
+    assert allowed("opencode") is True and allowed("gemini") is False
 
 
 def test_python_workers_write_no_bytecode_or_pytest_cache():

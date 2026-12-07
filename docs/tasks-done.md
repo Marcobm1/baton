@@ -193,3 +193,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-133] 2026-12-07 OpenCode sandbox sign-in: an auth volume like Claude Code and Codex
 - [x] [GN-134] 2026-12-07 OpenCode admission: only `opencode-go/*` models, and Go's week and month windows count too (after: GN-133)
   Merged in #264. Its run deleted this line instead of ticking it, so GN-135's `after: GN-134` pointed at an unknown ID and held the queue; restored here by Claude.
+- [x] [GN-135] 2026-12-07 Turn OpenCode on in orchestration as lead, colleague and worker (after: GN-133, GN-134)

@@ -97,6 +97,21 @@ AGENT_SANDBOX_PROFILES: dict[str, AgentSandboxProfile] = {
 
 # Integrations whose stored sign-in lets OpenCode use OpenCode Go models (GN-133).
 OPENCODE_SIGNIN_IDS = ("opencode", "opencode-go")
+# The only provider OpenCode may load in an orchestration turn (GN-135): the policy
+# config sets `enabled_providers` to it, so models from other providers (Zen's
+# pay-as-you-go `opencode/*`, any other key in the volume) do not even load.
+OPENCODE_POLICY_PROVIDERS = ("opencode-go",)
+
+
+def opencode_policy_config(agents: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Inline OpenCode config for an orchestration turn: these agents and only
+    the OpenCode Go provider (checked on `@opencode/cli` 2.4.1, 2026-12-07:
+    with `--standalone`, `opencode models` then lists only `opencode-go/*`)."""
+    return {
+        "$schema": "https://opencode.ai/config.json",
+        "enabled_providers": list(OPENCODE_POLICY_PROVIDERS),
+        "agents": agents,
+    }
 
 # Allowed inside the isolated Docker container only: read, edit, and run shell
 # commands in /workspace without asking, while still denying git push/commit,

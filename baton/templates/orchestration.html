@@ -71,6 +71,8 @@
 <section class="th-card orch-decide">
   <h2>{{ t.or_confirm_title }}</h2>
   <p class="small">{{ rec.reason }}</p>
+  {# GN-135: who was left out because its sandbox is not ready, and how to fix it. #}
+  {% for n in sandbox_notes %}<p class="small muted">{{ n }}</p>{% endfor %}
   <form class="th-form" method="post" action="/townhall/orchestrations/{{ o.id }}/lead">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="recommendation" value="{{ rec.id }}">
@@ -96,6 +98,7 @@
 
 {% if a.recommend_again or a.retry_plan %}
 <section class="th-card orch-decide">
+  {% if a.recommend_again %}{% for n in sandbox_notes %}<p class="small">{{ n }}</p>{% endfor %}{% endif %}
   <form method="post" action="/townhall/orchestrations/{{ o.id }}/{{ 'recommend' if a.recommend_again else 'plan' }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button type="submit" class="btn">{{ t.or_recommend_again if a.recommend_again else t.or_plan_again }}</button>

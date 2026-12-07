@@ -58,6 +58,7 @@ from .egress import EgressError, EgressGateway
 from .sandbox import (
     DEFAULT_AGENTS_SANDBOX_IMAGE,
     DEFAULT_SANDBOX_IMAGE,
+    opencode_policy_config,
     safe_container_name,
     sandbox_policy_docker_command,
     stop_container,
@@ -90,11 +91,12 @@ def _cli_prefix(provider: str, cli: str, max_turns: int) -> list[str]:
 
 
 def _opencode_config(max_turns: int) -> str:
-    """Town Hall's read-only OpenCode agent, with its agent loop capped (`steps`)."""
-    config = opencode_readonly_config()
-    for agent in config.get("agents", {}).values():
+    """Town Hall's read-only OpenCode agent, with its agent loop capped (`steps`),
+    and only the OpenCode Go provider loaded (GN-135)."""
+    agents = opencode_readonly_config().get("agents", {})
+    for agent in agents.values():
         agent["steps"] = max_turns
-    return json.dumps(config)
+    return json.dumps(opencode_policy_config(agents))
 
 
 def _refused(request: TurnRequest, error: str, duration: float = 0.0) -> TurnResult:

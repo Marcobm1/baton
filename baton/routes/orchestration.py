@@ -19,6 +19,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from ..orchestration import PROVIDER_LABELS, OrchestrationError, WorkspaceHardlinksError
+from ..sandbox import setup_text
 from .deps import CTX, AppContext
 from .townhall import render_townhall
 
@@ -80,6 +81,24 @@ def _stale_readings(ctx: AppContext) -> list[dict]:
     return out
 
 
+def _sandbox_notes(ctx: AppContext) -> list[str]:
+    """GN-135: one line per colleague the last sandbox probe left out (not signed in,
+    no image, Docker down), in the page's language. Read from the bridge's record,
+    so rendering the page starts no Docker command. Agents whose automation is off
+    (Gemini) are left out anyway and get no line."""
+    bridge = _svc(ctx).bridge
+    notes = []
+    for agent, steps in sorted(bridge.sandbox_missing().items()):
+        if not steps or bridge.automation_allowed(agent) is not True:
+            continue
+        label = PROVIDER_LABELS.get(agent, agent)
+        if steps[0].get("step") == "login":
+            notes.append(ctx.t["or_not_signed_in"].format(label=label, command=steps[0].get("command") or ""))
+        else:
+            notes.append(ctx.t["or_sandbox_missing"].format(label=label, why=setup_text(ctx.t, steps)))
+    return notes
+
+
 def _labels() -> dict[str, str]:
     return dict(PROVIDER_LABELS)
 
@@ -119,6 +138,7 @@ async def orchestration_page(request: Request, objective_id: str, ctx: AppContex
         request, "orchestration.html", "townhall",
         o=snap, labels=_labels(), flash=_FLASH.pop(objective_id, ""),
         allow_writes=_svc(ctx).allow_writes, stale_readings=_stale_readings(ctx),
+        sandbox_notes=_sandbox_notes(ctx),
     )
 
 

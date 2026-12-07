@@ -1,0 +1,233 @@
+# Confirm mode on the host: options (GN-138, 2026-12-07)
+
+**Status: proposal. Marco decides.** No code has changed. This page answers the
+open blocker in `STATUS.md`: in Confirm mode an approved command runs as the
+host Windows user.
+
+## The problem today
+
+In the chat, **Confirm** starts the agent's CLI on this computer, in the chosen
+folder, with Baton's environment filter (`agent_env()`). The CLI asks before
+some actions; after **Allow** the CLI itself runs the action, as Marco's Windows
+account. Only **All permissions** runs in a container ([agents-chat.md](agents-chat.md#multi-cli-docker-sandbox-for-claude-code-codex-and-gemini-2026-11-27)).
+
+| Agent | What asks in Confirm | Where an approved action runs |
+|---|---|---|
+| OpenCode (`baton-chat` rules) | edits, commands, any path outside the folder, `.env` reads | host user |
+| Gemini (`agy acp`, mode `default`) | **commands only**; edits inside the folder run without asking | host user |
+| Claude Code (`--permission-mode manual`) | edits and commands | host user |
+| Codex (`sandbox: "read-only"`, `approvalPolicy: "untrusted"`) | edits and commands | host user, **with write access** despite `read-only` |
+| Local model harness (`run_command`) | every command | host user; Baton runs it itself (`local_harness.py`) |
+
+What the host user can reach, and so what one approved command can reach:
+
+- every repository on the Desktop with its `.env`, `~/.ssh`, browser profiles;
+- the host CLIs' own sign-ins (`~/.claude`, `~/.codex`, agy's files) and Baton's
+  `.env` and data folder;
+- **Docker**: the owner's account may run `docker`. A command such as
+  `docker run -v C:\:/host …` sees the whole disk, and
+  `docker run -v baton-sandbox-claude-auth:/a …` reads a sandbox sign-in. So a
+  command approved on the host also gets around every container boundary
+  Baton has built;
+- Huo itself on `127.0.0.1:8787` if `BATON_ACCESS_KEY` is not set
+  ([security.md](security.md#2-preventing-local-privilege-escalation-baton_access_key)).
+
+**Why reading the command is a weak boundary.** The card shows `npm test` or
+`python check.py`, which looks harmless. What runs is whatever `package.json`
+or `check.py` says, and the agent may have written that file a minute earlier.
+With Gemini the file write did not even ask. A web page or a file the agent read
+can steer what it writes there (prompt injection). The owner approves a name;
+the operating system runs its contents.
+
+## What a fix must give
+
+1. An approved command **and its child processes** reach only the chosen
+   folder. Proof: the check already written in
+   [agents-chat.md](agents-chat.md#working-directory-and-permissions-background):
+   two sibling folders, a marker in one, a junction; the command edits the
+   workspace and is denied the sibling and the junction.
+2. All four CLIs, and Gemini's unasked edits.
+3. Baton never handles an AI provider's credential (AGENTS.md).
+4. Tests that do not need Docker or a signed-in CLI (fake `docker`, fake agents).
+5. Marco's **work folders** decision (2026-11-29: an agent on the Desktop may
+   open a program or export something) stays possible, or the page says plainly
+   that it does not.
+
+## Options
+
+### A. Keep it, say it louder
+
+Nothing changes but the words: the Confirm card and the mode chip say "runs on
+this computer as you".
+
+- Closes: nothing.
+- Work: an hour.
+- Only worth it as the label for whatever host mode stays (see the
+  recommendation).
+
+### B. Confirm runs in the agent's container
+
+Start the same container as All permissions (image, the agent's own sign-in
+volume, only the folder at `/workspace`, `--cap-drop=ALL`, `no-new-privileges`,
+no Docker socket, no host profile), but keep the CLI's **asking** mode instead
+of its bypass flag:
+
+| Agent | In the container, Confirm |
+|---|---|
+| Claude Code | `--permission-mode manual --permission-prompt-tool stdio`, no `--dangerously-skip-permissions` |
+| Codex | `approvalPolicy: "untrusted"`; sandbox `danger-full-access`, because Codex's own Landlock sandbox cannot start under `--cap-drop=ALL` (as in All permissions). **To check:** Codex 0.172 still asks for every command and edit with that pair |
+| Gemini | `agy acp` in mode `default` (commands ask; edits stay unasked but cannot leave the folder) |
+| OpenCode | `opencode acp` with the `baton-chat` rules; Go models through the sign-in volume from GN-133 |
+
+The approval stream is unchanged: it is still stdio between Baton and the CLI,
+now through `docker run -i`, as All permissions already does.
+
+- **Closes:** everything an approved command, a child process, or an unasked
+  Gemini edit can do outside the folder, including Docker and the host
+  sign-ins. The boundary is the operating system, not the CLI's rules.
+- **Stays:**
+  - the folder itself: an approved command can still change or delete anything
+    in it (for a repository, `git` can undo it; the scratch folder has no undo);
+  - the agent's sign-in volume is readable by a command inside the container,
+    the residual risk All permissions already has. In Confirm each command is
+    shown first;
+  - the network: the chat container has open internet today, so an approved
+    command could send the folder's contents away. Baton's provider allowlist
+    (HU-10, `baton/egress.py`) could close that later, at the cost of package
+    downloads (`pip`, `npm`) inside the chat.
+- **Costs:**
+  - Docker Desktop must be running, the image built and the agent signed in
+    inside the sandbox. Agents may not start Docker themselves
+    ([docker-start.md](docker-start.md)), so some days Confirm in the container
+    is not available;
+  - Linux, not Windows: no `.exe`, no PowerShell, no Windows program. A
+    Windows `.venv` or `node_modules` with native parts in the folder does not
+    run; the agent would set up its own inside the container;
+  - a folder mounted from Windows is slower for many small files (`git status`,
+    large test suites);
+  - `find_hardlinks()` refuses folders with hardlinks, as it does for All
+    permissions;
+  - saved host sessions of Claude Code and Codex live in the host profile, not
+    in the volume, so they cannot be resumed in the container.
+- **Gains besides security:** Confirm and All permissions run in the same
+  place, so switching mode might keep the CLI's session instead of handing
+  over the conversation (to check: the session files are in the volume either
+  way).
+- **Work:** medium. The container command, the stdio transport and the
+  readiness check (`sandbox_setup()`) exist. New: a `mode` that is
+  "confirm, isolated" for each of the four chats, their flags, the page's mode
+  labels, tests with a fake `docker`, and a live check per agent on the PC.
+
+### C. Agent on the host, only commands in a container
+
+Keep the CLI on Windows and route only commands into a throwaway container:
+
+- ACP has a client `terminal` capability (`terminal/create`, `…/output`,
+  `…/wait_for_exit`). If Baton advertised it, an ACP agent could ask Baton to
+  run its commands, and Baton would run them in a container. **To check**
+  whether OpenCode and agy use it for their shell tool; neither is known to.
+- Claude Code and Codex have no such channel. Baton would turn off their shell
+  tool (`--disallowedTools Bash`; Codex: to check) and give them an MCP tool
+  that runs a command in a container. That is a new agent tool that *does*
+  something, a new decision by [security.md](security.md#a-tool-server-for-agents-the-plan-tool-for-codex-2026-11-29).
+
+- Closes: approved commands. Not edits, not the CLI's own reads, web tools or
+  plugins, which still run as the host user.
+- Costs: four different integrations that break when a CLI changes; commands
+  see a Linux copy of a Windows project (same `.venv`/`node_modules` problem as
+  B) while edits happen on Windows.
+- Work: large and fragile. **One exception:** the local model harness, where
+  Baton already runs `run_command` itself. Moving that one into a container
+  (like the named checks, `sandbox_check_docker_command`) is small.
+
+### D. A narrower runner on Windows itself
+
+Keep commands Windows-native, but under a weaker identity:
+
+- **D1. A separate local Windows account** for agents, with NTFS rights on the
+  chosen folders only, its own profile and its own CLI sign-ins. Baton would
+  start the CLI as that account. Needs that account's password stored where
+  Baton can use it (a secret), or a service; folder rights to manage; Docker
+  access must stay off that account. Everything readable by "Users" (Program
+  Files, `C:\Users\Public`) stays readable. Not testable off this PC. Work:
+  large, Windows-only.
+- **D2. Each CLI's own sandbox.** Codex has an experimental Windows sandbox
+  (restricted token); whether an *approved* command stays inside it is the
+  exact thing that fails today, so it needs checking on 0.172. Claude Code's
+  sandbox runs on macOS, Linux and WSL2, not native Windows. OpenCode and agy
+  have none. Covers at most one agent.
+- **D3. Windows Sandbox or a Hyper-V VM:** not available on Windows 11 Home.
+- **D4. WSL as the runner:** Linux like B, with weaker defaults (`/mnt/c`
+  exposes the whole disk unless turned off per distro) and no Docker image to
+  rebuild from. B is the same idea done better.
+
+### E. No commands on the host
+
+Host Confirm keeps reads and asked edits, but Baton itself answers **Deny** to
+every command request (each CLI marks command requests apart from edits). For
+commands the owner switches to a container mode.
+
+- Closes: approved commands on the host, for all four, at once.
+- Stays: Gemini's unasked edits, inside the folder; the CLI's own reads.
+- Costs: in host Confirm an agent cannot run tests or builds; work folders
+  lose their purpose (opening a program needs a command).
+- Work: small.
+
+## Comparison
+
+| | Approved commands contained | Gemini edits contained | Windows-native commands | Needs Docker | Work |
+|---|---|---|---|---|---|
+| A. Say it louder | no | no | yes | no | tiny |
+| B. Confirm in the container | **yes** (OS boundary) | **yes** | no | yes | medium |
+| C. Only commands in a container | yes (commands only) | no | no | yes | large, fragile |
+| D1. Separate Windows account | partly (ACLs) | partly | yes | no | large |
+| D2. CLI's own sandbox | Codex only, to check | no | yes | no | small, one agent |
+| E. No host commands | yes, by refusing | no | no | no | small |
+
+## Recommendation
+
+1. **B for repositories and the scratch folder.** Confirm runs in the agent's
+   container whenever All permissions would be ready. It is the only option
+   where one boundary, the container, holds for commands, child processes,
+   edits and reads alike, and it reuses what is built and checked
+   (GN-65, GN-67, GN-133). All permissions then means "in the container,
+   without asking", Confirm means "in the container, asking".
+2. **Keep a host mode, named for what it is.** "On this computer" (today's
+   Confirm, label from option A), never the default for a repository. It is the
+   only mode for work folders, which need Windows programs (Marco's 2026-11-29
+   decision), and an explicit choice when Docker is not running.
+3. **The local model harness's `run_command` in a `--network=none` container**
+   with the folder mounted (the small piece of C), since Baton runs it itself.
+   The owner's own tools (`~/.baton/tools`) stay on the host: they are his code.
+4. Not recommended: C for the CLIs (fragile, leaves the agent on the host), D1
+   (a stored password, Windows-only, untestable), E on its own (no tests or
+   builds in Confirm, breaks work folders). D2 is worth a short check on Codex
+   but does not replace B.
+
+### Questions for Marco
+
+1. Accept B (Confirm in the container) for repositories and the scratch folder?
+2. When the container is not ready: refuse with the setup steps, or offer
+   "On this computer" as an explicit choice? *Recommended: offer it, never
+   pre-selected, with the badge.*
+3. Network inside the Confirm container: open like All permissions today, or
+   the provider allowlist (HU-10)? *Recommended: open first; the allowlist as a
+   later task, since it also blocks `pip`/`npm`.*
+4. Work folders keep host Confirm ("On this computer") as decided on
+   2026-11-29? *Recommended: yes, with the label.*
+5. Saved host sessions of Claude Code and Codex: resume them only "On this
+   computer", or leave them as history? *Recommended: resume only on this
+   computer, with the label.*
+
+### If accepted: tasks (draft)
+
+- Confirm in the container for Claude Code and Codex: flags above, readiness
+  like All permissions, tests with a fake `docker` and the fake CLIs; check that
+  Codex still asks with `danger-full-access` + `untrusted`.
+- Confirm in the container for Gemini and OpenCode (OpenCode Go through the
+  GN-133 volume and the `baton-chat` rules).
+- Mode chip: "Confirm" and "All permissions" in the container, "On this
+  computer" as the labelled host mode; work folders show only that one.
+- The local harness's `run_command` in a `--network=none` container.
+- (Marco) Live check on the PC per agent: the two-sibling-folders test with an
+  approved command and a child process, and a junction.

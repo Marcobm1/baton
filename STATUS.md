@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Confirm mode on the host: propose how approved commands stop running as the host Windows user (docs only, Marco decides)"
+next: "\"Send at reset\" survives a Huo restart"
 updated: 2026-12-07
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-138: options for Confirm on the host compared; recommends running Confirm in the agent's container, with "On this computer" kept as a labelled mode; Marco decides in GN-144 ([docs](docs/confirm-on-host.md)).
 - 2026-12-07: GN-135: OpenCode is on in orchestration as lead, colleague and worker; its policy config loads only `opencode-go`, and a signed-out sandbox is refused as "not signed in" ([docs](docs/opencode-orchestration.md#on-for-every-role-gn-135-2026-12-07)).
 - 2026-12-07: GN-134: OpenCode admission takes only `opencode-go/*` models and needs Go's 5 h, week and month readings fresh and above the floor ([docs](docs/opencode-orchestration.md#admission-go-models-only-all-three-go-windows-gn-134-2026-12-07)).
-- 2026-12-07: GN-133: OpenCode's sandbox sign-in volume, `baton sandbox-login opencode` and a sign-in check that reads `opencode auth list --format json` ([docs](docs/opencode-orchestration.md#the-sign-in-volume-gn-133-2026-12-07)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -38,11 +38,9 @@ links:
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
-- [ ] [GN-138] Confirm mode on the host: propose how approved commands stop running as the host Windows user (docs only, Marco decides)
-  The open blocker: Gemini's Confirm covers commands only, and Codex's approved commands write even under `sandbox: "read-only"`.
-  Compare options (for example, run approved commands in the sandbox container, or a narrower host runner) with risks and work; no code.
-  Check: a doc with the options and a recommendation, linked from the blocker; `baton check STATUS.md` is ok.
-  Recommended: claude-code, opus, high
+- [x] [GN-138] 2026-12-07 Confirm mode on the host: propose how approved commands stop running as the host Windows user (docs only, Marco decides)
+- [ ] [GN-144] (Marco) Decide how Confirm leaves the host: answer the five questions in [confirm-on-host.md](docs/confirm-on-host.md#questions-for-marco) (after: GN-138)
+  Then an agent maps the accepted option into build tasks (draft list at the end of that doc).
 - [ ] [GN-140] "Send at reset" survives a Huo restart
   Today it is an in-memory timer (GN-116), lost on every self-update after a merge. Keep the pending send in SQLite;
   after a restart, at the reset time resume the chat and send, or show the card again if the chat cannot resume. Never send if the owner wrote since.
@@ -70,7 +68,7 @@ links:
   Recommended: claude-code, sonnet, medium
 
 ## Blockers
-- Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`). Options: GN-138.
+- Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`). Options and recommendation: [confirm-on-host.md](docs/confirm-on-host.md); Marco decides in GN-144.
 
 ## Decisions
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
@@ -83,9 +81,9 @@ links:
 - 2026-12-04 (claude-code): GN-129: a check name means only what the owner's `named-checks.json` says per workspace (argv, no shell); unknown names refuse at the mandate and Check 3/4; checks run read-only with no network after Check 6 ([docs](docs/named-checks.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-138: [docs/confirm-on-host.md](docs/confirm-on-host.md) (options A–E for Confirm on the host, recommendation B); added GN-144 (Marco decides); no code.
 - 2026-12-07 (claude-code): GN-135: `_default_automation_allowed("opencode")` on; `sandbox.opencode_policy_config` (`enabled_providers: ["opencode-go"]`); `sandbox_denial_text` and page notes; tests in `tests/test_gn135_opencode_roles.py`.
 - 2026-12-07 (claude-code): added GN-143 (Tasks page: drag only), Marco's request.
 - 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.
 - 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.
 - 2026-12-07 (claude-code): GN-133: `AGENT_SANDBOX_PROFILES["opencode"]`, `sandbox_setup(signin=)`, opencode image data folder, `sandbox-login opencode`; tests in `tests/test_opencode_sandbox_signin.py`.
-- 2026-12-07 (claude-code): GN-130 named-checks file on the host; GN-131 decision recorded; GN-132 mapped GN-133 to GN-137; new tasks GN-138 to GN-141.

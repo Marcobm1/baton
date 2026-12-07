@@ -88,7 +88,12 @@ def test_buttons_are_allow_once_and_deny_only():
     allow, deny = _datas(markup)
     assert allow.startswith("a:") and deny.startswith("d:")
     # The tokens carry no ids and fit Telegram's 64-byte callback_data.
-    assert "p1" not in allow + deny and "c1" not in allow + deny
+    # Each is "<a|d>:<random token>": no field is an id. (A substring check failed at random:
+    # a token can contain "c1" by chance.)
+    for data, kind in ((allow, "a"), (deny, "d")):
+        fields = data.split(":")
+        assert fields[0] == kind and len(fields) == 2
+        assert fields[1] not in ("p1", "c1") and len(fields[1]) >= 16
     assert all(len(d.encode()) <= 64 for d in (allow, deny))
     assert "always" not in json.dumps(markup).lower()
     es, _, _ = _setup(lang="es")

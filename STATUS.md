@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme"
+next: "Task rows: status by shape, monochrome agent mark, PR checks chip"
 updated: 2026-12-07
 updated_by: claude-code
 open_source: true
@@ -15,8 +15,8 @@ links:
 
 ## Done recently
 - 2026-12-07: GN-150: live refresh waits for a lifted finger and a still page, keeps the first visible row in place after a swap and tints changed rows for 1.6 s ([docs](docs/live-updates.md#keeping-still-under-the-thumb-gn-150-2026-12-07)).
+- 2026-12-07: GN-147: coarse-pointer layer (16 px fields, press effect, invisible 44 px hit areas), one border-drawn chevron for every `<details>` with animated open, `theme-color` follows Huo's theme, pulses pause in a hidden tab ([docs](docs/t3code-review-3.md)).
 - 2026-12-07: GN-148: task rows show status by shape (pulsing dot, dashed grey ring when queued, check, square), a monochrome agent mark and a PR checks chip from the cached `open_pulls`.
-- 2026-12-07: GN-146: one `notice` macro (errors red, `role=alert`, long errors fold with Copy), one `notify.js` toast and one copy helper that says "Could not copy" ([docs](docs/design.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -37,13 +37,15 @@ links:
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 ### Ideas from T3 Code, third pass (T3)
+- [ ] [GN-148] Task rows: status by shape, monochrome agent mark, PR checks chip (after: GN-143)
+  Status glyph by shape (pulsing dot running, dashed grey ring queued, check done, square failed), monochrome agent mark, PR checks chip from cached `open_pulls`.
+  Check: `pytest -q`; details in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
 - [ ] [GN-147] Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
   On coarse pointers: fields at 16 px (no zoom on focus), a `:active` press effect (off under reduced motion), invisible 44 px hit areas.
   One rotating chevron for every `<details>`; `theme-color` follows Huo's own theme choice; pulses pause while the tab is hidden.
   Check: `pytest -q` (incl. `tests/test_design.py`); details in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-149] Font-size and radius tokens, checked by `test_design.py` (after: GN-147)
-- [x] [GN-150] 2026-12-07 Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
 - [ ] [GN-151] A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
 - [ ] [GN-154] Sign out all devices from /machines
 - [ ] [GN-155] Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
@@ -77,8 +79,8 @@ links:
 
 ## Log
 - 2026-12-07 (claude-code): GN-150: `live.js` stillness wait (touch, 1 s after scroll), anchor by `data-live-key`, `.live-changed` tint ignoring `<time>`/`data-live-ignore`; keys on task rows, project cards, attention items; tests in `tests/test_gn150_live_still.py`.
+- 2026-12-07 (claude-code): GN-147: style.css touch block + chevron (old ▸ / › markers removed from `chat.css`, `machines.css`, `.pr-file`); `theme.js` syncs `theme-color` and sets `data-tab-hidden`; tests in `test_design.py`.
 - 2026-12-07 (claude-code): GN-148: `.st-glyph` shapes, `.agent-mark`, PR checks chip (`task_card.pr_checks_chip`, fed by cached `open_pulls`); queued rows are grey; tests in `tests/test_gn148_task_rows.py`.
 - 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.
 - 2026-12-07 (claude-code): GN-152: `static/back.js` (BatonBack, CloseWatcher) wired into the More sheet, chat drawer and filters; run bar, two-step Stop/Cancel and wake lock in `task.html`/`task-live.js`; tests in `tests/test_gn152_back_and_run_bar.py`.
 - 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.
-- 2026-12-07 (opencode): GN-145: adapted local-harness approval callbacks to the notifier's dictionary payload; added a mocked end-to-end Telegram reminder test.

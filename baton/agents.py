@@ -149,7 +149,9 @@ def agy_events(output: str) -> tuple[str, dict]:
 
 
 NEXT_TASK_REQUEST_TEMPLATE = (
-    "When you finish a task, mark its checklist item complete in the project's STATUS.md. "
+    "When you finish a task, mark its checklist item complete in the project's STATUS.md "
+    "(`- [x]` with the date); never delete a checklist line, and never leave a bare text "
+    "line under a group heading: details go indented under a task. "
     "Then compare the other unchecked tasks there with what you just did: tick any your work "
     "finished, made obsolete or duplicated, with the date and a short reason (for example "
     "`- [x] [AP-03] YYYY-MM-DD Obsolete: covered by AP-02`), instead of deleting it, and fix "

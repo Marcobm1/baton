@@ -151,6 +151,7 @@ def test_finished_task_checks_the_rest_of_the_map():
     req = next_task_request(owner_tag="Alice")
     assert "compare the other unchecked tasks" in req
     assert "instead of deleting it" in req
+    assert "never delete a checklist line" in req
     assert "Leave (Alice) tasks and tasks unrelated to your work alone" in req
     assert '"Map:" bullet under "Changes:"' in req
     task = Task(

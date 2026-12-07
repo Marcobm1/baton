@@ -664,3 +664,12 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-03: GN-109: `/tasks` history has `?q=` search (title, repo, branch, summary) plus agent and "PR open" chips; on phones a search bar sits above the tab bar with "Filters · N" ([docs](docs/task-search.md)).
 - 2026-12-04: GN-112: a blue "Needs you" count on the Tasks link (sidebar, tab bar) counts the rows' "Your turn"; seen per browser in `localStorage`, "Mark all seen" on `/tasks` ([docs](docs/needs-you.md)).
 - 2026-12-04 (claude-code): GN-124: `_draft_plan` asks the lead once more after a refused plan, with the refusal; tests in `tests/test_gn124_plan_retry.py`.
+
+## Archived from STATUS.md on 2026-12-07 (baton status compact)
+
+### Done recently
+- 2026-12-04: GN-128: OpenCode in orchestration compared three ways (Go auth volume, local models, off); recommends the Go volume, reviewer-only first; Marco decides in GN-131 ([docs](docs/opencode-orchestration.md)).
+- 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
+
+### Log
+- 2026-12-04 (claude-code): GN-116 follow-up: merged main, fixed ruff errors that failed the PR's lint job.

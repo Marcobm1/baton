@@ -137,3 +137,40 @@ fixes for (a); relay + slot admission + abliterated refusal for (b)).
 Build tasks: GN-133 (sign-in volume), GN-134 (Go-only models, week and month
 windows), GN-135 (turn it on for every role), GN-136 and GN-137 (Marco: sign in,
 live check).
+
+## The sign-in volume (GN-133, 2026-12-07)
+
+`AGENT_SANDBOX_PROFILES["opencode"]` in `baton/sandbox.py`:
+
+| Part | Value |
+| --- | --- |
+| Volume | `baton-sandbox-opencode-auth`, mounted at `/home/agent/.local/share` |
+| Environment | `XDG_DATA_HOME=/home/agent/.local/share`, so OpenCode keeps `opencode/` (credentials and session database) on the volume, even with Linux's `--user`/`HOME=/tmp` override |
+| Image | `baton-opencode-sandbox` (`BATON_SANDBOX_IMAGE`), which now creates `/home/agent/.local/share` owned by `agent`: **rebuild it** before signing in |
+| Sign in | `baton sandbox-login opencode` runs `opencode auth login --standalone` in a container with only that volume |
+| Check | `opencode auth list --standalone --format json` in a throwaway container |
+
+Why the check reads JSON instead of the exit code: `@opencode/cli` 2.4.1 exits
+0 whether or not it is signed in (checked 2026-12-07 with an empty data folder:
+`No authenticated integrations`, exit 0). With `--format json` it prints a list
+of integrations, `[]` when signed out. Baton reads only each item's `id` and
+whether its `connections` list is empty: signed in means an `opencode` or
+`opencode-go` item with a connection. Labels and methods are ignored and nothing
+is stored. Not JSON, not a list, or a non-zero exit is "could not ask"
+(the `signin_check` step). `auth export` is the command that prints secrets;
+Baton never runs it.
+
+`--standalone` makes OpenCode run its server inside the command instead of
+connecting to the background service (on the host that service already holds
+its port; a throwaway container has none).
+
+Where the sign-in counts: `sandbox_setup(agent, image, signin=...)`. The policy
+sandbox (`PolicyExecutionBridge._default_sandbox_ready`) asks with
+`signin=True`, so orchestration sees OpenCode as not ready until it is signed
+in. The chat's All permissions mode keeps working without it: it runs local
+models with no credentials and does not mount the volume. The policy sandbox
+mounts the volume and still passes the inline config (`OPENCODE_CONFIG_CONTENT`).
+
+To confirm in GN-136: which integration id `opencode auth login` writes for an
+OpenCode Go key inside the container (`opencode` on the host today). If it is a
+new one, add it to `OPENCODE_SIGNIN_IDS`.

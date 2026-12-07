@@ -25,7 +25,7 @@ def file_app(tmp_path, monkeypatch):
     (folder / "src" / "app.py").write_text("print('hi')\n", encoding="utf-8")
     # Simulate installed sandboxes and keep admitted workers queued. Both quota
     # checks and the application's callback stay wired as in production.
-    monkeypatch.setattr(workflow_bridge, "sandbox_setup", lambda agent, image: [])
+    monkeypatch.setattr(workflow_bridge, "sandbox_setup", lambda agent, image, **_kw: [])
     ctx = web.create_app(Settings(
         data_dir=tmp_path / "data", codex_home=tmp_path / "codex",
         work_folders=[("Briefs", str(folder))], self_update=False,

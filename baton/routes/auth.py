@@ -7,8 +7,7 @@ import secrets
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, check_access_key,
-                    make_session_token, safe_next_path, verify_session_token)
+from ..auth import COOKIE_NAME, check_access_key, safe_next_path, verify_session_token
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -19,7 +18,8 @@ async def login_page(request: Request, next: str = "/", ctx: AppContext = CTX):
     if not ctx.auth_enabled:
         return RedirectResponse("/", status_code=303)
     dest = safe_next_path(next)
-    if verify_session_token(request.cookies.get(COOKIE_NAME), ctx.access_key):
+    if verify_session_token(request.cookies.get(COOKIE_NAME), ctx.access_key,
+                            generation=ctx.session_generation):
         return RedirectResponse(dest, status_code=303)
     return ctx.templates.TemplateResponse(
         request, "login.html",
@@ -53,15 +53,7 @@ async def login_submit(request: Request, key: str = Form(""), csrf: str = Form("
         )
     ctx.login_limiter.reset(client)
     response = RedirectResponse(dest, status_code=303)
-    response.set_cookie(
-        COOKIE_NAME,
-        make_session_token(ctx.access_key),
-        max_age=SESSION_MAX_AGE,
-        httponly=True,
-        samesite="strict",
-        secure=ctx.is_https(request),
-        path="/",
-    )
+    ctx.set_session_cookie(request, response)
     return response
 
 

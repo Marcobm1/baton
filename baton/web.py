@@ -37,7 +37,7 @@ from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
 from .background import Steps, secret_values
-from .auth import COOKIE_NAME, LoginRateLimiter, safe_next_path, verify_session_token
+from .auth import COOKIE_NAME, LoginRateLimiter, SessionGeneration, safe_next_path, verify_session_token
 from .chat_history import ChatHistory
 from .config import Settings, work_folder_slug
 from .github import Hub
@@ -337,6 +337,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     login_csrf = secrets.token_urlsafe(32)
     access_key = settings.access_key
     auth_enabled = bool(access_key)
+    # GN-154: "Sign out every other device" on /machines bumps this number.
+    session_generation = SessionGeneration(settings.data_dir)
     t = strings(settings.lang, settings.title)
 
     templates.env.globals.update(
@@ -408,6 +410,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         access_key=access_key,
         auth_enabled=auth_enabled,
         login_limiter=LoginRateLimiter(),
+        sessions=session_generation,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),
@@ -576,7 +579,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
         if path == "/api/machines/heartbeat" and request.method == "POST":
             return await call_next(request)
-        if verify_session_token(request.cookies.get(COOKIE_NAME), access_key):
+        if verify_session_token(request.cookies.get(COOKIE_NAME), access_key,
+                                generation=session_generation.value):
             return await call_next(request)
         if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
             target = path + (f"?{request.url.query}" if request.url.query else "")

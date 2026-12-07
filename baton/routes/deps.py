@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from .. import quotas, usage
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
-from ..auth import LoginRateLimiter
+from ..auth import COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, make_session_token
 from ..background import Steps
 from ..chat_history import ChatHistory
 from ..config import Settings, work_folder_slug
@@ -83,6 +83,7 @@ class AppContext:
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
     orchestration: Any = None   # OrchestrationService (HU-03)
     keep_awake: Any = None      # KeepAwake (GN-153)
+    sessions: Any = None        # SessionGeneration (GN-154)
     usage_cache: dict = field(default_factory=dict)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0
@@ -110,6 +111,22 @@ class AppContext:
     def is_https(request: Request) -> bool:
         proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
         return request.url.scheme == "https" or proto == "https"
+
+    @property
+    def session_generation(self) -> int:
+        return self.sessions.value if self.sessions is not None else 0
+
+    def set_session_cookie(self, request: Request, response) -> None:
+        """Sign this browser in for SESSION_MAX_AGE, under the current generation."""
+        response.set_cookie(
+            COOKIE_NAME,
+            make_session_token(self.access_key, generation=self.session_generation),
+            max_age=SESSION_MAX_AGE,
+            httponly=True,
+            samesite="strict",
+            secure=self.is_https(request),
+            path="/",
+        )
 
     def check_post(self, request: Request, token: str) -> None:
         if not secrets.compare_digest(token or "", self.csrf_token):

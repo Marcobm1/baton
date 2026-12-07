@@ -425,3 +425,15 @@ hidden without scripts and on wide screens, where the Cancel button in the page 
 - **Keep screen on.** A log control, shown only where `navigator.wakeLock` exists. The lock
   is taken again when the tab comes back (browsers drop it while hidden) and is never saved:
   each visit starts with the screen sleeping normally.
+
+## Deny with a note, and phone photos (GN-167, 2026-12-07)
+
+- **Deny with a note.** In a Claude Code chat the approval card has "Deny with a note…":
+  a small box whose text (cut to 500 characters, whitespace folded) goes to Claude as
+  `Denied by user. The user's note: …`, so it can try again differently. Codex, Gemini and
+  OpenCode have no field for a reason, so their cards do not show it. A timeout never carries a note.
+- **Photos.** Before an image is attached the browser redraws it with the longest side at 2000 px
+  as JPEG (quality 0.85), keeping the EXIF orientation (`createImageBitmap(..., "from-image")`).
+  GIFs are left alone (they would stop moving). If the shrunk file is still over 4 MB, or the
+  file is empty or unreadable, or four are already attached, a red chip says which file and why
+  instead of dropping it silently. Drawing on images is left out for now.

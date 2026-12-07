@@ -906,17 +906,50 @@
         bar.appendChild(docChip(doc, function () { docs.splice(docs.indexOf(doc), 1); renderBar(); changed(); }));
       });
     }
+    var MAX_IMG_BYTES = 4 * 1024 * 1024;
+    // Say why a picture was not attached instead of dropping it silently (GN-167).
+    function refuse(file, why) {
+      var text = (T.img_refused || "{name} was not attached: {why}").replace("{name}", file.name || "image").replace("{why}", why);
+      docs.push({ name: file.name || "image", error: text });
+      renderBar();
+      changed();
+    }
+    // A phone photo is often over 4 MB: redraw it with the longest side at 2000 px as JPEG ~0.85.
+    // createImageBitmap with "from-image" keeps the EXIF orientation. GIFs stay as they are (they animate).
+    function shrink(file) {
+      if (file.type === "image/gif" || typeof createImageBitmap !== "function") return Promise.resolve(file);
+      return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
+        var scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+        if (scale === 1 && file.size <= MAX_IMG_BYTES) { if (bmp.close) bmp.close(); return file; }
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bmp.width * scale));
+        canvas.height = Math.max(1, Math.round(bmp.height * scale));
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";                         // JPEG has no transparency
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        if (bmp.close) bmp.close();
+        return new Promise(function (resolve) {
+          canvas.toBlob(function (blob) { resolve(blob && blob.size < file.size ? blob : file); }, "image/jpeg", 0.85);
+        });
+      }).catch(function () { return file; });           // unreadable: send it as it is
+    }
     function addImage(file) {
-      if (items.length >= 4 || file.size <= 0 || file.size > 4 * 1024 * 1024) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        if (typeof reader.result === "string" && items.length < 4) {
+      if (file.size <= 0) { refuse(file, T.img_broken || "the browser could not read it"); return; }
+      if (items.length >= 4) { refuse(file, (T.img_max || "at most 4 images")); return; }
+      shrink(file).then(function (out) {
+        if (out.size > MAX_IMG_BYTES) { refuse(file, T.img_too_big || "it is still over 4 MB after shrinking"); return; }
+        var reader = new FileReader();
+        reader.onerror = function () { refuse(file, T.img_broken || "the browser could not read it"); };
+        reader.onload = function () {
+          if (typeof reader.result !== "string") { refuse(file, T.img_broken || "the browser could not read it"); return; }
+          if (items.length >= 4) { refuse(file, T.img_max || "at most 4 images"); return; }
           items.push(reader.result);
           renderBar();
           changed();
-        }
-      };
-      reader.readAsDataURL(file);
+        };
+        reader.readAsDataURL(out);
+      });
     }
     function addDocument(file) {
       if (docs.filter(function (d) { return !d.error; }).length >= MAX_DOCS) return;
@@ -1832,7 +1865,7 @@
       if (!box.querySelector(".ag-outcome")) box.appendChild(el("p", "ag-outcome", label));
     }
 
-    function onPermission(ev, sendAnswer) {
+    function onPermission(ev, sendAnswer, popts) {
       activeGroup = null;
       if (onInsert) onInsert("permission");
       var box = permMap[ev.id] = el("div", "ag-perm");
@@ -1848,11 +1881,31 @@
       setPermButton(yes, "1", T.allow || "Allow");
       setPermButton(no, "2", T.deny || "Deny");
       if (ev.can_allow === false) yes.disabled = true;
+      var noteBtn = null, noteBox = null;
+      if (popts && popts.canNote) {
+        noteBtn = el("button", "btn small ghost", T.deny_note || "Deny with a note…");
+        noteBtn.type = "button";
+        noteBox = el("div", "ag-perm-note");
+        noteBox.hidden = true;
+        var noteInput = el("textarea", "ag-perm-note-input");
+        noteInput.rows = 2;
+        noteInput.maxLength = 500;
+        noteInput.setAttribute("aria-label", T.deny_note || "Deny with a note…");
+        var noteSend = el("button", "btn small", T.deny_send || "Deny and send note");
+        noteSend.type = "button";
+        noteBox.appendChild(noteInput);
+        noteBox.appendChild(noteSend);
+        noteBtn.addEventListener("click", function () { noteBox.hidden = !noteBox.hidden; if (!noteBox.hidden) noteInput.focus(); });
+        noteSend.addEventListener("click", function () { no.click(); });
+        no.noteValue = function () { return noteInput.value.trim(); };
+      }
       [[yes, true], [no, false]].forEach(function (pair) {
         pair[0].addEventListener("click", function () {
+          var note = pair[1] || !no.noteValue ? "" : no.noteValue();
           yes.disabled = no.disabled = true;
+          if (noteBtn) noteBtn.disabled = true;
           unregisterPendingPerm(ev.id);
-          Promise.resolve(sendAnswer(pair[1])).catch(function (err) {
+          Promise.resolve(sendAnswer(pair[1], note)).catch(function (err) {
             // Checked again on the server (GN-83): 409 answered elsewhere, 404 no longer pending.
             var status = err && err.status;
             settlePerm(ev.id, status === 409 ? "answered" : status === 404 ? "expired" : "error", err && err.message);
@@ -1862,6 +1915,7 @@
       registerPendingPerm(ev.id, yes, no);
       row.appendChild(yes);
       row.appendChild(no);
+      if (noteBtn) row.appendChild(noteBtn);
       var metaParts = [];
       if (ev.expires) {
         var when = new Date(ev.expires * 1000).toLocaleTimeString(T.lang, { hour: "2-digit", minute: "2-digit" });
@@ -1869,6 +1923,7 @@
       }
       if (metaParts.length) row.appendChild(el("span", "muted small", metaParts.join(" · ")));
       box.appendChild(row);
+      if (noteBox) box.appendChild(noteBox);
       container.appendChild(box);
       return box;
     }

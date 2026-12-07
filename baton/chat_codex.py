@@ -558,7 +558,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
             )
             perm.timer.start()
 
-    def answer(self, permission_id: str, allow: bool, why: str = "") -> bool:
+    def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:
         with self.cond:
             perm = self.pending.pop(permission_id, None)
             if perm is None:

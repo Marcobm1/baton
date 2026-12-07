@@ -589,7 +589,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             "response": {"subtype": "success", "request_id": rid, "response": payload},
         })
 
-    def answer(self, permission_id: str, allow: bool, why: str = "") -> bool:
+    def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:
+        """Answer one request. `note` (GN-167) is the owner's reason for a denial; it goes to Claude."""
         with self.cond:
             perm = self.pending.pop(permission_id, None)
             orig_input = self._perm_inputs.pop(permission_id, {})
@@ -603,6 +604,9 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 why = why or "denied"
                 send_allow = False
                 msg = "Timed out waiting for approval." if why == "timeout" else "Denied by user."
+                note = " ".join(str(note or "").split())[:500]
+                if note and why == "denied":
+                    msg += " The user's note: " + note
             self.last_active = time.time()
             # Record before answering Claude (GN-77): otherwise its `result` can
             # reach `_finish_turn()` before `permission_done` is in `events`.

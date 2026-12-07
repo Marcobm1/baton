@@ -750,3 +750,5 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .cc-send .cc-send-text { position: static; width: auto; height: auto; overflow: visible; clip: auto; clip-path: none; }
 }
 @media (pointer: coarse) { .cc-send[data-mode="queue"], .cc-send[data-mode="stop"] { min-width: 44px; width: auto; } }
+.ag-perm-note { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .5rem; align-items: flex-start; }
+.ag-perm-note-input { flex: 1 1 14rem; font-size: 1rem; }

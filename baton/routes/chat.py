@@ -343,7 +343,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
             "state_failed", "time_now", "time_min", "time_hour", "time_day")},
-        "perm_title": t["ag_perm_title"], "allow": t["ag_allow"], "deny": t["ag_deny"],
+        "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
+        "img_refused": t["img_refused"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
         **{key: t[key] for key in (
             "step_title", "step_where", "step_copy", "step_copied", "step_copy_failed", "step_done", "step_skip",
@@ -915,7 +916,9 @@ async def agents_permission(request: Request, chat_id: str, ctx: AppContext = CT
     if not isinstance(allow, bool):
         raise HTTPException(400, "allow must be true or false")
     permission_id = str(body.get("id") or "")
-    if not await asyncio.to_thread(chat.answer, permission_id, allow):
+    note = body.get("note")
+    note = note.strip()[:500] if isinstance(note, str) and not allow else ""
+    if not await asyncio.to_thread(lambda: chat.answer(permission_id, allow, note=note)):
         # Checked again (GN-83): answered on another device (409) or no longer pending (404).
         if chat_approvals.state(chat, permission_id) == chat_approvals.ANSWERED:
             raise HTTPException(409, ctx.t["ag_already_answered"])

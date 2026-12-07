@@ -3,7 +3,52 @@
   "use strict";
 
   const root = document.querySelector("article.detail[data-task-id]");
-  if (!root || typeof EventSource === "undefined") return;
+  if (!root) return;
+
+  // GN-152: Stop and Cancel in two taps instead of confirm(). The first tap asks (the
+  // button says "Stop now", a hint says what is lost, "Keep running" undoes); the second,
+  // within six seconds, sends the form. A tap in the first 400 ms after asking is ignored,
+  // so a double tap never stops a task by accident.
+  function twoStep(form) {
+    const go = form.querySelector("[data-step-go]");
+    const keep = form.querySelector("[data-step-keep]");
+    const hint = form.querySelector("[data-step-hint]");
+    const label = go.querySelector("span") || go;
+    const idle = label.textContent;
+    let armedAt = 0;
+    let timer = 0;
+    function disarm() {
+      armedAt = 0;
+      clearTimeout(timer);
+      label.textContent = idle;
+      keep.hidden = true;
+      hint.textContent = "";
+      form.classList.remove("is-armed");
+    }
+    form.addEventListener("submit", function (ev) {
+      if (armedAt && Date.now() - armedAt >= 400) {
+        clearTimeout(timer);
+        go.disabled = true;           // one request, even if the finger taps again
+        return;
+      }
+      ev.preventDefault();
+      if (armedAt) return;
+      armedAt = Date.now();
+      label.textContent = go.dataset.confirm;
+      keep.hidden = false;
+      hint.textContent = hint.dataset.text || "";
+      form.classList.add("is-armed");
+      timer = setTimeout(disarm, 6000);
+    });
+    keep.addEventListener("click", function () {
+      disarm();
+      go.focus();
+    });
+    return disarm;
+  }
+  root.parentElement.querySelectorAll("form[data-two-step]").forEach(twoStep);
+
+  if (typeof EventSource === "undefined") return;
 
   const taskId = root.dataset.taskId;
   const initialStatus = root.dataset.taskStatus || "";
@@ -18,6 +63,37 @@
   const stepsEl = document.getElementById("task-steps");
   const logEl = document.getElementById("task-log");
   const cancelForm = root.querySelector("form.cancel-form");
+
+  // GN-152: the phone run bar (task.html). Shown only with scripts; CSS hides it on wide
+  // screens. It follows live.js's connection dot: "error" turns it into "Lost contact ·
+  // Retry now", and Retry asks live.js to check and reopens this page's stream.
+  const runBar = document.getElementById("run-bar");
+  const runText = runBar && runBar.querySelector("[data-run-text]");
+  const runLost = runBar && runBar.querySelector("[data-run-lost]");
+  const runStop = runBar && runBar.querySelector("[data-run-stop]");
+  const runRetry = runBar && runBar.querySelector("[data-run-retry]");
+  const connEl = document.querySelector("[data-conn-status]");
+  let canCancel = !!runStop;
+  function renderRunBar() {
+    if (!runBar) return;
+    const lost = !!connEl && connEl.dataset.state === "error";
+    runBar.classList.toggle("is-lost", lost);
+    runText.hidden = lost;
+    runLost.hidden = !lost;
+    runRetry.hidden = !lost;
+    if (runStop) runStop.hidden = lost || !canCancel;
+  }
+  if (runBar) {
+    runBar.hidden = false;
+    renderRunBar();
+    if (connEl && typeof MutationObserver === "function") {
+      new MutationObserver(renderRunBar).observe(connEl, {attributes: true, attributeFilter: ["data-state"]});
+    }
+    runRetry.addEventListener("click", function () {
+      if (window.BatonLive) window.BatonLive.retry();
+      connect();
+    });
+  }
 
   // GN-110: "running 6m · last step 3m ago". The server's times come as Unix
   // seconds; data-now (the server's clock when it drew the page) gives the offset
@@ -53,6 +129,24 @@
     return el;
   }
 
+  function barPart(name, text) {
+    if (!runText) return;
+    let el = runText.querySelector("[data-run-" + name + "]");
+    if (!el) {
+      if (name === "idle" && runText.childElementCount) {
+        const sep = document.createElement("span");
+        sep.setAttribute("aria-hidden", "true");
+        sep.textContent = " · ";
+        runText.appendChild(sep);
+      }
+      el = document.createElement("span");
+      el.setAttribute("data-run-" + name, "");
+      runText.appendChild(el);
+    }
+    if (el.textContent !== text) el.textContent = text;
+    return el;
+  }
+
   function renderTiming() {
     if (!timing) return;
     const now = (Date.now() + timing.offset) / 1000;
@@ -61,6 +155,7 @@
       const running = part("task-running");
       const text = d.runningFmt.replace("%s", shortDuration(now - timing.started));
       if (running.textContent !== text) running.textContent = text;
+      barPart("running", text);
     }
     if (timing.activity) {
       if (timing.started && !document.getElementById("task-idle")) {
@@ -74,6 +169,7 @@
       if (idle.textContent !== text) idle.textContent = text;
       const stale = now - timing.activity > timing.staleAfter;
       idle.classList.toggle("stale-text", stale);
+      barPart("idle", text)?.classList.toggle("stale-text", stale);
       if (stale) idle.title = d.staleHelp || "";
       else idle.removeAttribute("title");
     }
@@ -110,7 +206,7 @@
       if (!mobile.matches) return logEl.scrollHeight - logEl.scrollTop - logEl.clientHeight < 32;
       const end = logEl.getBoundingClientRect().bottom;
       return end >= toolbar.getBoundingClientRect().bottom &&
-        end <= innerHeight - (tabBar?.offsetHeight || 0) + 32;
+        end <= innerHeight - (tabBar?.offsetHeight || 0) - (runBar?.offsetHeight || 0) + 32;
     }
 
     function setFollowing(value) {
@@ -167,6 +263,35 @@
       if (following) jumpToLatest();
     });
     copy.addEventListener("click", copyLog);
+
+    // GN-152: "Keep screen on" while watching (Screen Wake Lock API, feature-detected).
+    // The browser drops the lock when the tab is hidden; it is taken again on return.
+    // Never saved: the next visit starts with the screen sleeping as usual.
+    const wake = toolbar.querySelector("[data-log-wake]");
+    if (wake && navigator.wakeLock && typeof navigator.wakeLock.request === "function") {
+      let wanted = false;
+      let lock = null;
+      const paint = () => wake.setAttribute("aria-pressed", String(wanted));
+      async function take() {
+        if (!wanted || lock || document.hidden) return;
+        try {
+          lock = await navigator.wakeLock.request("screen");
+          lock.addEventListener("release", () => { lock = null; });
+        } catch (err) {
+          console.warn("Keep screen on: refused", err && err.name);
+          wanted = false;
+          paint();
+        }
+      }
+      wake.addEventListener("click", function () {
+        wanted = !wanted;
+        paint();
+        if (wanted) take();
+        else if (lock) lock.release().catch(err => console.warn("Keep screen on: release failed", err && err.name));
+      });
+      document.addEventListener("visibilitychange", take);
+      wake.hidden = false;
+    }
     function pauseIfAway() {
       if (following && !document.hidden && !nearLatest()) setFollowing(false);
     }
@@ -247,8 +372,10 @@
     }
     updateSteps(data.steps);
     if (updateLog && data.log_patch) updateLog(data.log_patch);
-    if (cancelForm && typeof data.can_cancel === "boolean") {
-      cancelForm.hidden = !data.can_cancel;
+    if (typeof data.can_cancel === "boolean") {
+      if (cancelForm) cancelForm.hidden = !data.can_cancel;
+      canCancel = !!runStop && data.can_cancel;
+      renderRunBar();
     }
   }
 

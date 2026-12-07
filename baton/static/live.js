@@ -14,6 +14,13 @@
 // selects text or a page script holds it (BatonLive.hold), and it drops answers
 // that arrive late. After a swap it fires "baton:live" on document so page
 // scripts can rebind.
+//
+// GN-150: it also keeps still under the thumb. No swap lands while a finger is
+// on the screen or within a second of a scroll; after a swap the first visible
+// row (data-live-key) stays where it was on screen; and rows whose text changed,
+// or that are new, get a short tint (.live-changed, 1.6 s). Parts of a row that
+// change by themselves ("3 min ago") are left out of that comparison with
+// <time> or data-live-ignore.
 (function () {
   "use strict";
   var regions = Array.prototype.slice.call(document.querySelectorAll("[data-live][id]"));
@@ -329,6 +336,7 @@
   // ------------------------------------------------ in-place live updates (GN-81)
   var status = document.querySelector("[data-live-status]");
   var baseline = new Map(regions.map(function (r) { return [r, r.innerHTML]; }));
+  var sigs = null;          // GN-150: row signatures as the server last sent them (filled below)
   var seq = 0;              // number of the newest request; older answers are dropped
   var inflight = null;      // AbortController of the request in flight
   var lastOk = lastData;    // the page was rendered by the server just now
@@ -338,6 +346,8 @@
   var timer = 0;
   var TIMEOUT = 15000;
   var BUSY_RETRY = 2000;    // look again soon after the person stops
+  var STILL_AFTER = 1000;   // GN-150: wait this long after the last scroll
+  var TINT_MS = 1600;       // GN-150: how long a changed row stays tinted
   var FAILED_RETRY = 10000; // retry sooner after a drop so recovery shows up quickly
 
   function every() {
@@ -379,6 +389,33 @@
     return regions.some(function (r) { return r.contains(node) || node.contains(r); });
   }
 
+  // GN-150: a finger on the screen or a scroll in the last second. Not a reason
+  // to say "Paused": the swap just waits a moment, the status line stays calm.
+  var touching = 0;
+  var lastScroll = 0;
+  function onTouches(event) { touching = event.touches ? event.touches.length : 0; }
+  ["touchstart", "touchend", "touchcancel"].forEach(function (name) {
+    document.addEventListener(name, onTouches, {capture: true, passive: true});
+  });
+  document.addEventListener("scroll", function () { lastScroll = Date.now(); },
+                            {capture: true, passive: true});
+
+  function stillIn() {
+    if (touching > 0) return STILL_AFTER;
+    return Math.max(0, lastScroll + STILL_AFTER - Date.now());
+  }
+
+  // Resolves once the person has let go and stopped scrolling.
+  function untilStill() {
+    return new Promise(function (resolve) {
+      (function look() {
+        var wait = stillIn();
+        if (!wait) resolve();
+        else setTimeout(look, Math.max(100, Math.min(wait, 250)));
+      })();
+    });
+  }
+
   function busy() {
     if (typing(document.activeElement) || selecting()) return true;
     var edited = regions.some(function (r) {
@@ -387,6 +424,72 @@
     return edited || holds.some(function (fn) {
       try { return Boolean(fn()); } catch (err) { console.error("Live hold failed", err); return false; }
     });
+  }
+
+  // ------------------------------------------------- GN-150: rows by their key
+  function keyed(root) {
+    return Array.prototype.slice.call(root.querySelectorAll("[data-live-key]"));
+  }
+
+  // What a row says, without the parts that change by themselves.
+  function signature(row) {
+    var copy = row.cloneNode(true);
+    Array.prototype.forEach.call(copy.querySelectorAll("time, [data-live-ignore]"), function (el) {
+      el.remove();
+    });
+    return (copy.getAttribute("data-live-sig") || "") + "|" +
+      copy.textContent.replace(/\s+/g, " ").trim();
+  }
+
+  function signatures(root) {
+    var map = new Map();
+    keyed(root).forEach(function (row) { map.set(row.getAttribute("data-live-key"), signature(row)); });
+    return map;
+  }
+
+  // The rows the person is looking at: the first few keyed rows still on
+  // screen, with their distance from the top of the window. None while the page
+  // is scrolled to the very top, so new rows there come into view.
+  function anchors() {
+    var top = (document.scrollingElement || document.documentElement).scrollTop;
+    if (top <= 0) return [];
+    var list = [];
+    regions.some(function (region) {
+      return keyed(region).some(function (row) {
+        var box = row.getBoundingClientRect();
+        if (box.height && box.bottom > 0 && box.top < innerHeight) {
+          list.push({key: row.getAttribute("data-live-key"), top: box.top});
+        }
+        return list.length >= 3;
+      });
+    });
+    return list;
+  }
+
+  function findKey(key) {
+    for (var i = 0; i < regions.length; i++) {
+      var rows = keyed(regions[i]);
+      for (var j = 0; j < rows.length; j++) {
+        if (rows[j].getAttribute("data-live-key") === key) return rows[j];
+      }
+    }
+    return null;
+  }
+
+  // Scroll by however far the first anchor that is still there moved.
+  function keepAnchor(list) {
+    for (var i = 0; i < list.length; i++) {
+      var row = findKey(list[i].key);
+      if (!row) continue;
+      var moved = row.getBoundingClientRect().top - list[i].top;
+      if (Math.abs(moved) >= 1) window.scrollBy(0, moved);
+      return;
+    }
+  }
+
+  function tint(row) {
+    row.classList.add("live-changed");
+    setTimeout(function () { row.classList.remove("live-changed"); }, TINT_MS);
   }
 
   // ------------------------------------------------------------------ swapping
@@ -400,19 +503,29 @@
     ["data-live", "data-live-src"].forEach(function (name) {
       if (fresh.hasAttribute(name)) region.setAttribute(name, fresh.getAttribute(name));
     });
+    var before = sigs.get(region);
+    var after = signatures(fresh);
+    sigs.set(region, after);
     if (!force && html === baseline.get(region)) return;  // nothing changed on the server
     baseline.set(region, html);
     // Keep what the person opened or focused, when the same element is still there.
     var open = Array.prototype.map.call(region.querySelectorAll("details"), function (d) { return d.open; });
-    var before = focusables(region);
-    var focused = before.indexOf(document.activeElement);
-    var tag = focused >= 0 ? before[focused].tagName : "";
+    var reachable = focusables(region);
+    var focused = reachable.indexOf(document.activeElement);
+    var tag = focused >= 0 ? reachable[focused].tagName : "";
     region.innerHTML = html;
     var details = region.querySelectorAll("details");
     if (details.length === open.length) open.forEach(function (o, i) { details[i].open = o; });
     if (focused >= 0) {
       var again = focusables(region)[focused];
       if (again && again.tagName === tag) again.focus({preventScroll: true});
+    }
+    // A forced update follows the person's own action; they know what changed.
+    if (!force) {
+      keyed(region).forEach(function (row) {
+        var key = row.getAttribute("data-live-key");
+        if (before.get(key) !== after.get(key)) tint(row);
+      });
     }
     document.dispatchEvent(new CustomEvent("baton:live", {detail: {region: region}}));
   }
@@ -442,6 +555,12 @@
       })
       .then(function (text) {
         if (mine !== seq) return false;  // a newer request was sent meanwhile
+        // GN-150: a finger is down or the page is still scrolling: land after.
+        return force ? text : untilStill().then(function () { return text; });
+      })
+      .then(function (text) {
+        if (text === false) return false;
+        if (mine !== seq) return false;  // a newer request was sent meanwhile
         if (!force && busy()) {          // the person started typing meanwhile
           paused = true;
           next = BUSY_RETRY;
@@ -450,7 +569,9 @@
         var doc = new DOMParser().parseFromString(text, "text/html");
         var fresh = regions.map(function (r) { return doc.getElementById(r.id); });
         if (fresh.some(function (f) { return !f; })) throw new Error("live part missing");
+        var held = anchors();
         fresh.forEach(function (f, i) { swap(regions[i], f, force); });
+        keepAnchor(held);
         lastOk = Date.now();
         failed = paused = false;
         recordSuccess(true, true);
@@ -484,6 +605,11 @@
       paused = true;
       render();
       schedule(BUSY_RETRY);
+      return Promise.resolve(false);
+    }
+    var wait = stillIn();
+    if (wait) {                                 // GN-150: quietly, a moment later
+      schedule(wait);
       return Promise.resolve(false);
     }
     return refresh(false, showRetrying);
@@ -563,6 +689,13 @@
       renderConn();
     }
   }, 15000);
+
+  // Row signatures of the page as loaded. Text only, so a script that showed
+  // or hid something since (the "New" marks) does not count as a change.
+  sigs = new Map(regions.map(function (r) {
+    var doc = new DOMParser().parseFromString("<div>" + baseline.get(r) + "</div>", "text/html");
+    return [r, signatures(doc.body)];
+  }));
 
   api.refresh = function () { return refresh(true, true); };
   render();

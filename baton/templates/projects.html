@@ -52,11 +52,11 @@
     <p class="eyebrow attn-eyebrow">{{ t.needs_attention }} <span class="count">{{ attention|length }}</span></p>
     <div class="attn-list">
       {% for item in attention %}
-      <a class="attn-item attn-{{ item.kind }}" href="{{ item.href }}">
+      <a class="attn-item attn-{{ item.kind }}" href="{{ item.href }}" data-live-key="attn:{{ item.kind }}:{{ item.href }}">
         <span class="attn-tag">{{ t['attn_' ~ item.kind] }}{% if item.count > 1 %} ({{ item.count }}){% endif %}</span>
         <strong>{{ item.project }}</strong>
         <span class="attn-label">{{ item.label|truncate(72, True, '…') }}</span>
-        {% if item.waiting is defined %}<span class="attn-wait small muted" title="{{ item.folder }}">{{ t.attn_waiting.format(time=(item.waiting|dur) if item.waiting >= 60 else '<1m') }}</span>{% endif %}
+        {% if item.waiting is defined %}<span class="attn-wait small muted" data-live-ignore title="{{ item.folder }}">{{ t.attn_waiting.format(time=(item.waiting|dur) if item.waiting >= 60 else '<1m') }}</span>{% endif %}
       </a>
       {% endfor %}
     </div>
@@ -71,7 +71,7 @@
     {% set rk = p.repo.casefold() %}
     {% set live = running_tasks.get(rk) if running_tasks is defined else none %}
     {% set last = latest_tasks.get(rk) if latest_tasks is defined else none %}
-    <article class="card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}">
+    <article class="card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}">
       <div class="c-head">
         <a class="c-name" href="/p/{{ p.id }}" title="{{ t.open_project }}">{{ s.name }}</a>
         <span class="c-head-tags">

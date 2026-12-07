@@ -35,9 +35,11 @@
    2. status word · failure word / "Your turn" / last step / queue place / summary's first line
    A "Your turn" row carries its "Needs you" key; static/needs-you.js marks it "New" until seen (GN-112).
    3. repo · agent · model · running or ran time · diff · links
+   GN-150: data-live-key names the row for live.js (keep it on screen, tint it when it changed);
+   data-live-ignore marks what changes by itself (running time, queue place) so it does not tint.
    The queue's grip stays outside .task-body for task-queue.js. #}
 {% macro row(x) %}{% set c = cards.get(x.id, {}) %}{% set l2 = c.line2 or {} %}
-  <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}"{% if c.needs_key %} data-needs-key="{{ c.needs_key }}"{% endif %}{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
+  <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}" data-live-key="task:{{ x.id }}"{% if c.needs_key %} data-needs-key="{{ c.needs_key }}"{% endif %}{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
     {% if x.id in queue %}<span class="queue-moves"><span class="queue-grip" aria-hidden="true">⠿</span></span>{% endif %}
     <div class="task-body">
       <div class="task-line1">
@@ -55,15 +57,15 @@
         {%- else -%}
           <strong class="st-word">{{ t['st_' ~ x.status]|capitalize }}</strong>
           {%- if l2.kind == 'step' %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text{% if l2.stale %} stale-text{% endif %}"{% if l2.stale %} title="{{ t.stale_help }}"{% endif %}>{{ l2.text or t.no_step }}</span>
-          {%- elif l2.kind == 'queue' and x.id in queue %}{% set q = queue[x.id] %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text queue-info">{{ q.position|ordinal }} · {{ t.waiting_for }} {% if q.waiting_for %}<a href="/tasks/{{ q.waiting_for.id }}">{{ q.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(q.running, q.max) }}{% endif %}</span>
+          {%- elif l2.kind == 'queue' and x.id in queue %}{% set q = queue[x.id] %}<span class="task-sep" aria-hidden="true"> · </span><span data-live-ignore class="task-line2-text queue-info">{{ q.position|ordinal }} · {{ t.waiting_for }} {% if q.waiting_for %}<a href="/tasks/{{ q.waiting_for.id }}">{{ q.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(q.running, q.max) }}{% endif %}</span>
           {%- elif l2.kind == 'text' %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text">{{ l2.text|stored }}</span>
           {%- endif %}
         {%- endif -%}
       </div>
       <div class="task-line3 muted small">
         <span>{{ x.repo|repo_label }} · {% if x.where == 'cloud' %}{{ t.where_cloud_short }}{% else %}{% if c.mark %}<span class="agent-mark" data-mark="{{ c.mark }}" aria-hidden="true"></span> {% endif %}{{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}{% endif %}</span>
-        {% if c.duration %}<span class="task-took">· {{ c.duration }}</span>{% endif %}
-        {% if c.stale and c.idle %}<span class="stale-text" title="{{ t.stale_help }}">· {{ c.idle }}</span>{% endif %}
+        {% if c.duration %}<span class="task-took" data-live-ignore>· {{ c.duration }}</span>{% endif %}
+        {% if c.stale and c.idle %}<span class="stale-text" data-live-ignore title="{{ t.stale_help }}">· {{ c.idle }}</span>{% endif %}
         {% if x.id in queue %}<span class="queue-info"><span class="pill prio-{{ x.priority }}">{{ t.priority }} · {{ t['prio_' ~ x.priority] }}</span></span>{% endif %}
         {% if x.diff_stat %}<span class="diff-chip" title="{{ x.diff_stat.files }} {{ t.files_changed }}"><span class="diff-ins">+{{ x.diff_stat.insertions }}</span> <span class="diff-del">-{{ x.diff_stat.deletions }}</span></span>{% endif %}
         {% if c.pr_chip %}<span class="pill pr-chip {{ c.pr_chip.cls }}">{{ c.pr_chip.text }}</span>{% endif %}

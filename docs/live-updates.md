@@ -54,6 +54,35 @@ says "Paused while you edit") while:
 While held it looks again every 2 s, so the list catches up soon after the
 person stops.
 
+## Keeping still under the thumb (GN-150, 2026-12-07)
+
+On a phone a list that jumps while you aim at a row makes you tap the wrong
+task. Three rules, all in `live.js`, for any row with `data-live-key`
+(task rows `task:<id>`, project cards `project:<id>`, attention items
+`attn:<kind>:<href>`):
+
+- **No swap under a finger or a scroll.** While a finger touches the screen
+  (`touchstart`/`touchend`, not pointer events: the browser cancels those as
+  soon as it starts scrolling) or within 1 s of the last `scroll`, the update
+  waits. An answer that arrives meanwhile is kept and lands when the page is
+  still. Unlike typing, this is not shown as "Paused": it only lasts a moment.
+- **The row you look at stays put.** Before a swap it notes the first keyed
+  rows on screen and their distance from the top; afterwards it scrolls by
+  however far the first one that still exists moved. At the very top of the
+  page it does nothing, so a new row there comes into view. The browser's own
+  scroll anchoring cannot do this: the swap replaces the rows it anchors to.
+- **Changed rows are tinted for 1.6 s** (`.live-changed`, an inset shadow over
+  the row's own background, fading out; static under reduced motion). A row is
+  "changed" when its text differs from what the server sent last time, or it
+  is new. `<time>` elements and anything marked `data-live-ignore` (running
+  time, queue place, "waiting 5m") are left out, so the clock alone never tints
+  a row. A forced update after the person's own action (a queue drag) does not
+  tint.
+
+Alternatives left out: comparing the whole row HTML (the "3 min ago" text would
+tint every row every minute) and a "N new rows" button instead of swapping
+(an extra tap for the common case of a status change).
+
 ## Late and failed answers
 
 Each request gets a number. A newer request aborts the older one, and an

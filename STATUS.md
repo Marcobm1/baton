@@ -15,7 +15,7 @@ links:
 
 ## Done recently
 - 2026-12-07: GN-160: a ready PR's next step is "Merge now" (two taps, PR and short SHA); GitHub merges only at the head the page showed; never where a review is still required ([docs](docs/task-details.md#merge-now-guarded-by-the-head-commit-gn-160-2026-12-07)).
-- 2026-12-07: GN-167: Claude Code chats can deny with a note that reaches the agent; phone photos shrink in the browser (2000 px, JPEG) and a refused file says why ([docs](docs/design.md#deny-with-a-note-and-phone-photos-gn-167-2026-12-07)).
+- 2026-12-07: GN-150: live refresh waits for a lifted finger and a still page, keeps the first visible row in place after a swap and tints changed rows for 1.6 s ([docs](docs/live-updates.md#keeping-still-under-the-thumb-gn-150-2026-12-07)).
 - 2026-12-07: GN-147: coarse-pointer layer (16 px fields, press effect, invisible 44 px hit areas), one border-drawn chevron for every `<details>` with animated open, `theme-color` follows Huo's theme, pulses pause in a hidden tab ([docs](docs/t3code-review-3.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
@@ -42,7 +42,6 @@ links:
   Add a check in `tests/test_design.py` like the colour one (no raw `font-size`/`border-radius` outside the tokens) and the scale in `docs/design.md`.
   Check: `pytest -q` (incl. `tests/test_design.py`); pages look the same at 360 px and desktop; spec in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-150] Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
 - [ ] [GN-151] A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
 - [ ] [GN-155] Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
 - [ ] [GN-156] Needs-you count and title on every page, toast for new items (after: GN-155)
@@ -73,8 +72,8 @@ links:
 
 ## Log
 - 2026-12-07 (claude-code): GN-160: `next_step.can_merge_now` + `merge_now` step, `pull_state` returns `merge_state`, `POST /tasks/{id}/merge` → `review_merge.merge_now`; tests in `tests/test_gn160_merge_now.py`.
+- 2026-12-07 (claude-code): GN-150: `live.js` stillness wait (touch, 1 s after scroll), anchor by `data-live-key`, `.live-changed` tint ignoring `<time>`/`data-live-ignore`; keys on task rows, project cards, attention items; tests in `tests/test_gn150_live_still.py`.
 - 2026-12-07 (claude-code): GN-167: `answer(..., note=)` on the three chat classes (only Claude Code sends it), `note` in `/api/agents/{id}/permission`, note box in `chat-common.js`, `shrink()`/`refuse()` for images; tests in `tests/test_chat_deny_note.py`.
 - 2026-12-07 (claude-code): GN-154: `SessionGeneration` and `v2.<generation>…` tokens in `baton/auth.py` (v1 = generation 0), `/machines/sign-out-all` with a "Signed-in devices" card; tests in `tests/test_gn154_sign_out_all.py`.
 - 2026-12-07 (claude-code): GN-147: style.css touch block + chevron (old ▸ / › markers removed from `chat.css`, `machines.css`, `.pr-file`); `theme.js` syncs `theme-color` and sets `data-tab-hidden`; tests in `test_design.py`.
 - 2026-12-07 (claude-code): GN-148: `.st-glyph` shapes, `.agent-mark`, PR checks chip (`task_card.pr_checks_chip`, fed by cached `open_pulls`); queued rows are grey; tests in `tests/test_gn148_task_rows.py`.
-- 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.

@@ -679,6 +679,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-07 (claude-code): GN-135: `_default_automation_allowed("opencode")` on; `sandbox.opencode_policy_config` (`enabled_providers: ["opencode-go"]`); `sandbox_denial_text` and page notes; tests in `tests/test_gn135_opencode_roles.py`.
 - 2026-12-07 (claude-code): added GN-143 (Tasks page: drag only), Marco's request.
 - 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.
 - 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.

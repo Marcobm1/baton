@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "\"Send at reset\" survives a Huo restart"
+next: "Tasks page: drag to reorder only; remove the checkboxes, the up/down arrows and the bulk bar"
 updated: 2026-12-07
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-140: "send at reset" is saved in SQLite; after a restart the minute tick resumes a Claude Code or Codex chat and sends at the reset time, never if the owner wrote since ([docs](docs/usage-limit.md)).
 - 2026-12-07: GN-139: Telegram approval reminders carry Allow once / Deny, read by outbound long polling; only the owner's chat, single-use tokens that expire with the permission ([docs](docs/telegram-approvals.md)).
 - 2026-12-07: GN-138: options for Confirm on the host compared; recommends running Confirm in the agent's container, with "On this computer" kept as a labelled mode; Marco decides in GN-144 ([docs](docs/confirm-on-host.md)).
-- 2026-12-07: GN-135: OpenCode is on in orchestration as lead, colleague and worker; its policy config loads only `opencode-go`, and a signed-out sandbox is refused as "not signed in" ([docs](docs/opencode-orchestration.md#on-for-every-role-gn-135-2026-12-07)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -38,15 +38,8 @@ links:
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
-- [x] [GN-138] 2026-12-07 Confirm mode on the host: propose how approved commands stop running as the host Windows user (docs only, Marco decides)
 - [ ] [GN-144] (Marco) Decide how Confirm leaves the host: answer the five questions in [confirm-on-host.md](docs/confirm-on-host.md#questions-for-marco) (after: GN-138)
   Then an agent maps the accepted option into build tasks (draft list at the end of that doc).
-- [ ] [GN-140] "Send at reset" survives a Huo restart
-  Today it is an in-memory timer (GN-116), lost on every self-update after a merge. Keep the pending send in SQLite;
-  after a restart, at the reset time resume the chat and send, or show the card again if the chat cannot resume. Never send if the owner wrote since.
-  Check: tests that restart the app between scheduling and the reset time.
-  Recommended: claude-code, sonnet, medium
-
 - [ ] [GN-143] Tasks page: drag to reorder only; remove the checkboxes, the up/down arrows and the bulk bar
   Marco's choice (2026-12-07): on /tasks the queued rows keep only the drag handle (GN-72). Remove each row's checkbox and up/down
   buttons and the bulk bar ("Select all queued", priority select, "Change priority", "To the top", "To the end", "Cancel tasks"),
@@ -57,7 +50,6 @@ links:
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
-- [x] [GN-139] 2026-12-07 Approve chat permissions from Telegram: Allow once / Deny
 - [ ] [GN-145] Local-model approval reminders reach Telegram
   `HarnessRun` calls `on_permission_wait(label, folder, title)` but `web.py` passes `Notifier.notify_permission(info)`,
   which takes one dict: the call raises `TypeError` (logged), so local-model chats never get the reminder. Pass a dict
@@ -76,16 +68,16 @@ links:
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 - 2026-12-04 (claude-code): GN-125: before a mandate the owner may replace the plan (next revision, fresh task IDs, owner-journaled); never after one exists ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
-- 2026-12-04 (claude-code): GN-116: "send at reset" is an in-memory timer on the live chat (lost if Huo restarts or the chat closes; never sends if the owner wrote since); the reset time is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
+- 2026-12-07 (claude-code): GN-140: "send at reset" is also saved in SQLite; after a restart only Claude Code and Codex chats resume and send, others get the card back; never sends if the owner wrote since ([docs](docs/usage-limit.md)).
+- 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 - 2026-12-04 (claude-code): GN-126: "Refresh now" is owner-only, once a minute per provider (Claude Code, Codex); Baton rechecks admission but never restarts the step ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 - 2026-12-04 (claude-code): GN-124: a plan refused by validation (`LeadOutputError`) is retried once with the refusal fenced as data; validation never relaxes ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
-- 2026-12-04 (claude-code): GN-129: a check name means only what the owner's `named-checks.json` says per workspace (argv, no shell); unknown names refuse at the mandate and Check 3/4; checks run read-only with no network after Check 6 ([docs](docs/named-checks.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-140: `chat_resends` table, `baton/chat_resend.py` (`save`, `run_due` in the minute tick), `done` hook in `chat_limit.schedule`; tests in `tests/test_gn140_resend_survives_restart.py`.
 - 2026-12-07 (claude-code): GN-139: `baton/telegram_approvals.py` (tokens, `getUpdates` poller), `reply_markup` in `Notifier`, `BATON_TELEGRAM_APPROVALS`; tests in `tests/test_gn139_telegram_approvals.py`; added GN-145.
 - 2026-12-07 (claude-code): GN-138: [docs/confirm-on-host.md](docs/confirm-on-host.md) (options A–E for Confirm on the host, recommendation B); added GN-144 (Marco decides); no code.
 - 2026-12-07 (claude-code): GN-135: `_default_automation_allowed("opencode")` on; `sandbox.opencode_policy_config` (`enabled_providers: ["opencode-go"]`); `sandbox_denial_text` and page notes; tests in `tests/test_gn135_opencode_roles.py`.
 - 2026-12-07 (claude-code): added GN-143 (Tasks page: drag only), Marco's request.
 - 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.
-- 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.

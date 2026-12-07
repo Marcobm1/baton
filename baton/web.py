@@ -32,7 +32,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import __version__, chat_workers, quotas, stored_text, task_card, usage
+from . import __version__, chat_resend, chat_workers, quotas, stored_text, task_card, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -439,6 +439,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if scheduler.enabled:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
+        steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
         steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
         # those cards fresh even when nobody has the page open (every 5 minutes).

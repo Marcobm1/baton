@@ -18,7 +18,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_approvals, chat_handover, chat_limit, chat_steps, chat_workers, quotas
+from .. import chat_approvals, chat_handover, chat_limit, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_limit import LimitError
@@ -884,10 +884,15 @@ async def agents_resend(request: Request, chat_id: str, ctx: AppContext = CTX):
         if tid and outcome == "started":
             ctx.chat_history.append_message(tid, "user", note)
 
+    tid = getattr(chat, "_thread_id", "")
+    forget = (lambda: db.claim_chat_resend(ctx.settings.data_dir, tid)) if tid else None
     try:
-        chat_limit.schedule(chat, info["resets_at"], fire)
+        chat_limit.schedule(chat, info["resets_at"], fire, done=forget)
     except LimitError as exc:
         raise _agent_error(ctx, exc) from exc
+    if tid:
+        # GN-140: a copy in SQLite, so a Huo restart before the reset does not lose it.
+        await asyncio.to_thread(chat_resend.save, ctx, tid, chat, info["resets_at"])
     info["scheduled"] = info["resets_at"]
     return JSONResponse(info, status_code=202)
 

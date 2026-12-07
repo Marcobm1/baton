@@ -11,9 +11,9 @@ Where the reset time comes from, in this order (never a provider credential):
   3. the provider's next reset in those same readings (`quotas.next_reset`).
 No reading, no time: the card then says so and offers only "switch".
 
-"Send at reset" is a timer inside Baton, on the live conversation. It is not saved:
-if Baton restarts, or the conversation is closed, nothing is sent (the card says
-Baton has to keep running). It sends the owner's last message once, and only if the
+"Send at reset" is a timer inside Baton, on the live conversation. A copy is kept in
+SQLite (GN-140, `chat_resend.py`), so after a restart the minute tick resumes the chat
+and sends at the reset time. It sends the owner's last message once, and only if the
 owner has not written since and no turn is running.
 """
 
@@ -137,10 +137,13 @@ def _user_turns(chat: Any) -> int:
 
 
 def schedule(chat: Any, at: float, fire: Callable[[str, str], Any], *, now: float | None = None,
-             timer: Callable[..., Any] = threading.Timer) -> dict:
+             timer: Callable[..., Any] = threading.Timer,
+             done: Callable[[], Any] | None = None) -> dict:
     """Send the owner's last message again once `at` (a unix time) has passed.
 
     `fire(text, note)` does the sending (and saving); it runs on the timer's thread.
+    `done()` runs when this send ends in any way (sent, skipped, cancelled, replaced):
+    the route uses it to forget the copy kept in SQLite (GN-140).
     A second call replaces the first. Raises LimitError when there is nothing to send."""
     now = time.time() if now is None else now
     last = last_message(chat)
@@ -154,7 +157,7 @@ def schedule(chat: Any, at: float, fire: Callable[[str, str], Any], *, now: floa
     wake.daemon = True
     with _lock:
         chat._resend = {"at": at, "text": last[0], "note": last[1], "users": _user_turns(chat),
-                        "token": token, "timer": wake}
+                        "token": token, "timer": wake, "done": done}
         chat.resend_at = at           # the idle reaper leaves a conversation that is waiting
     wake.start()
     chat.emit("resend", state="scheduled", at=at)
@@ -169,9 +172,20 @@ def cancel(chat: Any, *, emit: bool = True) -> bool:
     if state is None:
         return False
     state["timer"].cancel()
+    _finish(state)
     if emit:
         chat.emit("resend", state="cancelled")
     return True
+
+
+def _finish(state: dict) -> None:
+    done = state.get("done")
+    if done is None:
+        return
+    try:
+        done()
+    except Exception as exc:
+        _log.warning("Could not forget a saved send-at-reset (%s)", type(exc).__name__)
 
 
 def _fire(chat: Any, token: object, fire: Callable[[str, str], Any]) -> None:
@@ -181,6 +195,7 @@ def _fire(chat: Any, token: object, fire: Callable[[str, str], Any]) -> None:
             return                        # cancelled or replaced while the timer was running
         chat._resend = None
         chat.resend_at = None
+    _finish(state)
     # The owner moved on (wrote, or a turn is running): the old message would be a surprise.
     if (not getattr(chat, "alive", False) or chat.busy or chat.queue_state()["items"]
             or _user_turns(chat) != state["users"]):

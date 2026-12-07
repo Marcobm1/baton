@@ -170,6 +170,15 @@ _SCHEMA_SQL = (
         tools TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id ASC)",
+    # GN-140: a "send at reset" waiting for a usage limit, kept so a Huo restart does not lose it.
+    """CREATE TABLE IF NOT EXISTS chat_resends (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        send_at REAL NOT NULL,
+        text TEXT NOT NULL,
+        note TEXT NOT NULL,
+        users INTEGER NOT NULL,
+        created_at REAL NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS host_mandates (
         objective_id TEXT NOT NULL,
         mandate_id TEXT NOT NULL,
@@ -583,6 +592,36 @@ def get_chat_session(data_dir: Path, agent: str, session_id: str) -> dict | None
             (agent, session_id),
         ).fetchone()
     return dict(row) if row else None
+
+
+def save_chat_resend(data_dir: Path, thread_id: str, send_at: float, text: str, note: str, users: int) -> bool:
+    """Remember the message that goes again at `send_at` (one per thread; a new one replaces it)."""
+    import time as _time
+
+    with connect(data_dir) as conn:
+        if conn.execute("SELECT 1 FROM chat_threads WHERE id = ?", (thread_id,)).fetchone() is None:
+            return False
+        conn.execute(
+            "INSERT OR REPLACE INTO chat_resends (thread_id, send_at, text, note, users, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (thread_id, float(send_at), text, note, int(users), _time.time()),
+        )
+    return True
+
+
+def list_chat_resends(data_dir: Path) -> list[dict]:
+    with connect(data_dir) as conn:
+        rows = conn.execute(
+            "SELECT thread_id, send_at, text, note, users FROM chat_resends ORDER BY send_at ASC"
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def claim_chat_resend(data_dir: Path, thread_id: str) -> bool:
+    """Delete the saved send; True for the one caller that removed it (so it is used once)."""
+    with connect(data_dir) as conn:
+        cur = conn.execute("DELETE FROM chat_resends WHERE thread_id = ?", (thread_id,))
+    return cur.rowcount > 0
 
 
 def delete_chat_session(data_dir: Path, agent: str, session_id: str) -> bool:

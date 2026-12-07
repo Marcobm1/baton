@@ -48,11 +48,25 @@ and saves it in the history like any message of the owner's. It does **not** sen
 `POST /api/agents/{id}/resend/cancel` cancels it. A goal's messages and the answer to a step are
 not offered (a plain message would not continue that flow).
 
-The timer is **in memory**: if Huo restarts, or the conversation is closed, nothing is sent. The
-card says Huo has to keep running. While one waits, the idle reaper (30 minutes) leaves that
-conversation open (`chat.resend_at`). Alternative not taken: saving the schedule in SQLite and
-starting a new agent session at reset; it also needs the model, effort, mode and folder checks of
-`POST /api/agents` at a time nobody is watching, so it is a bigger decision.
+**It survives a restart (GN-140, 2026-12-07).** The timer is still in memory on the open
+conversation (the idle reaper, 30 minutes, leaves it open while it waits: `chat.resend_at`), but
+the route also saves the send in SQLite (`chat_resends`: thread, reset time, the text, and how many
+owner messages the thread had). `baton/chat_resend.py` `run_due` runs in the once-a-minute tick:
+
+- a row is handled once its reset plus the 30 s margin has passed, and is deleted *before* anything
+  is sent, so a message goes out at most once;
+- a live conversation with its own timer is left to that timer; the timer forgets the row when it
+  ends in any way (sent, skipped, cancelled, replaced);
+- after a restart nothing is open, so: the owner wrote in the thread since (count of user messages
+  changed) → skipped; Claude Code or Codex with a saved session, the folder still there and the
+  mode allowed → `AgentChats.create(..., resume_id=session)` with the thread's own model, effort
+  and mode, the thread re-attached, then the message is sent and saved like a typed one;
+  anything else (OpenCode and Gemini sessions do not survive, session or folder gone, the agent
+  will not start) → the row is dropped and the usage-limit card is still the last message of the
+  thread. The page is not told: the owner sees the card again when opening the thread.
+
+Not done: showing "waiting" on the card of a thread opened after the restart (the card asks about
+live conversations only).
 
 **Switch to X.** A plain link to `/chat?agent=X`. Before the page changes, the last message is
 left as the new chat's draft (`BatonDrafts.stash("chat:X:new", text)`, see [drafts](drafts.md)):

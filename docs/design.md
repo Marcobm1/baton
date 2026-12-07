@@ -30,6 +30,29 @@ took the style, not its name or logo.
   round-trip and server state for a purely visual choice); a theme toggle
   without Auto (the system setting is the best default on a phone).
 
+## Type and radius scale (GN-149, 2026-12-07)
+
+Sizes and corners are tokens too, next to the colours in `static/style.css`.
+`tests/test_design.py` fails on a raw `rem`/`px` in any `font-size` or
+`border-radius` of the seven stylesheets (`em`, `%`, `inherit`, `0` and `999px`
+pills are fine).
+
+| Token | Value | Use |
+|---|---|---|
+| `--fs-xs` | .7rem | tiny labels, counters |
+| `--fs-sm` | .78rem | captions, chips, meta lines |
+| `--fs-md` | .85rem | secondary text, buttons |
+| `--fs-base` | .92rem | body text |
+| `--fs-lg` | 1rem | emphasis, small headings |
+| `--fs-xl` | 1.2rem | section headings |
+| `--fs-2xl` | 1.5rem | page titles, big numbers |
+| `--fs-field` | 16px | touch form fields (below 16 px iOS zooms) |
+| `--radius-xs` / `-sm` / `--radius` | 6 / 8 / 12 px | tags and code / buttons and inputs / cards |
+
+The ~70 old sizes were rounded to the nearest step (at most about 1 px
+change), so pages look the same. Alternative not taken: keep every size and
+only name them (a long list nobody can choose from).
+
 ## Tokens
 
 All colours are CSS variables in one place at the top of `static/style.css`:

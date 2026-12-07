@@ -220,3 +220,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-150] 2026-12-07 Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
 - [x] [GN-154] 2026-12-07 Sign out all devices from /machines
 - [x] [GN-160] 2026-12-07 "Merge now" on the task page with the head-SHA guard (after: GN-152)
+- [x] [GN-149] 2026-12-07 Font-size and radius tokens, checked by `test_design.py` (after: GN-147)

@@ -747,6 +747,8 @@ class AgentChats:
                     return
                 payload = {
                     "chat_id": chat.id,
+                    "id": pid,                      # for the Telegram buttons (GN-139)
+                    "expires": data.get("expires"),
                     "agent": chat.agent,
                     "agent_label": agent_label,
                     "folder": chat.folder_label,

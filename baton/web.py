@@ -62,6 +62,7 @@ from .runner import (
 )
 from .self_update import SelfUpdate
 from .task_models import catalog
+from .telegram_approvals import TelegramApprovals
 from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
@@ -192,6 +193,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         tavily_api_key=settings.tavily_api_key,
     )
     chat_history = ChatHistory(settings.data_dir)
+    # GN-139: Allow once / Deny from the Telegram reminder (outbound long polling only).
+    telegram_approvals = None
+    if settings.telegram_approvals and notifier.telegram_ready:
+        telegram_approvals = TelegramApprovals(
+            bot_token=settings.telegram_bot_token, chat_id=settings.telegram_chat_id,
+            find_chat=agent_chats.get, lang=settings.lang,
+        )
+        notifier.approvals = telegram_approvals
     townhall_svc = TownHallService(
         settings.data_dir,
         on_finished=notifier.notify_townhall,
@@ -471,6 +480,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     async def lifespan(_app):
         await asyncio.to_thread(thermal_check)
         await asyncio.to_thread(runner.dispatch)   # the queue left by the last run
+        if telegram_approvals is not None:
+            telegram_approvals.start()               # idle until a reminder carries buttons
         stopping = asyncio.Event()
         monitor = asyncio.create_task(thermal_loop(stopping))
         # Background loop keeps token usage and quota cards fresh without blocking pages.
@@ -500,6 +511,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             loop_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await loop_task
+        if telegram_approvals is not None:
+            await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(agent_chats.close_all)   # no OpenCode left behind
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)

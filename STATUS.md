@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-139: Telegram approval reminders carry Allow once / Deny, read by outbound long polling; only the owner's chat, single-use tokens that expire with the permission ([docs](docs/telegram-approvals.md)).
 - 2026-12-07: GN-138: options for Confirm on the host compared; recommends running Confirm in the agent's container, with "On this computer" kept as a labelled mode; Marco decides in GN-144 ([docs](docs/confirm-on-host.md)).
 - 2026-12-07: GN-135: OpenCode is on in orchestration as lead, colleague and worker; its policy config loads only `opencode-go`, and a signed-out sandbox is refused as "not signed in" ([docs](docs/opencode-orchestration.md#on-for-every-role-gn-135-2026-12-07)).
-- 2026-12-07: GN-134: OpenCode admission takes only `opencode-go/*` models and needs Go's 5 h, week and month readings fresh and above the floor ([docs](docs/opencode-orchestration.md#admission-go-models-only-all-three-go-windows-gn-134-2026-12-07)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -57,11 +57,13 @@ links:
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
-- [ ] [GN-139] Approve chat permissions from Telegram: Allow once / Deny
-  Idea 1 of [ideas.md](docs/ideas.md): inline buttons on the permission alert, read by outbound long polling (no webhook port).
-  Only `BATON_TELEGRAM_CHAT_ID`; each button bound to a short-lived, single-use token for one pending permission; never "always allow".
-  Check: tests for another chat, a replayed or expired token, an already answered permission, and both buttons.
-  Recommended: claude-code, opus, medium
+- [x] [GN-139] 2026-12-07 Approve chat permissions from Telegram: Allow once / Deny
+- [ ] [GN-145] Local-model approval reminders reach Telegram
+  `HarnessRun` calls `on_permission_wait(label, folder, title)` but `web.py` passes `Notifier.notify_permission(info)`,
+  which takes one dict: the call raises `TypeError` (logged), so local-model chats never get the reminder. Pass a dict
+  (`agent_label`, `folder`, `title`); optionally add the GN-139 buttons via `LocalHarnessManager`.
+  Check: a test that a local run's waiting approval sends one Telegram reminder.
+  Recommended: claude-code, sonnet, low
 - [ ] [GN-141] A counter of caught background errors on /machines
   Idea 6 of [ideas.md](docs/ideas.md): count the errors GN-58 now catches and logs, with the last few (time, where, one line), so silent failures show.
   Check: tests that a caught error raises the count and shows on the page; no secrets or full tracebacks in the page.
@@ -81,9 +83,9 @@ links:
 - 2026-12-04 (claude-code): GN-129: a check name means only what the owner's `named-checks.json` says per workspace (argv, no shell); unknown names refuse at the mandate and Check 3/4; checks run read-only with no network after Check 6 ([docs](docs/named-checks.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-139: `baton/telegram_approvals.py` (tokens, `getUpdates` poller), `reply_markup` in `Notifier`, `BATON_TELEGRAM_APPROVALS`; tests in `tests/test_gn139_telegram_approvals.py`; added GN-145.
 - 2026-12-07 (claude-code): GN-138: [docs/confirm-on-host.md](docs/confirm-on-host.md) (options A–E for Confirm on the host, recommendation B); added GN-144 (Marco decides); no code.
 - 2026-12-07 (claude-code): GN-135: `_default_automation_allowed("opencode")` on; `sandbox.opencode_policy_config` (`enabled_providers: ["opencode-go"]`); `sandbox_denial_text` and page notes; tests in `tests/test_gn135_opencode_roles.py`.
 - 2026-12-07 (claude-code): added GN-143 (Tasks page: drag only), Marco's request.
 - 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.
 - 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.
-- 2026-12-07 (claude-code): GN-133: `AGENT_SANDBOX_PROFILES["opencode"]`, `sandbox_setup(signin=)`, opencode image data folder, `sandbox-login opencode`; tests in `tests/test_opencode_sandbox_signin.py`.

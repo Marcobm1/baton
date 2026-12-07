@@ -575,6 +575,30 @@ class Notifier:
         title, body = self.format_map_guard(entry)
         self.send_async(title, body, severity="bad")
 
+    def format_left_open_wait(self, entry: dict[str, Any]) -> tuple[str, str]:
+        """GN-175: a queued map run has waited over 30 minutes on a pull request Baton left open."""
+        es = self.lang == "es"
+        item, pid = str(entry.get("item") or ""), str(entry.get("pid") or "")
+        minutes = int(entry.get("minutes") or 0)
+        title = (f"⏳ {self.app_name} · La cola espera una pull request" if es
+                 else f"⏳ {self.app_name} · The queue waits on a pull request")
+        line = (f"{pid}: {item} espera desde hace {minutes} min a una pull request que quedó abierta; "
+                "fusiónala o ciérrala para que siga la cola." if es else
+                f"{pid}: {item} has waited {minutes} min on a pull request left open; "
+                "merge or close it to let the queue go on.")
+        url = str(entry.get("pr_url") or "")
+        return title, f"{line}\n{url}" if url else line
+
+    def notify_left_open_wait(self, entry: dict[str, Any]) -> None:
+        """Hook for `LeftOpenWatch.alert`."""
+        if not self.configured or not self.notify_tasks:
+            return
+        repo = "/".join(str(entry.get("pid") or "").split("/")[:2])
+        if not self.preferences.allows_task("failed", repo):
+            return
+        title, body = self.format_left_open_wait(entry)
+        self.send_async(title, body, severity="warn")
+
     def notify_flaky(self, entry: dict[str, Any]) -> None:
         """Hook for `Runner.on_flaky`: a test that passed only on the re-run."""
         if not self.configured or not self.notify_tasks:

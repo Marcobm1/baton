@@ -315,6 +315,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.on_finished = task_finished
     runner.on_flaky = notifier.notify_flaky   # GN-173
     runner.map_guard.alert = notifier.notify_map_guard   # GN-174
+    runner.left_open.alert = notifier.notify_left_open_wait   # GN-175
 
     # Tasks that were running when Baton stopped can't be resumed: mark them
     # failed ("Interrupted", GN-153), in one phone line. Queued tasks keep their
@@ -449,6 +450,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Once a minute. Each step runs on its own: a failed usage refresh must
         # not skip the scheduler or the Town Hall schedules, and it is logged.
         steps.run("map tasks", _dispatch_map_tasks)
+        steps.run("left-open pull requests", runner.left_open.tick)
         steps.run("token usage", ctx.refresh_usage)
         steps.run("machines and alerts", _machines_and_alerts)
         steps.run("Docker engine", docker_watch.tick)

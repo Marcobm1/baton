@@ -643,6 +643,11 @@ class Hub:
         response = httpx.get(f"{API}/repos/{repo}/pulls/{number}/merge", headers=self._sync_headers(), timeout=10)
         return response.status_code == 204
 
+    def pr_open(self, repo: str, number: int) -> bool:
+        response = httpx.get(f"{API}/repos/{repo}/pulls/{number}", headers=self._sync_headers(), timeout=10)
+        response.raise_for_status()
+        return response.json().get("state") == "open"
+
     def map_source(self, pid: str) -> str:
         """Read the current checklist from the project repository's default branch."""
         owner, repo, *project = pid.split("/")

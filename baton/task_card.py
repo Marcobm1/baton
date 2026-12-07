@@ -25,6 +25,7 @@ import re
 import time
 
 from .artifacts import parse_structured_report
+from .github import parse_pr_url
 
 STALE_AFTER = 600       # seconds with no new step or log output before the time turns amber
 _STEP_TIME = re.compile(r"^(\d{2}):(\d{2}):(\d{2}) ")
@@ -40,6 +41,31 @@ _FAILURES = [
     ("interrupted", re.compile(r"stopped while this task was running")),
     ("policy", re.compile(r"^Policy violation|^Managed worker changed")),
 ]
+
+
+# GN-148: a monochrome mark before the agent's name (letters, drawn in the text colour: no
+# provider colours, which tire the eye). The word next to it still names the agent.
+AGENT_MARKS = {"claude-code": "Cc", "codex": "Cx", "gemini": "G", "opencode": "Oc", "local": "L", "cloud": "☁"}
+
+# GN-148: the PR checks chip: open_pulls() state -> (i18n key, css class). "none" shows nothing.
+PR_CHIPS = {"passed": ("pr_chip_ready", "pr-ok"), "failed": ("pr_chip_failing", "pr-bad"),
+            "pending": ("pr_chip_running", "pr-muted")}
+
+
+def pr_checks_chip(task, pulls_by_repo: dict[str, list[dict]]) -> tuple[str, str] | None:
+    """The chip (i18n key, css class) for a finished task whose pull request is still open.
+
+    `pulls_by_repo` is Hub.open_pulls() per repo (cached), so a PR missing from it is not
+    open any more and gets no chip."""
+    if task.status != "done" or not task.pr_url or task.merged:
+        return None
+    ref = parse_pr_url(task.pr_url)
+    if not ref:
+        return None
+    for pull in pulls_by_repo.get(ref[0], []):
+        if pull.get("number") == ref[1]:
+            return PR_CHIPS.get(pull.get("checks", "none"))
+    return None
 
 
 def step_text(step: str) -> str:
@@ -162,7 +188,8 @@ def needs_owner_keys(tasks) -> list[str]:
     return [key for key in map(needs_owner_key, tasks) if key]
 
 
-def card(task, now: float, t: dict, log_mtime: float | None = None) -> dict:
+def card(task, now: float, t: dict, log_mtime: float | None = None,
+         pulls_by_repo: dict[str, list[dict]] | None = None) -> dict:
     """What the three lines of a task's row show, besides title, repo and agent.
 
     `line2` is one of:
@@ -173,7 +200,12 @@ def card(task, now: float, t: dict, log_mtime: float | None = None) -> dict:
       {"kind": "text", "text": "..."}                    the summary's first line or the message
       {"kind": ""}                                       nothing to say
     """
-    out: dict = {"line2": {"kind": ""}, "when": None, "duration": "", "stale": False, "idle": "", "needs_key": ""}
+    out: dict = {"line2": {"kind": ""}, "when": None, "duration": "", "stale": False, "idle": "", "needs_key": "",
+           "mark": AGENT_MARKS.get("cloud" if task.where == "cloud" else task.agent, ""),
+           "pr_chip": None}
+    chip = pr_checks_chip(task, pulls_by_repo or {})
+    if chip:
+        out["pr_chip"] = {"text": t[chip[0]], "cls": chip[1]}
     out["when"] = (task.finished_at if task.finished and task.finished_at else
                    task.started_at if task.status == "running" and task.started_at else task.created_at)
     out["when_text"] = relative_time(out["when"], now, t)

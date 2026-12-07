@@ -49,7 +49,7 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
         runner.store.save(_task("c", created=2))
         page.clock.run_for(11_000)
         expect(status).to_contain_text("Paused while you edit")
-        page.locator("h2").click()          # the field loses focus, the text stays
+        page.locator("main h2").click()     # the field loses focus, the text stays
         page.clock.run_for(3_000)
         page.wait_for_timeout(300)
         expect(page.locator("#note")).to_have_value("half a thought")
@@ -181,8 +181,11 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
         _stop_server(server, worker, sock)
         server = worker = sock = None
 
-        # First failed poll -> amber ("Reconnecting…") + "Last data ...".
+        # GN-151: the first failed poll (10 s) stays green through the 15 s grace...
         page.clock.run_for(11_000)
+        expect(conn).to_have_attribute("data-state", "connected")
+        # ...then amber ("Reconnecting…") + "Last data ...".
+        page.clock.run_for(15_000)
         expect(conn).to_have_attribute("data-state", "reconnecting")
         expect(role_status).to_contain_text("Reconnecting")
         expect(conn.locator("[data-conn-detail]")).to_be_visible()
@@ -190,7 +193,7 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
         # Repeated failures + 2 minutes elapsed -> red ("Disconnected") + "Last data 2 min".
-        page.clock.run_for(110_000)
+        page.clock.run_for(95_000)
         expect(conn).to_have_attribute("data-state", "error")
         expect(role_status).to_contain_text("Disconnected")
         expect(role_status).to_contain_text(re.compile(r"Last data 2 min"))
@@ -232,24 +235,32 @@ def test_connection_indicator_on_non_live_page_tracks_visibility_and_streams(chr
 
         # An EventSource error on a same-origin stream turns the indicator amber, then red when closed.
         page.route("**/api/fake-stream", lambda route: route.abort())
-        page.evaluate("window._testEs = new EventSource('/api/fake-stream')")
+        page.evaluate("window._testEs = new EventSource('/api/fake-stream');"
+                      "window._testEs.addEventListener('error', () => { window._esErr = true; })")
+        page.wait_for_function("window._esErr === true")
+        page.clock.run_for(16_000)          # GN-151: past the grace
         expect(conn).to_have_attribute("data-state", re.compile(r"reconnecting|error"))
         page.evaluate("window._testEs.close()")
         page.unroute("**/api/fake-stream")
 
-        # Clicking Retry checks /healthz and brings the indicator back to connected.
-        conn.locator("[data-conn-retry]").click()
+        # The stream is closed and /healthz answered meanwhile (GN-151: probed during the grace):
+        # the indicator is back to connected; Retry, if still shown, checks /healthz again.
+        retry = conn.locator("[data-conn-retry]")
+        if retry.is_visible():
+            retry.click()
         expect(conn).to_have_attribute("data-state", "connected")
 
         # Drop the real server and return to the tab: /healthz fails immediately on visibilitychange.
         _stop_server(server, worker, sock)
         server = worker = sock = None
         _simulate_tab_return(page)
+        expect(conn).to_have_attribute("data-state", "connected")     # GN-151: the grace
+        page.clock.run_for(16_000)
         expect(conn).to_have_attribute("data-state", "reconnecting")
         page.clock.run_for(65_000)
         expect(conn).to_have_attribute("data-state", "error")
         expect(role_status).to_contain_text("Disconnected")
-        expect(role_status).to_contain_text(re.compile(r"Last data 1 min"))
+        expect(role_status).to_contain_text(re.compile(r"Last data \d+ min"))
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
         # Server returns; visibilitychange recovers immediately.

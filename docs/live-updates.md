@@ -88,7 +88,7 @@ tint every row every minute) and a "N new rows" button instead of swapping
 Each request gets a number. A newer request aborts the older one, and an
 answer that arrives after a newer request was sent is dropped, so an old list
 never overwrites a newer one. An answer that arrives after the person started
-typing is dropped too. A request is cut after 15 s.
+typing is dropped too. A request is cut after 15 s (up to 30 s on a slow link, GN-151).
 
 A failed request (network, a non-200 answer, or a redirect to another page such
 as sign-in) leaves the list as it was and turns the status line amber:
@@ -107,12 +107,13 @@ pages):
 - **Connected** (green dot): quiet in the phone's top bar (dot only, label
   available to screen readers) and a calm row in the sidebar footer.
 - **Reconnecting** (amber pulsing dot, `prefers-reduced-motion` disables the
-  pulse): first failed poll/fetch, an `EventSource` stream error while
+  pulse): after the 15 s grace (GN-151), a failed poll/fetch, an `EventSource` stream error while
   reconnecting, or an active retry. Shows `"Last data X min ago"` and a retry
   button.
-- **Disconnected** (red dot): two or more consecutive failures, an abnormally
-  closed `EventSource` stream, or browser `offline`. Shows `"Last data X min
-  ago"` and lets the person tap the indicator or the retry button to try again.
+- **Disconnected** (red dot): two or more consecutive failures over 45 s
+  (GN-151), an abnormally closed `EventSource` stream, or browser `offline`.
+  Shows `"Last data X min ago"`; the retry button tries again and tapping the
+  indicator opens "Why can't I reach Huo?" (GN-151).
 
 How failures are noticed without duplicating logic in every page script:
 
@@ -132,6 +133,58 @@ How failures are noticed without duplicating logic in every page script:
 - **Returning to the tab (`visibilitychange`) and `online`**: immediately
   retries (the live refresh on `data-live` pages when degraded, or `/healthz`
   elsewhere) instead of waiting for the next timer tick.
+
+## A slow link says so (GN-151, 2026-12-07)
+
+Over Tailscale on a phone the link is often slow rather than gone. Four parts,
+from the T3 Code review ([t3code-review-3.md](t3code-review-3.md), V9, P6, P7):
+
+- **A tap is heard** (`static/pending.js`). Following a link or sending a form
+  shows a 2 px bar at the top (`.nav-progress`, static under reduced motion)
+  until the next page arrives. A form that sends the page away has its submit
+  buttons disabled while it waits, and a second submit of the same form is
+  cancelled, so a double tap cannot post twice. After 8 s a toast says
+  "Still waiting for Huo… Retry". For a link or a GET form, Retry asks again.
+  For a **POST**, Retry only stops waiting (`window.stop()`) and gives the
+  button back with "Stopped waiting. It may still have arrived": the first
+  post may already be on the PC, so the script never sends it again by itself.
+  Skipped: forms a page script handles itself (`preventDefault`, checked after
+  the event), new tabs, modifier keys, downloads, `#` links, other sites and
+  anything under `data-no-pending`. The disabling happens just after the
+  submit event, so the submitter's name and value are still in the post.
+- **A grace period** (`GRACE_MS = 15000` in `live.js`). A failure no longer
+  turns the dot amber at once: the dot and the "Could not update" line wait
+  until failures have gone on for 15 s. Red needs two failures and 45 s
+  (`ERROR_AFTER`), or a closed stream. The device saying it is offline still
+  shows at once: that is not a blip.
+- **"Why can't I reach Huo?"** A button laid over the indicator (a sibling, so
+  `role="status"` stays outside any button) opens `#conn-sheet`, a modal
+  `<dialog>` (a bottom sheet on a phone; Esc, Back and a tap outside close it).
+  It shows whether the device is online, a fresh `/healthz` with its time in
+  ms (or the HTTP code, the failure, or "No answer after 8 s"), the last
+  contact, and the refresh pace; then what to try and Copy (the same lines as
+  text, with the time and the page path). It says plainly that a sleeping PC
+  and Tailscale being off look the same from the phone. Its `/healthz` result
+  also counts for the dot.
+- **A slower refresh on a slow link.** An answer slower than 4 s
+  (`SLOW_ANSWER`), or a timeout, doubles the live refresh interval, up to
+  60 s (`MAX_EVERY`), with ±20 % jitter once slowed; an answer under 2 s
+  halves it back. The wait for an answer grows with it (15 s + 5 s per step).
+  Failures in a row back off too: 10, 20, 40, 60 s, for the live refresh and
+  for the `/healthz` probe on quiet pages.
+
+Left out: a "why Huo was slow" recorder (R9), until the sheet shows Huo itself
+is the slow part.
+
+### Alternatives considered (GN-151)
+
+- **Retry re-sends the post**: one tap fewer, but a post that did arrive would
+  run twice (a task started twice, a merge sent twice). Stopping and handing
+  the button back leaves that choice to the owner.
+- **Wrap the indicator in the button**: simpler markup, but a live region
+  inside a button may go unannounced (see GN-82 below).
+- **A fixed slower pace on phones**: simple, but slow on a good Wi-Fi link and
+  still too fast on a bad one; measuring the answers adapts both ways.
 
 ### Alternatives considered (GN-82)
 
@@ -192,3 +245,9 @@ marking a part `data-live` and overriding the `refresh` block with
   amber then red with `"Last data …"` on both 1280 px desktop and 360 px phone
   and `visibilitychange` recovers when Huo comes back; non-`data-live` pages
   track `EventSource` errors and `/healthz` probes.
+- `tests/test_gn151_slow_link.py`: every page has the sheet, the button over
+  the dot and `pending.js` in both languages; the grace, the pace and the
+  never-resend-a-post rules are in the scripts; opt-in browser checks that the
+  dot stays green through the grace then turns amber, that the sheet reports
+  the device, `/healthz` and the pace, and that a post disables its button,
+  holds back a second submit and says "Still waiting for Huo…".

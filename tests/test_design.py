@@ -53,6 +53,20 @@ def test_colours_live_only_in_the_token_blocks():
         assert not HEX.findall((STATIC / name).read_text(encoding="utf-8")), name
 
 
+def test_type_and_radius_use_the_tokens():
+    # Sizes and corners come from the scale in style.css (docs/design.md), not from
+    # one-off numbers. `em`, `%`, `inherit`, 0 and 999px (a pill) are shapes, not steps.
+    names = ("style.css", "quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css")
+    for name in names:
+        css = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
+        for value in re.findall(r"font-size:\s*([^;}]+)", css):
+            assert not re.search(r"\d(rem|px)", value), (name, "font-size", value)
+        for value in re.findall(r"border-radius:\s*([^;}]+)", css):
+            assert not re.search(r"\d(px|rem)", value.replace("999px", "")), (name, "border-radius", value)
+    for token in ("fs-xs", "fs-sm", "fs-md", "fs-base", "fs-lg", "fs-xl", "fs-2xl", "fs-field", "radius-xs"):
+        assert f"--{token}:" in CSS, token
+
+
 def test_dark_blocks_match():
     # "Auto" on a dark system and the explicit "Dark" choice must look the same.
     assert DARK == DARK_AUTO and set(DARK) <= set(LIGHT)
@@ -564,7 +578,7 @@ def test_gn147_touch_layer_and_one_chevron():
     # Coarse pointers: 16 px fields, a press effect that reduced motion switches
     # off, and an invisible 44 px hit area for small buttons.
     assert "@media (pointer: coarse)" in CSS
-    assert "html textarea { font-size: 16px; }" in CSS
+    assert "html textarea { font-size: var(--fs-field); }" in CSS and "--fs-field: 16px" in CSS
     assert ":active { transform: scale(.97); }" in CSS
     assert "(pointer: coarse) and (prefers-reduced-motion: no-preference)" in CSS
     assert "width: max(100%, 44px)" in CSS

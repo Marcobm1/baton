@@ -24,14 +24,14 @@ main:has(.tm-shell) { max-width: none; }
   padding: .65rem .9rem;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--accent) 8%, var(--panel));
-  font-size: .84rem;
+  font-size: var(--fs-md);
 }
 .tm-banner-warn {
   background: color-mix(in srgb, var(--warn) 10%, var(--panel));
 }
 .tm-banner-copy { min-width: 0; flex: 1; }
-.tm-banner-copy strong { display: block; color: var(--ink); font-size: .86rem; }
-.tm-banner-copy span { color: var(--muted); font-size: .8rem; }
+.tm-banner-copy strong { display: block; color: var(--ink); font-size: var(--fs-md); }
+.tm-banner-copy span { color: var(--muted); font-size: var(--fs-sm); }
 
 .tm-bar {
   display: flex;
@@ -41,7 +41,7 @@ main:has(.tm-shell) { max-width: none; }
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
   background: var(--panel);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .tm-chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .tm-chip {
@@ -51,12 +51,12 @@ main:has(.tm-shell) { max-width: none; }
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
   background: transparent;
 }
 .tm-chip b { color: var(--ink); font-weight: 600; }
-button.tm-chip { font: inherit; font-size: 12px; cursor: pointer; }
+button.tm-chip { font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 button.tm-chip:hover { color: var(--ink); background: var(--panel-2); }
 button.tm-chip[aria-pressed="true"] {
   color: var(--ink);
@@ -65,7 +65,7 @@ button.tm-chip[aria-pressed="true"] {
 }
 
 /* GN-56 / GN-88: upstream (dashed) / downstream (solid) legend shown while a card is selected */
-.tm-legend { display: inline-flex; gap: 8px; font-size: 12px; color: var(--muted); }
+.tm-legend { display: inline-flex; gap: 8px; font-size: var(--fs-sm); color: var(--muted); }
 .tm-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .tm-legend span::before { content: ""; width: 16px; height: 0; border-top: 3px solid currentColor; }
 .tm-legend-up::before { border-top-style: dashed; border-top-color: var(--ok); }
@@ -79,7 +79,7 @@ button.tm-chip[aria-pressed="true"] {
   border-radius: var(--radius-sm);
   padding: 4px 9px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   cursor: pointer;
   display: inline-flex;
@@ -122,7 +122,7 @@ button.tm-chip[aria-pressed="true"] {
   color: var(--ink);
   padding: 4px 8px;
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 .tm-seg button:hover { background: var(--panel-2); }
@@ -131,7 +131,7 @@ button.tm-chip[aria-pressed="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--muted);
   font-family: var(--mono);
 }
@@ -144,12 +144,12 @@ button.tm-chip[aria-pressed="true"] {
   background: var(--bg);
   color: var(--ink);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .tm-search:focus { outline: 2px solid color-mix(in srgb, var(--focus) 50%, transparent); outline-offset: 0; }
 
 .tm-sync {
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   font-family: var(--mono);
   padding: 0 4px;
@@ -187,7 +187,7 @@ button.tm-chip[aria-pressed="true"] {
 
 .tm-hint {
   flex: none;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   background: var(--panel);
   border-top: 1px solid var(--line);
@@ -208,12 +208,12 @@ button.tm-chip[aria-pressed="true"] {
   gap: 6px;
   height: 30px;
   padding: 0 10px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
 }
-.tm-lane-dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.tm-lane-dot { width: 9px; height: 9px; border-radius: var(--radius-xs); flex: none; }
 .tm-lane-dot.c0 { background: var(--accent); }
 .tm-lane-dot.c1 { background: var(--ok); }
 .tm-lane-dot.c2 { background: var(--claude); }
@@ -231,9 +231,9 @@ button.tm-chip[aria-pressed="true"] {
   color: var(--ink);
 }
 .tm-editable .tm-lane-name { cursor: text; }
-.tm-lane-pfx { font-size: 11px; color: var(--muted); font-weight: 500; font-family: var(--mono); flex: none; }
-.tm-lane-count { font-size: 11px; color: var(--muted); font-weight: 500; font-family: var(--mono); flex: none; }
-.tm-lane-bar { width: 32px; height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; flex: none; }
+.tm-lane-pfx { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; font-family: var(--mono); flex: none; }
+.tm-lane-count { font-size: var(--fs-xs); color: var(--muted); font-weight: 500; font-family: var(--mono); flex: none; }
+.tm-lane-bar { width: 32px; height: 4px; border-radius: var(--radius-xs); background: var(--track); overflow: hidden; flex: none; }
 .tm-dir-tb .tm-lane-bar { display: none; }
 .tm-lane-bar i { display: block; height: 100%; background: var(--ok); }
 .tm-ibtn {
@@ -241,9 +241,9 @@ button.tm-chip[aria-pressed="true"] {
   background: transparent;
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--fs-md);
   line-height: 1;
   display: inline-grid;
   place-items: center;
@@ -255,7 +255,7 @@ button.tm-chip[aria-pressed="true"] {
   font: inherit;
   font-weight: 600;
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 0 4px;
   width: 150px;
   background: var(--panel);
@@ -267,7 +267,7 @@ button.tm-chip[aria-pressed="true"] {
   position: absolute;
   background: var(--panel);
   border: 1.5px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 7px 10px 6px;
   cursor: pointer;
   user-select: none;
@@ -291,10 +291,10 @@ button.tm-chip[aria-pressed="true"] {
 .tm-card.drop-bad { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 55%, transparent); }
 
 .tm-c-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
-.tm-c-id { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.tm-c-id { font-size: var(--fs-xs); color: var(--muted); font-family: var(--mono); }
 .tm-c-title {
   font-weight: 600;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.3;
   color: var(--ink);
   display: -webkit-box;
@@ -308,7 +308,7 @@ button.tm-chip[aria-pressed="true"] {
   align-items: center;
   gap: 6px;
   margin-top: 4px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   height: 18px;
   white-space: nowrap;
@@ -317,10 +317,10 @@ button.tm-chip[aria-pressed="true"] {
 .tm-c-subs {
   border: 0;
   background: var(--panel-2);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 0 6px;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   cursor: pointer;
 }
@@ -338,7 +338,7 @@ button.tm-chip[aria-pressed="true"] {
   align-items: center;
   gap: 6px;
   height: 22px;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
   color: var(--ink);
@@ -347,10 +347,10 @@ button.tm-chip[aria-pressed="true"] {
 .tm-c-sublist li.done span { text-decoration: line-through; color: var(--muted); }
 
 .tm-badge {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 650;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
   white-space: nowrap;
 }
 .tm-s-ready { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
@@ -407,7 +407,7 @@ button.tm-chip[aria-pressed="true"] {
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--muted);
-  font-size: 15px;
+  font-size: var(--fs-base);
   line-height: 1;
   display: none;
   place-items: center;
@@ -436,7 +436,7 @@ button.tm-chip[aria-pressed="true"] {
   transform: translate(-50%, -50%);
   z-index: 15;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   padding: 3px 9px;
   border-radius: 999px;
   background: var(--bad);
@@ -449,7 +449,7 @@ button.tm-chip[aria-pressed="true"] {
 .tm-drop-ind {
   position: absolute;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   background: var(--accent);
   pointer-events: none;
   z-index: 19;
@@ -463,13 +463,13 @@ button.tm-chip[aria-pressed="true"] {
   background: var(--panel);
   overflow: auto;
   padding: 12px 14px 20px;
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 .tm-p-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .tm-f { display: block; margin: 0 0 10px; }
 .tm-f > span {
   display: block;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   margin-bottom: 3px;
   font-weight: 600;
@@ -492,7 +492,7 @@ button.tm-chip[aria-pressed="true"] {
   outline: 2px solid color-mix(in srgb, var(--focus) 45%, transparent);
   outline-offset: 0;
 }
-.tm-chk { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; font-size: 12.5px; color: var(--ink); }
+.tm-chk { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 10px; font-size: var(--fs-sm); color: var(--ink); }
 .tm-chk input { margin-top: 3px; }
 .tm-deps { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .tm-dep {
@@ -500,23 +500,23 @@ button.tm-chip[aria-pressed="true"] {
   align-items: center;
   gap: 4px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 1px 4px 1px 7px;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   max-width: 100%;
   background: var(--panel-2);
 }
 .tm-dep span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .tm-dep button { border: 0; background: transparent; color: var(--muted); padding: 0 3px; cursor: pointer; }
 .tm-dep button:hover { color: var(--bad); }
-.tm-muted { color: var(--muted); font-size: 12px; }
+.tm-muted { color: var(--muted); font-size: var(--fs-sm); }
 .tm-mono { font-family: var(--mono); }
 
 .tm-subrow { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .tm-subrow input[type=text] {
   flex: 1;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
   padding: 3px 6px;
   background: transparent;
   color: var(--ink);
@@ -555,7 +555,7 @@ button.tm-chip[aria-pressed="true"] {
   z-index: 40;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--ink) 18%, transparent);
   padding: 10px;
   width: 255px;
@@ -566,11 +566,11 @@ button.tm-chip[aria-pressed="true"] {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .tm-dp-row { display: flex; flex-direction: column; gap: 4px; }
 .tm-dp-label {
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .04em;
@@ -593,7 +593,7 @@ button.tm-chip[aria-pressed="true"] {
   color: var(--muted);
   padding: 5px 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 .tm-dp-seg button:hover { color: var(--ink); background: var(--panel-2); }
@@ -604,23 +604,23 @@ button.tm-chip[aria-pressed="true"] {
 }
 .tm-dp-range { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
 .tm-dp-checks { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; border-top: 1px solid var(--line); }
-.tm-dp-chk { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink); font-size: 12.5px; }
+.tm-dp-chk { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--ink); font-size: var(--fs-sm); }
 
 /* GN-56: group filter and the empty result */
 .tm-groups-pop { width: 256px; display: flex; flex-direction: column; gap: 4px; max-height: 70vh; overflow: auto; }
 .tm-gf-row { display: flex; align-items: center; gap: 6px; }
 .tm-gf-row .tm-dp-chk { flex: 1; min-width: 0; }
 .tm-gf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tm-gf-row .tm-mono { color: var(--muted); font-size: 11px; }
+.tm-gf-row .tm-mono { color: var(--muted); font-size: var(--fs-xs); }
 .tm-gf-only {
   border: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   cursor: pointer;
   padding: 2px 4px;
-  border-radius: 5px;
+  border-radius: var(--radius-xs);
 }
 .tm-gf-only:hover { color: var(--ink); background: var(--panel-2); }
 .tm-gf-foot { padding-top: 6px; margin-top: 2px; border-top: 1px solid var(--line); }
@@ -630,7 +630,7 @@ button.tm-chip[aria-pressed="true"] {
   align-items: center;
   gap: 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: var(--fs-md);
 }
 
 .tm-lane-fold {
@@ -640,7 +640,7 @@ button.tm-chip[aria-pressed="true"] {
   border-radius: 999px;
   padding: 1px 8px;
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -654,11 +654,11 @@ button.tm-chip[aria-pressed="true"] {
   justify-content: center;
   gap: 6px;
   border: 1.5px dashed color-mix(in srgb, var(--ok) 55%, var(--line));
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: color-mix(in srgb, var(--ok) 8%, var(--panel));
   color: var(--ok);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   padding: 0 12px;
@@ -709,7 +709,7 @@ button.tm-chip[aria-pressed="true"] {
   justify-content: space-between;
   align-items: baseline;
   gap: 4px;
-  font-size: .85rem;
+  font-size: var(--fs-md);
   margin: 0;
   padding: 4px;
   color: var(--ink);
@@ -754,7 +754,7 @@ button.tm-chip[aria-pressed="true"] {
   padding: 6px 10px;
   text-align: start;
   font: inherit;
-  font-size: .85rem;
+  font-size: var(--fs-md);
   background: transparent;
   color: var(--ink);
   cursor: pointer;

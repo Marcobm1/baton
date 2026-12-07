@@ -18,8 +18,8 @@
   box-shadow: var(--shadow);
 }
 .th-card + .th-card { margin-top: 1rem; }
-.th-card h2 { margin: 0 0 .75rem; font-size: 1rem; font-weight: 620; }
-.th-card h3 { margin: .85rem 0 .35rem; font-size: .9rem; }
+.th-card h2 { margin: 0 0 .75rem; font-size: var(--fs-lg); font-weight: 620; }
+.th-card h3 { margin: .85rem 0 .35rem; font-size: var(--fs-base); }
 
 .th-form label {
   display: block;
@@ -170,7 +170,7 @@
   gap: .9rem;
   margin-bottom: 1.1rem;
 }
-.th-head h1 { margin: .25rem 0 .45rem; font-size: 1.45rem; }
+.th-head h1 { margin: .25rem 0 .45rem; font-size: var(--fs-2xl); }
 .th-head-actions {
   display: flex;
   flex-wrap: wrap;
@@ -244,7 +244,7 @@
 .th-grid { align-items: start; }
 .th-grid > .th-card + .th-card { margin-top: 0; }
 .th-advanced, .th-sched-new, .th-older { margin: .2rem 0 .6rem; }
-.th-advanced > summary, .th-sched-new > summary, .th-older > summary { cursor: pointer; padding: .35rem 0; font-size: .86rem; font-weight: 600; color: var(--muted); }
+.th-advanced > summary, .th-sched-new > summary, .th-older > summary { cursor: pointer; padding: .35rem 0; font-size: var(--fs-md); font-weight: 600; color: var(--muted); }
 .th-advanced[open] > summary, .th-sched-new[open] > summary, .th-older[open] > summary { color: var(--ink); margin-bottom: .5rem; }
 .th-sched-new { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid var(--line); }
 
@@ -324,11 +324,11 @@
 }
 .orch-node header { display: flex; justify-content: space-between; align-items: center; gap: .4rem; }
 .orch-node-id { overflow-wrap: anywhere; }
-.orch-node-text { margin: .35rem 0; font-size: .86rem; overflow-wrap: anywhere; }
+.orch-node-text { margin: .35rem 0; font-size: var(--fs-md); overflow-wrap: anywhere; }
 .orch-node.is-accepted { border-left-color: var(--ok); }
 .orch-node.is-in_flight, .orch-node.is-dispatching, .orch-node.is-reviewing, .orch-node.is-ready { border-left-color: var(--warn); }
 .orch-node.is-failed, .orch-node.is-blocked, .orch-node.is-cancelled, .orch-node.is-unsuccessful { border-left-color: var(--bad); }
-.orch-node-more summary { cursor: pointer; font-size: .8rem; color: var(--muted); }
+.orch-node-more summary { cursor: pointer; font-size: var(--fs-sm); color: var(--muted); }
 .orch-caps, .orch-evidence { margin: .35rem 0; padding-left: 1.1rem; }
 .orch-caps code, .orch-evidence code { overflow-wrap: anywhere; }
 .orch-attempt { margin-top: .45rem; padding-top: .4rem; border-top: 1px dashed var(--line); overflow-wrap: anywhere; }
@@ -343,6 +343,6 @@
 /* Phone: the DAG reads top to bottom, one layer under the other. */
 @media (max-width: 700px) {
   .orch-dag { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; overflow-x: visible; }
-  .orch-head h1 { font-size: 1.2rem; }
+  .orch-head h1 { font-size: var(--fs-xl); }
   .th-head-actions { width: 100%; }
 }

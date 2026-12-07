@@ -317,3 +317,32 @@ def test_app_wires_the_buttons_only_with_telegram_and_the_switch(tmp_path):
     assert off.state.ctx.notifier.approvals is None
     none = web.create_app(Settings(data_dir=tmp_path / "none", self_update=False))
     assert none.state.ctx.notifier.approvals is None
+
+
+def test_local_model_permission_wait_sends_one_telegram_reminder(tmp_path):
+    calls: list[dict] = []
+    delivered = threading.Event()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(json.loads(request.content.decode()))
+        delivered.set()
+        return httpx.Response(200, json={"ok": True, "result": True})
+
+    app = web.create_app(Settings(data_dir=tmp_path, self_update=False,
+                                  telegram_bot_token=TOKEN, telegram_chat_id=OWNER))
+    ctx = app.state.ctx
+    ctx.notifier._client_factory = lambda: httpx.Client(transport=httpx.MockTransport(handler))
+    ctx.local_harness.notify_delay = 0.01
+    run = ctx.local_harness.create(model_id="qwen", model_name="Qwen", folder_label="owner/repo")
+    try:
+        run.register_permission("write_file: notes.txt")
+        assert delivered.wait(5)
+        assert len(calls) == 1
+        text = calls[0]["text"]
+        assert calls[0]["chat_id"] == OWNER
+        assert "Approval waiting · local:Qwen" in text
+        assert "Folder: owner/repo" in text
+        assert "write_file: notes.txt" in text
+        assert "Open /chat" in text
+    finally:
+        ctx.local_harness.close_all()

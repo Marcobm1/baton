@@ -186,7 +186,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # The owner's own tools: off until he enables each one on /tools.
     user_tools = UserTools(settings.data_dir, builtin=HARNESS_TOOLS.names())
     local_harness = LocalHarnessManager(
-        on_permission_wait=notifier.notify_permission,
+        on_permission_wait=lambda agent_label, folder, title: notifier.notify_permission({
+            "agent_label": agent_label,
+            "folder": folder,
+            "title": title,
+        }),
         owner_tools=user_tools.enabled,
         search_url=settings.search_url,
         brave_api_key=settings.brave_api_key,

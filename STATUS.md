@@ -33,6 +33,29 @@ links:
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 - [ ] [GN-144] (Marco) Decide how Confirm leaves the host: answer the five questions in [confirm-on-host.md](docs/confirm-on-host.md#questions-for-marco) (after: GN-138)
   Then an agent maps the accepted option into build tasks (draft list at the end of that doc).
+### Merge reliability (MR)
+- [ ] [GN-170] Fix the flaky tests seen on 2026-12-07
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-170).
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-171] `baton check` validates the task map exactly as the queue does
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-171).
+  Recommended: claude-code, opus, medium
+- [ ] [GN-172] Preflight before push: quick repo checks in the worktree, fixed by the same agent (after: GN-171)
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-172).
+  Recommended: claude-code, opus, high
+- [ ] [GN-173] Re-run failed CI jobs once; record flaky tests (after: GN-170)
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-173).
+  Recommended: claude-code, opus, medium
+- [ ] [GN-174] Map guard: check every project map after each merge, repair the known shapes, alert otherwise (after: GN-171)
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-174).
+  Recommended: claude-code, opus, high
+- [ ] [GN-175] Left-open PRs stay mergeable; say when the queue waits on one (after: GN-174)
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-175).
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-176] One automatic fix round for a real CI failure (after: GN-172, GN-173)
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-176).
+  Recommended: claude-code, opus, high
+
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
@@ -57,6 +80,7 @@ links:
 - Confirm mode on the host runs approved commands as the host Windows user (Gemini Confirm covers commands only; Codex approved commands write even under `sandbox: "read-only"`). Options and recommendation: [confirm-on-host.md](docs/confirm-on-host.md); Marco decides in GN-144.
 
 ## Decisions
+- 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 - 2026-12-04 (claude-code): GN-125: before a mandate the owner may replace the plan (next revision, fresh task IDs, owner-journaled); never after one exists ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
@@ -64,12 +88,11 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 - 2026-12-04 (claude-code): GN-126: "Refresh now" is owner-only, once a minute per provider (Claude Code, Codex); Baton rechecks admission but never restarts the step ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 - 2026-12-04 (claude-code): GN-124: a plan refused by validation (`LeadOutputError`) is retried once with the refusal fenced as data; validation never relaxes ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
-- 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 
 ## Log
+- 2026-12-07 (claude-code): merge reliability: analysis and plan in `docs/merge-reliability.md`; AGENTS.md asks for ruff and `baton check`; the task prompt forbids deleting checklist lines; added GN-170 to GN-176; GN-177 (hotfix #289) done.
 - 2026-12-07 (claude-code): GN-156: `/api/needs` route in `routes/tasks.py`, polling, title and toast in `needs-you.js`; tests in `tests/test_gn156_needs_everywhere.py`.
 - 2026-12-07 (claude-code): GN-155: `task_card.snooze_key`/`next_for_you`, `owner_snooze_key` on attention items, `#snooze-menu` in `base.html`, snooze store in `needs-you.js`; tests in `tests/test_gn155_snooze.py`.
 - 2026-12-07 (claude-code): GN-151: `static/pending.js` (nav bar, submit hold, 8 s toast), `live.js` grace/`ERROR_AFTER`/`pace()`/backoff and `#conn-sheet` in `base.html`; tests in `tests/test_gn151_slow_link.py`.
 - 2026-12-07 (claude-code): GN-149: `--fs-*`/`--radius-xs` tokens in `style.css`, all seven stylesheets moved to them; `test_type_and_radius_use_the_tokens` in `test_design.py`.
 - 2026-12-07 (claude-code): GN-160: `next_step.can_merge_now` + `merge_now` step, `pull_state` returns `merge_state`, `POST /tasks/{id}/merge` → `review_merge.merge_now`; tests in `tests/test_gn160_merge_now.py`.
-- 2026-12-07 (claude-code): GN-150: `live.js` stillness wait (touch, 1 s after scroll), anchor by `data-live-key`, `.live-changed` tint ignoring `<time>`/`data-live-ignore`; keys on task rows, project cards, attention items; tests in `tests/test_gn150_live_still.py`.

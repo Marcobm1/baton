@@ -224,3 +224,6 @@ to these IDs; agents do not need to read it.
 - [x] [GN-151] 2026-12-07 A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
 - [x] [GN-155] 2026-12-07 Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
 - [x] [GN-156] 2026-12-07 Needs-you count and title on every page, toast for new items (after: GN-155)
+
+### Merge reliability (MR)
+- [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

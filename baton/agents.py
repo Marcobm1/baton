@@ -375,6 +375,11 @@ def start_note(task: Task) -> str:
     builds on it instead of redoing it ("" for a task that starts from its base)."""
     if not task.start_from or task.start_from.startswith("commit:"):
         return ""
+    if task.start_from.startswith("interrupted:"):
+        return ("\nIt continues an earlier run of this task that stopped when Baton restarted"
+                " or the PC slept: that run's branch and the files it had changed (uncommitted,"
+                " see `git status`) are already in this worktree. Check them and carry on from"
+                " there instead of starting over.")
     return (f"\nIt starts from the head of the still-open pull request branch `{task.start_from}`"
             f" (the earlier task this one follows up), so that work is already here; your pull"
             f" request targets `{task.base}` and will include it.")
@@ -383,7 +388,7 @@ def start_note(task: Task) -> str:
 def review_start_note(task: Task) -> str:
     """GN-86: the commits of the open PR this follow-up started from were already
     there; the reviewer judges only what this task added on top of them."""
-    if not task.start_from or task.start_from.startswith("commit:"):
+    if not task.start_from or task.start_from.startswith(("commit:", "interrupted:")):
         return ""
     return (f"\nThe commits of `origin/{task.start_from}` belong to the earlier task's pull"
             f" request, still open: review this task's work with"

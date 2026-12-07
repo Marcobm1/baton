@@ -18,6 +18,42 @@ The counter and list intentionally reset on restart rather than storing error
 text in SQLite. `tests/test_gn141_background_errors.py` covers counting, the
 five-entry limit, redaction, one-line summaries and the rendered page.
 
+## Keep the PC awake; "Interrupted" after a restart (GN-153, 2026-12-07)
+
+A sleeping PC stops every agent mid-task. **Machines → Keep this PC awake**
+is a switch, off by default because it overrides the owner's power plan. When
+it is on, `baton/keep_awake.py` asks Windows not to idle-sleep while at least
+one local task runs, and lets go 60 seconds after the last one ends (a short
+gap between two queued tasks does not let the PC drop off). The card says
+whether a request is held right now; `powercfg /requests` shows it too.
+
+- **How:** `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)`. The
+  request belongs to the thread that makes it, so one long-lived `keep-awake`
+  thread makes every call, polling the runner every 10 s; it releases on
+  shutdown. Alternatives: `powercfg /change` would rewrite the owner's plan
+  (and need restoring after a crash); a `PowerCreateRequest` handle does the
+  same as this call with more code.
+- **Not covered:** the screen still turns off (no `ES_DISPLAY_REQUIRED`), and
+  closing the lid, the Start menu's Sleep, a low battery or Windows Update can
+  still sleep the PC. Off Windows the card says it is unavailable.
+- **After a restart** (an update, a crash, the PC sleeping anyway), tasks that
+  were running are still marked failed with the stored message the pages show
+  as **Interrupted**, and one Telegram line lists them all (under the usual
+  failure preferences) instead of one failure each.
+- **Continue from the branch** is their next step on the task page. The
+  follow-up starts from the interrupted task's branch head *and* the files its
+  run had changed: Baton runs `git add -A` and `git write-tree` in that dead
+  worktree (ignored files such as `.env` stay out), creates the new worktree
+  from the old head, and `git read-tree -u --reset` puts those files in it,
+  uncommitted, so they are committed with the new run's work. No commit,
+  stash or branch of the old task is changed. If the old worktree is gone or
+  on another branch, the follow-up starts from the base and its log says why.
+  Work-folder tasks have no branch: they keep "Retry as follow-up".
+
+Tests: `tests/test_gn153_keep_awake.py` (fake power call and clock, the
+`/machines` switch, the one-line notice, and a disposable Git repository for
+the carried files).
+
 ## Disk and worktrees (GN-119)
 
 The **Disk and worktrees** card on **Machines** previews the number of eligible

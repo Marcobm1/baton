@@ -43,6 +43,15 @@ def is_task_branch(name: str) -> bool:
 PREREQUISITE_PREFIX = "commit:"
 
 
+# GN-153: what a task that was running when Baton stopped (a restart, an update,
+# the PC sleeping) ends with. Pages show it as "Interrupted" (task_card), so keep
+# the wording: task_card, stored_text and workflow_bridge match it.
+INTERRUPTED_MESSAGE = "Baton stopped while this task was running."
+# A follow-up that continues such a task starts from its branch and the files its
+# run left: `start_from` = "interrupted:<task id>" (the runner checks it).
+INTERRUPTED_PREFIX = "interrupted:"
+
+
 def prerequisite_start(commits: list[str]) -> str:
     return PREREQUISITE_PREFIX + ",".join(commits) if commits else ""
 

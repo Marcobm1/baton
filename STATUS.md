@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
-- 2026-12-07: GN-154: "Sign out every other device" on /machines bumps a session generation signed into every cookie; same access key, this device stays in ([docs](docs/security.md#sign-out-every-other-device-gn-154-2026-12-07)).
-- 2026-12-07: GN-147: coarse-pointer layer (16 px fields, press effect, invisible 44 px hit areas), one border-drawn chevron for every `<details>` with animated open, `theme-color` follows Huo's theme, pulses pause in a hidden tab ([docs](docs/t3code-review-3.md)).
+- 2026-12-07: GN-167: Claude Code chats can deny with a note that reaches the agent; phone photos shrink in the browser (2000 px, JPEG) and a refused file says why ([docs](docs/design.md#deny-with-a-note-and-phone-photos-gn-167-2026-12-07)).
 - 2026-12-07: GN-148: task rows show status by shape (pulsing dot, dashed grey ring when queued, check, square), a monochrome agent mark and a PR checks chip from the cached `open_pulls`.
+- 2026-12-07: GN-147: coarse-pointer layer (16 px fields, press effect, invisible 44 px hit areas), one border-drawn chevron for every `<details>` with animated open, `theme-color` follows Huo's theme, pulses pause in a hidden tab ([docs](docs/t3code-review-3.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -61,7 +61,6 @@ links:
 - [ ] [GN-164] Chat: "Fork from here" and "Ask aside" (after: GN-166)
 - [ ] [GN-165] Chat: fold finished turns into "Worked 4m · 14 steps" (after: GN-163)
 - [ ] [GN-166] Chat: "Continue in…" another agent with a handoff; "Compact first, then send" (after: GN-165)
-- [ ] [GN-167] Chat: deny with a note; shrink phone photos and say when one is refused
 - [ ] [GN-168] Prompt links into chat and "Ask in chat" from Telegram and share (after: GN-166)
 - [ ] [GN-169] "Investigate with an agent" for caught errors on /machines
 
@@ -79,9 +78,9 @@ links:
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-167: `answer(..., note=)` on the three chat classes (only Claude Code sends it), `note` in `/api/agents/{id}/permission`, note box in `chat-common.js`, `shrink()`/`refuse()` for images; tests in `tests/test_chat_deny_note.py`.
 - 2026-12-07 (claude-code): GN-154: `SessionGeneration` and `v2.<generation>…` tokens in `baton/auth.py` (v1 = generation 0), `/machines/sign-out-all` with a "Signed-in devices" card; tests in `tests/test_gn154_sign_out_all.py`.
 - 2026-12-07 (claude-code): GN-147: style.css touch block + chevron (old ▸ / › markers removed from `chat.css`, `machines.css`, `.pr-file`); `theme.js` syncs `theme-color` and sets `data-tab-hidden`; tests in `test_design.py`.
 - 2026-12-07 (claude-code): GN-148: `.st-glyph` shapes, `.agent-mark`, PR checks chip (`task_card.pr_checks_chip`, fed by cached `open_pulls`); queued rows are grey; tests in `tests/test_gn148_task_rows.py`.
 - 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.
 - 2026-12-07 (claude-code): GN-152: `static/back.js` (BatonBack, CloseWatcher) wired into the More sheet, chat drawer and filters; run bar, two-step Stop/Cancel and wake lock in `task.html`/`task-live.js`; tests in `tests/test_gn152_back_and_run_bar.py`.
-- 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.

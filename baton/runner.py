@@ -73,6 +73,7 @@ from . import attempt_workspace, fix_round, folder_changes, preflight
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .flaky import FlakyLog
+from .left_open import LeftOpenWatch
 from .map_guard import MapGuard
 from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
@@ -165,6 +166,8 @@ class Runner:
         self.on_flaky: Callable[[dict], None] | None = None
         # GN-174: after each merge, check the maps it touched; repair or alert (`alert` set by web.py).
         self.map_guard = MapGuard(github, owner_tag, on_repaired=self.dispatch)
+        # GN-175: left-open PRs are synced with their base; a queue wait on one is announced.
+        self.left_open = LeftOpenWatch(self)
         # Shared between the web thread (cancel) and each task's thread. The
         # lock makes "is it cancelled?" plus "start the agent" (or "start
         # committing") a single step, so a cancel can never slip in between.

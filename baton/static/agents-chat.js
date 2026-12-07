@@ -901,9 +901,11 @@
       if (st === "in_progress" || st === "pending") setStatus((ev.kind || "tool") + ": " + (ev.title || ev.name || ""));
     } else if (ev.type === "permission") {
       stopCurrentThink();
-      toolsView.onPermission(ev, function (allow) {
-        return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", { id: ev.id, allow: allow });
-      });
+      toolsView.onPermission(ev, function (allow, note) {
+        var body = { id: ev.id, allow: allow };
+        if (note) body.note = note;
+        return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
+      }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
       setStatus(T.perm_title + " · " + (T.perm_keys || "1 / 2"));
     } else if (ev.type === "permission_done") {
       toolsView.settlePerm(ev.id, ev.outcome);

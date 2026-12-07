@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-167: Claude Code chats can deny with a note that reaches the agent; phone photos shrink in the browser (2000 px, JPEG) and a refused file says why ([docs](docs/design.md#deny-with-a-note-and-phone-photos-gn-167-2026-12-07)).
 - 2026-12-07: GN-153: a /machines switch keeps the PC awake while tasks run (60 s after the last); interrupted tasks get "Continue from the branch" (carries their unfinished files) and one Telegram line ([docs](docs/machines.md#keep-the-pc-awake-interrupted-after-a-restart-gn-153-2026-12-07)).
 - 2026-12-07: GN-152: Android Back closes the More sheet, chat drawer and filters (`CloseWatcher`); a phone run bar with two-step Stop, "Lost contact · Retry now" and "Keep screen on" ([docs](docs/design.md#phone-back-and-the-run-bar-gn-152-2026-12-07)).
-- 2026-12-07: GN-146: one `notice` macro (errors red, `role=alert`, long errors fold with Copy), one `notify.js` toast and one copy helper that says "Could not copy" ([docs](docs/design.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -36,9 +36,7 @@ links:
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
-- [x] [GN-145] 2026-12-07 Local-model approval reminders reach Telegram
 ### Ideas from T3 Code, third pass (T3)
-- [x] [GN-146] 2026-12-07 Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
 - [ ] [GN-147] Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
   On coarse pointers: fields at 16 px (no zoom on focus), a `:active` press effect (off under reduced motion), invisible 44 px hit areas.
   One rotating chevron for every `<details>`; `theme-color` follows Huo's own theme choice; pulses pause while the tab is hidden.
@@ -48,8 +46,6 @@ links:
 - [ ] [GN-149] Font-size and radius tokens, checked by `test_design.py` (after: GN-147)
 - [ ] [GN-150] Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
 - [ ] [GN-151] A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
-- [x] [GN-152] 2026-12-07 Phone: Back closes overlays; run bar with inline Stop on a running task
-- [x] [GN-153] 2026-12-07 Keep the PC awake while tasks run; "Interrupted" after a restart
 - [ ] [GN-154] Sign out all devices from /machines
 - [ ] [GN-155] Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
 - [ ] [GN-156] Needs-you count and title on every page, toast for new items (after: GN-155)
@@ -63,7 +59,6 @@ links:
 - [ ] [GN-164] Chat: "Fork from here" and "Ask aside" (after: GN-166)
 - [ ] [GN-165] Chat: fold finished turns into "Worked 4m · 14 steps" (after: GN-163)
 - [ ] [GN-166] Chat: "Continue in…" another agent with a handoff; "Compact first, then send" (after: GN-165)
-- [ ] [GN-167] Chat: deny with a note; shrink phone photos and say when one is refused
 - [ ] [GN-168] Prompt links into chat and "Ask in chat" from Telegram and share (after: GN-166)
 - [ ] [GN-169] "Investigate with an agent" for caught errors on /machines
 
@@ -81,9 +76,9 @@ links:
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-167: `answer(..., note=)` on the three chat classes (only Claude Code sends it), `note` in `/api/agents/{id}/permission`, note box in `chat-common.js`, `shrink()`/`refuse()` for images; tests in `tests/test_chat_deny_note.py`.
 - 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.
 - 2026-12-07 (claude-code): GN-152: `static/back.js` (BatonBack, CloseWatcher) wired into the More sheet, chat drawer and filters; run bar, two-step Stop/Cancel and wake lock in `task.html`/`task-live.js`; tests in `tests/test_gn152_back_and_run_bar.py`.
 - 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.
 - 2026-12-07 (opencode): GN-145: adapted local-harness approval callbacks to the notifier's dictionary payload; added a mocked end-to-end Telegram reminder test.
 - 2026-12-07 (claude-code): GN-143: removed queue checkboxes, arrows, bulk bar, their JS/CSS/strings and the priority/cancel/top/bottom/up/down actions of `Runner.edit_queue`; tests updated.
-- 2026-12-07 (claude-code): moved the T3 group's free-text pointer line into GN-146, so the task map parses again (strict parser: "expected a group, task, or indented task detail").

@@ -488,6 +488,37 @@ class Notifier:
         self.send_async(title, body, severity="bad" if status == "failed" else "info", photo=photo,
                         telegram_html=report, telegram_html_fn=plain)
 
+    def format_interrupted(self, tasks: list[Any]) -> tuple[str, str]:
+        """GN-153: one line for every task a restart cut, instead of one failure each."""
+        es = self.lang == "es"
+        n = len(tasks)
+        titles = ", ".join(f"«{str(getattr(t, 'title', '') or '')[:60]}»" for t in tasks[:3])
+        if n > 3:
+            titles += f" (+{n - 3})"
+        title = (f"⏸ {self.app_name} · Interrumpidas por un reinicio" if es
+                 else f"⏸ {self.app_name} · Interrupted by a restart")
+        if es:
+            what = "1 tarea se cortó" if n == 1 else f"{n} tareas se cortaron"
+            line = (f"{what} al pararse {self.app_name} (reinicio, actualización o PC en suspensión): "
+                    f"{titles}. Continúa desde la rama en la página de la tarea.")
+        else:
+            what = "1 task was cut" if n == 1 else f"{n} tasks were cut"
+            line = (f"{what} when {self.app_name} stopped (a restart, an update or the PC sleeping): "
+                    f"{titles}. Continue from the branch on the task's page.")
+        url = self.task_url(tasks[0]) if n == 1 else f"{self.public_url or LOCAL_URL}/tasks?status=failed"
+        return title, f"{line}\n{url}"
+
+    def notify_interrupted(self, tasks: list[Any]) -> None:
+        """After a restart, the tasks `Runner.recover()` marked interrupted, in one message."""
+        if not self.configured or not self.notify_tasks:
+            return
+        prefs = self.preferences
+        shown = [t for t in tasks if prefs.allows_task("failed", str(getattr(t, "repo", "") or ""))]
+        if not shown:
+            return
+        title, body = self.format_interrupted(shown)
+        self.send_async(title, body, severity="bad")
+
     def format_permission(self, info: dict[str, Any], *, buttons: bool = False) -> tuple[str, str]:
         es = self.lang == "es"
         agent = str(info.get("agent_label") or info.get("agent") or "Agent")

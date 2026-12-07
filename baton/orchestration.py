@@ -374,7 +374,7 @@ class OrchestrationService:
             model = meta["lead_model"] if pid == view.active_lead_id else ""
             if pid == "opencode" and not model:
                 continue
-            if self.bridge.colleague_denial(pid):
+            if self.bridge.colleague_denial(pid, model):
                 continue
             return Participant(pid, PROVIDER_LABELS.get(pid, pid), pid, model)
         return None

@@ -285,7 +285,8 @@ def test_opencode_worker_gets_the_turn_cap_as_agent_steps(tmp_path):
     providers = (ProviderEligibility("worker", "opencode", ("public",)),)
     bridge.register_mandate(_make_mandate(clock, _folder_task().capabilities, providers=providers,
                                           cost={"quota_percent:opencode": 20}), registered_by=OWNER)
-    rec = bridge.submit_attempt(_attempt_request("write_summary", 1, worker_id="opencode"), _folder_task())
+    rec = bridge.submit_attempt(_attempt_request("write_summary", 1, worker_id="opencode"), _folder_task(),
+                               model="opencode-go/glm-5.3")
     _wait_for_task(store, rec.queue_task_id)
     config = json.loads(calls[0]["opencode_config_json"])
     assert config["agents"]["baton-policy-rw"]["steps"] == 4
@@ -356,7 +357,7 @@ def test_a_colleague_turn_in_flight_holds_quota_against_workers(tmp_path):
 def test_the_colleague_adapter_releases_its_hold_whatever_happens(tmp_path):
     released: list[str] = []
 
-    def admit(provider):
+    def admit(provider, model):
         return None, lambda: released.append(provider)
 
     def broken_builder(*a, **k):

@@ -140,7 +140,8 @@ class Runner:
         self.git_email = git_email
         self.open_pr = open_pr        # (repo, branch, base, title, body) -> url
         # Auto-merge: `github` has checks(repo, sha), comment(repo, n, body)
-        # and merge(repo, n, sha); quota_left(agent) is the % left in its 5 h window.
+        # and merge(repo, n, sha); quota_left(agent) is the % left in its tightest
+        # admission window (5 h; OpenCode Go also week and month).
         self.github = github
         self.auto_merge = auto_merge and github is not None
         self.quota_left = quota_left

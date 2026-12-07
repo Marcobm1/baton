@@ -135,6 +135,9 @@ _STAGED_OPERATIONS = frozenset({Operation.READ_ARTIFACT, Operation.WRITE_ARTIFAC
 QUOTA_UNIT_PREFIX = "quota_percent:"
 DEFAULT_QUOTA_FLOOR = 25          # % of the 5 h window that orchestration never spends
 DEFAULT_QUOTA_MAX_AGE = 15 * 60   # seconds: the oldest 5 h reading admission accepts (HU-14)
+# GN-134: the models a provider may run in orchestration, by prefix. OpenCode runs only
+# OpenCode Go models: others bill pay-as-you-go credits that no quota reading covers.
+ORCHESTRATION_MODEL_PREFIX = {"opencode": "opencode-go/"}
 DEFAULT_QUOTA_PER_TURN = 1        # declared worst case: one turn may use 1 % of the window
 # HU-10: a colleague answers one prompt (plan or review) with no workspace; three
 # agentic turns cover a draft with a retry. Each CLI enforces it (see below).
@@ -426,6 +429,7 @@ class PolicyExecutionBridge:
         egress_for_provider: Callable[[str, Mandate, WorkflowTask], str] | None = None,
         quota_left: Callable[[str], float | None] | None = None,
         quota_staleness: Callable[[str], tuple[str, int] | None] | None = None,
+        quota_window: Callable[[str], str | None] | None = None,
         quota_max_age: int = DEFAULT_QUOTA_MAX_AGE,
         quota_floor: int = DEFAULT_QUOTA_FLOOR,
         quota_per_turn: int = DEFAULT_QUOTA_PER_TURN,
@@ -453,6 +457,8 @@ class PolicyExecutionBridge:
         self.quota_left = quota_left if quota_left is not None else runner.quota_left
         # GN-126: why a reading cannot be used, ("stale" | "reset", age in seconds), or None.
         self.quota_staleness = quota_staleness or (lambda _agent: None)
+        # GN-134: the window `quota_left` comes from ("5h", "week", "month"), for reasons.
+        self.quota_window = quota_window or (lambda _agent: None)
         self.quota_max_age = quota_max_age
         self.quota_floor = quota_floor
         self.quota_per_turn = quota_per_turn
@@ -549,7 +555,26 @@ class PolicyExecutionBridge:
         left = self._read_quota_left(agent)
         if left is None:
             return f"Quota for {agent} is unknown: no reading yet."
-        return f"Quota for {agent} is below the floor of {self.quota_floor}% ({left:.0f}% left)."
+        return f"Quota for {agent} is below the floor of {self.quota_floor}% ({left:.0f}% left){self._in_window(agent)}."
+
+    def _in_window(self, agent: str) -> str:
+        """' in its week window': the window a quota number comes from, or '' (GN-134)."""
+        try:
+            kind = self.quota_window(agent)
+        except Exception as exc:
+            log.warning("Could not name the quota window for %s: %s", agent, type(exc).__name__)
+            return ""
+        return f" in its {kind} window" if kind else ""
+
+    @staticmethod
+    def model_denial(agent: str, model: str) -> str | None:
+        """GN-134: refuse a model the provider may not run in orchestration, or None."""
+        prefix = ORCHESTRATION_MODEL_PREFIX.get(agent)
+        if prefix is None or (model.startswith(prefix) and len(model) > len(prefix)):
+            return None
+        asked = f"model {model!r}" if model else "no model"
+        return (f"{agent} runs only {prefix}* models in orchestration, not {asked}: other models "
+                f"bill pay-as-you-go credits that Baton's quota admission cannot see. Pick an {prefix} model.")
 
     def turn_cap_denial(self, agent: str) -> str | None:
         """HU-10: refuse a provider whose CLI cannot be held to a turn cap."""
@@ -565,8 +590,12 @@ class PolicyExecutionBridge:
             return None
         return unit, (self.cost_per_turn(agent) or {}).get(unit, 1) * COLLEAGUE_MAX_TURNS
 
-    def _colleague_signals_denial(self, agent: str) -> str | None:
+    def _colleague_signals_denial(self, agent: str, model: str | None) -> str | None:
         # The slow probes (Docker) run outside the bridge lock.
+        if model is not None:
+            denial = self.model_denial(agent, model)
+            if denial:
+                return denial
         if self.automation_allowed(agent) is not True:
             return f"Automation is off or unknown for {agent}."
         if self.sandbox_ready(agent) is not True:
@@ -586,24 +615,26 @@ class PolicyExecutionBridge:
         unit, amount = quote
         return self._headroom_denial(conn, agent, unit, amount)
 
-    def colleague_denial(self, agent: str) -> str | None:
+    def colleague_denial(self, agent: str, model: str | None = None) -> str | None:
         """Why a colleague turn (plan or review) may not run now, or None. Town Hall
         needs every live signal affirmative before each call (HU-07); since HU-10
-        the quota must also cover the turn's quote after everything already held."""
-        denial = self._colleague_signals_denial(agent)
+        the quota must also cover the turn's quote after everything already held.
+        With `model` (GN-134) the model must be one the provider may run; `None`
+        asks about the provider only (signals and quota), as the refresh button does."""
+        denial = self._colleague_signals_denial(agent, model)
         if denial:
             return denial
         with self._lock, db_connect(self.store.dir) as conn:
             return self._colleague_quota_denial(conn, agent)
 
-    def admit_colleague(self, agent: str) -> tuple[str | None, Callable[[], None]]:
-        """Check a colleague turn and hold its quote until `release()` (HU-10).
+    def admit_colleague(self, agent: str, model: str = "") -> tuple[str | None, Callable[[], None]]:
+        """Check a colleague turn with `model` and hold its quote until `release()` (HU-10).
 
         Returns `(denial, release)`. With a denial nothing is held and `release`
         does nothing; otherwise worker admissions and other colleague turns see
         the hold until the turn ends.
         """
-        denial = self._colleague_signals_denial(agent)
+        denial = self._colleague_signals_denial(agent, model)
         if denial:
             return denial, lambda: None
         with self._lock, db_connect(self.store.dir) as conn:
@@ -671,7 +702,7 @@ class PolicyExecutionBridge:
         headroom = left - self.quota_floor - others
         if amount > headroom:
             return (
-                f"Not enough quota for {agent!r}: {left:.0f}% left, floor {self.quota_floor}%, "
+                f"Not enough quota for {agent!r}: {left:.0f}% left{self._in_window(agent)}, floor {self.quota_floor}%, "
                 f"{others}% held by active attempts and colleague turns, this one needs {amount}%."
             )
         return None
@@ -1110,9 +1141,12 @@ class PolicyExecutionBridge:
                     )
                 return self._attempt_from_row(existing)
 
-            mandate_rec, primary, denial, _ = self._evaluate_policy(
+            # GN-134: the model is fixed at enqueue; a refused model never reaches the queue.
+            denial = self.model_denial(request.worker_id, model)
+            mandate_rec, primary, policy_denial, _ = self._evaluate_policy(
                 conn, request, task_spec, gate=gate, checking_start=False,
             )
+            denial = denial or policy_denial
             if not accepting:
                 denial = "Queue rejected submission: update in progress."
             obs_id = f"obs:{new_uuid()}"
@@ -1240,7 +1274,7 @@ class PolicyExecutionBridge:
         branch = f"baton/{task.id}" if ws.resource.kind == ResourceKind.REPOSITORY else ""
         if (task.repo, task.base, task.branch, task.agent) != (ws.repo_key, ws.base_branch, branch, request.worker_id):
             return "Queue target does not match the authorized attempt.", False
-        return None, False
+        return self.model_denial(task.agent, task.model or ""), False
 
     @contextmanager
     def launch_fence(self, task: QueueTask):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import time
@@ -22,6 +23,15 @@ from .deps import CTX, AppContext
 
 router = APIRouter()
 _log = logging.getLogger(__name__)
+
+
+def owner_snooze_key(pid: str, titles: list[str]) -> str:
+    """What "Later" puts off for a project's "Your turn" item (GN-155).
+
+    A short hash of the project and its owner actions: a new or finished action
+    changes the key, so the item comes back by itself."""
+    digest = hashlib.sha1("\n".join([pid, *titles]).encode("utf-8")).hexdigest()[:12]
+    return f"owner:{digest}"
 
 
 def _active_tasks_for(repo: str, ctx: AppContext):
@@ -126,6 +136,7 @@ async def projects_page(
                 "label": actions[0].display_title,
                 "count": len(actions),
                 "href": f"/p/{p.id}?tab=next#owner-actions",
+                "snooze_key": owner_snooze_key(p.id, [a.display_title for a in actions]),
             })
     seen_repos: set[str] = set()
     for t in all_tasks:
@@ -140,6 +151,7 @@ async def projects_page(
                 "label": t.title,
                 "count": 1,
                 "href": f"/tasks/{t.id}",
+                "snooze_key": f"{t.id}:failed",
             })
         elif t.status == "done" and t.pr_url and not t.merged:
             seen_repos.add(rk)
@@ -149,6 +161,7 @@ async def projects_page(
                 "label": t.title,
                 "count": 1,
                 "href": f"/tasks/{t.id}",
+                "snooze_key": f"{t.id}:pr",
             })
         elif t.status == "done":
             seen_repos.add(rk)

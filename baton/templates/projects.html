@@ -49,15 +49,21 @@
 
   {% if attention %}
   <section class="attn-box" aria-label="{{ t.needs_attention }}">
-    <p class="eyebrow attn-eyebrow">{{ t.needs_attention }} <span class="count">{{ attention|length }}</span></p>
-    <div class="attn-list">
+    <p class="eyebrow attn-eyebrow">{{ t.needs_attention }} <span class="count" data-snooze-count>{{ attention|length }}</span></p>
+    {# GN-155: every item but a chat approval has "Later" (an approval is denied by itself after
+       10 minutes, so it cannot wait). static/needs-you.js shows the button, hides what this
+       device put off, folds it under "Snoozed (N)" and keeps the count right. #}
+    <div class="attn-list" data-snooze-list="attention">
       {% for item in attention %}
-      <a class="attn-item attn-{{ item.kind }}" href="{{ item.href }}" data-live-key="attn:{{ item.kind }}:{{ item.href }}">
+      <div class="attn-row" data-live-key="attn:{{ item.kind }}:{{ item.href }}"{% if item.snooze_key %} data-snooze-key="{{ item.snooze_key }}"{% endif %}>
+      <a class="attn-item attn-{{ item.kind }}" href="{{ item.href }}">
         <span class="attn-tag">{{ t['attn_' ~ item.kind] }}{% if item.count > 1 %} ({{ item.count }}){% endif %}</span>
         <strong>{{ item.project }}</strong>
         <span class="attn-label">{{ item.label|truncate(72, True, '…') }}</span>
         {% if item.waiting is defined %}<span class="attn-wait small muted" data-live-ignore title="{{ item.folder }}">{{ t.attn_waiting.format(time=(item.waiting|dur) if item.waiting >= 60 else '<1m') }}</span>{% endif %}
       </a>
+      {% if item.snooze_key %}<button type="button" class="snooze-btn" data-snooze-open{% if item.kind == 'failed' %} data-snooze-failed{% endif %} aria-haspopup="menu" aria-expanded="false" aria-controls="snooze-menu" aria-label="{{ t.snooze_later }}: {{ item.project }}" hidden>{{ t.snooze_later }}</button>{% endif %}
+      </div>
       {% endfor %}
     </div>
   </section>

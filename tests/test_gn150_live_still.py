@@ -33,7 +33,8 @@ def test_project_cards_and_attention_items_carry_a_live_key(tmp_path, monkeypatc
     failed.status = "failed"
     c.app.state.ctx.runner.store.save(failed)
     html = c.get("/?refresh=1").text
-    assert re.search(r'class="attn-item [^"]*" href="[^"]*" data-live-key="attn:', html)
+    # GN-155: the key sits on the item's wrapper, which also holds its "Later" button.
+    assert re.search(r'class="attn-row" data-live-key="attn:', html)
     template = (ROOT / "baton" / "templates" / "projects.html").read_text(encoding="utf-8")
     assert 'data-live-key="project:{{ p.id }}"' in template
     assert 'class="attn-wait small muted" data-live-ignore' in template

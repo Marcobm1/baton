@@ -220,6 +220,19 @@
     <button type="button" class="btn ghost" data-why-close>{{ t.conn_why_close }}</button>
   </div>
 </dialog>
+{# GN-155: the one "Later" menu, opened by any [data-snooze-open] button (static/needs-you.js).
+   Outside every live part and every list, so a swap never closes it and a list's
+   overflow never clips it. Per device, like the seen state. #}
+<div class="snooze-menu" id="snooze-menu" role="menu" aria-label="{{ t.snooze_title }}" hidden
+     data-folded="{{ t.snooze_folded }}" data-later="{{ t.snooze_later }}" data-wake="{{ t.snooze_wake }}"
+     data-until="{{ t.snooze_until }}" data-until-change="{{ t.snooze_until_change }}" data-dismissed="{{ t.snooze_dismissed }}">
+  <p class="snooze-menu-title">{{ t.snooze_title }}</p>
+  <button type="button" role="menuitem" data-snooze-for="hour">{{ t.snooze_hour }}</button>
+  <button type="button" role="menuitem" data-snooze-for="tonight">{{ t.snooze_tonight }}</button>
+  <button type="button" role="menuitem" data-snooze-for="tomorrow">{{ t.snooze_tomorrow }}</button>
+  <button type="button" role="menuitem" data-snooze-for="change">{{ t.snooze_change }}</button>
+  <button type="button" role="menuitem" data-snooze-for="dismiss">{{ t.snooze_dismiss }}</button>
+</div>
 <script src="/static/theme.js?v={{ css_v }}" defer></script>
 <script src="/static/needs-you.js?v={{ css_v }}" defer></script>
 </body>

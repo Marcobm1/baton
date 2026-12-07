@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-172: before the commit, Baton runs the checks in the base's `.baton/preflight.json` (Baton: ruff, `node --check`, `baton check`) in the worktree; the same agent fixes a failure, up to two rounds ([docs](docs/merge-reliability.md#gn-172)).
 - 2026-12-07: GN-171: `baton check` runs the queue's strict task-map parser (same owner tag, same archive rule) and `--base REF` reports unchecked tasks that were deleted; CI runs it on PRs ([docs](docs/merge-reliability.md#gn-171)).
 - 2026-12-07: GN-156: `GET /api/needs` polled every 30 s while visible keeps the Tasks badge and title ("(2) Huo") right on every page and toasts once for a new item ([docs](docs/needs-you.md#needs-you-everywhere-gn-156-2026-12-07)).
-- 2026-12-07: GN-155: "Later" on "Your turn"/failed rows and Needs-attention items (1 h, tonight, tomorrow 09:00, until it changes; Dismiss for failures), per device, folded under "Snoozed (N)"; "Next for you: … →" on a task page ([docs](docs/needs-you.md#later-and-next-for-you-gn-155-2026-12-07)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -38,9 +38,6 @@ links:
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-170): the `test_chat_goal` cap race, the 15 s wait in
   `tests/test_workflow_bridge.py`, substring checks on random tokens. Check: each passes 30 runs in a row; `pytest -q` passes.
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-172] Preflight before push: quick repo checks in the worktree, fixed by the same agent (after: GN-171)
-  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-172).
-  Recommended: claude-code, opus, high
 - [ ] [GN-173] Re-run failed CI jobs once; record flaky tests (after: GN-170)
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-173).
   Recommended: claude-code, opus, medium
@@ -88,9 +85,9 @@ links:
 - 2026-12-04 (claude-code): GN-124: a plan refused by validation (`LeadOutputError`) is retried once with the refusal fenced as data; validation never relaxes ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-172: `baton/preflight.py`, `Runner._preflight`/`_check_cmd`, `_run_agent(prompt=)`; `.baton/preflight.json`; tests in `tests/test_gn172_preflight.py`.
 - 2026-12-07 (claude-code): GN-171: `baton/status_check.py` (strict map check, `--base`), `baton check --base/--owner-tag`, CI lint job checks PRs against their base; tests in `tests/test_gn171_strict_check.py`.
 - 2026-12-07 (claude-code): merge reliability: analysis and plan in `docs/merge-reliability.md`; AGENTS.md asks for ruff and `baton check`; the task prompt forbids deleting checklist lines; added GN-170 to GN-176; GN-177 (hotfix #289) done.
 - 2026-12-07 (claude-code): GN-156: `/api/needs` route in `routes/tasks.py`, polling, title and toast in `needs-you.js`; tests in `tests/test_gn156_needs_everywhere.py`.
 - 2026-12-07 (claude-code): GN-155: `task_card.snooze_key`/`next_for_you`, `owner_snooze_key` on attention items, `#snooze-menu` in `base.html`, snooze store in `needs-you.js`; tests in `tests/test_gn155_snooze.py`.
 - 2026-12-07 (claude-code): GN-151: `static/pending.js` (nav bar, submit hold, 8 s toast), `live.js` grace/`ERROR_AFTER`/`pace()`/backoff and `#conn-sheet` in `base.html`; tests in `tests/test_gn151_slow_link.py`.
-- 2026-12-07 (claude-code): GN-149: `--fs-*`/`--radius-xs` tokens in `style.css`, all seven stylesheets moved to them; `test_type_and_radius_use_the_tokens` in `test_design.py`.

@@ -1,0 +1,8 @@
+{
+  "checks": [
+    {"name": "ruff", "run": ["ruff", "check", "baton", "tests"], "timeout": 120},
+    {"name": "node --check", "run": ["node", "--check", "{file}"], "for_each": "baton/static/*.js", "timeout": 30},
+    {"name": "baton check", "run": ["{python}", "-I", "-m", "baton", "check", "STATUS.md",
+                                    "--base", "{base}", "--owner-tag", "{owner_tag}"], "timeout": 60}
+  ]
+}

@@ -96,6 +96,42 @@ A repo file (for example `.baton/preflight.json`) lists quick commands with time
 Run after the agent ends and before commit/push; on failure, run the same agent again in the worktree with the output tail, up to two rounds.
 Not for managed (policy) tasks. Check: tests with a fake agent that fixes on round 1, never fixes, and a repo without the file.
 
+**Done 2026-12-07.** `baton/preflight.py` reads the checks; `Runner._preflight` runs them in the worktree when
+the agent changed something, before the commit, and hands failures to the same agent (`_run_agent` with a
+fix prompt) up to `MAX_ROUNDS = 2`. After that the work is committed and pushed anyway: CI still decides,
+and the task's report gets one "Preflight: …" line. Baton's own file is [`.baton/preflight.json`](../.baton/preflight.json).
+
+The file format:
+
+```json
+{"checks": [
+  {"name": "ruff", "run": ["ruff", "check", "baton", "tests"], "timeout": 120},
+  {"name": "node --check", "run": ["node", "--check", "{file}"], "for_each": "baton/static/*.js"},
+  {"name": "baton check", "run": ["{python}", "-I", "-m", "baton", "check", "STATUS.md", "--base", "{base}"]}
+]}
+```
+
+- `run` is an argument list (no shell). Placeholders, replaced as plain text: `{python}` (Baton's own
+  interpreter), `{base}` (`origin/<base branch>`), `{owner_tag}`, `{file}` (each `for_each` match).
+- `timeout` is per command (default 60 s, at most 600). `fail_codes` (default `[1]`) are the exit codes
+  that mean "found problems"; any other non-zero code (argparse's 2, a crash), a missing program or a
+  timeout is logged and skipped, because the agent cannot fix those and CI runs the same checks.
+
+Why it is safe to run on the host, even for OpenCode and local AI, which are otherwise limited:
+
+- the file is read from `origin/<base>`, never from the worktree, so an agent cannot add a command;
+- the program is a bare name found on PATH or next to Baton's Python (its venv), never a file inside
+  the worktree; `{python} -I` keeps the worktree's packages off `sys.path`;
+- the commands should only read code (linters, parsers, `baton check`), never run it: no tests here.
+
+Rejected alternatives: running the checks from the worktree's own copy of the file (the agent would
+choose what runs on the host); a shell line per check (quoting differs between Windows and Linux, and a
+shell would expand what it finds); failing the task when the checks still fail (it would throw away
+work that CI might accept, for example when a tool on this computer is older than CI's).
+
+Note: `baton check --base` needs GN-171 in the Baton that runs the queue; an older copy exits with 2 and
+the check is skipped until Baton updates itself.
+
 ### GN-173
 
 Re-run failed CI jobs once; record flaky tests.

@@ -324,7 +324,10 @@ second working folder of the same repository) on a new branch `baton/<id>`, so
 the agent never touches the folder you work in. The agent is told to follow the
 repository's `AGENTS.md`/`CLAUDE.md` and update `STATUS.md`, but not to commit
 or push: Baton commits what changed, pushes the branch and opens a pull request.
-When the task ends, Baton removes its worktree if it is clean. With
+If the repository lists quick checks in `.baton/preflight.json` (Baton's: ruff,
+`node --check`, `baton check`), Baton runs them in the worktree first, and when
+one fails the same agent gets its output and fixes it, up to two rounds
+([preflight](docs/merge-reliability.md#gn-172)). When the task ends, Baton removes its worktree if it is clean. With
 **auto-merge** (`BATON_AUTO_MERGE=1`, the
 default) Baton then merges the pull request by itself:
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import time
 from dataclasses import replace
@@ -60,8 +61,35 @@ def pick_reviewer(
     return "claude-code"
 
 
-def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = False) -> str:
-    """'passed', or 'none' if the repository runs no tests on GitHub."""
+_PR_TRIGGER = re.compile(r"(?<![\w-])pull_request(?![\w-])")
+
+
+def expects_pr_checks(wt: Path) -> bool:
+    """True when a workflow in the branch runs on pull requests (GN-177).
+
+    Then the absence of checks only means GitHub has not started them yet (its
+    queue can take minutes); it never means "no tests" (#287 and #288 merged
+    untested that way on 2026-12-07)."""
+    folder = wt / ".github" / "workflows"
+    try:
+        files = sorted(p for p in folder.iterdir() if p.suffix in (".yml", ".yaml"))
+    except OSError:
+        return False
+    for path in files:
+        try:
+            if _PR_TRIGGER.search(path.read_text(encoding="utf-8", errors="replace")):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = False,
+                   expects_ci: bool = False) -> str:
+    """'passed', or 'none' if the repository runs no tests on GitHub.
+
+    With ``expects_ci`` (the repository has a pull-request workflow) it never
+    returns 'none': it waits for the checks until ``ci_timeout``."""
     step(f"Waiting for the repository's tests on GitHub ({sha[:7]})")
     start = time.monotonic()
     cancel_ev = runner._cancel_events.get(task.id)
@@ -77,9 +105,12 @@ def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = Fal
         if not c["pending"] and not c["passed"] and waited >= runner.ci_grace:
             if must_exist:
                 raise LeftOpen("the tests did not run on GitHub for the review's fixes")
-            step("This repository runs no tests on GitHub")
-            return "none"
+            if not expects_ci:
+                step("This repository runs no tests on GitHub")
+                return "none"
         if waited >= runner.ci_timeout:
+            if not c["pending"] and not c["passed"]:
+                raise LeftOpen(f"the tests had not started on GitHub after {runner.ci_timeout // 60} minutes")
             raise LeftOpen(f"the tests were still running after {runner.ci_timeout // 60} minutes")
         if cancel_ev is not None:
             cancel_ev.wait(runner.ci_poll)
@@ -274,7 +305,7 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
     except Exception as exc:  # GitHub's own merge check still runs below
         runner._log(task, f"!! Could not check for conflicts with {task.base} ({type(exc).__name__}): "
                           f"{str(exc)[:200]}")
-    tests = runner._wait_for_tests(task, sha, step)
+    tests = runner._wait_for_tests(task, sha, step, expects_ci=expects_pr_checks(wt))
     # Claude Code, Codex and Gemini are trusted to merge on their own
     # (also in a repository without tests); OpenCode and local AI are not.
     if task.agent in REVIEWED_AGENTS:

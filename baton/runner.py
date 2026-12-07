@@ -564,8 +564,9 @@ class Runner:
     def _finish_pr(self, task: Task, repo_dir: Path, wt: Path, ident: list[str], step) -> None:
         finish_pr(self, task, repo_dir, wt, ident, step)
 
-    def _wait_for_tests(self, task: Task, sha: str, step, must_exist: bool = False) -> str:
-        return wait_for_tests(self, task, sha, step, must_exist=must_exist)
+    def _wait_for_tests(self, task: Task, sha: str, step, must_exist: bool = False,
+                        expects_ci: bool = False) -> str:
+        return wait_for_tests(self, task, sha, step, must_exist=must_exist, expects_ci=expects_ci)
 
     def _pick_reviewer(self, task: Task) -> str:
         return pick_reviewer(self.agents_available(), self.quota_left)

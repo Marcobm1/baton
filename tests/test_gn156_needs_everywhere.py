@@ -9,7 +9,7 @@ SCRIPT = (ROOT / "baton" / "static" / "needs-you.js").read_text(encoding="utf-8"
 PR = "https://github.com/u/demo/pull/7"
 
 
-def test_api_needs_lists_keys_titles_and_links(app):
+def test_api_needs_lists_keys_titles_and_links(app):  # noqa: F811  (the imported fixture)
     client, store = app()
     now = time.time()
     store.save_many([
@@ -25,7 +25,7 @@ def test_api_needs_lists_keys_titles_and_links(app):
     assert data["items"][0]["href"] == "/tasks/openpr" and "title" in data["items"][0]
 
 
-def test_api_needs_is_empty_when_nothing_waits(app):
+def test_api_needs_is_empty_when_nothing_waits(app):  # noqa: F811  (the imported fixture)
     client, _store = app()
     assert client.get("/api/needs").json() == {"keys": [], "items": []}
 

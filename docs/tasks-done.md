@@ -115,6 +115,10 @@ to these IDs; agents do not need to read it.
 - [x] [GN-103] 2026-12-03 Say on /machines and Telegram when Docker Desktop is down or crashed, with the known fix
 - [x] [GN-122] 2026-12-04 Make the test suite fast enough for the self-update
 - [x] [GN-139] 2026-12-07 Approve chat permissions from Telegram: Allow once / Deny
+- [x] [GN-141] 2026-12-07 A counter of caught background errors on /machines
+  Idea 6 of [ideas.md](docs/ideas.md): count the errors GN-58 now catches and logs, with the last few (time, where, one line), so silent failures show.
+  Check: tests that a caught error raises the count and shows on the page; no secrets or full tracebacks in the page.
+  Recommended: claude-code, sonnet, medium
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
@@ -159,6 +163,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-84] 2026-12-02 Read-only patch view on a task with a PR
 - [x] [GN-88] 2026-12-02 Accessible script-built menus and dialogs (keyboard, focus, 44 px targets)
 - [x] [GN-93] 2026-12-03 (Marco) Add `Analisis=C:\IA\pruebas-opencode\analisis-orca-t3code` to BATON_WORK_FOLDERS, restart (done by claude-code with Marco's permission; `Piloto` folder for HU-05 added too)
+- [x] [GN-142] 2026-12-07 Third review of T3 Code only: new features and UI/UX for Huo, with 4-5 Sonnet subagents
 
 ### Phone and everyday UX, from Orca and T3 Code (UX)
 - [x] [GN-107] 2026-12-03 Drafts survive in the task form, chat and Town Hall

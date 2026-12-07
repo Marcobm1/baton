@@ -6,6 +6,7 @@ sign-in. No real Docker here: `subprocess.run` is replaced by a fake CLI answer.
 """
 import json
 import subprocess
+import threading
 from pathlib import Path
 
 import pytest
@@ -111,6 +112,7 @@ def test_the_orchestration_probe_asks_for_the_sign_in(monkeypatch, docker_ready)
                         lambda agent, image, **kw: (seen.append((agent, image, kw)), [])[1])
     bridge = workflow_bridge.PolicyExecutionBridge.__new__(workflow_bridge.PolicyExecutionBridge)
     bridge.opencode_sandbox_image, bridge.sandbox_image = IMAGE, "agents:latest"
+    bridge._sandbox_missing, bridge._sandbox_lock = {}, threading.Lock()  # GN-135
     assert bridge._default_sandbox_ready("opencode") is True
     assert seen == [("opencode", IMAGE, {"signin": True})]
 

@@ -668,12 +668,14 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-07 (baton status compact)
 
 ### Done recently
+- 2026-12-07: GN-131 and GN-132: OpenCode in orchestration: option (a), full parity with Claude Code and Codex; build tasks GN-133 to GN-137 ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 - 2026-12-04: Docker Desktop starts outside the agents: every task prompt tells agents to start it only with the `Docker Desktop` scheduled task, never themselves ([docs](docs/docker-start.md)).
 - 2026-12-07: GN-130: `~/.baton/named-checks.json` set up for `Marcobm1/pilot-sandbox` (`unit-tests`, validated by `named_checks.load`); re-running objective A waits in Town Hall HU-17 for a second provider.
 - 2026-12-04: GN-128: OpenCode in orchestration compared three ways (Go auth volume, local models, off); recommends the Go volume, reviewer-only first; Marco decides in GN-131 ([docs](docs/opencode-orchestration.md)).
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-04 (claude-code): GN-128 follow-up: merged main; `start_goal` no longer announces a goal its first turn already ended (CI saw two "ended" events); test in `tests/test_chat_goal.py`.
 - 2026-12-04 (claude-code): GN-128: proposal [docs/opencode-orchestration.md](docs/opencode-orchestration.md) (credential, egress, HU-12 admission and risks per option); no code.
 - 2026-12-04 (claude-code): GN-125: `request_new_plan`, `mandate_refused` note, `new-plan` route and card on the objective page; tests in `tests/test_gn125_new_plan.py`.
 - 2026-12-04 (claude-code): GN-125 follow-up: merged main, made the GN-125 tests independent of the host's named checks.

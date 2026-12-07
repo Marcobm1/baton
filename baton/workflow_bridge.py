@@ -110,7 +110,9 @@ from .sandbox import (
     DEFAULT_AGENTS_SANDBOX_IMAGE,
     DEFAULT_SANDBOX_IMAGE,
     FULL_RULES,
+    OPENCODE_POLICY_PROVIDERS,
     find_hardlinks,
+    opencode_policy_config,
     safe_container_name,
     sandbox_check_docker_command,
     sandbox_policy_docker_command,
@@ -137,7 +139,7 @@ DEFAULT_QUOTA_FLOOR = 25          # % of the 5 h window that orchestration never
 DEFAULT_QUOTA_MAX_AGE = 15 * 60   # seconds: the oldest 5 h reading admission accepts (HU-14)
 # GN-134: the models a provider may run in orchestration, by prefix. OpenCode runs only
 # OpenCode Go models: others bill pay-as-you-go credits that no quota reading covers.
-ORCHESTRATION_MODEL_PREFIX = {"opencode": "opencode-go/"}
+ORCHESTRATION_MODEL_PREFIX = {"opencode": f"{OPENCODE_POLICY_PROVIDERS[0]}/"}
 DEFAULT_QUOTA_PER_TURN = 1        # declared worst case: one turn may use 1 % of the window
 # HU-10: a colleague answers one prompt (plan or review) with no workspace; three
 # agentic turns cover a draft with a retry. Each CLI enforces it (see below).
@@ -470,6 +472,10 @@ class PolicyExecutionBridge:
         self._colleague_holds: dict[str, tuple[str, int]] = {}
         # Egress routes of launched workers, {container_name: route}; closed when the run ends.
         self._egress_routes: dict[str, EgressRoute] = {}
+        # GN-135: missing sandbox steps from the last default probe, {agent: steps}.
+        # Own lock: the probe also runs inside `_evaluate_policy`, which holds `_lock`.
+        self._sandbox_missing: dict[str, list[dict[str, str]]] = {}
+        self._sandbox_lock = threading.Lock()
         self._lock = threading.Lock()
         self.runner.policy_bridge = self
 
@@ -508,21 +514,57 @@ class PolicyExecutionBridge:
     @staticmethod
     def _default_automation_allowed(agent: str) -> bool | None:
         # Fail closed for unknown agents; Gemini automation requires explicit opt-in until GN-66 settles.
-        # OpenCode is off too: its sandbox image starts with no credentials and the policy
-        # sandbox gives it no local-model provider, so every model it is asked for (lead,
-        # reviewer or worker) ends with "Model unavailable" (HU-05 pilot, 2026-12-04).
-        if agent in ("claude-code", "codex"):
+        # OpenCode was off from the HU-05 pilot (#239) until GN-135: its sandbox had no
+        # credentials, so every model ended with "Model unavailable". It now has its own
+        # sign-in volume (GN-133), which `_default_sandbox_ready` requires, and runs only
+        # OpenCode Go models (GN-134), so it may be lead, colleague and worker.
+        if agent in ("claude-code", "codex", "opencode"):
             return True
-        if agent in ("gemini", "opencode"):
+        if agent == "gemini":
             return False
         return None
 
     def _default_sandbox_ready(self, agent: str) -> bool | None:
         image = self.opencode_sandbox_image if agent == "opencode" else self.sandbox_image
         if agent != "opencode" and agent not in AGENT_SANDBOX_PROFILES:
-            return False
-        # Orchestration needs every agent signed in, OpenCode included (GN-133).
-        return len(sandbox_setup(agent, image, signin=True)) == 0
+            steps = [{"step": "unsupported", "command": ""}]
+        else:
+            # Orchestration needs every agent signed in, OpenCode included (GN-133).
+            steps = sandbox_setup(agent, image, signin=True)
+        # GN-135: kept so a refusal (and the page) can say what is missing,
+        # "not signed in" rather than a bare "not ready". No new Docker probe.
+        with self._sandbox_lock:
+            if steps:
+                self._sandbox_missing[agent] = steps
+            else:
+                self._sandbox_missing.pop(agent, None)
+        return not steps
+
+    def sandbox_missing(self) -> dict[str, list[dict[str, str]]]:
+        """What the last sandbox probe found missing, per agent (`sandbox_setup` steps)."""
+        with self._sandbox_lock:
+            return {agent: list(steps) for agent, steps in self._sandbox_missing.items()}
+
+    def sandbox_denial_text(self, agent: str) -> str:
+        """Why the sandbox is not ready for `agent`, from the last probe's first missing step."""
+        with self._sandbox_lock:
+            steps = self._sandbox_missing.get(agent) or []
+        step = steps[0] if steps else {}
+        command = step.get("command") or ""
+        kind = step.get("step")
+        if kind == "login":
+            return (f"{agent} is not signed in inside its Docker sandbox. "
+                    f"Sign in on this computer with `{command}`, then try again.")
+        if kind == "signin_check":
+            return (f"Baton could not ask whether {agent} is signed in inside its Docker sandbox. "
+                    f"Try again; if it keeps failing, sign in again with `{command}`.")
+        if kind == "image":
+            return f"The Docker sandbox image for {agent} is not built: {command}"
+        if kind == "start":
+            return f"Docker is not running, so the sandbox for {agent} cannot start."
+        if kind == "install":
+            return f"Docker is not installed, so {agent} has no sandbox."
+        return f"The Docker sandbox is not ready for {agent}."
 
     def _read_quota_left(self, agent: str) -> float | None:
         if self.quota_left is None:
@@ -599,7 +641,7 @@ class PolicyExecutionBridge:
         if self.automation_allowed(agent) is not True:
             return f"Automation is off or unknown for {agent}."
         if self.sandbox_ready(agent) is not True:
-            return f"The Docker sandbox is not ready for {agent}."
+            return self.sandbox_denial_text(agent)
         denial = self.turn_cap_denial(agent)
         if denial:
             return denial
@@ -1080,7 +1122,7 @@ class PolicyExecutionBridge:
         if turn_cap_denial is not None:
             return latest, primary, turn_cap_denial, False
         if self.sandbox_ready(request.worker_id) is not True:
-            return latest, primary, f"Docker sandbox isolation is not ready for {request.worker_id!r}.", False
+            return latest, primary, self.sandbox_denial_text(request.worker_id), False
         if self.quota_available(request.worker_id) is not True:
             return latest, primary, (
                 f"Provider quota unavailable or unknown for {request.worker_id!r}: "
@@ -1388,18 +1430,16 @@ class PolicyExecutionBridge:
             opencode_cfg = ""
             if task.agent == "opencode":
                 agent_name = "baton-policy-ro" if read_only else "baton-policy-rw"
-                opencode_cfg = json.dumps({
-                    "$schema": "https://opencode.ai/config.json",
-                    "agents": {
-                        agent_name: {
-                            "mode": "primary",
-                            "description": "Policy-governed Town Hall worker inside Docker sandbox",
-                            "permissions": READ_RULES if read_only else FULL_RULES,
-                            # HU-10: OpenCode stops the agent loop after this many steps.
-                            "steps": max_turns,
-                        }
-                    },
-                })
+                # GN-135: only the OpenCode Go provider loads (`enabled_providers`).
+                opencode_cfg = json.dumps(opencode_policy_config({
+                    agent_name: {
+                        "mode": "primary",
+                        "description": "Policy-governed Town Hall worker inside Docker sandbox",
+                        "permissions": READ_RULES if read_only else FULL_RULES,
+                        # HU-10: OpenCode stops the agent loop after this many steps.
+                        "steps": max_turns,
+                    }
+                }))
             image = self.opencode_sandbox_image if task.agent == "opencode" else self.sandbox_image
             extra_hosts = self._egress_hosts(task_spec)
             conn.execute(

@@ -1,6 +1,7 @@
 # How OpenCode could work in orchestration (GN-128, proposal, 2026-12-04)
 
-Status: **decided 2026-12-07: option (a), full parity** (see the end). Build tasks GN-133 to GN-137.
+Status: **decided 2026-12-07: option (a), full parity** (see the end). Built in GN-133 to GN-135;
+GN-136 and GN-137 are Marco's sign-in and live check.
 
 ## Where we are
 
@@ -209,3 +210,55 @@ Why the lowest window and not a separate check per window: every turn spends
 from all three at once, so the one that runs out first is the real limit, and
 the existing headroom arithmetic (left − floor − held ≥ quote) stays a single rule.
 Tests: `tests/test_gn134_opencode_admission.py`.
+
+## On for every role (GN-135, 2026-12-07)
+
+What changed:
+
+- **The switch.** `PolicyExecutionBridge._default_automation_allowed("opencode")`
+  is `True` again (#239 had set it to `False`). The switch alone does not let a
+  signed-out OpenCode run: the sandbox probe (`_default_sandbox_ready`) asks
+  `sandbox_setup(..., signin=True)` (GN-133), so without a sign-in every role
+  is refused before a container starts. Gemini stays off (GN-66).
+- **The policy config loads only OpenCode Go.** Both inline configs, the
+  worker's (`baton-policy-ro`/`-rw`, built in `build_sandbox_run`) and the
+  colleague's (Town Hall's `townhall-ro`, in `colleague_transport._opencode_config`),
+  now come from `sandbox.opencode_policy_config`, which sets
+  `"enabled_providers": ["opencode-go"]` (`OPENCODE_POLICY_PROVIDERS`).
+  GN-134's model rule (`opencode-go/*` only) uses the same constant.
+- **Egress unchanged:** `opencode.ai` and `models.dev`. `baton egress-check
+  opencode` passed on Marco's PC on 2026-12-07 after the change.
+- **Signed out says so.** The probe keeps the steps it found missing
+  (`sandbox_missing()`), so refusals read "opencode is not signed in inside its
+  Docker sandbox. Sign in on this computer with `baton sandbox-login opencode`"
+  instead of a bare "sandbox not ready" (and never reach the CLI's "Model
+  unavailable"). The same text is used by worker admission (Check 3 and the
+  start check) and by colleague admission (lead and reviewer turns). On the
+  objective page, the "Confirm the lead" card lists who was left out and why,
+  in the page's language; it reads the last probe and starts no Docker command.
+
+Why `enabled_providers` and not a `provider` block: OpenCode Go is a built-in
+provider (it comes from `models.dev`), so it needs no `provider` entry with a URL.
+Checked on `@opencode/cli` 2.4.1 (2026-12-07): with
+`OPENCODE_CONFIG_CONTENT='{"enabled_providers":["opencode-go"]}'`,
+`opencode models --standalone` lists only the 29 `opencode-go/*` models (without
+it: also `opencode/*` Zen and the `local-*` models). An empty
+`"provider": {"opencode-go": {}}` is accepted but changes nothing. So even if
+the volume held a key for another provider, that provider does not load, which
+backs up GN-134's admission rule inside the container.
+
+What the roles look like now:
+
+| Role | How OpenCode runs | Model |
+| --- | --- | --- |
+| Lead (plan) | `ContainedColleagueAdapter`, read-only, empty folder, `townhall-ro`, 3 steps | the one typed when confirming the lead |
+| Colleague (review) | same transport; reviews when it is the active lead and is not the worker | the lead's model |
+| Worker | `build_sandbox_run`, `baton-policy-ro` or `-rw`, steps = mandate turn cap | the one typed when approving the mandate |
+
+An OpenCode colleague still needs a model: only the active lead has one, so it
+reviews only as the lead (unchanged from before).
+
+Tests: `tests/test_gn135_opencode_roles.py`, with `tests/fake_opencode_cli.py`
+as the CLI (signed in to OpenCode Go only, says "Model unavailable" for any
+other provider). Next: Marco rebuilds the image and signs in (GN-136), then a
+live check (GN-137).

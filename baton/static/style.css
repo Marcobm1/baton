@@ -1176,6 +1176,14 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
 .task-row.is-refused[data-hint]::after { background: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .queue-sorting .task-row[data-queue-id] { transition: none; } }
 
+/* GN-150: a row that changed in a live update is tinted for 1.6 s (live.js removes the class).
+   An inset shadow, so it sits over the row's own background ("New", status) without replacing it.
+   Under reduced motion the global rule stops the fade and the tint simply stays until removed. */
+.live-changed { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 16%, transparent);
+  animation: live-changed 1.6s ease-out forwards; }
+@keyframes live-changed { 0%, 35% { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 16%, transparent); }
+  100% { box-shadow: inset 0 0 0 100vmax transparent; } }
+
 /* Empty states with a next step (GN-87). */
 .empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem;
   padding: 1.5rem 1.6rem; margin: .8rem 0; background: var(--panel); border: 1px solid var(--line);

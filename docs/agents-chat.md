@@ -220,7 +220,8 @@ interactive protocols:
     `acceptForSession`) or `"decline"` / `"cancel"`.
   - Ignores all `account/*` notifications (`planType`, account info).
   - **Windows caveat:** an approved Codex command runs with write access as
-    the host Windows user even under `sandbox: "read-only"`.
+    the host Windows user even under `sandbox: "read-only"`. How Confirm could
+    leave the host: [confirm-on-host.md](confirm-on-host.md) (GN-138).
 - **Session resume across restarts (`baton/db.py`, `chat_sessions` table):**
   - Baton saves minimal session metadata (`session_id`, `agent`, `folder_key`,
     `folder_label`, `model`, `effort`, first-prompt `title`, `updated_at` — zero

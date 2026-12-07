@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m with context %}
 {% block title %}{{ task.title }} · {{ title }}{% endblock %}
 {% block mobile_loc -%}
   {% set proj_label = (task.repo|repo_label).rsplit('/', 1)[-1] if task.repo else '' %}
@@ -22,11 +23,29 @@
     {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
     {% if task.diff_stat %} · <span class="diff-chip"><span class="diff-ins">+{{ task.diff_stat.insertions }}</span> <span class="diff-del">-{{ task.diff_stat.deletions }}</span> · {{ task.diff_stat.files }} {{ t.files_changed }}</span>{% endif %}</p>
 
+  {% if merge_result %}
+  {# GN-160: what "Merge now" did; on a refusal, a plain link reloads the page without ?merge=. #}
+  <div class="merge-result">{{ m.notice(merge_result.kind, merge_result.text) }}{% if merge_result.kind == 'warn' %}
+    <a class="btn ghost small" href="/tasks/{{ task.id|urlencode }}">{{ t.merge_now_reload }}</a>{% endif %}</div>
+  {% endif %}
   {% if next_step %}
   {# GN-111: one primary action with its reason; the other actions below stay secondary.
      Plain links: a follow-up opens the editable New task form, never the queue directly. #}
   <section class="next-step next-{{ next_step.kind }}" aria-label="{{ t.next_step_label }}" data-next-step="{{ next_step.kind }}">
-    {% if next_step.href %}<a class="btn next-step-primary" href="{{ next_step.href }}">{{ next_step.label }}{% if next_step.kind == 'merge' %} ↗{% endif %}</a>
+    {% if next_step.kind == 'merge_now' %}
+    {# GN-160: a form, not a link: CSRF, the head commit the page shows (GitHub refuses the
+       merge if the branch moved since) and two taps naming the PR and its short SHA
+       (static/task-live.js; without scripts the button merges at once). #}
+    <form method="post" action="/tasks/{{ task.id|urlencode }}/merge" class="merge-now-form two-step" data-two-step>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="sha" value="{{ next_step.sha }}">
+      <button type="submit" class="btn next-step-primary" data-step-go
+              data-confirm="{{ t.merge_now_confirm.format(number=next_step.number, sha=next_step.short_sha) }}">{{ next_step.label }}</button>
+      <button type="button" class="btn ghost small" data-step-keep hidden>{{ t.merge_now_keep }}</button>
+      <span class="small two-step-hint" data-step-hint role="status"
+            data-text="{{ t.merge_now_hint.format(number=next_step.number, sha=next_step.short_sha, base=task.base or t.next_base_branch) }}"></span>
+    </form>
+    {% elif next_step.href %}<a class="btn next-step-primary" href="{{ next_step.href }}">{{ next_step.label }}{% if next_step.kind == 'merge' %} ↗{% endif %}</a>
     {% else %}<span class="next-step-done">{{ icon('check') }} {{ next_step.label }}</span>{% endif %}
     <span class="next-step-reason small muted">{{ next_step.reason }}</span>
     {% if next_step.others %}
@@ -282,7 +301,7 @@
 {% if pr_files_url %}
 <script src="/static/pr-patch.js?v={{ css_v }}" defer></script>
 {% endif %}
-{% if task.status in ['queued', 'running'] %}
+{% if task.status in ['queued', 'running'] or (next_step and next_step.kind == 'merge_now') %}
 <script src="/static/task-live.js?v={{ css_v }}" defer></script>
 {% endif %}
 {% endblock %}

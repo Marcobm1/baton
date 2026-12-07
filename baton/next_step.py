@@ -13,7 +13,8 @@ state, the quota windows), and says why in a short muted line:
   failed, anything else           -> "Retry as follow-up"
   PR open with merge conflicts    -> "Resolve conflicts" (prefilled follow-up)
   PR open, checks failed          -> "Fix N failing checks" (prefilled follow-up)
-  PR open, checks passed, clean   -> "Open PR to merge"
+  PR open, checks passed, clean   -> "Merge now" (GN-160) when Baton may merge it here,
+                                     otherwise "Open PR to merge"
   anything else                   -> None (the page stays as it was)
 
 Every button is a plain link, so the page keeps working without scripts, and a
@@ -24,7 +25,7 @@ from __future__ import annotations
 
 from urllib.parse import urlencode
 
-from .agents import AGENTS
+from .agents import AGENTS, REVIEWED_AGENTS
 from .quotas import next_reset
 from .task_card import failure_kind, short_duration
 from .task_store import Task, is_task_branch
@@ -35,6 +36,29 @@ from .task_store import Task, is_task_branch
 QUOTA_PROVIDER = {"claude-code": "claude", "codex": "codex", "gemini": "gemini", "opencode": "opencode"}
 
 FOLLOWUP_STEPS = ("retry", "checks", "conflicts", "continue")
+
+# GN-160: GitHub's `mergeable_state` values that mean "nothing stands in the way".
+# "blocked" (a required review or another protection rule), "behind" (must be
+# brought up to date first), "dirty", "draft" and "unknown" never offer Merge now.
+MERGE_NOW_STATES = ("clean", "has_hooks", "unstable")
+
+
+def can_merge_now(task: Task, pr_state: dict | None) -> bool:
+    """GN-160: may the task page merge this PR itself, at the head it shows?
+
+    Only a finished run ("done": Baton no longer works on the branch), an open,
+    ready (not draft) PR whose checks all passed, with no conflicts, a known head
+    commit, and that GitHub says nothing blocks. Never where a review is still
+    required: OpenCode and local AI only merge after Claude Code approves, so their
+    open PR is left to the owner on GitHub; a review GitHub requires shows as
+    "blocked"."""
+    pr_state = pr_state or {}
+    return (task.status == "done" and not task.merged and bool(task.pr_url)
+            and task.agent not in REVIEWED_AGENTS
+            and pr_state.get("state") == "open" and not pr_state.get("draft")
+            and pr_state.get("checks_state") == "passed" and pr_state.get("conflicts") == "none"
+            and pr_state.get("merge_state") in MERGE_NOW_STATES
+            and bool(pr_state.get("head_sha")))
 
 
 def followup_href(task_id: str, step: str, agent: str = "") -> str:
@@ -88,7 +112,8 @@ def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
     """The page's primary next step, or None.
 
     Returns {"kind", "label", "href", "reason", "others"}: `href` is "" for the
-    merged label; `others` are secondary alternatives ({"label", "href", "note"}),
+    merged label and for "merge_now" (a form, which also carries "number", "sha"
+    and "short_sha"); `others` are secondary alternatives ({"label", "href", "note"}),
     only for a usage limit. `available` and `windows` are only needed (and only
     read by the route) when the run stopped on a usage limit."""
     name = AGENTS.get(task.agent, task.agent)
@@ -123,6 +148,10 @@ def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
     if pr_state.get("checks_state") == "passed" and pr_state.get("conflicts") == "none" and task.pr_url:
         total = sum(len(checks.get(k) or []) for k in ("passed", "failed", "pending"))
         reason = t["next_merge_reason"].format(n=total)
+        if can_merge_now(task, pr_state):
+            sha = pr_state["head_sha"]
+            return {"kind": "merge_now", "label": t["next_merge_now"], "href": "", "reason": reason,
+                    "others": [], "number": pr_state.get("number"), "sha": sha, "short_sha": sha[:7]}
         if pr_state.get("draft"):
             reason += " " + t["next_merge_draft"]
         return {"kind": "merge", "label": t["next_merge"], "href": task.pr_url, "reason": reason, "others": []}

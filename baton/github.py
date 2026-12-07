@@ -222,7 +222,8 @@ class Hub:
         ("" | "none" | "conflicting" | "unknown"), checks_state
         ("" | "passed" | "failed" | "pending" | "none" | "unavailable"),
         checks ({"passed", "failed", "pending"}), and error. An open PR with
-        a head commit also carries head_sha: the commit the patch view shows (GN-84).
+        a head commit also carries head_sha: the commit the patch view shows (GN-84),
+        and merge_state: GitHub's raw `mergeable_state` (GN-160).
         """
         if not self.settings.github_token:
             return None
@@ -312,6 +313,9 @@ class Hub:
                     "number": number, "state": "open", "draft": draft,
                     "conflicts": conflicts, "checks_state": checks_state,
                     "checks": checks, "error": "", "head_sha": head_sha,
+                    # GN-160: GitHub's own word ("clean", "blocked" when a review or
+                    # another protection rule still stands, "behind"...).
+                    "merge_state": mergeable_state,
                 }
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
             _log.warning("Could not read PR %s#%s: %s", repo, number, exc.__class__.__name__)

@@ -37,14 +37,8 @@
                transition: border-color .12s; }
 .mach-drawer:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
 .mach-drawer summary { cursor: pointer; font-weight: 600; font-size: .92rem; display: flex;
-                       align-items: center; gap: .6rem; flex-wrap: wrap; list-style: none; }
+                       align-items: center; gap: .6rem; flex-wrap: wrap; }
 .mach-drawer summary > :nth-child(2) { margin-left: auto; }
-.mach-drawer summary::-webkit-details-marker { display: none; }
-.mach-drawer summary::after { content: "›"; margin-left: .2rem; color: var(--faint); font-size: 1.05rem; line-height: 1;
-                              transition: transform .15s ease; }
-.mach-drawer summary:has(> :only-child)::after,
-.mach-drawer summary:empty::after { margin-left: auto; }
-.mach-drawer[open] summary::after { transform: rotate(90deg); }
 .mach-drawer-body { margin-top: .7rem; display: flex; flex-direction: column; gap: .5rem; }
 .mach-drawer-body p { margin: 0; }
 .mach-drawer-body form { margin: 0; }

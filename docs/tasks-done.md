@@ -120,6 +120,7 @@ to these IDs; agents do not need to read it.
   Idea 6 of [ideas.md](docs/ideas.md): count the errors GN-58 now catches and logs, with the last few (time, where, one line), so silent failures show.
   Check: tests that a caught error raises the count and shows on the page; no secrets or full tracebacks in the page.
   Recommended: claude-code, sonnet, medium
+- [x] [GN-145] 2026-12-07 Local-model approval reminders reach Telegram
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
@@ -203,3 +204,11 @@ to these IDs; agents do not need to read it.
 - [x] [GN-134] 2026-12-07 OpenCode admission: only `opencode-go/*` models, and Go's week and month windows count too (after: GN-133)
   Merged in #264. Its run deleted this line instead of ticking it, so GN-135's `after: GN-134` pointed at an unknown ID and held the queue; restored here by Claude.
 - [x] [GN-135] 2026-12-07 Turn OpenCode on in orchestration as lead, colleague and worker (after: GN-133, GN-134)
+
+### Ideas from T3 Code, third pass (T3)
+- [x] [GN-146] 2026-12-07 Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
+- [x] [GN-147] 2026-12-07 Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
+  On coarse pointers: fields at 16 px (no zoom on focus), a `:active` press effect (off under reduced motion), invisible 44 px hit areas.
+  One rotating chevron for every `<details>`; `theme-color` follows Huo's own theme choice; pulses pause while the tab is hidden.
+  Check: `pytest -q` (incl. `tests/test_design.py`); details in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+  Recommended: claude-code, sonnet, medium

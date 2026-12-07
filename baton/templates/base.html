@@ -124,7 +124,7 @@
 {% set tab_keys = ['projects', 'tasks', 'chat', 'quotas'] %}
 {% set nav_label = namespace(text=title) %}
 {% for key, href, label in sections %}{% if key == nav %}{% set nav_label.text = label %}{% endif %}{% endfor %}
-<div class="shell" data-needs-you="{{ needs_keys|join(' ') }}" data-needs-fmt="{{ t.needs_you_badge }}">
+<div class="shell" data-needs-you="{{ needs_keys|join(' ') }}" data-needs-fmt="{{ t.needs_you_badge }}" data-needs-toast="{{ t.needs_you_toast }}" data-needs-open="{{ t.needs_you_open }}">
   <aside class="sidebar">
     <div class="side-top">
       <a class="brand" href="/" title="{{ title }}">

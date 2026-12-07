@@ -115,3 +115,19 @@ Failures are not in it: they are not waiting on a decision.
 Left out (spec P12): a Telegram reminder when a snooze ends; the item simply
 comes back. Tests: `tests/test_gn155_snooze.py` (keys, routes, Spanish, and an
 opt-in Chromium check at 360 px with `BATON_VISUAL_SMOKE=1`).
+
+## Needs you everywhere (GN-156, 2026-12-07)
+
+`GET /api/needs` (`routes/tasks.py`) returns `{"keys": [...], "items": [{key, href, title}]}`
+for what waits on the owner (the badge's definition, oldest first, at most 50), with
+`Cache-Control: no-store`. It sits behind the same sign-in as every page.
+`needs-you.js` polls it every 30 s while the page is visible, and once when the
+page becomes visible again. Each answer replaces the page's keys, so the Tasks
+badge is right on every page, and the title becomes "(2) Huo" (count of keys not
+seen and not snoozed on this device). A key that was not on the page at load, not
+in a live `/tasks` update, and not in an earlier poll is new: if it is also
+unseen and not snoozed, one `BatonNotify` toast says "Needs you: <title>" with
+an "Open" button (several at once: the first plus "(+N)"). The keys on load are
+the silent baseline, so opening a page never toasts. A failed poll is ignored;
+the next one tries again. Left out: the app-icon badge (`setAppBadge`), which
+would go stale once the app closes. Tests: `tests/test_gn156_needs_everywhere.py`.

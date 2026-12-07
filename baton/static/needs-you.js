@@ -25,6 +25,10 @@
 //   [data-next-for-you]      "Next for you: … →": the first link not put off
 //
 // A put-off "Your turn" key also leaves the badge and the "new for you" bar.
+//
+// GN-156, on every page: while the page is visible, GET /api/needs every 30 s keeps the
+// keys (so the badge) right, puts the count in the title ("(2) Huo") and shows one toast
+// for a key not seen before. The keys on load are the silent baseline.
 (function () {
   "use strict";
   var STORE = "baton-needs-seen";
@@ -213,6 +217,8 @@
     paint();
   }
 
+  var baseTitle = document.title.replace(/^\(\d+\)\s/, "");
+
   function paint() {
     var seen = readSeen(), map = readSnooze();
     var unseen = keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map); });
@@ -238,8 +244,47 @@
       var mark = row.querySelector(".needs-new");
       if (mark) mark.hidden = !fresh;
     });
+    var wanted = n ? "(" + n + ") " + baseTitle : baseTitle;
+    if (document.title !== wanted) document.title = wanted;
     paintSnooze(map);
   }
+
+  // ------------------------------------------------------------------ everywhere (GN-156)
+  var known = {};   // keys already met on this page: only a key outside it can toast
+  keys().forEach(function (k) { known[k] = true; });
+  var polling = false;
+
+  function announce(items) {
+    var seen = readSeen(), map = readSnooze(), fresh = [];
+    items.forEach(function (x) {
+      if (known[x.key]) return;
+      known[x.key] = true;
+      if (seen.indexOf(x.key) < 0 && !isSnoozed(x.key, map)) fresh.push(x);
+    });
+    if (!fresh.length || !window.BatonNotify) return;
+    var first = fresh[0];
+    var text = fmt(shell.dataset.needsToast, first.title || first.key) + (fresh.length > 1 ? " (+" + (fresh.length - 1) + ")" : "");
+    window.BatonNotify.toast(text, { kind: "info", action: {
+      label: shell.dataset.needsOpen || "Open", onClick: function () { window.location.href = first.href; } } });
+  }
+
+  function poll() {
+    if (polling || document.hidden) return;
+    polling = true;
+    fetch("/api/needs", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.keys)) return;
+        shell.dataset.needsYou = data.keys.join(" ");
+        writeSeen(readSeen());
+        announce(Array.isArray(data.items) ? data.items : []);
+        paint();
+      })
+      .catch(function () { /* offline or a slow link: the next poll tries again (GN-151 shows the state) */ })
+      .then(function () { polling = false; });
+  }
+  setInterval(poll, 30000);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
 
   // A task page that waits on the owner: seen by opening it.
   var opened = Array.prototype.map.call(document.querySelectorAll("[data-needs-seen]"),
@@ -283,7 +328,10 @@
   // The /tasks list was updated in place: its fresh keys replace the page's.
   document.addEventListener("baton:live", function () {
     var fresh = document.querySelector("[data-needs-you-live]");
-    if (fresh) shell.dataset.needsYou = fresh.getAttribute("data-needs-you-live") || "";
+    if (fresh) {
+      shell.dataset.needsYou = fresh.getAttribute("data-needs-you-live") || "";
+      keys().forEach(function (k) { known[k] = true; });   // the list showed them: no toast
+    }
     paint();
   });
   // Another tab marked something seen or put something off.

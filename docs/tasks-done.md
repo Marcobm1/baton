@@ -221,3 +221,6 @@ to these IDs; agents do not need to read it.
 - [x] [GN-154] 2026-12-07 Sign out all devices from /machines
 - [x] [GN-160] 2026-12-07 "Merge now" on the task page with the head-SHA guard (after: GN-152)
 - [x] [GN-149] 2026-12-07 Font-size and radius tokens, checked by `test_design.py` (after: GN-147)
+- [x] [GN-151] 2026-12-07 A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
+- [x] [GN-155] 2026-12-07 Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
+- [x] [GN-156] 2026-12-07 Needs-you count and title on every page, toast for new items (after: GN-155)

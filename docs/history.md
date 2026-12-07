@@ -668,8 +668,10 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-07 (baton status compact)
 
 ### Done recently
+- 2026-12-07: GN-130: `~/.baton/named-checks.json` set up for `Marcobm1/pilot-sandbox` (`unit-tests`, validated by `named_checks.load`); re-running objective A waits in Town Hall HU-17 for a second provider.
 - 2026-12-04: GN-128: OpenCode in orchestration compared three ways (Go auth volume, local models, off); recommends the Go volume, reviewer-only first; Marco decides in GN-131 ([docs](docs/opencode-orchestration.md)).
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-04 (claude-code): GN-125 follow-up: merged main, made the GN-125 tests independent of the host's named checks.
 - 2026-12-04 (claude-code): GN-116 follow-up: merged main, fixed ruff errors that failed the PR's lint job.

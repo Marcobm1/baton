@@ -319,6 +319,7 @@ no host folder, no terminal):
 | Claude Code | `claude auth status --text` | exit 0 | exit 1 ("Not logged in") |
 | Codex | `codex login status` | exit 0 | exit 1 ("Not logged in") |
 | Gemini (`agy`) | `agy models` | lists `gemini-*` models | lists none |
+| OpenCode (orchestration only, GN-133) | `opencode auth list --standalone --format json` | lists an `opencode`/`opencode-go` item with a connection | `[]` (exit 0 either way) |
 
 agy 1.5 has no status command. Without a sign-in it skips fetching models
 ("Auth mode is unspecified" in its log), so an empty list means "not signed

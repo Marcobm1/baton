@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Build OpenCode's sandbox sign-in (GN-133), then its admission and orchestration switch
+next: "OpenCode admission: only `opencode-go/*` models, and Go's week and month windows count too"
 updated: 2026-12-07
 updated_by: claude-code
 open_source: true
@@ -14,8 +14,8 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-133: OpenCode's sandbox sign-in volume, `baton sandbox-login opencode` and a sign-in check that reads `opencode auth list --format json` ([docs](docs/opencode-orchestration.md#the-sign-in-volume-gn-133-2026-12-07)).
 - 2026-12-07: GN-131 and GN-132: OpenCode in orchestration: option (a), full parity with Claude Code and Codex; build tasks GN-133 to GN-137 ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
-- 2026-12-07: GN-130: `~/.baton/named-checks.json` set up for `Marcobm1/pilot-sandbox` (`unit-tests`, validated by `named_checks.load`); re-running objective A waits in Town Hall HU-17 for a second provider.
 - 2026-12-04: Docker Desktop starts outside the agents: every task prompt tells agents to start it only with the `Docker Desktop` scheduled task, never themselves ([docs](docs/docker-start.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
@@ -24,11 +24,6 @@ links:
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 
 ### Orchestration fixes from the HU-05 pilot (HP)
-- [ ] [GN-133] OpenCode sandbox sign-in: an auth volume like Claude Code and Codex (after: GN-132)
-  Add `AGENT_SANDBOX_PROFILES["opencode"]` (volume `baton-sandbox-opencode-auth` at OpenCode's data folder through `XDG_DATA_HOME`),
-  `baton sandbox-login opencode`, and a sign-in check that asks the CLI, as GN-67 does ([option (a)](docs/opencode-orchestration.md#a-a-dedicated-opencode-auth-volume-like-claude-code-and-codex)).
-  Check: tests with a fake CLI for signed in, signed out and no volume; `baton check STATUS.md` is ok.
-  Recommended: claude-code, opus, medium
 - [ ] [GN-134] OpenCode admission: only `opencode-go/*` models, and Go's week and month windows count too (after: GN-133)
   Today admission uses the agent name only and the Go 5h window. Refuse other OpenCode models with a clear reason,
   and refuse when the week or month reading is below the floor; keep the 15-minute freshness rule (HU-12, HU-14).
@@ -39,7 +34,7 @@ links:
   `opencode-go` provider; egress stays `opencode.ai` and `models.dev`. Signed out, the page says "not signed in", not "Model unavailable".
   Check: tests with a fake CLI for each role; `baton egress-check opencode` still passes.
   Recommended: claude-code, opus, high
-- [ ] [GN-136] (Marco) Sign in OpenCode Go inside the sandbox with `baton sandbox-login opencode` (after: GN-133)
+- [ ] [GN-136] (Marco) Rebuild `baton-opencode-sandbox`, then sign in OpenCode Go with `baton sandbox-login opencode` (after: GN-133)
 - [ ] [GN-137] (Marco) Live check: OpenCode as worker and as reviewer in one read-only objective (after: GN-135, GN-136)
   As GN-106, with Claude Code: the reviewer's verdict comes from OpenCode. Then Town Hall HU-17 can use OpenCode as its reviewer.
 
@@ -85,9 +80,9 @@ links:
 - 2026-12-04 (claude-code): GN-129: a check name means only what the owner's `named-checks.json` says per workspace (argv, no shell); unknown names refuse at the mandate and Check 3/4; checks run read-only with no network after Check 6 ([docs](docs/named-checks.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-133: `AGENT_SANDBOX_PROFILES["opencode"]`, `sandbox_setup(signin=)`, opencode image data folder, `sandbox-login opencode`; tests in `tests/test_opencode_sandbox_signin.py`.
 - 2026-12-07 (claude-code): GN-130 named-checks file on the host; GN-131 decision recorded; GN-132 mapped GN-133 to GN-137; new tasks GN-138 to GN-141.
 - 2026-12-04 (claude-code): `DOCKER_RULE` in `baton/agents.py`, added to the task and work-folder prompts; test `tests/test_docker_start_rule.py`; cause and fix in `docs/docker-start.md`.
 - 2026-12-04 (claude-code): GN-128 follow-up: merged main; `start_goal` no longer announces a goal its first turn already ended (CI saw two "ended" events); test in `tests/test_chat_goal.py`.
 - 2026-12-04 (claude-code): GN-128: proposal [docs/opencode-orchestration.md](docs/opencode-orchestration.md) (credential, egress, HU-12 admission and risks per option); no code.
 - 2026-12-04 (claude-code): GN-125: `request_new_plan`, `mandate_refused` note, `new-plan` route and card on the objective page; tests in `tests/test_gn125_new_plan.py`.
-- 2026-12-04 (claude-code): GN-125 follow-up: merged main, made the GN-125 tests independent of the host's named checks.

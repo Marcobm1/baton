@@ -13,6 +13,7 @@ Runs OpenCode ACP inside a disposable Linux container with:
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 import logging
 import os
 import re
@@ -78,7 +79,24 @@ AGENT_SANDBOX_PROFILES: dict[str, AgentSandboxProfile] = {
         # models ("Auth mode is unspecified" in its log) and lists none.
         status_cmd=("agy", "models"),
     ),
+    # GN-133: OpenCode keeps its credentials and session database in
+    # $XDG_DATA_HOME/opencode. An absolute XDG_DATA_HOME keeps that path on the
+    # volume even when the policy sandbox runs it with `--user`/`HOME=/tmp` on Linux.
+    # `--standalone` runs OpenCode's server inside the command instead of the
+    # background service, which a throwaway container does not have.
+    "opencode": AgentSandboxProfile(
+        volume="baton-sandbox-opencode-auth",
+        mount_dst="/home/agent/.local/share",
+        env={"XDG_DATA_HOME": "/home/agent/.local/share"},
+        login_cmd=("opencode", "auth", "login", "--standalone"),
+        # @opencode/cli 2.4.1 exits 0 signed in or not; the JSON list of
+        # integrations is empty ("[]") without a sign-in (checked 2026-12-07).
+        status_cmd=("opencode", "auth", "list", "--standalone", "--format", "json"),
+    ),
 }
+
+# Integrations whose stored sign-in lets OpenCode use OpenCode Go models (GN-133).
+OPENCODE_SIGNIN_IDS = ("opencode", "opencode-go")
 
 # Allowed inside the isolated Docker container only: read, edit, and run shell
 # commands in /workspace without asking, while still denying git push/commit,
@@ -188,7 +206,7 @@ def docker_running() -> bool:
         return False
 
 
-def sandbox_setup(agent: str, image: str) -> list[dict[str, str]]:
+def sandbox_setup(agent: str, image: str, *, signin: bool | None = None) -> list[dict[str, str]]:
     """What is still missing before All permissions can start for `agent`, in the
     order to fix it (GN-46). Empty when everything is ready.
 
@@ -198,8 +216,14 @@ def sandbox_setup(agent: str, image: str) -> list[dict[str, str]]:
     the sandbox: no volume, or its own CLI says so, GN-67) and `signin_check`
     (the CLI could not be asked). Only the first missing ones are listed: without
     a running Docker, the image and the login cannot be checked yet.
+
+    `signin` says whether the sign-in counts. By default it does for every agent
+    with an auth volume except OpenCode: its chat sandbox runs local models with
+    no credentials, so only the policy sandbox asks for OpenCode's (GN-133).
     """
     profile = AGENT_SANDBOX_PROFILES.get(agent)
+    if signin is None:
+        signin = agent != "opencode"
     if agent != "opencode" and profile is None:
         return [{"step": "unsupported", "command": ""}]
     if not find_docker():
@@ -211,7 +235,7 @@ def sandbox_setup(agent: str, image: str) -> list[dict[str, str]]:
         dockerfile = "opencode-sandbox" if agent == "opencode" else "agents-sandbox"
         steps.append({"step": "image",
                       "command": f"docker build -f docker/{dockerfile}.Dockerfile -t {image or 'IMAGE'} ."})
-    if profile is not None:
+    if profile is not None and signin:
         login = f"baton sandbox-login {agent}"
         if not docker_volume_exists(profile.volume):
             steps.append({"step": "login", "command": login})
@@ -292,12 +316,14 @@ def _ask_signed_in(agent: str, image: str) -> bool | None:
     name = f"baton-signin-{agent}-{uuid.uuid4().hex[:8]}"
     cmd = sandbox_signin_command(agent, image, container_name=name)
     gemini = agent == "gemini"
+    reads_output = agent in ("gemini", "opencode")
     try:
         r = subprocess.run(
             cmd,
-            # Only agy's model names are read. Claude's and Codex's answers can name
-            # the account, so they are thrown away and only the exit code counts.
-            stdout=subprocess.PIPE if gemini else subprocess.DEVNULL,
+            # Only agy's model names and OpenCode's integration ids are read. Claude's
+            # and Codex's answers can name the account, so they are thrown away and
+            # only the exit code counts.
+            stdout=subprocess.PIPE if reads_output else subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             text=True, encoding="utf-8", errors="replace",
             timeout=SIGNIN_CHECK_TIMEOUT, stdin=subprocess.DEVNULL, **_NO_WINDOW,
@@ -315,6 +341,11 @@ def _ask_signed_in(agent: str, image: str) -> bool | None:
             _log.warning("Sign-in check for gemini ended with exit code %s", r.returncode)
             return None
         return any(_AGY_MODEL_LINE.match(line.strip("\r\n ")) for line in (r.stdout or "").splitlines())
+    if agent == "opencode":
+        if r.returncode != 0:
+            _log.warning("Sign-in check for opencode ended with exit code %s", r.returncode)
+            return None
+        return _opencode_signed_in(r.stdout or "")
     if r.returncode == 0:
         return True
     if r.returncode == 1:
@@ -322,6 +353,24 @@ def _ask_signed_in(agent: str, image: str) -> bool | None:
     # 125-127: Docker could not start the container, or the command is missing.
     _log.warning("Sign-in check for %s ended with exit code %s", agent, r.returncode)
     return None
+
+
+def _opencode_signed_in(output: str) -> bool | None:
+    """True when `opencode auth list --format json` lists an OpenCode sign-in with at
+    least one connection, False for none, None for an answer that is not that list.
+    Only the integration ids are looked at; labels and methods are ignored."""
+    try:
+        data = json.loads(output)
+    except ValueError:
+        _log.warning("Sign-in check for opencode did not answer with JSON")
+        return None
+    if not isinstance(data, list):
+        _log.warning("Sign-in check for opencode answered with an unexpected shape")
+        return None
+    return any(
+        isinstance(item, dict) and item.get("id") in OPENCODE_SIGNIN_IDS and bool(item.get("connections"))
+        for item in data
+    )
 
 
 def _refresh_signed_in(agent: str, image: str) -> bool | None:
@@ -550,7 +599,7 @@ def sandbox_policy_docker_command(
         Docker network would reach the whole internet;
       - dropped Linux capabilities, `no-new-privileges`, PID and memory caps;
       - allowlisted environment only (rejects `BATON_*`, `GITHUB_*`, `GH_*`);
-      - dedicated single-agent auth volume (or inline OpenCode config).
+      - dedicated single-agent auth volume (plus the inline config for OpenCode).
     """
     if egress_mode not in ("none", "provider"):
         raise ValueError(f"Unsupported sandbox egress mode: {egress_mode!r}")
@@ -591,7 +640,7 @@ def sandbox_policy_docker_command(
     if profile is not None:
         for k, v in profile.env.items():
             args.extend(["-e", f"{k}={v}"])
-    elif opencode_config_json:
+    if agent == "opencode" and opencode_config_json:
         args.extend(["-e", f"OPENCODE_CONFIG_CONTENT={opencode_config_json}"])
     for k, v in (extra_env or {}).items():
         upper = k.upper()

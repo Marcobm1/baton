@@ -190,3 +190,4 @@ to these IDs; agents do not need to read it.
   Marco: (a), and OpenCode works like the other families: lead, colleague and worker, volume mounted as Claude Code's and Codex's ([decision](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 - [x] [GN-132] 2026-12-07 Map the build tasks for the OpenCode option Marco chooses (after: GN-131, GN-130)
   Mapped by Claude: GN-133 to GN-137.
+- [x] [GN-133] 2026-12-07 OpenCode sandbox sign-in: an auth volume like Claude Code and Codex

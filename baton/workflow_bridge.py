@@ -515,7 +515,8 @@ class PolicyExecutionBridge:
         image = self.opencode_sandbox_image if agent == "opencode" else self.sandbox_image
         if agent != "opencode" and agent not in AGENT_SANDBOX_PROFILES:
             return False
-        return len(sandbox_setup(agent, image)) == 0
+        # Orchestration needs every agent signed in, OpenCode included (GN-133).
+        return len(sandbox_setup(agent, image, signin=True)) == 0
 
     def _read_quota_left(self, agent: str) -> float | None:
         if self.quota_left is None:

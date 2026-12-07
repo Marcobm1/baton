@@ -305,7 +305,10 @@ def cmd_sandbox_login(args) -> int:
     from .sandbox import AGENT_SANDBOX_PROFILES, docker_available, find_docker, sandbox_login_command
 
     s = _settings()
-    image = args.image or s.agents_sandbox_image
+    # OpenCode lives in its own image (GN-133); the other CLIs share the agents image.
+    opencode = args.agent == "opencode"
+    image = args.image or (s.sandbox_image if opencode else s.agents_sandbox_image)
+    dockerfile = "opencode-sandbox" if opencode else "agents-sandbox"
     if not find_docker():
         print("Docker CLI was not found on PATH. Install Docker Desktop first.", file=sys.stderr)
         return 1
@@ -313,7 +316,7 @@ def cmd_sandbox_login(args) -> int:
         print(
             f"Sandbox image '{image}' is not built locally yet.\n"
             f"Build it from the repository root with:\n"
-            f"  docker build -f docker/agents-sandbox.Dockerfile -t {image} .",
+            f"  docker build -f docker/{dockerfile}.Dockerfile -t {image} .",
             file=sys.stderr,
         )
         return 1
@@ -430,10 +433,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser(
         "sandbox-login",
-        help="sign in once inside an agent's isolated Docker auth volume for /chat All permissions",
+        help="sign in once inside an agent's isolated Docker auth volume (All permissions, orchestration)",
     )
-    p.add_argument("agent", choices=["claude-code", "codex", "gemini"])
-    p.add_argument("--image", default="", help="override Docker image (default: BATON_AGENTS_SANDBOX_IMAGE)")
+    p.add_argument("agent", choices=["claude-code", "codex", "gemini", "opencode"])
+    p.add_argument("--image", default="",
+                   help="override Docker image (default: BATON_AGENTS_SANDBOX_IMAGE, or "
+                        "BATON_SANDBOX_IMAGE for opencode)")
     p.set_defaults(fn=cmd_sandbox_login)
 
     p = sub.add_parser(

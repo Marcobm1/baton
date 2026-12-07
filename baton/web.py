@@ -377,6 +377,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # GN-112: the "Needs you" badge on Tasks (sidebar and phone tab bar) on every page.
     templates.env.globals["needs_you_keys"] = lambda: task_card.needs_owner_keys(store.maybe_waiting_on_owner())
     templates.env.globals["needs_owner_key"] = task_card.needs_owner_key
+    # GN-155: "Next for you: … →" on a task page, oldest wait first.
+    templates.env.globals["needs_you_next"] = lambda exclude_id="": task_card.next_for_you(
+        store.maybe_waiting_on_owner(), exclude_id)
     static_v = templates.env.globals["css_v"]
     steps = Steps(logging.getLogger(__name__), secret_values(settings))
 

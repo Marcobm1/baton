@@ -60,3 +60,58 @@ rows' keys, the bar, Spanish), and an opt-in Chromium check
 (`BATON_VISUAL_SMOKE=1`) at 360 px in light/dark and EN/ES: the badge and "New"
 marks, opening a task marks it seen, "Mark all seen" hides badge and bar and
 survives a reload, and a new pull request brings the badge back.
+
+## "Later" and "Next for you" (GN-155, 2026-12-07)
+
+Spec: the GN-155 row in [t3code-review-3.md](t3code-review-3.md#accepted-gn-146-to-gn-169).
+
+**"Later"** sits on every "Your turn" and failed row on `/tasks` and on every
+Needs-attention item on `/` except chat approvals (an approval is denied by
+itself after 10 minutes, so it cannot wait). It opens one small menu
+(`#snooze-menu` in `base.html`, fixed on screen so a list's `overflow` never
+clips it, and outside every live part so a swap never closes it):
+
+* In 1 hour · Tonight, 20:00 (offered while that is more than an hour away) ·
+  Tomorrow, 09:00 · Until something changes;
+* on a failure, "Dismiss" takes the place of "Until something changes" (it
+  is the same thing: a failed task does not change any more).
+
+A put-off item leaves its list and folds under "Snoozed (N)" at the end of it;
+opening the fold shows it again with "Bring back". A put-off "Your turn" key
+also leaves the Tasks badge and the "N new for you" bar, and the Needs-attention
+count leaves out what was put off.
+
+**Per device, like the seen state.** What was put off lives in this browser's
+`localStorage` (`baton-needs-snooze`: `{key: {until, at, how}}`), never on the
+server. The alternative, a server table, would follow the owner across devices
+but needs a POST, CSRF and storage for what is only a view preference; the
+phone and the PC would also hide things from each other.
+
+**It comes back by itself when the item changes.** The key names the item's
+state, not just the item:
+
+| Item | Key |
+| --- | --- |
+| Open pull request | `<task id>:pr` (the badge's key) |
+| Owner checkpoint | `<task id>:checkpoint` (the badge's key) |
+| Failed task | `<task id>:failed` |
+| A project's "Your turn" (STATUS.md owner actions) | `owner:<12 hex of sha1(project id + action titles)>` |
+
+So a task put off at its checkpoint is back when it opens a pull request, and a
+project's item is back when an owner action is added or ticked. Timed snoozes
+end at their time (the page repaints every minute); "until something changes"
+entries are forgotten after 60 days so the store never grows. The task row and
+the Needs-attention item for the same task share the key, so putting off one
+puts off both.
+
+**"Next for you: … →"** on a task page links to the oldest other task waiting
+on the owner (the badge's definition: open PR or checkpoint; the PR's wait
+starts when the task finished, the checkpoint's when it was created).
+The server (`task_card.next_for_you`, template global `needs_you_next`) lists up
+to ten, oldest first, and shows the first; `needs-you.js` shows instead the
+first one this device has not put off, and hides the line when none is left.
+Failures are not in it: they are not waiting on a decision.
+
+Left out (spec P12): a Telegram reminder when a snooze ends; the item simply
+comes back. Tests: `tests/test_gn155_snooze.py` (keys, routes, Spanish, and an
+opt-in Chromium check at 360 px with `BATON_VISUAL_SMOKE=1`).

@@ -419,6 +419,39 @@ html.js [data-needs-badge]:not([data-counted]) { visibility: hidden; }
   color: var(--on-accent); font: 700 .66rem/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
 .task-card.is-new { background: color-mix(in srgb, var(--accent-soft) 60%, transparent); }
 .task-card.is-new:hover { background: var(--panel-2); }
+/* GN-155: "Later". A quiet button on "Your turn"/failed rows and Needs-attention items,
+   one fixed menu (#snooze-menu, outside every list so no overflow clips it), and put-off
+   items folded under "Snoozed (N)" at the end of their list. */
+.snooze-btn { flex: none; align-self: center; min-height: 32px; padding: .15rem .55rem; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--panel); color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.snooze-btn:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 26%, var(--line)); }
+[data-snooze-list]:not(.show-snoozed) > .is-snoozed { display: none; }
+.is-snoozed { opacity: .7; }
+.is-snoozed .snooze-btn { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.snooze-fold { list-style: none; }
+.task-list > .snooze-fold { border-top: 1px solid var(--line); }
+.snooze-fold-btn { width: 100%; min-height: 44px; padding: .5rem 1.1rem; border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
+/* The same chevron as every <details> (GN-147): drawn with borders, turned when open. */
+.snooze-fold-btn::before { content: ""; display: inline-block; width: .42em; height: .42em; margin-right: .55em; vertical-align: .12em;
+  border: solid var(--faint); border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .15s ease; }
+.snooze-fold-btn[aria-expanded="true"]::before { transform: rotate(45deg); }
+.attn-list > .snooze-fold .snooze-fold-btn { width: auto; min-height: 36px; padding: .32rem .6rem; }
+.snooze-menu { position: fixed; z-index: 60; display: grid; min-width: 13rem; padding: .3rem; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--panel); box-shadow: var(--shadow); }
+.snooze-menu-title { margin: .25rem .6rem .35rem; color: var(--muted); font-size: var(--fs-sm); }
+.snooze-menu button { min-height: 44px; padding: .45rem .7rem; border: 0; border-radius: var(--radius-xs); background: transparent;
+  color: var(--ink); font: inherit; font-size: var(--fs-base); text-align: left; cursor: pointer; }
+.snooze-menu button:hover, .snooze-menu button:focus-visible { background: var(--panel-2); }
+.attn-row { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; min-width: 0; }
+.attn-row > .attn-item { min-width: 0; }
+/* "Next for you: … →" on a task page (GN-155). */
+.next-for-you { margin: 0 0 .6rem; }
+.next-for-you-link { display: inline-flex; align-items: baseline; gap: .35rem; max-width: 100%; min-height: 44px; align-content: center;
+  padding: .45rem .8rem; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
+  background: var(--accent-soft); color: var(--ink); text-decoration: none; font-size: var(--fs-md); align-items: center; }
+.next-for-you-label { flex: none; color: var(--accent); font-weight: 600; }
+.next-for-you-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-line3 { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .4rem; min-width: 0; }
 .task-line3 > span:first-child { overflow-wrap: anywhere; }
 .stale-text { color: var(--warn); cursor: help; }

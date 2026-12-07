@@ -148,7 +148,8 @@ def test_rows_for_each_state(app):
 
     row = _row(page, "Task timeout")
     assert 'class="task-row st-failed task-card' in row
-    assert _text(row).startswith("Task timeout 5m ago Timed out u/demo · Claude Code · opus · ran 1h 00m")
+    # GN-155: "Later" closes the first line of a failed row.
+    assert _text(row).startswith("Task timeout 5m ago Later Timed out u/demo · Claude Code · opus · ran 1h 00m")
     assert "datetime=" in row
 
     assert "Failed · fatal: bad ref" in _text(_row(page, "Task oddfail"))
@@ -206,7 +207,7 @@ def test_spanish_rows(app):
     ])
     page = client.get("/tasks").text
     assert "Te toca · PR abierta ↗" in _text(_row(page, "Con PR")) and "duró 4m" in _text(_row(page, "Con PR"))
-    assert "hace 5m Tiempo agotado" in _text(_row(page, "Lenta"))
+    assert "hace 5m Luego Tiempo agotado" in _text(_row(page, "Lenta"))
 
 
 # ------------------------------------------------------------------ the task page

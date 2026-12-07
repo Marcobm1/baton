@@ -38,8 +38,13 @@
    GN-150: data-live-key names the row for live.js (keep it on screen, tint it when it changed);
    data-live-ignore marks what changes by itself (running time, queue place) so it does not tint.
    The queue's grip stays outside .task-body for task-queue.js. #}
+{# GN-155: "Later" on "Your turn" and failed rows; static/needs-you.js shows it (it needs the
+   browser's storage) and folds put-off rows under "Snoozed (N)" at the end of their list. #}
+{% macro later(failed) -%}
+<button type="button" class="snooze-btn" data-snooze-open{% if failed %} data-snooze-failed{% endif %} aria-haspopup="menu" aria-expanded="false" aria-controls="snooze-menu" hidden>{{ t.snooze_later }}</button>
+{%- endmacro %}
 {% macro row(x) %}{% set c = cards.get(x.id, {}) %}{% set l2 = c.line2 or {} %}
-  <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}" data-live-key="task:{{ x.id }}"{% if c.needs_key %} data-needs-key="{{ c.needs_key }}"{% endif %}{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
+  <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}" data-live-key="task:{{ x.id }}"{% if c.needs_key %} data-needs-key="{{ c.needs_key }}"{% endif %}{% if c.snooze_key %} data-snooze-key="{{ c.snooze_key }}"{% endif %}{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
     {% if x.id in queue %}<span class="queue-moves"><span class="queue-grip" aria-hidden="true">⠿</span></span>{% endif %}
     <div class="task-body">
       <div class="task-line1">
@@ -47,6 +52,7 @@
         <a class="task-title" href="/tasks/{{ x.id }}">{{ x.title }}</a>
         {% if c.needs_key %}<span class="needs-new" hidden>{{ t.needs_new }}</span>{% endif %}
         {% if c.when_text %}<time class="task-when small" datetime="{{ c.when_iso }}" title="{{ c.when|when }}">{{ c.when_text }}</time>{% endif %}
+        {% if c.snooze_key %}{{ later(l2.kind == 'failed') }}{% endif %}
       </div>
       <div class="task-line2 small">
         {%- if l2.kind == 'failed' -%}
@@ -86,7 +92,7 @@
   <span role="alert" id="queue-error"></span>
 </div>
 {% endif %}
-<ul class="task-list">{% for x in active %}{{ row(x) }}{% endfor %}</ul>
+<ul class="task-list" data-snooze-list="active">{% for x in active %}{{ row(x) }}{% endfor %}</ul>
 </section>
 {% endif %}
 {# GN-109: every link and the search form keep the other filters (status, repo, agent, PR open, q);
@@ -140,7 +146,7 @@
     </div>
   </div>
   {% if history['items'] %}
-  <ul class="task-list">{% for x in history['items'] %}{{ row(x) }}{% endfor %}</ul>
+  <ul class="task-list" data-snooze-list="history">{% for x in history['items'] %}{{ row(x) }}{% endfor %}</ul>
   {{ m.pager(history, base, '#history') }}
   {% else %}
   <div class="empty-state is-compact" data-empty-state="tasks-filtered">

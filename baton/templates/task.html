@@ -14,6 +14,16 @@
 {% block refresh %}{% endblock %}
 {% block main %}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if task.status_project_id %}<a class="back-link back-to-map" href="/p/{{ task.status_project_id|urlencode }}?tab=map{% if task.status_task_id %}#{{ task.status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
+{# GN-155: "Next for you: … →" to the oldest other task that waits on the owner. The server
+   lists a few, oldest first, and shows the first; static/needs-you.js shows instead the
+   first one this device has not put off with "Later" (none: the line goes). #}
+{% set next_items = needs_you_next(task.id) if needs_you_next is defined else [] %}
+{% if next_items %}
+<nav class="next-for-you" data-next-for-you aria-label="{{ t.next_for_you }}">
+  {% for n in next_items %}<a class="next-for-you-link" href="{{ n.href }}" data-next-key="{{ n.key }}"{% if not loop.first %} hidden{% endif %}>
+    <span class="next-for-you-label">{{ t.next_for_you }}</span> <span class="next-for-you-title">{{ n.title }}</span> <span aria-hidden="true">→</span></a>{% endfor %}
+</nav>
+{% endif %}
 {# GN-112: opening a task that waits on the owner counts as seeing it (static/needs-you.js). #}
 {% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
 <article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}

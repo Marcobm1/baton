@@ -188,6 +188,36 @@ def needs_owner_keys(tasks) -> list[str]:
     return [key for key in map(needs_owner_key, tasks) if key]
 
 
+def snooze_key(task) -> str:
+    """What "Later" puts off for a task row (GN-155), or "" when the row has no "Later".
+
+    The "Needs you" key for a "Your turn" row, "<id>:failed" for a failed one. The key
+    names the item's state, so a snooze ends by itself when the state changes: a task
+    put off at its checkpoint is back once it opens a pull request."""
+    key = needs_owner_key(task)
+    if key:
+        return key
+    return f"{task.id}:failed" if task.status == "failed" else ""
+
+
+def waiting_since(task) -> float:
+    """When a task started waiting on the owner: its finish for a PR, its creation for a checkpoint."""
+    if task.status == "done" and task.finished_at:
+        return task.finished_at
+    return task.created_at or 0.0
+
+
+def next_for_you(tasks, exclude_id: str = "", limit: int = 10) -> list[dict]:
+    """The tasks that wait on the owner, oldest wait first, for "Next for you: … →" (GN-155).
+
+    The browser shows the first one it has not put off ("Later" is per device), so a
+    few extra come along; the task being looked at is left out."""
+    waiting = [x for x in tasks if x.id != exclude_id and needs_owner(x)]
+    waiting.sort(key=waiting_since)
+    return [{"key": needs_owner_key(x), "href": f"/tasks/{x.id}", "title": x.title}
+            for x in waiting[:limit]]
+
+
 def card(task, now: float, t: dict, log_mtime: float | None = None,
          pulls_by_repo: dict[str, list[dict]] | None = None) -> dict:
     """What the three lines of a task's row show, besides title, repo and agent.
@@ -202,7 +232,7 @@ def card(task, now: float, t: dict, log_mtime: float | None = None,
     """
     out: dict = {"line2": {"kind": ""}, "when": None, "duration": "", "stale": False, "idle": "", "needs_key": "",
            "mark": AGENT_MARKS.get("cloud" if task.where == "cloud" else task.agent, ""),
-           "pr_chip": None}
+           "pr_chip": None, "snooze_key": snooze_key(task)}
     chip = pr_checks_chip(task, pulls_by_repo or {})
     if chip:
         out["pr_chip"] = {"text": t[chip[0]], "cls": chip[1]}

@@ -668,6 +668,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-07 (baton status compact)
 
 ### Done recently
+- 2026-12-07: GN-154: "Sign out every other device" on /machines bumps a session generation signed into every cookie; same access key, this device stays in ([docs](docs/security.md#sign-out-every-other-device-gn-154-2026-12-07)).
+- 2026-12-07: GN-146: one `notice` macro (errors red, `role=alert`, long errors fold with Copy), one `notify.js` toast and one copy helper that says "Could not copy" ([docs](docs/design.md)).
 - 2026-12-07: GN-146: one `notice` macro (errors red, `role=alert`, long errors fold with Copy), one `notify.js` toast and one copy helper that says "Could not copy" ([docs](docs/design.md)).
 - 2026-12-07: GN-145: local-model approval waits now reach Telegram through the notifier's dictionary payload; a mocked end-to-end test proves one reminder is sent.
 - 2026-12-07: GN-153: a /machines switch keeps the PC awake while tasks run (60 s after the last); interrupted tasks get "Continue from the branch" (carries their unfinished files) and one Telegram line ([docs](docs/machines.md#keep-the-pc-awake-interrupted-after-a-restart-gn-153-2026-12-07)).
@@ -686,9 +688,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.
 - 2026-12-07 (opencode): GN-145: adapted local-harness approval callbacks to the notifier's dictionary payload; added a mocked end-to-end Telegram reminder test.
 - 2026-12-07 (claude-code): GN-143: removed queue checkboxes, arrows, bulk bar, their JS/CSS/strings and the priority/cancel/top/bottom/up/down actions of `Runner.edit_queue`; tests updated.
 - 2026-12-07 (claude-code): moved the T3 group's free-text pointer line into GN-146, so the task map parses again (strict parser: "expected a group, task, or indented task detail").
+- 2026-12-07 (claude-code): GN-143: removed queue checkboxes, arrows, bulk bar, their JS/CSS/strings and the priority/cancel/top/bottom/up/down actions of `Runner.edit_queue`; tests updated.
 - 2026-12-07 (claude-code): GN-142: `docs/t3code-review-3.md` lists every proposal with its verdict; added group T3 (GN-146 to GN-169); no code.
 - 2026-12-07 (opencode): GN-141: `Steps` keeps a thread-safe since-startup count and five cleaned one-line errors; `/machines` shows them in English and Spanish; tests in `tests/test_gn141_background_errors.py`.
 - 2026-12-07 (claude-code): GN-139: `baton/telegram_approvals.py` (tokens, `getUpdates` poller), `reply_markup` in `Notifier`, `BATON_TELEGRAM_APPROVALS`; tests in `tests/test_gn139_telegram_approvals.py`; added GN-145.

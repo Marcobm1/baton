@@ -182,6 +182,20 @@
     </section>
     {% endif %}
 
+    <section class="mach-card worktree-card" id="sessions" aria-labelledby="sessions-title">
+      <h3 class="mach-name" id="sessions-title">{{ t.so_title }}</h3>
+      {% if signed_out_notice %}<p class="mach-ok" role="status">{{ signed_out_notice }}</p>{% endif %}
+      {% if auth_enabled %}
+      <p class="muted small">{{ t.so_hint }}</p>
+      <form method="post" action="/machines/sign-out-all" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="btn ghost small">{{ t.so_button }}</button>
+      </form>
+      {% else %}
+      <p class="muted small">{{ t.so_off }}</p>
+      {% endif %}
+    </section>
+
     <details class="mach-drawer" id="background-errors"{% if background_errors.count %} open{% endif %}>
       <summary>
         <span>{{ t.bg_errors_title }}</span>

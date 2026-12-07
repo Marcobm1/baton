@@ -79,8 +79,8 @@ links:
 
 ## Log
 - 2026-12-07 (claude-code): GN-167: `answer(..., note=)` on the three chat classes (only Claude Code sends it), `note` in `/api/agents/{id}/permission`, note box in `chat-common.js`, `shrink()`/`refuse()` for images; tests in `tests/test_chat_deny_note.py`.
+- 2026-12-07 (claude-code): GN-154: `SessionGeneration` and `v2.<generation>…` tokens in `baton/auth.py` (v1 = generation 0), `/machines/sign-out-all` with a "Signed-in devices" card; tests in `tests/test_gn154_sign_out_all.py`.
 - 2026-12-07 (claude-code): GN-147: style.css touch block + chevron (old ▸ / › markers removed from `chat.css`, `machines.css`, `.pr-file`); `theme.js` syncs `theme-color` and sets `data-tab-hidden`; tests in `test_design.py`.
 - 2026-12-07 (claude-code): GN-148: `.st-glyph` shapes, `.agent-mark`, PR checks chip (`task_card.pr_checks_chip`, fed by cached `open_pulls`); queued rows are grey; tests in `tests/test_gn148_task_rows.py`.
 - 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.
 - 2026-12-07 (claude-code): GN-152: `static/back.js` (BatonBack, CloseWatcher) wired into the More sheet, chat drawer and filters; run bar, two-step Stop/Cancel and wake lock in `task.html`/`task-live.js`; tests in `tests/test_gn152_back_and_run_bar.py`.
-- 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.

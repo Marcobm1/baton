@@ -122,7 +122,7 @@ def test_thermal_stop_during_review_keeps_pr_open(tmp_path, monkeypatch):
     runner.submit(Task(id="review", repo="x/demo", title="Review", details="", agent="opencode",
                        where="local", created_at=time.time(), branch="baton/review", base="main"))
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + 60   # Windows CI runners can be slow (2026-12-07)
         while not ready.exists() and time.monotonic() < deadline:
             time.sleep(0.05)
         assert ready.exists()
@@ -278,3 +278,53 @@ def test_reviewer_defaults_to_opus_with_medium_effort(monkeypatch):
     s = Settings.from_env()
     assert (s.review_claude_model, s.review_claude_effort) == ("opus", "medium")
     assert (Settings().review_claude_model, Settings().review_claude_effort) == ("opus", "medium")
+
+
+def _with_pr_workflow(work):
+    flows = work / ".github" / "workflows"
+    flows.mkdir(parents=True)
+    (flows / "ci.yml").write_text("on:\n  push:\n  pull_request:\njobs: {}\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(work), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(work), "commit", "-qm", "ci"], check=True)
+    subprocess.run(["git", "-C", str(work), "push", "-q", "origin", "main"], check=True)
+
+
+def test_a_repo_with_a_pr_workflow_waits_for_late_checks(tmp_path, monkeypatch):
+    # GN-177: GitHub may take minutes to start the checks; "none yet" is not "no tests".
+    work, _ = make_repo(tmp_path)
+    _with_pr_workflow(work)
+    monkeypatch.setattr(runner_mod, "_remote_repo", lambda url: "x/demo" if url.strip() else "")
+    calls = {"n": 0}
+
+    def late(sha):
+        calls["n"] += 1
+        return NONE if calls["n"] < 30 else PASSED
+    gh = FakeGitHub(late)
+    store, r, _ = _runner(tmp_path, work, gh)
+    t = _start(r, store, "claude-code")
+    assert t.merged, t.message
+    assert "This repository runs no tests on GitHub" not in " ".join(t.steps)
+    assert "Tests passed on GitHub" in " ".join(t.steps)
+
+
+def test_a_repo_with_a_pr_workflow_never_merges_without_checks(tmp_path, monkeypatch):
+    work, _ = make_repo(tmp_path)
+    _with_pr_workflow(work)
+    monkeypatch.setattr(runner_mod, "_remote_repo", lambda url: "x/demo" if url.strip() else "")
+    gh = FakeGitHub(NONE)
+    store, r, _ = _runner(tmp_path, work, gh)
+    r.ci_timeout = 0.5
+    t = _start(r, store, "claude-code")
+    assert not t.merged and gh.merged == []
+    assert "had not started on GitHub" in t.message
+
+
+def test_expects_pr_checks_reads_the_triggers(tmp_path):
+    from baton.review_merge import expects_pr_checks
+    flows = tmp_path / ".github" / "workflows"
+    assert not expects_pr_checks(tmp_path)
+    flows.mkdir(parents=True)
+    (flows / "claude.yml").write_text("on:\n  pull_request_review:\n  issue_comment:\n", encoding="utf-8")
+    assert not expects_pr_checks(tmp_path)
+    (flows / "ci.yaml").write_text("on: [push, pull_request]\n", encoding="utf-8")
+    assert expects_pr_checks(tmp_path)

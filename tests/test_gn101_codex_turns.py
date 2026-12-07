@@ -174,7 +174,7 @@ def _colleague(tmp_path, script, stopped, *, max_turns=3):
         built.append(list(cli))
         return [sys.executable, "-c", script]
 
-    adapter = ContainedColleagueAdapter("codex", admit=lambda p: (None, lambda: None), scratch_dir=tmp_path,
+    adapter = ContainedColleagueAdapter("codex", admit=lambda p, m: (None, lambda: None), scratch_dir=tmp_path,
                                         command_builder=builder, stop_container_fn=stopped.append,
                                         egress=FakeGateway(), max_turns=max_turns)
     return adapter, built

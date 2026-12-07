@@ -174,3 +174,38 @@ mounts the volume and still passes the inline config (`OPENCODE_CONFIG_CONTENT`)
 To confirm in GN-136: which integration id `opencode auth login` writes for an
 OpenCode Go key inside the container (`opencode` on the host today). If it is a
 new one, add it to `OPENCODE_SIGNIN_IDS`.
+
+## Admission: Go models only, all three Go windows (GN-134, 2026-12-07)
+
+Before GN-134, admission for OpenCode looked only at the agent name and the Go
+**5 h** window. Two gaps followed:
+
+- **Any OpenCode model could run.** A model outside `opencode-go/*` (for
+  example `opencode/...` Zen models) bills pay-as-you-go credits that no quota
+  reading covers, so the floor meant nothing for it.
+- **Week and month were ignored.** Go also caps a week and a month; with 80 %
+  left in the 5 h window and 5 % left in the month, a turn was still admitted.
+
+What admission does now:
+
+- `PolicyExecutionBridge.model_denial(agent, model)` refuses an OpenCode model
+  that is not `opencode-go/<name>` (an empty model too: OpenCode's default
+  could be anything). The table is `ORCHESTRATION_MODEL_PREFIX` in
+  `baton/workflow_bridge.py`; other agents have no rule. It runs at enqueue
+  (`submit_attempt`), again before launch (`_start_denial`, from the queued
+  task's model), and for every colleague turn (`admit_colleague(agent, model)`,
+  which `ContainedColleagueAdapter` calls with the participant's model).
+  `colleague_denial(agent)` with no model asks about the provider only (signals
+  and quota): the "Refresh now" button uses it.
+- `web.ADMISSION_WINDOWS` lists the windows each agent's admission reads:
+  OpenCode `5h`, `week`, `month`; everyone else `5h` (unchanged). Each must be
+  present, read in the last 15 minutes and not from before its reset (HU-12,
+  HU-14), or the quota is unknown/stale and admission refuses. `quota_left` is
+  the **lowest** of them, so the floor and the headroom rule (HU-10) apply to
+  the tightest window, and refusals name it: "Quota for opencode is below the
+  floor of 25% (20% left) in its week window."
+
+Why the lowest window and not a separate check per window: every turn spends
+from all three at once, so the one that runs out first is the real limit, and
+the existing headroom arithmetic (left − floor − held ≥ quote) stays a single rule.
+Tests: `tests/test_gn134_opencode_admission.py`.

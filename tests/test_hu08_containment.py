@@ -220,7 +220,7 @@ def test_contained_colleague_runs_on_an_empty_read_only_folder(tmp_path):
         assert not list(Path(folder).iterdir())     # nothing of the host in /workspace
         return [sys.executable, "-c", SCRIPTED_CLI, "--"]
 
-    adapter = ContainedColleagueAdapter("claude-code", admit=lambda p: (None, lambda: None),
+    adapter = ContainedColleagueAdapter("claude-code", admit=lambda p, m: (None, lambda: None),
                                         scratch_dir=tmp_path / "scratch",
                                         command_builder=builder, stop_container_fn=lambda name: None)
     require_prompt_only(adapter)                      # Town Hall accepts it (HU-07)
@@ -240,7 +240,7 @@ def test_contained_colleague_runs_on_an_empty_read_only_folder(tmp_path):
 def test_contained_colleague_refuses_without_signals_and_host_clis_are_refused(tmp_path):
     built = []
     adapter = ContainedColleagueAdapter(
-        "codex", admit=lambda p: (f"The Docker sandbox is not ready for {p}.", lambda: None), scratch_dir=tmp_path,
+        "codex", admit=lambda p, m: (f"The Docker sandbox is not ready for {p}.", lambda: None), scratch_dir=tmp_path,
         command_builder=lambda *a, **k: built.append(a) or [sys.executable, "-c", "pass"],
     )
     request = TurnRequest("s", "review_result", 1, Participant("codex", "Codex", "codex", ""), "s", "u")

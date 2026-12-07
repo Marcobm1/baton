@@ -78,8 +78,8 @@ HOST_COUNTED = frozenset({"codex"})
 # (a test checks they match).
 COLLEAGUE_MAX_TURNS = 3
 
-# `admit(provider) -> (denial or None, release)`: `PolicyExecutionBridge.admit_colleague`.
-Admit = Callable[[str], tuple[str | None, Callable[[], None]]]
+# `admit(provider, model) -> (denial or None, release)`: `PolicyExecutionBridge.admit_colleague`.
+Admit = Callable[[str, str], tuple[str | None, Callable[[], None]]]
 
 
 def _cli_prefix(provider: str, cli: str, max_turns: int) -> list[str]:
@@ -160,7 +160,7 @@ class ContainedColleagueAdapter:
         self._max_turns = max_turns
 
     def run_turn(self, request: TurnRequest) -> TurnResult:
-        denial, release = self._admit(self.provider)
+        denial, release = self._admit(self.provider, request.participant.model or "")
         if denial:
             return _refused(request, denial)
         try:

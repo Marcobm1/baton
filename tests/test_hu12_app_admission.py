@@ -55,7 +55,7 @@ def fresh_row(provider, kind, left):
 
 @pytest.fixture
 def admission_app(file_app, monkeypatch):
-    windows = [fresh_row("claude", "5h", 80), fresh_row("opencode", "week", 99)]
+    windows = [fresh_row("claude", "5h", 80), fresh_row("opencode", "week", 99), fresh_row("opencode", "month", 99)]
     monkeypatch.setattr(web.quotas, "all_windows", lambda data_dir, codex_home: windows)
     return file_app, windows
 
@@ -101,7 +101,7 @@ def test_app_admits_opencode_workers_and_colleagues_from_the_go_window(
     else:
         assert claude_denial is None
     caps = register_worker(bridge)
-    denial, release = bridge.admit_colleague("opencode")
+    denial, release = bridge.admit_colleague("opencode", GO_MODEL)
     release()
     worker = submit_worker(bridge, caps, "read_app")
     if colleague_reason is None:
@@ -120,7 +120,7 @@ def test_app_shares_the_opencode_reservation_between_workers_and_colleagues(admi
     windows.append(fresh_row("opencode", "5h", 31))
     bridge = ctx.orchestration.bridge
     caps = register_worker(bridge)
-    denial, release = bridge.admit_colleague("opencode")
+    denial, release = bridge.admit_colleague("opencode", GO_MODEL)
     assert denial is None
     try:
         blocked = submit_worker(bridge, caps, "first")
@@ -130,7 +130,7 @@ def test_app_shares_the_opencode_reservation_between_workers_and_colleagues(admi
 
     worker = submit_worker(bridge, caps, "second")
     assert worker.status == "queued"
-    denial, release = bridge.admit_colleague("opencode")
+    denial, release = bridge.admit_colleague("opencode", GO_MODEL)
     release()
     assert denial and "4% held" in denial
 
@@ -177,9 +177,10 @@ def test_file_quota_admission(file_app, agent, age, reset_in, used, expected):
     reset = now + reset_in
     if agent == "opencode":
         path = file_app.settings.data_dir / "opencode-go.json"
+        later = datetime.fromtimestamp(now + 7 * 86400, timezone.utc).isoformat()
         reading = {"usage": {"rolling": {
             "percent": used, "resetsAt": datetime.fromtimestamp(reset, timezone.utc).isoformat(),
-        }}}
+        }, "weekly": {"percent": 10, "resetsAt": later}, "monthly": {"percent": 10, "resetsAt": later}}}
     else:
         path = file_app.settings.data_dir / "claude-usage.json"
         reading = {"rate_limits": {"five_hour": {"used_percentage": used, "resets_at": reset}}}
@@ -188,7 +189,7 @@ def test_file_quota_admission(file_app, agent, age, reset_in, used, expected):
     assert file_app.runner.quota_left(agent) == expected
     bridge = file_app.orchestration.bridge
     caps = register_worker(bridge, agent)
-    denial, release = bridge.admit_colleague(agent)
+    denial, release = bridge.admit_colleague(agent, GO_MODEL if agent == "opencode" else "")
     release()
     worker = submit_worker(bridge, caps, "read_app", agent)
     if expected is None:

@@ -69,6 +69,8 @@ from .workflow_bridge import PolicyExecutionBridge
 from .worktree_cleanup import WorktreeCleanup
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
+# Quota windows orchestration admission must find fresh and above the floor; others: 5 h only.
+ADMISSION_WINDOWS = {"opencode": ("5h", "week", "month")}
 # How often the GPU temperature is checked; read on every round so a test can shorten it.
 THERMAL_CHECK_SECONDS = 5
 
@@ -200,31 +202,43 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     )
     ranking = store.ranking
 
-    def five_hour_window(agent: str) -> dict | None:
+    def admission_windows(agent: str) -> list[dict] | None:
+        """The quota windows admission reads for `agent`, or None while one is missing.
+        OpenCode Go's week and month allowances run out too, so all three count (GN-134)."""
         provider = {"claude-code": "claude", "codex": "codex", "opencode": "opencode"}.get(agent)
-        for v in quotas.all_windows(settings.data_dir, settings.codex_home):
-            if v["provider"] == provider and v["kind"] == "5h":
-                return v
-        return None
+        kinds = ADMISSION_WINDOWS.get(agent, ("5h",))
+        found = {v["kind"]: v for v in quotas.all_windows(settings.data_dir, settings.codex_home)
+                 if v["provider"] == provider and v["kind"] in kinds}
+        if provider is None or len(found) != len(kinds):
+            return None
+        return [found[kind] for kind in kinds]
 
     def quota_staleness(agent: str) -> tuple[str, int] | None:
-        """GN-126: ("reset" | "stale", age in seconds) when admission cannot use the reading."""
-        v = five_hour_window(agent)
-        if v is None:
-            return None
-        age = max(0, int(v["age_s"]))
-        if v["expired_reading"]:
-            return "reset", age
-        if not 0 <= v["age_s"] <= ADMISSION_MAX_QUOTA_AGE_SECONDS:
-            return "stale", age
+        """GN-126: ("reset" | "stale", age in seconds) when admission cannot use a reading."""
+        for v in admission_windows(agent) or ():
+            age = max(0, int(v["age_s"]))
+            if v["expired_reading"]:
+                return "reset", age
+            if not 0 <= v["age_s"] <= ADMISSION_MAX_QUOTA_AGE_SECONDS:
+                return "stale", age
         return None
 
-    def quota_left(agent: str) -> float | None:
-        """% left in the agent's 5 h window (OpenCode Go for OpenCode), if known."""
-        v = five_hour_window(agent)
-        if v is None or quota_staleness(agent) is not None:
+    def lowest_window(agent: str) -> dict | None:
+        """The admission window with the least % left, if every one is known and fresh."""
+        views = admission_windows(agent)
+        if views is None or quota_staleness(agent) is not None:
             return None
-        return v["left"]
+        return min(views, key=lambda v: v["left"])
+
+    def quota_left(agent: str) -> float | None:
+        """% left in the agent's tightest admission window (5 h; for OpenCode Go also week and month)."""
+        v = lowest_window(agent)
+        return None if v is None else v["left"]
+
+    def quota_window(agent: str) -> str | None:
+        """Which window `quota_left` comes from ("5h", "week" or "month"), for refusal reasons."""
+        v = lowest_window(agent)
+        return None if v is None else v["kind"]
 
     runner = Runner(
         store, LocalRepos(settings.local_root, settings.local_paths),
@@ -245,7 +259,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # the policy bridge (HU-01), which only governs tasks carrying a policy_key.
     policy_bridge = PolicyExecutionBridge(
         runner, quota_floor=settings.orchestration_quota_floor,
-        quota_staleness=quota_staleness, quota_max_age=ADMISSION_MAX_QUOTA_AGE_SECONDS,
+        quota_staleness=quota_staleness, quota_window=quota_window,
+        quota_max_age=ADMISSION_MAX_QUOTA_AGE_SECONDS,
         quota_per_turn=settings.orchestration_quota_per_turn,
     )
 

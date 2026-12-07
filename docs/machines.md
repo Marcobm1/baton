@@ -3,6 +3,21 @@
 Baton monitors **this computer** automatically and can receive read-only
 health heartbeats from extra computers or servers (over Tailscale or HTTPS).
 
+## Caught background errors (GN-141)
+
+The named minute-tick steps in `baton/background.py` increment an in-memory
+counter whenever they catch an exception. This includes repeated failures whose
+duplicate log lines are suppressed. **Machines → Caught background errors**
+shows the total since this server started and the latest five failures, newest
+first, with their local time, step name and a single line of at most 300
+characters.
+
+Configured secrets are replaced before a summary is stored. The page never
+receives a traceback; the full, cleaned traceback remains in the server log.
+The counter and list intentionally reset on restart rather than storing error
+text in SQLite. `tests/test_gn141_background_errors.py` covers counting, the
+five-entry limit, redaction, one-line summaries and the rendered page.
+
 ## Disk and worktrees (GN-119)
 
 The **Disk and worktrees** card on **Machines** previews the number of eligible

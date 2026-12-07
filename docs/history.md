@@ -668,6 +668,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-07 (baton status compact)
 
 ### Done recently
+- 2026-12-07: GN-138: options for Confirm on the host compared; recommends running Confirm in the agent's container, with "On this computer" kept as a labelled mode; Marco decides in GN-144 ([docs](docs/confirm-on-host.md)).
 - 2026-12-07: GN-134: OpenCode admission takes only `opencode-go/*` models and needs Go's 5 h, week and month readings fresh and above the floor ([docs](docs/opencode-orchestration.md#admission-go-models-only-all-three-go-windows-gn-134-2026-12-07)).
 - 2026-12-07: GN-133: OpenCode's sandbox sign-in volume, `baton sandbox-login opencode` and a sign-in check that reads `opencode auth list --format json` ([docs](docs/opencode-orchestration.md#the-sign-in-volume-gn-133-2026-12-07)).
 - 2026-12-07: GN-131 and GN-132: OpenCode in orchestration: option (a), full parity with Claude Code and Codex; build tasks GN-133 to GN-137 ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
@@ -677,6 +678,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.
 - 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.
 - 2026-12-07 (claude-code): GN-133: `AGENT_SANDBOX_PROFILES["opencode"]`, `sandbox_setup(signin=)`, opencode image data folder, `sandbox-login opencode`; tests in `tests/test_opencode_sandbox_signin.py`.
 - 2026-12-07 (claude-code): GN-130 named-checks file on the host; GN-131 decision recorded; GN-132 mapped GN-133 to GN-137; new tasks GN-138 to GN-141.

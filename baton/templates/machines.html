@@ -158,6 +158,31 @@
       </form>
     </section>
 
+    <details class="mach-drawer" id="background-errors"{% if background_errors.count %} open{% endif %}>
+      <summary>
+        <span>{{ t.bg_errors_title }}</span>
+        <span class="muted small" data-background-error-count="{{ background_errors.count }}">{{ t.bg_errors_count.format(count=background_errors.count) }}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        <p class="muted small">{{ t.bg_errors_hint }}</p>
+        {% if background_errors.recent %}
+        <div class="alerts-history-list">
+          {% for item in background_errors.recent %}
+          <div class="alert-row">
+            <div class="alert-main">
+              <span class="alert-meta">{{ item.at|when }}</span>
+              <strong>{{ item.where }}</strong>
+              <span class="alert-msg">{{ item.message }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small">{{ t.bg_errors_empty }}</p>
+        {% endif %}
+      </div>
+    </details>
+
     <details class="mach-drawer"{% if error %} open{% endif %}>
       <summary>{{ icon('plus') }} {{ t.mach_add_title }}</summary>
       <form method="post" action="/machines/add" class="mach-add-row">

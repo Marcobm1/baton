@@ -16,8 +16,12 @@
     });
   }
 
+  // GN-152: Android Back closes the chips (static/back.js).
+  var back = window.BatonBack ? window.BatonBack.follow(function () { setOpen(false, true); }) : function () {};
+
   function setOpen(open, refocus) {
     root.classList.toggle("filters-open", open);
+    back(open);
     sync();
     if (!open && refocus) {
       var button = document.querySelector("[data-filters-toggle]");

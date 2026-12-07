@@ -207,10 +207,14 @@
   </section>
   {% endif %}
   {% if can_cancel %}
-  <form method="post" action="/tasks/{{ task.id }}/cancel" class="cancel-form"
-        onsubmit="return confirm({{ (t.cancel_queued_confirm if task.status == 'queued' else t.cancel_confirm)|tojson|forceescape }})">
+  {# GN-152: two steps on the page instead of a browser dialog: the first tap asks, the second
+     cancels (static/task-live.js). Without scripts the button cancels at once. #}
+  <form method="post" action="/tasks/{{ task.id }}/cancel" class="cancel-form two-step" data-two-step>
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit" class="danger">{{ t.cancel_task }}</button>
+    <button type="submit" class="danger" data-step-go data-confirm="{{ t.cancel_now }}">{{ t.cancel_task }}</button>
+    <button type="button" class="btn ghost small" data-step-keep hidden>{{ t.cancel_keep }}</button>
+    <span class="small two-step-hint" data-step-hint role="status"
+          data-text="{{ t.cancel_queued_confirm if task.status == 'queued' else t.cancel_confirm }}"></span>
   </form>
   {% endif %}
   {% if task.where == 'local' and task.status == 'running' %}
@@ -222,6 +226,8 @@
       <button type="button" class="btn ghost small" data-log-latest>{{ t.log_latest }}</button>
       <button type="button" class="btn ghost small" data-log-error>{{ t.log_last_error }}</button>
       <button type="button" class="btn ghost small" data-log-wrap aria-pressed="true" aria-controls="task-log">{{ t.log_wrap }}</button>
+      {# GN-152: shown only where the browser can hold the screen on (Wake Lock API). #}
+      <button type="button" class="btn ghost small" data-log-wake aria-pressed="false" hidden>{{ t.log_keep_awake }}</button>
       <button type="button" class="btn ghost small" data-log-copy
               data-copied="{{ t.chat_copied }}" data-copy-failed="{{ t.step_copy_failed }}">{{ t.chat_copy }}</button>
       <span class="small muted" data-log-feedback role="status"></span>
@@ -240,6 +246,29 @@
     {% if task.where == 'local' and task.status != 'running' %}<h3>{{ t.log }}</h3>{% if log %}<pre id="task-log" class="log">{{ log }}</pre>{% else %}<p>{{ t.no_log }}</p>{% endif %}{% endif %}
   </details>
 </article>
+{% if task.status == 'running' %}
+{# GN-152: on a phone, the run bar above the tab bar keeps the time and Stop in reach
+   while the log scrolls. static/task-live.js shows it (hidden without scripts and on
+   wide screens), ticks the times and turns it into "Lost contact · Retry now". #}
+<div class="run-bar" id="run-bar" role="region" aria-label="{{ t.run_bar_label }}" hidden>
+  <span class="run-bar-dot" aria-hidden="true"></span>
+  <span class="run-bar-text" data-run-text>
+    {%- if timing.started %}<span data-run-running>{{ t.running_for|format((now - timing.started)|short_dur) }}</span>{% endif %}
+    {%- if timing.started and timing.activity %}<span aria-hidden="true"> · </span>{% endif %}
+    {%- if timing.activity %}<span data-run-idle>{{ t.last_step_ago|format((now - timing.activity)|short_dur) }}</span>{% endif -%}
+  </span>
+  <span class="run-bar-text" data-run-lost hidden>{{ t.run_lost }}</span>
+  {% if can_cancel %}
+  <form method="post" action="/tasks/{{ task.id }}/cancel" class="run-bar-stop two-step" data-two-step data-run-stop>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span class="small two-step-hint" data-step-hint role="status" data-text="{{ t.run_stop_hint }}"></span>
+    <button type="button" class="run-bar-btn" data-step-keep hidden>{{ t.run_stop_keep }}</button>
+    <button type="submit" class="run-bar-btn run-bar-danger" data-step-go data-confirm="{{ t.run_stop_confirm }}">{{ icon('stop') }}<span>{{ t.run_stop }}</span></button>
+  </form>
+  {% endif %}
+  <button type="button" class="run-bar-btn" data-run-retry hidden>{{ icon('reload') }}<span>{{ t.run_retry }}</span></button>
+</div>
+{% endif %}
 {% if task.artifacts %}
 <dialog id="artifact-lightbox" class="lightbox" aria-label="{{ t.artifacts_title }}">
   <div class="lightbox-body">

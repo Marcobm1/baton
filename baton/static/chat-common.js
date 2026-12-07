@@ -318,9 +318,12 @@
     var lastThreads = [];
     var opener = null;
 
+    // GN-152: Android Back closes the drawer (static/back.js).
+    var backSync = window.BatonBack ? window.BatonBack.follow(function () { setOpen(false, true); }) : function () {};
     function setOpen(on, restoreFocus) {
       var open = !!on;
       shell.classList.toggle("sidebar-open", open);
+      backSync(open);
       toggleBtns.forEach(function (b) { b.setAttribute("aria-expanded", String(open)); });
       if (open) {
         if (sidebarEl) void sidebarEl.offsetWidth;

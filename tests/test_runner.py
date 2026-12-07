@@ -310,7 +310,8 @@ def test_cancel_from_the_task_page(tmp_path, monkeypatch):
     assert c.post(f"{url}/cancel", data={"csrf": "bad"}).status_code == 403
     assert c.post(f"{url}/cancel", data={"csrf": token},
                   headers={"origin": "https://evil.example"}).status_code == 403
-    assert c.get(url).text.count("/cancel") == 1   # still running: the button is still there
+    # Still running: the button is still there, in the page and in the phone run bar (GN-152).
+    assert c.get(url).text.count("/cancel") == 2
 
     started = time.time()
     r = c.post(f"{url}/cancel", data={"csrf": token}, follow_redirects=False)

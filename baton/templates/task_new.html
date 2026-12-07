@@ -12,9 +12,10 @@
 {%- endblock %}
 {% block refresh %}{% endblock %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if status_project_id %}<a class="back-link back-to-map" href="/p/{{ status_project_id|urlencode }}?tab=map{% if status_task_id %}#{{ status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
 <div class="page-head"><h2>{{ t.task_title }}</h2></div>
-{% if error %}<p class="warn small">{{ error }}</p>{% endif %}
+{% if error %}{{ m.notice('bad', error, true) }}{% endif %}
 {% if shared %}<p class="small muted share-note">{{ t.share_note }}</p>{% endif %}
 {% if map_link_dropped %}<p class="small muted map-link-dropped">{{ t.followup_map_dropped|format(map_link_dropped) }}</p>{% endif %}
 {% if followup_pr == "open" %}<p class="small muted followup-from-pr">{{ t.followup_from_pr|format(followup_pr_url) }}</p>

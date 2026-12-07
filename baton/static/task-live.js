@@ -139,28 +139,9 @@
 
     async function copyLog() {
       const text = Array.from(rows, row => row.textContent).join("\n");
-      try {
-        if (navigator.clipboard) {
-          await navigator.clipboard.writeText(text);
-        } else {
-          // LAN pages on plain HTTP cannot use the Clipboard API.
-          const area = document.createElement("textarea");
-          area.value = text;
-          area.readOnly = true;
-          area.style.cssText = "position:fixed;opacity:0";
-          document.body.append(area);
-          try {
-            area.select();
-            if (!document.execCommand("copy")) throw new Error("copy");
-          } finally {
-            area.remove();
-            copy.focus({preventScroll: true});
-          }
-        }
-        feedback.textContent = copy.dataset.copied;
-      } catch (_err) {
-        feedback.textContent = copy.dataset.copyFailed;
-      }
+      // The shared helper (static/notify.js, GN-146) tries the secure API, then the fallback.
+      const ok = await window.BatonNotify.copy(text);
+      feedback.textContent = ok ? copy.dataset.copied : copy.dataset.copyFailed;
     }
 
     follow.addEventListener("click", () => following ? setFollowing(false) : jumpToLatest());

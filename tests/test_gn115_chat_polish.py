@@ -36,4 +36,4 @@ def test_chat_page_loads_with_the_new_scripts(tmp_path):
     assert client.get("/chat").status_code == 200
     for name in ("chat-common.js", "chat.css"):
         body = client.get(f"/static/{name}").text
-        assert ("deleteWithUndo" if name.endswith(".js") else ".chat-undo") in body
+        assert ("deleteWithUndo" if name.endswith(".js") else ".rename-input") in body

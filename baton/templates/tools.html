@@ -6,6 +6,7 @@
   <span class="mobile-loc-cur">{{ t.tools_nav }}</span>
 {%- endblock %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 <section class="tools-page">
 <div class="page-head page-head-back"><a class="back-link" href="/models">← {{ t.models_nav }}</a></div>
 <div class="page-head">
@@ -14,7 +15,7 @@
     <p class="muted small">{{ t.tools_intro }}</p>
   </div>
 </div>
-{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ m.notice('bad', error) }}{% endif %}
 
 <h3 class="tools-h">{{ t.tools_yours }}</h3>
 <p class="muted small">{{ t.tools_folder }} <code>{{ folder }}</code> · {{ t.tools_guide }} <code>docs/build-your-own-tool.md</code></p>
@@ -30,7 +31,7 @@
 {% for entry in files %}{% set f = entry.file %}
 <article class="detail tool-file">
   <div class="c-head"><span class="c-name"><code>{{ f.name }}</code></span></div>
-  {% if f.error %}<p class="warn small">{{ f.error }}</p>{% endif %}
+  {% if f.error %}{{ m.notice('bad', f.error, true) }}{% endif %}
   {% for row in entry.tools %}{% set x = row.tool %}
   <div class="tool-row" id="{{ x.name }}">
     <div class="tool-top">
@@ -39,7 +40,7 @@
       <span class="pill tool-{{ row.status }}">{{ t['tool_status_' ~ row.status] }}</span>
     </div>
     <p class="c-summary">{{ x.description }}</p>
-    {% if x.error %}<p class="warn small">{{ x.error }}</p>{% endif %}
+    {% if x.error %}{{ m.notice('bad', x.error, true) }}{% endif %}
     {% if row.status == 'changed' %}<p class="warn small">{{ t.tool_changed_help }}</p>{% endif %}
     {% if x.parameters %}
     <ul class="tool-args small">

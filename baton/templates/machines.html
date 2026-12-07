@@ -3,12 +3,13 @@
 {% block refresh %}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/machines.css?v={{ css_v }}">{% endblock %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 <section data-machines>
   <div class="page-head">
     <h2>{{ t.mach_title }}</h2>
   </div>
 
-  {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+  {% if error %}{{ m.notice('bad', error) }}{% endif %}
 
   {% if active_alerts %}
   {% set has_bad = active_alerts|selectattr('severity', 'equalto', 'bad')|list|length > 0 %}

@@ -735,14 +735,6 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 @media (prefers-reduced-motion: reduce) { .thread-dot[data-state="running"] { animation: none; } }
 
 /* GN-115: delete with Undo, rename in place, folded long messages, a send button that says what it does. */
-.chat-undo { position: fixed; top: .8rem; left: 50%; transform: translateX(-50%); z-index: 60;
-  display: flex; align-items: center; gap: .75rem; max-width: min(26rem, calc(100vw - 1.6rem));
-  padding: .55rem .6rem .55rem 1rem; border-radius: var(--radius-sm); box-shadow: var(--shadow);
-  background: var(--panel); color: var(--ink); border: 1px solid var(--line); font-size: .88rem; font-weight: 600; }
-.chat-undo.is-error { border-color: var(--bad); padding-right: 1rem; }
-.chat-undo button { background: var(--accent-soft); color: var(--accent); border: 1px solid transparent;
-  border-radius: 7px; padding: .3rem .8rem; font-weight: 650; cursor: pointer; min-height: 32px; }
-.chat-undo button:hover { filter: none; border-color: var(--accent); }
 .rename-input { flex: 1; min-width: 0; width: 100%; font: inherit; color: var(--ink); background: var(--panel);
   border: 1px solid var(--accent); border-radius: 6px; padding: .2rem .45rem; }
 .chat-topbar-title + .rename-input, .chat-topbar-main > .rename-input { font-size: .95rem; font-weight: 600; }

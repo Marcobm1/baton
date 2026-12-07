@@ -25,7 +25,7 @@
   <div id="projects-live" data-live="60" data-live-src="/{% if status_filter != 'all' %}?status={{ status_filter }}{% endif %}">
   {% if no_token %}<p class="warn">{{ t.token_none }}</p>{% endif %}
   {% if errors %}
-  <div class="warn"><strong>{{ t.errors }}:</strong><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+  {% for e in errors %}{{ m.notice('bad', e) }}{% endfor %}
   {% endif %}
   {% if not count %}
   <div class="empty-state" data-empty-state="projects">

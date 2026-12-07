@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-154: "Sign out every other device" on /machines bumps a session generation signed into every cookie; same access key, this device stays in ([docs](docs/security.md#sign-out-every-other-device-gn-154-2026-12-07)).
 - 2026-12-07: GN-153: a /machines switch keeps the PC awake while tasks run (60 s after the last); interrupted tasks get "Continue from the branch" (carries their unfinished files) and one Telegram line ([docs](docs/machines.md#keep-the-pc-awake-interrupted-after-a-restart-gn-153-2026-12-07)).
 - 2026-12-07: GN-152: Android Back closes the More sheet, chat drawer and filters (`CloseWatcher`); a phone run bar with two-step Stop, "Lost contact · Retry now" and "Keep screen on" ([docs](docs/design.md#phone-back-and-the-run-bar-gn-152-2026-12-07)).
-- 2026-12-07: GN-146: one `notice` macro (errors red, `role=alert`, long errors fold with Copy), one `notify.js` toast and one copy helper that says "Could not copy" ([docs](docs/design.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -50,7 +50,7 @@ links:
 - [ ] [GN-151] A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
 - [x] [GN-152] 2026-12-07 Phone: Back closes overlays; run bar with inline Stop on a running task
 - [x] [GN-153] 2026-12-07 Keep the PC awake while tasks run; "Interrupted" after a restart
-- [ ] [GN-154] Sign out all devices from /machines
+- [x] [GN-154] 2026-12-07 Sign out all devices from /machines
 - [ ] [GN-155] Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
 - [ ] [GN-156] Needs-you count and title on every page, toast for new items (after: GN-155)
 - [ ] [GN-157] Chat list: "New reply" dot and Mark unread (after: GN-166)
@@ -81,9 +81,9 @@ links:
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-154: `SessionGeneration` and `v2.<generation>…` tokens in `baton/auth.py` (v1 = generation 0), `/machines/sign-out-all` with a "Signed-in devices" card; tests in `tests/test_gn154_sign_out_all.py`.
 - 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.
 - 2026-12-07 (claude-code): GN-152: `static/back.js` (BatonBack, CloseWatcher) wired into the More sheet, chat drawer and filters; run bar, two-step Stop/Cancel and wake lock in `task.html`/`task-live.js`; tests in `tests/test_gn152_back_and_run_bar.py`.
 - 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.
 - 2026-12-07 (opencode): GN-145: adapted local-harness approval callbacks to the notifier's dictionary payload; added a mocked end-to-end Telegram reminder test.
 - 2026-12-07 (claude-code): GN-143: removed queue checkboxes, arrows, bulk bar, their JS/CSS/strings and the priority/cancel/top/bottom/up/down actions of `Runner.edit_queue`; tests updated.
-- 2026-12-07 (claude-code): moved the T3 group's free-text pointer line into GN-146, so the task map parses again (strict parser: "expected a group, task, or indented task detail").

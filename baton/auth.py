@@ -11,55 +11,125 @@ loopback). Any local process can forge HTTP headers such as Tailscale-User-Login
 so loopback headers cannot distinguish the owner from a local agent. By contrast,
 BATON_ACCESS_KEY is stripped from every agent subprocess by agent_env(), and an
 HttpOnly browser cookie is invisible to scripts and local agent subprocesses.
+
+Sign out all devices (GN-154): every token carries a *generation* number inside
+its signed payload, and Huo keeps the current generation in baton.sqlite3.
+"Sign out every other device" on /machines adds one to it, so every cookie
+signed before is refused, while BATON_ACCESS_KEY stays the same (no `.env`
+edit, no restart). The device that pressed the button gets a fresh cookie.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import secrets
 import threading
 import time
 from collections import deque
+from pathlib import Path
 
 COOKIE_NAME = "baton_session"
 SESSION_MAX_AGE = 30 * 24 * 3600  # 30 days; survives restarts until the key rotates
 LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW_SECONDS = 60.0
+GENERATION_KEY = "session_generation"   # the `meta` row that holds the current generation
+
+_log = logging.getLogger(__name__)
 
 
 def _signing_key(access_key: str) -> bytes:
     return hmac.new(access_key.encode("utf-8"), b"baton-session-v1", hashlib.sha256).digest()
 
 
-def make_session_token(access_key: str, *, now: float | None = None,
+def _sign(access_key: str, payload: str) -> str:
+    return hmac.new(_signing_key(access_key), payload.encode("ascii"), hashlib.sha256).hexdigest()
+
+
+def make_session_token(access_key: str, *, generation: int = 0, now: float | None = None,
                        max_age: int = SESSION_MAX_AGE) -> str:
-    """Create a signed, expiring session token derived from access_key."""
+    """Create a signed, expiring session token derived from access_key.
+
+    `generation` is signed with the rest: a token only works while it matches
+    the current one (see `SessionGeneration`)."""
     if not access_key:
         raise ValueError("access_key must be non-empty")
+    if generation < 0:
+        raise ValueError("generation must be >= 0")
     exp = int((time.time() if now is None else now) + max_age)
     nonce = secrets.token_urlsafe(16)
-    payload = f"v1.{exp}.{nonce}"
-    sig = hmac.new(_signing_key(access_key), payload.encode("ascii"), hashlib.sha256).hexdigest()
-    return f"{payload}.{sig}"
+    payload = f"v2.{generation}.{exp}.{nonce}"
+    return f"{payload}.{_sign(access_key, payload)}"
 
 
-def verify_session_token(token: str | None, access_key: str, *, now: float | None = None) -> bool:
-    """Return True only when token has a valid HMAC for access_key and has not expired."""
+def verify_session_token(token: str | None, access_key: str, *, generation: int = 0,
+                         now: float | None = None) -> bool:
+    """True only when token has a valid HMAC for access_key, has not expired and
+    belongs to the current `generation`.
+
+    Tokens from before GN-154 (`v1.<exp>.<nonce>.<sig>`, no generation) count as
+    generation 0, so an update does not sign anybody out; the first "Sign out
+    every other device" ends them too."""
     if not token or not access_key:
         return False
     parts = token.split(".")
-    if len(parts) != 4:
+    if len(parts) == 4 and parts[0] == "v1":
+        version, exp_str, nonce, sig = parts
+        token_generation = "0"
+        payload = f"{version}.{exp_str}.{nonce}"
+    elif len(parts) == 5 and parts[0] == "v2":
+        version, token_generation, exp_str, nonce, sig = parts
+        payload = f"{version}.{token_generation}.{exp_str}.{nonce}"
+    else:
         return False
-    version, exp_str, nonce, sig = parts
-    if version != "v1" or not exp_str.isdigit() or not nonce or len(sig) != 64:
+    if (not exp_str.isdigit() or not token_generation.isdigit() or not nonce
+            or len(sig) != 64 or not payload.isascii()):
         return False
-    payload = f"{version}.{exp_str}.{nonce}"
-    expected = hmac.new(_signing_key(access_key), payload.encode("ascii"), hashlib.sha256).hexdigest()
-    if not secrets.compare_digest(sig, expected):
+    if not secrets.compare_digest(sig, _sign(access_key, payload)):
+        return False
+    if int(token_generation) != generation:
         return False
     current = time.time() if now is None else now
     return int(exp_str) > current
+
+
+class SessionGeneration:
+    """The current session generation (GN-154), kept in the `meta` table.
+
+    Read once at start and then from memory: the auth middleware asks on every
+    request, and only `bump()` changes it (Huo is one process)."""
+
+    def __init__(self, data_dir: Path | None):
+        self.data_dir = data_dir
+        self._lock = threading.Lock()
+        self.value = self._load()
+
+    def _load(self) -> int:
+        if self.data_dir is None:
+            return 0
+        from . import db
+
+        try:
+            raw = db.meta_value(self.data_dir, GENERATION_KEY, "0")
+        except Exception as exc:
+            # Fail closed: a generation no cookie can carry yet, so every
+            # device signs in again, and logins in this process still work.
+            _log.warning("Could not read the session generation (%s); every device must sign in again",
+                         type(exc).__name__)
+            return 1_000_000 + secrets.randbelow(1_000_000)
+        return int(raw) if raw.isdigit() else 0
+
+    def bump(self) -> int:
+        """End every session signed so far; returns the new generation."""
+        with self._lock:
+            new = self.value + 1
+            if self.data_dir is not None:
+                from . import db
+
+                db.set_meta_value(self.data_dir, GENERATION_KEY, str(new))
+            self.value = new
+            return new
 
 
 def check_access_key(submitted: str, access_key: str) -> bool:

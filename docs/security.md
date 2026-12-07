@@ -28,11 +28,12 @@ Setting `BATON_ACCESS_KEY` in `.env` enables session-cookie authentication via a
 
 - **Public routes:** only `GET/HEAD /healthz`, `GET/HEAD /static/*`, and `GET/HEAD/POST /login`.
 - **Unauthenticated requests:** HTML `GET`/`HEAD` requests redirect (`303`) to `/login?next=<safe_path>` without rendering the main CSRF token; all `/api/*` requests and all non-GET/HEAD requests return `401 Unauthorized` before reaching any route handler—even if a CSRF token is supplied.
-- **Session cookie (`baton_session`):** HMAC-SHA256 signed payload (`v1.<expires>.<nonce>.<sig>`) using a key derived from `BATON_ACCESS_KEY`. Flags:
+- **Session cookie (`baton_session`):** HMAC-SHA256 signed payload (`v2.<generation>.<expires>.<nonce>.<sig>`; older `v1.<expires>.<nonce>.<sig>` cookies count as generation 0) using a key derived from `BATON_ACCESS_KEY`. Flags:
   - `HttpOnly`: unreadable by JavaScript.
   - `SameSite=Strict`: never attached to cross-site navigations/requests.
   - `Secure`: enabled automatically when served over HTTPS (including behind Tailscale Serve via `X-Forwarded-Proto: https`) and omitted on plain `http://127.0.0.1`.
   - **30-day lifetime** and key-derived signature: sessions survive Baton restarts (`SelfUpdate`) on desktop and phone, while rotating `BATON_ACCESS_KEY` immediately invalidates every session.
+- **Sign out every other device (GN-154):** see [below](#sign-out-every-other-device-gn-154-2026-12-07).
 - **Separate login CSRF + Origin check + rate limiter:** `/login` uses its own CSRF token (never exposing the authenticated form CSRF token) and throttles repeated failed attempts (`429 Too Many Requests` after 10 failures within 60 seconds).
 
 ### Why `Tailscale-User-Login` is NOT trusted on `127.0.0.1`
@@ -50,6 +51,30 @@ BATON_ACCESS_KEY=<paste-generated-key>
 ```
 
 Restart Baton, then sign in once from your desktop browser and once from your phone.
+
+### Sign out every other device (GN-154, 2026-12-07)
+For a lost phone, or a computer that was signed in and should not be, the
+"Signed-in devices" card on `/machines` has **Sign out every other device**
+(POST `/machines/sign-out-all`, with CSRF, Origin check and a confirmation).
+
+- Every cookie carries a *generation* number inside its signed payload. Huo
+  keeps the current one in the `meta` table of `baton.sqlite3`
+  (`session_generation`) and reads it once at start; the middleware accepts a
+  cookie only when its generation matches. The button adds one, saves it, and
+  gives the browser that pressed it a fresh cookie, so it stays in.
+- Why a counter instead of rotating `BATON_ACCESS_KEY`: rotating needs a `.env`
+  edit and a restart from the PC, and every device must learn a new key. The
+  counter ends the sessions at once, from any signed-in device, and the same key
+  still works to sign back in.
+- Why it is signed into the cookie instead of a list of sessions on the server:
+  Huo stays stateless per device (no session table to grow or clean), and an
+  attacker who edits the number breaks the HMAC.
+- Cookies from before GN-154 (`v1`) count as generation 0, so the update signs
+  nobody out; the first press ends them too.
+- If the number cannot be read at start, Huo picks one no cookie carries (fail
+  closed): every device signs in again, and logs the exception type.
+- Left out (T3 Code P5): a device list and pairing links. They add a new way in;
+  typing the key once every 30 days is rare (`docs/t3code-review-3.md`).
 
 ## 3. Avoiding `.cmd` wrappers on Windows (`find_codex()`)
 

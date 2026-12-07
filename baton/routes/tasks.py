@@ -450,6 +450,17 @@ async def recent_tasks(repo: str = "", ctx: AppContext = CTX):
     return JSONResponse({"tasks": items}, headers={"Cache-Control": "no-store"})
 
 
+@router.get("/api/needs")
+async def needs_you(ctx: AppContext = CTX):
+    """GN-156: what waits on the owner, for the badge, the page title and the toast.
+
+    Read only and small: the badge's keys plus each item's title and link. The page polls
+    it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
+    items = task_card.next_for_you(ctx.store.maybe_waiting_on_owner(), limit=50)
+    return JSONResponse({"keys": [x["key"] for x in items], "items": items},
+                        headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/tasks/{task_id}/artifacts/{filename}")
 async def task_artifact(task_id: str, filename: str, ctx: AppContext = CTX):
     """Serve a validated local raster image artifact for a task (authenticated via middleware)."""

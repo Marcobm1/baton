@@ -63,13 +63,13 @@ when ready to design and build it.
   add tasks to `STATUS.md`.
 
 ## 6. Count external Gemini (`agy`) usage, and a counter of caught background errors
-- The counter is scheduled as GN-141 (2026-12-07).
+- The counter shipped as GN-141 (2026-12-07); external Gemini usage remains an idea.
 - Raised in the [2026-11-28 Town Hall audit](townhall-audit-2026-11-28.md).
 - If the Antigravity CLI ever writes local usage logs, count runs made outside
   Baton in `baton/usage.py` next to `~/.baton/gemini-usage.jsonl`. Numbers only,
   never conversation text.
-- A counter on `/machines` of background errors that were caught and logged,
-  once `[GN-58]` is done.
+- Shipped: `/machines` counts caught background step failures and lists the
+  latest five ([details](machines.md#caught-background-errors-gn-141)).
 
 ## 7. Work in a folder that is not a repository (chat and tasks)
 - **Status:** decided by Marco on 2026-11-29: the whole Desktop, for chat and

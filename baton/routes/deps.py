@@ -19,6 +19,7 @@ from .. import quotas, usage
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
 from ..auth import LoginRateLimiter
+from ..background import Steps
 from ..chat_history import ChatHistory
 from ..config import Settings, work_folder_slug
 from ..local_harness import LocalHarnessManager
@@ -63,6 +64,7 @@ class AppContext:
     runner: Any
     worktree_cleanup: WorktreeCleanup
     updater: Any
+    background_steps: Steps
     update_requested: asyncio.Event
     templates: Jinja2Templates
     t: dict[str, str]

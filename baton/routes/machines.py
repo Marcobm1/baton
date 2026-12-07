@@ -61,6 +61,7 @@ async def _render_machines(
         updater=ctx.updater,
         cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
         cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
+        background_errors=ctx.background_steps.error_report(),
         created=created, error=error,
     )
 

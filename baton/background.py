@@ -10,7 +10,10 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
+import threading
+import time
 import traceback
+from collections import deque
 from typing import Callable, Iterable
 
 
@@ -31,17 +34,28 @@ class Steps:
         self._log = log
         self._secrets = [s for s in secrets if s]
         self._failing: dict[str, str] = {}
+        self._lock = threading.Lock()
+        self._error_count = 0
+        self._recent_errors: deque[dict] = deque(maxlen=5)
 
     def _clean(self, text: str) -> str:
         for secret in self._secrets:
             text = text.replace(secret, "***")
         return text
 
+    def _record_error(self, name: str, seen: str) -> None:
+        # The web page gets one short, cleaned line; the traceback stays in the log.
+        message = self._clean(" ".join(seen.split()))[:300]
+        with self._lock:
+            self._error_count += 1
+            self._recent_errors.append({"at": time.time(), "where": name, "message": message})
+
     def run(self, name: str, step: Callable[[], object]) -> bool:
         try:
             step()
         except Exception as exc:
             seen = f"{type(exc).__name__}: {exc}"
+            self._record_error(name, seen)
             # The tick repeats every minute: write the same failure once, not 1,440 times a day.
             if self._failing.get(name) != seen:
                 self._failing[name] = seen
@@ -55,3 +69,11 @@ class Steps:
     def failing(self) -> dict[str, str]:
         """Steps whose last run failed, with the error (secrets removed)."""
         return {name: self._clean(seen) for name, seen in self._failing.items()}
+
+    def error_report(self) -> dict:
+        """Failures since startup and the latest five, safe to render on /machines."""
+        with self._lock:
+            return {
+                "count": self._error_count,
+                "recent": [dict(error) for error in reversed(self._recent_errors)],
+            }

@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Tasks page: drag to reorder only; remove the checkboxes, the up/down arrows and the bulk bar"
+next: "Third review of T3 Code only: new features and UI/UX for Huo, with 4-5 Sonnet subagents"
 updated: 2026-12-07
-updated_by: claude-code
+updated_by: opencode
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-141: /machines counts caught minute-step failures since startup and lists the latest five as cleaned one-line summaries, without tracebacks or configured secrets ([docs](docs/machines.md#caught-background-errors-gn-141)).
 - 2026-12-07: GN-140: "send at reset" is saved in SQLite; after a restart the minute tick resumes a Claude Code or Codex chat and sends at the reset time, never if the owner wrote since ([docs](docs/usage-limit.md)).
 - 2026-12-07: GN-139: Telegram approval reminders carry Allow once / Deny, read by outbound long polling; only the owner's chat, single-use tokens that expire with the permission ([docs](docs/telegram-approvals.md)).
-- 2026-12-07: GN-138: options for Confirm on the host compared; recommends running Confirm in the agent's container, with "On this computer" kept as a labelled mode; Marco decides in GN-144 ([docs](docs/confirm-on-host.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -56,7 +56,7 @@ links:
   (`agent_label`, `folder`, `title`); optionally add the GN-139 buttons via `LocalHarnessManager`.
   Check: a test that a local run's waiting approval sends one Telegram reminder.
   Recommended: claude-code, sonnet, low
-- [ ] [GN-141] A counter of caught background errors on /machines
+- [x] [GN-141] 2026-12-07 A counter of caught background errors on /machines
   Idea 6 of [ideas.md](docs/ideas.md): count the errors GN-58 now catches and logs, with the last few (time, where, one line), so silent failures show.
   Check: tests that a caught error raises the count and shows on the page; no secrets or full tracebacks in the page.
   Recommended: claude-code, sonnet, medium
@@ -75,9 +75,9 @@ links:
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 
 ## Log
+- 2026-12-07 (opencode): GN-141: `Steps` keeps a thread-safe since-startup count and five cleaned one-line errors; `/machines` shows them in English and Spanish; tests in `tests/test_gn141_background_errors.py`.
 - 2026-12-07 (claude-code): GN-140: `chat_resends` table, `baton/chat_resend.py` (`save`, `run_due` in the minute tick), `done` hook in `chat_limit.schedule`; tests in `tests/test_gn140_resend_survives_restart.py`.
 - 2026-12-07 (claude-code): GN-139: `baton/telegram_approvals.py` (tokens, `getUpdates` poller), `reply_markup` in `Notifier`, `BATON_TELEGRAM_APPROVALS`; tests in `tests/test_gn139_telegram_approvals.py`; added GN-145.
 - 2026-12-07 (claude-code): GN-138: [docs/confirm-on-host.md](docs/confirm-on-host.md) (options A–E for Confirm on the host, recommendation B); added GN-144 (Marco decides); no code.
 - 2026-12-07 (claude-code): GN-135: `_default_automation_allowed("opencode")` on; `sandbox.opencode_policy_config` (`enabled_providers: ["opencode-go"]`); `sandbox_denial_text` and page notes; tests in `tests/test_gn135_opencode_roles.py`.
 - 2026-12-07 (claude-code): added GN-143 (Tasks page: drag only), Marco's request.
-- 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.

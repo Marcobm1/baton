@@ -368,6 +368,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.globals["needs_you_keys"] = lambda: task_card.needs_owner_keys(store.maybe_waiting_on_owner())
     templates.env.globals["needs_owner_key"] = task_card.needs_owner_key
     static_v = templates.env.globals["css_v"]
+    steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
     ctx = AppContext(
         settings=settings,
@@ -389,6 +390,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         runner=runner,
         worktree_cleanup=worktree_cleanup,
         updater=updater,
+        background_steps=steps,
         update_requested=update_requested,
         templates=templates,
         t=t,
@@ -414,8 +416,6 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             if not updater.restarting:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(update_requested.wait(), 300)
-
-    steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
     def _dispatch_map_tasks():
         if any(t.status_project_id for t in runner.queued()):

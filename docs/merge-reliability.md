@@ -139,6 +139,19 @@ In `wait_for_tests`, when checks fail, ask GitHub to re-run the failed jobs of t
 (test names from the job log's FAILED lines, else the job name) in `~/.baton/flaky.json`, list the latest on /machines, one Telegram line.
 Check: tests with a fake GitHub for fail-then-pass, fail-twice, and no second re-run for the same commit.
 
+**Done 2026-12-07.** `wait_for_tests` (`baton/review_merge.py`) re-runs only when every failure is
+a GitHub check run (old commit statuses cannot be re-run) and the commit was never re-run before.
+It first waits for the other jobs, since GitHub re-runs a workflow only once all its jobs finished.
+`Hub.rerun_failed_jobs` lists the commit's failed workflow runs, reads each failed job's log for
+pytest `FAILED` lines, then calls `rerun-failed-jobs`. Until the new attempt shows up, the old
+failed check runs (known by id, `failed_ids` in `checks()`) count as pending, so the old result is
+never taken for the new one. A pass writes the flake to `~/.baton/flaky.json` (`baton/flaky.py`:
+newest 100 flakes, and the commits already re-run, so a restart or a second wait never re-runs the
+same commit twice), shows it in the "Flaky tests" drawer on /machines and sends one Telegram line
+(`Notifier.notify_flaky`, filtered like a failure). A second failure leaves the PR open with "failed
+on GitHub again after a re-run". The re-run needs **Actions: Read and write** on the token; without
+it GitHub answers 403, the task log says so, and the first failure stands as before.
+
 ### GN-174
 
 Map guard: check every project map after each merge, repair the known shapes, alert otherwise.

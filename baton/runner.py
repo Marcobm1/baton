@@ -68,6 +68,7 @@ from .agents import (
 from . import attempt_workspace, folder_changes, preflight
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
+from .flaky import FlakyLog
 from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .proc import attach_job, close_job, kill_tree
@@ -153,6 +154,9 @@ class Runner:
         self.ci_poll = 15             # seconds between looks at the tests
         self.ci_grace = 120           # no test at all after this long = no tests
         self.ci_timeout = 30 * 60     # give up waiting after this long
+        # GN-173: failed CI jobs are re-run once per commit; a pass records the flake.
+        self.flaky = FlakyLog(store.dir)
+        self.on_flaky: Callable[[dict], None] | None = None
         # Shared between the web thread (cancel) and each task's thread. The
         # lock makes "is it cancelled?" plus "start the agent" (or "start
         # committing") a single step, so a cancel can never slip in between.

@@ -33,6 +33,13 @@ def _evaluate(ctx: AppContext, cards: list[dict]) -> None:
     )
 
 
+
+def _flaky(ctx: AppContext) -> list[dict]:
+    """The latest tests that failed on GitHub and passed on Baton's re-run (GN-173)."""
+    log = getattr(ctx.runner, "flaky", None)
+    return log.latest(10) if log is not None else []
+
+
 async def _render_machines(
     request: Request,
     ctx: AppContext,
@@ -59,6 +66,7 @@ async def _render_machines(
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
         updater=ctx.updater,
+        flaky=await asyncio.to_thread(_flaky, ctx),
         cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
         cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
         background_errors=ctx.background_steps.error_report(),

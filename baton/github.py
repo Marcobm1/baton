@@ -26,6 +26,7 @@ import httpx
 
 from . import status as status_mod
 from . import pr_patch
+from .flaky import failed_tests
 from .project_detail import sections
 from .status_compact import compact
 from .config import Settings
@@ -772,7 +773,48 @@ class Hub:
         check_runs = r.json().get("check_runs", [])
         r = httpx.get(f"{API}/repos/{repo}/commits/{sha}/status", headers=headers, timeout=30)
         statuses = r.json().get("statuses", []) if r.status_code == 200 else []
-        return _classify_checks(check_runs, statuses)
+        out = _classify_checks(check_runs, statuses)
+        # GN-173: which failed check runs these are, so a re-run's new attempt
+        # can be told apart from the old failure it replaces.
+        out["failed_ids"] = [str(run.get("id")) for run in check_runs
+                             if run.get("status") == "completed"
+                             and run.get("conclusion") not in ("success", "skipped", "neutral")]
+        return out
+
+    def rerun_failed_jobs(self, repo: str, sha: str) -> dict[str, list]:
+        """Re-run the failed jobs of the GitHub Actions runs on `sha` (GN-173).
+
+        Before the re-run, reads each failed job's log for its pytest ``FAILED``
+        lines. Returns {"runs": [run ids], "jobs": [job names], "tests": [test
+        names]}; no runs when nothing can be re-run. Needs the token's
+        "Actions: write" permission; GitHub's refusal raises GitHubError.
+        """
+        headers = self._sync_headers()
+        out: dict[str, list] = {"runs": [], "jobs": [], "tests": []}
+        with httpx.Client(base_url=API, headers=headers, timeout=30, follow_redirects=True) as client:
+            r = client.get(f"/repos/{repo}/actions/runs", params={"head_sha": sha, "per_page": 50})
+            if r.status_code != 200:
+                raise GitHubError(f"Could not list the workflow runs of {sha[:7]} ({r.status_code}).",
+                                  status=r.status_code)
+            failed_runs = [run for run in r.json().get("workflow_runs", [])
+                           if run.get("status") == "completed"
+                           and run.get("conclusion") in ("failure", "timed_out")]
+            for run in failed_runs:
+                jobs = client.get(f"/repos/{repo}/actions/runs/{run['id']}/jobs",
+                                  params={"filter": "latest", "per_page": 100})
+                for job in (jobs.json().get("jobs", []) if jobs.status_code == 200 else []):
+                    if job.get("conclusion") not in ("failure", "timed_out"):
+                        continue
+                    out["jobs"].append(str(job.get("name") or "job"))
+                    log = client.get(f"/repos/{repo}/actions/jobs/{job['id']}/logs")
+                    if log.status_code == 200:
+                        out["tests"] += [t for t in failed_tests(log.text) if t not in out["tests"]]
+                rerun = client.post(f"/repos/{repo}/actions/runs/{run['id']}/rerun-failed-jobs")
+                if rerun.status_code != 201:
+                    raise GitHubError(f"GitHub did not re-run the failed jobs ({rerun.status_code}).",
+                                      status=rerun.status_code)
+                out["runs"].append(run["id"])
+        return out
 
     def comment(self, repo: str, number: int, body: str) -> None:
         r = httpx.post(f"{API}/repos/{repo}/issues/{number}/comments", headers=self._sync_headers(),

@@ -668,6 +668,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-07 (baton status compact)
 
 ### Done recently
+- 2026-12-07: GN-171: `baton check` runs the queue's strict task-map parser (same owner tag, same archive rule) and `--base REF` reports unchecked tasks that were deleted; CI runs it on PRs ([docs](docs/merge-reliability.md#gn-171)).
 - 2026-12-07: GN-156: `GET /api/needs` polled every 30 s while visible keeps the Tasks badge and title ("(2) Huo") right on every page and toasts once for a new item ([docs](docs/needs-you.md#needs-you-everywhere-gn-156-2026-12-07)).
 - 2026-12-07: GN-155: "Later" on "Your turn"/failed rows and Needs-attention items (1 h, tonight, tomorrow 09:00, until it changes; Dismiss for failures), per device, folded under "Snoozed (N)"; "Next for you: … →" on a task page ([docs](docs/needs-you.md#later-and-next-for-you-gn-155-2026-12-07)).
 - 2026-12-07: GN-151: a tap shows a 2 px bar and holds the post's button ("Still waiting for Huo…" after 8 s, never re-sent); the dot waits 15 s; "Why can't I reach Huo?" sheet; refresh slows to 60 s on a slow link ([docs](docs/live-updates.md#a-slow-link-says-so-gn-151-2026-12-07)).
@@ -696,6 +697,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-07 (claude-code): GN-155: `task_card.snooze_key`/`next_for_you`, `owner_snooze_key` on attention items, `#snooze-menu` in `base.html`, snooze store in `needs-you.js`; tests in `tests/test_gn155_snooze.py`.
 - 2026-12-07 (claude-code): GN-151: `static/pending.js` (nav bar, submit hold, 8 s toast), `live.js` grace/`ERROR_AFTER`/`pace()`/backoff and `#conn-sheet` in `base.html`; tests in `tests/test_gn151_slow_link.py`.
 - 2026-12-07 (claude-code): GN-149: `--fs-*`/`--radius-xs` tokens in `style.css`, all seven stylesheets moved to them; `test_type_and_radius_use_the_tokens` in `test_design.py`.
 - 2026-12-07 (claude-code): GN-160: `next_step.can_merge_now` + `merge_now` step, `pull_state` returns `merge_state`, `POST /tasks/{id}/merge` → `review_merge.merge_now`; tests in `tests/test_gn160_merge_now.py`.

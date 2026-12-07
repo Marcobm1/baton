@@ -508,6 +508,30 @@ class Notifier:
         url = self.task_url(tasks[0]) if n == 1 else f"{self.public_url or LOCAL_URL}/tasks?status=failed"
         return title, f"{line}\n{url}"
 
+    def format_flaky(self, entry: dict[str, Any]) -> tuple[str, str]:
+        """GN-173: one line when a failed CI job passed on Baton's one re-run."""
+        es = self.lang == "es"
+        repo = str(entry.get("repo") or "")
+        names = [str(n) for n in entry.get("names") or []]
+        shown = ", ".join(names[:3]) + (f" (+{len(names) - 3})" if len(names) > 3 else "")
+        title = (f"🔁 {self.app_name} · Prueba inestable" if es
+                 else f"🔁 {self.app_name} · Flaky test")
+        line = (f"{repo}: {shown} falló en GitHub y pasó al repetirla; se ha anotado en /machines para arreglarla."
+                if es else
+                f"{repo}: {shown} failed on GitHub and passed on the re-run; recorded on /machines to fix.")
+        url = str(entry.get("pr_url") or "")
+        return title, f"{line}\n{url}" if url else line
+
+    def notify_flaky(self, entry: dict[str, Any]) -> None:
+        """Hook for `Runner.on_flaky`: a test that passed only on the re-run."""
+        if not self.configured or not self.notify_tasks:
+            return
+        # Something to fix, like a failure: sent under "failures only" too.
+        if not self.preferences.allows_task("failed", str(entry.get("repo") or "")):
+            return
+        title, body = self.format_flaky(entry)
+        self.send_async(title, body, severity="warn")
+
     def notify_interrupted(self, tasks: list[Any]) -> None:
         """After a restart, the tasks `Runner.recover()` marked interrupted, in one message."""
         if not self.configured or not self.notify_tasks:

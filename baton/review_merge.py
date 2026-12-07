@@ -93,29 +93,94 @@ def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = Fal
     step(f"Waiting for the repository's tests on GitHub ({sha[:7]})")
     start = time.monotonic()
     cancel_ev = runner._cancel_events.get(task.id)
+    flaky = getattr(runner, "flaky", None)
+    can_rerun = (flaky is not None and callable(getattr(runner.github, "rerun_failed_jobs", None))
+                 and not flaky.retried(task.repo, sha))
+    rerun: dict | None = None        # what the one re-run (GN-173) found, once asked
+    stale: set[str] = set()          # failed check runs the re-run replaces
     while True:
         runner._check_cancelled(task)
         c = runner.github.checks(task.repo, sha)
         waited = time.monotonic() - start
-        if c["failed"]:
-            raise LeftOpen("the tests failed on GitHub: " + ", ".join(sorted(set(c["failed"]))[:5]))
-        if not c["pending"] and c["passed"]:
+        failed, pending = c["failed"], c["pending"]
+        ids = set(c.get("failed_ids") or ())
+        if rerun is not None and failed and ids <= stale and len(ids) == len(failed):
+            failed, pending = [], [*pending, *failed]   # the new attempt has not shown up yet
+        if failed:
+            names = ", ".join(sorted(set(failed))[:5])
+            if rerun is not None:
+                raise LeftOpen(f"the tests failed on GitHub again after a re-run: {names}")
+            # Only check runs (not old commit statuses) can be re-run, once per commit.
+            if can_rerun and ids and len(ids) == len(failed) and waited < runner.ci_timeout:
+                if pending:     # GitHub re-runs a workflow only once all its jobs have finished
+                    _pause(runner, cancel_ev)
+                    continue
+                rerun = _rerun_once(runner, task, sha, names, step)
+                if rerun is not None:
+                    stale = ids
+                    _pause(runner, cancel_ev)
+                    continue
+            raise LeftOpen("the tests failed on GitHub: " + names)
+        if not pending and c["passed"]:
+            if rerun is not None:
+                _record_flake(runner, task, sha, rerun, step)
+                return "passed"
             step("Tests passed on GitHub")
             return "passed"
-        if not c["pending"] and not c["passed"] and waited >= runner.ci_grace:
+        if not pending and not c["passed"] and waited >= runner.ci_grace:
             if must_exist:
                 raise LeftOpen("the tests did not run on GitHub for the review's fixes")
             if not expects_ci:
                 step("This repository runs no tests on GitHub")
                 return "none"
         if waited >= runner.ci_timeout:
-            if not c["pending"] and not c["passed"]:
+            if not pending and not c["passed"]:
                 raise LeftOpen(f"the tests had not started on GitHub after {runner.ci_timeout // 60} minutes")
             raise LeftOpen(f"the tests were still running after {runner.ci_timeout // 60} minutes")
-        if cancel_ev is not None:
-            cancel_ev.wait(runner.ci_poll)
-        else:
-            time.sleep(runner.ci_poll)
+        _pause(runner, cancel_ev)
+
+
+def _pause(runner, cancel_ev) -> None:
+    if cancel_ev is not None:
+        cancel_ev.wait(runner.ci_poll)
+    else:
+        time.sleep(runner.ci_poll)
+
+
+def _rerun_once(runner, task: Task, sha: str, names: str, step) -> dict | None:
+    """Ask GitHub to re-run the failed jobs on `sha`, once per commit (GN-173).
+
+    None when this commit was already re-run (also before a restart), or when
+    GitHub refuses (e.g. a token without "Actions: write"): the failure stands."""
+    if runner.flaky.retried(task.repo, sha):
+        return None
+    try:
+        found = runner.github.rerun_failed_jobs(task.repo, sha)
+    except Exception as exc:  # the failure stands; the log says why there was no re-run
+        runner._log(task, f"!! Could not re-run the failed jobs ({type(exc).__name__}): {str(exc)[:200]}")
+        return None
+    runner.flaky.mark_retried(task.repo, sha)
+    if not found.get("runs"):
+        return None
+    step(f"Tests failed on GitHub ({names}); re-running the failed jobs once")
+    return found
+
+
+def _record_flake(runner, task: Task, sha: str, rerun: dict, step) -> None:
+    """The re-run passed: the failure was chance. Record it so someone fixes it."""
+    names = list(rerun.get("tests") or rerun.get("jobs") or ["(unknown job)"])
+    step("Tests passed on GitHub after one re-run; flaky: " + ", ".join(names[:5]))
+    try:
+        entry = runner.flaky.record(task.repo, sha, names, task_id=task.id, pr_url=task.pr_url)
+    except OSError as exc:
+        runner._log(task, f"!! Could not record the flaky tests ({type(exc).__name__})")
+        return
+    hook = getattr(runner, "on_flaky", None)
+    if hook is not None:
+        try:
+            hook(entry)
+        except Exception as exc:  # the merge goes on without the phone line
+            runner._log(task, f"!! Could not send the flaky-test notice ({type(exc).__name__})")
 
 
 def run_review(

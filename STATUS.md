@@ -22,6 +22,12 @@ links:
 ## Next
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
+- [ ] [GN-142] Third review of T3 Code only: new features and UI/UX for Huo, with 4-5 Sonnet subagents (after: GN-135, GN-138, GN-139, GN-140, GN-141)
+  Clone `pingdotgg/t3code` (latest) next to Baton; read [the second pass](docs/orca-t3code-review-2.md) for what is done or left out.
+  Spawn 4-5 Claude Sonnet subagents, read-only, one area each (UI/UX and visual polish first). Each covers its whole area and cites files in both tools;
+  the lead sends back any report that ends early or thin. Verify claims in Baton's code, write `docs/t3code-review-3.md`, add the accepted ideas as tasks here.
+  Check: the doc lists every proposal with accepted or left out and why; `baton check STATUS.md` is ok.
+  Recommended: claude-code, opus, high
 
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [ ] [GN-135] Turn OpenCode on in orchestration as lead, colleague and worker (after: GN-133, GN-134)
@@ -76,9 +82,9 @@ links:
 - 2026-12-04 (claude-code): GN-129: a check name means only what the owner's `named-checks.json` says per workspace (argv, no shell); unknown names refuse at the mandate and Check 3/4; checks run read-only with no network after Check 6 ([docs](docs/named-checks.md)).
 
 ## Log
+- 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.
 - 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.
 - 2026-12-07 (claude-code): GN-133: `AGENT_SANDBOX_PROFILES["opencode"]`, `sandbox_setup(signin=)`, opencode image data folder, `sandbox-login opencode`; tests in `tests/test_opencode_sandbox_signin.py`.
 - 2026-12-07 (claude-code): GN-130 named-checks file on the host; GN-131 decision recorded; GN-132 mapped GN-133 to GN-137; new tasks GN-138 to GN-141.
 - 2026-12-04 (claude-code): `DOCKER_RULE` in `baton/agents.py`, added to the task and work-folder prompts; test `tests/test_docker_start_rule.py`; cause and fix in `docs/docker-start.md`.
 - 2026-12-04 (claude-code): GN-128 follow-up: merged main; `start_goal` no longer announces a goal its first turn already ended (CI saw two "ended" events); test in `tests/test_chat_goal.py`.
-- 2026-12-04 (claude-code): GN-128: proposal [docs/opencode-orchestration.md](docs/opencode-orchestration.md) (credential, egress, HU-12 admission and risks per option); no code.

@@ -191,3 +191,5 @@ to these IDs; agents do not need to read it.
 - [x] [GN-132] 2026-12-07 Map the build tasks for the OpenCode option Marco chooses (after: GN-131, GN-130)
   Mapped by Claude: GN-133 to GN-137.
 - [x] [GN-133] 2026-12-07 OpenCode sandbox sign-in: an auth volume like Claude Code and Codex
+- [x] [GN-134] 2026-12-07 OpenCode admission: only `opencode-go/*` models, and Go's week and month windows count too (after: GN-133)
+  Merged in #264. Its run deleted this line instead of ticking it, so GN-135's `after: GN-134` pointed at an unknown ID and held the queue; restored here by Claude.

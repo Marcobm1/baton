@@ -49,6 +49,13 @@ links:
   Check: tests that restart the app between scheduling and the reset time.
   Recommended: claude-code, sonnet, medium
 
+- [ ] [GN-143] Tasks page: drag to reorder only; remove the checkboxes, the up/down arrows and the bulk bar
+  Marco's choice (2026-12-07): on /tasks the queued rows keep only the drag handle (GN-72). Remove each row's checkbox and up/down
+  buttons and the bulk bar ("Select all queued", priority select, "Change priority", "To the top", "To the end", "Cancel tasks"),
+  with their JS, CSS, strings and the routes only they use; per-task priority and cancel on the task page stay.
+  Check: drag still reorders on desktop and phone; tests for the removed routes updated; `baton check STATUS.md` is ok.
+  Recommended: claude-code, sonnet, medium
+
 ### Machines and alerts (MA)
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
@@ -77,8 +84,8 @@ links:
 
 ## Log
 - 2026-12-07 (claude-code): GN-135: `_default_automation_allowed("opencode")` on; `sandbox.opencode_policy_config` (`enabled_providers: ["opencode-go"]`); `sandbox_denial_text` and page notes; tests in `tests/test_gn135_opencode_roles.py`.
+- 2026-12-07 (claude-code): added GN-143 (Tasks page: drag only), Marco's request.
 - 2026-12-07 (claude-code): restored GN-134 as done in `docs/tasks-done.md` (its run deleted the line, which held the queue); added GN-142.
 - 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.
 - 2026-12-07 (claude-code): GN-133: `AGENT_SANDBOX_PROFILES["opencode"]`, `sandbox_setup(signin=)`, opencode image data folder, `sandbox-login opencode`; tests in `tests/test_opencode_sandbox_signin.py`.
 - 2026-12-07 (claude-code): GN-130 named-checks file on the host; GN-131 decision recorded; GN-132 mapped GN-133 to GN-137; new tasks GN-138 to GN-141.
-- 2026-12-04 (claude-code): `DOCKER_RULE` in `baton/agents.py`, added to the task and work-folder prompts; test `tests/test_docker_start_rule.py`; cause and fix in `docs/docker-start.md`.

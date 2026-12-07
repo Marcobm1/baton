@@ -681,6 +681,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-07 (opencode): GN-141: `Steps` keeps a thread-safe since-startup count and five cleaned one-line errors; `/machines` shows them in English and Spanish; tests in `tests/test_gn141_background_errors.py`.
 - 2026-12-07 (claude-code): GN-139: `baton/telegram_approvals.py` (tokens, `getUpdates` poller), `reply_markup` in `Notifier`, `BATON_TELEGRAM_APPROVALS`; tests in `tests/test_gn139_telegram_approvals.py`; added GN-145.
 - 2026-12-07 (claude-code): GN-138: [docs/confirm-on-host.md](docs/confirm-on-host.md) (options A–E for Confirm on the host, recommendation B); added GN-144 (Marco decides); no code.
 - 2026-12-07 (claude-code): GN-135: `_default_automation_allowed("opencode")` on; `sandbox.opencode_policy_config` (`enabled_providers: ["opencode-go"]`); `sandbox_denial_text` and page notes; tests in `tests/test_gn135_opencode_roles.py`.

@@ -63,8 +63,15 @@ async def tasks_page(
     page = ranking_view.paginate(history, page_number, ranking_view.PER_PAGE_TASKS)
     # GN-110: what each visible row's three lines say; only running rows look at their log (its mtime).
     now = time.time()
-    cards = {x.id: task_card.card(x, now, ctx.t, ctx.store.log_mtime(x.id) if x.status == "running" else None)
-             for x in [*active, *page["items"]]}
+    shown = [*active, *page["items"]]
+    # GN-148: the PR checks chip comes from the cached open_pulls of the repos that have a
+    # finished task with an open PR on this page (one cached call per repo, no new requests).
+    pr_repos = sorted({ref[0] for x in shown if x.status == "done" and x.pr_url and not x.merged
+                       and (ref := parse_pr_url(x.pr_url))})
+    pulls_by_repo = dict(zip(pr_repos, await asyncio.gather(*(ctx.hub.open_pulls(r) for r in pr_repos))))
+    cards = {x.id: task_card.card(x, now, ctx.t, ctx.store.log_mtime(x.id) if x.status == "running" else None,
+                                  pulls_by_repo)
+             for x in shown}
     counts = {key: facets["status"].get(key, 0) for key in ("done", "no-changes", "failed", "cancelled", "sent")}
     # Chips list every repo and agent of the whole history (most tasks first) with the
     # count the page would show if picked, so a chip never vanishes while it is selected.

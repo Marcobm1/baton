@@ -558,3 +558,27 @@ def test_mobile_top_shows_project_and_task_breadcrumbs(tmp_path, monkeypatch):
 
 
 
+
+
+def test_gn147_touch_layer_and_one_chevron():
+    # Coarse pointers: 16 px fields, a press effect that reduced motion switches
+    # off, and an invisible 44 px hit area for small buttons.
+    assert "@media (pointer: coarse)" in CSS
+    assert "html textarea { font-size: 16px; }" in CSS
+    assert ":active { transform: scale(.97); }" in CSS
+    assert "(pointer: coarse) and (prefers-reduced-motion: no-preference)" in CSS
+    assert "width: max(100%, 44px)" in CSS
+    # One chevron: no text markers left on summaries.
+    for name in ("style.css", "chat.css", "machines.css"):
+        text = (STATIC / name).read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if "summary" in line and "::before" in line or "summary::after" in line:
+                assert 'content: "' not in line or 'content: ""' in line, (name, line)
+    assert 'content: "▸"' not in CSS and 'content: "›"' not in CSS
+
+
+def test_gn147_theme_color_follows_the_choice_and_pulses_pause():
+    js = (STATIC / "theme.js").read_text(encoding="utf-8")
+    assert 'meta[name="theme-color"]' in js and "paintThemeColor(theme)" in js
+    assert "data-tab-hidden" in js and "visibilitychange" in js
+    assert "html[data-tab-hidden]" in CSS and "animation-play-state: paused" in CSS

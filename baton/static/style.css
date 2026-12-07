@@ -975,8 +975,6 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: .88re
   padding: .45rem .65rem; min-height: 44px; box-sizing: border-box; cursor: pointer; font-size: .8rem; color: var(--ink); }
 .pr-file > summary { list-style: none; }
 .pr-file > summary::-webkit-details-marker { display: none; }
-.pr-file > summary::before { content: "▸"; flex: none; color: var(--muted); margin-right: -.2rem; }
-.pr-file[open] > summary::before { content: "▾"; }
 .pr-file-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem; }
 .pr-file-name code { overflow-wrap: anywhere; }
 .pr-file-status { font: 600 .68rem var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -1206,3 +1204,41 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
 .draft-note[hidden] { display: none; }
 .draft-note .draft-discard { background: none; border: 0; padding: .45rem .3rem; min-height: 2.25rem; font: inherit;
   color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* ---- GN-147: touch layer and small polish ---------------------------------- */
+/* One disclosure chevron for every <details>, drawn with borders (no text glyph).
+   Opt-outs have their own look: the phone "More" sheet, the chat menu, the quick
+   rate button, the mode help bubble and the chat tool rows. */
+details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group) > summary {
+  list-style: none; }
+details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group) > summary::-webkit-details-marker {
+  display: none; }
+details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group) > summary::before {
+  content: ""; flex: none; display: inline-block; width: .42em; height: .42em; margin-right: .55em; vertical-align: .12em;
+  border: solid var(--faint); border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .15s ease; }
+details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group) > summary::before {
+  transform: rotate(45deg); }
+/* Animated open where the browser can animate to `auto`; elsewhere it just opens. */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info)::details-content { block-size: 0; overflow: clip;
+    transition: block-size .2s ease, content-visibility .2s allow-discrete; }
+  details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info)::details-content { block-size: auto; }
+}
+/* Pulses stop while the tab is hidden (theme.js sets data-tab-hidden). */
+html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden] .tm-s-running .tm-badge::before {
+  animation-play-state: paused; }
+
+@media (pointer: coarse) {
+  /* 16 px fields: iOS zooms the page in on focus below that. `html` raises the
+     specificity above the per-page field rules. */
+  html input:not([type=radio]):not([type=checkbox]), html select, html textarea { font-size: 16px; }
+  /* Invisible 44 px hit area for small buttons and chips; the look stays. */
+  .btn.small, .chip { position: relative; }
+  .btn.small::after, .chip::after { content: ""; position: absolute; top: 50%; left: 50%;
+    width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .btn, button, .chip, .tab-bar a, summary { transition: transform .08s ease, background .12s, border-color .12s, color .12s; }
+  .btn:active, button:active, .chip:active, .tab-bar a:active, summary:active { transform: scale(.97); }
+}

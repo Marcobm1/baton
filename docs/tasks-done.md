@@ -207,14 +207,11 @@ to these IDs; agents do not need to read it.
 
 ### Ideas from T3 Code, third pass (T3)
 - [x] [GN-146] 2026-12-07 Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
-<<<<<<< HEAD
 - [x] [GN-147] 2026-12-07 Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
   On coarse pointers: fields at 16 px (no zoom on focus), a `:active` press effect (off under reduced motion), invisible 44 px hit areas.
   One rotating chevron for every `<details>`; `theme-color` follows Huo's own theme choice; pulses pause while the tab is hidden.
   Check: `pytest -q` (incl. `tests/test_design.py`); details in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
   Recommended: claude-code, sonnet, medium
-=======
 - [x] [GN-148] 2026-12-07 Task rows: status by shape, monochrome agent mark, PR checks chip
->>>>>>> origin/main
 - [x] [GN-152] 2026-12-07 Phone: Back closes overlays; run bar with inline Stop on a running task
 - [x] [GN-153] 2026-12-07 Keep the PC awake while tasks run; "Interrupted" after a restart

@@ -8,7 +8,9 @@ Flow for one task:
   3. run the agent there. Claude Code, Codex and Gemini get full permissions
      (the owner's decision, 2026-11-25: they work unattended in the worktree);
      OpenCode and local AI keep Baton's limits;
-  4. Baton commits what changed, pushes the branch and opens a pull request;
+  4. Baton runs the repository's quick checks (`.baton/preflight.json`, GN-172;
+     the same agent fixes a failure, up to two rounds), then commits what
+     changed, pushes the branch and opens a pull request;
   5. with auto-merge on (the default), Baton waits for the repository's tests
      on GitHub, reviews OpenCode/local-AI work with Claude Code, and merges;
   6. once the task ends, remove its worktree if it contains no local changes.
@@ -28,6 +30,7 @@ import os
 import shutil as shutil  # re-exported for tests patching runner.shutil.which
 import re
 import subprocess
+import sys
 import threading
 import time
 from contextlib import contextmanager, nullcontext
@@ -62,7 +65,7 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import attempt_workspace, folder_changes
+from . import attempt_workspace, folder_changes, preflight
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .git_lock import GitLockError, GitLockTimeout, run_locked
@@ -171,6 +174,8 @@ class Runner:
         self._cancelled: set[str] = set()
         self._cancel_events: dict[str, threading.Event] = {}
         self._committing: set[str] = set()
+        # A fix round's prompt (GN-172), used instead of the task's own prompt.
+        self._prompt_overrides: dict[str, str] = {}
         self._available_cache: tuple[float, dict[str, str]] | None = None
 
     # ---------------------------------------------------------- availability
@@ -632,6 +637,9 @@ class Runner:
         )
 
     def _prompt(self, task: Task) -> str:
+        override = self._prompt_overrides.get(task.id)
+        if override is not None:
+            return override
         try:
             choices = self.model_choices()
         except Exception as exc:  # never let model discovery stop a task
@@ -643,8 +651,10 @@ class Runner:
         return build_folder_prompt(task, self.folders().get(task.repo, ""))
 
     # --------------------------------------------------------- execution loop
-    def _run_agent(self, task: Task, cwd: Path, step) -> subprocess.Popen:
-        """Run the task's agent in `cwd` until it ends; its report goes to task.summary."""
+    def _run_agent(self, task: Task, cwd: Path, step, prompt: str | None = None) -> subprocess.Popen:
+        """Run the task's agent in `cwd` until it ends; its report goes to task.summary.
+
+        `prompt` replaces the task's own prompt (a preflight fix round, GN-172)."""
         folder = is_folder_task(task)
         managed = bool(task.policy_key)
         if task.agent == "local" and not task.model and self.local_model:
@@ -670,13 +680,18 @@ class Runner:
             env = agent_env()
             if task.agent == "opencode":
                 env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_CONFIG)
-            # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
-            # it as an argument, and their stdin is closed so they never wait.
-            stdin_text = ("" if task.agent in ("opencode", "gemini")
-                          else self._folder_prompt(task) if folder else self._prompt(task))
-            # Built before taking the lock: the prompt lists the models, which may
-            # run `opencode models` / `agy models` when their cache has expired.
-            cmd = self._agent_cmd(task, cwd)
+            if prompt is not None:
+                self._prompt_overrides[task.id] = prompt
+            try:
+                # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
+                # it as an argument, and their stdin is closed so they never wait.
+                stdin_text = ("" if task.agent in ("opencode", "gemini")
+                              else self._folder_prompt(task) if folder else self._prompt(task))
+                # Built before taking the lock: the prompt lists the models, which may
+                # run `opencode models` / `agy models` when their cache has expired.
+                cmd = self._agent_cmd(task, cwd)
+            finally:
+                self._prompt_overrides.pop(task.id, None)
             # A work folder is the owner's own: nothing of Baton's is created in it.
             delegations = nullcontext(env) if folder else Ranking(self.store.dir).worktree_env(env, cwd, task.agent)
         # Popen (not run) so that cancel() can reach the process while it works.
@@ -756,6 +771,88 @@ class Runner:
         else:
             task.summary = extract_summary(output)
         return proc
+
+    # ------------------------------------------------------------- preflight
+    def _preflight(self, task: Task, repo_dir: Path, wt: Path, step) -> None:
+        """GN-172: run the repository's quick checks in the worktree before the
+        commit; on failure the same agent fixes them, up to two rounds. Then the
+        work is committed and pushed whatever the result: CI still decides."""
+        base = f"origin/{task.base}"
+        # From the base, never the worktree: the agent must not choose what runs here.
+        blob = self._git_blob(repo_dir, base, preflight.PREFLIGHT_FILE)
+        if blob is None:
+            return
+        try:
+            checks = preflight.parse_config(blob.decode("utf-8"))
+        except (UnicodeDecodeError, preflight.PreflightConfigError) as exc:
+            step(f"Preflight skipped: {preflight.PREFLIGHT_FILE} on {base} is not valid ({exc})")
+            return
+        if not checks:
+            return
+        values = {"python": sys.executable, "base": base, "owner_tag": self.owner_tag}
+        report = task.summary
+        try:
+            for round_no in range(preflight.MAX_ROUNDS + 1):
+                self._check_cancelled(task)
+                step("Preflight: running the repository's quick checks" if not round_no
+                     else f"Preflight: checking again after fix round {round_no}")
+                outcome = preflight.run_checks(checks, wt, values, lambda argv, t: self._check_cmd(task, wt, argv, t))
+                for note in outcome.notes:
+                    self._log(task, f"== Preflight: {note}")
+                self._check_cancelled(task)
+                if not outcome.failures:
+                    step("Preflight passed" + (f" after {round_no} fix round(s)" if round_no else ""))
+                    if round_no:
+                        report = (report + "\n\n" if report else "") + (
+                            f"Preflight: Baton's quick checks failed and {AGENTS.get(task.agent, task.agent)} "
+                            f"fixed them in {round_no} round(s).")
+                    return
+                names = ", ".join(f.name for f in outcome.failures)
+                for f in outcome.failures:
+                    self._log(task, f"-- Preflight {f.name} failed:\n{f.output}")
+                if round_no == preflight.MAX_ROUNDS:
+                    step(f"Preflight still fails after {round_no} fix rounds ({names}); "
+                         "pushing anyway, the repository's CI decides")
+                    report = (report + "\n\n" if report else "") + (
+                        f"Preflight: Baton's quick checks still fail ({names}) after {round_no} fix rounds.")
+                    return
+                step(f"Preflight failed ({names}): fix round {round_no + 1} of {preflight.MAX_ROUNDS} "
+                     f"by the same agent")
+                prompt = preflight.fix_prompt(
+                    repo=task.repo, branch=task.branch, base=base, title=task.title, details=task.details,
+                    failures=outcome.failures, round_no=round_no + 1)
+                try:
+                    proc = self._run_agent(task, wt, step, prompt=prompt)
+                except subprocess.TimeoutExpired:
+                    step("The fix round took too long and was stopped; pushing what is there")
+                    return
+                self._check_cancelled(task)
+                if proc.returncode != 0:
+                    step(f"The fix round stopped with exit code {proc.returncode}; pushing what is there")
+                    return
+        finally:
+            # The task's report stays the agent's first one; a fix round only adds a line.
+            task.summary = report
+
+    def _check_cmd(self, task: Task, wt: Path, argv: list[str], timeout: int) -> tuple[int, str]:
+        """One preflight command, registered like the agent so a cancel stops it."""
+        def started(proc: subprocess.Popen) -> None:
+            attach_job(proc)
+            with self._lock:
+                self._procs[task.id] = proc
+                cancelled = task.id in self._cancelled
+            if cancelled:
+                kill_tree(proc)
+
+        def ended(proc: subprocess.Popen) -> None:
+            with self._lock:
+                if self._procs.get(task.id) is proc:
+                    self._procs.pop(task.id, None)
+            close_job(proc)
+
+        group = {} if os.name == "nt" else {"start_new_session": True}
+        return preflight.run_command(argv, wt, timeout, agent_env(), started, ended, kill_tree,
+                                     extra={**group, **_NO_WINDOW})
 
     def _run_in_folder(self, task: Task, step) -> None:
         """A task in a work folder: the agent works in the folder itself.
@@ -1149,6 +1246,12 @@ class Runner:
                 task.status = "no-changes"
                 task.message = "The agent finished without changing anything."
                 return
+            if not task.policy_key:
+                self._preflight(task, repo_dir, wt, step)
+                if not self._git(wt, "status", "--porcelain"):
+                    task.status = "no-changes"
+                    task.message = "The agent's fix round left nothing changed."
+                    return
             # A managed task commits only on its own local branch, checked just above
             # (HU-06). It never pushes or opens a PR, even from a queue row admitted
             # before HU-06 with open_pr set: publishing needs the owner's current,

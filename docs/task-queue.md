@@ -59,11 +59,13 @@ task when its repository already had one running.
 
 <a id="planned-select-and-reorder-queued-tasks-gn-72"></a>
 
-## Select and reorder queued tasks (GN-72)
+## Reorder queued tasks by dragging (GN-72, GN-143)
 
-On **Tasks**, select individual waiting tasks or **Select all queued**. The
-toolbar changes priority, moves the selection to either end, or cancels it
-after confirmation. The arrows move one place.
+On **Tasks**, dragging is the only way to reorder waiting tasks. GN-72 first
+added row checkboxes, a bulk bar (priority, top, end, cancel) and up/down
+arrows; Marco chose on 2026-12-07 to remove them (GN-143). A task's priority
+and Cancel stay on its own page. `POST /tasks/queue` now accepts only
+`before` and `after` for one task; any other action or several ids is a 400.
 
 ### Dragging a row (2026-12-01)
 
@@ -87,11 +89,10 @@ The server still checks every move; the page only previews it. Escape or a
 cancelled touch puts the row back.
 
 Moving a predecessor carries all its queued descendants, including indirect
-ones. Selected rows keep their relative order. Dropping a child before a
+ones. Dropping a child before a
 queued parent is refused. When crossing priority groups, the moved block takes
 the destination row's priority. If priorities and dependencies make that
-position impossible, the edit leaves the queue intact. A priority-only edit
-changes the selected rows. Each time the queue is read, the highest-priority
+position impossible, the edit leaves the queue intact. Each time the queue is read, the highest-priority
 eligible row is chosen after its queued predecessors.
 
 Manual positions live in the nullable SQLite column `tasks.queue_rank`.
@@ -103,10 +104,10 @@ the runner lock after fetching checklist information.
 Every list edit posts the usual CSRF token and a digest of the displayed queue.
 Under the runner lock, Baton compares the digest and saves the changed rows in
 one transaction. If a task starts or another edit changes the queue first,
-the server returns HTTP 409 and the browser reloads for a fresh selection.
-Automatic refresh pauses during selection or dragging.
+the server returns HTTP 409 and the browser reloads the list.
+Automatic refresh pauses during dragging.
 
-`tests/test_queue_edits.py` covers persisted ranks, chain moves, bulk edits
-and stale submissions. Set `BATON_VISUAL_SMOKE=1` to run
+`tests/test_queue_edits.py` covers persisted ranks, chain moves, the removed bulk
+actions and stale submissions. Set `BATON_VISUAL_SMOKE=1` to run
 `tests/test_queue_edits_browser.py` for the grip, whole-row drag with a mouse and
 with a touch hold, refused places and the priority hint.

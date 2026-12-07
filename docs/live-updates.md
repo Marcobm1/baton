@@ -42,7 +42,7 @@ says "Paused while you edit") while:
 - a text field, `<textarea>`, `<select>` or editable element anywhere on the
   page has focus;
 - a field inside a live part differs from what the server sent (typed text,
-  a ticked checkbox such as selected queue rows, a changed `<select>`), even
+  a ticked checkbox, a changed `<select>`), even
   after it loses focus, so typed text is never thrown away;
 - text inside a live part is selected (someone copying a title);
 - a page script holds it with `BatonLive.hold(fn)`; `task-queue.js` holds it

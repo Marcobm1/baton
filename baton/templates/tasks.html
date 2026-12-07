@@ -35,15 +35,10 @@
    2. status word · failure word / "Your turn" / last step / queue place / summary's first line
    A "Your turn" row carries its "Needs you" key; static/needs-you.js marks it "New" until seen (GN-112).
    3. repo · agent · model · running or ran time · diff · links
-   The queue's checkbox, grip and arrows stay outside .task-body for task-queue.js. #}
+   The queue's grip stays outside .task-body for task-queue.js. #}
 {% macro row(x) %}{% set c = cards.get(x.id, {}) %}{% set l2 = c.line2 or {} %}
   <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}"{% if c.needs_key %} data-needs-key="{{ c.needs_key }}"{% endif %}{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
-    {% if x.id in queue %}<input type="checkbox" class="queue-check" aria-label="{{ x.title }}">
-    <span class="queue-moves">
-      <span class="queue-grip" aria-hidden="true">⠿</span>
-      <button class="btn ghost" type="button" data-move="up" aria-label="{{ t.queue_up }} · {{ x.title }}">↑</button>
-      <button class="btn ghost" type="button" data-move="down" aria-label="{{ t.queue_down }} · {{ x.title }}">↓</button>
-    </span>{% endif %}
+    {% if x.id in queue %}<span class="queue-moves"><span class="queue-grip" aria-hidden="true">⠿</span></span>{% endif %}
     <div class="task-body">
       <div class="task-line1">
         <a class="task-title" href="/tasks/{{ x.id }}">{{ x.title }}</a>
@@ -80,17 +75,10 @@
 {% if queue %}
 <p class="muted small queue-help">{{ t.queue_drag_help }}</p>
 <div class="queue-tools" id="queue-tools" data-version="{{ queue_version }}" data-csrf="{{ csrf }}"
-     data-confirm="{{ t.queue_confirm }}" data-error="{{ t.queue_error }}"
+     data-error="{{ t.queue_error }}"
      data-drop-chain="{{ t.queue_drop_chain }}" data-drop-priority="{{ t.queue_drop_priority }}"
      data-drop-becomes="{{ t.queue_drop_becomes }}" data-drop-carries="{{ t.queue_drop_carries }}"
      data-prio-high="{{ t.prio_high }}" data-prio-normal="{{ t.prio_normal }}" data-prio-low="{{ t.prio_low }}">
-  <label><input type="checkbox" id="queue-all"> {{ t.queue_all }}</label>
-  <select id="queue-priority" aria-label="{{ t.priority }}">{% for p in priorities %}
-    <option value="{{ p }}"{% if p == 'normal' %} selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
-  <button data-action="priority" disabled>{{ t.change_priority }}</button>
-  <button class="btn ghost" data-action="top" disabled>{{ t.queue_top }}</button>
-  <button class="btn ghost" data-action="bottom" disabled>{{ t.queue_bottom }}</button>
-  <button data-action="cancel" class="btn ghost danger" disabled>{{ t.queue_cancel }}</button>
   <span role="alert" id="queue-error"></span>
 </div>
 {% endif %}

@@ -371,31 +371,19 @@ class Runner:
             self.store.save(task)
             return True
 
-    def edit_queue(self, version, ids, action, priority="", target=""):
+    def edit_queue(self, version, ids, action, target=""):
+        """Drag and drop on /tasks: move one queued task before or after `target`."""
         with self._lock:
             queue = self.queued()
             if queue_version(queue) != version:
-                raise StaleQueue("The queue changed. Reload and select again.")
+                raise StaleQueue("The queue changed. Reload and try again.")
             selected = set(ids)
             tasks = [t for t in queue if t.id in selected]
-            if not tasks or len(tasks) != len(selected):
-                raise ValueError("Select queued local tasks.")
-            if action == "priority" and priority in PRIORITIES:
-                for task in tasks:
-                    task.priority = priority
-            elif action == "cancel":
-                for task in tasks:
-                    self._mark_cancelled_while_queued(task)
-            elif action in ("top", "bottom", "up", "down", "before", "after"):
-                if action not in ("top", "bottom") and len(tasks) != 1:
-                    raise ValueError("Move one task at a time.")
-                tasks = move_tasks(queue, selected, action, target)
-            else:
-                raise ValueError("Unknown queue action or priority.")
-            self.store.save_many(tasks)
-        if action == "cancel":
-            for task in tasks:
-                self._log(task, f"!! {task.message}")
+            if len(tasks) != 1 or len(selected) != 1:
+                raise ValueError("Move one queued local task at a time.")
+            if action not in ("before", "after"):
+                raise ValueError("Unknown queue action.")
+            self.store.save_many(move_tasks(queue, selected, action, target))
         self.dispatch()
 
     def recover(self) -> None:

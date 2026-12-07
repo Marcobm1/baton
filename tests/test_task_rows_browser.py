@@ -63,11 +63,12 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
             box = line2.bounding_box()
             line_height = line2.evaluate("e => parseFloat(getComputedStyle(e).lineHeight) || 20")
             assert box["height"] <= line_height * 1.6, (i, box)
-        # The queue's checkbox and arrows are still there and work.
+        # The queue keeps only the drag handle (GN-143) and it works.
         rows = page.locator("[data-queue-id]")
         expect(rows).to_have_count(2)
-        expect(rows.first.locator(".queue-check")).to_be_visible()
-        rows.last.locator("[data-move=up]").click()
+        expect(rows.first.locator(".queue-grip")).to_be_visible()
+        assert page.locator(".queue-check, [data-move]").count() == 0
+        rows.last.locator(".queue-grip").drag_to(rows.first, target_position={"x": 20, "y": 2})
         expect(rows.first).to_have_attribute("data-queue-id", "q2")
         # The quiet running row is amber.
         assert page.locator(".task-card.is-stale .stale-text").count() == 2

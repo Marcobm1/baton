@@ -1,11 +1,10 @@
-// The queue on /tasks: select, move, drag and drop queued tasks.
+// The queue on /tasks: drag and drop queued tasks (the only way to reorder them).
 // static/live.js replaces #tasks-live while nothing is held, so setup() runs
 // again on the new rows after each update; the AbortController removes the
 // window listeners of the previous run.
 (() => {
 function setup(tools, signal) {
   const rows = [...document.querySelectorAll("[data-queue-id]")];
-  const all = document.getElementById("queue-all");
   const error = document.getElementById("queue-error");
   const PRIORITIES = ["high", "normal", "low"];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -13,20 +12,12 @@ function setup(tools, signal) {
   let drag = null;       // the drag in progress, see start()
   let armed = null;      // a press that may become a drag
   let swallowClick = false;
-  const selected = () => rows.filter(row => row.querySelector(".queue-check").checked);
-  function update() {
-    const count = selected().length;
-    all.checked = count === rows.length;
-    all.indeterminate = count > 0 && !all.checked;
-    tools.querySelectorAll("[data-action]").forEach(button => button.disabled = pending || !count);
-  }
   async function submit(action, ids, target = "") {
-    if (pending || (action === "cancel" && !confirm(tools.dataset.confirm))) return false;
+    if (pending) return false;
     pending = true;
-    update();
     error.textContent = "";
     const body = new URLSearchParams({action, target, csrf: tools.dataset.csrf,
-      version: tools.dataset.version, priority: document.getElementById("queue-priority").value});
+      version: tools.dataset.version});
     ids.forEach(id => body.append("ids", id));
     try {
       const result = await fetch("/tasks/queue", {method: "POST", body});
@@ -40,29 +31,9 @@ function setup(tools, signal) {
       error.textContent = tools.dataset.error;
     }
     pending = false;
-    update();
     return false;
   }
-  all.addEventListener("change", () => {
-    rows.forEach(row => row.querySelector(".queue-check").checked = all.checked);
-    update();
-  });
-  tools.addEventListener("click", event => {
-    const button = event.target.closest("[data-action]");
-    if (button) submit(button.dataset.action, selected().map(row => row.dataset.queueId));
-  });
-  for (const [index, row] of rows.entries()) {
-    const id = row.dataset.queueId;
-    row.querySelector(".queue-check").addEventListener("change", update);
-    row.querySelectorAll("[data-move]").forEach(button => {
-      button.disabled = button.dataset.move === "up" ? index === 0 : index === rows.length - 1;
-      button.addEventListener("click", async () => {
-        pendingFocus = {id, move: button.dataset.move};
-        if (!await submit(button.dataset.move, [id])) pendingFocus = null;
-      });
-    });
-    row.querySelectorAll("a").forEach(link => link.draggable = false);
-  }
+  for (const row of rows) row.querySelectorAll("a").forEach(link => link.draggable = false);
 
   // ------------------------------------------------------------ drag and drop
   // The same rules as task_queue.move_tasks() on the server, so the page can say
@@ -250,7 +221,6 @@ function setup(tools, signal) {
       pending = false;
       error.textContent = tools.dataset.error;
       reset(false);
-      update();
     });
   }
 
@@ -320,12 +290,10 @@ function setup(tools, signal) {
     if (drag && event.cancelable) event.preventDefault();
   }, {passive: false, signal});
 
-  update();
-  return () => pending || Boolean(drag || armed) || selected().length > 0 || Boolean(error.textContent);
+  return () => pending || Boolean(drag || armed) || Boolean(error.textContent);
 }
 
 let current = null;  // {controller, busy} of the rows on the page now
-let pendingFocus = null;  // {id, move} restored after a keyboard reorder swaps #tasks-live
 
 function boot() {
   if (current) current.controller.abort();
@@ -334,20 +302,9 @@ function boot() {
   if (!tools) return;
   const controller = new AbortController();
   current = {controller, busy: setup(tools, controller.signal)};
-  if (pendingFocus) {
-    const wanted = pendingFocus;
-    pendingFocus = null;
-    const row = document.querySelector(`[data-queue-id="${CSS.escape(wanted.id)}"]`);
-    if (row) {
-      const target = row.querySelector(`[data-move="${wanted.move}"]:not(:disabled)`)
-        || row.querySelector("[data-move]:not(:disabled)")
-        || row.querySelector(".task-title");
-      if (target) target.focus({preventScroll: true});
-    }
-  }
 }
 
-// Never update the list under a drag, a pending save, selected rows or an error being read.
+// Never update the list under a drag, a pending save or an error being read.
 if (window.BatonLive) window.BatonLive.hold(() => Boolean(current && current.busy()));
 document.addEventListener("baton:live", boot);
 boot();

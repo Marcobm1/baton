@@ -1069,19 +1069,14 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
 .note-pick { margin: 1.2rem 0 .2rem; }
 .note-pick label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; max-width: 28rem; }
 
-.queue-tools, .queue-moves { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.queue-moves { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 .queue-tools { margin-top: .75rem; }
-.queue-tools label { display: inline-flex; align-items: center; gap: .35rem; }
-.queue-tools button, .queue-moves button { min-height: 44px; }
-.queue-moves button { min-width: 44px; justify-content: center; }
 @media (max-width: 640px) {
-  .queue-tools select, .queue-tools label { min-height: 44px; }
   .queue-grip { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
-  /* A queued card keeps its whole width for the text: the grip and arrows go under it. */
-  .task-card[data-queue-id] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .6rem; }
-  .task-card[data-queue-id] .queue-check { grid-column: 1; grid-row: 1; margin-top: .2rem; }
-  .task-card[data-queue-id] .task-body { grid-column: 2; grid-row: 1; }
-  .task-card[data-queue-id] .queue-moves { grid-column: 2; grid-row: 2; }
+  /* A queued card keeps its whole width for the text: the grip goes under it. */
+  .task-card[data-queue-id] { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+  .task-card[data-queue-id] .task-body { grid-row: 1; }
+  .task-card[data-queue-id] .queue-moves { grid-row: 2; }
   .live-retry { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .35rem; margin: 0; }
 }
 .queue-help { margin: .4rem 0 0; }
@@ -1101,7 +1096,6 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
   background: var(--accent); color: var(--on-accent); pointer-events: none; }
 .task-row.is-refused[data-hint]::after { background: var(--bad); }
 @media (prefers-reduced-motion: reduce) { .queue-sorting .task-row[data-queue-id] { transition: none; } }
-.queue-tools button:disabled, .queue-moves button:disabled { opacity: .48; cursor: default; }
 
 /* Empty states with a next step (GN-87). */
 .empty-state { display: flex; flex-direction: column; align-items: flex-start; gap: .6rem;

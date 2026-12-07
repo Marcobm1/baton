@@ -52,24 +52,13 @@ def move_tasks(queue, selected, action, target):
     rest = [t for t in queue if t.id not in moving]
     if not rest:
         return []
-    if action in ("up", "down"):
-        source = next(i for i, t in enumerate(queue) if t.id in selected)
-        neighbours = reversed(queue[:source]) if action == "up" else iter(queue[source + 1:])
-        target = next((t.id for t in neighbours if t.id not in moving), "")
-        if not target:
-            return []
-        action = "before" if action == "up" else "after"
-    if action in ("top", "bottom"):
-        index = 0 if action == "top" else len(rest)
-        priority = rest[0 if action == "top" else -1].priority
-    else:
-        if target in moving:
-            raise ValueError("A chain cannot be dropped onto itself.")
-        anchor = next((i for i, t in enumerate(rest) if t.id == target), None)
-        if anchor is None:
-            raise ValueError("Choose a queued destination.")
-        priority = rest[anchor].priority
-        index = anchor + (action == "after")
+    if target in moving:
+        raise ValueError("A chain cannot be dropped onto itself.")
+    anchor = next((i for i, t in enumerate(rest) if t.id == target), None)
+    if anchor is None:
+        raise ValueError("Choose a queued destination.")
+    priority = rest[anchor].priority
+    index = anchor + (action == "after")
     later = {t.id for t in rest[index:]}
     if any(later.intersection(t.predecessor_runs) for t in block):
         raise ValueError("A task must stay after its predecessors.")

@@ -78,6 +78,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-101] 2026-12-03 Count Codex turns on the host so Codex can work and review in orchestration
 - [x] [GN-138] 2026-12-07 Confirm mode on the host: propose how approved commands stop running as the host Windows user (docs only, Marco decides)
 - [x] [GN-140] 2026-12-07 "Send at reset" survives a Huo restart
+- [x] [GN-143] 2026-12-07 Tasks page: drag to reorder only; remove the checkboxes, the up/down arrows and the bulk bar
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

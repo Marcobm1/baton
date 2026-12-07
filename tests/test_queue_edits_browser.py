@@ -33,24 +33,18 @@ def test_queue_controls(chromium, tmp_path, monkeypatch, width):
             page = context.new_page()
             page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/tasks")
             rows = page.locator("[data-queue-id]")
-            page.locator("#queue-all").check()
-            expect(page.locator(".queue-check:checked")).to_have_count(3)
-            rows.last.locator(".queue-check").uncheck()
+            assert page.locator(".queue-check, [data-move], #queue-all, [data-action]").count() == 0
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             visual.ARTIFACTS.mkdir(exist_ok=True)
             page.screenshot(path=visual.ARTIFACTS / f"task-queue-{width}.png")
-            if mobile:
-                rows.last.locator("[data-move=up]").click()
-            else:
-                rows.last.locator(".queue-grip").drag_to(rows.nth(1), target_position={"x": 20, "y": 2})
+            rows.last.locator(".queue-grip").drag_to(rows.nth(1), target_position={"x": 20, "y": 2})
             expect(rows.nth(1)).to_have_attribute("data-queue-id", "tests")
-            rows.last.locator(".queue-check").check()
-            # Another client starts a task before this click: 409 reloads the table.
+            # Another client starts a task before this drag: 409 reloads the table.
             changed = runner.store.get("cli")
             changed.status = "running"
             runner.store.save(changed)
-            page.locator("[data-action=top]").click()
-            expect(rows).to_have_count(2)
+            rows.last.locator(".queue-grip").drag_to(rows.first, target_position={"x": 20, "y": 2})
+            expect(page.locator("[data-queue-id]")).to_have_count(2)
             assert runner.store.get("cli").status == "running"
         finally:
             context.close()

@@ -186,9 +186,10 @@ def test_queued_rows_keep_the_drag_handle_and_queue_line(app):
                      _task("q2", created_at=2.0, branch="baton/q2", base="main")])
     page = client.get("/tasks").text
     row = _row(page, "Task q2")
-    for marker in ('data-queue-id="q2"', 'class="queue-check"', 'class="queue-grip"', 'data-move="up"',
-                   'data-move="down"', 'class="pill prio-normal"'):
+    for marker in ('data-queue-id="q2"', 'class="queue-grip"', 'class="pill prio-normal"'):
         assert marker in row, marker
+    for gone in ('queue-check', 'data-move', 'queue-all', 'data-action'):  # GN-143: drag only
+        assert gone not in page, gone
     # The queue controls sit outside the card's text, so task-queue.js finds them as before.
     assert row.index('class="queue-moves"') < row.index('class="task-body"')
     assert "Queued · 2nd · Waiting for Task q1" in _text(row)

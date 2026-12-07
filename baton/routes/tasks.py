@@ -48,7 +48,7 @@ async def tasks_page(
     active = [x for x in tasks if x.status == "running" or (x.status == "queued" and x.where != "local")] + queue
     everything = [x for x in tasks if x.status not in ("queued", "running")]
     # GN-109: search and filters apply to the history only. "Right now" stays whole so the
-    # queue's drag, checkboxes and priorities always see every queued row.
+    # queue's drag always sees every queued row.
     all_repos = task_filter.tally(everything, lambda x: x.repo)
     all_agents = task_filter.tally(everything, task_filter.agent_key)
     if repo not in all_repos:
@@ -79,17 +79,17 @@ async def tasks_page(
         filters_on=sum([status != "all", bool(repo), bool(agent), pr_on]),
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
         history=page, cards=cards, needs_keys=task_card.needs_owner_keys(tasks),
-        queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), priorities=PRIORITIES, any_running=bool(active),
+        queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), any_running=bool(active),
     )
 
 
 @router.post("/tasks/queue")
 async def edit_queue(request: Request, ids: Annotated[list[str], Form()],
-                     csrf: str = Form(""), version: str = Form(""), action: str = Form(""), priority: str = Form(""),
+                     csrf: str = Form(""), version: str = Form(""), action: str = Form(""),
                      target: str = Form(""), ctx: AppContext = CTX):
     ctx.check_post(request, csrf)
     try:
-        await asyncio.to_thread(ctx.runner.edit_queue, version, ids, action, priority, target)
+        await asyncio.to_thread(ctx.runner.edit_queue, version, ids, action, target)
     except StaleQueue as exc:
         raise HTTPException(409, str(exc)) from exc
     except ValueError as exc:

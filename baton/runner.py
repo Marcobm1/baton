@@ -14,7 +14,9 @@ Flow for one task:
   5. with auto-merge on (the default), Baton waits for the repository's tests
      on GitHub, reviews OpenCode/local-AI work with Claude Code, and merges;
      if the checks really fail, it queues one fix round from the PR's branch
-     with the failing log's tail (GN-176, `baton/fix_round.py`);
+     with the failing log's tail (GN-176, `baton/fix_round.py`); after a merge it
+     checks the task maps the merge touched, repairs two known breakages by a small
+     PR or sends one Telegram line (GN-174, `baton/map_guard.py`);
   6. once the task ends, remove its worktree if it contains no local changes.
 
 Modularized responsibilities:
@@ -71,6 +73,7 @@ from . import attempt_workspace, fix_round, folder_changes, preflight
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .flaky import FlakyLog
+from .map_guard import MapGuard
 from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .proc import attach_job, close_job, kill_tree
@@ -160,6 +163,8 @@ class Runner:
         # GN-173: failed CI jobs are re-run once per commit; a pass records the flake.
         self.flaky = FlakyLog(store.dir)
         self.on_flaky: Callable[[dict], None] | None = None
+        # GN-174: after each merge, check the maps it touched; repair or alert (`alert` set by web.py).
+        self.map_guard = MapGuard(github, owner_tag, on_repaired=self.dispatch)
         # Shared between the web thread (cancel) and each task's thread. The
         # lock makes "is it cancelled?" plus "start the agent" (or "start
         # committing") a single step, so a cancel can never slip in between.
@@ -167,7 +172,7 @@ class Runner:
         self._updating = False
         # Work outside the queue that a self-update or restart must wait for
         # (GN-91: Town Hall sessions); see add_update_guard().
-        self._update_guards: list[Callable[[], bool]] = []
+        self._update_guards: list[Callable[[], bool]] = [self.map_guard.busy]
         self._overheated = False
         self._thermal_stops: set[str] = set()
         self.on_finished: Callable[[Task], None] | None = None

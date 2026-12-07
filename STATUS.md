@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Map guard: check every project map after each merge, repair the known shapes, alert otherwise"
+next: "Left-open PRs stay mergeable; say when the queue waits on one"
 updated: 2026-12-07
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-174: after each merge Baton checks the task maps it touched; a deleted unchecked task goes back as done to the archive and a bare line joins its task, by a small PR Baton merges; anything else is one Telegram line ([docs](docs/merge-reliability.md#gn-174)).
 - 2026-12-07: GN-176: a PR whose checks really fail gets one automatic fix round: a follow-up by the same agent from the PR's branch with the failing jobs' log tails; if it fails too, one Telegram line ([docs](docs/merge-reliability.md#gn-176)).
 - 2026-12-07: GN-173: when a task's CI fails, Baton re-runs the failed GitHub Actions jobs once per commit; a pass is recorded in `~/.baton/flaky.json`, listed on /machines and sent as one Telegram line ([docs](docs/merge-reliability.md#gn-173)).
-- 2026-12-07: GN-170: fixed the flaky tests: `start_goal` announces the goal before its first turn, the bridge test waits up to 90 s, the GN-139 token check no longer matches substrings ([docs](docs/merge-reliability.md#gn-170)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -34,10 +34,9 @@ links:
 - [ ] [GN-144] (Marco) Decide how Confirm leaves the host: answer the five questions in [confirm-on-host.md](docs/confirm-on-host.md#questions-for-marco) (after: GN-138)
   Then an agent maps the accepted option into build tasks (draft list at the end of that doc).
 ### Merge reliability (MR)
-- [ ] [GN-174] Map guard: check every project map after each merge, repair the known shapes, alert otherwise (after: GN-171)
-  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-174).
-  Recommended: claude-code, opus, high
 - [ ] [GN-175] Left-open PRs stay mergeable; say when the queue waits on one (after: GN-174)
+  Every 30 min, sync Baton's own left-open PRs whose only conflicts are STATUS.md files (`review_merge.sync_with_base`);
+  one Telegram line when a queued map run waits over 30 min on a left-open PR (including a map guard repair PR).
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-175).
   Recommended: claude-code, sonnet, medium
 ### Machines and alerts (MA)
@@ -74,9 +73,9 @@ links:
 - 2026-12-04 (claude-code): GN-124: a plan refused by validation (`LeadOutputError`) is retried once with the refusal fenced as data; validation never relaxes ([docs](docs/orchestration-bridge.md#a-refused-plan-goes-back-to-the-lead-once-gn-124-2026-12-04)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-174: `baton/map_guard.py` (`repair_map`, `MapGuard`), `review_merge.guard_maps`, `Hub.merge` returns the merge commit, `Hub.merge_changes`/`map_files`/`file_at`/`open_map_repair`, `Notifier.notify_map_guard`; tests in `tests/test_gn174_map_guard.py`.
 - 2026-12-07 (claude-code): GN-176: `baton/fix_round.py`, `ChecksFailed`, `Runner._plan_fix_round`/`_queue_fix_round`, `Task.fix_of` column, `Hub.failed_logs`, `Notifier.format_fix_failed`; tests in `tests/test_gn176_fix_round.py`.
 - 2026-12-07 (claude-code): GN-173: `baton/flaky.py`, `Hub.rerun_failed_jobs`, re-run once in `wait_for_tests`, `Notifier.notify_flaky`, /machines drawer; tests in `tests/test_gn173_flaky_rerun.py`.
 - 2026-12-07 (claude-code): GN-170: `chat_goal.start_goal` emits the start before the turn; `_wait_for_task` default 90 s; tests adjusted.
 - 2026-12-07 (claude-code): GN-172: `baton/preflight.py`, `Runner._preflight`/`_check_cmd`, `_run_agent(prompt=)`; `.baton/preflight.json`; tests in `tests/test_gn172_preflight.py`.
 - 2026-12-07 (claude-code): GN-171: `baton/status_check.py` (strict map check, `--base`), `baton check --base/--owner-tag`, CI lint job checks PRs against their base; tests in `tests/test_gn171_strict_check.py`.
-- 2026-12-07 (claude-code): merge reliability: analysis and plan in `docs/merge-reliability.md`; AGENTS.md asks for ruff and `baton check`; the task prompt forbids deleting checklist lines; added GN-170 to GN-176; GN-177 (hotfix #289) done.

@@ -144,15 +144,24 @@ def cmd_index(args) -> int:
 
 
 def cmd_check(args) -> int:
+    from .project_detail import normalize_owner_tag
     from .status import parse, size_warnings
+    from .status_check import base_problems, map_problems, read_archive
 
+    # The same owner tag as the queue (BATON_OWNER_TAG), unless given here.
+    owner_tag = normalize_owner_tag(args.owner_tag or os.environ.get("BATON_OWNER_TAG", ""))
     bad = 0
     for path in args.files:
-        text = Path(path).read_text(encoding="utf-8")
-        st = parse(text)
-        if st.problems:
+        file = Path(path)
+        text = file.read_text(encoding="utf-8")
+        archive = read_archive(file)
+        st = parse(text, owner_tag=owner_tag, archive=archive)
+        problems = st.problems + map_problems(text, owner_tag, archive)
+        if args.base:
+            problems += base_problems(file, text, archive, args.base)
+        if problems:
             bad += 1
-            for p in st.problems:
+            for p in problems:
                 print(f"{path}: {p}")
         else:
             print(f"{path}: ok ({st.name}, {st.status}, {st.priority}, updated {st.updated})")
@@ -369,6 +378,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("check", help="validate STATUS.md files")
     p.add_argument("files", nargs="+")
+    p.add_argument("--base", metavar="REF",
+                   help="also report unchecked tasks on this git ref that are now gone (neither here nor archived)")
+    p.add_argument("--owner-tag", help="owner prefix of checklist lines (default: BATON_OWNER_TAG or '(Owner)')")
     p.set_defaults(fn=cmd_check)
 
     p = sub.add_parser("status", help="maintain a STATUS.md")

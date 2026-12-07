@@ -78,6 +78,17 @@ Use `task_map.execution_items` with `docs/tasks-done.md` next to the file: bare 
 `--base <ref>` also reports an unchecked task on the base that is now neither in STATUS.md nor in the archive.
 Check: tests for GN-134's deleted line and GN-142's bare line (both said "ok" before); CI step still passes.
 
+**Done 2026-12-07.** `baton/status_check.py` runs `task_map.execution_items` on `## Next` with the
+same owner tag (`BATON_OWNER_TAG`, or `--owner-tag`) and the same archive rule as the queue:
+`docs/tasks-done.md` counts only when STATUS.md links it, because the queue fetches it only then.
+A plain checklist (no task IDs or groups) is not a map and is not held to its rules. Errors give
+the file's line, not the section's. `--base REF` reads the file on `REF` with `git show` and lists
+each unchecked `[ID]` of its `## Next` that is now in neither `## Next` nor the archive. CI's lint
+job runs `baton check STATUS.md --base FETCH_HEAD` on pull requests after fetching the base branch.
+Run on the real commits, the GN-134 map (#264) now fails with "Task GN-135 depends on unknown
+task(s): GN-134" and the GN-142 map (#272) with "Line 53: expected a group, task, or indented task
+detail". Tests: `tests/test_gn171_strict_check.py`.
+
 ### GN-172
 
 Preflight before push: quick repo checks in the worktree, fixed by the same agent.

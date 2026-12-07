@@ -41,3 +41,10 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: ruff check baton tests
       - run: for f in baton/static/*.js; do node --check "$f"; done
+      # GN-171: an unchecked task on the base must be ticked or archived, never deleted.
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          baton check STATUS.md --base FETCH_HEAD

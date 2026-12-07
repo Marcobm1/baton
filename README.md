@@ -138,7 +138,11 @@ See [self-update and recovery](docs/self-update.md) for the handoff details.
    repository has no `CLAUDE.md`; if it has one, add `@AGENTS.md` to it (or
    paste the block there too).
 
-3. Check the file with `baton check STATUS.md`. It also warns, without failing,
+3. Check the file with `baton check STATUS.md`. A task map (`## Next` with task
+   IDs) is checked with the queue's own strict parser, so a map the queue would
+   refuse fails here first; `--base origin/main` also reports an unchecked task
+   that was deleted instead of ticked ([why](docs/merge-reliability.md#gn-171)).
+   It also warns, without failing,
    when the file passes 10 KB, a section passes its cap, or a line passes 300
    characters: every agent reads `STATUS.md` before it starts. Then
    `baton status compact` moves finished tasks, older decisions and older log
@@ -573,7 +577,7 @@ All settings are environment variables (or a `.env` file); see
 ```
 baton serve [--host 127.0.0.1] [--port 8787]   the page
 baton index [-o INDEX.md] [--lang es]          Markdown index of all projects
-baton check STATUS.md ...                      validate STATUS.md files
+baton check STATUS.md ... [--base REF]        validate STATUS.md files (strict task map)
 baton status review [--interactive]            compare open tasks with work in other projects
 baton new "Name" [--path STATUS.md]            create a STATUS.md
 baton quotas                                   quota windows as JSON

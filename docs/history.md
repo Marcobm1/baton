@@ -668,6 +668,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-07 (baton status compact)
 
 ### Done recently
+- 2026-12-07: GN-151: a tap shows a 2 px bar and holds the post's button ("Still waiting for Huo…" after 8 s, never re-sent); the dot waits 15 s; "Why can't I reach Huo?" sheet; refresh slows to 60 s on a slow link ([docs](docs/live-updates.md#a-slow-link-says-so-gn-151-2026-12-07)).
 - 2026-12-07: GN-160: a ready PR's next step is "Merge now" (two taps, PR and short SHA); GitHub merges only at the head the page showed; never where a review is still required ([docs](docs/task-details.md#merge-now-guarded-by-the-head-commit-gn-160-2026-12-07)).
 - 2026-12-07: GN-150: live refresh waits for a lifted finger and a still page, keeps the first visible row in place after a swap and tints changed rows for 1.6 s ([docs](docs/live-updates.md#keeping-still-under-the-thumb-gn-150-2026-12-07)).
 - 2026-12-07: GN-147: coarse-pointer layer (16 px fields, press effect, invisible 44 px hit areas), one border-drawn chevron for every `<details>` with animated open, `theme-color` follows Huo's theme, pulses pause in a hidden tab ([docs](docs/t3code-review-3.md)).
@@ -693,6 +694,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-07 (claude-code): GN-160: `next_step.can_merge_now` + `merge_now` step, `pull_state` returns `merge_state`, `POST /tasks/{id}/merge` → `review_merge.merge_now`; tests in `tests/test_gn160_merge_now.py`.
 - 2026-12-07 (claude-code): GN-150: `live.js` stillness wait (touch, 1 s after scroll), anchor by `data-live-key`, `.live-changed` tint ignoring `<time>`/`data-live-ignore`; keys on task rows, project cards, attention items; tests in `tests/test_gn150_live_still.py`.
 - 2026-12-07 (claude-code): GN-167: `answer(..., note=)` on the three chat classes (only Claude Code sends it), `note` in `/api/agents/{id}/permission`, note box in `chat-common.js`, `shrink()`/`refuse()` for images; tests in `tests/test_chat_deny_note.py`.
 - 2026-12-07 (claude-code): GN-154: `SessionGeneration` and `v2.<generation>…` tokens in `baton/auth.py` (v1 = generation 0), `/machines/sign-out-all` with a "Signed-in devices" card; tests in `tests/test_gn154_sign_out_all.py`.

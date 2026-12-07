@@ -677,6 +677,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-04: GN-125: while a plan has no mandate the owner can "Ask the lead for a new plan" (journaled as the next revision); Huo's mandate refusal stays next to the plan ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ### Log
+- 2026-12-07 (claude-code): GN-134: `model_denial` and `ORCHESTRATION_MODEL_PREFIX`, `quota_window`, `web.ADMISSION_WINDOWS`; `admit_colleague(agent, model)`; tests in `tests/test_gn134_opencode_admission.py`.
 - 2026-12-07 (claude-code): GN-133: `AGENT_SANDBOX_PROFILES["opencode"]`, `sandbox_setup(signin=)`, opencode image data folder, `sandbox-login opencode`; tests in `tests/test_opencode_sandbox_signin.py`.
 - 2026-12-07 (claude-code): GN-130 named-checks file on the host; GN-131 decision recorded; GN-132 mapped GN-133 to GN-137; new tasks GN-138 to GN-141.
 - 2026-12-04 (claude-code): `DOCKER_RULE` in `baton/agents.py`, added to the task and work-folder prompts; test `tests/test_docker_start_rule.py`; cause and fix in `docs/docker-start.md`.

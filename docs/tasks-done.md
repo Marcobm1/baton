@@ -76,6 +76,8 @@ to these IDs; agents do not need to read it.
 - [x] [GN-100] 2026-12-03 (Marco) Start Docker Desktop, run `baton egress-check claude-code` and `baton egress-check opencode`, confirm the HU-10 pilot profile (done by claude-code with Marco's permission: both PASS, evidence in `<data>/egress-checks/`)
 - [x] [GN-66] 2026-12-03 Obsolete: the Antigravity terms changed on 2026-12-01 and now permit Huo's uses (unmodified `agy` as a subagent, headless or over ACP); nothing switched off ([docs](docs/gemini-terms.md#new-terms-2026-12-01-gn-66))
 - [x] [GN-101] 2026-12-03 Count Codex turns on the host so Codex can work and review in orchestration
+- [x] [GN-138] 2026-12-07 Confirm mode on the host: propose how approved commands stop running as the host Windows user (docs only, Marco decides)
+- [x] [GN-140] 2026-12-07 "Send at reset" survives a Huo restart
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
@@ -112,6 +114,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-104] 2026-12-03 Self-update: rerun the failing tests once before rolling back
 - [x] [GN-103] 2026-12-03 Say on /machines and Telegram when Docker Desktop is down or crashed, with the known fix
 - [x] [GN-122] 2026-12-04 Make the test suite fast enough for the self-update
+- [x] [GN-139] 2026-12-07 Approve chat permissions from Telegram: Allow once / Deny
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools

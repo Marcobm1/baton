@@ -186,7 +186,8 @@ as they were, as secondary (ghost) buttons. Idea from Orca's
 | Failed, anything else | "Retry as follow-up" | the failure word ("Timed out", "Agent error"…) |
 | PR open with conflicts | "Resolve conflicts" | "The pull request conflicts with main." |
 | PR open, checks failed | "Fix N failing checks" | "Failed: lint, pytest" |
-| PR open, checks passed, no conflicts | "Open PR to merge" (the PR link) | "All N checks passed…" (+ "it is a draft") |
+| PR open, checks passed, no conflicts, Baton may merge it | "Merge now" (a form, GN-160) | "All N checks passed…" |
+| PR open, checks passed, no conflicts, otherwise | "Open PR to merge" (the PR link) | "All N checks passed…" (+ "it is a draft") |
 | Anything else (running, queued, checks pending…) | none: the page is as before | |
 
 Conflicts come before failing checks: the checks run again once the conflicts are
@@ -225,6 +226,32 @@ the item as done" box instead of the merged label.
 - Tests: `tests/test_next_step.py` (each state, ranking, prefilled texts, quota
   lines, route and form); `tests/test_next_step_browser.py` (opt-in, 360 px and
   desktop, light/dark, EN/ES: no sideways scroll, 44 px primary button).
+
+## Merge now, guarded by the head commit (GN-160, 2026-12-07)
+
+When the PR is ready, the primary step is **Merge now** instead of a link to
+GitHub. Idea from T3 Code's `PullRequestSpeedActions.tsx`.
+
+- **When it is offered** (`next_step.can_merge_now`): the run is `done` (Baton no
+  longer touches the branch), the PR is open and not a draft, every check passed,
+  no conflicts, GitHub's `mergeable_state` is `clean`, `has_hooks` or `unstable`,
+  and the page knows the head commit. **Never where a review is still required**:
+  `blocked` (a required review or another protection rule) and `behind` keep the
+  "Open PR to merge" link, and OpenCode and local AI tasks never get it (their
+  work merges only after Claude Code approves; an open PR means it did not).
+- **The SHA guard.** The form posts the head SHA the page showed. The route
+  (`POST /tasks/{id}/merge`, CSRF + origin check) reads the PR again and merges
+  nothing if it no longer qualifies or its head moved; then `Hub.merge` passes
+  that SHA to GitHub, which refuses the merge (409) if anyone pushed in between.
+  Either way the page comes back with "The branch changed, reload" and a Reload
+  button; the refusal is written to the task log.
+- **Confirmation in two taps**, like Stop (GN-152): the first tap turns the button
+  into "Merge PR #7 at a1b2c3d" with a hint naming the base branch, the second
+  merges. Without scripts the button merges at once (the SHA guard still holds).
+- **After the merge** (`review_merge.merge_now`): the same tidy-up as an automatic
+  merge: the `baton/` branch is deleted, a map item in another repository is
+  ticked, caches are dropped, and the task says "Done: merged into main with Merge now".
+- Tests: `tests/test_gn160_merge_now.py`.
 
 ## Watch a running task's log (GN-113, 2026-12-04)
 

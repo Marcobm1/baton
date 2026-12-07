@@ -323,6 +323,35 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
     task.message = f"Done: merged into {task.base}{by}.{ticked}"
 
 
+def merge_now(runner, task: Task, number: int, sha: str) -> None:
+    """GN-160: the owner tapped "Merge now" on the task page.
+
+    GitHub merges only while the PR's head is still `sha`, the commit the page
+    showed and the owner confirmed; a push since then makes it refuse (409) and the
+    GitHubError goes back to the page. Afterwards: the same tidy-up as an automatic
+    merge (delete the `baton/` branch, tick a map item in another repository,
+    forget the cached projects)."""
+    try:
+        runner.github.merge(task.repo, number, sha)
+    except GitHubError as exc:
+        runner._log(task, f"!! Merge now at {sha[:7]} refused: {str(exc)[:300]}")
+        raise
+    task.merged = True
+    runner._log(task, f"== Merged PR #{number} at {sha[:7]} with Merge now on the task page")
+    delete_branch = getattr(runner.github, "delete_branch", None)
+    if callable(delete_branch) and task.branch.startswith("baton/"):
+        try:
+            delete_branch(task.repo, task.branch)
+        except Exception as exc:  # non-fatal: the PR is already merged
+            runner._log(task, f"== Could not delete the merged branch {task.branch} ({type(exc).__name__})")
+    ticked = tick_in_project(runner.github, task, lambda text: runner._log(task, text))
+    invalidate = getattr(runner.github, "invalidate", None)
+    if callable(invalidate):
+        invalidate()
+    task.message = f"Done: merged into {task.base or 'the base branch'} with Merge now.{ticked}"
+    runner.store.save(task)
+
+
 def tick_in_project(github, task: Task, log: Callable[[str], None]) -> str:
     """After a map task's PR merged: tick it in its own project's STATUS.md when that lives in
     another repository, where the agent could not tick it (GN-80). Same-repository tasks tick

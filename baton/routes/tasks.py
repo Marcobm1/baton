@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, pwa, quotas, ranking_view, task_card, task_defaults, task_filter
+from .. import next_step, pwa, quotas, ranking_view, review_merge, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -381,8 +381,18 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         report_error=report_error, ranking_job=ctx.store.record_task(task),
         queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
         timing=task_card.timing(task, now, ctx.store.log_mtime(task.id)), now=now,
-        stale_after=task_card.STALE_AFTER,
+        stale_after=task_card.STALE_AFTER, merge_result=_merge_result(ctx, request, task),
     )
+
+
+def _merge_result(ctx: AppContext, request: Request, task: Task) -> dict | None:
+    """GN-160: what "Merge now" did, from the redirect's ?merge=done|changed."""
+    result = request.query_params.get("merge", "")
+    if result == "done" and task.merged:
+        return {"kind": "ok", "text": ctx.t["merge_now_done"].format(base=task.base or ctx.t["next_base_branch"])}
+    if result == "changed" and not task.merged:
+        return {"kind": "warn", "text": ctx.t["merge_now_changed"]}
+    return None
 
 
 def _task_pr(ctx: AppContext, task_id: str) -> tuple[Task, str, int]:
@@ -575,6 +585,31 @@ async def task_cancel(request: Request, task_id: str, csrf: str = Form(""),
     if not await asyncio.to_thread(ctx.runner.cancel, task_id):
         raise HTTPException(409, "This task is not queued or running on this computer, or is already finishing.")
     return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
+
+
+@router.post("/tasks/{task_id}/merge")
+async def task_merge(request: Request, task_id: str, csrf: str = Form(""), sha: str = Form(""),
+                     ctx: AppContext = CTX):
+    """GN-160: "Merge now" from the task page, at the head commit the page showed.
+
+    The PR is read again first: if it no longer qualifies (a new push, a check
+    turned red, a review now required...) nothing is merged. GitHub itself then
+    merges only while the head is still `sha` (the SHA guard)."""
+    ctx.check_post(request, csrf)
+    task, repo, number = _task_pr(ctx, task_id)
+    if not valid_sha(sha):
+        raise HTTPException(400, "A commit is needed")
+    back = f"/tasks/{quote(task.id, safe='')}"
+    pr_state = await ctx.hub.pull_state(repo, number)
+    if not next_step.can_merge_now(task, pr_state) or (pr_state or {}).get("head_sha") != sha:
+        return RedirectResponse(back + "?merge=changed", status_code=303)
+    try:
+        await asyncio.to_thread(review_merge.merge_now, ctx.runner, task, number, sha)
+    except GitHubError:   # logged in the task log by merge_now; the page says reload
+        return RedirectResponse(back + "?merge=changed", status_code=303)
+    finally:
+        ctx.hub.invalidate_pulls(repo)
+    return RedirectResponse(back + "?merge=done", status_code=303)
 
 
 class Refused(ValueError):

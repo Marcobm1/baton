@@ -219,3 +219,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-153] 2026-12-07 Keep the PC awake while tasks run; "Interrupted" after a restart
 - [x] [GN-150] 2026-12-07 Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
 - [x] [GN-154] 2026-12-07 Sign out all devices from /machines
+- [x] [GN-160] 2026-12-07 "Merge now" on the task page with the head-SHA guard (after: GN-152)

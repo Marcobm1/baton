@@ -94,7 +94,6 @@
   var dropIndEl = document.getElementById("tm-drop-ind");
   var panelEl = document.getElementById("tm-panel");
   var mdpEl = document.getElementById("tm-mdp");
-  var toastEl = document.getElementById("tm-toast");
   var mainEl = document.getElementById("tm-main");
   var hintEl = document.getElementById("tm-hint");
 
@@ -477,18 +476,13 @@
   }
 
   // --------------------------------------------------------- toast & persistence
-  var toastTimer = null;
+  // The one toast (static/notify.js, GN-146).
   function showToast(text, isErr, withUndo) {
-    toastEl.className = "tm-toast" + (isErr ? " err" : "");
-    toastEl.innerHTML = "<span>" + esc(text) + "</span>" +
-      (withUndo ? '<button type="button" id="tm-toast-undo">' + esc(S.undo) + "</button>" : "");
-    toastEl.hidden = false;
-    if (withUndo) {
-      var btn = document.getElementById("tm-toast-undo");
-      if (btn) btn.onclick = function () { undo(); toastEl.hidden = true; };
-    }
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.hidden = true; }, isErr ? 4200 : 2600);
+    window.BatonNotify.toast(text, {
+      kind: isErr ? "bad" : "info",
+      ms: isErr ? 0 : 2600,
+      action: withUndo ? { label: S.undo, onClick: undo } : null
+    });
   }
 
   function applyServerPayload(payload) {
@@ -1984,12 +1978,8 @@
   }
 
   async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      showToast(S.copied, false, false);
-    } catch (err) {
-      showToast(S.copy_error, true, false);
-    }
+    var ok = await window.BatonNotify.copy(text);   // the shared helper (GN-146)
+    showToast(ok ? S.copied : S.copy_error, !ok, false);
   }
 
   var mdText = document.getElementById("tm-md-text");

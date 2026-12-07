@@ -560,35 +560,6 @@ button.tm-chip[aria-pressed="true"] {
   padding: 10px;
   width: 255px;
 }
-.tm-toast {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  z-index: 50;
-  background: var(--primary);
-  color: var(--on-primary);
-  border-radius: 10px;
-  padding: 7px 12px;
-  font-size: 12.5px;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--ink) 25%, transparent);
-  max-width: 90%;
-}
-.tm-toast.err { background: var(--bad); color: var(--on-accent); }
-.tm-toast button {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-decoration: underline;
-  font: inherit;
-  font-weight: 600;
-  padding: 0;
-  cursor: pointer;
-}
-
 /* TM-1: Display popover, vertical orientation, done folding & transitive edges */
 .tm-display-pop {
   width: 268px;

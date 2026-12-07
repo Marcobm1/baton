@@ -2,7 +2,8 @@
 {% block title %}{{ t.chat_nav }} · {{ title }}{% endblock %}
 {# No automatic reload here: it would wipe a conversation in progress. #}
 {% block refresh %}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">{% endblock %}
 {% macro agent_select() %}
       <label><span class="label">{{ t.ag_agent }}</span>
         <select data-agent-switch>
@@ -14,6 +15,7 @@
         </select></label>
 {% endmacro %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 {% set is_agent = agent in ('opencode', 'gemini', 'claude-code', 'codex') %}
 {% set suffix = {'opencode': '', 'gemini': '_gemini', 'claude-code': '_claude', 'codex': '_codex'}.get(agent, '') %}
 {% set can_chat = (oc.available and oc.folders and (agent == 'opencode' or oc.groups)) if is_agent else (view.models|length > 0) %}
@@ -150,7 +152,7 @@
                 {% elif not oc.folders %}<p class="warn">{{ t.ag_no_folders }}</p>
                 {% endif %}
               {% else %}
-                {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+                {% if error %}{{ m.notice('bad', error) }}{% endif %}
                 <p class="empty-body">{{ t.m_no_config.format(path=view.config.path) }}</p>
               {% endif %}
               <div class="chat-head">
@@ -178,7 +180,7 @@
             <p class="ag-full-warn small" role="alert" data-full-warn hidden>{{ t.ag_full_warn }}</p>
             <p class="warn small" data-payg-warn hidden>{{ t.oc_payg_warning }}</p>
             {% else %}
-            {% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+            {% if error %}{{ m.notice('bad', error) }}{% endif %}
             <p class="local-harness-warn small" role="alert" data-harness-warn hidden></p>
             <textarea class="custom-sys small" data-custom-system rows="2" hidden placeholder="{{ t.chat_custom_sys_placeholder }}" aria-label="{{ t.chat_preset_custom }}"></textarea>
             <div class="warn chat-off" data-off hidden>

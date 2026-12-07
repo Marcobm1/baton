@@ -67,7 +67,7 @@ def test_delete_waits_five_seconds_and_can_be_undone(chromium, chat_server, layo
         expect(item).to_have_count(1)
 
         item.get_by_role("button", name="Delete").click()
-        bar = page.locator("[data-undo-bar]")
+        bar = page.locator("[data-notify]")
         expect(bar).to_be_visible()
         expect(bar).to_contain_text("deleted")
         expect(page.locator(".thread-item")).to_have_count(0)
@@ -85,9 +85,9 @@ def test_delete_waits_five_seconds_and_can_be_undone(chromium, chat_server, layo
 
         # Without Undo the delete goes through after five seconds.
         page.locator(".thread-item").get_by_role("button", name="Delete").click()
-        expect(page.locator("[data-undo-bar]")).to_be_visible()
+        expect(page.locator("[data-notify]")).to_be_visible()
         _wait_threads(page, "threads.length === 0")
-        expect(page.locator("[data-undo-bar]")).to_have_count(0)
+        expect(page.locator("[data-notify]")).to_have_count(0)
         assert dialogs == []                      # no confirm() box
     finally:
         context.close()
@@ -101,7 +101,7 @@ def test_leaving_the_page_finishes_the_delete(chromium, chat_server):
         page = context.new_page()
         assert page.goto(f"{url}&thread={thread_id}").ok
         page.locator(".thread-item").get_by_role("button", name="Delete").click()
-        expect(page.locator("[data-undo-bar]")).to_be_visible()
+        expect(page.locator("[data-notify]")).to_be_visible()
         other = context.new_page()
         assert other.goto(url).ok
         page.goto("about:blank")                  # leaving before the five seconds are up

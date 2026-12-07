@@ -4,6 +4,7 @@
 {% block refresh %}<noscript><meta http-equiv="refresh" content="30"></noscript>{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/models.css?v={{ css_v }}">{% endblock %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 <section class="models-page" data-models>
 <div class="page-head">
   <h2>{{ t.models_nav }}</h2>
@@ -12,7 +13,7 @@
     <a class="btn ghost small" href="/machines">{{ t.m_machine }} ↗</a>
   </div>
 </div>
-{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ m.notice('bad', error) }}{% endif %}
 
 {% if view.gpu %}
 <article class="quota m-vram-strip">

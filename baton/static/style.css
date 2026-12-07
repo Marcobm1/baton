@@ -596,19 +596,46 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .ranking-entry > div:first-child { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
 .score-switch a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-/* Toast: one-time confirmation (a saved evaluation) floating over the page,
-   clear of the phone tab bar. It fades out by itself; clicking removes it. */
-.toast { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 1.3rem); z-index: 6;
+/* Toast (static/notify.js): the one floating message, clear of the phone tab bar.
+   Errors are red with role=alert; the rest are role=status. */
+.notify { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 1.3rem); z-index: 70;
   transform: translateX(-50%); display: flex; align-items: center; gap: .55rem;
-  padding: .65rem 1.1rem; border-radius: var(--radius-sm); box-shadow: var(--shadow);
-  background: var(--panel); border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--line));
-  color: var(--ink); font-weight: 600; cursor: pointer; max-width: min(26rem, calc(100vw - 2.2rem));
-  animation: toast-in .22s ease-out; transition: opacity .35s, visibility .35s; }
-@media (min-width: 900px) { .toast { bottom: 1.6rem; } }
-.toast .icon { color: var(--ok); }
-.toast.hide { opacity: 0; visibility: hidden; }
+  padding: .6rem .8rem; border-radius: var(--radius-sm); box-shadow: var(--shadow);
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink);
+  font-size: .9rem; font-weight: 600; max-width: min(28rem, calc(100vw - 1.6rem));
+  animation: toast-in .22s ease-out; }
+@media (min-width: 900px) { .notify { bottom: 1.6rem; } }
+.notify-ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.notify-ok .notify-icon { color: var(--ok); }
+.notify-bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
+  background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
+.notify-bad .notify-icon { color: var(--bad); }
+.notify-text { overflow-wrap: anywhere; min-width: 0; }
+.notify-action, .notify-close { background: var(--accent-soft); color: var(--accent); border: 1px solid transparent;
+  border-radius: 7px; padding: .3rem .8rem; font-weight: 650; cursor: pointer; min-height: 32px; font: inherit; }
+.notify-close { background: transparent; color: var(--muted); padding: .3rem; }
+.notify-action:hover, .notify-close:hover { filter: none; border-color: var(--accent); }
+.notify button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, .5rem); } }
-.toast:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .notify { animation: none; } }
+
+/* Notice (the `notice` macro in _macros.html): info, ok, warn and bad (errors, red). */
+.notice { display: flex; gap: .55rem; align-items: flex-start; padding: .5rem .8rem; margin: .5rem 0;
+  border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); }
+.notice-icon { flex: none; margin-top: .1rem; }
+.notice-body { min-width: 0; flex: 1; }
+.notice-text { margin: 0; overflow-wrap: anywhere; }
+.notice-first { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.notice-ok { background: color-mix(in srgb, var(--ok) 8%, var(--panel)); border-color: color-mix(in srgb, var(--ok) 30%, var(--line)); }
+.notice-ok .notice-icon { color: var(--ok); }
+.notice-warn { background: color-mix(in srgb, var(--warn) 8%, var(--panel)); border-color: color-mix(in srgb, var(--warn) 28%, var(--line)); }
+.notice-warn .notice-icon { color: var(--warn); }
+.notice-bad { background: color-mix(in srgb, var(--bad) 8%, var(--panel)); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.notice-bad .notice-icon { color: var(--bad); }
+.notice-more { margin-top: .3rem; }
+.notice-more summary { cursor: pointer; color: var(--accent); font-size: .85rem; }
+.notice-full { margin: .4rem 0; padding: .5rem; max-height: 14rem; overflow: auto; white-space: pre-wrap;
+  overflow-wrap: anywhere; font-size: .8rem; background: var(--panel-2); border-radius: var(--radius-sm); }
 /* Mark a Next item as done (already done, or no longer needed). */
 .inline-form { display: inline-flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin: 0; }
 .next-up-actions, .row-actions { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }

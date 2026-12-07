@@ -6,6 +6,7 @@
   <span class="mobile-loc-cur">{{ t.notes_nav }}</span>
 {%- endblock %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 <section class="notes-page">
 <div class="page-head page-head-back"><a class="back-link" href="/chat">← {{ t.chat_nav }}</a></div>
 <div class="page-head">
@@ -14,13 +15,13 @@
     <p class="muted small">{{ t.notes_intro }}</p>
   </div>
 </div>
-{% if error %}<p class="warn" role="alert">{{ error }}</p>{% endif %}
+{% if error %}{{ m.notice('bad', error) }}{% endif %}
 {% if saved %}<p class="ok-msg small" role="status">{{ t.notes_saved }}</p>{% endif %}
 
 {% macro editor(scope, note, heading, path, folder_key) %}
 <article class="detail note-card" id="{{ scope }}">
   <h3>{{ heading }}</h3>
-  {% if not note.accepted %}<p class="warn small" role="alert">{{ t.notes_changed }}</p>{% endif %}
+  {% if not note.accepted %}{{ m.notice('warn', t.notes_changed, true) }}{% endif %}
   <form method="post" action="/notes/save">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="scope" value="{{ scope }}">

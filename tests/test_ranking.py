@@ -195,7 +195,7 @@ def test_saved_review_returns_to_ranking_with_a_confirmation(tmp_path):
     assert saved.headers["location"] == "/ranking?origin=task&view=human&saved=1"
     # The list shows a one-time confirmation; a normal visit doesn't.
     back = web.get(saved.headers["location"]).text
-    assert "Valoración guardada" in back and "data-toast" in back
+    assert "Valoración guardada" in back and "data-saved-notice" in back
     assert "history.replaceState" in back          # the toast never repeats on reload
     assert "Valoración guardada" not in web.get("/ranking").text
     assert ranking.overview("delegation")[0][0]["human"] == 8

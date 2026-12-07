@@ -382,3 +382,17 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   44 px minimum target height (and 44 px width for icon-only controls). Verified
   by a Playwright keyboard-only walk at 1280 and 360 px plus a 44 px size check
   in `tests/test_accessibility.py`.
+
+## Notices, toasts and Copy (GN-146)
+
+- **`notice(kind, text, small)`** in `templates/_macros.html`: `info`, `ok`, `warn`
+  or `bad`, with an icon and tint. `bad` (every error) is red with `role="alert"`;
+  the others use `role="status"`. Text over 160 characters, or on several lines,
+  shows its first line plus "Show full error" and a Copy button.
+- **`static/notify.js`** (loaded by `base.html`): `BatonNotify.toast(text, {kind,
+  action, ms})` is the only floating message (ranking confirmation, chat delete
+  Undo, task map). Errors stay 8 s with a dismiss button.
+- **`BatonNotify.copy(text)`** is the only copy code: secure Clipboard API first,
+  then a hidden textarea for plain `http` (a phone on the LAN). It resolves
+  `true`/`false`, and every caller reports a failure ("Could not copy").
+  `data-copy-text="…"` on any button copies and toasts the result.

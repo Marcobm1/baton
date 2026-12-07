@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure"
+next: "Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme"
 updated: 2026-12-07
-updated_by: opencode
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-146: one `notice` macro (errors red, `role=alert`, long errors fold with Copy), one `notify.js` toast and one copy helper that says "Could not copy" ([docs](docs/design.md)).
 - 2026-12-07: GN-145: local-model approval waits now reach Telegram through the notifier's dictionary payload; a mocked end-to-end test proves one reminder is sent.
 - 2026-12-07: GN-143: /tasks reorders by drag only; checkboxes, arrows and the bulk bar are gone, `POST /tasks/queue` takes only `before`/`after` ([docs](docs/task-queue.md)).
-- 2026-12-07: GN-142: third T3 Code review (five Sonnet subagents, 62 proposals checked in Baton) became GN-146 to GN-169 ([docs](docs/t3code-review-3.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -38,13 +38,12 @@ links:
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 - [x] [GN-145] 2026-12-07 Local-model approval reminders reach Telegram
 ### Ideas from T3 Code, third pass (T3)
-- [ ] [GN-146] Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
-  A `notice` macro and a small `notify.js` toast replace `.warn` errors, the ranking toast, `.chat-undo` and `.tm-toast`;
-  one copy helper for every Copy button (code-block Copy swallows errors, `chat-common.js:148`).
-  Check: errors render red with `role=alert`; a failed copy says so; `tests/test_design.py` passes.
-  Order and details for GN-146 to GN-169: [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+- [x] [GN-146] 2026-12-07 Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
+- [ ] [GN-147] Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
+  On coarse pointers: fields at 16 px (no zoom on focus), a `:active` press effect (off under reduced motion), invisible 44 px hit areas.
+  One rotating chevron for every `<details>`; `theme-color` follows Huo's own theme choice; pulses pause while the tab is hidden.
+  Check: `pytest -q` (incl. `tests/test_design.py`); details in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-147] Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme (after: GN-146)
 - [ ] [GN-148] Task rows: status by shape, monochrome agent mark, PR checks chip (after: GN-143)
 - [ ] [GN-149] Font-size and radius tokens, checked by `test_design.py` (after: GN-147)
 - [ ] [GN-150] Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
@@ -82,9 +81,9 @@ links:
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.
 - 2026-12-07 (opencode): GN-145: adapted local-harness approval callbacks to the notifier's dictionary payload; added a mocked end-to-end Telegram reminder test.
 - 2026-12-07 (claude-code): GN-143: removed queue checkboxes, arrows, bulk bar, their JS/CSS/strings and the priority/cancel/top/bottom/up/down actions of `Runner.edit_queue`; tests updated.
 - 2026-12-07 (claude-code): moved the T3 group's free-text pointer line into GN-146, so the task map parses again (strict parser: "expected a group, task, or indented task detail").
 - 2026-12-07 (claude-code): GN-142: `docs/t3code-review-3.md` lists every proposal with its verdict; added group T3 (GN-146 to GN-169); no code.
 - 2026-12-07 (opencode): GN-141: `Steps` keeps a thread-safe since-startup count and five cleaned one-line errors; `/machines` shows them in English and Spanish; tests in `tests/test_gn141_background_errors.py`.
-- 2026-12-07 (claude-code): GN-140: `chat_resends` table, `baton/chat_resend.py` (`save`, `run_due` in the minute tick), `done` hook in `chat_limit.schedule`; tests in `tests/test_gn140_resend_survives_restart.py`.

@@ -35,6 +35,29 @@
   {%- endif -%}
 {%- endmacro %}
 
+{# GN-146: the one notice. kind: info | ok | warn | bad (bad = an error: red, role=alert).
+   Long or multi-line text shows its first line, then "Show full error" and Copy. #}
+{% macro notice(kind, text, small=false) -%}
+  {%- set long = text|string|length > 160 or '\n' in text|string -%}
+  <div class="notice notice-{{ kind }}{% if small %} small{% endif %}" role="{{ 'alert' if kind == 'bad' else 'status' }}">
+    <svg class="icon notice-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      {%- if kind == 'ok' %}<path d="M5 12.5l4.5 4.5L19 7.5"/>{% elif kind in ('warn', 'bad') %}<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17.2v.2"/>{% else %}<path d="M9.5 6l6 6-6 6"/>{% endif -%}
+    </svg>
+    <div class="notice-body">
+      {%- if long %}
+      <p class="notice-text notice-first">{{ (text|string).strip().split('\n')[0] }}</p>
+      <details class="notice-more">
+        <summary>{{ t.notice_show_full }}</summary>
+        <pre class="notice-full">{{ text }}</pre>
+        <button type="button" class="btn ghost small" data-copy-text="{{ text }}">{{ t.notice_copy }}</button>
+      </details>
+      {%- else %}
+      <p class="notice-text">{{ text }}</p>
+      {%- endif %}
+    </div>
+  </div>
+{%- endmacro %}
+
 {# "Updated 2 min ago · Retry" for a page with data-live parts; static/live.js
    fills and shows it, so without scripts it stays hidden. #}
 {% macro live_status() -%}

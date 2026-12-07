@@ -145,12 +145,15 @@
     var code = wrap && wrap.querySelector("pre code");
     if (!code) return;
     var original = btn.textContent;
-    try {
-      navigator.clipboard.writeText(code.textContent || "").then(function () {
+    window.BatonNotify.copy(code.textContent || "").then(function (ok) {
+      if (ok) {
         btn.replaceChildren(icon("check"));
         setTimeout(function () { btn.textContent = original; }, 1400);
-      });
-    } catch (e) {}
+      } else {
+        // A failed copy says so (GN-146); it used to do nothing.
+        window.BatonNotify.toast(window.BatonNotify.strings.failed, { kind: "bad" });
+      }
+    });
   });
 
   // Sticky auto-scroll: follows streamed tokens only when the user is near the bottom.
@@ -212,35 +215,36 @@
       method: "DELETE", headers: { "X-Baton-CSRF": csrf }, keepalive: !!leaving
     });
   }
-  function showUndoBar(message, undoLabel, isError) {
-    var bar = document.querySelector("[data-undo-bar]");
-    if (bar) bar.remove();
-    bar = el("div", "chat-undo" + (isError ? " is-error" : ""));
-    bar.setAttribute("data-undo-bar", "");
-    bar.setAttribute("role", isError ? "alert" : "status");
-    bar.appendChild(el("span", "", message));
-    var btn = null;
-    if (undoLabel) {
-      btn = el("button", "", undoLabel);
-      btn.type = "button";
-      bar.appendChild(btn);
-    }
-    document.body.appendChild(bar);
-    return { bar: bar, button: btn };
+  // The one toast (static/notify.js, GN-146): an error is red with role=alert.
+  function showUndoBar(message, undoLabel, isError, onUndo) {
+    return window.BatonNotify.toast(message, {
+      kind: isError ? "bad" : "info",
+      ms: isError ? 0 : UNDO_MS + 500,
+      action: undoLabel ? { label: undoLabel, onClick: onUndo } : null
+    });
   }
   // o: { id, csrf, labels, onHide(), onUndo(), onDeleted() }
   function deleteWithUndo(o) {
     if (pendingDelete) pendingDelete.commit(false);   // one at a time: the earlier one is final now
     var labels = o.labels || {};
     var done = false, timer = null;
-    var ui = showUndoBar(labels.deleted || "Conversation deleted.", labels.undo || "Undo", false);
-    var entry = {
+    var entry = null;
+    var ui = showUndoBar(labels.deleted || "Conversation deleted.", labels.undo || "Undo", false, function () {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      if (pendingDelete === entry) pendingDelete = null;
+      delete hiddenThreads[o.id];
+      if (o.onUndo) o.onUndo();
+      threadsChanged();
+    });
+    entry = {
       commit: function (leaving) {
         if (done) return;
         done = true;
         clearTimeout(timer);
         if (pendingDelete === entry) pendingDelete = null;
-        if (!leaving) ui.bar.remove();
+        if (!leaving) ui.close();
         sendDelete(o.id, o.csrf, leaving).then(function (r) {
           if (!r.ok) throw new Error("status " + r.status);
           delete hiddenThreads[o.id];
@@ -253,16 +257,6 @@
         });
       }
     };
-    ui.button.addEventListener("click", function () {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (pendingDelete === entry) pendingDelete = null;
-      ui.bar.remove();
-      delete hiddenThreads[o.id];
-      if (o.onUndo) o.onUndo();
-      threadsChanged();
-    });
     pendingDelete = entry;
     hiddenThreads[o.id] = true;
     timer = setTimeout(function () { entry.commit(false); }, UNDO_MS);
@@ -1570,12 +1564,11 @@
     btn.type = "button";
     btn.setAttribute("data-msg-copy", "");
     btn.addEventListener("click", function () {
-      try {
-        navigator.clipboard.writeText(getText() || "").then(function () {
-          btn.textContent = copiedLabel;
-          setTimeout(function () { btn.textContent = copyLabel; }, 1400);
-        });
-      } catch (e) {}
+      window.BatonNotify.copy(getText() || "").then(function (ok) {
+        if (!ok) { window.BatonNotify.toast((T && T.copy_failed) || window.BatonNotify.strings.failed, { kind: "bad" }); return; }
+        btn.textContent = copiedLabel;
+        setTimeout(function () { btn.textContent = copyLabel; }, 1400);
+      });
     });
     metaEl.appendChild(btn);
   }
@@ -1966,21 +1959,8 @@
     return { text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(), steps: steps };
   }
 
-  function copyText(value) {
-    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(value);
-    return new Promise(function (resolve, reject) {   // plain http (a phone on the LAN)
-      var area = el("textarea");
-      area.value = value;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      var ok = false;
-      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-      area.remove();
-      if (ok) resolve(); else reject(new Error("copy"));
-    });
+  function copyText(value) {   // resolves when copied, rejects when not (the shared helper, GN-146)
+    return window.BatonNotify.copy(value).then(function (ok) { if (!ok) throw new Error("copy"); });
   }
 
   // One card. `onAnswer(outcome)` returns a promise; without it the card is

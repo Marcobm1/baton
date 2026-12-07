@@ -35,39 +35,25 @@ links:
   Then an agent maps the accepted option into build tasks (draft list at the end of that doc).
 ### Merge reliability (MR)
 - [ ] [GN-170] Fix the flaky tests seen on 2026-12-07
-  `test_chat_goal::test_the_cap_is_respected_and_every_automatic_message_is_counted_and_shown` (race: `[1, 1, 2, 3]`),
-  the 15 s wait in `tests/test_workflow_bridge.py:198` that Windows CI exceeds, and any test that checks a substring of a random token or id.
-  Plan and causes: [merge-reliability.md](docs/merge-reliability.md). Check: each fixed test passes 30 runs in a row locally; `pytest -q` passes.
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-170).
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-171] `baton check` validates the task map exactly as the queue does
-  Use `task_map.execution_items` with `docs/tasks-done.md` next to the file: bare lines, unknown `after:` IDs, structure.
-  `--base <ref>` also reports an unchecked task on the base that is now neither in STATUS.md nor in the archive.
-  Check: tests for GN-134's deleted line and GN-142's bare line (both said "ok" before); CI step still passes.
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-171).
   Recommended: claude-code, opus, medium
 - [ ] [GN-172] Preflight before push: quick repo checks in the worktree, fixed by the same agent (after: GN-171)
-  A repo file (for example `.baton/preflight.json`) lists quick commands with timeouts; Baton's: ruff, `node --check`, strict `baton check`.
-  Run after the agent ends and before commit/push; on failure, run the same agent again in the worktree with the output tail, up to two rounds.
-  Not for managed (policy) tasks. Check: tests with a fake agent that fixes on round 1, never fixes, and a repo without the file.
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-172).
   Recommended: claude-code, opus, high
 - [ ] [GN-173] Re-run failed CI jobs once; record flaky tests (after: GN-170)
-  In `wait_for_tests`, when checks fail, ask GitHub to re-run the failed jobs of that run once; if they pass, record the flake
-  (test names from the job log's FAILED lines, else the job name) in `~/.baton/flaky.json`, list the latest on /machines, one Telegram line.
-  Check: tests with a fake GitHub for fail-then-pass, fail-twice, and no second re-run for the same commit.
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-173).
   Recommended: claude-code, opus, medium
 - [ ] [GN-174] Map guard: check every project map after each merge, repair the known shapes, alert otherwise (after: GN-171)
-  Repair by a small PR: an unchecked task deleted by a run whose PR merged is restored as done in `docs/tasks-done.md`;
-  a bare line under a group is indented into the task above. Anything else: one Telegram line with the parser error and line.
-  Check: tests with both shapes and an unknown one; a valid map makes no PR.
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-174).
   Recommended: claude-code, opus, high
 - [ ] [GN-175] Left-open PRs stay mergeable; say when the queue waits on one (after: GN-174)
-  Every 30 min, Baton's own left-open PRs whose only conflicts are STATUS.md files are synced with `sync_with_base`.
-  A queued map run that waits more than 30 min on an item whose PR is left open sends one Telegram line naming the PR.
-  Check: tests with a fake repo for a STATUS-only conflict, a code conflict (left alone) and the alert sent once.
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-175).
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-176] One automatic fix round for a real CI failure (after: GN-172, GN-173)
-  Before leaving a PR open for failed tests or lint, queue one follow-up from the PR branch (like "Continue", GN-86) with the
-  failing job's log tail; never more than one per task; if it fails again, leave it open and send one Telegram line.
-  Check: tests with a fake runner and GitHub for fixed, failed again, and quota exhausted.
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-176).
   Recommended: claude-code, opus, high
 
 ### Machines and alerts (MA)

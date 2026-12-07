@@ -68,6 +68,7 @@ from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
 from .workflow_bridge import PolicyExecutionBridge
 from .worktree_cleanup import WorktreeCleanup
+from .keep_awake import KeepAwake
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 # Quota windows orchestration admission must find fresh and above the floor; others: 5 h only.
@@ -314,8 +315,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.on_finished = task_finished
 
     # Tasks that were running when Baton stopped can't be resumed: mark them
-    # failed. Queued tasks keep their place and start when the server is up.
-    runner.recover()
+    # failed ("Interrupted", GN-153), in one phone line. Queued tasks keep their
+    # place and start when the server is up.
+    notifier.notify_interrupted(runner.recover())
+    # GN-153: the /machines switch that keeps the PC awake while tasks run.
+    keep_awake = KeepAwake(settings.data_dir, lambda: runner.running_count() > 0)
     # Town Hall sessions cut the same way say so instead of "running" forever (GN-91),
     # and from now on updates and restarts wait for running ones.
     townhall_svc.recover_interrupted()
@@ -393,6 +397,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         ranking=ranking,
         runner=runner,
         worktree_cleanup=worktree_cleanup,
+        keep_awake=keep_awake,
         updater=updater,
         background_steps=steps,
         update_requested=update_requested,
@@ -487,6 +492,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         await asyncio.to_thread(runner.dispatch)   # the queue left by the last run
         if telegram_approvals is not None:
             telegram_approvals.start()               # idle until a reminder carries buttons
+        keep_awake.start()                           # holds nothing while the switch is off
         stopping = asyncio.Event()
         monitor = asyncio.create_task(thermal_loop(stopping))
         # Background loop keeps token usage and quota cards fresh without blocking pages.
@@ -518,6 +524,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                 await loop_task
         if telegram_approvals is not None:
             await asyncio.to_thread(telegram_approvals.stop)
+        await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
         await asyncio.to_thread(agent_chats.close_all)   # no OpenCode left behind
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)

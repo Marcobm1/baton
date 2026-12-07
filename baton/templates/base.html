@@ -37,6 +37,8 @@
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
   {# GN-146: the one toast and the one copy helper (BatonNotify). #}
   <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" defer></script>
+  {# GN-152: Android Back closes the overlay Huo drew (BatonBack, CloseWatcher). #}
+  <script src="/static/back.js?v={{ css_v }}" defer></script>
   {# Keeps typed text in forms and chat composers (GN-107, docs/drafts.md). #}
   <script src="/static/drafts.js?v={{ css_v }}" data-restored="{{ t.draft_restored }}" data-discard="{{ t.draft_discard }}" defer></script>
   {# Updates the page parts marked data-live in place (GN-81, docs/live-updates.md). #}

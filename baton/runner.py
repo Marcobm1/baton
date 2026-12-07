@@ -77,6 +77,8 @@ from .task_map import execution_items, execution_order
 from .task_queue import StaleQueue, move_tasks, ordered_queue, queue_version
 from .task_models import catalog
 from .task_store import (
+    INTERRUPTED_MESSAGE,
+    INTERRUPTED_PREFIX,
     PREREQUISITE_PREFIX,
     PRIORITIES as PRIORITIES,
     Cancelled as Cancelled,
@@ -386,18 +388,28 @@ class Runner:
             self.store.save_many(move_tasks(queue, selected, action, target))
         self.dispatch()
 
-    def recover(self) -> None:
+    def recover(self) -> list[Task]:
         """After a restart: tasks that were running can't be resumed (their
-        processes belonged to the previous run), so they are marked failed.
-        Queued tasks keep their place; dispatch() starts them."""
+        processes belonged to the previous run), so they are marked failed with
+        the message the pages show as "Interrupted" (GN-153: their next step is
+        "Continue from the branch"). Queued tasks keep their place; dispatch()
+        starts them. Returns the interrupted tasks, for one phone notice."""
+        interrupted = []
         with self._lock:
             for old in self.store.all():
                 if old.status == "running":
-                    old.status, old.message = "failed", "Baton stopped while this task was running."
+                    old.status, old.message = "failed", INTERRUPTED_MESSAGE
                     old.finished_at = old.finished_at or time.time()
                     self.store.save(old)
+                    interrupted.append(old)
                 else:
                     self.store.record_task(old)
+        return interrupted
+
+    def running_count(self) -> int:
+        """Local tasks running right now in this process (GN-153 keeps the PC awake for them)."""
+        with self._lock:
+            return len(self._active)
 
     def queue_info(self, tasks=None) -> dict[str, dict]:
         """For each queued task: its place in its repository's queue (1 = next)
@@ -998,6 +1010,42 @@ class Runner:
             return base_ref
         return pr_ref
 
+    def _interrupted_start(self, task: Task, repo_dir: Path) -> tuple[str, str]:
+        """GN-153: "Continue from the branch" of a task a restart interrupted.
+
+        Returns (start ref, tree): the interrupted task's head commit, and a Git tree
+        of its worktree's files as the run left them (uncommitted: Baton commits
+        only when an agent finishes). The tree is made in that dead worktree's own
+        index (`git add -A`, which skips ignored files such as `.env`, then
+        `git write-tree`), so no commit, branch or stash is touched. Anything
+        missing (worktree cleaned up, branch changed) falls back to the base."""
+        base_ref = f"origin/{task.base}"
+
+        def fallback(why: str) -> tuple[str, str]:
+            task.start_from = ""
+            self._log(task, f"!! {why}; starting from {base_ref}")
+            return base_ref, ""
+
+        original = self.store.get(task.start_from[len(INTERRUPTED_PREFIX):])
+        if (not original or original.repo.casefold() != task.repo.casefold()
+                or not is_task_branch(original.branch)):
+            return fallback("The interrupted task is not recorded in this repository")
+        old = task_worktree_path(self.store.dir, original)
+        if old is None or not old.is_dir():
+            return fallback("The interrupted task's worktree is gone")
+        try:
+            if self._git(old, "symbolic-ref", "HEAD") != f"refs/heads/{original.branch}":
+                return fallback("The interrupted task's worktree is on another branch")
+            self._write_git(task, repo_dir, "add", "-A", cwd=old)
+            tree = self._git(old, "write-tree")
+            head = self._git(old, "rev-parse", "HEAD")
+        except (GitLockError, GitLockTimeout):
+            raise  # the clone is busy: not a reason to drop the unfinished work
+        except RuntimeError as exc:
+            return fallback(f"The interrupted run's work could not be read ({str(exc)[:200]})")
+        self._log(task, f"== Continuing from {original.branch} and the work its run left")
+        return head, tree
+
     def _run(self, task: Task) -> None:
         def step(msg: str) -> None:
             task.steps.append(f"{time.strftime('%H:%M:%S')} {msg}")
@@ -1030,7 +1078,11 @@ class Runner:
                 raise RuntimeError("No local clone of this repository (check BATON_LOCAL_ROOT).")
             step(f"Local clone: {repo_dir}")
             self._write_git(task, repo_dir, "fetch", "origin", task.base)
-            start = self._start_ref(task, repo_dir)
+            carried = ""
+            if task.start_from.startswith(INTERRUPTED_PREFIX):
+                start, carried = self._interrupted_start(task, repo_dir)
+            else:
+                start = self._start_ref(task, repo_dir)
             self._check_cancelled(task)
             wt = task_worktree_path(self.store.dir, task)
             if wt is None:
@@ -1039,6 +1091,11 @@ class Runner:
             self._write_git(task, repo_dir, "worktree", "add", "-b", task.branch, str(wt), start)
             task.worktree = str(wt)
             step(f"Worktree on branch {task.branch} (from {start})")
+            if carried and carried != self._git(wt, "rev-parse", "HEAD^{tree}"):
+                # The interrupted run's files, uncommitted, exactly as it left them
+                # (deleted files deleted too); Baton commits them with this task's work.
+                self._git(wt, "read-tree", "-u", "--reset", carried)
+                step("Carried over the interrupted run's unfinished work")
 
             starting_head = self._git(wt, "rev-parse", "HEAD") if task.policy_key else ""
             if task.policy_key:

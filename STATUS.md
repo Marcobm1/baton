@@ -45,8 +45,6 @@ links:
 - [ ] [GN-149] Font-size and radius tokens, checked by `test_design.py` (after: GN-147)
 - [ ] [GN-150] Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
 - [ ] [GN-151] A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
-- [ ] [GN-152] Phone: Back closes overlays; run bar with inline Stop on a running task
-- [ ] [GN-153] Keep the PC awake while tasks run; "Interrupted" after a restart
 - [ ] [GN-154] Sign out all devices from /machines
 - [ ] [GN-155] Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
 - [ ] [GN-156] Needs-you count and title on every page, toast for new items (after: GN-155)
@@ -79,8 +77,8 @@ links:
 
 ## Log
 - 2026-12-07 (claude-code): GN-148: `.st-glyph` shapes, `.agent-mark`, PR checks chip (`task_card.pr_checks_chip`, fed by cached `open_pulls`); queued rows are grey; tests in `tests/test_gn148_task_rows.py`.
+- 2026-12-07 (claude-code): GN-153: `baton/keep_awake.py` (SetThreadExecutionState on its own thread), `/machines/keep-awake`, `Runner.recover()` returns interrupted tasks for `Notifier.notify_interrupted`, `interrupted:<id>` start in the runner; tests in `tests/test_gn153_keep_awake.py`.
+- 2026-12-07 (claude-code): GN-152: `static/back.js` (BatonBack, CloseWatcher) wired into the More sheet, chat drawer and filters; run bar, two-step Stop/Cancel and wake lock in `task.html`/`task-live.js`; tests in `tests/test_gn152_back_and_run_bar.py`.
 - 2026-12-07 (claude-code): GN-146: `notice` macro, `static/notify.js` (toast + copy helper) replace `.warn` errors, the ranking toast, `.chat-undo`, `.tm-toast` and four copy paths; tests in `tests/test_gn146_notices.py`.
 - 2026-12-07 (opencode): GN-145: adapted local-harness approval callbacks to the notifier's dictionary payload; added a mocked end-to-end Telegram reminder test.
 - 2026-12-07 (claude-code): GN-143: removed queue checkboxes, arrows, bulk bar, their JS/CSS/strings and the priority/cancel/top/bottom/up/down actions of `Runner.edit_queue`; tests updated.
-- 2026-12-07 (claude-code): moved the T3 group's free-text pointer line into GN-146, so the task map parses again (strict parser: "expected a group, task, or indented task detail").
-- 2026-12-07 (claude-code): GN-142: `docs/t3code-review-3.md` lists every proposal with its verdict; added group T3 (GN-146 to GN-169); no code.

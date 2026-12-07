@@ -634,6 +634,43 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, .5rem); } }
 @media (prefers-reduced-motion: reduce) { .notify { animation: none; } }
 
+/* Run bar (task.html, GN-152): on a phone, a pill above the tab bar on a running task
+   with its time and an inline two-step Stop; "Lost contact · Retry now" when the link
+   drops. Wide screens keep the Cancel button in the page. */
+.run-bar { position: fixed; z-index: 6; left: .6rem; right: .6rem;
+  bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + .5rem);
+  display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .3rem .35rem .3rem .8rem;
+  border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); box-shadow: var(--lift);
+  font-size: .85rem; }
+.run-bar-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--warn);
+  animation: conn-pulse 1.6s ease-in-out infinite; }
+.run-bar-text { flex: 1 1 8rem; min-width: 0; color: var(--ink); font-weight: 600; }
+.run-bar-text::first-letter { text-transform: uppercase; }
+.run-bar-text .stale-text { color: var(--warn); }
+.run-bar.is-lost { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.run-bar.is-lost .run-bar-dot { background: var(--bad); border-radius: 2px; transform: rotate(45deg); animation: none; }
+.run-bar.is-lost [data-run-lost] { color: var(--bad); }
+.run-bar-stop { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; justify-content: flex-end; margin: 0; }
+.run-bar-btn { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px;
+  padding: .3rem .85rem; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--panel-2);
+  color: var(--ink); font: inherit; font-weight: 650; cursor: pointer; }
+.run-bar-btn .icon { width: 14px; height: 14px; }
+.run-bar-danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.run-bar-stop.is-armed .run-bar-danger { background: var(--bad); border-color: var(--bad); color: var(--on-accent); }
+.run-bar-stop .two-step-hint { flex: 1 0 100%; text-align: right; color: var(--muted); }
+.run-bar-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.two-step-hint:empty { display: none; }
+.cancel-form.two-step { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.cancel-form.two-step .two-step-hint { flex: 1 0 100%; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .run-bar-dot { animation: none; } }
+@media (min-width: 900px) { .run-bar { display: none; } }
+@media (max-width: 899px) {
+  /* Room for the bar under the last line, and the toast above the bar. */
+  body:has(.run-bar:not([hidden])) main { padding-bottom: calc(var(--tab-h) + 6rem); }
+  body:has(.run-bar:not([hidden])) .task-watch-log { scroll-margin-bottom: calc(var(--tab-h) + 5rem); }
+  body:has(.run-bar:not([hidden])) .notify { bottom: calc(var(--tab-h) + 5rem); }
+}
+
 /* Notice (the `notice` macro in _macros.html): info, ok, warn and bad (errors, red). */
 .notice { display: flex; gap: .55rem; align-items: flex-start; padding: .5rem .8rem; margin: .5rem 0;
   border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--line); }

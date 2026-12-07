@@ -396,3 +396,32 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   then a hidden textarea for plain `http` (a phone on the LAN). It resolves
   `true`/`false`, and every caller reports a failure ("Could not copy").
   `data-copy-text="…"` on any button copies and toasts the result.
+
+## Phone Back and the run bar (GN-152, 2026-12-07)
+
+**Back closes overlays.** `static/back.js` gives `BatonBack.follow(close)`: it opens a
+`CloseWatcher` when an overlay opens and destroys it when the overlay closes another way.
+Android Back (and Esc) then goes to the newest overlay instead of leaving the page. Used by
+the phone "More" sheet (`theme.js`), the chat history drawer (`chat-common.js`) and the
+/tasks filters (`task-filters.js`). Modal `<dialog>`s opened with `showModal()` already get
+a close watcher from the browser, so they need nothing.
+
+- Why `CloseWatcher` and not `history.pushState`: a fake history entry for each overlay
+  breaks Forward/Back order, survives reloads and fights `live.js` swaps; `CloseWatcher` is
+  made for exactly this. The price: browsers without it (Safari, Firefox today) keep the old
+  behaviour, where Back leaves the page. It is feature-detected, never polyfilled.
+
+**Run bar.** On a running task, a phone pill above the tab bar shows "Running 6m · last
+step 3m ago" (ticked by `task-live.js` with the same times as the page) and **Stop**. It is
+hidden without scripts and on wide screens, where the Cancel button in the page is enough.
+
+- **Two-step Stop instead of `confirm()`.** The first tap turns the button into "Stop now",
+  shows what is lost and offers "Keep running"; the second tap sends the form. It disarms
+  after 6 s, and a tap within 400 ms of asking is ignored (a double tap never stops a task).
+  The page's own Cancel button uses the same two steps. Without scripts the form posts at
+  once, as before (the old `confirm()` also needed scripts).
+- **Lost contact.** The bar follows `live.js`'s connection dot (`data-state`); on "error" it
+  says "Lost contact" with **Retry now** (asks `BatonLive.retry()` and reopens the stream).
+- **Keep screen on.** A log control, shown only where `navigator.wakeLock` exists. The lock
+  is taken again when the tab comes back (browsers drop it while hidden) and is never saved:
+  each visit starts with the screen sleeping normally.

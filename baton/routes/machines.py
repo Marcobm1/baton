@@ -62,6 +62,8 @@ async def _render_machines(
         cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
         cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
         background_errors=ctx.background_steps.error_report(),
+        keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
+        keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
         created=created, error=error,
     )
 
@@ -109,6 +111,21 @@ async def worktrees_settings(
     except ValueError as exc:
         raise HTTPException(400, ctx.t["wt_invalid_days"].format(max_days=MAX_DAYS)) from exc
     return RedirectResponse("/machines?cleanup=saved#worktrees", status_code=303)
+
+
+@router.post("/machines/keep-awake")
+async def keep_awake_settings(
+    request: Request,
+    enabled: bool = Form(False),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """GN-153: the switch that keeps the PC awake while tasks run."""
+    ctx.check_post(request, csrf)
+    if ctx.keep_awake is None:
+        raise HTTPException(404, "Keep-awake is not available")
+    await asyncio.to_thread(ctx.keep_awake.set_enabled, enabled)
+    return RedirectResponse("/machines?awake=saved#keep-awake", status_code=303)
 
 
 @router.post("/machines/add", response_class=HTMLResponse)

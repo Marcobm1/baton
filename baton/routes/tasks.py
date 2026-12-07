@@ -22,7 +22,8 @@ from ..pr_patch import patch_lines, valid_sha
 from ..task_models import opencode_groups
 from ..task_report import format_task_log, task_report
 from ..task_queue import StaleQueue, ordered_queue, queue_version
-from ..task_store import PRIORITIES, Task, UpdateInProgress, is_task_branch, new_id
+from ..task_store import INTERRUPTED_PREFIX, PRIORITIES, Task, UpdateInProgress, is_task_branch, new_id
+from ..worktree import task_worktree_path
 from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
 from .deps import CTX, AppContext
@@ -132,7 +133,7 @@ async def task_new(
     followup: str = "",
     from_thread: str = "",
     from_townhall: str = "",
-    step: Literal["", "retry", "checks", "conflicts"] = "",
+    step: Literal["", "retry", "checks", "conflicts", "continue"] = "",
     shared: bool = False,
     ctx: AppContext = CTX,
 ):
@@ -271,6 +272,12 @@ async def followup_start(ctx: AppContext, original: Task | None, repo: str) -> t
     not bring its commits in twice."""
     if not original or original.where != "local" or original.repo.casefold() != repo.casefold():
         return "", "", None
+    if next_step.can_continue(original):
+        # GN-153: a run a restart interrupted has no PR yet; go on from its branch and
+        # the files it left, while its worktree is still there (the runner checks again).
+        wt = task_worktree_path(ctx.store.dir, original)
+        if wt is not None and wt.is_dir():
+            return INTERRUPTED_PREFIX + original.id, "continue", None
     pr_ref = parse_pr_url(original.pr_url)
     if not pr_ref or pr_ref[0].casefold() != repo.casefold() or not is_task_branch(original.branch):
         return "", "", None

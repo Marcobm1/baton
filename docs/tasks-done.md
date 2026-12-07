@@ -208,3 +208,5 @@ to these IDs; agents do not need to read it.
 ### Ideas from T3 Code, third pass (T3)
 - [x] [GN-146] 2026-12-07 Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
 - [x] [GN-148] 2026-12-07 Task rows: status by shape, monochrome agent mark, PR checks chip
+- [x] [GN-152] 2026-12-07 Phone: Back closes overlays; run bar with inline Stop on a running task
+- [x] [GN-153] 2026-12-07 Keep the PC awake while tasks run; "Interrupted" after a restart

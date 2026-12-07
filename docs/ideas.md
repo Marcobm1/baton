@@ -4,7 +4,8 @@ Ideas captured during discussions with Marco, ordered roughly by current interes
 None of these are scheduled in `STATUS.md` yet — promote one to `STATUS.md` → `Next`
 when ready to design and build it.
 
-## 1. Approve agent permissions directly from Telegram — scheduled as GN-139 (2026-12-07)
+## 1. Approve agent permissions directly from Telegram — shipped as GN-139 (2026-12-07)
+- Shipped: [telegram-approvals.md](telegram-approvals.md).
 - Today Telegram sends a delayed alert (`Notifier.notify_permission`) when an
   agent chat approval has been waiting >30 s, asking you to open `/chat`.
 - Next step: add Telegram inline keyboard buttons (**Allow once** / **Deny**)

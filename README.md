@@ -562,6 +562,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_OPENCODE_GO_KEY` | — | Optional: your OpenCode Go key, used to read quota for the dashboard and Huo admission. Type it yourself. |
 | `BATON_ACCESS_KEY` | — | Optional (recommended when running local agents): locks the web UI and API behind a 30-day signed `HttpOnly` session cookie so local processes on `127.0.0.1` cannot call Baton endpoints. `/healthz` stays open. |
 | `BATON_TELEGRAM_BOT_TOKEN`, `BATON_TELEGRAM_CHAT_ID` | — | Optional Telegram Bot credentials for machine alerts and finished/failed task notices. |
+| `BATON_TELEGRAM_APPROVALS` | `1` | Allow once / Deny buttons on Telegram approval reminders, read by outbound long polling ([docs](docs/telegram-approvals.md)). `0` = reminder only. |
 | `BATON_ALERT_WEBHOOK_URL` | — | Optional generic JSON Webhook or ntfy.sh URL for alerts and task notices. |
 | `BATON_NOTIFY_TASKS` | `1` | `1` enables task notices with the [preferences on Machines](docs/machines.md#notification-preferences-gn-117). `0` disables task notices across channels. |
 | `BATON_DOCKER_WATCH` | `1` | `1` checks the Docker engine every few minutes and alerts on `/machines` and Telegram, once per outage, when Docker Desktop is down or crashed (with the known fix); `0` turns it off. See [docs/machines.md](docs/machines.md). |

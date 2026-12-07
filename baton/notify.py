@@ -83,6 +83,8 @@ class Notifier:
         self.plain = plain
         self._style: str | None = None
         self._preferences: NotificationPreferences | None = None
+        # Allow once / Deny buttons on approval reminders (GN-139); None = no buttons.
+        self.approvals: Any = None
 
     # ------------------------------------------------------------ settings
     @property
@@ -257,12 +259,14 @@ class Notifier:
     # ------------------------------------------------------------ delivery
     def _send_telegram(
         self, client: httpx.Client, title: str, body: str, html_text: str | None = None,
-        *, silent: bool = False,
+        *, silent: bool = False, reply_markup: dict | None = None,
     ) -> tuple[bool, str]:
         url = f"https://api.telegram.org/bot{self.telegram_bot_token}/sendMessage"
         payload: dict[str, Any] = {"chat_id": self.telegram_chat_id, "disable_web_page_preview": True}
         if silent:
             payload["disable_notification"] = True
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
         if html_text:
             payload.update(text=html_text, parse_mode="HTML")
         else:
@@ -274,7 +278,7 @@ class Notifier:
             if html_text and resp.status_code == 400:
                 # Telegram refused the markup: still deliver the short plain notice.
                 _log.warning("Telegram refused the HTML report (HTTP 400); sending the short one")
-                return self._send_telegram(client, title, body, silent=silent)
+                return self._send_telegram(client, title, body, silent=silent, reply_markup=reply_markup)
             return False, _mask(
                 f"Telegram HTTP {resp.status_code}: {resp.text[:160]}",
                 self.telegram_bot_token, self.webhook_url,
@@ -339,6 +343,7 @@ class Notifier:
         photo: tuple[Path, str] | None = None,
         telegram_html: str | None = None,
         approval: bool = False,
+        reply_markup: dict | None = None,
     ) -> tuple[bool, list[str]]:
         """Send to all configured channels synchronously. Returns `(any_ok, messages)`.
 
@@ -360,7 +365,8 @@ class Notifier:
                         # full report follows it as a message of its own.
                         ok, msg = self._send_telegram(client, title, body, telegram_html, silent=silent)
                 else:
-                    ok, msg = self._send_telegram(client, title, body, telegram_html, silent=silent)
+                    ok, msg = self._send_telegram(client, title, body, telegram_html, silent=silent,
+                                                  reply_markup=reply_markup)
                 any_ok = any_ok or ok
                 results.append(msg)
             if self.webhook_ready:
@@ -380,6 +386,7 @@ class Notifier:
         telegram_html: str | None = None,
         telegram_html_fn: Callable[[], str | None] | None = None,
         approval: bool = False,
+        reply_markup: dict | None = None,
     ) -> None:
         """`telegram_html_fn`, when given, builds the Telegram HTML on the worker
         thread (a slow model rewrite); `telegram_html` is used if it fails."""
@@ -396,7 +403,8 @@ class Notifier:
                         _log.warning("Could not build the Telegram report (%s); sending today's one",
                                      type(exc).__name__)
                 ok, msgs = self.send_sync(title, body, severity=severity, photo=photo,
-                                          telegram_html=report, approval=approval)
+                                          telegram_html=report, approval=approval,
+                                          reply_markup=reply_markup)
                 if not ok:
                     _log.warning("Notification delivery failed: %s", "; ".join(msgs))
                 if on_sent is not None:
@@ -480,7 +488,7 @@ class Notifier:
         self.send_async(title, body, severity="bad" if status == "failed" else "info", photo=photo,
                         telegram_html=report, telegram_html_fn=plain)
 
-    def format_permission(self, info: dict[str, Any]) -> tuple[str, str]:
+    def format_permission(self, info: dict[str, Any], *, buttons: bool = False) -> tuple[str, str]:
         es = self.lang == "es"
         agent = str(info.get("agent_label") or info.get("agent") or "Agent")
         folder = str(info.get("folder") or "")
@@ -495,19 +503,35 @@ class Notifier:
             lines.append((f"Comando: {command}" if es else f"Command: {command}")[:260])
         elif summary:
             lines.append(summary[:260])
-        lines.append(
-            f"Abre /chat en {self.app_name} para permitir o denegar antes de que caduque."
-            if es else
-            f"Open /chat in {self.app_name} to allow or deny before it times out."
-        )
+        if buttons:
+            lines.append(
+                f"Usa los botones de abajo o abre /chat en {self.app_name} antes de que caduque."
+                if es else
+                f"Use the buttons below or open /chat in {self.app_name} before it times out."
+            )
+        else:
+            lines.append(
+                f"Abre /chat en {self.app_name} para permitir o denegar antes de que caduque."
+                if es else
+                f"Open /chat in {self.app_name} to allow or deny before it times out."
+            )
         return title, "\n".join(lines)
 
     def notify_permission(self, info: dict[str, Any]) -> None:
-        """Notify asynchronously when an agent chat approval has been waiting unanswered."""
+        """Notify asynchronously when an agent chat approval has been waiting unanswered.
+
+        With `approvals` set, Telegram also gets Allow once / Deny buttons (GN-139)."""
         if not self.configured:
             return
-        title, body = self.format_permission(info)
-        self.send_async(title, body, severity="warn", approval=True)
+        markup = None
+        if self.approvals is not None and self.telegram_ready:
+            try:
+                markup = self.approvals.buttons(str(info.get("chat_id") or ""), str(info.get("id") or ""),
+                                                info.get("expires"))
+            except Exception as exc:
+                _log.warning("Could not add the Telegram approval buttons (%s)", type(exc).__name__)
+        title, body = self.format_permission(info, buttons=markup is not None)
+        self.send_async(title, body, severity="warn", approval=True, reply_markup=markup)
 
     def send_test(self) -> tuple[bool, str]:
         es = self.lang == "es"

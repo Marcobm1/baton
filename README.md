@@ -55,7 +55,8 @@ run `docker compose up -d` to reload the container environment.
 In `.env`, set at least `GITHUB_TOKEN` (a
 [fine-grained token](https://github.com/settings/personal-access-tokens/new)
 with **Contents: Read-only** and **Metadata: Read-only** on the repos you want
-to see). For the quota panel, point `BATON_HOST_CODEX_DIR` at your `~/.codex`
+to see; with auto-merge, **Actions: Read and write** lets Baton re-run a failed CI
+job once). For the quota panel, point `BATON_HOST_CODEX_DIR` at your `~/.codex`
 folder and `BATON_HOST_DATA_DIR` at `~/.baton` (see [Quotas](#quota-panel)).
 
 Keep any backup of `.env` outside the repository, for example in

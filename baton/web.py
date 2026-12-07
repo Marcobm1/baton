@@ -313,6 +313,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         notifier.notify_task(task)
 
     runner.on_finished = task_finished
+    runner.on_flaky = notifier.notify_flaky   # GN-173
 
     # Tasks that were running when Baton stopped can't be resumed: mark them
     # failed ("Interrupted", GN-153), in one phone line. Queued tasks keep their

@@ -18,8 +18,10 @@ OpenCode and local-AI work is reviewed, always by Claude Code.
 - **Tests.** Baton reads the GitHub check runs and commit statuses of the
   exact commit. If nothing appears within 2 minutes the repository is treated
   as having no tests. Pending tests are waited for up to 30 minutes; failing
-  tests always leave the PR open (tests are not a review, so they still count
-  for Claude Code, Codex and Gemini).
+  tests leave the PR open (tests are not a review, so they still count
+  for Claude Code, Codex and Gemini). Before that, Baton re-runs the failed
+  GitHub Actions jobs once per commit; a pass is recorded as a flaky test
+  ([GN-173](merge-reliability.md#gn-173)).
 - **No tests.** Before 2026-11-25 a Claude Code or Codex task in a repository
   without tests was reviewed by the *other* one. Now it merges directly: these
   three agents already run with full permissions, and the extra review cost

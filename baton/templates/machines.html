@@ -221,6 +221,32 @@
       </div>
     </details>
 
+    <details class="mach-drawer" id="flaky-tests"{% if flaky %} open{% endif %}>
+      <summary>
+        <span>{{ t.flaky_title }}</span>
+        <span class="muted small">{{ t.flaky_count.format(count=flaky|length) }}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        <p class="muted small">{{ t.flaky_hint }}</p>
+        {% if flaky %}
+        <div class="alerts-history-list">
+          {% for item in flaky %}
+          <div class="alert-row">
+            <div class="alert-main">
+              <span class="alert-meta">{{ item.at|when }}</span>
+              <strong>{{ item.repo }}</strong>
+              <span class="alert-msg">{% for name in item.names %}<code>{{ name }}</code>{% if not loop.last %} · {% endif %}{% endfor %}
+                {% if item.pr_url %} · <a href="{{ item.pr_url }}" rel="noopener">{{ t.flaky_pr }}</a>{% endif %}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small">{{ t.flaky_empty }}</p>
+        {% endif %}
+      </div>
+    </details>
+
     <details class="mach-drawer"{% if error %} open{% endif %}>
       <summary>{{ icon('plus') }} {{ t.mach_add_title }}</summary>
       <form method="post" action="/machines/add" class="mach-add-row">

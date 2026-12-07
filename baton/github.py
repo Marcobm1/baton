@@ -847,8 +847,9 @@ class Hub:
         if r.status_code != 201:
             raise GitHubError(f"GitHub did not save the comment ({r.status_code}).")
 
-    def merge(self, repo: str, number: int, sha: str) -> None:
-        """Merge the pull request only if its head is still `sha` (nobody pushed since)."""
+    def merge(self, repo: str, number: int, sha: str) -> str:
+        """Merge the pull request only if its head is still `sha` (nobody pushed since).
+        Returns the merge commit ("" if GitHub did not say)."""
         r = httpx.put(f"{API}/repos/{repo}/pulls/{number}/merge", headers=self._sync_headers(),
                       json={"sha": sha, "merge_method": "merge"}, timeout=30)
         if r.status_code != 200:
@@ -858,6 +859,85 @@ class Hub:
                 why = ""
             raise GitHubError(f"GitHub did not merge the pull request ({r.status_code}"
                               f"{': ' + why[:200] if why else ''}).", status=r.status_code)
+        try:
+            return str(r.json().get("sha") or "")
+        except ValueError:
+            return ""
+
+    # ----------------------------------------------------- map guard (GN-174)
+    def merge_changes(self, repo: str, sha: str) -> tuple[str, list[str]]:
+        """The first parent of merge commit `sha` (the base branch before the merge) and the
+        files the merge changed there."""
+        with self._sync_client() as client:
+            r = client.get(f"/repos/{repo}/commits/{sha}")
+            if r.status_code != 200:
+                raise GitHubError(f"GitHub could not read the merge commit ({r.status_code}).", status=r.status_code)
+            parents = r.json().get("parents") or []
+            if not parents:
+                return "", []
+            parent = str(parents[0]["sha"])
+            c = client.get(f"/repos/{repo}/compare/{parent}...{sha}")
+            if c.status_code != 200:
+                raise GitHubError(f"GitHub could not compare the merge ({c.status_code}).", status=c.status_code)
+            names = []
+            for f in c.json().get("files") or []:
+                names.extend(n for n in (f.get("filename"), f.get("previous_filename")) if n)
+        return parent, names
+
+    def file_at(self, repo: str, path: str, ref: str) -> str | None:
+        """A file's text at `ref` (a branch or a commit); None when it does not exist there."""
+        with self._sync_client() as client:
+            r = client.get(f"/repos/{repo}/contents/{quote(path)}", params={"ref": ref},
+                           headers={"Accept": "application/vnd.github.raw"})
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise GitHubError(f"GitHub could not read {path} ({r.status_code}).", status=r.status_code)
+        return r.text
+
+    def map_files(self, repo: str, path: str) -> dict[str, str] | None:
+        """STATUS.md at `path` and its finished-task archive, both read at one commit of the
+        default branch, so a repair built from them can name that commit as its parent.
+        None when the file is not there."""
+        with self._sync_client() as client:
+            info = client.get(f"/repos/{repo}")
+            if info.status_code != 200:
+                raise GitHubError(f"GitHub could not read {repo} ({info.status_code}).", status=info.status_code)
+            branch = info.json()["default_branch"]
+            ref = client.get(f"/repos/{repo}/git/ref/heads/{quote(branch, safe='/')}")
+            if ref.status_code != 200:
+                raise GitHubError(f"GitHub could not read {branch} ({ref.status_code}).", status=ref.status_code)
+            head = ref.json()["object"]["sha"]
+        status = self.file_at(repo, path, head)
+        if status is None:
+            return None
+        archive = self.file_at(repo, status_mod.archive_path(path), head) or ""
+        return {"branch": branch, "head": head, "status": status, "archive": archive}
+
+    def open_map_repair(self, repo: str, branch: str, head: str, files: dict[str, str],
+                        title: str, body: str) -> dict[str, Any]:
+        """Commit `files` on top of `head` in a new `baton/map-guard-…` branch and open a pull
+        request into `branch`. Returns its url, number, commit and branch name."""
+        with self._sync_client() as client:
+            def need(response: httpx.Response, ok: int, what: str) -> dict:
+                if response.status_code != ok:
+                    raise GitHubError(f"GitHub could not {what} in {repo} ({response.status_code}).",
+                                      status=response.status_code)
+                return response.json()
+
+            tree = need(client.get(f"/repos/{repo}/git/commits/{head}"), 200, "read the commit")["tree"]["sha"]
+            blobs = [{"path": p, "mode": "100644", "type": "blob", "content": text} for p, text in files.items()]
+            new_tree = need(client.post(f"/repos/{repo}/git/trees", json={"base_tree": tree, "tree": blobs}),
+                            201, "save the repair")["sha"]
+            commit = need(client.post(f"/repos/{repo}/git/commits",
+                                      json={"message": f"{title}\n\n{body}", "tree": new_tree, "parents": [head]}),
+                          201, "save the repair")["sha"]
+            name = f"baton/map-guard-{dt.datetime.now():%Y%m%d-%H%M%S}-{commit[:7]}"
+            need(client.post(f"/repos/{repo}/git/refs", json={"ref": f"refs/heads/{name}", "sha": commit}),
+                 201, "create the repair branch")
+        url = self.open_pr(repo, name, branch, title, body, draft=False)
+        parsed = parse_pr_url(url)
+        return {"url": url, "number": parsed[1] if parsed else 0, "sha": commit, "branch": name}
 
     def delete_branch(self, repo: str, branch: str) -> bool:
         """Delete a merged `baton/*` remote branch (refuses any other branch name)."""

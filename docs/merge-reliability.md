@@ -159,6 +159,46 @@ Repair by a small PR: an unchecked task deleted by a run whose PR merged is rest
 a bare line under a group is indented into the task above. Anything else: one Telegram line with the parser error and line.
 Check: tests with both shapes and an unknown one; a valid map makes no PR.
 
+**Done 2026-12-07.** `baton/map_guard.py`. After every merge Baton makes (`finish_pr`, and "Merge now"),
+`guard_maps` starts `MapGuard.after_merge` in a background thread, so the task ends at once:
+
+- **Which maps.** `Hub.merge` now returns the merge commit. `Hub.merge_changes` reads its first parent
+  (main just before the merge) and the files the merge changed; every `STATUS.md` or
+  `docs/tasks-done.md` among them (root or `projects/<slug>/`) is one map to check, plus the task's
+  own map (`status_project_id`, which may live in another repository). A merge that touched no map
+  checks nothing more.
+- **The same check as the queue.** `Hub.map_files` reads STATUS.md and its archive at one commit of the
+  default branch; `repair_map` runs `task_map.execution_items` with the same archive rule as the queue
+  and `baton check` (GN-171).
+- **Shape 1, a deleted unchecked task (GN-134, #264).** An unchecked task of the map before the merge
+  (the parent's file) that is now neither in `## Next` nor in the archive goes into
+  `docs/tasks-done.md` as done, under its group, with today's date and a note line ("Removed from
+  STATUS.md without a tick; restored as done by Baton's map guard (GN-174)."); STATUS.md gets the
+  archive link if it had none, since the queue reads the archive only then.
+- **Shape 2, a bare line in `## Next` (GN-142, #272).** After a task entry it is indented into that
+  task. Right under a group heading (the real GN-142 case) it moves into the group's first task, before
+  its `Recommended:`/`Repo:` lines, as the hand fix #273 did. Run on the real commits, both repairs give
+  the same result as the hand fixes (#265 and #273).
+- **A small PR.** When the repaired map is valid, `Hub.open_map_repair` commits only the changed files
+  on top of the commit it read (so a later push to main is merged, never overwritten) in a
+  `baton/map-guard-…` branch and opens a ready PR. Baton merges it when its checks pass (or, in a
+  repository without pull-request workflows, when none started after `ci_grace`), deletes the branch
+  and runs the queue again. Self-updates wait while a repair is waiting for its checks.
+- **Anything else is one Telegram line** (`Notifier.notify_map_guard`, sent under the "failures"
+  setting): the parser's error with the file's line and a link to the STATUS.md, or, when the repair
+  PR's checks fail or never finish, the PR's link. The same problem on the next merge stays quiet
+  (line numbers are ignored when comparing); once the map is valid again, a new breakage alerts again.
+  Each step is also written to the task's log ("== Map guard: …").
+
+Not covered: a PR merged by hand outside Baton (Baton never sees that merge), and a restart or crash
+while a repair waits for its checks (self-updates wait for it): that repair PR stays open, and the next
+merge that touches the map opens a fresh one; close the old one by hand.
+Rejected alternatives: committing the repair straight to the default branch like `tick_map_task` (no CI
+and no trace to review, and branch protection may refuse it); asking an agent to fix the map (minutes
+and quota for two shapes a parser can fix exactly); checking every project in the hub after each merge
+(one merge only changes its own repository's maps, plus the task's map).
+Tests: `tests/test_gn174_map_guard.py`.
+
 ### GN-175
 
 Left-open PRs stay mergeable; say when the queue waits on one.

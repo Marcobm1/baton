@@ -234,3 +234,4 @@ to these IDs; agents do not need to read it.
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-173).
   Recommended: claude-code, opus, medium
 - [x] [GN-176] 2026-12-07 One automatic fix round for a real CI failure (after: GN-172, GN-173)
+- [x] [GN-174] 2026-12-07 Map guard: check every project map after each merge, repair the known shapes, alert otherwise (after: GN-171)

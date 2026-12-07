@@ -372,7 +372,8 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
     except Exception as exc:  # GitHub's own merge check still runs below
         runner._log(task, f"!! Could not check for conflicts with {task.base} ({type(exc).__name__}): "
                           f"{str(exc)[:200]}")
-    tests = runner._wait_for_tests(task, sha, step, expects_ci=expects_pr_checks(wt))
+    expects_ci = expects_pr_checks(wt)
+    tests = runner._wait_for_tests(task, sha, step, expects_ci=expects_ci)
     # Claude Code, Codex and Gemini are trusted to merge on their own
     # (also in a repository without tests); OpenCode and local AI are not.
     if task.agent in REVIEWED_AGENTS:
@@ -381,13 +382,14 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
         if new_sha != sha and tests == "passed":
             runner._wait_for_tests(task, new_sha, step, must_exist=True)
         sha = new_sha
+    merge_commit = ""
     for round_ in range(MERGE_ROUNDS + 1):
         with runner._lock:
             if task.id in runner._cancelled:
                 raise Cancelled()
             runner._committing.add(task.id)
         try:
-            runner.github.merge(task.repo, number, sha)
+            merge_commit = runner.github.merge(task.repo, number, sha)
             task.merged = True
             break
         except GitHubError as exc:
@@ -412,6 +414,7 @@ def finish_pr(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str], st
             runner._log(task, f"== Could not delete the merged branch {task.branch} ({type(exc).__name__})")
     step(f"Merged into {task.base}")
     ticked = tick_in_project(runner.github, task, lambda text: runner._log(task, text))
+    guard_maps(runner, task, merge_commit, expects_ci=expects_ci)
     # The merge usually ticks the task in STATUS.md: show it now, not when
     # the project cache expires minutes later.
     invalidate = getattr(runner.github, "invalidate", None)
@@ -430,7 +433,7 @@ def merge_now(runner, task: Task, number: int, sha: str) -> None:
     merge (delete the `baton/` branch, tick a map item in another repository,
     forget the cached projects)."""
     try:
-        runner.github.merge(task.repo, number, sha)
+        merge_commit = runner.github.merge(task.repo, number, sha)
     except GitHubError as exc:
         runner._log(task, f"!! Merge now at {sha[:7]} refused: {str(exc)[:300]}")
         raise
@@ -443,11 +446,26 @@ def merge_now(runner, task: Task, number: int, sha: str) -> None:
         except Exception as exc:  # non-fatal: the PR is already merged
             runner._log(task, f"== Could not delete the merged branch {task.branch} ({type(exc).__name__})")
     ticked = tick_in_project(runner.github, task, lambda text: runner._log(task, text))
+    # No worktree here to read the workflows from: a repair waits for checks (or alerts).
+    guard_maps(runner, task, merge_commit, expects_ci=True)
     invalidate = getattr(runner.github, "invalidate", None)
     if callable(invalidate):
         invalidate()
     task.message = f"Done: merged into {task.base or 'the base branch'} with Merge now.{ticked}"
     runner.store.save(task)
+
+
+def guard_maps(runner, task: Task, merge_commit, *, expects_ci: bool) -> None:
+    """GN-174: check, in the background, every task map this merge touched (``baton/map_guard.py``)."""
+    guard = getattr(runner, "map_guard", None)
+    if guard is None:
+        return
+    try:
+        guard.start(task.repo, merge_commit if isinstance(merge_commit, str) else "",
+                    also=task.status_project_id or "", expects_ci=expects_ci,
+                    log=lambda text: runner._log(task, text))
+    except Exception as exc:  # the merge stands; only the check is missed
+        runner._log(task, f"!! Could not start the map guard ({type(exc).__name__})")
 
 
 def tick_in_project(github, task: Task, log: Callable[[str], None]) -> str:

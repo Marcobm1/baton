@@ -543,6 +543,38 @@ class Notifier:
         url = str(getattr(task, "pr_url", "") or "") or self.task_url(task)
         return title, f"{line}\n{url}" if url else line
 
+    def format_map_guard(self, entry: dict[str, Any]) -> tuple[str, str]:
+        """GN-174: one line when a task map is broken after a merge and Baton could not repair it,
+        or repaired it but could not merge the repair."""
+        es = self.lang == "es"
+        pid = str(entry.get("pid") or "")
+        problem = str(entry.get("problem") or "")[:300]
+        title = (f"🧭 {self.app_name} · Mapa de tareas roto" if es
+                 else f"🧭 {self.app_name} · Task map broken")
+        if entry.get("kind") == "repair_open":
+            line = (f"{pid}: {self.app_name} reparó el mapa de tareas, pero no pudo fusionar la reparación "
+                    f"({problem}); la cola espera hasta que se fusione." if es else
+                    f"{pid}: {self.app_name} repaired the task map but could not merge the repair "
+                    f"({problem}); the queue waits until it merges.")
+            url = str(entry.get("pr_url") or "")
+        else:
+            line = (f"{pid}: la cola espera hasta que se arregle STATUS.md. {problem}" if es else
+                    f"{pid}: the queue waits until STATUS.md is fixed. {problem}")
+            parts = pid.split("/")
+            path = f"projects/{parts[2]}/STATUS.md" if len(parts) > 2 else "STATUS.md"
+            url = f"https://github.com/{parts[0]}/{parts[1]}/blob/HEAD/{path}" if len(parts) > 1 else ""
+        return title, f"{line}\n{url}" if url else line
+
+    def notify_map_guard(self, entry: dict[str, Any]) -> None:
+        """Hook for `MapGuard.alert`: a broken map stops every map run of its project."""
+        if not self.configured or not self.notify_tasks:
+            return
+        repo = "/".join(str(entry.get("pid") or "").split("/")[:2])
+        if not self.preferences.allows_task("failed", repo):   # sent like a failure
+            return
+        title, body = self.format_map_guard(entry)
+        self.send_async(title, body, severity="bad")
+
     def notify_flaky(self, entry: dict[str, Any]) -> None:
         """Hook for `Runner.on_flaky`: a test that passed only on the re-run."""
         if not self.configured or not self.notify_tasks:

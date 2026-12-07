@@ -503,9 +503,6 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
                 clip-path: inset(50%); white-space: nowrap; }
 
 /* "Thought for 12 s" looks clickable: a chevron that turns when open. */
-.msg-think summary::before { content: "›"; display: inline-block; width: .6rem; font-size: .95rem;
-                             transition: transform .15s ease; }
-.msg-think[open] summary::before { transform: rotate(90deg); }
 
 /* Keys hint only while typing with a keyboard; live status ("Thinking…") always shows. */
 .composer-status .status-left.is-hint { opacity: 0; transition: opacity .15s ease; }
@@ -525,7 +522,6 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 
 @media (prefers-reduced-motion: reduce) {
   .ag-dot.ag-pending, .ag-dot.ag-in_progress { animation: none; }
-  .msg-think summary::before { transition: none; }
 }
 
 

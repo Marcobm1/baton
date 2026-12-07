@@ -41,6 +41,8 @@
   <script src="/static/back.js?v={{ css_v }}" defer></script>
   {# Keeps typed text in forms and chat composers (GN-107, docs/drafts.md). #}
   <script src="/static/drafts.js?v={{ css_v }}" data-restored="{{ t.draft_restored }}" data-discard="{{ t.draft_discard }}" defer></script>
+  {# GN-151: a tap says it was heard (2 px bar, submit buttons wait, "Still waiting for Huo…"). #}
+  <script src="/static/pending.js?v={{ css_v }}" data-waiting="{{ t.nav_waiting }}" data-retry="{{ t.live_retry }}" data-stopped="{{ t.nav_stopped }}" defer></script>
   {# Updates the page parts marked data-live in place (GN-81, docs/live-updates.md). #}
   <script src="/static/live.js?v={{ css_v }}" defer></script>
 </head>
@@ -98,6 +100,9 @@
       <span class="conn-detail" data-conn-detail hidden></span>
     </span>
   </span>
+  {# GN-151: a button laid over the indicator opens "Why can't I reach Huo?" (#conn-sheet).
+     A sibling, not a wrapper: role="status" inside a button may go unannounced (GN-82). #}
+  <button type="button" class="conn-open" data-conn-open aria-haspopup="dialog" aria-controls="conn-sheet"><span class="conn-open-label">{{ t.conn_why_open }}</span></button>
   <button type="button" class="conn-retry" data-conn-retry hidden
           aria-label="{{ t.live_retry }}" title="{{ t.live_retry }}">{{ icon('reload') }}</button>
 </div>
@@ -188,6 +193,33 @@
     </details>
   </nav>
 </div>
+{# GN-151: "Why can't I reach Huo?", opened from the connection dot and filled by static/live.js. #}
+<dialog id="conn-sheet" class="conn-sheet" aria-labelledby="conn-sheet-title"
+        data-yes="{{ t.conn_why_yes }}" data-no="{{ t.conn_why_no }}" data-checking="{{ t.conn_why_checking }}"
+        data-ok="{{ t.conn_why_ok }}" data-timeout="{{ t.conn_why_timeout }}" data-http="{{ t.conn_why_http }}"
+        data-failed="{{ t.conn_why_failed }}" data-every="{{ t.conn_why_every }}" data-slowed="{{ t.conn_why_slowed }}"
+        data-off="{{ t.conn_why_off }}">
+  <h2 id="conn-sheet-title">{{ t.conn_why_title }}</h2>
+  <dl class="conn-facts">
+    <div><dt>{{ t.conn_why_device }}</dt><dd data-why="device"></dd></div>
+    <div><dt>{{ t.conn_why_health }}</dt><dd data-why="health"></dd></div>
+    <div><dt>{{ t.conn_why_contact }}</dt><dd data-why="contact"></dd></div>
+    <div><dt>{{ t.conn_why_refresh }}</dt><dd data-why="refresh"></dd></div>
+  </dl>
+  <h3>{{ t.conn_why_try }}</h3>
+  <ul class="conn-try">
+    <li>{{ t.conn_why_try_device }}</li>
+    <li>{{ t.conn_why_try_pc }}</li>
+    <li>{{ t.conn_why_try_tailscale }}</li>
+    <li>{{ t.conn_why_try_huo }}</li>
+  </ul>
+  <p class="conn-honest">{{ t.conn_why_honest }}</p>
+  <div class="conn-sheet-actions">
+    <button type="button" class="btn" data-why-retry>{{ icon('reload') }}{{ t.live_retry }}</button>
+    <button type="button" class="btn ghost" data-why-copy>{{ t.conn_why_copy }}</button>
+    <button type="button" class="btn ghost" data-why-close>{{ t.conn_why_close }}</button>
+  </div>
+</dialog>
 <script src="/static/theme.js?v={{ css_v }}" defer></script>
 <script src="/static/needs-you.js?v={{ css_v }}" defer></script>
 </body>

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "A slow link says so: tap feedback, grace, \"Why can't I reach Huo?\", slower refresh"
+next: "Needs you: \"Later\" (snooze) and \"Next for you\""
 updated: 2026-12-07
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-07: GN-151: a tap shows a 2 px bar and holds the post's button ("Still waiting for Huo…" after 8 s, never re-sent); the dot waits 15 s; "Why can't I reach Huo?" sheet; refresh slows to 60 s on a slow link ([docs](docs/live-updates.md#a-slow-link-says-so-gn-151-2026-12-07)).
 - 2026-12-07: GN-149: seven font-size tokens (`--fs-*`) and `--radius-xs` replace ~400 hard-coded sizes and radii; `test_design.py` rejects new ones ([docs](docs/design.md#type-and-radius-scale-gn-149-2026-12-07)).
 - 2026-12-07: GN-160: a ready PR's next step is "Merge now" (two taps, PR and short SHA); GitHub merges only at the head the page showed; never where a review is still required ([docs](docs/task-details.md#merge-now-guarded-by-the-head-commit-gn-160-2026-12-07)).
-- 2026-12-07: GN-150: live refresh waits for a lifted finger and a still page, keeps the first visible row in place after a swap and tints changed rows for 1.6 s ([docs](docs/live-updates.md#keeping-still-under-the-thumb-gn-150-2026-12-07)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -37,11 +37,12 @@ links:
 - [ ] [GN-75] (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
   Tailscale address (`tailscale serve status`) in `.env`, restart, then **Send test notification** with Detailed on.
 ### Ideas from T3 Code, third pass (T3)
-- [ ] [GN-151] A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
-  Tap feedback, a grace period before "offline", a "Why can't I reach Huo?" panel and slower refresh on a weak link; spec in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
-  Check: `pytest -q`; with the server stopped the page says so after the grace period.
-  Recommended: claude-code, sonnet, medium
+- [x] [GN-151] 2026-12-07 A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
 - [ ] [GN-155] Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
+  "Later" on Needs-attention items and "Your turn"/"Failed" rows (per device, wakes when the item's key changes), a folded "Snoozed (2)" line and "Next for you: … →" on the task page.
+  Spec: the GN-155 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+  Check: `pytest -q` with a new `tests/test_gn155_*.py`; a snoozed item leaves the inbox and comes back when its key changes.
+  Recommended: claude-code, opus, high
 - [ ] [GN-156] Needs-you count and title on every page, toast for new items (after: GN-155)
 - [ ] [GN-157] Chat list: "New reply" dot and Mark unread (after: GN-166)
 - [ ] [GN-158] Telegram when a long chat turn or goal ends; mute a repo for 2 h
@@ -69,9 +70,9 @@ links:
 - 2026-12-04 (claude-code): GN-122: tests run in parallel by default (`-n auto`); each test must be isolated (`tmp_path`, port 0, no host CLIs or logs) and wait on conditions, not fixed sleeps ([docs](docs/testing.md)).
 
 ## Log
+- 2026-12-07 (claude-code): GN-151: `static/pending.js` (nav bar, submit hold, 8 s toast), `live.js` grace/`ERROR_AFTER`/`pace()`/backoff and `#conn-sheet` in `base.html`; tests in `tests/test_gn151_slow_link.py`.
 - 2026-12-07 (claude-code): GN-149: `--fs-*`/`--radius-xs` tokens in `style.css`, all seven stylesheets moved to them; `test_type_and_radius_use_the_tokens` in `test_design.py`.
 - 2026-12-07 (claude-code): GN-160: `next_step.can_merge_now` + `merge_now` step, `pull_state` returns `merge_state`, `POST /tasks/{id}/merge` → `review_merge.merge_now`; tests in `tests/test_gn160_merge_now.py`.
 - 2026-12-07 (claude-code): GN-150: `live.js` stillness wait (touch, 1 s after scroll), anchor by `data-live-key`, `.live-changed` tint ignoring `<time>`/`data-live-ignore`; keys on task rows, project cards, attention items; tests in `tests/test_gn150_live_still.py`.
 - 2026-12-07 (claude-code): GN-167: `answer(..., note=)` on the three chat classes (only Claude Code sends it), `note` in `/api/agents/{id}/permission`, note box in `chat-common.js`, `shrink()`/`refuse()` for images; tests in `tests/test_chat_deny_note.py`.
 - 2026-12-07 (claude-code): GN-154: `SessionGeneration` and `v2.<generation>…` tokens in `baton/auth.py` (v1 = generation 0), `/machines/sign-out-all` with a "Signed-in devices" card; tests in `tests/test_gn154_sign_out_all.py`.
-- 2026-12-07 (claude-code): GN-147: style.css touch block + chevron (old ▸ / › markers removed from `chat.css`, `machines.css`, `.pr-file`); `theme.js` syncs `theme-color` and sets `data-tab-hidden`; tests in `test_design.py`.

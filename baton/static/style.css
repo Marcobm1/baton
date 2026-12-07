@@ -895,6 +895,44 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: var(-
 .conn-status[data-state="error"] .conn-retry { color: var(--bad);
   border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
 @keyframes conn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+/* GN-151: a button laid over the indicator opens "Why can't I reach Huo?"; Retry stays on top. */
+.conn-status { position: relative; }
+.conn-open { position: absolute; inset: 0; padding: 0; margin: 0; background: transparent; border: 0;
+  border-radius: var(--radius-xs); color: inherit; cursor: pointer; }
+.conn-open:hover { background: transparent; }
+.conn-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.conn-retry { position: relative; z-index: 1; }
+.conn-open-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.conn-sheet { width: min(30rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); overflow: auto;
+  padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  color: var(--ink); box-shadow: var(--lift); }
+.conn-sheet::backdrop { background: color-mix(in srgb, var(--ink) 35%, transparent); }
+.conn-sheet h2 { margin: 0 0 .6rem; font-size: var(--fs-lg); }
+.conn-sheet h3 { margin: .9rem 0 .3rem; font-size: var(--fs-base); }
+.conn-facts { margin: 0; display: grid; gap: .35rem; }
+.conn-facts div { display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.conn-facts dt { color: var(--muted); }
+.conn-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.conn-facts dd[data-tone="bad"] { color: var(--bad); }
+.conn-facts dd[data-tone="ok"] { color: var(--ok); }
+.conn-try { margin: 0; padding-left: 1.2rem; }
+.conn-try li { margin: .2rem 0; }
+.conn-honest { margin: .8rem 0 0; color: var(--muted); font-size: var(--fs-sm); }
+.conn-sheet-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.conn-sheet-actions .icon { width: 14px; height: 14px; }
+@media (max-width: 899px) {
+  /* A sheet from the bottom on a phone, clear of the home indicator. */
+  .conn-sheet { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+}
+/* GN-151: a 2 px bar at the top from the tap until the next page arrives (static/pending.js). */
+.nav-progress { position: fixed; z-index: 80; top: env(safe-area-inset-top, 0); left: 0; right: 0; height: 2px;
+  background: var(--accent); transform: scaleX(0); transform-origin: left; opacity: 0; pointer-events: none; }
+.nav-progress.is-on { opacity: 1; animation: nav-progress 8s cubic-bezier(.1, .7, .2, 1) forwards; }
+@keyframes nav-progress { from { transform: scaleX(.05); } to { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .nav-progress.is-on { transform: scaleX(.6); } }
 @media (prefers-reduced-motion: reduce) {
   .conn-status[data-state="reconnecting"] .conn-dot { animation: none; }
 }

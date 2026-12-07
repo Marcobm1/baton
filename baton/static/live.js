@@ -21,6 +21,15 @@
 // or that are new, get a short tint (.live-changed, 1.6 s). Parts of a row that
 // change by themselves ("3 min ago") are left out of that comparison with
 // <time> or data-live-ignore.
+//
+// GN-151: a slow link says so, calmly. One missed answer no longer turns the
+// dot amber: it waits GRACE_MS (15 s) of failing first, unless the device
+// itself says it is offline. Tapping the dot opens "Why can't I reach Huo?"
+// (#conn-sheet): device online, a fresh /healthz with its time, last contact,
+// the refresh pace, what to try, Copy. While answers are slow (or time out),
+// the live refresh slows down step by step up to 60 s, with jitter so a phone
+// and a PC do not ask at the same moment; it speeds up again as answers get
+// quick. Repeated failures back off the same way.
 (function () {
   "use strict";
   var regions = Array.prototype.slice.call(document.querySelectorAll("[data-live][id]"));
@@ -84,19 +93,59 @@
   var PROBE_TIMEOUT = 8000;
   var PROBE_IDLE_MS = 30000;
   var PROBE_RETRY_MS = 10000;
+  var GRACE_MS = 15000;          // GN-151: failing this long before the dot changes
+  var ERROR_AFTER = 45000;       // GN-151: failing this long (and twice) before it turns red
+  var MAX_EVERY = 60000;         // GN-151: the slowest refresh or retry
+  var failingSince = 0;          // when the current run of failures began (0: none)
+  var graceTimer = 0;
+  var refreshInfo = function () { return null; };  // the live part fills it in
   var liveRetryHandler = null;
   var onConnFailure = null;
   var renderLive = function () {};
 
+  function degradedNow() {
+    return failures > 0 || failedStreams.size > 0 || closedStreamError;
+  }
+
+  // GN-151: remember when failing began and look again once the grace is over.
+  function markFailing() {
+    if (failingSince) return;
+    failingSince = Date.now();
+    clearTimeout(graceTimer);
+    graceTimer = setTimeout(function () { renderConn(); renderLive(); }, GRACE_MS + 50);
+  }
+
+  // Up to MAX_EVERY, give or take a fifth, so devices do not ask in step.
+  function jitter(ms) {
+    return Math.min(MAX_EVERY, Math.round(ms * (0.8 + Math.random() * 0.4)));
+  }
+
+  // 10 s, then 20, 40, 60 s while the failures go on.
+  function backoff(base, streak) {
+    if (streak <= 1) return base;
+    return jitter(Math.min(MAX_EVERY, base * Math.pow(2, Math.min(streak - 1, 3))));
+  }
+
+  function inGrace() {
+    return Boolean(failingSince) && Date.now() - failingSince < GRACE_MS;
+  }
+
   function connState() {
     if (offline) return "error";
+    if (!degradedNow()) return "connected";
+    if (inGrace()) return "connected";  // GN-151: grace
     if (retrying && (failures > 0 || failedStreams.size > 0 || closedStreamError)) return "reconnecting";
-    if (failures >= 2 || closedStreamError) return "error";
+    // GN-151: red once it has failed again and for a while, not on the second miss.
+    if (closedStreamError || (failures >= 2 && Date.now() - failingSince >= ERROR_AFTER)) return "error";
     if (failures >= 1 || failedStreams.size > 0) return "reconnecting";
     return "connected";
   }
 
   function renderConn() {
+    if (!degradedNow()) {
+      failingSince = 0;
+      clearTimeout(graceTimer);
+    }
     if (!connEls.length) return;
     var state = connState();
     var degraded = state !== "connected";
@@ -116,6 +165,8 @@
       var indicator = el.querySelector(".conn-indicator");
       var tip = label + " · " + detail;
       if (indicator && indicator.title !== tip) indicator.title = tip;
+      var openBtn = el.querySelector("[data-conn-open]");   // GN-151: laid over the indicator
+      if (openBtn && openBtn.title !== tip) openBtn.title = tip;
       var retryBtn = el.querySelector("[data-conn-retry]");
       if (retryBtn) retryBtn.hidden = !degraded;
       el.hidden = false;
@@ -144,6 +195,7 @@
     if (unloading) return;
     if (fromLive) liveFailed = true;
     failures += 1;
+    markFailing();
     retrying = false;
     renderConn();
     scheduleProbe();
@@ -153,8 +205,8 @@
   function scheduleProbe() {
     clearTimeout(probeTimer);
     if (hasLive || document.hidden || offline || unloading) return;
-    var degraded = failures > 0 || failedStreams.size > 0 || closedStreamError;
-    var wait = degraded ? PROBE_RETRY_MS : Math.max(5000, PROBE_IDLE_MS - (Date.now() - lastContact));
+    var wait = degradedNow() ? backoff(PROBE_RETRY_MS, failures)
+      : Math.max(5000, PROBE_IDLE_MS - (Date.now() - lastContact));
     probeTimer = setTimeout(function () { probeHealth(false); }, wait);
   }
 
@@ -254,6 +306,7 @@
         es.addEventListener("error", function () {
           if (closedByCaller || unloading) return;
           streamErrors += 1;
+          markFailing();
           if (es.readyState === OrigEventSource.CLOSED) {
             failedStreams.delete(es);
             closedStreamError = true;
@@ -284,10 +337,113 @@
         retryNow(true);
       });
     }
-    el.addEventListener("click", function () {
-      if (connState() !== "connected") retryNow(true);
-    });
+    var openBtn = el.querySelector("[data-conn-open]");
+    if (openBtn) openBtn.addEventListener("click", function () { openSheet(openBtn); });
   });
+
+  // --------------------------------------- "Why can't I reach Huo?" (GN-151)
+  var sheet = document.getElementById("conn-sheet");
+  var sheetSeq = 0;
+
+  function fact(name, text, tone) {
+    var dd = sheet.querySelector('[data-why="' + name + '"]');
+    if (!dd) return;
+    if (dd.textContent !== text) dd.textContent = text;
+    if (tone) dd.setAttribute("data-tone", tone);
+    else dd.removeAttribute("data-tone");
+  }
+
+  function fillSheet() {
+    if (!sheet) return;
+    var d = sheet.dataset;
+    var online = navigator.onLine !== false;
+    fact("device", online ? d.yes : d.no, online ? "" : "bad");
+    fact("contact", ago(lastContact) + " · " + new Date(lastContact).toLocaleTimeString());
+    var info = refreshInfo();
+    fact("refresh", !info ? d.off
+      : (info.slowed ? d.slowed : d.every).replace("%s", String(Math.round(info.ms / 1000))));
+  }
+
+  // A fresh /healthz with its time; what it finds also counts for the dot.
+  function checkHealth() {
+    if (!sheet) return Promise.resolve(false);
+    var d = sheet.dataset;
+    var mine = ++sheetSeq;
+    fact("health", d.checking);
+    var controller = window.AbortController ? new AbortController() : null;
+    var stop = setTimeout(function () { if (controller) controller.abort(); }, PROBE_TIMEOUT);
+    var started = Date.now();
+    return rawFetch("/healthz", {credentials: "same-origin", cache: "no-store",
+                                 signal: controller ? controller.signal : undefined})
+      .then(function (response) {
+        if (mine !== sheetSeq) return false;
+        if (!response.ok || new URL(response.url, location.href).pathname !== "/healthz") {
+          fact("health", d.http.replace("%s", String(response.status)), "bad");
+          recordFailure(false);
+          return false;
+        }
+        fact("health", d.ok.replace("%s", String(Date.now() - started)), "ok");
+        recordSuccess(false, false);
+        return true;
+      })
+      .catch(function (err) {
+        if (mine !== sheetSeq || unloading) return false;
+        fact("health", err && err.name === "AbortError"
+          ? d.timeout.replace("%s", String(PROBE_TIMEOUT / 1000)) : d.failed, "bad");
+        recordFailure(false);
+        return false;
+      })
+      .then(function (ok) {
+        clearTimeout(stop);
+        if (mine === sheetSeq) fillSheet();
+        return ok;
+      });
+  }
+
+  function sheetText() {
+    var lines = [sheet.querySelector("h2").textContent.trim(), new Date().toISOString(),
+                 location.pathname];
+    Array.prototype.forEach.call(sheet.querySelectorAll(".conn-facts div"), function (row) {
+      lines.push(row.querySelector("dt").textContent.trim() + ": " + row.querySelector("dd").textContent.trim());
+    });
+    return lines.join("\n");
+  }
+
+  function openSheet(from) {
+    if (!sheet || typeof sheet.showModal !== "function") {
+      if (connState() !== "connected") retryNow(true);  // the old behaviour
+      return;
+    }
+    fillSheet();
+    if (!sheet.open) sheet.showModal();
+    checkHealth().then(function (ok) { if (ok && liveFailed) retryNow(false); });
+    sheet.returnFocusTo = from;
+  }
+
+  if (sheet) {
+    sheet.querySelector("[data-why-close]").addEventListener("click", function () { sheet.close(); });
+    sheet.querySelector("[data-why-retry]").addEventListener("click", function () {
+      checkHealth().then(function () { return retryNow(true); }).then(fillSheet);
+    });
+    sheet.querySelector("[data-why-copy]").addEventListener("click", function () {
+      if (window.BatonNotify) window.BatonNotify.copyAndTell(sheetText());
+    });
+    // A tap on the backdrop (outside the sheet's box) closes it.
+    sheet.addEventListener("click", function (event) {
+      if (event.target === sheet) {
+        var box = sheet.getBoundingClientRect();
+        var inside = event.clientX >= box.left && event.clientX <= box.right &&
+          event.clientY >= box.top && event.clientY <= box.bottom;
+        if (!inside) sheet.close();
+      }
+    });
+    sheet.addEventListener("close", function () {
+      sheetSeq += 1;   // a check still on its way no longer writes into the sheet
+      var back = sheet.returnFocusTo;
+      if (back && back.focus && document.contains(back)) back.focus({preventScroll: true});
+    });
+    setInterval(function () { if (sheet.open) fillSheet(); }, 5000);
+  }
 
   window.addEventListener("beforeunload", function () {
     unloading = true;
@@ -349,10 +505,24 @@
   var STILL_AFTER = 1000;   // GN-150: wait this long after the last scroll
   var TINT_MS = 1600;       // GN-150: how long a changed row stays tinted
   var FAILED_RETRY = 10000; // retry sooner after a drop so recovery shows up quickly
+  var SLOW_ANSWER = 4000;   // GN-151: an answer slower than this slows the refresh down
+  var slowLevel = 0;        // 0: the page's own pace; each step doubles it, up to MAX_EVERY
+  var failStreak = 0;       // failed refreshes in a row
 
   function every() {
     var seconds = regions.map(function (r) { return parseInt(r.getAttribute("data-live"), 10) || 30; });
     return Math.max(5, Math.min.apply(null, seconds)) * 1000;
+  }
+
+  // GN-151: the page's pace, doubled per slow step, with jitter once slowed.
+  function pace() {
+    if (!slowLevel) return every();
+    return jitter(Math.min(MAX_EVERY, every() * Math.pow(2, slowLevel)));
+  }
+
+  // How long to wait for an answer: 15 s, plus 5 s per slow step.
+  function timeoutMs() {
+    return TIMEOUT + 5000 * slowLevel;
   }
 
   function source() {
@@ -541,9 +711,10 @@
       retrying = true;
       renderConn();
     }
-    var stop = setTimeout(function () { if (controller) controller.abort(); }, TIMEOUT);
+    var stop = setTimeout(function () { if (controller) controller.abort(); }, timeoutMs());
     var url = new URL(source(), location.href);
-    var next = every();
+    var next = pace();
+    var started = Date.now();
     return rawFetch(url.href, {credentials: "same-origin", cache: "no-store",
                                signal: controller ? controller.signal : undefined})
       .then(function (response) {
@@ -555,6 +726,10 @@
       })
       .then(function (text) {
         if (mine !== seq) return false;  // a newer request was sent meanwhile
+        // GN-151: slow answers slow the refresh down; quick ones bring it back.
+        var took = Date.now() - started;
+        if (took > SLOW_ANSWER) slowLevel = Math.min(slowLevel + 1, 3);
+        else if (took < SLOW_ANSWER / 2) slowLevel = Math.max(slowLevel - 1, 0);
         // GN-150: a finger is down or the page is still scrolling: land after.
         return force ? text : untilStill().then(function () { return text; });
       })
@@ -574,16 +749,20 @@
         keepAnchor(held);
         lastOk = Date.now();
         failed = paused = false;
+        failStreak = 0;
         recordSuccess(true, true);
-        next = every();
+        next = pace();
         return true;
       })
       .catch(function (err) {
         if (mine !== seq || unloading) return false;
         console.warn("Live update failed:", err && (err.name === "AbortError" ? "timeout" : err.message));
         failed = true;
+        failStreak += 1;
+        // A timeout means the link is slow, not gone: slow down too.
+        if (err && err.name === "AbortError") slowLevel = Math.min(slowLevel + 1, 3);
         recordFailure(true);
-        next = Math.min(every(), FAILED_RETRY);
+        next = backoff(Math.min(every(), FAILED_RETRY), failStreak);
         return false;
       })
       .then(function (ok) {
@@ -627,10 +806,12 @@
     var updated = d.updated.replace("%s", ago(lastOk));
     // After a failure, say how old the data is once that matters ("Updated 3 min ago").
     var old = Date.now() - lastOk >= 45000;
-    var text = failed ? d.failed + (old ? " · " + updated : "") : paused ? d.paused : updated;
+    // GN-151: a failure shows once the grace is over (or the device is offline).
+    var shown = failed && (offline || !inGrace());
+    var text = shown ? d.failed + (old ? " · " + updated : "") : paused ? d.paused : updated;
     var label = status.querySelector("[data-live-text]");
     if (label.textContent !== text) label.textContent = text;
-    status.classList.toggle("is-failed", failed);
+    status.classList.toggle("is-failed", shown);
     status.hidden = false;
   }
   renderLive = render;
@@ -669,10 +850,10 @@
     var returning = wasHidden;
     wasHidden = false;
     if (offline) return;
-    if (failed || connState() !== "connected" || Date.now() - lastTry >= every()) {
+    if (failed || degradedNow() || Date.now() - lastTry >= pace()) {
       tick(true);
     } else {
-      schedule(every() - (Date.now() - lastTry));
+      schedule(pace() - (Date.now() - lastTry));
       if (returning) probeHealth(false);
     }
   });
@@ -697,6 +878,8 @@
     return [r, signatures(doc.body)];
   }));
 
+  refreshInfo = function () { return {ms: slowLevel ? Math.min(MAX_EVERY, every() * Math.pow(2, slowLevel)) : every(),
+                                      slowed: slowLevel > 0}; };
   api.refresh = function () { return refresh(true, true); };
   render();
   renderConn();

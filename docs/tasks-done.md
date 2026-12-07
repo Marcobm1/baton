@@ -205,6 +205,8 @@ to these IDs; agents do not need to read it.
   Merged in #264. Its run deleted this line instead of ticking it, so GN-135's `after: GN-134` pointed at an unknown ID and held the queue; restored here by Claude.
 - [x] [GN-135] 2026-12-07 Turn OpenCode on in orchestration as lead, colleague and worker (after: GN-133, GN-134)
 
+
+- [x] [GN-167] 2026-12-07 Chat: deny with a note; shrink phone photos and say when one is refused
 ### Ideas from T3 Code, third pass (T3)
 - [x] [GN-146] 2026-12-07 Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
 - [x] [GN-147] 2026-12-07 Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
@@ -216,3 +218,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-152] 2026-12-07 Phone: Back closes overlays; run bar with inline Stop on a running task
 - [x] [GN-153] 2026-12-07 Keep the PC awake while tasks run; "Interrupted" after a restart
 - [x] [GN-150] 2026-12-07 Live refresh keeps still under the thumb and tints changed rows (after: GN-148)
+- [x] [GN-154] 2026-12-07 Sign out all devices from /machines

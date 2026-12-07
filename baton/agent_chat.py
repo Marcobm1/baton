@@ -645,7 +645,7 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
             perm.timer.start()
 
     # ----------------------------------------------------- Baton -> agent
-    def answer(self, permission_id: str, allow: bool, why: str = "") -> bool:
+    def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:
         """Answer one pending request of *this* conversation, once."""
         with self.cond:
             perm = self.pending.pop(permission_id, None)

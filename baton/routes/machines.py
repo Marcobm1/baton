@@ -64,6 +64,8 @@ async def _render_machines(
         background_errors=ctx.background_steps.error_report(),
         keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
+        auth_enabled=ctx.auth_enabled,
+        signed_out_notice=ctx.t["so_done"] if request.query_params.get("signedout") == "1" else "",
         created=created, error=error,
     )
 
@@ -126,6 +128,21 @@ async def keep_awake_settings(
         raise HTTPException(404, "Keep-awake is not available")
     await asyncio.to_thread(ctx.keep_awake.set_enabled, enabled)
     return RedirectResponse("/machines?awake=saved#keep-awake", status_code=303)
+
+
+@router.post("/machines/sign-out-all")
+async def sign_out_all(request: Request, csrf: str = Form(""), ctx: AppContext = CTX):
+    """GN-154: end every signed-in session but this one, without a new access key.
+
+    Bumps the session generation signed into every cookie, then gives this
+    browser a fresh cookie so whoever pressed the button stays in."""
+    ctx.check_post(request, csrf)
+    if not ctx.auth_enabled or ctx.sessions is None:
+        raise HTTPException(404, "Sign-in is off: there are no sessions to end.")
+    await asyncio.to_thread(ctx.sessions.bump)
+    response = RedirectResponse("/machines?signedout=1#sessions", status_code=303)
+    ctx.set_session_cookie(request, response)
+    return response
 
 
 @router.post("/machines/add", response_class=HTMLResponse)

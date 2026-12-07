@@ -20,7 +20,8 @@
 {% if map_link_dropped %}<p class="small muted map-link-dropped">{{ t.followup_map_dropped|format(map_link_dropped) }}</p>{% endif %}
 {% if followup_pr == "open" %}<p class="small muted followup-from-pr">{{ t.followup_from_pr|format(followup_pr_url) }}</p>
 {% elif followup_pr == "closed" %}<p class="small muted followup-from-pr">{{ t.followup_pr_closed|format(followup_pr_url) }}</p>
-{% elif followup_pr == "unknown" %}<p class="small muted followup-from-pr">{{ t.followup_pr_unknown|format(followup_pr_url) }}</p>{% endif %}
+{% elif followup_pr == "unknown" %}<p class="small muted followup-from-pr">{{ t.followup_pr_unknown|format(followup_pr_url) }}</p>
+{% elif followup_pr == "continue" %}<p class="small muted followup-from-pr">{{ t.followup_continue }}</p>{% endif %}
 <form method="post" action="/tasks" class="task-form" data-draft="task-new"{% if followup or status_task_id %} data-draft-skip{% endif %}{% if error %} data-draft-failed{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if status_task_id %}<input type="hidden" name="status_project_id" value="{{ status_project_id }}"><input type="hidden" name="status_task_id" value="{{ status_task_id }}">{% endif %}

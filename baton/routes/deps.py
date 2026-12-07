@@ -82,6 +82,7 @@ class AppContext:
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
     orchestration: Any = None   # OrchestrationService (HU-03)
+    keep_awake: Any = None      # KeepAwake (GN-153)
     usage_cache: dict = field(default_factory=dict)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0

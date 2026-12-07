@@ -8,6 +8,8 @@ state, the quota windows), and says why in a short muted line:
   failed, usage limit             -> "Run again with <agent>" for the other available
                                      agents, ranked by quota left, and when the
                                      agent that failed resets
+  failed, interrupted by a restart -> "Continue from the branch" (GN-153: a follow-up
+                                     that starts from the run's branch and files)
   failed, anything else           -> "Retry as follow-up"
   PR open with merge conflicts    -> "Resolve conflicts" (prefilled follow-up)
   PR open, checks failed          -> "Fix N failing checks" (prefilled follow-up)
@@ -25,14 +27,14 @@ from urllib.parse import urlencode
 from .agents import AGENTS
 from .quotas import next_reset
 from .task_card import failure_kind, short_duration
-from .task_store import Task
+from .task_store import Task, is_task_branch
 
 # The agents that can take a task again, and the quota provider each one spends.
 # "local" spends no subscription quota and is left out: it is a much smaller model,
 # not a like-for-like substitute for the agent that hit its limit.
 QUOTA_PROVIDER = {"claude-code": "claude", "codex": "codex", "gemini": "gemini", "opencode": "opencode"}
 
-FOLLOWUP_STEPS = ("retry", "checks", "conflicts")
+FOLLOWUP_STEPS = ("retry", "checks", "conflicts", "continue")
 
 
 def followup_href(task_id: str, step: str, agent: str = "") -> str:
@@ -40,6 +42,13 @@ def followup_href(task_id: str, step: str, agent: str = "") -> str:
     if agent:
         query["agent"] = agent
     return "/tasks/new?" + urlencode(query)
+
+
+def can_continue(task: Task) -> bool:
+    """GN-153: a run a restart interrupted can go on from its branch: a local task in a
+    repository, on its own task branch (a work-folder task has no branch to go on from)."""
+    return (task.where == "local" and failure_kind(task.message) == "interrupted"
+            and is_task_branch(task.branch) and not task.repo.startswith("folder:"))
 
 
 def rank_agents(failed_agent: str, available: dict[str, str], windows: list[dict]) -> list[dict]:
@@ -91,6 +100,9 @@ def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
         if report.get("failure") == "quota":
             return _quota_step(task, name, available or {}, windows or [], t)
         kind = failure_kind(task.message)
+        if kind == "interrupted" and can_continue(task):
+            return {"kind": "continue", "label": t["next_continue"], "href": followup_href(task.id, "continue"),
+                    "reason": t["next_continue_reason"], "others": []}
         word = t["fail_" + kind] if kind else t["st_failed"].capitalize()
         return {"kind": "retry", "label": t["next_retry"], "href": followup_href(task.id, "retry"),
                 "reason": t["next_retry_reason"].format(word=word), "others": []}
@@ -157,6 +169,8 @@ def followup_text(step: str, original: Task, t: dict, *, failed_checks: list[str
         return t["next_checks_title"], reply
     if step == "conflicts":
         return t["next_conflicts_title"], t["next_conflicts_ask"].format(base=original.base or "main")
+    if step == "continue":
+        return t["next_continue_title"], t["next_continue_ask"]
     kind = "quota" if failure == "quota" else failure_kind(original.message)
     word = t["fail_" + kind] if kind else t["st_failed"]
     return t["next_retry_title"], t["next_retry_ask"].format(word=word.lower())

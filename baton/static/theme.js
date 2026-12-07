@@ -89,8 +89,11 @@
   function items() {
     return sheet ? Array.from(sheet.querySelectorAll('a[href], button:not(:disabled)')) : [];
   }
+  // GN-152: Android Back closes the sheet (static/back.js).
+  var back = window.BatonBack ? window.BatonBack.follow(function () { close(false); }) : function () {};
   function sync() {
     if (summary) summary.setAttribute("aria-expanded", String(!!more.open));
+    back(!!more.open);
   }
   function close(restoreFocus) {
     if (!more.open) return;

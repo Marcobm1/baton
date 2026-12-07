@@ -1,6 +1,6 @@
 # How OpenCode could work in orchestration (GN-128, proposal, 2026-12-04)
 
-Status: **proposal only, Marco decides** (task GN-131). No code changed.
+Status: **decided 2026-12-07: option (a), full parity** (see the end). Build tasks GN-133 to GN-137.
 
 ## Where we are
 
@@ -118,3 +118,22 @@ not apply), then allow it as a write worker after a live check.
 
 Once decided, an agent maps the build tasks (profile + sign-in + admission
 fixes for (a); relay + slot admission + abliterated refusal for (b)).
+
+## Marco's decision (GN-131, 2026-12-07)
+
+1. **Option (a).** OpenCode works like the other families: Claude Code and Codex
+   already have their own auth volume, and OpenCode gets one too.
+2. **Workers too**, not reviewer-only first: lead, colleague and worker. The
+   volume is mounted as Claude Code's and Codex's are today (no read-only
+   mount with a tmpfs). The key-copy risk is the one already accepted for their
+   tokens; the live check (GN-137) comes before real use.
+3. Option (b) is not chosen.
+4. **Go terms**, checked 2026-12-07 in OpenCode's Go docs: Go is built for
+   OpenCode and other coding agents that send similar requests, and traffic is
+   watched for abuse. Huo runs the official OpenCode CLI, which identifies itself
+   and sends a session per conversation, so its use fits. Nothing there limits
+   unattended use; recheck if the docs change.
+
+Build tasks: GN-133 (sign-in volume), GN-134 (Go-only models, week and month
+windows), GN-135 (turn it on for every role), GN-136 and GN-137 (Marco: sign in,
+live check).

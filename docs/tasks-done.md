@@ -183,3 +183,10 @@ to these IDs; agents do not need to read it.
 - [x] [GN-125] 2026-12-04 Let the owner ask for a new plan after a mandate is refused
 - [x] [GN-127] 2026-12-04 Plan view: list each capability once, one per line
 - [x] [GN-128] 2026-12-04 Propose how OpenCode can work in orchestration (docs only, Marco decides)
+- [x] [GN-130] 2026-12-07 (Marco) Set up `~/.baton/named-checks.json` and re-run HU-05 objective A (after: GN-129)
+  Done by Claude at Marco's request: the file holds `unit-tests` for `Marcobm1/pilot-sandbox` and the agents image has pytest 7.2.1.
+  The re-run is Town Hall HU-17: it needs a reviewer from another provider (Codex's week is spent until 2026-12-10; OpenCode after GN-137).
+- [x] [GN-131] 2026-12-07 (Marco) Choose how OpenCode works in orchestration: (a) Go auth volume, (b) local models, (c) off (after: GN-128)
+  Marco: (a), and OpenCode works like the other families: lead, colleague and worker, volume mounted as Claude Code's and Codex's ([decision](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
+- [x] [GN-132] 2026-12-07 Map the build tasks for the OpenCode option Marco chooses (after: GN-131, GN-130)
+  Mapped by Claude: GN-133 to GN-137.

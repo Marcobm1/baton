@@ -4,7 +4,7 @@ Ideas captured during discussions with Marco, ordered roughly by current interes
 None of these are scheduled in `STATUS.md` yet — promote one to `STATUS.md` → `Next`
 when ready to design and build it.
 
-## 1. Approve agent permissions directly from Telegram
+## 1. Approve agent permissions directly from Telegram — scheduled as GN-139 (2026-12-07)
 - Today Telegram sends a delayed alert (`Notifier.notify_permission`) when an
   agent chat approval has been waiting >30 s, asking you to open `/chat`.
 - Next step: add Telegram inline keyboard buttons (**Allow once** / **Deny**)
@@ -62,6 +62,7 @@ when ready to design and build it.
   add tasks to `STATUS.md`.
 
 ## 6. Count external Gemini (`agy`) usage, and a counter of caught background errors
+- The counter is scheduled as GN-141 (2026-12-07).
 - Raised in the [2026-11-28 Town Hall audit](townhall-audit-2026-11-28.md).
 - If the Antigravity CLI ever writes local usage logs, count runs made outside
   Baton in `baton/usage.py` next to `~/.baton/gemini-usage.jsonl`. Numbers only,

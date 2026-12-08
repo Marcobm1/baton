@@ -219,6 +219,16 @@ commands the owner switches to a container mode.
    computer", or leave them as history? *Recommended: resume only on this
    computer, with the label.*
 
+### Marco's answers (GN-144, 2026-12-08)
+
+1. **Yes: B** for repositories and the scratch folder.
+2. When the container is not ready, **offer "On this computer"**, never pre-selected, with its badge.
+3. Network inside the Confirm container: **open**, like All permissions (the allowlist is a later task).
+4. Work folders **keep host Confirm** as "On this computer".
+5. Saved host sessions of Claude Code and Codex **resume only "On this computer"**, with the label.
+
+Build tasks: GN-178 to GN-182 (below, as mapped).
+
 ### If accepted: tasks (draft)
 
 - Confirm in the container for Claude Code and Codex: flags above, readiness

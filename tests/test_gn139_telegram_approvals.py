@@ -296,7 +296,7 @@ def test_real_conversation_allowed_from_telegram(tmp_path):
     approvals = TelegramApprovals(bot_token=TOKEN, chat_id=OWNER, find_chat=chats.get)
     folder = tmp_path / "repo"
     folder.mkdir()
-    chat = chats.create(folder, "repo", "opencode-go/glm-5.3", "default", "confirm", "opencode")
+    chat = chats.create(folder, "repo", "opencode-go/glm-5.3", "default", "host", "opencode")
     try:
         chat.prompt("write a file")
         assert reminded.wait(5)

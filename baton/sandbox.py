@@ -517,8 +517,14 @@ def sandbox_docker_command(
     container_name: str,
     cmd: list[str] | None = None,
     docker_bin: str | None = None,
+    signin_volume: bool = False,
 ) -> list[str]:
-    """Hardened `docker run` argv (never passed through a shell)."""
+    """Hardened `docker run` argv (never passed through a shell).
+
+    `signin_volume` also mounts OpenCode's own sign-in volume (GN-133), so
+    Confirm in the container (GN-179) can use OpenCode Go models. All
+    permissions runs local models only and leaves it out.
+    """
     exe = docker_bin or find_docker() or "docker"
     src = os.path.realpath(folder)
     args = [
@@ -534,10 +540,14 @@ def sandbox_docker_command(
         # Match host UID/GID on Linux so --cap-drop=ALL can write to /workspace
         # and created files keep host ownership instead of root.
         args.extend(["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"])
+    args.extend(["--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}"])
+    profile = AGENT_SANDBOX_PROFILES["opencode"] if signin_volume else None
+    if profile is not None:
+        args.extend(["--mount", f"type=volume,src={profile.volume},dst={profile.mount_dst}"])
     args.extend([
-        "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}",
         "-w", CONTAINER_WORKSPACE,
         *GIT_SAFE_WORKSPACE,
+        *[a for k, v in (profile.env.items() if profile else ()) for a in ("-e", f"{k}={v}")],
         "-e", f"OPENCODE_CONFIG_CONTENT={config_json}",
         image,
         *(cmd or ["opencode", "acp"]),

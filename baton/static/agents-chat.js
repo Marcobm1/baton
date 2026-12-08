@@ -141,10 +141,20 @@
       if (hostRadio.checked && confirmRadio) confirmRadio.checked = true;
     }
   }
-  function confirmDesc() {
-    if (containerConfirm && !sandboxReady) {
-      return (root.dataset.sandboxSetup || T.full_off_agent || "") + " " + T.confirm_host_hint;
+  // What Confirm in the container still needs (GN-179). OpenCode with a cloud model
+  // also needs its sign-in (data-confirm-setup); with a local model, what All
+  // permissions needs.
+  function confirmMissing() {
+    if (agent === "opencode") {
+      var m = chat ? chat.model : (modelSel.value || "");
+      if (isLocalModel(m)) return sandboxReady ? "" : (root.dataset.sandboxSetup || T.full_off);
+      return root.dataset.confirmSetup || "";
     }
+    return sandboxReady ? "" : (root.dataset.sandboxSetup || T.full_off_agent || "");
+  }
+  function confirmDesc() {
+    var missing = containerConfirm ? confirmMissing() : "";
+    if (missing) return missing + " " + T.confirm_host_hint;
     return T.confirm_help;
   }
   function updateFullMode() {

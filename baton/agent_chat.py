@@ -18,6 +18,10 @@ Gemini (`agy acp`, added 2026-11-25) runs in Antigravity's own "default" mode:
 every terminal command asks first, but Baton cannot add per-path rules as it
 does for OpenCode, and agy edits files inside the folder without asking
 (checked with agy 1.5.17). docs/agents-chat.md explains the difference.
+
+Since GN-179 (2026-12-08) Confirm for both runs in the agent's Docker container
+(only the folder at /workspace), still asking as above; "On this computer"
+(mode "host") is the owner's explicit choice (docs/confirm-on-host.md).
 """
 
 from __future__ import annotations
@@ -47,6 +51,7 @@ from .sandbox import (
     FULL_RULES as FULL_RULES,
     find_hardlinks,
     is_local_opencode_model,
+    local_provider_config,
     safe_container_name,
     sandbox_setup,
     sandbox_agent_docker_command,
@@ -71,9 +76,10 @@ CHAT_AGENT = "baton-chat"
 # without asking; "host": "On this computer", today's Confirm on the host, the
 # owner's explicit choice (GN-144, docs/confirm-on-host.md).
 MODES = ("confirm", "full", "host")
-# Agents whose Confirm runs in their own container (GN-178). Gemini and OpenCode
-# follow in GN-179; until then their Confirm still runs on this computer.
-CONTAINER_CONFIRM_AGENTS = ("claude-code", "codex")
+# Agents whose Confirm runs in their own container: Claude Code and Codex since
+# GN-178, Gemini and OpenCode since GN-179. That is every chat agent; only the
+# local-model chat (not an ACP agent) has no container Confirm.
+CONTAINER_CONFIRM_AGENTS = ("claude-code", "codex", "gemini", "opencode")
 EFFORTS = ("default", "none", "low", "medium", "high", "xhigh", "max")
 PERMISSION_TIMEOUT = 600          # seconds without an answer -> Deny
 MAX_PROMPT_CHARS = 20000
@@ -125,6 +131,18 @@ def chat_config() -> dict:
             }
         },
     }
+
+
+def confirm_container_config(local_models: list[dict[str, Any]] | None = None) -> dict:
+    """OpenCode's inline config for Confirm in its container (GN-179): the same
+    `baton-chat` agent and rules as on this computer, plus this computer's local
+    models through `host.docker.internal`. OpenCode Go comes from the sign-in
+    volume, not from here: no credential is ever in this config."""
+    cfg = chat_config()
+    providers = local_provider_config(local_models or [])
+    if providers:
+        cfg["provider"] = providers
+    return cfg
 
 
 def chat_env(agent: str = "opencode") -> dict[str, str]:
@@ -813,11 +831,25 @@ class AgentChats:
             return sandbox_setup(agent, self.agents_sandbox_image)
         return [{"step": "unsupported", "command": ""}]
 
+    def confirm_setup(self, agent: str, model: str = "") -> list[dict[str, str]]:
+        """What is missing before Confirm can start in `agent`'s container (GN-179).
+
+        The same as All permissions, except OpenCode: its Confirm runs cloud
+        models too (OpenCode Go), so it needs the sign-in inside its volume
+        (GN-133) unless the model is a local one. An unknown model counts as a
+        cloud model.
+        """
+        if agent != "opencode":
+            return self.sandbox_setup(agent)
+        if self.sandbox_command is not None:
+            return []
+        return sandbox_setup(agent, self.sandbox_image, signin=not is_local_opencode_model(model))
+
     def resolve_mode(self, agent: str, mode: str, *, work_folder: bool = False,
                      resume_id: str = "") -> str:
         """Where a Confirm conversation runs, by Marco's GN-144 answers (GN-178).
 
-        For Claude Code and Codex, Confirm runs in the agent's container, except:
+        For every chat agent, Confirm runs in the agent's container, except:
         a work folder keeps Confirm on this computer (answer 4), and a session
         saved on this computer resumes only there (answer 5). Both become "host".
         Any other mode, and any other agent, stays as asked.
@@ -1069,8 +1101,39 @@ class AgentChats:
                 if not command:
                     raise ChatError("ag_full_off")
                 isolated = True
-        elif mode in ("confirm", "host"):
-            # Gemini and OpenCode: Confirm still runs on this computer (GN-179 moves it).
+        elif mode == "confirm":
+            # Confirm in the agent's container (GN-179): the same container as All
+            # permissions, but the agent keeps asking (agy's "default" mode, OpenCode's
+            # `baton-chat` rules). Never a silent fallback to this computer.
+            if self.confirm_setup(agent, model):
+                raise ChatError("ag_confirm_off_agent")
+            hardlinks = find_hardlinks(folder)
+            if hardlinks:
+                raise ChatError("ag_confirm_hardlink", ", ".join(hardlinks))
+            if agent == "gemini":
+                # No --dangerously-skip-permissions: start() sets agy's asking "default" mode.
+                command, container_name, session_cwd = self._wrap_agent_sandbox(
+                    agent, folder, chat_id, ["agy", "acp"])
+                env = agent_env()
+            else:
+                config_json = json.dumps(confirm_container_config(local_models or []))
+                if self.sandbox_command is not None:
+                    command = self.sandbox_command(folder, safe_container_name(chat_id), config_json)
+                    env = {**agent_env(), "OPENCODE_CONFIG_CONTENT": config_json}
+                else:
+                    # OpenCode Go signs in through its own volume (GN-133), never the host's.
+                    container_name = safe_container_name(chat_id)
+                    command = sandbox_docker_command(
+                        folder, self.sandbox_image, config_json,
+                        container_name=container_name, signin_volume=True,
+                    )
+                    env = agent_env()
+                    session_cwd = CONTAINER_WORKSPACE
+                if not command:
+                    raise ChatError("ag_confirm_off_agent")
+            isolated = True
+        elif mode == "host":
+            # "On this computer": the agent runs here, as the owner, and asks first.
             command = (self.gemini_command if agent == "gemini" else self.command)()
             if not command:
                 raise ChatError("ag_unavailable_gemini" if agent == "gemini" else "ag_unavailable")

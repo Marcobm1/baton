@@ -501,8 +501,10 @@ OpenCode over ACP (stdin/stdout, no port) and shows every tool call with its
 arguments and result. In **Confirm** mode reads inside the folder run without
 asking; any write, edit, command or access outside the folder shows the exact
 command or diff with **Allow / Deny** (denied after 10 minutes without an
-answer). **All permissions** is available only for local non-abliterated models
-inside the isolated Docker sandbox (`baton/sandbox.py`).
+answer). Confirm runs in OpenCode's Docker container (only the folder at
+`/workspace`); OpenCode Go models there use the sandbox sign-in
+(`baton sandbox-login opencode`). **All permissions** is available only for local
+non-abliterated models inside the isolated Docker sandbox (`baton/sandbox.py`).
 Under the composer, a meter shows how full the agent's context is, with a
 **Compact** button that asks the agent to summarise the conversation and go on.
 A message can be sent as a **goal**: when a turn ends without it met, the agent
@@ -519,8 +521,9 @@ See [docs/agents-chat.md](docs/agents-chat.md).
 thinking level (only the levels that model offers). Baton puts agy in its own
 **Default** mode: every terminal command asks first, but agy edits files
 inside the folder without asking, and Baton cannot add its own rules as it does
-for OpenCode (checked with agy 1.5.17). Use the scratch folder or a clone whose
-changes you can review with `git diff`.
+for OpenCode (checked with agy 1.5.17). In Confirm agy runs in its own Docker
+container, so those edits cannot leave the folder. Use the scratch folder or a
+clone whose changes you can review with `git diff`.
 
 **Agent → Claude Code** and **Agent → Codex** run in Confirm mode over their
 native interactive protocols (`claude -p --input-format stream-json --permission-prompt-tool stdio`
@@ -529,6 +532,8 @@ in SQLite. Their Confirm runs in the agent's own Docker container, the same one
 as All permissions, so an approved command reaches only the chosen folder;
 "On this computer" (mode `host`) is the explicit host choice, and the only one
 in a work folder ([docs/confirm-on-host.md](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
+Since GN-179 the same holds for Gemini and OpenCode
+([docs](docs/confirm-on-host.md#built-gn-179-2026-12-08)).
 
 ## Configuration
 

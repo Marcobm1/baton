@@ -130,7 +130,7 @@ def test_agent_chat_persists_user_and_assistant_turns_to_sqlite(tmp_path: Path, 
         headers = {"X-Baton-CSRF": csrf}
         r = client.post(
             "/api/agents",
-            json={"agent": "gemini", "model": "gemini-3.8-flash", "effort": "low", "folder": "scratch", "mode": "confirm"},
+            json={"agent": "gemini", "model": "gemini-3.8-flash", "effort": "low", "folder": "scratch", "mode": "host"},
             headers=headers,
         )
         assert r.status_code == 200, r.text

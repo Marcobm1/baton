@@ -33,7 +33,7 @@ def codex_server(tmp_path, monkeypatch):
                                   chat_scratch=str(tmp_path / "scratch")))
     ctx = app.state.ctx
     monkeypatch.setattr(ctx.models, "overview", lambda lang: {"models": []})
-    monkeypatch.setattr(ctx.agent_chats, "sandbox_setup", lambda agent="opencode": [{"step": "start", "command": ""}])
+    monkeypatch.setattr(ctx.agent_chats, "sandbox_setup", lambda agent="opencode", *_a, **_kw: [{"step": "start", "command": ""}])
     ctx.agent_chats.codex_command = lambda: [sys.executable, str(FAKE_CODEX)]
     server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
     with socket.create_server(("127.0.0.1", 0)) as listener:

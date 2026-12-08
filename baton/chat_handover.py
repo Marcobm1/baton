@@ -20,9 +20,8 @@ MAX_MESSAGE_CHARS = 4000     # one message, cut in the middle beyond this
 MAX_TOTAL_CHARS = 40000      # the whole block; older messages go first
 LABELS = {"user": "Owner", "assistant": "You"}
 MODES = {
-    # Where Confirm runs depends on the agent (GN-178: Claude Code and Codex in their
-    # container; Gemini and OpenCode still on the owner's computer until GN-179).
-    "confirm": "asking before each edit or command (Confirm)",
+    # Confirm runs in the agent's container for every chat agent (GN-178, GN-179).
+    "confirm": "inside an isolated Docker container with only this folder, asking before each edit or command (Confirm)",
     "host": "on the owner's computer, asking before each edit or command (On this computer)",
     "full": "inside an isolated Docker container with only this folder, without asking (All permissions)",
 }

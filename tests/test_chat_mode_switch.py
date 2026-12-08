@@ -54,7 +54,7 @@ def env(tmp_path, monkeypatch):
 
 def _start(env, **body):
     data = {"agent": "opencode", "model": "local-inkling/inkling-2-mini", "effort": "low",
-            "folder": "scratch", "mode": "confirm", **body}
+            "folder": "scratch", "mode": "host", **body}
     r = env["client"].post("/api/agents", json=data, headers=env["headers"])
     assert r.status_code == 200, r.text
     return r.json()
@@ -98,13 +98,13 @@ def test_switching_starts_a_new_session_that_gets_the_conversation(env):
     # Saved: the line where it changed, the new mode, and the owner's words as he typed them.
     thread = env["app"].state.ctx.chat_history.get_thread(tid)
     assert thread["mode"] == "full"
-    assert [(m["meta"], m["content"]) for m in thread["messages"] if m["role"] == "system"] == [("mode", "confirm full")]
+    assert [(m["meta"], m["content"]) for m in thread["messages"] if m["role"] == "system"] == [("mode", "host full")]
     assert [m["content"] for m in thread["messages"] if m["role"] == "user"] == [
         "remember the word lighthouse", "which word?", "and now?"]
 
-    # And back to Confirm: on this computer again.
-    back = _switch(env, info["id"], "confirm").json()
-    assert back["mode"] == "confirm" and back["isolated"] is False
+    # And back to "On this computer" (Confirm would be the container since GN-179).
+    back = _switch(env, info["id"], "host").json()
+    assert back["mode"] == "host" and back["isolated"] is False
     assert "[Owner]\nwhich word?" in _say(env, back["id"], "still there?")
 
 
@@ -131,10 +131,10 @@ def test_a_switch_is_refused_with_the_same_rules_as_a_start(env, monkeypatch):
 
     # Without the container, what is missing, and the conversation goes on as it was.
     env["chats"].sandbox_command = None
-    monkeypatch.setattr(agent_chat, "sandbox_setup", lambda agent, image: [{"step": "start", "command": ""}])
+    monkeypatch.setattr(agent_chat, "sandbox_setup", lambda agent, image, **_kw: [{"step": "start", "command": ""}])
     r = _switch(env, info["id"], "full")
     assert r.status_code == 403 and r.json()["detail"] == EN["ag_setup_start"]
-    assert env["chats"].get(info["id"]) is chat and chat.mode == "confirm"
+    assert env["chats"].get(info["id"]) is chat and chat.mode == "host"
     assert not env["containers"]
 
 

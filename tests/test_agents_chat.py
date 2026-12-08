@@ -30,7 +30,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "ghp_secret")
     monkeypatch.setenv("BATON_TEST_SECRET", "x")
     # The same on every computer: Docker installed but not running.
-    monkeypatch.setattr(agent_chat, "sandbox_setup", lambda agent, image: [{"step": "start", "command": ""}])
+    monkeypatch.setattr(agent_chat, "sandbox_setup", lambda agent, image, **_kw: [{"step": "start", "command": ""}])
     scratch = tmp_path / "scratch"
     app = create_app(Settings(data_dir=tmp_path / "data", lang="es", self_update=False,
                               chat_scratch=str(scratch), sandbox_image=""))
@@ -56,7 +56,7 @@ def wait(check, seconds=15):
 
 def create(env, **body):
     data = {"agent": "opencode", "model": "local-inkling/inkling-2-mini", "effort": "low",
-            "folder": "scratch", "mode": "confirm", **body}
+            "folder": "scratch", "mode": "host", **body}
     return env["client"].post("/api/agents", json=data, headers=env["headers"])
 
 
@@ -119,7 +119,7 @@ def test_multi_turn_conversation_with_a_read_and_an_allowed_and_denied_write(env
     cid = info["id"]
     assert scratch.is_dir()                       # created on first use
     assert info["model"] == "local-inkling/inkling-2-mini" and info["effort"] == "low"
-    assert info["mode"] == "confirm" and info["folder"].startswith(str(scratch))
+    assert info["mode"] == "host" and info["folder"].startswith(str(scratch))
     assert client.post(f"/api/agents/{cid}/prompt", json={"text": "hola"}).status_code == 403
 
     # Two turns in the same OpenCode session: the agent remembers the first.

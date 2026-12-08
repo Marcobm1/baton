@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Confirm in the container for Gemini and OpenCode"
+next: "The local harness's `run_command` runs in a `--network=none` container with the folder mounted"
 updated: 2026-12-08
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-08: GN-179: Confirm for Gemini and OpenCode runs in their containers too and still asks; OpenCode Go signs in through its GN-133 volume ([docs](docs/confirm-on-host.md#built-gn-179-2026-12-08)).
 - 2026-12-08: GN-180: the mode chip has a third row, "On this computer" (never pre-selected, offered even when the container is not ready); work folders and saved host sessions show only it ([docs](docs/confirm-on-host.md#built-gn-180-2026-12-08)).
 - 2026-12-08: GN-178: Confirm for Claude Code and Codex runs in the agent's container and still asks; "On this computer" (mode `host`) is explicit, and the only mode for work folders and host sessions ([docs](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
-- 2026-12-07: GN-175: every 30 min Baton syncs its own left-open PRs whose only conflicts are STATUS.md files; one Telegram line when a queued map run waits over 30 min on one ([docs](docs/merge-reliability.md#gn-175)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,12 +31,9 @@ links:
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
-- [ ] [GN-179] Confirm in the container for Gemini and OpenCode (after: GN-178)
-  OpenCode Go through the GN-133 volume and the `baton-chat` rules; tests with a fake `docker` and fake CLIs.
-  Add both to `CONTAINER_CONFIRM_AGENTS` in `baton/agent_chat.py`, as GN-178 did for Claude Code and Codex.
-  Recommended: claude-code, opus, medium
 - [ ] [GN-181] The local harness's `run_command` runs in a `--network=none` container with the folder mounted (after: GN-144)
-  Owner tools in `~/.baton/tools` stay on the host. Check: tests with a fake `docker`; a command cannot reach the network.
+  In `baton/local_harness.py`, run approved commands through a hardened `docker run` like `sandbox_check_docker_command` (folder writable at `/workspace`, no sign-in volume); owner tools in `~/.baton/tools` stay on the host.
+  Check: `pytest -q` with a new `tests/test_gn181_*.py` and a fake `docker` (argv has `--network=none`, only the folder mounted; not ready refuses).
   Recommended: claude-code, opus, medium
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
 ### Merge reliability (MR)
@@ -58,7 +55,7 @@ links:
 - [ ] [GN-169] "Investigate with an agent" for caught errors on /machines
 
 ## Blockers
-- Confirm for Gemini and OpenCode, "On this computer" and the local harness's `run_command` still run approved commands as the host Windows user, until GN-179 and GN-181 ([confirm-on-host.md](docs/confirm-on-host.md)).
+- "On this computer" and the local harness's `run_command` still run approved commands as the host Windows user; the harness until GN-181 ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
@@ -71,9 +68,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-179: Gemini and OpenCode in `CONTAINER_CONFIRM_AGENTS`, `AgentChats.confirm_setup`, `confirm_container_config`, `sandbox_docker_command(signin_volume=)`; tests in `tests/test_gn179_confirm_container.py`.
 - 2026-12-08 (claude-code): GN-180: host radio, `hostOnly`/`applyPlace` in `agents-chat.js`, `data-work-folder`/`data-place` on the page; tests in `tests/test_gn180_mode_chip.py`.
 - 2026-12-08 (claude-code): GN-178: mode `host`, `CONTAINER_CONFIRM_AGENTS`, `AgentChats.resolve_mode`, Codex `danger-full-access` + `untrusted` in the container, `chat_sessions.place`; tests in `tests/test_gn178_confirm_container.py`.
 - 2026-12-08 (claude-code): GN-183: the send-at-reset test now schedules the reset 6 s ahead, so the timer cannot fire before `scheduled` is read (30 runs green).
 - 2026-12-08 (claude-code): GN-75 done on the PC (public URL in `.env`, test notification ok); `baton-opencode-sandbox` rebuilt for GN-136 (sign-in left to Marco).
 - 2026-12-08 (claude-code): GN-144 answers recorded; mapped GN-178 to GN-182 (Confirm in the container), GN-183 (flaky test), GN-184 to GN-187 (preflight in other repos).
-- 2026-12-07 (claude-code): GN-175: `baton/left_open.py` (`LeftOpenWatch`), `Runner.left_open`, `Hub.pr_open`, `Notifier.notify_left_open_wait`, run from the minute tick; tests in `tests/test_gn175_left_open.py`.

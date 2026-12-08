@@ -34,7 +34,7 @@ def _host_sandbox_not_ready(monkeypatch):
     # a ready sandbox injects ``sandbox_command`` / ``agent_sandbox_command`` or
     # patches this name again; tests of ``baton.sandbox`` itself are unaffected.
     monkeypatch.setattr(agent_chat, "sandbox_setup",
-                        lambda agent, image: [{"step": "image", "command": ""}])
+                        lambda agent, image, **_kw: [{"step": "image", "command": ""}])
 
 
 @pytest.fixture(autouse=True)

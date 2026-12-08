@@ -1,7 +1,8 @@
 # Confirm mode on the host: options (GN-138, 2026-12-07)
 
 **Status: decided (option B, GN-144); being built.** GN-178 (Claude Code and
-Codex) is [built](#built-gn-178-2026-12-08). This page answered the blocker in
+Codex), GN-180 (mode chip) and GN-179 (Gemini and OpenCode) are built; GN-181
+(local harness) and Marco's live check (GN-182) remain. This page answered the blocker in
 `STATUS.md`: in Confirm mode an approved command ran as the host Windows user.
 
 ## The problem today
@@ -232,7 +233,7 @@ Build tasks: GN-178 to GN-182 (below, as mapped).
 ### Built: GN-178 (2026-12-08)
 
 Confirm runs in the agent's container for **Claude Code and Codex**. Gemini and
-OpenCode follow in GN-179; their Confirm still runs on this computer.
+OpenCode followed in [GN-179](#built-gn-179-2026-12-08).
 
 - **Modes.** `MODES` is now `confirm`, `full` and `host`. `host` is "On this
   computer": today's Confirm on the host, for any agent, only when the owner
@@ -271,7 +272,7 @@ OpenCode follow in GN-179; their Confirm still runs on this computer.
 
 - Claude Code and Codex: the mode chip has three rows, Confirm, All permissions
   and "On this computer" (`host`, warn tone, badge `ON THIS COMPUTER`). Gemini
-  and OpenCode keep two rows (their Confirm is already on the host until GN-179).
+  and OpenCode got the third row with GN-179.
 - Never pre-selected: Confirm stays the default, even when the container is not
   ready; then its row shows the setup steps and the host hint, and the host row
   stays on offer.
@@ -281,6 +282,40 @@ OpenCode follow in GN-179; their Confirm still runs on this computer.
   container".
 - Tests: `tests/test_gn180_mode_chip.py` (what the server renders; the script
   logic is small and has no JS test harness in this repo).
+
+### Built: GN-179 (2026-12-08)
+
+Confirm runs in the agent's container for **Gemini and OpenCode** too, so
+`CONTAINER_CONFIRM_AGENTS` now lists all four chat agents. Everything from
+GN-178 applies: never a silent fallback (403 with the steps and the "On this
+computer" hint), a work folder becomes `host`, folders with hardlinks are
+refused, and the mode chip shows the three rows.
+
+- **Gemini:** the same container as All permissions
+  (`sandbox_agent_docker_command`, its `baton-sandbox-gemini-auth` volume), but
+  `agy acp` without `--dangerously-skip-permissions`; Baton then sets agy's
+  asking `default` mode, as on the host. Commands ask; edits still do not, but
+  they now cannot leave the folder.
+- **OpenCode:** the `baton-opencode-sandbox` container
+  (`sandbox_docker_command`) with `signin_volume=True`: it also mounts
+  `baton-sandbox-opencode-auth` and sets `XDG_DATA_HOME`, so OpenCode Go uses
+  the sign-in from `baton sandbox-login opencode` (GN-133), never the host's.
+  The inline config (`confirm_container_config`) is the host's `baton-chat`
+  agent and `CONFIRM_RULES`, plus this computer's local models through
+  `host.docker.internal`. All permissions keeps leaving the volume out (local
+  models only).
+- **Readiness** (`AgentChats.confirm_setup(agent, model)`): as All permissions,
+  except that OpenCode with a cloud model (anything but `local-*`) also needs
+  the sign-in inside its volume; with a local model it does not. The page sends
+  the sign-in steps as `data-confirm-setup`, and the Confirm row reads them for
+  cloud models.
+- **Not checked live yet** (part of GN-182, and GN-136 for the sign-in): that
+  `opencode acp` in the container lists the OpenCode Go models from the volume,
+  and that a model the host offers but the container does not fails with
+  OpenCode's "does not offer model" message at start, never on the host.
+- **Tests:** `tests/test_gn179_confirm_container.py` (fake `docker` wrappers
+  and the fake ACP agent). Tests of host behaviour for Gemini and OpenCode now
+  ask for `host` explicitly.
 
 ### If accepted: tasks (draft)
 

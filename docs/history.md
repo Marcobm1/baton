@@ -737,6 +737,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-08 (baton status compact)
 
 ### Log
+- 2026-12-08 (claude-code): GN-169: `investigate_href` and `_baton_repo` in `routes/machines.py`, the link under the caught errors on `/machines`; tests in `tests/test_gn169_investigate_errors.py`.
 - 2026-12-08 (claude-code): GN-162: `open_pulls` head/fork, `pull_state` head_ref/fork/title, `is_pr_branch`, `pr_start` and `pr` on `/tasks/new` and `/tasks`; tests in `tests/test_gn162_work_on_pr.py`.
 - 2026-12-08 (claude-code): GN-161: `Task.start_after` (+ SQLite column), `Runner.dispatch_due`, `next_step.quota_lines`/`clock_text`, `?at=` on `/tasks/new`; tests in `tests/test_gn161_quota_run_at.py`.
 - 2026-12-08 (claude-code): GN-159: `patch_lines` gives new-side numbers, `changed_file_kind`/`change_breakdown`/`review_notes_text` in `pr_patch.py`, `review`/`review_sha` on `/tasks/new`, notes and filter in `pr-patch.js`; tests in `tests/test_gn159_patch_review.py`.

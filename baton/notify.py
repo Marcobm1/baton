@@ -26,7 +26,7 @@ from typing import Any, Callable
 
 import httpx
 
-from . import chat_questions, db
+from . import chat_questions, db, prompt_links
 from .config import DEFAULT_TITLE
 from .fix_round import TITLE_PREFIX, fix_failed
 from .notify_preferences import META_KEY, NotificationPreferences
@@ -130,6 +130,21 @@ class Notifier:
         task_id = str(getattr(task, "id", "") or "")
         return f"{self.public_url or LOCAL_URL}/tasks/{task_id}" if task_id else ""
 
+    def ask_in_chat_href(self, task: Any) -> str:
+        """GN-168: a link that opens a chat with the failure written in the box (never sent).
+
+        Only with a public address: a localhost link is no use from a phone.
+        """
+        if not self.public_url or str(getattr(task, "status", "") or "") != "failed":
+            return ""
+        ttitle = " ".join(str(getattr(task, "title", "") or "").split())[:120]
+        summary = str(getattr(task, "summary", "") or getattr(task, "message", "") or "").strip()
+        first = " ".join(summary.splitlines()[0].split())[:200] if summary else ""
+        prompt = f'The task "{ttitle}" failed' + (f": {first}" if first else ".") \
+            + " What went wrong, and what should I do next?"
+        return prompt_links.chat_href(prompt, agent="claude-code", base=self.public_url,
+                                      limit=prompt_links.TELEGRAM_LIMIT)
+
     def _next_task(self, task: Any) -> Any:
         if self.next_in_chain is None:
             return None
@@ -143,10 +158,15 @@ class Notifier:
         """The detailed Telegram message (HTML) for a finished task."""
         if next_task is None:
             next_task = self._next_task(task)
-        return fit_task_html(
+        report = fit_task_html(
             task, lang=self.lang, app_name=self.app_name,
             task_url=self.task_url(task), next_task=next_task,
         )
+        href = self.ask_in_chat_href(task)   # GN-168: only on failures, only with a public address
+        if href:
+            label = "Preguntar en el chat" if self.lang == "es" else "Ask in chat"
+            report += f'\n\n<a href="{html.escape(href, quote=True)}">{label}</a>'
+        return report
 
     @property
     def plain_on(self) -> bool:

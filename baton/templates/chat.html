@@ -275,7 +275,7 @@
       {% endif %}
     </section>
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
-    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder}|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt}|tojson }}</script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>

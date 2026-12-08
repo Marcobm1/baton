@@ -24,7 +24,7 @@ from ..chat_continue import ContinueError
 from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_approvals, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
+from .. import prompt_links, chat_approvals, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import VALID_AGENTS
@@ -251,8 +251,11 @@ async def chat_page(
     thread: str = "",
     folder: str = "",
     approval: str = "",
+    prompt: str = "",
     ctx: AppContext = CTX,
 ):
+    # GN-168: a link only fills the composer (cleaned, capped); nothing is sent from here.
+    linked_prompt = prompt_links.clean_prompt(prompt)
     # Set by /approvals/... when the question in the inbox was already answered or expired (GN-83).
     approval = approval if approval in (chat_approvals.ANSWERED, chat_approvals.EXPIRED) else ""
     active_thread = await asyncio.to_thread(_load_thread, ctx, thread) if thread else None
@@ -331,7 +334,7 @@ async def chat_page(
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
-        selected_folder=folder, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
+        selected_folder=folder, linked_prompt=linked_prompt, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
         approval=approval, container_confirm=container_confirm,
     )
 
@@ -339,6 +342,7 @@ async def chat_page(
 def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
     """Single i18n payload shared by the unified /chat component (local & agents)."""
     base: dict = {
+        "linked_prompt_note": t["linked_prompt_note"],   # GN-168
         "stop": t["chat_stop"], "send": t["chat_send"], "reasoning": t["chat_reasoning"],
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
         "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],

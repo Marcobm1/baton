@@ -1330,6 +1330,8 @@ STRINGS = {
         "offline_text": "This device cannot reach %s. Check that it is online and that Tailscale or your VPN is connected; the app is probably fine.",
         "offline_retry": "Try again",
         "offline_auto": "Checking again by itself every few seconds.",
+        "linked_prompt_note": "Filled from a link. Read it before sending: nothing has been sent.",
+        "ask_in_chat": "Ask in chat",
         "share_note": "Shared from another app. Read it before sending: nothing has been started.",
 
         # Empty states with a next step (GN-87)
@@ -2686,6 +2688,8 @@ STRINGS = {
         "offline_text": "Este dispositivo no llega a %s. Comprueba que tiene conexión y que Tailscale o tu VPN está conectada; lo normal es que la app esté bien.",
         "offline_retry": "Reintentar",
         "offline_auto": "Vuelvo a comprobarlo solo cada pocos segundos.",
+        "linked_prompt_note": "Rellenado desde un enlace. Léelo antes de enviar: no se ha enviado nada.",
+        "ask_in_chat": "Preguntar en el chat",
         "share_note": "Compartido desde otra app. Léelo antes de enviar: todavía no se ha iniciado nada.",
 
         # Empty states with a next step (GN-87)

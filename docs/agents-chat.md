@@ -200,7 +200,7 @@ into `/chat?agent=claude-code` and `/chat?agent=codex` using their verified
 interactive protocols:
 
 - **Claude Code (`baton/chat_claude.py`, verified on `claude.exe` 2.1.331):**
-  - Launches `claude -p --input-format stream-json --output-format stream-json --verbose --permission-mode manual --permission-prompt-tool stdio --strict-mcp-config --setting-sources local --disallowedTools AskUserQuestion` (plus `--model`, `--effort`, and `--resume <session_id>`).
+  - Launches `claude -p --input-format stream-json --output-format stream-json --verbose --permission-mode manual --permission-prompt-tool stdio --strict-mcp-config --setting-sources local` (plus `--model`, `--effort`, and `--resume <session_id>`). Until GN-163 it also passed `--disallowedTools AskUserQuestion`; see [Questions with options](#questions-with-options-gn-163-2026-12-08).
   - Handshake via `control_request` (`initialize`) → `control_response`; fails
     closed if Claude reports a bypass mode (`bypassPermissions`/`dontAsk`).
   - Interactive approvals arrive as `control_request` (`can_use_tool`) and
@@ -1229,3 +1229,85 @@ listed with agent, waiting time and link, and the link leads to its thread; once
 answered it leaves the list, a second answer gets 409 and the old link says
 "already answered"; one denied by its timer, or in a closed conversation, says
 "expired".
+
+## Questions with options (GN-163, 2026-12-08)
+
+Claude Code can ask the owner a question with options in the middle of a turn
+(its `AskUserQuestion` tool). The chat shows it as a card: one button per
+option, "Something else…" for the owner's own words, several choices where
+Claude allows them, and "1 of 3" when it asks more than one thing at once.
+Nothing is sent until "Send answers"; "Don't answer" tells Claude the owner
+chose not to.
+
+### Why it was off, and what changed
+
+Phase 2 (2026-11-25) started Claude with `--disallowedTools AskUserQuestion`
+without writing down why. The likely reason: Baton had no way to show a
+question, and the only answer it could send was the approval's Allow, which
+hands Claude no answers. Checked live on this PC with `claude.exe` 2.1.331
+(2026-12-08, model `haiku`, an empty scratch folder, one test question):
+
+- The question comes as an ordinary approval request, with the tool's input:
+
+  ```json
+  {"type": "control_request", "request_id": "…", "request": {
+    "subtype": "can_use_tool", "tool_name": "AskUserQuestion",
+    "input": {"questions": [{"question": "Which fruits do you like?", "header": "Fruits",
+      "multiSelect": true, "options": [{"label": "Apple", "description": "…"}, …]}]},
+    "tool_use_id": "toolu_…", "requires_user_interaction": true}}
+  ```
+
+- The answer is `allow` with Claude's own input plus `answers`, keyed by the
+  question's exact text; several choices joined with `", "`:
+
+  ```json
+  {"behavior": "allow", "updatedInput": {"questions": […],
+    "answers": {"Which fruits do you like?": "Apple, Pear"}}}
+  ```
+
+  Claude then reads back `Your questions have been answered: "…"="Apple, Pear"`.
+- In Full mode (`--dangerously-skip-permissions`) the question still comes
+  this way when `--permission-prompt-tool stdio` is also passed, so Baton now
+  passes it in both modes. With bypass on, nothing else came over stdio; if
+  something ever does, it is asked like in Confirm mode, never allowed unseen.
+
+### Rules
+
+- **Never answered by itself.** Allow is not an answer: the approval endpoint
+  refuses it with 400, `ClaudeChat.answer(id, True)` returns False, and
+  Telegram gets no Allow once / Deny buttons for a question. Only
+  `POST /api/agents/{chat}/question` with the owner's choices answers it.
+- **Same clock as an approval.** No answer in 10 minutes denies it ("The user
+  did not answer in time."); Stop and closing the chat cancel it.
+- **Checked against the question.** `chat_questions.build_answers` accepts only
+  the options shown, one for a single choice, and an answer for every
+  question; anything else is a 400 and nothing changes. Questions Baton cannot
+  show (none, repeated texts, over 1,000 characters) are denied at once with
+  "Ask in plain text instead."
+- **Everywhere an approval goes.** It waits in the same `pending` map, so the
+  chat list's "approval" dot, "Needs attention" (tagged "Question") and its
+  `/approvals/…` link work unchanged; the Telegram reminder lists the
+  questions and options and links to `/chat`.
+- **History.** The tool row reads as the first question and keeps Claude's
+  read-back of the answers, so a reopened chat still shows what was answered.
+
+### Codex
+
+`codex-cli` 0.171.0 has the same idea, but **experimental**:
+`codex app-server generate-json-schema` lists a server request
+`item/tool/requestUserInput` (`ToolRequestUserInputParams`: `questions` with
+`id`, `header`, `question`, `options`, `isOther`, `isSecret`, plus
+`isBlocking`) answered with `{"answers": {"<question id>": {"answers": [...]}}}`.
+Codex sends it from its plan collaboration mode, which Baton's chats do not
+use. Baton still answers any request it does not offer with a JSON-RPC
+error, so nothing hangs. Adding it is a separate task once the protocol is
+stable; the card and endpoint here are shaped so it could reuse them.
+
+### Verified
+
+- Live on 2.1.331, Confirm and Full mode: the shapes above.
+- `tests/test_gn163_ask_questions.py`: parsing and answer checks, the command
+  line, the card's event, answers in `updatedInput`, Allow refused, skip /
+  timeout / cancel, refused questions, the inbox, the Telegram text without
+  buttons, and an end-to-end run with the fake CLI (`ask` in
+  `tests/fake_claude_chat.py`).

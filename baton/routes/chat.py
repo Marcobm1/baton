@@ -21,7 +21,7 @@ from ..agent_chat import (
 from ..chat_context import CompactError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_approvals, chat_handover, chat_limit, chat_resend, chat_steps, chat_workers, db, quotas
+from .. import chat_approvals, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..chat_history import VALID_AGENTS
 from ..chat_limit import LimitError
@@ -359,6 +359,10 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "expires": t["ag_perm_expires"], "allowed": t["ag_allowed"], "denied": t["ag_denied"],
         "timeout": t["ag_timeout"], "cancelled": t["ag_cancelled"], "expired": t["ag_expired"],
         "answered": t["ag_already_answered"],
+        # GN-163: the question card.
+        **{"q_" + key: t["ag_q_" + key] for key in (
+            "title", "of", "multi", "other", "other_label", "next", "back", "send", "send_one", "skip",
+            "expires", "replied", "skipped", "timeout")},
         "input": t["ag_input"], "output": t["ag_output"], "command": t["ag_command"],
         "st_pending": t["ag_st_pending"], "st_in_progress": t["ag_st_in_progress"],
         "st_completed": t["ag_st_completed"], "st_failed": t["ag_st_failed"],
@@ -955,11 +959,40 @@ async def agents_permission(request: Request, chat_id: str, ctx: AppContext = CT
     if not isinstance(allow, bool):
         raise HTTPException(400, "allow must be true or false")
     permission_id = str(body.get("id") or "")
+    if allow and permission_id in getattr(chat, "_questions", {}):
+        # GN-163: a question is answered with its options, never with Allow.
+        raise HTTPException(400, "This is a question: answer it with its options.")
     note = body.get("note")
     note = note.strip()[:500] if isinstance(note, str) and not allow else ""
     if not await asyncio.to_thread(lambda: chat.answer(permission_id, allow, note=note)):
         # Checked again (GN-83): answered on another device (409) or no longer pending (404).
         if chat_approvals.state(chat, permission_id) == chat_approvals.ANSWERED:
+            raise HTTPException(409, ctx.t["ag_already_answered"])
+        raise HTTPException(404, ctx.t["ag_expired"])
+    return JSONResponse({"ok": True})
+
+
+@router.post("/api/agents/{chat_id}/question")
+async def agents_question(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """Answer one question card (GN-163): `{id, answers: [{choices, other}]}`, one per
+    question, or `{id, skip: true}` to not answer. Checked again like an approval."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    body = await _json_body(request)
+    question_id = str(body.get("id") or "")
+    if question_id not in getattr(chat, "_questions", {}):
+        done = False                    # answered, expired, or not a question at all
+    elif body.get("skip") is True:
+        note = body.get("note")
+        note = note.strip()[:500] if isinstance(note, str) else ""
+        done = await asyncio.to_thread(lambda: chat.answer(question_id, False, note=note))
+    else:
+        try:
+            done = await asyncio.to_thread(chat.reply, question_id, body.get("answers"))
+        except chat_questions.AnswerError as exc:
+            raise HTTPException(400, f"These answers do not fit the questions: {exc}.") from exc
+    if not done:
+        if chat_approvals.state(chat, question_id) == chat_approvals.ANSWERED:
             raise HTTPException(409, ctx.t["ag_already_answered"])
         raise HTTPException(404, ctx.t["ag_expired"])
     return JSONResponse({"ok": True})

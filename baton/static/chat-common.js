@@ -1851,10 +1851,11 @@
       if (stepMap[id]) settleStepCard(stepMap[id], outcome, T);
     }
 
-    function settlePerm(id, outcome, detail) {
+    function settlePerm(id, outcome, detail, answers) {
       unregisterPendingPerm(id);
       var box = permMap[id];
       if (!box) return;
+      if (box._question) return box._question.settle(outcome, detail, answers);
       var row = box.querySelector(".ag-perm-actions");
       if (row) row.remove();
       box.classList.add("ag-perm-" + outcome);
@@ -1928,6 +1929,153 @@
       return box;
     }
 
+    // GN-163: Claude asks with options. One question at a time ("1 of 3"), a button per
+    // option, "Something else…" for the owner's own words, several choices where Claude
+    // allows them. Nothing is sent until "Send answers"; it is never answered by itself.
+    function onQuestion(ev, sendReply) {
+      activeGroup = null;
+      if (onInsert) onInsert("question");
+      var qs = (ev.questions || []).filter(function (q) { return q && q.question; });
+      var box = permMap[ev.id] = el("div", "ag-perm ag-question");
+      box.setAttribute("role", "group");
+      var head = el("strong", "ag-perm-head");
+      box.appendChild(head);
+      var body = el("div", "ag-q-body");
+      box.appendChild(body);
+      var row = el("div", "ag-perm-actions");
+      var back = el("button", "btn small ghost", T.q_back || "Back");
+      var next = el("button", "btn small");
+      var skip = el("button", "btn small ghost", T.q_skip || "Don't answer");
+      back.type = next.type = skip.type = "button";
+      row.appendChild(back); row.appendChild(next); row.appendChild(skip);
+      if (ev.expires) {
+        var when = new Date(ev.expires * 1000).toLocaleTimeString(T.lang, { hour: "2-digit", minute: "2-digit" });
+        row.appendChild(el("span", "muted small", (T.q_expires || "").replace("{time}", when)));
+      }
+      box.appendChild(row);
+      var picks = qs.map(function () { return { choices: [], other: "", otherOpen: false }; });
+      var at = 0, sending = false;
+
+      function answered(i) {
+        var p = picks[i];
+        return p.choices.length > 0 || !!p.other.trim();
+      }
+      function lastStep() { return at === qs.length - 1; }
+      function sync() {
+        back.hidden = at === 0;
+        next.textContent = lastStep() ? (qs.length > 1 ? (T.q_send || "Send answers") : (T.q_send_one || "Send answer"))
+          : (T.q_next || "Next");
+        next.disabled = sending || !answered(at);
+        back.disabled = skip.disabled = sending;
+      }
+      function draw() {
+        var q = qs[at], p = picks[at];
+        head.textContent = (T.q_title || "Asks you") + (qs.length > 1
+          ? " · " + (T.q_of || "{n} of {total}").replace("{n}", at + 1).replace("{total}", qs.length) : "");
+        body.textContent = "";
+        if (q.header) body.appendChild(el("span", "ag-q-header", q.header));
+        body.appendChild(el("p", "ag-q-text", q.question));
+        if (q.multi) body.appendChild(el("p", "muted small ag-q-hint", T.q_multi || "Choose one or more."));
+        var list = el("div", "ag-q-options");
+        (q.options || []).forEach(function (o) {
+          var b = el("button", "ag-q-opt");
+          b.type = "button";
+          b.setAttribute("aria-pressed", p.choices.indexOf(o.label) >= 0 ? "true" : "false");
+          b.appendChild(el("span", "ag-q-label", o.label));
+          if (o.description) b.appendChild(el("span", "ag-q-desc", o.description));
+          b.addEventListener("click", function () {
+            if (sending) return;
+            var i = p.choices.indexOf(o.label);
+            if (q.multi) {
+              if (i >= 0) p.choices.splice(i, 1); else p.choices.push(o.label);
+              b.setAttribute("aria-pressed", i >= 0 ? "false" : "true");
+              sync();
+              return;
+            }
+            // One choice: it replaces the owner's own words, and a tap moves on (not on the last).
+            p.choices = [o.label]; p.other = ""; p.otherOpen = false;
+            if (!lastStep()) { at++; draw(); } else draw();
+          });
+          list.appendChild(b);
+        });
+        body.appendChild(list);
+        var otherBtn = el("button", "ag-q-opt ag-q-other-btn", T.q_other || "Something else…");
+        otherBtn.type = "button";
+        otherBtn.setAttribute("aria-expanded", p.otherOpen ? "true" : "false");
+        body.appendChild(otherBtn);
+        var other = el("textarea", "ag-q-other");
+        other.rows = 2; other.maxLength = 1000;
+        other.value = p.other;
+        other.hidden = !p.otherOpen;
+        other.setAttribute("aria-label", T.q_other_label || "Your own answer");
+        body.appendChild(other);
+        otherBtn.addEventListener("click", function () {
+          p.otherOpen = !p.otherOpen;
+          other.hidden = !p.otherOpen;
+          otherBtn.setAttribute("aria-expanded", p.otherOpen ? "true" : "false");
+          if (p.otherOpen) other.focus();
+        });
+        other.addEventListener("input", function () {
+          p.other = other.value;
+          if (!q.multi && p.other.trim() && p.choices.length) {
+            p.choices = [];
+            list.querySelectorAll(".ag-q-opt").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+          }
+          sync();
+        });
+        sync();
+      }
+      function fail(err) {
+        sending = false;
+        var status = err && err.status;
+        if (status === 409 || status === 404) return settlePerm(ev.id, status === 409 ? "answered" : "expired");
+        sync();
+        var msg = box.querySelector(".ag-q-error") || box.insertBefore(el("p", "ag-q-error small"), row);
+        msg.textContent = (T.error || "Error:") + " " + ((err && err.message) || "");
+      }
+      back.addEventListener("click", function () { if (at > 0) { at--; draw(); } });
+      next.addEventListener("click", function () {
+        if (!answered(at)) return;
+        if (!lastStep()) { at++; draw(); return; }
+        sending = true; sync();
+        var replies = picks.map(function (p) { return { choices: p.choices.slice(), other: p.other.trim() }; });
+        Promise.resolve(sendReply({ answers: replies })).catch(fail);
+      });
+      skip.addEventListener("click", function () {
+        sending = true; sync();
+        Promise.resolve(sendReply({ skip: true })).catch(fail);
+      });
+
+      box._question = {
+        settle: function (outcome, detail, answers) {
+          row.remove();
+          var err = box.querySelector(".ag-q-error");
+          if (err) err.remove();
+          head.textContent = T.q_title || "Asks you";
+          body.textContent = "";
+          // What was asked and, once answered, what Claude got back.
+          var dl = el("dl", "ag-q-summary");
+          qs.forEach(function (q) {
+            dl.appendChild(el("dt", "", q.question));
+            var a = answers && answers[q.question];
+            if (a) dl.appendChild(el("dd", "", a));
+          });
+          body.appendChild(dl);
+          var cls = outcome === "replied" ? "allowed" : outcome === "skipped" ? "denied" : outcome;
+          box.classList.add("ag-perm-" + cls);
+          var label = {
+            replied: T.q_replied, skipped: T.q_skipped, timeout: T.q_timeout,
+            cancelled: T.cancelled, expired: T.expired, answered: T.answered
+          }[outcome] || ((T.error || "Error:") + " " + (detail || ""));
+          if (!box.querySelector(".ag-outcome")) box.appendChild(el("p", "ag-outcome", label));
+        }
+      };
+      if (!qs.length) { box._question.settle("expired"); container.appendChild(box); return box; }
+      draw();
+      container.appendChild(box);
+      return box;
+    }
+
     function onNotice(noteText, noticeList, cls) {
       activeGroup = null;
       if (onInsert) onInsert("notice");
@@ -1952,6 +2100,7 @@
     return {
       onTool: onTool,
       onPermission: onPermission,
+      onQuestion: onQuestion,
       settlePerm: settlePerm,
       onStep: onStep,
       settleStep: settleStepById,

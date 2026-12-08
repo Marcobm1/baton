@@ -26,7 +26,7 @@ from typing import Any, Callable
 
 import httpx
 
-from . import db
+from . import chat_questions, db
 from .config import DEFAULT_TITLE
 from .fix_round import TITLE_PREFIX, fix_failed
 from .notify_preferences import META_KEY, NotificationPreferences
@@ -649,11 +649,35 @@ class Notifier:
             )
         return title, "\n".join(lines)
 
+    def format_question(self, info: dict[str, Any]) -> tuple[str, str]:
+        """A question with options from the agent (GN-163): what it asks and where to answer."""
+        es = self.lang == "es"
+        agent = str(info.get("agent_label") or info.get("agent") or "Agent")
+        title = (f"❓ {self.app_name} · Pregunta pendiente · {agent}" if es
+                 else f"❓ {self.app_name} · Question waiting · {agent}")
+        lines: list[str] = []
+        if info.get("folder"):
+            lines.append(f"{'Carpeta' if es else 'Folder'}: {info['folder']}")
+        questions = info.get("questions") if isinstance(info.get("questions"), list) else []
+        lines.extend(chat_questions.notification_lines(questions) if questions
+                     else [str(info.get("title") or "")[:260]])
+        lines.append(
+            f"Responde en {self.public_url or LOCAL_URL}/chat antes de que caduque; nunca se responde sola."
+            if es else
+            f"Answer at {self.public_url or LOCAL_URL}/chat before it times out; it is never answered for you."
+        )
+        return title, "\n".join(line for line in lines if line)
+
     def notify_permission(self, info: dict[str, Any]) -> None:
         """Notify asynchronously when an agent chat approval has been waiting unanswered.
 
         With `approvals` set, Telegram also gets Allow once / Deny buttons (GN-139)."""
         if not self.configured:
+            return
+        if info.get("kind") == "question":
+            # GN-163: answered only on the page, with its options; no Allow once / Deny here.
+            title, body = self.format_question(info)
+            self.send_async(title, body, severity="warn", approval=True)
             return
         markup = None
         if self.approvals is not None and self.telegram_ready:

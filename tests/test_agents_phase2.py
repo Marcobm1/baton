@@ -90,7 +90,8 @@ def test_claude_and_codex_command_builders():
     assert "--permission-prompt-tool" in cmd and cmd[cmd.index("--permission-prompt-tool") + 1] == "stdio"
     assert "--strict-mcp-config" in cmd
     assert "--setting-sources" in cmd and cmd[cmd.index("--setting-sources") + 1] == "local"
-    assert "--disallowedTools" in cmd and cmd[cmd.index("--disallowedTools") + 1] == "AskUserQuestion"
+    # GN-163: Claude may ask the owner questions with options, so AskUserQuestion stays on.
+    assert "--disallowedTools" not in cmd and "AskUserQuestion" not in cmd
     assert "--model" in cmd and cmd[cmd.index("--model") + 1] == "claude-sonnet-4-6"
     assert "--effort" in cmd and cmd[cmd.index("--effort") + 1] == "high"
     assert "--resume" in cmd and cmd[cmd.index("--resume") + 1] == "sess-123"
@@ -100,7 +101,8 @@ def test_claude_and_codex_command_builders():
     assert cmd_full is not None
     assert "--dangerously-skip-permissions" in cmd_full
     assert "--permission-mode" not in cmd_full
-    assert "--permission-prompt-tool" not in cmd_full
+    # GN-163: questions for the owner still come over stdio in Full mode.
+    assert cmd_full[cmd_full.index("--permission-prompt-tool") + 1] == "stdio"
 
     assert codex_chat_command(binary="/usr/bin/codex") == ["/usr/bin/codex", "app-server"]
     assert codex_chat_command(binary="") is None

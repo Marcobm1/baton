@@ -270,6 +270,32 @@ def main() -> None:
                 list_call("TaskUpdate", {"taskId": "2", "status": "completed"}, {"success": True, "taskId": "2"})
                 list_call("TaskUpdate", {"taskId": "3", "status": "deleted"}, {"success": True, "taskId": "3"})
                 send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Updated."}]}})
+        elif text == "ask":
+            # AskUserQuestion as 2.1.331 sent it on 2026-12-08 (GN-163): a `can_use_tool`
+            # request in Confirm and in Full mode alike; the answers come back in `updatedInput`.
+            tid = f"toolu_{uuid.uuid4().hex[:6]}"
+            inp = {"questions": [
+                {"question": "What is your favourite colour?", "header": "Colour", "multiSelect": False,
+                 "options": [{"label": "Red", "description": "Choose Red"}, {"label": "Blue", "description": "Choose Blue"}]},
+                {"question": "Which fruits do you like?", "header": "Fruits", "multiSelect": True,
+                 "options": [{"label": "Apple", "description": ""}, {"label": "Pear", "description": ""},
+                             {"label": "Plum", "description": ""}]},
+            ]}
+            send({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": tid, "name": "AskUserQuestion", "input": inp}]}})
+            allowed, inner = ask_permission("AskUserQuestion", inp, "", tid)
+            answers = (inner.get("updatedInput") or {}).get("answers") if allowed else None
+            if answers:
+                said = ", ".join(f'"{q}"="{a}"' for q, a in answers.items())
+                send({"type": "user", "tool_use_result": {**inp, "answers": answers}, "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": tid,
+                     "content": f"Your questions have been answered: {said}. You can now continue with these answers in mind."}]}})
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Got: {said}"}]}})
+            else:
+                why = inner.get("message") or "no answers"
+                send({"type": "user", "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": tid, "content": why, "is_error": True}]}})
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"No answer: {why}"}]}})
         elif text.startswith("step "):
             # It only knows the block if Baton appended it to the system prompt (CH-06).
             known = "```step-for-you" in args.append_system_prompt

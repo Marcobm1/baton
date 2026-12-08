@@ -47,6 +47,12 @@ links:
   Reply once with "Snoozed until HH:MM"; `/machines` lists active snoozes with an Unmute button. New-login alerts can't be
   snoozed. Check: new tests for the snooze window and the callback, `pytest -q`, `ruff check baton tests`.
   Recommended: claude-code, opus, medium
+- [ ] [GN-190] Count a local model started outside Huo as known GPU use (after: GN-189)
+  `ModelManager.uses_gpu` also returns true when a running process is the configured `server` (llama-server) with a
+  `-m` file listed in models.json, even if Huo did not start it (e.g. a benchmark script). The unusual-GPU alert
+  names the process using the GPU (nvidia-smi compute apps: name and PID), so a truly unknown one stands out.
+  Check: tests with a fake process list and fake nvidia-smi output, `pytest -q`, `ruff check baton tests`.
+  Recommended: claude-code, sonnet, medium
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).

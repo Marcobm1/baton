@@ -246,6 +246,7 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, medium
 - [x] [GN-161] 2026-12-08 Quota left on New task; "Run again at reset" for quota failures (after: GN-160)
 - [x] [GN-162] 2026-12-08 "Work on this PR" for any open PR on the project page
+- [x] [GN-169] 2026-12-08 "Investigate with an agent" for caught errors on /machines
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

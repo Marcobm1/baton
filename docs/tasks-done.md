@@ -84,6 +84,10 @@ to these IDs; agents do not need to read it.
 - [x] [GN-178] 2026-12-08 Confirm runs in the agent's container for Claude Code and Codex (after: GN-144)
 - [x] [GN-180] 2026-12-08 Mode chip: "Confirm" and "All permissions" in the container, "On this computer" labelled on the host (after: GN-178)
 - [x] [GN-179] 2026-12-08 Confirm in the container for Gemini and OpenCode (after: GN-178)
+- [x] [GN-181] 2026-12-08 The local harness's `run_command` runs in a `--network=none` container with the folder mounted (after: GN-144)
+  In `baton/local_harness.py`, run approved commands through a hardened `docker run` like `sandbox_check_docker_command` (folder writable at `/workspace`, no sign-in volume); owner tools in `~/.baton/tools` stay on the host.
+  Check: `pytest -q` with a new `tests/test_gn181_*.py` and a fake `docker` (argv has `--network=none`, only the folder mounted; not ready refuses).
+  Recommended: claude-code, opus, medium
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

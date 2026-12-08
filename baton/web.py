@@ -42,7 +42,7 @@ from .chat_history import ChatHistory
 from .config import Settings, work_folder_slug
 from .github import Hub
 from .i18n import ordinal, strings
-from .local_harness import TOOLS as HARNESS_TOOLS, LocalHarnessManager
+from .local_harness import TOOLS as HARNESS_TOOLS, CommandSandbox, LocalHarnessManager
 from .chat_notes import Notes
 from .user_tools import UserTools
 from .machines import MachineStore
@@ -193,6 +193,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             "title": title,
         }),
         owner_tools=user_tools.enabled,
+        # GN-181: approved commands run in a no-network container from this image.
+        command_sandbox=CommandSandbox(settings.agents_sandbox_image),
         search_url=settings.search_url,
         brave_api_key=settings.brave_api_key,
         tavily_api_key=settings.tavily_api_key,

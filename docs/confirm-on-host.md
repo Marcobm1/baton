@@ -1,8 +1,8 @@
 # Confirm mode on the host: options (GN-138, 2026-12-07)
 
 **Status: decided (option B, GN-144); being built.** GN-178 (Claude Code and
-Codex), GN-180 (mode chip) and GN-179 (Gemini and OpenCode) are built; GN-181
-(local harness) and Marco's live check (GN-182) remain. This page answered the blocker in
+Codex), GN-180 (mode chip), GN-179 (Gemini and OpenCode) and GN-181 (local
+harness) are built; Marco's live check (GN-182) remains. This page answered the blocker in
 `STATUS.md`: in Confirm mode an approved command ran as the host Windows user.
 
 ## The problem today
@@ -18,7 +18,7 @@ account. Only **All permissions** runs in a container ([agents-chat.md](agents-c
 | Gemini (`agy acp`, mode `default`) | **commands only**; edits inside the folder run without asking | host user |
 | Claude Code (`--permission-mode manual`) | edits and commands | host user |
 | Codex (`sandbox: "read-only"`, `approvalPolicy: "untrusted"`) | edits and commands | host user, **with write access** despite `read-only` |
-| Local model harness (`run_command`) | every command | host user; Baton runs it itself (`local_harness.py`) |
+| Local model harness (`run_command`) | every command | host user; Baton runs it itself (`local_harness.py`). Since GN-181: a `--network=none` container |
 
 What the host user can reach, and so what one approved command can reach:
 
@@ -316,6 +316,33 @@ refused, and the mode chip shows the three rows.
 - **Tests:** `tests/test_gn179_confirm_container.py` (fake `docker` wrappers
   and the fake ACP agent). Tests of host behaviour for Gemini and OpenCode now
   ask for `host` explicitly.
+
+### Built: GN-181 (2026-12-08)
+
+The local model harness's approved `run_command` runs in a container, never
+on this computer ([local-harness.md](local-harness.md#what-baton-enforces)).
+
+- **How:** `CommandSandbox` in `baton/local_harness.py` builds the argv with
+  `sandbox_check_docker_command(..., read_only=False)`: the named-check
+  container (GN-129) with the folder writable. `--network=none`, only the
+  folder at `/workspace`, no sign-in volume, the agents' image
+  (`BATON_AGENTS_SANDBOX_IMAGE`). On Linux it runs as the host user so files
+  keep their owner. The command goes to the container's `sh -c` as one
+  argument; on the host the argv goes straight to `docker`, no `cmd.exe`.
+- **Not ready** (no Docker, Docker Desktop stopped, image not built; checked
+  with `sandbox_setup(..., signin=False)` before every command): the tool
+  answers with the step to take and "Nothing ran on this computer". No host
+  fallback, as GN-178.
+- **Timeout or Stop:** the `docker` client's process tree is killed and the
+  container removed with `docker rm -f`.
+- **Stays on the host:** the owner's own tools (`~/.baton/tools`, his code)
+  and the harness's file tools, which Baton runs itself inside the folder.
+- **Work folders** (`BATON_WORK_FOLDERS`) get the same container: a command
+  there sees Linux, not Windows programs. Mounting is not worktree or
+  clean-up code, so the work-folder rule holds.
+- **Tests:** `tests/test_gn181_harness_command_container.py` with
+  `tests/fake_docker.py` (argv, no secrets, not ready, timeout, hardlinks).
+  That a command really cannot reach the network is part of GN-182.
 
 ### If accepted: tasks (draft)
 

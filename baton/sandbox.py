@@ -687,6 +687,7 @@ def sandbox_check_docker_command(
     memory_limit: str = "4g",
     extra_env: dict[str, str] | None = None,
     docker_bin: str | None = None,
+    read_only: bool = True,
 ) -> list[str]:
     """`docker run` argv for one owner-defined named check (GN-129).
 
@@ -695,6 +696,11 @@ def sandbox_check_docker_command(
     published), no sign-in volume and no provider configuration, dropped Linux
     capabilities, `no-new-privileges`, PID and memory caps. `cmd` is the
     owner's argument list; it never goes through a shell.
+
+    `read_only=False` mounts the folder writable: the local harness's approved
+    `run_command` (GN-181) uses this same container, so a command may change the
+    chosen folder but nothing else and reach no network. On Linux it then runs as
+    the host user, so `--cap-drop=ALL` can still write and files keep their owner.
     """
     if not cmd:
         raise ValueError("A named check needs a command.")
@@ -711,9 +717,13 @@ def sandbox_check_docker_command(
         "--security-opt=no-new-privileges:true",
         f"--pids-limit={pids_limit}",
         f"--memory={memory_limit}",
-        "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE},readonly",
-        "-w", CONTAINER_WORKSPACE, *GIT_SAFE_WORKSPACE,
     ]
+    if not read_only and hasattr(os, "getuid") and hasattr(os, "getgid"):
+        args.extend(["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"])
+    args.extend([
+        "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}" + (",readonly" if read_only else ""),
+        "-w", CONTAINER_WORKSPACE, *GIT_SAFE_WORKSPACE,
+    ])
     for k, v in (extra_env or {}).items():
         upper = k.upper()
         if upper.startswith(_FORBIDDEN_SANDBOX_ENV_PREFIXES) or "TOKEN" in upper or "SECRET" in upper or "KEY" in upper:

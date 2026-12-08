@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 
 from baton import github, local_harness, models, web
 from baton.config import Settings
+from test_gn181_harness_command_container import FakeSandbox
 from test_models import model_item, write_config
 
 
@@ -372,6 +373,8 @@ def test_harness_permissions_write_deny_allow_and_command_env_isolation(tmp_path
         write_config(tmp_path, [model_item(tmp_path, "one", port=port)])
         app = web.create_app(Settings(data_dir=tmp_path, lang="en", self_update=False, chat_scratch=str(scratch)))
         app.state.local_harness.notify_delay = 0  # disable background timer in tests
+        # GN-181: run_command goes through `docker run`; a fake docker stands in.
+        app.state.local_harness.command_sandbox = FakeSandbox()
 
         def run_turn_and_answer(client: TestClient, headers: dict, allow: bool) -> tuple[list[dict], list[int]]:
             statuses: list[int] = []
@@ -422,7 +425,7 @@ def test_harness_permissions_write_deny_allow_and_command_env_isolation(tmp_path
             assert st == [200, 404]
             assert (scratch / "out.txt").read_text(encoding="utf-8") == "hello"
 
-            # 3. Allow run_command -> executes with sanitized agent_env() (no Baton/GitHub secrets)
+            # 3. Allow run_command -> `docker` runs with sanitized agent_env() (no Baton/GitHub secrets)
             mode["scenario"] = "allow_cmd"
             evs, st = run_turn_and_answer(client, headers, allow=True)
             assert st == [200, 404]

@@ -17,9 +17,13 @@ Security boundaries:
   - Workspace file tools are strictly confined via ``os.path.realpath`` inside
     an owner-allowlisted folder from ``ctx.chat_folders()`` (never an arbitrary
     browser path). ``search_files`` skips ``.env*`` files.
-  - ``run_command`` runs with ``agent_env()`` (zero ``BATON_*`` or GitHub
-    tokens), a 60-second timeout, bounded output, and full process-tree teardown
-    (Windows Job Objects / POSIX process groups).
+  - ``run_command`` runs in a Docker container with no network
+    (``--network=none``) and only the chosen folder mounted at ``/workspace``
+    (GN-181, ``CommandSandbox``); when that container is not ready it refuses
+    and runs nothing on this computer. The ``docker`` client gets ``agent_env()``
+    (zero ``BATON_*`` or GitHub tokens), a 60-second timeout, bounded output,
+    and full process-tree teardown plus ``docker rm -f`` on timeout or cancel.
+    The owner's own tools (``~/.baton/tools``) stay on the host: they are his code.
   - External web content is wrapped with an untrusted-data framing banner.
 """
 
@@ -38,7 +42,6 @@ import operator
 import os
 import re
 import secrets
-import shutil
 import socket
 import subprocess
 import threading
@@ -58,6 +61,12 @@ from .harness_trace import Tracer
 from .tool_registry import Tool, ToolContext, ToolRegistry
 from .chat_plan import normalize as normalize_plan
 from .user_tools import UserToolError
+from .sandbox import (
+    DEFAULT_AGENTS_SANDBOX_IMAGE,
+    sandbox_check_docker_command,
+    sandbox_setup,
+    stop_container,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -849,21 +858,73 @@ def write_file_apply(workspace: Path, rel_path: str, content: str) -> str:
     return f"Wrote {len(content.encode('utf-8'))} bytes to {display}."
 
 
+# What each missing piece means for an approved command (GN-181). The model
+# reads this and passes it on, so it says what to do, not just what failed.
+_COMMAND_SETUP_TEXT = {
+    "install": "Docker is not installed on this computer.",
+    "start": "Docker Desktop is not running: start it and try again.",
+    "image": "The sandbox image is not built: run `{command}`.",
+}
+
+
+class CommandSandbox:
+    """Where the harness's approved `run_command` runs (GN-181).
+
+    A throwaway container from the agents' image, built like a named check
+    (`sandbox_check_docker_command`): no network at all, only the chosen folder
+    mounted (writable) at `/workspace`, no sign-in volume, dropped capabilities,
+    PID and memory caps. Tests replace it with a fake `docker`.
+    """
+
+    def __init__(self, image: str = DEFAULT_AGENTS_SANDBOX_IMAGE, *, docker_bin: str | None = None) -> None:
+        self.image = image or DEFAULT_AGENTS_SANDBOX_IMAGE
+        self.docker_bin = docker_bin
+
+    def missing(self) -> list[dict[str, str]]:
+        """What is still missing before a command can run; empty when ready."""
+        # Any agent with a profile works: with `signin=False` only Docker and
+        # the image are checked, never a sign-in volume.
+        return sandbox_setup("claude-code", self.image, signin=False)
+
+    def argv(self, folder: Path, command: str, container_name: str) -> list[str]:
+        # `sh -c` runs inside the container; on the host the argv goes straight
+        # to `docker`, never through cmd.exe or a host shell.
+        return sandbox_check_docker_command(
+            folder, ["sh", "-c", command], container_name=container_name,
+            image=self.image, docker_bin=self.docker_bin, read_only=False,
+        )
+
+    def stop(self, container_name: str) -> None:
+        # Killing the `docker` client does not always stop the container.
+        stop_container(container_name)
+
+    def not_ready_text(self, steps: list[dict[str, str]]) -> str:
+        parts = [
+            _COMMAND_SETUP_TEXT.get(item.get("step", ""), "The command container is not ready ({step}).")
+            .replace("{command}", item.get("command") or "")
+            .replace("{step}", item.get("step") or "")
+            for item in steps
+        ]
+        return ("Commands run in a Docker container with no network, and it is not ready: "
+                + " ".join(parts) + " Nothing ran on this computer.")
+
+
 def run_command_exec(workspace: Path, command: str, *, run: "HarnessRun") -> str:
-    """Run an owner-approved command inside `workspace` with sanitized `agent_env()`."""
+    """Run an owner-approved command in a no-network container with only `workspace` mounted (GN-181)."""
     cmd = str(command or "").strip()
     if not cmd or len(cmd) > 4000:
         raise ToolError("Command must be between 1 and 4000 characters.")
     root = Path(os.path.realpath(workspace))
-    if os.name == "nt":
-        comspec = os.environ.get("ComSpec") or "cmd.exe"
-        # Pass a raw command line with /s so list2cmdline never escapes inner
-        # quotes into `\"` (which cmd.exe treats literally).
-        argv: Any = f'"{comspec}" /d /s /c "{cmd}"'
-        popen_extra: dict[str, Any] = {"executable": comspec, **_NO_WINDOW}
-    else:
-        argv = [shutil.which("sh") or "/bin/sh", "-c", cmd]
-        popen_extra = {"start_new_session": True}
+    box = run.command_sandbox
+    steps = box.missing()
+    if steps:
+        raise ToolError(box.not_ready_text(steps))
+    container_name = f"baton-harness-{secrets.token_hex(6)}"
+    try:
+        argv = box.argv(root, cmd, container_name)
+    except ValueError as exc:   # hardlinks in the folder: refused before mounting
+        raise ToolError(str(exc)) from exc
+    popen_extra: dict[str, Any] = dict(_NO_WINDOW) if os.name == "nt" else {"start_new_session": True}
 
     try:
         proc = subprocess.Popen(
@@ -917,6 +978,10 @@ def run_command_exec(workspace: Path, command: str, *, run: "HarnessRun") -> str
     finally:
         run.set_active_proc(None)
         close_job(proc)
+        # `cancel()` may kill the client itself before the loop sees the flag.
+        cancelled = cancelled or run.cancelled.is_set()
+        if cancelled or timed_out:
+            box.stop(container_name)
         reader.join(timeout=2.0)
 
     output = chunks.decode("utf-8", errors="replace").strip()
@@ -1212,8 +1277,11 @@ class HarnessRun:
         notify_delay: float = PERMISSION_NOTIFY_DELAY,
         on_permission_wait: Callable[[str, str, str], None] | None = None,
         tools: ToolRegistry | None = None,
+        command_sandbox: CommandSandbox | None = None,
     ) -> None:
         self.id = secrets.token_urlsafe(12)
+        # Where an approved run_command runs (GN-181).
+        self.command_sandbox = command_sandbox or CommandSandbox()
         # Fixed for the whole turn: Baton's tools plus the owner's own that are on.
         self.tools = tools or TOOLS
         self.plan: list[dict[str, str]] | None = None   # set by update_plan
@@ -1367,8 +1435,10 @@ class LocalHarnessManager:
         http_client_factory: Callable[[float], httpx.Client] = _default_http_client,
         resolve_fn: Callable[..., list[Any]] = socket.getaddrinfo,
         owner_tools: Callable[[], list[Tool]] | None = None,
+        command_sandbox: CommandSandbox | None = None,
     ) -> None:
         self._lock = threading.Lock()
+        self.command_sandbox = command_sandbox or CommandSandbox()
         self._runs: dict[str, HarnessRun] = {}
         self.owner_tools = owner_tools     # the owner's enabled tools (baton/user_tools.py)
         self.on_permission_wait = on_permission_wait
@@ -1408,6 +1478,7 @@ class LocalHarnessManager:
                 notify_delay=self.notify_delay,
                 on_permission_wait=self.on_permission_wait,
                 tools=tools,
+                command_sandbox=self.command_sandbox,
             )
             self._runs[run.id] = run
             return run

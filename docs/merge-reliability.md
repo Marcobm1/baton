@@ -242,3 +242,15 @@ the PR open as before. Rejected alternatives: fixing in the same task and pushin
 long task holding the repository for two CI rounds, and two runs' work under one log and report);
 starting the round with the review agent (a different agent would redo the author's reasoning).
 Tests: `tests/test_gn176_fix_round.py`.
+
+### GN-183
+
+Fix the flaky `test_gn116_usage_limit::test_send_at_reset_sends_the_last_message_again_once_and_it_is_saved`.
+It failed on main's Windows run on 2026-12-07 (`assert None == <reset time>` after a restart) and passed on re-run.
+Check: the test passes 30 runs in a row locally; `pytest -q` passes.
+
+### GN-184 to GN-187: preflight in the other repositories
+
+Add `.baton/preflight.json` (format: Baton's own file, GN-172) to Town Hall, Cairn, Honeypot Awareness and the personal
+website, with the quick checks their CI runs (lint, fast tests or build, `baton check STATUS.md` where it has a map).
+Keep each check under two minutes; long suites stay in CI. Check: every command passes on the repository's main branch.

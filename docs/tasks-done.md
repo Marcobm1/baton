@@ -79,6 +79,8 @@ to these IDs; agents do not need to read it.
 - [x] [GN-138] 2026-12-07 Confirm mode on the host: propose how approved commands stop running as the host Windows user (docs only, Marco decides)
 - [x] [GN-140] 2026-12-07 "Send at reset" survives a Huo restart
 - [x] [GN-143] 2026-12-07 Tasks page: drag to reorder only; remove the checkboxes, the up/down arrows and the bulk bar
+- [x] [GN-144] 2026-12-08 (Marco) Decide how Confirm leaves the host (after: GN-138)
+  Marco: B, as recommended ([answers](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)); build tasks GN-178 to GN-182.
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
@@ -121,6 +123,8 @@ to these IDs; agents do not need to read it.
   Check: tests that a caught error raises the count and shows on the page; no secrets or full tracebacks in the page.
   Recommended: claude-code, sonnet, medium
 - [x] [GN-145] 2026-12-07 Local-model approval reminders reach Telegram
+- [x] [GN-75] 2026-12-08 (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
+  Done by Claude at Marco's request: `BATON_PUBLIC_URL` set to the Tailscale Serve address, Huo restarted, test sent (Telegram: ok).
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools
@@ -235,3 +239,4 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, medium
 - [x] [GN-176] 2026-12-07 One automatic fix round for a real CI failure (after: GN-172, GN-173)
 - [x] [GN-174] 2026-12-07 Map guard: check every project map after each merge, repair the known shapes, alert otherwise (after: GN-171)
+- [x] [GN-175] 2026-12-07 Left-open PRs stay mergeable; say when the queue waits on one (after: GN-174)

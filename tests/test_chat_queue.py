@@ -141,7 +141,7 @@ def test_codex_takes_send_now_into_the_running_turn(tmp_path, monkeypatch):
     with TestClient(app) as client:
         headers = {"X-Baton-CSRF": client.get("/chat?agent=codex").text.split('data-csrf="')[1].split('"')[0]}
         cid = client.post("/api/agents", json={"agent": "codex", "model": "gpt-6.2-sol", "effort": "high",
-                                               "folder": "scratch", "mode": "confirm"}, headers=headers).json()["id"]
+                                               "folder": "scratch", "mode": "host"}, headers=headers).json()["id"]
         chat = app.state.agent_chats.get(cid)
         client.post(f"/api/agents/{cid}/prompt", json={"text": "run echo hi"}, headers=headers)
         _wait(lambda: bool(chat.pending))
@@ -178,7 +178,7 @@ def test_claude_code_send_now_interrupts_and_continues(tmp_path, monkeypatch):
     with TestClient(app) as client:
         headers = {"X-Baton-CSRF": client.get("/chat?agent=claude-code").text.split('data-csrf="')[1].split('"')[0]}
         cid = client.post("/api/agents", json={"agent": "claude-code", "model": "claude-sonnet-4-6", "effort": "high",
-                                               "folder": "scratch", "mode": "confirm"}, headers=headers).json()["id"]
+                                               "folder": "scratch", "mode": "host"}, headers=headers).json()["id"]
         chat = app.state.agent_chats.get(cid)
         client.post(f"/api/agents/{cid}/prompt", json={"text": "write no.txt body"}, headers=headers)
         _wait(lambda: bool(chat.pending))

@@ -525,7 +525,10 @@ changes you can review with `git diff`.
 **Agent → Claude Code** and **Agent → Codex** run in Confirm mode over their
 native interactive protocols (`claude -p --input-format stream-json --permission-prompt-tool stdio`
 and `codex app-server`) with per-tool Allow/Deny and session resume persisted
-in SQLite.
+in SQLite. Their Confirm runs in the agent's own Docker container, the same one
+as All permissions, so an approved command reaches only the chosen folder;
+"On this computer" (mode `host`) is the explicit host choice, and the only one
+in a work folder ([docs/confirm-on-host.md](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 
 ## Configuration
 

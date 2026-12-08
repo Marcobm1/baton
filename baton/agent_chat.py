@@ -67,7 +67,13 @@ from .usage import record_gemini
 _log = logging.getLogger(__name__)
 
 CHAT_AGENT = "baton-chat"
-MODES = ("confirm", "full")
+# "confirm": asks before each action; "full": All permissions, in the container,
+# without asking; "host": "On this computer", today's Confirm on the host, the
+# owner's explicit choice (GN-144, docs/confirm-on-host.md).
+MODES = ("confirm", "full", "host")
+# Agents whose Confirm runs in their own container (GN-178). Gemini and OpenCode
+# follow in GN-179; until then their Confirm still runs on this computer.
+CONTAINER_CONFIRM_AGENTS = ("claude-code", "codex")
 EFFORTS = ("default", "none", "low", "medium", "high", "xhigh", "max")
 PERMISSION_TIMEOUT = 600          # seconds without an answer -> Deny
 MAX_PROMPT_CHARS = 20000
@@ -807,6 +813,25 @@ class AgentChats:
             return sandbox_setup(agent, self.agents_sandbox_image)
         return [{"step": "unsupported", "command": ""}]
 
+    def resolve_mode(self, agent: str, mode: str, *, work_folder: bool = False,
+                     resume_id: str = "") -> str:
+        """Where a Confirm conversation runs, by Marco's GN-144 answers (GN-178).
+
+        For Claude Code and Codex, Confirm runs in the agent's container, except:
+        a work folder keeps Confirm on this computer (answer 4), and a session
+        saved on this computer resumes only there (answer 5). Both become "host".
+        Any other mode, and any other agent, stays as asked.
+        """
+        if mode != "confirm" or agent not in CONTAINER_CONFIRM_AGENTS:
+            return mode
+        if work_folder:
+            return "host"
+        if resume_id:
+            saved = self.session(agent, resume_id)
+            if saved is not None and saved.get("place", "host") != "container":
+                return "host"
+        return mode
+
     def sessions(self, agent: str, *, limit: int = 15) -> list[dict]:
         """Recent resumable sessions saved for `agent` in baton.sqlite3."""
         if self.data_dir is None or agent not in ("claude-code", "codex"):
@@ -821,7 +846,8 @@ class AgentChats:
         return db.get_chat_session(self.data_dir, agent, session_id)
 
     def _save_session(self, agent: str, folder_key: str, folder_label: str,
-                      model: str, effort: str, session_id: str, title: str) -> None:
+                      model: str, effort: str, session_id: str, title: str,
+                      place: str = "host") -> None:
         if self.data_dir is None or not session_id:
             return
         from . import db
@@ -834,6 +860,7 @@ class AgentChats:
             model=model,
             effort=effort,
             title=title,
+            place=place,
         )
 
     def _ensure_reaper(self) -> None:
@@ -936,18 +963,29 @@ class AgentChats:
                 if hardlinks:
                     raise ChatError("ag_full_hardlink", ", ".join(hardlinks))
                 isolated = True
-            elif mode != "confirm":
+            elif mode == "confirm":
+                # Confirm in the agent's container (GN-178): the same container as All
+                # permissions, but the CLI keeps asking. Never a silent fallback to this
+                # computer: "On this computer" is the owner's own choice ("host").
+                if not self.sandbox_ready(agent):
+                    raise ChatError("ag_confirm_off_agent")
+                hardlinks = find_hardlinks(folder)
+                if hardlinks:
+                    raise ChatError("ag_confirm_hardlink", ", ".join(hardlinks))
+                isolated = True
+            elif mode != "host":
                 raise ChatError("ag_full_off_agent")
             self._reap()
             env = agent_env()
+            place = "container" if isolated else "host"
 
             def _on_session(sid: str, title: str) -> None:
-                self._save_session(agent, folder_key, folder_label, model, effort, sid, title)
+                self._save_session(agent, folder_key, folder_label, model, effort, sid, title, place)
 
             if agent == "claude-code":
                 from .chat_claude import ClaudeChat, claude_chat_command
-                if mode == "full":
-                    inner = claude_chat_command(model, effort, resume_id, binary="claude", mode="full")
+                if isolated:
+                    inner = claude_chat_command(model, effort, resume_id, binary="claude", mode=mode)
                     assert inner is not None
                     command, container_name, session_cwd = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
                 else:
@@ -964,7 +1002,7 @@ class AgentChats:
                 )
             else:
                 from .chat_codex import CodexChat, codex_chat_command
-                if mode == "full":
+                if isolated:
                     inner = ["codex", "app-server"]
                     command, container_name, session_cwd = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
                 else:
@@ -1031,7 +1069,8 @@ class AgentChats:
                 if not command:
                     raise ChatError("ag_full_off")
                 isolated = True
-        elif mode == "confirm":
+        elif mode in ("confirm", "host"):
+            # Gemini and OpenCode: Confirm still runs on this computer (GN-179 moves it).
             command = (self.gemini_command if agent == "gemini" else self.command)()
             if not command:
                 raise ChatError("ag_unavailable_gemini" if agent == "gemini" else "ag_unavailable")

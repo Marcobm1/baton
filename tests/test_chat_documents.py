@@ -135,7 +135,7 @@ def test_the_page_reads_a_file_before_sending_and_an_agent_gets_its_path(env):  
     # 2. Sent to an agent: the text is saved for it and the message carries the path.
     made = client.post("/api/agents", headers=headers, json={
         "agent": "opencode", "model": "local-inkling/inkling-2-mini", "effort": "low",
-        "folder": "scratch", "mode": "confirm"}).json()
+        "folder": "scratch", "mode": "host"}).json()
     sent = client.post(f"/api/agents/{made['id']}/prompt", headers=headers, json={
         "text": "resume esto", "documents": [{"name": info["name"], "kind": "pdf", "text": info["text"]}]})
     assert sent.status_code == 202, sent.text
@@ -165,7 +165,7 @@ def test_the_page_reads_a_file_before_sending_and_an_agent_gets_its_path(env):  
 def _attach_and_reopen(client, app, headers, agent, model, outside):
     """Attach a document, then have the agent open it and a file that was never attached."""
     made = client.post("/api/agents", headers=headers, json={
-        "agent": agent, "model": model, "effort": "low", "folder": "scratch", "mode": "confirm"}).json()
+        "agent": agent, "model": model, "effort": "low", "folder": "scratch", "mode": "host"}).json()
     chat = app.state.agent_chats.get(made["id"])
     client.post(f"/api/agents/{made['id']}/prompt", headers=headers,
                 json={"text": "guarda esto", "documents": [{"name": "nota.md", "text": "clave MANDARINA"}]})

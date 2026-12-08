@@ -81,6 +81,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-143] 2026-12-07 Tasks page: drag to reorder only; remove the checkboxes, the up/down arrows and the bulk bar
 - [x] [GN-144] 2026-12-08 (Marco) Decide how Confirm leaves the host (after: GN-138)
   Marco: B, as recommended ([answers](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)); build tasks GN-178 to GN-182.
+- [x] [GN-178] 2026-12-08 Confirm runs in the agent's container for Claude Code and Codex (after: GN-144)
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

@@ -129,14 +129,14 @@ def test_claude_chat_confirm_approvals_scrubbing_and_resume_across_restart(tmp_p
         # Unknown resume session id is refused with 400.
         r_bad_resume = client.post("/api/agents", json={
             "agent": "claude-code", "model": "claude-sonnet-4-6",
-            "effort": "low", "folder": "scratch", "mode": "confirm", "resume": "nonexistent",
+            "effort": "low", "folder": "scratch", "mode": "host", "resume": "nonexistent",
         }, headers=headers)
         assert r_bad_resume.status_code == 400
 
         # Start Claude Code Confirm session.
         r = client.post("/api/agents", json={
             "agent": "claude-code", "model": "claude-sonnet-4-6",
-            "effort": "high", "folder": "scratch", "mode": "confirm",
+            "effort": "high", "folder": "scratch", "mode": "host",
         }, headers=headers)
         assert r.status_code == 200, r.text
         cid = r.json()["id"]
@@ -196,7 +196,7 @@ def test_claude_chat_confirm_approvals_scrubbing_and_resume_across_restart(tmp_p
 
         r_res = client2.post("/api/agents", json={
             "agent": "claude-code", "model": "claude-sonnet-4-6",
-            "effort": "high", "folder": "scratch", "mode": "confirm", "resume": sid,
+            "effort": "high", "folder": "scratch", "mode": "host", "resume": sid,
         }, headers=headers2)
         assert r_res.status_code == 200, r_res.text
         assert r_res.json()["resumed"] is True
@@ -217,7 +217,7 @@ def test_claude_chat_fails_closed_on_bypass_permission_mode(tmp_path, monkeypatc
         csrf = page.split('data-csrf="')[1].split('"')[0]
         r = client.post("/api/agents", json={
             "agent": "claude-code", "model": "claude-sonnet-4-6",
-            "effort": "low", "folder": "scratch", "mode": "confirm",
+            "effort": "low", "folder": "scratch", "mode": "host",
         }, headers={"X-Baton-CSRF": csrf})
         assert r.status_code == 502
         assert "bypassPermissions" in r.json()["detail"]
@@ -245,7 +245,7 @@ def test_codex_chat_app_server_approvals_scrubbing_and_resume_across_restart(tmp
         # Start Codex app-server session.
         r = client.post("/api/agents", json={
             "agent": "codex", "model": "gpt-6.2-sol",
-            "effort": "high", "folder": "scratch", "mode": "confirm",
+            "effort": "high", "folder": "scratch", "mode": "host",
         }, headers=headers)
         assert r.status_code == 200, r.text
         cid = r.json()["id"]
@@ -306,7 +306,7 @@ def test_codex_chat_app_server_approvals_scrubbing_and_resume_across_restart(tmp
 
         r_res = client2.post("/api/agents", json={
             "agent": "codex", "model": "gpt-6.2-sol",
-            "effort": "high", "folder": "scratch", "mode": "confirm", "resume": tid,
+            "effort": "high", "folder": "scratch", "mode": "host", "resume": tid,
         }, headers=headers2)
         assert r_res.status_code == 200, r_res.text
         assert r_res.json()["resumed"] is True
@@ -329,7 +329,7 @@ def test_claude_cancel_timeout_and_sessions_auth(tmp_path, monkeypatch):
 
         r = client.post("/api/agents", json={
             "agent": "claude-code", "model": "claude-sonnet-4-6",
-            "effort": "low", "folder": "scratch", "mode": "confirm",
+            "effort": "low", "folder": "scratch", "mode": "host",
         }, headers=headers)
         assert r.status_code == 200
         cid = r.json()["id"]

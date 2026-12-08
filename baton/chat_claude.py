@@ -65,7 +65,11 @@ def claude_chat_command(
     binary: str | None = None,
     mode: str = "confirm",
 ) -> list[str] | None:
-    """Build the argv for an interactive Claude Code session (Confirm or isolated Full)."""
+    """Build the argv for an interactive Claude Code session.
+
+    Only "full" (always inside the container) skips the questions. "confirm" (in the
+    container, GN-178) and "host" (on this computer) both ask before each action.
+    """
     exe = binary if binary is not None else find_claude()
     if not exe:
         return None

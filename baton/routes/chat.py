@@ -15,7 +15,9 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from ..agent_chat import CHAT_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated
+from ..agent_chat import (
+    CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated,
+)
 from ..chat_context import CompactError
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from .. import chat_approvals, chat_handover, chat_limit, chat_resend, chat_steps, chat_workers, db, quotas
@@ -585,6 +587,23 @@ async def _check_full_model(ctx: AppContext, agent: str, model: str, *, setup: b
     return local_models
 
 
+async def _check_confirm_container(ctx: AppContext, agent: str, mode: str) -> None:
+    """Confirm in the agent's container (GN-178): what is missing, step by step, and
+    that "On this computer" is the other choice. Never a silent switch to the host."""
+    if mode != "confirm" or agent not in CONTAINER_CONFIRM_AGENTS:
+        return
+    steps = await asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent)
+    if steps:
+        raise HTTPException(403, f"{setup_text(ctx.t, steps)} {ctx.t['ag_confirm_host_hint']}")
+
+
+# What the owner gets a 403 for when a conversation cannot start in the chosen mode.
+_MODE_REFUSALS = (
+    "ag_full_off", "ag_full_off_agent", "ag_full_abliterated", "ag_full_local_only", "ag_full_hardlink",
+    "ag_confirm_off_agent", "ag_confirm_hardlink",
+)
+
+
 @router.post("/api/agents")
 async def agents_create(request: Request, ctx: AppContext = CTX):
     """Start a conversation. Agent, folder, model, effort and permission
@@ -620,6 +639,11 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         # All permissions mounts the folder writable in the container. A work folder
         # (a whole Desktop) is too much to hand over that way; Confirm asks per action.
         raise HTTPException(403, ctx.t["ag_full_folder"])
+    # Confirm runs in the agent's container, except in a work folder and for a session
+    # saved on this computer: those stay "On this computer" (GN-144 answers 4 and 5).
+    mode = ctx.agent_chats.resolve_mode(
+        agent, mode, work_folder=folder.get("kind") == "folder", resume_id=resume)
+    await _check_confirm_container(ctx, agent, mode)
     # The canonical folder (junctions and links resolved) is what the agent gets.
     path = Path(os.path.realpath(path))
     try:
@@ -628,9 +652,7 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
             agent, local_models=local_models, folder_key=folder["key"], resume_id=resume,
         )
     except ChatError as exc:
-        status = 403 if exc.key in (
-            "ag_full_off", "ag_full_off_agent", "ag_full_abliterated", "ag_full_local_only", "ag_full_hardlink"
-        ) else (502 if exc.key == "ag_err_start" else 409)
+        status = 403 if exc.key in _MODE_REFUSALS else (502 if exc.key == "ag_err_start" else 409)
         raise _agent_error(ctx, exc, status) from exc
 
     existing = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id) if thread_id else None
@@ -999,18 +1021,22 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     mode = str(body.get("mode") or "")
     if mode not in MODES:
         raise HTTPException(400, "Unknown permission mode")
+    folder_key, folder_label = getattr(chat, "_notes_folder", ("", chat.folder_label))
+    folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
+    work_folder = (folders.get(folder_key) or {}).get("kind") == "folder"
+    # In a work folder Confirm stays on this computer (GN-144 answer 4).
+    mode = ctx.agent_chats.resolve_mode(chat.agent, mode, work_folder=work_folder)
     if mode == chat.mode:
         return JSONResponse(_chat_payload(chat))
     if chat.busy or chat.queue_state()["items"]:
         raise _agent_error(ctx, SettingsError("ag_settings_busy"))
-    folder_key, folder_label = getattr(chat, "_notes_folder", ("", chat.folder_label))
     local_models: list[dict] | None = None
     if mode == "full":
         # The same checks as at the start: model, container, folder.
         local_models = await _check_full_model(ctx, chat.agent, chat.model, setup=True)
-        folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
-        if (folders.get(folder_key) or {}).get("kind") == "folder":
+        if work_folder:
             raise HTTPException(403, ctx.t["ag_full_folder"])
+    await _check_confirm_container(ctx, chat.agent, mode)
     tid = getattr(chat, "_thread_id", "")
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
     thread = await asyncio.to_thread(ctx.chat_history.get_thread, tid) if tid else None
@@ -1020,7 +1046,7 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
             chat.agent, local_models=local_models, folder_key=folder_key,
         )
     except ChatError as exc:
-        status = 403 if exc.key.startswith("ag_full") else (502 if exc.key == "ag_err_start" else 409)
+        status = 403 if exc.key in _MODE_REFUSALS else (502 if exc.key == "ag_err_start" else 409)
         raise _agent_error(ctx, exc, status) from exc
     await asyncio.to_thread(ctx.agent_chats.close, chat.id)
     if tid:

@@ -2,7 +2,8 @@
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import replace
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 META_KEY = "notify_preferences"
@@ -21,6 +22,8 @@ class NotificationPreferences:
     quiet_zone: str = DEFAULT_ZONE
     quiet_failures: bool = False
     muted_repos: str = ""
+    chats: bool = True          # one line when a long chat turn, a goal or the usage limit ends (GN-158)
+    muted_until: str = ""       # timed mutes, one "owner/repo <unix seconds>" per line (GN-158)
 
     def __post_init__(self) -> None:
         if self.task_mode not in TASK_MODES:
@@ -35,12 +38,54 @@ class NotificationPreferences:
             raise ValueError("ntf_invalid_zone") from exc
         if any(not _REPO.fullmatch(repo) for repo in self.muted_repos.split()):
             raise ValueError("ntf_invalid_repos")
+        if any(self._timed(line) is None for line in self.muted_until.splitlines() if line.strip()):
+            raise ValueError("ntf_invalid_repos")
+        if not isinstance(self.chats, bool):
+            raise ValueError("ntf_invalid_mode")
         if not isinstance(self.quiet_enabled, bool) or not isinstance(self.quiet_failures, bool):
             raise ValueError("ntf_invalid_hours")
 
     def allows_task(self, status: str, repo: str) -> bool:
         selected = self.task_mode == "all" or (self.task_mode == "failures" and status == "failed")
-        return selected and repo.lower() not in self.muted_repos.lower().split()
+        return selected and not self.is_muted(repo)
+
+    @staticmethod
+    def _timed(line: str) -> tuple[str, float] | None:
+        parts = line.split()
+        if len(parts) != 2 or not _REPO.fullmatch(parts[0]):
+            return None
+        try:
+            return parts[0].lower(), float(parts[1])
+        except ValueError:
+            return None
+
+    def timed_mutes(self, now: float | None = None) -> dict[str, float]:
+        """Repo -> when its timed mute ends, for the mutes still running."""
+        moment = datetime.now().timestamp() if now is None else now
+        found = (self._timed(line) for line in self.muted_until.splitlines() if line.strip())
+        return {repo: until for repo, until in filter(None, found) if until > moment}
+
+    def is_muted(self, repo: str, now: float | None = None) -> bool:
+        repo = repo.lower()
+        return repo in self.muted_repos.lower().split() or repo in self.timed_mutes(now)
+
+    def with_mute(self, repo: str, until: float | None, now: float | None = None) -> "NotificationPreferences":
+        """A copy with `repo` muted until that time (None lifts it); lapsed mutes are dropped."""
+        if not _REPO.fullmatch(repo):
+            raise ValueError("ntf_invalid_repos")
+        mutes = {r: u for r, u in self.timed_mutes(now).items() if r != repo.lower()}
+        if until is not None:
+            mutes[repo.lower()] = until
+        return replace(self, muted_until="\n".join(f"{r} {u:.0f}" for r, u in sorted(mutes.items())))
+
+    def tomorrow(self, now: datetime | None = None) -> float:
+        """Next 08:00 in the quiet-hours zone: "until tomorrow"."""
+        zone = ZoneInfo(self.quiet_zone)
+        local = datetime.now(zone) if now is None else now.astimezone(zone)
+        morning = local.replace(hour=8, minute=0, second=0, microsecond=0)
+        if morning <= local:
+            morning = (morning.replace(tzinfo=None) + timedelta(days=1)).replace(tzinfo=zone)
+        return morning.timestamp()
 
     def is_quiet(self, now: datetime | None = None) -> bool:
         if not self.quiet_enabled:

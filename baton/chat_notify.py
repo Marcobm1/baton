@@ -1,0 +1,92 @@
+"""One Telegram line when a chat turn, a goal or the usage limit ends (GN-158).
+
+`attach` wraps a chat's `emit` and watches its events. Nothing here sends: it
+calls `on_event` with a small dict and `Notifier.notify_chat` decides (settings,
+mutes, quiet hours). It never reads a conversation beyond the clipped first
+lines of the last answer."""
+
+import logging
+import threading
+import time
+from typing import Any, Callable
+
+LONG_TURN_SECONDS = 120.0
+# Goal endings that need the owner; "message" (he wrote) and "closed" (he left) do not.
+_GOAL_QUIET = frozenset({"message", "closed"})
+_log = logging.getLogger(__name__)
+
+
+def watched(chat: Any) -> bool:
+    """True while a page holds the chat's event stream open (see `viewing`)."""
+    return int(getattr(chat, "viewers", 0) or 0) > 0
+
+
+class viewing:
+    """Context manager the event stream of the page wraps itself in."""
+
+    def __init__(self, chat: Any):
+        self.chat = chat
+
+    def __enter__(self) -> "viewing":
+        lock = _lock(self.chat)
+        with lock:
+            self.chat.viewers = int(getattr(self.chat, "viewers", 0) or 0) + 1
+        return self
+
+    def __exit__(self, *exc: Any) -> None:
+        with _lock(self.chat):
+            self.chat.viewers = max(0, int(getattr(self.chat, "viewers", 0) or 0) - 1)
+
+
+_LOCKS = threading.Lock()
+
+
+def _lock(chat: Any) -> threading.Lock:
+    with _LOCKS:
+        lock = getattr(chat, "_viewers_lock", None)
+        if lock is None:
+            lock = chat._viewers_lock = threading.Lock()
+        return lock
+
+
+def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
+           *, clock: Callable[[], float] = time.time, long_turn: float = LONG_TURN_SECONDS) -> None:
+    state: dict[str, Any] = {"start": None, "limit": False, "text": ""}
+    orig = chat.emit
+
+    def info(kind: str, text: str, seconds: float = 0.0) -> dict[str, Any]:
+        folder_key = str(getattr(chat, "folder_key", "") or "")
+        return {"kind": kind, "chat_id": chat.id, "agent": chat.agent, "folder": chat.folder_label,
+                "repo": folder_key if "/" in folder_key else "", "text": text, "seconds": seconds}
+
+    def fire(payload: dict[str, Any]) -> None:
+        try:
+            on_event(payload)
+        except Exception as exc:
+            _log.warning("Chat notification hook failed (%s)", type(exc).__name__)
+
+    def emit(event_type: str, /, **data: Any) -> None:
+        orig(event_type, **data)
+        if event_type == "user":
+            if state["start"] is None:
+                state.update(start=clock(), limit=False, text="")
+        elif event_type == "text":
+            state["text"] = str(data.get("text") or "")   # the last piece is the answer's end
+        elif event_type == "error" and data.get("limit"):
+            state["limit"] = True
+            fire(info("limit", str(data.get("text") or "")))
+        elif event_type in ("done", "error"):
+            start, state["start"] = state["start"], None
+            goal = getattr(chat, "goal", None)
+            if event_type == "done" and start is not None and not (goal and goal.get("state") == "active"):
+                seconds = clock() - start
+                if seconds >= long_turn and not watched(chat) and data.get("reason") != "cancelled":
+                    fire(info("turn", state["text"], seconds))
+        elif event_type == "goal" and data.get("state") == "ended":
+            reason = str(data.get("reason") or "")
+            if reason in _GOAL_QUIET or (reason == "error" and state["limit"]):
+                return
+            kind = "goal_done" if reason == "done" else "goal_blocked"
+            fire(info(kind, str(data.get("detail") or data.get("objective") or ""), 0.0) | {"reason": reason})
+
+    chat.emit = emit

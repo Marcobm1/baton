@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Telegram when a long chat turn or goal ends; mute a repo for 2 h"
+next: "Patch review: line notes sent as a follow-up, \"Code only\" and change breakdown"
 updated: 2026-12-08
 updated_by: claude-code
 open_source: true
@@ -14,8 +14,8 @@ links:
 ---
 
 ## Done recently
+- 2026-12-08: GN-158: one Telegram line when a chat turn of 2+ minutes ends with no page open, a goal ends or the usage limit hits ("Chats" switch); "Mute this repo for 2 h / until tomorrow" ([docs](docs/chat-notifications.md)).
 - 2026-12-08: GN-181: the local harness's approved `run_command` runs in a `--network=none` container with only the folder mounted; not ready refuses ([docs](docs/confirm-on-host.md#built-gn-181-2026-12-08)).
-- 2026-12-08: GN-179: Confirm for Gemini and OpenCode runs in their containers too and still asks; OpenCode Go signs in through its GN-133 volume ([docs](docs/confirm-on-host.md#built-gn-179-2026-12-08)).
 - 2026-12-08: GN-180: the mode chip has a third row, "On this computer" (never pre-selected, offered even when the container is not ready); work folders and saved host sessions show only it ([docs](docs/confirm-on-host.md#built-gn-180-2026-12-08)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
@@ -35,12 +35,15 @@ links:
 ### Merge reliability (MR)
 ### Ideas from T3 Code, third pass (T3)
 - [ ] [GN-157] Chat list: "New reply" dot and Mark unread (after: GN-166)
-- [ ] [GN-158] Telegram when a long chat turn or goal ends; mute a repo for 2 h
+- [x] [GN-158] 2026-12-08 Telegram when a long chat turn or goal ends; mute a repo for 2 h
   One Telegram line when a chat turn of 2+ minutes ends with no page watching it, a goal is met or blocked, or the usage limit hits, under the GN-117 settings plus a "Chats" switch; "Mute this repo for 2 h / until tomorrow" next to the permanent mute.
   Spec: the GN-158 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
   Check: `pytest -q` with a new `tests/test_gn158_*.py` (a long turn sends one line, a short one none, a timed mute silences and then lapses).
   Recommended: claude-code, opus, medium
 - [ ] [GN-159] Patch review: line notes sent as a follow-up, "Code only" and change breakdown
+  Tap a line number to add a note (per task and commit); "N notes · Ask the agent to fix these" opens a prefilled follow-up, never auto-sent; new-side line numbers; "All / Code only" and a breakdown. Spec: GN-159 row of [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+  Check: `pytest -q` with a new `tests/test_gn159_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
+  Recommended: claude-code, opus, medium
 - [ ] [GN-161] Quota left on New task; "Run again at reset" for quota failures (after: GN-160)
 - [ ] [GN-162] "Work on this PR" for any open PR on the project page
 - [ ] [GN-163] Chat: the agent can ask questions with tappable options (after: GN-167)
@@ -64,9 +67,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-158: `chat_notify.py` (events -> `Notifier.notify_chat`), `viewing` around the chat event stream, `NotificationPreferences.chats/muted_until`, `/machines/notify/mute`; tests in `tests/test_gn158_chat_notify.py`.
 - 2026-12-08 (claude-code): GN-181: `CommandSandbox` in `local_harness.py`, `sandbox_check_docker_command(read_only=False)`; tests in `tests/test_gn181_harness_command_container.py`; checked live: no DNS, no route, writes reach the folder.
 - 2026-12-08 (claude-code): GN-179: Gemini and OpenCode in `CONTAINER_CONFIRM_AGENTS`, `AgentChats.confirm_setup`, `confirm_container_config`, `sandbox_docker_command(signin_volume=)`; tests in `tests/test_gn179_confirm_container.py`.
 - 2026-12-08 (claude-code): GN-180: host radio, `hostOnly`/`applyPlace` in `agents-chat.js`, `data-work-folder`/`data-place` on the page; tests in `tests/test_gn180_mode_chip.py`.
 - 2026-12-08 (claude-code): GN-178: mode `host`, `CONTAINER_CONFIRM_AGENTS`, `AgentChats.resolve_mode`, Codex `danger-full-access` + `untrusted` in the container, `chat_sessions.place`; tests in `tests/test_gn178_confirm_container.py`.
 - 2026-12-08 (claude-code): GN-183: the send-at-reset test now schedules the reset 6 s ahead, so the timer cannot fire before `scheduled` is read (30 runs green).
-- 2026-12-08 (claude-code): GN-75 done on the PC (public URL in `.env`, test notification ok); `baton-opencode-sandbox` rebuilt for GN-136 (sign-in left to Marco).

@@ -19,6 +19,7 @@ from ..agent_chat import (
     CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated,
 )
 from ..chat_context import CompactError
+from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from .. import chat_approvals, chat_handover, chat_limit, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
@@ -852,19 +853,21 @@ async def agents_events(request: Request, chat_id: str, after: int = Query(0, ge
 
     async def stream():
         position = after
-        while True:
-            events, more = await asyncio.to_thread(chat.wait, position, 15)
-            for event in events:
-                yield f"id: {event['seq']}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
-                if event.get("type") in ("done", "error", "closed"):
+        # GN-158: while this stream is open a page is watching, so no Telegram line.
+        with viewing(chat):
+            while True:
+                events, more = await asyncio.to_thread(chat.wait, position, 15)
+                for event in events:
+                    yield f"id: {event['seq']}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+                    if event.get("type") in ("done", "error", "closed"):
+                        await asyncio.to_thread(_sync_agent_thread, ctx, chat)
+                position += len(events)
+                if not more and position >= len(chat.events):
                     await asyncio.to_thread(_sync_agent_thread, ctx, chat)
-            position += len(events)
-            if not more and position >= len(chat.events):
-                await asyncio.to_thread(_sync_agent_thread, ctx, chat)
-                yield "event: idle\ndata: {}\n\n"
-                return
-            if not events:
-                yield ": still working\n\n"
+                    yield "event: idle\ndata: {}\n\n"
+                    return
+                if not events:
+                    yield ": still working\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

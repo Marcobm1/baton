@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -245,13 +246,15 @@ async def notify_preferences(
     quiet_zone: str = Form(DEFAULT_ZONE),
     quiet_failures: bool = Form(False),
     muted_repos: str = Form(""),
+    chats: bool = Form(False),
     csrf: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
     draft = dict(task_mode=task_mode, quiet_enabled=quiet_enabled, quiet_start=quiet_start,
                  quiet_end=quiet_end, quiet_zone=quiet_zone.strip() or DEFAULT_ZONE,
-                 quiet_failures=quiet_failures, muted_repos=muted_repos.strip())
+                 quiet_failures=quiet_failures, muted_repos=muted_repos.strip(), chats=chats,
+                 muted_until=ctx.notifier.preferences.muted_until)   # timed mutes have their own form
     try:
         preferences = NotificationPreferences(**draft)
     except ValueError as exc:
@@ -263,6 +266,35 @@ async def notify_preferences(
             notify_result={"ok": False, "msg": ctx.t[str(exc)]}, preferences_draft=draft,
         )
     await asyncio.to_thread(ctx.notifier.set_preferences, preferences)
+    return RedirectResponse("/machines?notify=preferences#notify", status_code=303)
+
+
+@router.post("/machines/notify/mute", response_class=HTMLResponse)
+async def notify_mute(
+    request: Request,
+    repo: str = Form(""),
+    duration: str = Form("2h"),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """GN-158: "Mute this repo for 2 h / until tomorrow" next to the permanent mute ("off" lifts it)."""
+    ctx.check_post(request, csrf)
+    prefs = ctx.notifier.preferences
+    now = time.time()
+    until = {"2h": now + 7200, "tomorrow": prefs.tomorrow(), "off": None}.get(duration, False)
+    try:
+        if until is False:
+            raise ValueError("ntf_invalid_mode")
+        updated = prefs.with_mute(repo.strip(), until, now)
+    except ValueError as exc:
+        cards = await asyncio.to_thread(ctx.machines.list_machines)
+        active = await asyncio.to_thread(ctx.alerts.active_alerts)
+        recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
+        return await _render_machines(
+            request, ctx, cards=cards, active=active, recent=recent, status_code=400,
+            notify_result={"ok": False, "msg": ctx.t[str(exc)]},
+        )
+    await asyncio.to_thread(ctx.notifier.set_preferences, updated)
     return RedirectResponse("/machines?notify=preferences#notify", status_code=303)
 
 

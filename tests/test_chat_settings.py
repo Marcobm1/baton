@@ -20,7 +20,7 @@ EN, ES = strings("en"), strings("es")
 
 
 def _start(client, headers, **body):
-    r = client.post("/api/agents", json={"folder": "scratch", "mode": "confirm", **body}, headers=headers)
+    r = client.post("/api/agents", json={"folder": "scratch", "mode": "host", **body}, headers=headers)
     assert r.status_code == 200, r.text
     return r.json()["id"], r.json()["thread_id"]
 

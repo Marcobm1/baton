@@ -114,7 +114,8 @@ def main() -> None:
             mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
             developer_instructions = str(params.get("developerInstructions") or "")
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
-            assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
+            assert pair in (("read-only", "untrusted"), ("danger-full-access", "never"),
+                            ("danger-full-access", "untrusted")), pair
             approval_policy = str(pair[1])
             thread_id = f"codex-thread-{uuid.uuid4().hex[:8]}"
             thread_settings["model"] = params.get("model") or thread_settings["model"]
@@ -129,7 +130,8 @@ def main() -> None:
             mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
             developer_instructions = str(params.get("developerInstructions") or "")
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
-            assert pair in (("read-only", "untrusted"), ("danger-full-access", "never")), pair
+            assert pair in (("read-only", "untrusted"), ("danger-full-access", "never"),
+                            ("danger-full-access", "untrusted")), pair
             approval_policy = str(pair[1])
             thread_id = str(params.get("threadId") or "")
             send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id}}})

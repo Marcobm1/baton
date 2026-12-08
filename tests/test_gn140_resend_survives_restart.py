@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from baton import chat_limit, chat_resend, db, web
 from test_agents_phase2 import _events, _make_app, _wait
 
-BODY = {"agent": "claude-code", "model": "claude-sonnet-4-6", "effort": "low", "folder": "scratch", "mode": "confirm"}
+BODY = {"agent": "claude-code", "model": "claude-sonnet-4-6", "effort": "low", "folder": "scratch", "mode": "host"}
 
 
 def _schedule(tmp_path, monkeypatch, body=None, *, wrote_after=False):

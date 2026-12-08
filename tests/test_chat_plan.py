@@ -35,7 +35,7 @@ def test_every_agents_list_becomes_the_same_plan():
 
 def start(client, headers, agent, model, **more):
     r = client.post("/api/agents", json={"agent": agent, "model": model, "effort": "low", "folder": "scratch",
-                                         "mode": "confirm", **more}, headers=headers)
+                                         "mode": "host", **more}, headers=headers)
     assert r.status_code == 200, r.text
     return r.json()
 

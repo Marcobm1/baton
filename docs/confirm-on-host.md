@@ -1,8 +1,8 @@
 # Confirm mode on the host: options (GN-138, 2026-12-07)
 
-**Status: proposal. Marco decides.** No code has changed. This page answers the
-open blocker in `STATUS.md`: in Confirm mode an approved command runs as the
-host Windows user.
+**Status: decided (option B, GN-144); being built.** GN-178 (Claude Code and
+Codex) is [built](#built-gn-178-2026-12-08). This page answered the blocker in
+`STATUS.md`: in Confirm mode an approved command ran as the host Windows user.
 
 ## The problem today
 
@@ -228,6 +228,44 @@ commands the owner switches to a container mode.
 5. Saved host sessions of Claude Code and Codex **resume only "On this computer"**, with the label.
 
 Build tasks: GN-178 to GN-182 (below, as mapped).
+
+### Built: GN-178 (2026-12-08)
+
+Confirm runs in the agent's container for **Claude Code and Codex**. Gemini and
+OpenCode follow in GN-179; their Confirm still runs on this computer.
+
+- **Modes.** `MODES` is now `confirm`, `full` and `host`. `host` is "On this
+  computer": today's Confirm on the host, for any agent, only when the owner
+  picks it. `confirm` for Claude Code and Codex starts the same container as
+  All permissions (`sandbox_agent_docker_command`: only the folder at
+  `/workspace`, the agent's own sign-in volume, `--cap-drop=ALL`,
+  `no-new-privileges`, no Docker socket), with the CLI's asking mode:
+  - Claude Code: `--permission-mode manual --permission-prompt-tool stdio`,
+    never `--dangerously-skip-permissions`; Baton still fails closed if Claude
+    reports a bypass mode;
+  - Codex: `sandbox: "danger-full-access"`, `approvalPolicy: "untrusted"`
+    (`CodexChat._policy`). The tests' fake app-server asks only under
+    `untrusted`; that **real Codex 0.172 still asks** with this pair is part of
+    Marco's live check (GN-182).
+- **Never a silent fallback.** When the container is not ready, Confirm is
+  refused (403) with the missing steps and one line offering "On this computer"
+  (answer 2). The page offers that choice in GN-180.
+- **Stays on this computer** (`AgentChats.resolve_mode`, used at start, on a
+  mode switch and by send-at-reset):
+  - a work folder: Confirm becomes `host` (answer 4); the Desktop is never
+    mounted;
+  - a saved session that lives on this computer: resuming it becomes `host`
+    (answer 5).
+- **Where a session lives.** `chat_sessions` has a `place` column, `host` or
+  `container`; rows from before GN-178 read as `host`. A session made in the
+  container resumes in the container.
+- **Same limits as All permissions:** folders with hardlinks are refused
+  (`ag_confirm_hardlink`); Codex gets no plan tool from Baton in the container
+  (this computer's Python is not there); files the owner attaches live in
+  Baton's data folder, outside the container.
+- **Tests:** `tests/test_gn178_confirm_container.py`, with a fake `docker`
+  wrapper and the fake CLIs. Tests of host behaviour now ask for `host`
+  explicitly.
 
 ### If accepted: tasks (draft)
 

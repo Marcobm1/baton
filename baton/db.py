@@ -96,6 +96,7 @@ _SCHEMA_SQL = (
         effort TEXT NOT NULL,
         title TEXT NOT NULL,
         updated_at REAL NOT NULL,
+        place TEXT NOT NULL DEFAULT 'host',
         PRIMARY KEY(agent, session_id)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_sessions_agent_updated ON chat_sessions(agent, updated_at DESC)",
@@ -392,6 +393,11 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "fix_of" not in cols:
         # GN-176: the task whose failed CI an automatic fix round follows up.
         conn.execute("ALTER TABLE tasks ADD COLUMN fix_of TEXT NOT NULL DEFAULT ''")
+    session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
+    if "place" not in session_cols:
+        # GN-178: where a saved session lives, "host" (this computer's profile) or
+        # "container" (the agent's sign-in volume). Older rows were Confirm on the host.
+        conn.execute("ALTER TABLE chat_sessions ADD COLUMN place TEXT NOT NULL DEFAULT 'host'")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")
@@ -548,8 +554,12 @@ def save_chat_session(
     title: str,
     updated_at: float | None = None,
     keep: int = 50,
+    place: str = "host",
 ) -> None:
-    """Persist minimal chat session metadata for resume (never stores credentials or transcripts)."""
+    """Persist minimal chat session metadata for resume (never stores credentials or transcripts).
+
+    `place` says where the session lives: "host" or "container" (GN-178).
+    """
     import time as _time
 
     if not session_id or not agent:
@@ -559,14 +569,15 @@ def save_chat_session(
     with connect(data_dir) as conn:
         conn.execute(
             "INSERT INTO chat_sessions "
-            "(session_id, agent, folder_key, folder_label, model, effort, title, updated_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+            "(session_id, agent, folder_key, folder_label, model, effort, title, updated_at, place) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(agent, session_id) DO UPDATE SET "
             "folder_key=excluded.folder_key, folder_label=excluded.folder_label, "
-            "model=excluded.model, effort=excluded.effort, "
+            "model=excluded.model, effort=excluded.effort, place=excluded.place, "
             "title=CASE WHEN excluded.title != '' THEN excluded.title ELSE chat_sessions.title END, "
             "updated_at=excluded.updated_at",
-            (session_id, agent, folder_key, folder_label, model, effort, clean_title, ts),
+            (session_id, agent, folder_key, folder_label, model, effort, clean_title, ts,
+             "container" if place == "container" else "host"),
         )
         conn.execute(
             "DELETE FROM chat_sessions WHERE agent = ? AND session_id NOT IN "
@@ -579,7 +590,7 @@ def list_chat_sessions(data_dir: Path, agent: str, *, limit: int = 15) -> list[d
     """List recent saved chat sessions for `agent`, newest first."""
     with connect(data_dir) as conn:
         rows = conn.execute(
-            "SELECT session_id, agent, folder_key, folder_label, model, effort, title, updated_at "
+            "SELECT session_id, agent, folder_key, folder_label, model, effort, title, updated_at, place "
             "FROM chat_sessions WHERE agent = ? ORDER BY updated_at DESC LIMIT ?",
             (agent, limit),
         ).fetchall()
@@ -590,7 +601,7 @@ def get_chat_session(data_dir: Path, agent: str, session_id: str) -> dict | None
     """Return one saved chat session by `(agent, session_id)`, or None."""
     with connect(data_dir) as conn:
         row = conn.execute(
-            "SELECT session_id, agent, folder_key, folder_label, model, effort, title, updated_at "
+            "SELECT session_id, agent, folder_key, folder_label, model, effort, title, updated_at, place "
             "FROM chat_sessions WHERE agent = ? AND session_id = ?",
             (agent, session_id),
         ).fetchone()

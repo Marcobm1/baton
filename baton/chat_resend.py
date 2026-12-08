@@ -83,9 +83,12 @@ def _resume_and_send(ctx: Any, tid: str, row: dict) -> str:
     if folder is None or (thread["mode"] == "full" and folder.get("kind") == "folder"):
         return "dropped"
     path = Path(os.path.realpath(folder["path"]))
+    # A session saved on this computer resumes only there, and so does a work folder (GN-178).
+    mode = ctx.agent_chats.resolve_mode(
+        thread["agent"], thread["mode"], work_folder=folder.get("kind") == "folder", resume_id=session)
     try:
         chat = ctx.agent_chats.create(
-            path, folder["label"], thread["model"], thread["effort"], thread["mode"], thread["agent"],
+            path, folder["label"], thread["model"], thread["effort"], mode, thread["agent"],
             folder_key=folder["key"], resume_id=session,
         )
     except ChatError as exc:

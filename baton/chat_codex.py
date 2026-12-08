@@ -15,7 +15,11 @@ Security invariants:
   - Always uses native `codex.exe` via `find_codex()` and `agent_env()`.
   - Never stores, logs, or forwards `account/*` or `planType` notifications.
   - Note on Windows: an approved command executes with write access as the
-    Windows user even when `sandbox: "read-only"` is set.
+    Windows user even when `sandbox: "read-only"` is set. That is why Confirm
+    runs in the agent's container (GN-178) with `sandbox: "danger-full-access"`
+    (Codex's own sandbox cannot start under `--cap-drop=ALL`) and
+    `approvalPolicy: "untrusted"`; "On this computer" (mode "host") keeps the
+    host pair above.
 """
 
 from __future__ import annotations
@@ -200,12 +204,13 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
 
     def _policy(self) -> tuple[str, str, str]:
         cwd = self.session_cwd or str(self.folder)
-        if self.mode == "full":
-            if not self.isolated:
-                raise AcpError("Codex full permissions requires an isolated Docker container.")
+        if self.mode == "full" and not self.isolated:
+            raise AcpError("Codex full permissions requires an isolated Docker container.")
+        if self.isolated:
             # Inside --cap-drop=ALL Docker, nested Landlock/userns sandboxing is unavailable;
-            # Docker itself is the isolation boundary.
-            return cwd, "danger-full-access", "never"
+            # Docker itself is the isolation boundary. Confirm in the container (GN-178)
+            # keeps `untrusted`, so every command and edit still asks first.
+            return cwd, "danger-full-access", ("never" if self.mode == "full" else "untrusted")
         return cwd, "read-only", "untrusted"
 
     # ------------------------------------------------------------- start

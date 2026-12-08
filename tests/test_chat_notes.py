@@ -119,7 +119,7 @@ def test_the_notes_page_saves_only_with_the_owners_click(env):  # noqa: F811
 def start(client, headers, **more):
     r = client.post("/api/agents", headers=headers, json={
         "agent": "opencode", "model": "local-inkling/inkling-2-mini", "effort": "low",
-        "folder": "scratch", "mode": "confirm", **more})
+        "folder": "scratch", "mode": "host", **more})
     assert r.status_code == 200, r.text
     return r.json()["id"]
 
@@ -171,7 +171,7 @@ def test_a_resumed_conversation_does_not_get_the_notes_again(tmp_path, monkeypat
     app.state.ctx.notes.save(GLOBAL, "Answer briefly.")
     with TestClient(app) as client:
         headers = {"X-Baton-CSRF": app.state.ctx.csrf_token}
-        body = {"agent": "claude-code", "model": "claude-sonnet-4-6", "effort": "low", "folder": "scratch", "mode": "confirm"}
+        body = {"agent": "claude-code", "model": "claude-sonnet-4-6", "effort": "low", "folder": "scratch", "mode": "host"}
         made = client.post("/api/agents", headers=headers, json=body).json()
         client.post(f"/api/agents/{made['id']}/prompt", headers=headers, json={"text": "hello"})
         chat = app.state.agent_chats.get(made["id"])

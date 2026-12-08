@@ -182,6 +182,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         sandbox_image=settings.sandbox_image,
         agents_sandbox_image=settings.agents_sandbox_image,
         on_permission_wait=notifier.notify_permission,
+        on_chat_event=notifier.notify_chat,
         quota_left=chat_quota_left,
     )
     # The owner's own tools: off until he enables each one on /tools.

@@ -135,7 +135,7 @@ def test_preferences_form_validates_and_persists(tmp_path, monkeypatch):
     client = TestClient(app)
     action = "/machines/notify/preferences"
     form = {"task_mode": "failures", "quiet_enabled": "on", "quiet_start": "22:45", "quiet_end": "07:15",
-            "quiet_zone": "Europe/Madrid", "quiet_failures": "on", "muted_repos": "owner/example"}
+            "quiet_zone": "Europe/Madrid", "quiet_failures": "on", "muted_repos": "owner/example", "chats": "on"}
     assert client.post(action, data=form).status_code == 403
     form["csrf"] = app.state.ctx.csrf_token
     assert client.post(action, data=form, headers={"Origin": "https://elsewhere.test"}).status_code == 403

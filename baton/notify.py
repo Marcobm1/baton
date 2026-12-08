@@ -665,6 +665,44 @@ class Notifier:
         title, body = self.format_permission(info, buttons=markup is not None)
         self.send_async(title, body, severity="warn", approval=True, reply_markup=markup)
 
+    def format_chat(self, info: dict[str, Any]) -> tuple[str, str]:
+        """One line for a chat that ended a long turn, met or hit a goal, or reached the usage limit."""
+        es = self.lang == "es"
+        kind = str(info.get("kind") or "turn")
+        agent = str(info.get("agent_label") or info.get("agent") or "Agent")
+        names = {
+            "turn": ("Turno terminado", "Turn finished"),
+            "goal_done": ("Objetivo cumplido", "Goal met"),
+            "goal_blocked": ("Objetivo detenido", "Goal stopped"),
+            "limit": ("Límite de uso", "Usage limit"),
+        }
+        label = names.get(kind, names["turn"])[0 if es else 1]
+        title = f"💬 {self.app_name} · {label} · {agent}"
+        lines: list[str] = []
+        if info.get("folder"):
+            lines.append(f"{'Carpeta' if es else 'Folder'}: {info['folder']}")
+        text = " ".join(str(info.get("text") or "").split())
+        if kind == "turn" and info.get("seconds"):
+            minutes = max(1, int(float(info["seconds"]) // 60))
+            lines.append(f"{minutes} min")
+        if text:
+            lines.append(text[:200] + ("…" if len(text) > 200 else ""))
+        lines.append(f"{self.public_url or LOCAL_URL}/chat")
+        return title, "\n".join(lines)
+
+    def notify_chat(self, info: dict[str, Any]) -> None:
+        """Telegram line for a chat event (GN-158). Obeys the task mode, the chats switch and the mutes;
+        a goal that stopped for the owner and the usage limit count as failures, the rest as news."""
+        if not self.configured:
+            return
+        prefs = self.preferences
+        kind = str(info.get("kind") or "turn")
+        bad = kind in ("goal_blocked", "limit")
+        if not prefs.chats or not prefs.allows_task("failed" if bad else "done", str(info.get("repo") or "")):
+            return
+        title, body = self.format_chat(info)
+        self.send_async(title, body, severity="bad" if bad else "info")
+
     def send_test(self) -> tuple[bool, str]:
         es = self.lang == "es"
         title = f"🔔 {self.app_name} · Aviso de prueba" if es else f"🔔 {self.app_name} · Test notification"

@@ -720,6 +720,7 @@ class AgentChats:
                  agents_sandbox_image: str = DEFAULT_AGENTS_SANDBOX_IMAGE,
                  agent_sandbox_command: Callable[[str, Path, str, list[str]], list[str] | None] | None = None,
                  on_permission_wait: Callable[[dict[str, Any]], None] | None = None,
+                 on_chat_event: Callable[[dict[str, Any]], None] | None = None,
                  permission_notify_after: float = 30.0,
                  quota_left: Callable[[str, str], float | None] | None = None):
         self.command = command                  # OpenCode
@@ -736,6 +737,7 @@ class AgentChats:
         self.agents_sandbox_image = agents_sandbox_image
         self.agent_sandbox_command = agent_sandbox_command  # optional override for fake CLI sandbox tests
         self.on_permission_wait = on_permission_wait
+        self.on_chat_event = on_chat_event
         self.permission_notify_after = max(0.0, float(permission_notify_after))
         self.quota_left = quota_left            # (agent, model) -> % left of its quota window, if known
         self._chats: dict[str, Any] = {}
@@ -751,6 +753,12 @@ class AgentChats:
         """A goal stops when the agent's quota window is nearly used up (CH-05)."""
         if self.quota_left is not None:
             chat.goal_quota = lambda: self.quota_left(chat.agent, chat.model)
+
+    def _attach_chat_notifier(self, chat: Any) -> None:
+        """One Telegram line when a long turn, a goal or the usage limit ends (GN-158)."""
+        if self.on_chat_event is not None:
+            from . import chat_notify
+            chat_notify.attach(chat, self.on_chat_event)
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""
@@ -1050,6 +1058,7 @@ class AgentChats:
                     permission_timeout=self.permission_timeout, turn_timeout=self.turn_timeout,
                 )
             self._attach_permission_notifier(chat)
+            self._attach_chat_notifier(chat)
             self._set_upload_dir(chat)
             self._attach_goal_quota(chat)
             try:
@@ -1149,6 +1158,7 @@ class AgentChats:
                          permission_timeout=self.permission_timeout,
                          turn_timeout=self.turn_timeout)
         self._attach_permission_notifier(chat)
+        self._attach_chat_notifier(chat)
         self._set_upload_dir(chat)
         self._attach_goal_quota(chat)
         try:

@@ -240,3 +240,6 @@ to these IDs; agents do not need to read it.
 - [x] [GN-176] 2026-12-07 One automatic fix round for a real CI failure (after: GN-172, GN-173)
 - [x] [GN-174] 2026-12-07 Map guard: check every project map after each merge, repair the known shapes, alert otherwise (after: GN-171)
 - [x] [GN-175] 2026-12-07 Left-open PRs stay mergeable; say when the queue waits on one (after: GN-174)
+- [x] [GN-183] 2026-12-08 Fix the flaky send-at-reset test seen on main's Windows run
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-183).
+  Recommended: claude-code, sonnet, medium

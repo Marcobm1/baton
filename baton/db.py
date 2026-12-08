@@ -393,6 +393,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "fix_of" not in cols:
         # GN-176: the task whose failed CI an automatic fix round follows up.
         conn.execute("ALTER TABLE tasks ADD COLUMN fix_of TEXT NOT NULL DEFAULT ''")
+    if "start_after" not in cols:
+        # GN-161: "Run again at reset": the queued task waits for this unix time.
+        conn.execute("ALTER TABLE tasks ADD COLUMN start_after REAL")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or

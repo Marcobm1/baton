@@ -137,6 +137,7 @@ async def task_new(
     shared: bool = False,
     review: str = "",
     review_sha: str = "",
+    at: str = "",
     ctx: AppContext = CTX,
 ):
     original = None
@@ -218,6 +219,10 @@ async def task_new(
         *(asyncio.to_thread(ctx.catalog_fn, a) for a in agents),
     )
     catalogs = dict(zip(agents, choices, strict=True))
+    # GN-161: what each agent has left, read from the CLIs' own numbers (never a credential).
+    windows = await asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home)
+    quota_line = next_step.quota_lines(available, windows, ctx.t)
+    start_after = valid_start_after(at) if original else None
     history = ctx.store.all()
     initial = task_defaults.initial_choice(
         {"agent": agent, "model": model, "effort": effort}, history,
@@ -266,6 +271,8 @@ async def task_new(
         repo_missing=repo_missing, map_link_dropped=map_link_dropped, followup_pr=followup_pr,
         followup_pr_url=original.pr_url if original else "",
         shared=shared and bool(title or details),
+        quota_line=quota_line, start_after=start_after,
+        start_after_text=next_step.clock_text(start_after) if start_after else "",
     )
 
 
@@ -666,6 +673,17 @@ async def local_choice(ctx: AppContext, repo: str, agent: str, model: str, effor
     return model, effort
 
 
+def valid_start_after(raw: str, now: float | None = None) -> float | None:
+    """GN-161: the unix time a task must wait for, or None when `raw` is not a time from
+    now to the horizon of a weekly window (a stale or made-up value is ignored, never trusted)."""
+    now = time.time() if now is None else now
+    try:
+        at = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return at if now < at <= now + next_step.MAX_RUN_AT_S else None
+
+
 @router.post("/tasks")
 async def task_create(
     request: Request,
@@ -682,6 +700,7 @@ async def task_create(
     status_task_id: str = Form(""),
     followup: str = Form(""),
     run_again: str = Form(""),
+    start_after: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
@@ -771,7 +790,7 @@ async def task_create(
                 branch="" if in_folder else f"baton/{task_id}",
                 base="" if in_folder else by_repo[repo].branch, model=model, effort=effort,
                 priority=priority, status_task_id=status_task_id, status_project_id=status_project_id,
-                start_from=start_from)
+                start_from=start_from, start_after=valid_start_after(start_after))
     # Queued; it starts now if its repository and a slot are free.
     try:
         await asyncio.to_thread(ctx.runner.submit, task)

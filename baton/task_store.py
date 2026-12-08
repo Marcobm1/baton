@@ -113,6 +113,9 @@ class Task:
     # GN-176: the task whose failed CI this automatic fix round follows up ("" for
     # other tasks). A task with it never gets a fix round of its own.
     fix_of: str = ""
+    # GN-161: a queued task that must not start before this unix time ("Run again at
+    # reset"). None = start as soon as a slot is free. It never blocks other tasks.
+    start_after: float | None = None
 
     @property
     def finished(self) -> bool:
@@ -198,6 +201,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         policy_key=(row["policy_key"] if "policy_key" in row.keys() else "") or "",
         start_from=(row["start_from"] if "start_from" in row.keys() else "") or "",
         fix_of=(row["fix_of"] if "fix_of" in row.keys() else "") or "",
+        start_after=row["start_after"] if "start_after" in row.keys() else None,
     )
 
 
@@ -205,8 +209,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -245,7 +249,8 @@ ON CONFLICT(id) DO UPDATE SET
     policy_key = excluded.policy_key,
     queue_rank = excluded.queue_rank,
     start_from = excluded.start_from,
-    fix_of = excluded.fix_of"""
+    fix_of = excluded.fix_of,
+    start_after = excluded.start_after"""
 
 
 class TaskStore:
@@ -362,6 +367,7 @@ class TaskStore:
             json.dumps(task.artifacts) if task.artifacts else None,
             task.status_project_id, task.status_task_id, json.dumps(task.predecessor_runs),
             task.chat_thread_id, task.policy_key, task.queue_rank, task.start_from, task.fix_of,
+            task.start_after,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

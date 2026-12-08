@@ -91,3 +91,18 @@ a local model is left out, like on the task page.
 `tests/test_gn116_usage_limit.py` (detection, reset time, ranking, the timer with a fake clock,
 the routes against the fake ACP agent: `hit the limit <unix time>`), and the opt-in
 `tests/test_usage_limit_browser.py` (`BATON_VISUAL_SMOKE=1`, desktop and 360 px phone).
+
+## Tasks: quota on New task and "Run again at" (GN-161, 2026-12-08)
+
+- **New task** reads `quotas.all_windows` and writes under each available agent
+  (not local AI) "62 % left · resets in 2h 10m · read 5m ago" (`next_step.quota_lines`). Under
+  15 % it is marked low; an exhausted agent gets a warning and a button "Use Codex instead"
+  (the other agent with the most quota left; `task-form.js` picks its radio). No reading, no line.
+- A task that **failed on quota** gets, next to "Run again with …", "Run again at 14:00" when the
+  readings give a reset time (reset + 30 s, within 8 days). It opens the usual editable follow-up
+  with `?at=<unix time>`; the form carries it as `start_after` and says so.
+- `Task.start_after` (SQLite column, so a restart keeps it): `Runner.dispatch` skips a queued task
+  whose time has not come and goes on with the rest, so it holds nobody back (it has no place in
+  the line); the minute tick (`Runner.dispatch_due`) starts it once due. A bad, past or far
+  time is ignored on both the form and the POST.
+- Tests: `tests/test_gn161_quota_run_at.py`.

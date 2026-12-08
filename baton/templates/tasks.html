@@ -63,7 +63,7 @@
         {%- else -%}
           <strong class="st-word">{{ t['st_' ~ x.status]|capitalize }}</strong>
           {%- if l2.kind == 'step' %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text{% if l2.stale %} stale-text{% endif %}"{% if l2.stale %} title="{{ t.stale_help }}"{% endif %}>{{ l2.text or t.no_step }}</span>
-          {%- elif l2.kind == 'queue' and x.id in queue %}{% set q = queue[x.id] %}<span class="task-sep" aria-hidden="true"> · </span><span data-live-ignore class="task-line2-text queue-info">{{ q.position|ordinal }} · {{ t.waiting_for }} {% if q.waiting_for %}<a href="/tasks/{{ q.waiting_for.id }}">{{ q.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(q.running, q.max) }}{% endif %}</span>
+          {%- elif l2.kind == 'queue' and x.id in queue %}{% set q = queue[x.id] %}<span class="task-sep" aria-hidden="true"> · </span><span data-live-ignore class="task-line2-text queue-info">{% if q.start_after %}{{ t.queue_start_at|format(q.start_after|when) }}{% else %}{{ q.position|ordinal }} · {{ t.waiting_for }} {% if q.waiting_for %}<a href="/tasks/{{ q.waiting_for.id }}">{{ q.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(q.running, q.max) }}{% endif %}{% endif %}</span>
           {%- elif l2.kind == 'text' %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text">{{ l2.text|stored }}</span>
           {%- endif %}
         {%- endif -%}

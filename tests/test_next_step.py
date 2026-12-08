@@ -105,14 +105,17 @@ def test_quota_failure_offers_other_agents(lang):
     assert step["kind"] == "quota" and step["label"] == t["next_run_with"].format(agent="OpenCode")
     assert step["href"] == "/tasks/new?followup=t1&step=retry&agent=opencode"
     assert t["next_quota_resets"].format(agent="Claude Code", time="2h 10m") in step["reason"]
-    assert [(o["label"], o["note"]) for o in step["others"]] == [
+    # GN-161: the last one is "Run again at <reset>" (see test_gn161_quota_run_at.py).
+    assert [(o["label"], o["note"]) for o in step["others"][:-1]] == [
         (t["next_run_with"].format(agent="Codex"), t["next_quota_left"].format(pct="35 %")),
         (t["next_run_with"].format(agent="Gemini"), t["next_quota_unknown"]),
     ]
+    assert step["others"][-1]["label"].startswith(t["next_run_at"].split("{")[0])
     # Nobody else can run it: retrying (after the reset) is the step.
     alone = next_step.decide(task(status="failed"), {"failure": "quota"}, None, t,
                              available={"claude-code": ""}, windows=windows)
-    assert alone["kind"] == "retry" and alone["others"] == []
+    assert alone["kind"] == "retry" and [o["label"].split(" ")[0] for o in alone["others"]] == [
+        t["next_run_at"].split(" ")[0]]
 
 
 @pytest.mark.parametrize("lang", ["en", "es"])

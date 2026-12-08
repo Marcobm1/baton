@@ -26,6 +26,8 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if status_task_id %}<input type="hidden" name="status_project_id" value="{{ status_project_id }}"><input type="hidden" name="status_task_id" value="{{ status_task_id }}">{% endif %}
   {% if followup %}<input type="hidden" name="followup" value="{{ followup }}">{% endif %}
+  {% if start_after %}<input type="hidden" name="start_after" value="{{ start_after|int }}">
+  <p class="small start-after-note wide" role="status">{{ t.new_start_after|format(start_after_text) }}</p>{% endif %}
   {% if merged_run %}<div class="warn small merged-run wide">
     <p>{{ t.map_run_merged_note|format(status_task_id) }} <a href="{{ merged_run.pr_url }}">{{ merged_run.pr_url }}</a> · <a href="/tasks/{{ merged_run.id|urlencode }}">{{ t.map_run_merged_task }}</a></p>
     <label><input type="checkbox" name="run_again" value="1" required> {{ t.map_run_again }}</label>
@@ -61,6 +63,9 @@
         <input type="radio" name="where" value="local:{{ key }}" {% if why %}disabled{% elif pick and not first.done %}checked{% set first.done = true %}{% endif %}>
         <span class="c-title">{{ agents[key] }}{% if key == initial.agent == "local" and initial.model %} · {{ initial.model }}{% endif %}</span>
         <span class="small muted">{% if why %}{{ why }}{% else %}{{ t['agent_help_' ~ key|replace('-', '_')] }}{% endif %}</span>
+        {% set q = quota_line.get(key) %}
+        {% if q %}<span class="small quota-line quota-{{ q.state }}" data-quota-agent="{{ key }}">{% if q.state != 'ok' %}<strong>⚠</strong> {% endif %}{{ q.text }}</span>
+        {% if q.switch %}<button type="button" class="btn ghost small quota-switch" data-switch-to="local:{{ q.switch }}">{{ q.switch_label }}</button>{% endif %}{% endif %}
       </label>
       {% endfor %}
     </div>

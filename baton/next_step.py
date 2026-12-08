@@ -23,6 +23,7 @@ follow-up always lands on the editable New task form, never straight in the queu
 
 from __future__ import annotations
 
+import time
 from urllib.parse import urlencode
 
 from .agents import AGENTS, REVIEWED_AGENTS
@@ -61,10 +62,24 @@ def can_merge_now(task: Task, pr_state: dict | None) -> bool:
             and bool(pr_state.get("head_sha")))
 
 
-def followup_href(task_id: str, step: str, agent: str = "") -> str:
+RESET_MARGIN_S = 30.0       # GN-161: after the reset, so the provider has surely let go
+MAX_RUN_AT_S = 8 * 86400    # the same horizon as chat_limit.MAX_WAIT_S: a week's window plus a day
+
+
+def clock_text(at: float, now: float | None = None) -> str:
+    """'14:00' for today, 'Thu 14:00' for another day (the PC's local time)."""
+    now = time.time() if now is None else now
+    local = time.localtime(at)
+    same_day = time.strftime("%Y-%m-%d", local) == time.strftime("%Y-%m-%d", time.localtime(now))
+    return time.strftime("%H:%M" if same_day else "%a %H:%M", local)
+
+
+def followup_href(task_id: str, step: str, agent: str = "", at: float | None = None) -> str:
     query = {"followup": task_id, "step": step}
     if agent:
         query["agent"] = agent
+    if at:
+        query["at"] = str(int(at))
     return "/tasks/new?" + urlencode(query)
 
 
@@ -101,6 +116,40 @@ def resets_in(agent: str, windows: list[dict]) -> float | None:
     own = {v["kind"]: v for v in windows if v.get("provider") == provider}
     reset = next_reset(own)
     return reset["resets_in_s"] if reset else None
+
+
+def quota_lines(available: dict[str, str], windows: list[dict], t: dict, now: float | None = None) -> dict[str, dict]:
+    """GN-161: the quota line under each agent on New task.
+
+    {agent: {"text", "state", "switch", "switch_label"}} for the agents the quota readings
+    know (never "local"); an agent with no reading is left out, so nothing is invented.
+    `text` reads "62 % left · resets in 2h 10m · read 5m ago" (the reading's age is the
+    newest of its windows); `state` is "ok", "low" (under 15 %) or "exhausted"; an
+    exhausted agent also names `switch`, the other available agent with the most quota
+    left, for a one-tap switch."""
+    now = time.time() if now is None else now
+    out: dict[str, dict] = {}
+    for agent, provider in QUOTA_PROVIDER.items():
+        own = [v for v in windows if v.get("provider") == provider]
+        if not own or available.get(agent, "missing"):
+            continue
+        views = {v["kind"]: v for v in own}
+        exhausted = any(v.get("verdict") == "exhausted" for v in own)
+        left = min(v["left"] for v in own)
+        reset = next_reset(views)
+        parts = [t["quota_exhausted"] if exhausted else t["quota_left"].format(pct=_pct(left))]
+        if reset:
+            parts.append(t["quota_resets_in"].format(time=short_duration(reset["resets_in_s"])))
+        parts.append(t["quota_read_ago"].format(age=short_duration(min(v["age_s"] for v in own))))
+        line = {"text": " · ".join(parts), "state": "exhausted" if exhausted else "low" if left < 15 else "ok",
+                "switch": "", "switch_label": ""}
+        if exhausted:
+            ranked = [r for r in rank_agents(agent, available, windows) if r["left"] is not None]
+            if ranked:
+                line["switch"] = ranked[0]["agent"]
+                line["switch_label"] = t["quota_switch"].format(agent=AGENTS[ranked[0]["agent"]])
+        out[agent] = line
+    return out
 
 
 def _pct(left: float) -> str:
@@ -163,10 +212,18 @@ def _quota_step(task: Task, name: str, available: dict[str, str], windows: list[
     reason = (t["next_quota_resets"].format(agent=name, time=short_duration(wait)) if wait
               else t["next_quota_hit"].format(agent=name))
     ranked = rank_agents(task.agent, available, windows)
+    # GN-161: "Run again at 14:00": a follow-up the queue holds until the reset has passed.
+    own = {v["kind"]: v for v in windows if v.get("provider") == QUOTA_PROVIDER.get(task.agent)}
+    reset = next_reset(own)
+    run_at = []
+    if reset and reset.get("resets_at") and 0 < reset["resets_in_s"] <= MAX_RUN_AT_S:
+        at = reset["resets_at"] + RESET_MARGIN_S
+        run_at = [{"label": t["next_run_at"].format(time=clock_text(at)),
+                   "href": followup_href(task.id, "retry", task.agent, at), "note": t["next_run_at_note"]}]
     if not ranked:
         # Nobody else can take it now: retrying is all there is (after the reset).
         return {"kind": "retry", "label": t["next_retry"], "href": followup_href(task.id, "retry"),
-                "reason": reason, "others": []}
+                "reason": reason, "others": run_at}
 
     def note(left: float | None) -> str:
         return t["next_quota_left"].format(pct=_pct(left)) if left is not None else t["next_quota_unknown"]
@@ -180,7 +237,7 @@ def _quota_step(task: Task, name: str, available: dict[str, str], windows: list[
         "reason": f"{reason} · {first_name}: {note(first['left'])}",
         "others": [{"label": t["next_run_with"].format(agent=AGENTS[a["agent"]]),
                     "href": followup_href(task.id, "retry", a["agent"]), "note": note(a["left"])}
-                   for a in rest],
+                   for a in rest] + run_at,
     }
 
 

@@ -639,6 +639,29 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .limit-actions .btn { flex: 1 1 100%; }
 }
 
+/* "Continue in…" (GN-166): the other agents, most quota left first; the links between
+   the two chats; and "Compact first, then send" above the composer. */
+.continue-card { border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm); background: var(--panel); padding: .65rem .75rem; display: flex;
+  flex-direction: column; gap: .35rem; margin: .5rem 0; min-width: 0; }
+.continue-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.continue-help, .continue-status { margin: 0; }
+.continue-status.is-bad { color: var(--bad); }
+.continue-list { display: flex; flex-wrap: wrap; gap: .4rem; }
+.continue-target { min-height: 2.1rem; display: inline-flex; flex-direction: column; align-items: flex-start;
+  gap: .1rem; text-align: left; }
+.cont-link { margin: .35rem 0; }
+.cont-link a { overflow-wrap: anywhere; }
+.ctx-choice { border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm); background: var(--panel); padding: .55rem .7rem; margin: 0 0 .4rem;
+  display: flex; flex-direction: column; gap: .35rem; }
+.ctx-choice p { margin: 0; }
+.ctx-choice-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ctx-choice-actions .btn { min-height: 2.1rem; }
+@media (max-width: 640px) {
+  .continue-target, .ctx-choice-actions .btn { flex: 1 1 100%; }
+}
+
 /* Workers (CH-07): a plan item or an answer sent to a task of the queue. The
    launch buttons only show where this conversation can have workers. */
 [data-agents]:not(.has-workers) .worker-launch,

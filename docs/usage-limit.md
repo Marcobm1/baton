@@ -68,6 +68,13 @@ owner messages the thread had). `baton/chat_resend.py` `run_due` runs in the onc
 Not done: showing "waiting" on the card of a thread opened after the restart (the card asks about
 live conversations only).
 
+**Continue in X** (GN-166, replaces "Switch to X" in a chat with a saved thread). A new chat with X
+in the same folder, linked to this one, whose first message carries the whole conversation
+(`chat_handover.handoff()`); the last message waits there as its draft. See
+[Continue in another agent](agents-chat.md#continue-in-another-agent-and-compact-first-gn-166-2026-12-08).
+A work folder offers only the agents that may work there. Without a thread the card keeps the
+older link:
+
 **Switch to X.** A plain link to `/chat?agent=X`. Before the page changes, the last message is
 left as the new chat's draft (`BatonDrafts.stash("chat:X:new", text)`, see [drafts](drafts.md)):
 the new chat shows it with "Draft restored · Discard" and nothing is sent without a click. The

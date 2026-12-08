@@ -737,6 +737,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-08 (baton status compact)
 
 ### Log
+- 2026-12-08 (claude-code): GN-159: `patch_lines` gives new-side numbers, `changed_file_kind`/`change_breakdown`/`review_notes_text` in `pr_patch.py`, `review`/`review_sha` on `/tasks/new`, notes and filter in `pr-patch.js`; tests in `tests/test_gn159_patch_review.py`.
 - 2026-12-08 (claude-code): GN-158: `chat_notify.py` (events -> `Notifier.notify_chat`), `viewing` around the chat event stream, `NotificationPreferences.chats/muted_until`, `/machines/notify/mute`; tests in `tests/test_gn158_chat_notify.py`.
 - 2026-12-08 (claude-code): GN-181: `CommandSandbox` in `local_harness.py`, `sandbox_check_docker_command(read_only=False)`; tests in `tests/test_gn181_harness_command_container.py`; checked live: no DNS, no route, writes reach the folder.
 - 2026-12-08 (claude-code): GN-179: Gemini and OpenCode in `CONTAINER_CONFIRM_AGENTS`, `AgentChats.confirm_setup`, `confirm_container_config`, `sandbox_docker_command(signin_volume=)`; tests in `tests/test_gn179_confirm_container.py`.
@@ -752,6 +753,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-07 (claude-code): GN-172: `baton/preflight.py`, `Runner._preflight`/`_check_cmd`, `_run_agent(prompt=)`; `.baton/preflight.json`; tests in `tests/test_gn172_preflight.py`.
 
 ### Done recently
+- 2026-12-08: GN-169: "Investigate with an agent" under the caught errors on /machines opens New task for Baton with a read-only brief and the masked errors ([docs](docs/machines.md#investigate-with-an-agent-gn-169-2026-12-08)).
 - 2026-12-08: GN-162: "Work on this PR" on each open PR of the project page starts a task from its head branch (Dependabot and hand-made PRs too); forks are skipped, the PR's branch is never changed or deleted ([docs](docs/task-details.md#work-on-this-pr-for-any-open-pr-gn-162-2026-12-08)).
 - 2026-12-08: GN-161: New task shows each agent's quota left, reset and reading age (warning and "Use X instead" when used up); a quota failure offers "Run again at 14:00", a queued follow-up that waits without blocking the queue and survives a restart ([docs](docs/usage-limit.md)).
 - 2026-12-08: GN-159: tap a patch line number to add a note (per task and commit, in this browser); "Ask the agent to fix these" opens a prefilled follow-up; "All / Code only" and a Code/Tests/Docs breakdown ([docs](docs/patch-view-phone.md#line-notes-code-only-and-breakdown-gn-159-2026-12-08)).

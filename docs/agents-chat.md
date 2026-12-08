@@ -1322,3 +1322,44 @@ When a turn ends, its tool rows fold under one line: `Worked 4m 12s · 14 steps 
 - A failed step opens the fold. Per device (localStorage `baton-chat-steps`, set in the "⋯" menu, "Steps"): **Show all** (no fold), **Fold finished** (default), **Only problems** (folded, but a failed row stays visible).
 - Live (`agents-chat.js`, on `done` and before the next message) and reopened (`foldSavedTurn`). Local-model chats (`chat.js`) do not fold: they have no per-turn event times.
 - Checks: `tests/test_gn165_fold_turn.py`; rendered, `BATON_VISUAL_SMOKE=1 pytest tests/test_gn165_fold_browser.py`.
+
+## Continue in another agent, and compact first (GN-166, 2026-12-08)
+
+Spec: the GN-166 row in [t3code-review-3.md](t3code-review-3.md#accepted-gn-146-to-gn-169) (proposals C5 and C14).
+
+**Continue in…** ("⋯" menu, and "Continue in X" on the [usage-limit card](usage-limit.md)) carries a chat
+on with another agent in the same folder:
+
+1. The card lists the other agents, most quota left first (`GET /api/chat-threads/{id}/continue`,
+   `chat_continue.targets` over `next_step.rank_agents`): only installed ones, none whose quota is used
+   up, and in a work folder only Claude Code, Codex and Gemini (`FOLDER_AGENTS`).
+2. A tap: `POST /api/chat-threads/{id}/continue {agent}` makes a new thread for that agent with the same
+   folder and title, and writes one line in each (`continued-from` / `continued-to`, content
+   `<agent> <thread id> <title>`), drawn as "Continued from Claude Code: title →" and back. Only the
+   server writes them: `POST …/messages` refuses those metas, so a page cannot point a chat at another
+   conversation. What was in the composer (or, from the card, the last message) waits there as a draft.
+3. The owner picks model, effort and mode as for any chat and sends. `POST /api/agents` with that
+   thread sees the `continued-from` line and no message of the owner's yet, reads the source thread
+   **then** (so it holds everything said up to that moment) and sets `_carry` to
+   `chat_handover.handoff()`: the owner's messages and the other agent's answers, labelled with its
+   name, oldest first, cut from the start past 40 000 characters. It goes before the first message
+   only; the saved message is what the owner typed.
+
+Why a new thread and not a new session of the same one (as the mode switch does, GN-46): each thread
+has one agent, which the list, resume and the model chips rely on; two linked threads keep both
+histories whole and each resumable. Why the handoff is read at the first message and not at the tap:
+the source may still be answering, and nothing is sent until the owner writes.
+
+**Compact first, then send.** From 80 % of the context (the same threshold as "Compact and continue",
+`chat_context.OFFER_AT`), Send on an idle agent that can compact asks first: "Compact first, then send",
+"Send anyway" or "Cancel". The first starts the compaction (`POST …/compact`) and then posts the message,
+which the server queues behind the compaction turn. It goes right after a compaction the agent
+confirmed; after one that failed (no `compacted` event) the queue is **held** (`_turn_ended_well` in
+`chat_queue.py`), so nothing is sent into a context that is still full. "Send anyway" is not asked again
+until the context reaches 90 % or is compacted. A goal's message is never queued, so it is not offered there.
+
+- Code: `chat_continue.py`, `chat_handover.handoff`, the two routes and `_carry` in `agents_create`
+  (`routes/chat.py`); `continueIn`, `showContinue`, `linkLine`, `offerCompact` in `agents-chat.js`;
+  `BatonChat.createContinueCard` and `continueIn` in the limit card (`chat-common.js`).
+- Checks: `tests/test_gn166_continue_in.py`; rendered, `BATON_VISUAL_SMOKE=1 pytest -n0
+  tests/test_gn166_continue_browser.py` (desktop and phone: compact first, then Continue in Codex and back).

@@ -1,12 +1,18 @@
-"""The conversation so far, for a new session of the same chat (GN-46).
+"""The conversation so far, for a new session (GN-46, GN-166).
 
-Switching between Confirm and All permissions changes where the agent runs: on
-this computer, or in its Docker container with its own login. A session cannot
-move between the two, so Baton starts a new one and gives it what was said, as a
-block before the owner's next message. It is built from the saved history, the
-same messages the page shows: the owner's words and the agent's answers. Tool
-output, reasoning and Baton's own lines (workers, settings, compaction) are left
-out.
+Two cases start a new session that must know what was said:
+
+- `transcript()`: switching between Confirm and All permissions changes where the
+  agent runs (this computer, or its Docker container with its own login). A
+  session cannot move between the two, so Baton starts a new one of the same
+  chat (GN-46).
+- `handoff()`: "Continue in…" carries a chat on with another agent in the same
+  folder, for example when the first one hit its usage limit (GN-166).
+
+Either way the block goes before the owner's next message, once. It is built from
+the saved history, the same messages the page shows: the owner's words and the
+agent's answers. Tool output, reasoning and Baton's own lines (workers, settings,
+compaction) are left out.
 
 Long conversations are cut from the start: the latest exchanges matter most for
 what comes next, and the block has to fit in the new session's context.
@@ -34,16 +40,16 @@ def _clip(text: str, limit: int) -> str:
     return f"{text[:half]}\n[… {len(text) - limit} characters left out …]\n{text[-half:]}"
 
 
-def transcript(messages: list[dict[str, Any]], before: str, after: str) -> str:
-    """The block for the first message of the new session ("" when nothing was said)."""
+def _body(messages: list[dict[str, Any]], labels: dict[str, str]) -> tuple[str, int]:
+    """(the messages as labelled blocks, how many old ones were left out). ("", 0) when nothing was said."""
     lines: list[str] = []
     for m in messages:
         role, content = str(m.get("role") or ""), str(m.get("content") or "").strip()
-        if role not in LABELS or not content:
+        if role not in labels or not content:
             continue
-        lines.append(f"[{LABELS[role]}]\n{_clip(content, MAX_MESSAGE_CHARS)}")
+        lines.append(f"[{labels[role]}]\n{_clip(content, MAX_MESSAGE_CHARS)}")
     if not lines:
-        return ""
+        return "", 0
     kept: list[str] = []
     size = 0
     for line in reversed(lines):
@@ -52,14 +58,44 @@ def transcript(messages: list[dict[str, Any]], before: str, after: str) -> str:
         kept.append(line)
         size += len(line) + 2
     kept.reverse()
-    dropped = len(lines) - len(kept)
+    return "\n\n".join(kept), len(lines) - len(kept)
+
+
+def _block(head: str, body: str, dropped: int) -> str:
+    if dropped:
+        head += f" The first {dropped} message(s) were left out to keep this short."
+    return f"<earlier-conversation>\n{head}\n\n{body}\n</earlier-conversation>"
+
+
+def transcript(messages: list[dict[str, Any]], before: str, after: str) -> str:
+    """The block for the first message of the new session ("" when nothing was said)."""
+    body, dropped = _body(messages, LABELS)
+    if not body:
+        return ""
     head = (
         "This conversation continues from an earlier session of the same chat. That session ran "
         f"{MODES.get(before, before)}. This one runs {MODES.get(after, after)}. Nothing from the earlier "
         "session carries over except what is written below: the owner's messages and your answers, "
         "oldest first."
     )
-    if dropped:
-        head += f" The first {dropped} message(s) were left out to keep this short."
-    body = "\n\n".join(kept)
-    return f"<earlier-conversation>\n{head}\n\n{body}\n</earlier-conversation>"
+    return _block(head, body, dropped)
+
+
+def handoff(messages: list[dict[str, Any]], source: str, folder: str) -> str:
+    """The block for the first message of a chat that carries another agent's chat on (GN-166).
+
+    `source` is the other agent's name ("Claude Code"), `folder` the folder both work in.
+    Its answers are labelled with its name: they are not this agent's own words."""
+    name = " ".join(str(source or "").split())[:40] or "Another agent"
+    body, dropped = _body(messages, {"user": "Owner", "assistant": name})
+    if not body:
+        return ""
+    where = " ".join(str(folder or "").split())[:200]
+    head = (
+        f"The owner is carrying on a conversation they had with another coding agent, {name}, "
+        f"in this same folder{f' ({where})' if where else ''}. Nothing from that session carries over "
+        f"except what is written below: the owner's messages and {name}'s answers, oldest first. "
+        "Files it changed are in the folder as it left them; check them yourself before you rely on "
+        "what it said."
+    )
+    return _block(head, body, dropped)

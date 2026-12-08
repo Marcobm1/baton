@@ -118,8 +118,9 @@ async def projects_page(
 
     # Chat approvals first (GN-83): an agent is stopped until they are answered, and
     # each one is denied by itself after 10 minutes.
+    # A question with options from Claude (GN-163) is listed the same way, as "question".
     attention: list[dict] = [{
-        "kind": "approval",
+        "kind": item["kind"],
         "project": item["agent_label"],
         "label": item["title"] or item["folder"],
         "count": 1,

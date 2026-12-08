@@ -773,7 +773,7 @@ class AgentChats:
 
         def _wrapped_emit(event_type: str, /, **data: Any) -> None:
             orig_emit(event_type, **data)
-            if event_type == "permission":
+            if event_type in ("permission", "question"):
                 pid = str(data.get("id") or "")
                 if not pid:
                     return
@@ -788,6 +788,9 @@ class AgentChats:
                     "kind": str(data.get("kind") or ""),
                     "command": str(data.get("command") or ""),
                 }
+                if event_type == "question":
+                    # GN-163: a question with options; Telegram shows it, with no Allow button.
+                    payload.update(kind="question", questions=list(data.get("questions") or []))
 
                 def _fire() -> None:
                     with tlock:

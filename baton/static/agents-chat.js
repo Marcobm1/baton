@@ -967,9 +967,16 @@
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
       }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
       setStatus(T.perm_title + " · " + (T.perm_keys || "1 / 2"));
+    } else if (ev.type === "question") {
+      // GN-163: Claude asks with options; answered only with them, or skipped.
+      stopCurrentThink();
+      toolsView.onQuestion(ev, function (reply) {
+        return api("/api/agents/" + encodeURIComponent(chat.id) + "/question", Object.assign({ id: ev.id }, reply));
+      });
+      setStatus(T.q_title || T.perm_title);
     } else if (ev.type === "permission_done") {
-      toolsView.settlePerm(ev.id, ev.outcome);
-      refused = refused || ev.outcome !== "allowed";
+      toolsView.settlePerm(ev.id, ev.outcome, "", ev.answers);
+      refused = refused || (ev.outcome !== "allowed" && ev.outcome !== "replied");
     } else if (ev.type === "plan") {
       planView.set(ev.entries); return;
     } else if (ev.type === "goal") {

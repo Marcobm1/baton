@@ -4,8 +4,10 @@ Uses Claude Code's verified interactive permission protocol (checked live on
 claude.exe 2.1.331):
   claude -p --input-format stream-json --output-format stream-json --verbose
     --permission-mode manual --permission-prompt-tool stdio
-    --strict-mcp-config --setting-sources local
-    --disallowedTools AskUserQuestion [--model ...] [--effort ...] [--resume ...]
+    --strict-mcp-config --setting-sources local [--model ...] [--effort ...] [--resume ...]
+
+Claude may ask the owner questions with options (`AskUserQuestion`, GN-163): they
+come as `can_use_tool` too and are answered by the owner only (`chat_questions.py`).
 
 Security invariants:
   - Baton passes `agent_env()` (no BATON_*, GITHUB_TOKEN, ANTHROPIC_API_KEY).
@@ -42,7 +44,7 @@ from .agent_chat import (
     _clip,
 )
 from .chat_documents import is_own_upload
-from . import chat_steps
+from . import chat_questions, chat_steps
 from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
@@ -80,13 +82,14 @@ def claude_chat_command(
         "--verbose",
     ]
     if mode == "full":
-        cmd.append("--dangerously-skip-permissions")
+        # Full mode asks nothing, but a question for the owner (GN-163) still comes over
+        # stdio: checked on 2.1.331, only tools that need the user reach Baton there.
+        cmd.extend(["--dangerously-skip-permissions", "--permission-prompt-tool", "stdio"])
     else:
         cmd.extend(["--permission-mode", "manual", "--permission-prompt-tool", "stdio"])
     cmd.extend([
         "--strict-mcp-config",
         "--setting-sources", "local",
-        "--disallowedTools", "AskUserQuestion",
         # How to hand the owner a step it must not do itself (CH-06): a block in the answer.
         "--append-system-prompt", chat_steps.HINT,
     ])
@@ -263,6 +266,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._context_init()
         self._goal_init()
         self._plan_calls: set[str] = set()   # tool call ids that belong to the plan
+        self._questions: dict[str, list[dict]] = {}   # pending question id -> its questions (GN-163)
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -491,6 +495,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self._plan_calls.add(tid)
             return                      # shown in the plan panel, not as a row per call
         title = str(inp.get("description") or inp.get("command") or inp.get("file_path") or name)[:300]
+        if name == chat_questions.TOOL:
+            title = chat_questions.summary(chat_questions.parse(inp)) or title
         with self.cond:
             t = self.tools.setdefault(tid, {
                 "id": tid, "name": name[:300], "title": title, "kind": _tool_kind(name),
@@ -537,6 +543,11 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self._send_perm_response(rid, False, {}, "Conversation closed.")
             return
         tool_name = str(req.get("tool_name") or "tool")
+        if tool_name == chat_questions.TOOL:
+            self._ask(rid, req)
+            return
+        # In Full mode nothing else came here on 2.1.331; if something does, it is asked
+        # like in Confirm mode rather than allowed unseen.
         if tool_name in CLAUDE_PLAN_TOOLS:
             # Its own to-do list: nothing on the computer changes, so nothing to ask.
             self._send_perm_response(rid, True, req.get("input") if isinstance(req.get("input"), dict) else {}, "")
@@ -593,22 +604,86 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             "response": {"subtype": "success", "request_id": rid, "response": payload},
         })
 
-    def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:
-        """Answer one request. `note` (GN-167) is the owner's reason for a denial; it goes to Claude."""
+    # ---------------------------------------------------------- questions
+    def _ask(self, rid: str, req: dict) -> None:
+        """Claude asks the owner (GN-163): a card with options, never answered by itself."""
+        tool_input = req.get("input") if isinstance(req.get("input"), dict) else {}
+        questions = chat_questions.parse(tool_input)
+        if not questions:
+            self._send_perm_response(rid, False, {}, "Baton could not show these questions. Ask in plain text instead.")
+            return
+        perm = Permission(
+            id=secrets.token_urlsafe(16), rpc_id=rid, allow="allow", deny="deny",
+            expires=time.time() + self.permission_timeout,
+        )
+        # Same clock as an approval: no answer in time is a denial, never a guess.
+        perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
+        perm.timer.daemon = True
         with self.cond:
+            self.pending[perm.id] = perm
+            self._perm_inputs[perm.id] = dict(tool_input)
+            self._questions[perm.id] = questions
+            self.emit(
+                "question",
+                id=perm.id,
+                tool=str(req.get("tool_use_id") or ""),
+                title=chat_questions.summary(questions),
+                questions=questions,
+                expires=perm.expires,
+            )
+            perm.timer.start()
+
+    def reply(self, question_id: str, replies: Any) -> bool:
+        """The owner's answers to one question card. False when it is no longer pending;
+        `chat_questions.AnswerError` (nothing changes) when they do not fit the questions."""
+        with self.cond:
+            questions = self._questions.get(question_id)
+            if questions is None or question_id not in self.pending:
+                return False
+            answers = chat_questions.build_answers(questions, replies)
+            perm = self.pending.pop(question_id)
+            orig_input = self._perm_inputs.pop(question_id, {})
+            self._questions.pop(question_id, None)
+            self.last_active = time.time()
+            self.emit("permission_done", id=question_id, outcome="replied", answers=answers)
+        if perm.timer:
+            perm.timer.cancel()
+        # What Claude Code expects (checked on 2.1.331): its own input plus `answers`.
+        self._send_perm_response(str(perm.rpc_id), True, {**orig_input, "answers": answers}, "")
+        return True
+
+    # ------------------------------------------------------------ answers
+    def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:
+        """Answer one request. `note` (GN-167) is the owner's reason for a denial; it goes to Claude.
+
+        A question (GN-163) takes no Allow: only `reply()` answers it. Here it can only be
+        skipped by the owner, time out or be cancelled."""
+        questions = getattr(self, "_questions", {})
+        with self.cond:
+            asked = permission_id in questions
+            if asked and allow:
+                return False
             perm = self.pending.pop(permission_id, None)
             orig_input = self._perm_inputs.pop(permission_id, {})
+            questions.pop(permission_id, None)
             if perm is None:
                 return False
+            note = " ".join(str(note or "").split())[:500]
             if why == "cancelled":
                 send_allow, msg = False, "Cancelled by user."
+            elif asked:
+                why = why or "skipped"
+                send_allow = False
+                msg = ("The user did not answer in time." if why == "timeout"
+                       else "The user chose not to answer.")
+                if note and why == "skipped":
+                    msg += " The user's note: " + note
             elif allow:
                 why, send_allow, msg = "allowed", True, ""
             else:
                 why = why or "denied"
                 send_allow = False
                 msg = "Timed out waiting for approval." if why == "timeout" else "Denied by user."
-                note = " ".join(str(note or "").split())[:500]
                 if note and why == "denied":
                     msg += " The user's note: " + note
             self.last_active = time.time()

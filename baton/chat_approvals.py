@@ -9,6 +9,9 @@ restart (which ends the conversations) also empties the list.
 Each question is checked again when its link is opened and when it is
 answered: by then it may have been answered on another device, or expired
 (its 10-minute timer denied it, the turn was stopped, the chat closed).
+
+A question with options from Claude (GN-163) waits in the same map and is
+listed the same way, with `kind` "question" instead of "approval".
 """
 
 from __future__ import annotations
@@ -21,14 +24,16 @@ AGENT_LABELS = {"opencode": "OpenCode", "gemini": "Gemini",
                 "claude-code": "Claude Code", "codex": "Codex"}
 
 PENDING, ANSWERED, EXPIRED = "pending", "answered", "expired"
-# `permission_done` outcomes that mean the owner (here or on another device) answered.
-_ANSWERED_OUTCOMES = frozenset({"allowed", "denied"})
+# `permission_done` outcomes that mean the owner (here or on another device) answered:
+# an approval allowed or denied, a question answered or skipped (GN-163).
+_ANSWERED_OUTCOMES = frozenset({"allowed", "denied", "replied", "skipped"})
+_ASKING_EVENTS = ("permission", "question")
 
 
 def _asked(chat: Any, permission_id: str) -> dict:
-    """The `permission` event that asked this question (its title and kind)."""
+    """The `permission` or `question` event that asked this (its title and kind)."""
     for ev in reversed(list(getattr(chat, "events", []))):
-        if ev.get("type") == "permission" and ev.get("id") == permission_id:
+        if ev.get("type") in _ASKING_EVENTS and ev.get("id") == permission_id:
             return ev
     return {}
 
@@ -53,6 +58,7 @@ def pending(chats: list[Any], now: float | None = None) -> list[dict]:
             items.append({
                 "chat_id": chat.id,
                 "id": pid,
+                "kind": "question" if asked.get("type") == "question" else "approval",
                 "agent": chat.agent,
                 "agent_label": AGENT_LABELS.get(chat.agent, chat.agent),
                 "folder": chat.folder_label,

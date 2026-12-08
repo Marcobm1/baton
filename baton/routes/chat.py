@@ -297,6 +297,7 @@ async def chat_page(
             }
     local_folders = await asyncio.to_thread(ctx.chat_folders) if agent == "local" else []
     is_agent = agent in ("opencode", "gemini", "claude-code", "codex")
+    container_confirm = agent in CONTAINER_CONFIRM_AGENTS   # GN-180: "On this computer" is a third mode
     can_chat = bool(
         oc["available"] and oc["folders"] and (agent == "opencode" or oc["groups"])
     ) if is_agent else bool(view["models"])
@@ -322,7 +323,7 @@ async def chat_page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
         selected_folder=folder, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
-        approval=approval,
+        approval=approval, container_confirm=container_confirm,
     )
 
 
@@ -388,6 +389,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],
             "full_badge": t["ag_full_badge"], "confirm_label": t["ag_confirm"], "full_label": t["ag_full"],
             "confirm_help": t["ag_confirm_help" + suffix],
+            "host_label": t["ag_host"], "host_help": t["ag_host_help"], "host_badge": t["ag_host_badge"],
+            "confirm_host_hint": t["ag_confirm_host_hint"], "mode_changed_host": t["ag_mode_changed_host"],
             "lbl_mode": t["ag_mode"], "lbl_resume": t["ag_resume"],
             "queue_title": t["ag_queue_title"], "queue_held": t["ag_queue_held"],
             "queue_now": t["ag_queue_now"], "queue_edit": t["chat_edit"], "queue_remove": t["ag_queue_remove"],

@@ -40,7 +40,7 @@
 
   <div class="chat-pane">
     <section class="chat" data-chat-root data-agent="{{ agent }}" data-csrf="{{ csrf }}"
-             {% if is_agent %}data-agents data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}"{% else %}data-chat{% endif %}>
+             {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
           <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('menu') }}</button>
@@ -83,18 +83,19 @@
           {% endfor %}
         </select>
         <select data-oc-folder>
-          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
         </select>
         {% if oc.sessions %}
         <select data-oc-resume>
           <option value="">{{ t.ag_resume_new }}</option>
           {% for s in oc.sessions %}
-          <option value="{{ s.session_id }}" data-folder="{{ s.folder_key }}" data-model="{{ s.model }}" data-effort="{{ s.effort }}">{{ (s.title or s.session_id[:12]) ~ ' · ' ~ s.folder_label }}</option>
+          <option value="{{ s.session_id }}" data-folder="{{ s.folder_key }}" data-model="{{ s.model }}" data-effort="{{ s.effort }}" data-place="{{ s.place or 'host' }}">{{ (s.title or s.session_id[:12]) ~ ' · ' ~ s.folder_label }}{% if container_confirm %} · {{ t.ag_place_container if s.place == 'container' else t.ag_place_host }}{% endif %}</option>
           {% endfor %}
         </select>
         {% endif %}
         <input type="radio" name="ag-mode" value="confirm" checked data-mode>
         <input type="radio" name="ag-mode" value="full"{% if not oc.sandbox_ready %} disabled{% endif %} data-mode>
+        {% if container_confirm %}<input type="radio" name="ag-mode" value="host" data-mode>{% endif %}
         <span data-full-note>{% if not oc.sandbox_ready and oc.sandbox_setup %}{{ oc.sandbox_setup }}{% elif agent == 'opencode' %}{{ t.ag_full_help if oc.sandbox_ready else t.ag_full_off }}{% else %}{{ t.ag_full_help_agent if oc.sandbox_ready else t.ag_full_off_agent }}{% endif %}</span>
         {% else %}
         <select data-model>
@@ -131,7 +132,7 @@
         <select data-harness-folder>
           <option value="">{{ t.lh_folder_none }}</option>
           {% for f in local_folders %}
-          <option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>
+          <option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>
           {% endfor %}
         </select>
         {% endif %}

@@ -1363,3 +1363,57 @@ until the context reaches 90 % or is compacted. A goal's message is never queued
   `BatonChat.createContinueCard` and `continueIn` in the limit card (`chat-common.js`).
 - Checks: `tests/test_gn166_continue_in.py`; rendered, `BATON_VISUAL_SMOKE=1 pytest -n0
   tests/test_gn166_continue_browser.py` (desktop and phone: compact first, then Continue in Codex and back).
+
+## Fork from here and Ask aside (GN-164, 2026-12-08)
+
+Spec: the GN-164 row in [t3code-review-3.md](t3code-review-3.md#accepted-gn-146-to-gn-169) (proposal C2).
+
+**What the CLIs offer** (checked on this computer, 2026-12-08):
+
+| CLI | Fork | Fork at an earlier point | Throwaway |
+| --- | --- | --- | --- |
+| Claude Code 2.1.331 | `--resume <id> --fork-session` (new session id, the old one untouched) | hidden `--resume-session-at <message id>`: needs the CLI's message ids, which Baton does not save | `--no-session-persistence` (only with `-p`) |
+| codex-cli 0.171.0 | `thread/fork {threadId}` | `lastTurnId` (inclusive): needs Codex's turn ids, not saved either | `ephemeral: true` |
+
+Gemini (`agy`) and OpenCode chats have no session Baton resumes, so they fork as text.
+
+**Fork from here.** Every saved answer, and the last live one, has "Fork from here" next to Copy and Quote.
+
+1. `POST /api/chat-threads/{id}/fork {message}` (`message` = the saved message id; empty = the last
+   answer) makes a thread for the same agent, folder, model, effort and mode, titled "<title> (fork)",
+   copies the saved messages up to and including that answer (`chat_fork.copied`, without the source's
+   own link and usage-limit lines) and links both ways with `forked-from` / `forked-to` lines, drawn
+   like GN-166's ("Forked from: title →"). Only the server writes them (`POST …/messages` refuses the
+   three fork metas).
+2. **Native** when it was the last answer of an idle Claude Code or Codex chat with a saved session
+   (`chat_fork.native_session`): a hidden `fork-session` line keeps that session id. The first
+   `POST /api/agents` on the fork starts the CLI with `--fork-session` / `thread/fork`, if the session
+   is saved and lives in the same place as the mode asked (container or this computer); the new
+   session id is recorded with the first answer. If the CLI cannot fork it, the fork starts as text.
+3. **As text** otherwise: `chat_handover.forked()` of the copied messages goes before the first
+   message, once (like the GN-166 handoff, but labelled as the agent's own answers).
+
+Why not fork at an earlier point natively: it needs the CLI's own message or turn ids for each saved
+answer. Possible later (save them with the `done` event), but the text block already gives the right
+conversation, and the latest answer, the common case, is native.
+
+**Ask aside** ("⋯" menu, Claude Code and Codex chats that have answered once): `POST /api/agents/{id}/aside`
+starts a read-only, throwaway fork of the live session, even while a turn runs, shown in a sheet
+(top right on a wide screen, so the composer stays free; a bottom sheet on a phone).
+
+- Read-only: Claude runs in `--permission-mode plan` (never `--dangerously-skip-permissions`, even from
+  All permissions) and Codex with `approvalPolicy: "untrusted"`; every permission request is then
+  declined by Baton at once with no card (`read_only` in `chat_claude.py` / `chat_codex.py`), with a
+  "Declined …: a side question is read-only" line in the sheet. Reading and searching still work.
+- Throwaway: nothing is saved to the chat's history or to the resumable sessions, no Telegram lines;
+  "Close" ends the process (closing the main chat closes its asides too).
+- "Add to chat" quotes the last answer in the main composer under "From a side question:"; it is
+  never sent by itself.
+
+- Code: `chat_fork.py`, `chat_handover.forked`, `fork_flags` and `read_only` in `chat_claude.py`,
+  `thread/fork` and `read_only` in `chat_codex.py`, `fork`/`aside` in `AgentChats.create`, the fork and
+  aside routes and the pending fork in `agents_create` (`routes/chat.py`); `attachFork`, `openAside`
+  in `agents-chat.js`.
+- Checks: `tests/test_gn164_fork_and_aside.py` (fakes for both CLIs fork their memory); rendered,
+  `BATON_VISUAL_SMOKE=1 pytest -n0 tests/test_gn164_fork_browser.py` (desktop and phone).
+- Not checked live: the real CLIs' fork with Baton (the fakes follow the flags and methods above).

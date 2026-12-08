@@ -988,9 +988,16 @@ class AgentChats:
                mode: str = "confirm", agent: str = "opencode", *,
                local_models: list[dict] | None = None,
                folder_key: str = "",
-               resume_id: str = "") -> Any:
+               resume_id: str = "",
+               fork: bool = False,
+               aside: bool = False) -> Any:
+        """Start a conversation. With `fork` or `aside` (GN-164, Claude Code and Codex
+        only), `resume_id` is forked into a new session; an aside is read-only, saved
+        nowhere, and sends no notifications."""
         if agent not in CHAT_AGENTS:
             raise ChatError("ag_unavailable")
+        if (fork or aside) and (agent not in ("claude-code", "codex") or not resume_id):
+            raise ChatError("ag_err_resume")
         chat_id = secrets.token_urlsafe(12)
 
         if agent in ("claude-code", "codex"):
@@ -1025,23 +1032,29 @@ class AgentChats:
             def _on_session(sid: str, title: str) -> None:
                 self._save_session(agent, folder_key, folder_label, model, effort, sid, title, place)
 
+            on_session = None if aside else _on_session
             if agent == "claude-code":
-                from .chat_claude import ClaudeChat, claude_chat_command
+                from .chat_claude import ClaudeChat, claude_chat_command, fork_flags
                 if isolated:
-                    inner = claude_chat_command(model, effort, resume_id, binary="claude", mode=mode)
+                    inner = claude_chat_command(model, effort, resume_id, binary="claude", mode=mode,
+                                                fork=fork, aside=aside)
                     assert inner is not None
                     command, container_name, session_cwd = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
+                elif self.claude_command:
+                    command = self.claude_command(model, effort, resume_id)
+                    if command:
+                        command = [*command, *fork_flags(fork, aside)]
                 else:
-                    cmd_fn = self.claude_command or (lambda m, e, r: claude_chat_command(m, e, r))
-                    command = cmd_fn(model, effort, resume_id)
-                    if not command:
-                        raise ChatError("ag_unavailable_claude")
+                    command = claude_chat_command(model, effort, resume_id, fork=fork, aside=aside)
+                if not command:
+                    raise ChatError("ag_unavailable_claude")
                 chat: Any = ClaudeChat(
                     id=chat_id, folder=folder, folder_label=folder_label,
                     model=model, effort=effort, mode=mode, agent=agent,
-                    folder_key=folder_key, resume_id=resume_id, on_session=_on_session,
+                    folder_key=folder_key, resume_id=resume_id, on_session=on_session,
                     container_name=container_name, isolated=isolated,
                     permission_timeout=self.permission_timeout, turn_timeout=self.turn_timeout,
+                    fork=fork, read_only=aside,
                 )
             else:
                 from .chat_codex import CodexChat, codex_chat_command
@@ -1056,12 +1069,15 @@ class AgentChats:
                 chat = CodexChat(
                     id=chat_id, folder=folder, folder_label=folder_label,
                     model=model, effort=effort, mode=mode, agent=agent,
-                    folder_key=folder_key, resume_id=resume_id, on_session=_on_session,
+                    folder_key=folder_key, resume_id=resume_id, on_session=on_session,
                     session_cwd=session_cwd, container_name=container_name, isolated=isolated,
                     permission_timeout=self.permission_timeout, turn_timeout=self.turn_timeout,
+                    fork=fork, read_only=aside,
                 )
-            self._attach_permission_notifier(chat)
-            self._attach_chat_notifier(chat)
+            if not aside:
+                # An aside asks nobody anything and its turns are not the chat's: no Telegram.
+                self._attach_permission_notifier(chat)
+                self._attach_chat_notifier(chat)
             self._set_upload_dir(chat)
             self._attach_goal_quota(chat)
             try:

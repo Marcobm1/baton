@@ -50,6 +50,8 @@ def main() -> None:
     ap.add_argument("--model", default="claude-sonnet-4-6")
     ap.add_argument("--effort", default="default")
     ap.add_argument("--resume", default="")
+    ap.add_argument("--fork-session", action="store_true")
+    ap.add_argument("--no-session-persistence", action="store_true")
     ap.add_argument("--unsafe-mode", action="store_true")
     ap.add_argument("--dangerously-skip-permissions", action="store_true")
     args, _ = ap.parse_known_args()
@@ -57,6 +59,14 @@ def main() -> None:
     cwd = Path.cwd()
     session_id = args.resume or f"claude-sess-{uuid.uuid4().hex[:8]}"
     state_file = cwd / f".fake-claude-{session_id}.txt"
+    if args.resume and args.fork_session:
+        # GN-164: a new session id with the old one's memory; the old one is left as it was.
+        session_id = f"claude-fork-{uuid.uuid4().hex[:8]}"
+        old = state_file
+        state_file = cwd / (f".fake-claude-{session_id}.txt" if not args.no_session_persistence
+                            else f".fake-claude-ephemeral-{session_id}.tmp")
+        if old.exists():
+            state_file.write_text(old.read_text(encoding="utf-8"), encoding="utf-8")
     skip_perms = bool(args.dangerously_skip_permissions)
     pmode = "bypassPermissions" if (args.unsafe_mode or skip_perms) else "default"
     # What 2.1.331 reports in `get_settings` (seen 2026-11-30): an alias becomes the full

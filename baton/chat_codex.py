@@ -3,7 +3,8 @@
 Uses Codex's verified app-server protocol (checked live on codex-cli 0.171.0):
   - Handshake: `initialize` -> notification `initialized`
   - Session: `thread/start` or `thread/resume` (`excludeTurns: true`) with
-    `sandbox: "read-only"` and `approvalPolicy: "untrusted"`
+    `sandbox: "read-only"` and `approvalPolicy: "untrusted"`; `thread/fork` for
+    "Fork from here" and, with `ephemeral: true`, for "Ask aside" (GN-164)
   - Turn: `turn/start` (optional `effort`) and `turn/interrupt` on cancel
   - Approvals: `item/commandExecution/requestApproval`,
     `item/fileChange/requestApproval`, `item/permissions/requestApproval`
@@ -151,6 +152,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
     isolated: bool = False
     permission_timeout: float = PERMISSION_TIMEOUT
     turn_timeout: float = TURN_TIMEOUT
+    fork: bool = False          # GN-164: `resume_id` is forked into a new thread
+    read_only: bool = False     # GN-164: an aside; every approval is declined
 
     def __post_init__(self) -> None:
         self.events: list[dict] = []
@@ -210,7 +213,9 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
             # Inside --cap-drop=ALL Docker, nested Landlock/userns sandboxing is unavailable;
             # Docker itself is the isolation boundary. Confirm in the container (GN-178)
             # keeps `untrusted`, so every command and edit still asks first.
-            return cwd, "danger-full-access", ("never" if self.mode == "full" else "untrusted")
+            # An aside (GN-164) always asks, so Baton can decline: never "never".
+            full = self.mode == "full" and not self.read_only
+            return cwd, "danger-full-access", ("never" if full else "untrusted")
         return cwd, "read-only", "untrusted"
 
     # ------------------------------------------------------------- start
@@ -228,7 +233,19 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
             # When to use the plan tool, and how to hand the owner a step (CH-06). Nothing else.
             "developerInstructions": plan_mcp.HINT + "\n\n" + chat_steps.HINT,
         }
-        if self.resume_id:
+        if self.resume_id and (self.fork or self.read_only):
+            # A new thread with the old one's turns (GN-164); the old one is left as it was.
+            # An aside's is ephemeral: Codex saves nothing of it.
+            res = req("thread/fork", {
+                "threadId": self.resume_id,
+                "cwd": cwd,
+                "sandbox": sandbox_mode,
+                "approvalPolicy": approval,
+                "excludeTurns": True,
+                "ephemeral": self.read_only,
+                **extra,
+            }, START_TIMEOUT)
+        elif self.resume_id:
             res = req("thread/resume", {
                 "threadId": self.resume_id,
                 "cwd": cwd,
@@ -251,12 +268,18 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
         # The effort Codex chose itself (its config): what "default" goes back to (GN-46).
         self._default_effort = str(res.get("reasoningEffort") or "") if not self.resumed else ""
         thread = res.get("thread") if isinstance(res.get("thread"), dict) else {}
-        sid = str(thread.get("id") or res.get("threadId") or self.resume_id or "")
-        if not sid:
+        forked = bool(self.resume_id) and (self.fork or self.read_only)
+        sid = str(thread.get("id") or res.get("threadId") or ("" if forked else self.resume_id) or "")
+        if not sid or (forked and sid == self.resume_id):
             raise AcpError("Codex did not open a thread.")
-        self._record_session(sid)
+        if self.read_only:
+            self.session_id = sid      # an aside is never saved for resume
+        else:
+            self._record_session(sid)
         if self.resumed:
             self.emit("notice", key="ag_resumed", session=sid[:12])
+        elif forked:
+            self.emit("notice", key="ag_forked", session=self.resume_id[:12])
 
     # ----------------------------------------------------------- settings
     def _apply_settings(self, model: str, effort: str) -> dict:
@@ -530,6 +553,11 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
     def _approval(self, rid: Any, method: str, params: dict) -> None:
         if not self.alive:
             self.client.respond(rid, {"decision": "cancel"})
+            return
+        if self.read_only:
+            # An aside (GN-164) is read-only: declined at once, with no card for the owner.
+            self.client.respond(rid, {"decision": "decline"})
+            self.emit("notice", key="aside_declined", tool=method.split("/")[1] if "/" in method else method)
             return
         command = _command_text(params.get("command"))
         reason = str(params.get("reason") or "")

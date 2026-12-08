@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import shutil
@@ -20,9 +21,10 @@ from ..agent_chat import (
 )
 from ..chat_context import CompactError
 from ..chat_continue import ContinueError
+from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_approvals, chat_continue, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
+from .. import chat_approvals, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import VALID_AGENTS
@@ -38,6 +40,7 @@ from ..task_models import opencode_groups, readable_model_name
 from .deps import CTX, AppContext
 
 router = APIRouter()
+_log = logging.getLogger(__name__)
 
 _MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
 
@@ -49,7 +52,8 @@ _AGENT_LABELS = {
 
 
 def _agent_error(ctx: AppContext,
-                 exc: ChatError | QueueError | CompactError | GoalError | SettingsError | LimitError | ContinueError,
+                 exc: ChatError | QueueError | CompactError | GoalError | SettingsError | LimitError | ContinueError
+                 | ForkError,
                  status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
@@ -427,6 +431,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "cont_menu", "cont_title", "cont_loading", "cont_none", "cont_no_reading", "cont_help",
                 "cont_from", "cont_to", "cont_first", "ctx_send_title", "ctx_send_compact", "ctx_send_anyway",
                 "ctx_send_cancel", "ctx_send_help")},
+            # GN-164: "Fork from here" and "Ask aside".
+            **{key: t[key] for key in (
+                "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked",
+                "aside_menu", "aside_title", "aside_help", "aside_placeholder", "aside_send", "aside_add",
+                "aside_close", "aside_starting", "aside_quote", "aside_declined", "aside_err_none")},
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -541,6 +550,10 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         # The links between a chat and the one that carries it on (GN-166): one written
         # here could point a new chat's first message at any other conversation.
         raise HTTPException(400, "The links between chats are written by the server.")
+    if meta in chat_fork.METAS:
+        # A fork's links and the session it forks (GN-164): the same, and one written here
+        # could make a fork start from any saved session.
+        raise HTTPException(400, "The links between chats are written by the server.")
     msg = await asyncio.to_thread(
         ctx.chat_history.append_message, thread_id, role, content,
         reasoning=reasoning, meta=meta, tools=tools,
@@ -596,6 +609,47 @@ async def chat_threads_continue(request: Request, thread_id: str, ctx: AppContex
         chat_continue.link_text(target, created["id"], title), meta=chat_continue.TO_META)
     href = f"/chat?agent={target}&thread={created['id']}"
     return JSONResponse({"thread": created["id"], "agent": target, "href": href}, status_code=201)
+
+
+@router.post("/api/chat-threads/{thread_id}/fork")
+async def chat_threads_fork(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """GN-164: "Fork from here": a new chat for the same agent with the conversation up to
+    one answer (`message`, a saved message id; empty for the last answer), linked both
+    ways. Nothing is sent: the owner's first message there starts it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    source = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    try:
+        until = chat_fork.point(source, body.get("message"), CHAT_AGENTS)
+    except ForkError as exc:
+        raise _agent_error(ctx, exc, 404 if exc.key == "fork_err_thread" else 400) from exc
+    source = source or {}           # point() refused a missing one
+    folders = {f["key"] for f in await asyncio.to_thread(ctx.chat_folders)}
+    if source["folder_key"] not in folders:
+        raise HTTPException(409, ctx.t["ag_err_folder"])
+    live = ctx.agent_chats.for_thread(source["id"])
+    session = chat_fork.native_session(source, until, bool(live and live.busy))
+    title = chat_fork.title(source.get("title") or "")
+    created = await asyncio.to_thread(
+        ctx.chat_history.create_thread, agent=source["agent"], model=source.get("model") or "",
+        effort=source.get("effort") or "", folder_key=source["folder_key"],
+        folder_label=source.get("folder_label") or "", mode=source.get("mode") or "confirm", title=title,
+    )
+    new_id = created["id"]
+    await asyncio.to_thread(ctx.chat_history.replace_messages, new_id,
+                            chat_fork.copied(source.get("messages") or [], until))
+    if session:
+        await asyncio.to_thread(ctx.chat_history.append_message, new_id, "system", session,
+                                meta=chat_fork.SESSION_META)
+    await asyncio.to_thread(
+        ctx.chat_history.append_message, new_id, "system",
+        chat_continue.link_text(source["agent"], source["id"], source.get("title") or ""), meta=chat_fork.FROM_META)
+    await asyncio.to_thread(
+        ctx.chat_history.append_message, source["id"], "system",
+        chat_continue.link_text(source["agent"], new_id, title), meta=chat_fork.TO_META)
+    href = f"/chat?agent={source['agent']}&thread={new_id}"
+    return JSONResponse({"thread": new_id, "agent": source["agent"], "href": href, "native": bool(session)},
+                        status_code=201)
 
 
 @router.patch("/api/chat-threads/{thread_id}")
@@ -704,6 +758,15 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         saved = await asyncio.to_thread(ctx.agent_chats.session, agent, resume)
         if saved is None:
             raise HTTPException(400, ctx.t["ag_err_resume"])
+    existing = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id) if thread_id else None
+    # GN-164: a fork that waits for its first message. Its agent's own session is forked
+    # when it was saved and lives where this conversation runs; otherwise the copied
+    # messages go with the first message as text.
+    forking = chat_fork.pending(existing) if existing and existing["agent"] == agent and not resume else None
+    fork_from = ""
+    if forking and forking["session"] and agent in chat_fork.NATIVE_AGENTS:
+        saved_fork = await asyncio.to_thread(ctx.agent_chats.session, agent, forking["session"])
+        fork_from = forking["session"] if saved_fork is not None else ""
     local_models: list[dict] | None = None
     if mode == "full":
         local_models = await _check_full_model(ctx, agent, model, setup=True)
@@ -722,21 +785,37 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     # saved on this computer: those stay "On this computer" (GN-144 answers 4 and 5).
     mode = ctx.agent_chats.resolve_mode(
         agent, mode, work_folder=folder.get("kind") == "folder", resume_id=resume)
+    if fork_from:
+        saved_place = (await asyncio.to_thread(ctx.agent_chats.session, agent, fork_from) or {}).get("place", "host")
+        if saved_place != ("host" if mode == "host" else "container"):
+            fork_from = ""      # the session is in the other place: it cannot be forked from here
     confirm_models = await _check_confirm_container(ctx, agent, mode, model)
     if confirm_models is not None:
         local_models = confirm_models
     # The canonical folder (junctions and links resolved) is what the agent gets.
     path = Path(os.path.realpath(path))
     try:
-        chat = await asyncio.to_thread(
-            ctx.agent_chats.create, path, folder["label"], model, effort, mode,
-            agent, local_models=local_models, folder_key=folder["key"], resume_id=resume,
-        )
+        try:
+            chat = await asyncio.to_thread(
+                ctx.agent_chats.create, path, folder["label"], model, effort, mode,
+                agent, local_models=local_models, folder_key=folder["key"], resume_id=resume or fork_from,
+                fork=bool(fork_from),
+            )
+        except ChatError as exc:
+            if not fork_from or exc.key != "ag_err_start":
+                raise
+            # The CLI could not fork its session (gone, or too old a CLI): the fork still
+            # starts, with the conversation as text.
+            _log.warning("Could not fork the chat session natively (%s); sending it as text", type(exc).__name__)
+            fork_from = ""
+            chat = await asyncio.to_thread(
+                ctx.agent_chats.create, path, folder["label"], model, effort, mode,
+                agent, local_models=local_models, folder_key=folder["key"], resume_id=resume,
+            )
     except ChatError as exc:
         status = 403 if exc.key in _MODE_REFUSALS else (502 if exc.key == "ag_err_start" else 409)
         raise _agent_error(ctx, exc, status) from exc
 
-    existing = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id) if thread_id else None
     if existing and existing["agent"] == agent:
         tid = existing["id"]
         # A conversation that is taken up again keeps the plan it had.
@@ -763,10 +842,13 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         if source:
             chat._carry = chat_handover.handoff(
                 source.get("messages") or [], AGENTS.get(source["agent"], source["agent"]), folder["label"])
+        if forking and not fork_from:
+            # GN-164: the fork's copied messages, up to the answer it was made from.
+            chat._carry = chat_handover.forked(chat_fork.before_link(existing), folder["label"])
     # The owner's notes go with the first message of a new conversation (CH-09). One
     # that is taken up again already had its start.
     chat._notes_folder = (folder["key"], folder["label"])
-    chat._notes_sent = bool(resume)
+    chat._notes_sent = bool(resume or fork_from)
     if folder.get("kind") == "folder":
         # Outside a repository there is no branch to go back to: say so once, at the start.
         chat.emit("notice", key="ag_work_folder")
@@ -1235,6 +1317,29 @@ async def agents_queue(request: Request, chat_id: str, item_id: str, action: str
     return JSONResponse({**_chat_payload(chat), **result})
 
 
+@router.post("/api/agents/{chat_id}/aside")
+async def agents_aside(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """GN-164: "Ask aside": a read-only, throwaway fork of this conversation's session for a
+    quick question, even while a turn runs. It is never saved: closing it deletes it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    main = _get_chat(ctx, chat_id)
+    try:
+        session = chat_fork.check_aside(main)
+    except ForkError as exc:
+        raise _agent_error(ctx, exc, 400) from exc
+    try:
+        aside = await asyncio.to_thread(
+            ctx.agent_chats.create, main.folder, main.folder_label, main.model, main.effort, main.mode,
+            main.agent, folder_key=main.folder_key, resume_id=session, aside=True,
+        )
+    except ChatError as exc:
+        status = 403 if exc.key in _MODE_REFUSALS else (502 if exc.key == "ag_err_start" else 409)
+        raise _agent_error(ctx, exc, status) from exc
+    aside._notes_sent = True        # the owner's notes went with the main conversation
+    aside._aside_of = main.id
+    return JSONResponse({**_chat_payload(aside), "aside_of": main.id}, status_code=201)
+
+
 @router.post("/api/agents/{chat_id}/close")
 async def agents_close(request: Request, chat_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
@@ -1242,6 +1347,11 @@ async def agents_close(request: Request, chat_id: str, ctx: AppContext = CTX):
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
     await asyncio.to_thread(ctx.agent_chats.close, chat_id)
     shutil.rmtree(ctx.settings.data_dir / "chat-uploads" / chat.id, ignore_errors=True)
+    # Its side questions (GN-164) end with it.
+    for other in ctx.agent_chats.open_chats():
+        if getattr(other, "_aside_of", "") == chat_id:
+            await asyncio.to_thread(ctx.agent_chats.close, other.id)
+            shutil.rmtree(ctx.settings.data_dir / "chat-uploads" / other.id, ignore_errors=True)
     return JSONResponse({"ok": True})
 
 

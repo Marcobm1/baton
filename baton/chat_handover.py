@@ -8,6 +8,8 @@ Two cases start a new session that must know what was said:
   chat (GN-46).
 - `handoff()`: "Continue in…" carries a chat on with another agent in the same
   folder, for example when the first one hit its usage limit (GN-166).
+- `forked()`: "Fork from here" starts a new chat from an earlier answer, when the
+  agent's own session cannot be forked at that point (GN-164, `chat_fork.py`).
 
 Either way the block goes before the owner's next message, once. It is built from
 the saved history, the same messages the page shows: the owner's words and the
@@ -97,5 +99,24 @@ def handoff(messages: list[dict[str, Any]], source: str, folder: str) -> str:
         f"except what is written below: the owner's messages and {name}'s answers, oldest first. "
         "Files it changed are in the folder as it left them; check them yourself before you rely on "
         "what it said."
+    )
+    return _block(head, body, dropped)
+
+
+def forked(messages: list[dict[str, Any]], folder: str) -> str:
+    """The block for the first message of a fork made from an earlier answer (GN-164).
+
+    The conversation is the agent's own, up to the answer the owner forked from: what
+    came after it in the original chat is not part of this one."""
+    body, dropped = _body(messages, LABELS)
+    if not body:
+        return ""
+    where = " ".join(str(folder or "").split())[:200]
+    head = (
+        "The owner forked this chat from an earlier conversation with you"
+        f"{f' in this folder ({where})' if where else ''}, at the last answer below. Nothing from "
+        "that session carries over except what is written below: the owner's messages and your "
+        "answers, oldest first. Anything said after that point in the original chat is not part of "
+        "this one. Files may have changed since; check them before you rely on what was said."
     )
     return _block(head, body, dropped)

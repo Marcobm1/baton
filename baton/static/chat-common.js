@@ -629,7 +629,8 @@
     var menuTrigger = menuEl ? menuEl.querySelector("summary") : null;
     var menuPop = menuEl ? menuEl.querySelector(".chat-menu-pop") : null;
     var toTaskLinks = Array.from(root.querySelectorAll("[data-to-task]"));
-    var continueBtns = Array.from(root.querySelectorAll("[data-continue-in]"));   // GN-166
+    // GN-166 "Continue in…" and GN-164 "Ask aside…": only for a saved chat.
+    var continueBtns = Array.from(root.querySelectorAll("[data-continue-in], [data-ask-aside]"));
     var renameBtn = root.querySelector("[data-thread-rename]");
     var deleteBtn = root.querySelector("[data-thread-delete]");
     var csrf = opts.csrf || "";

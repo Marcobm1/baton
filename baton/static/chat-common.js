@@ -1788,11 +1788,12 @@
         ((t.steps === 1 && T.turn_step_one) || T.turn_steps || "{n} steps").replace("{n}", String(t.steps))];
       if (t.files) {
         parts.push(((t.files === 1 && T.turn_file_one) || T.turn_files || "{n} files").replace("{n}", String(t.files))
-          + " +" + t.added + " −" + t.removed);
+          + " +" + t.added + " -" + t.removed);
       }
       btn = el("button", "ag-turn-fold" + (t.failed ? " ag-failed" : ""));
       btn.type = "button";
-      btn.appendChild(el("span", "ag-turn-caret", "▸"));
+      btn.appendChild(el("span", "ag-turn-caret"));
+      btn.firstChild.appendChild(icon("right"));
       btn.appendChild(el("span", "", parts.join(" · ")));
       btn.addEventListener("click", function () {
         open = btn.getAttribute("aria-expanded") !== "true";

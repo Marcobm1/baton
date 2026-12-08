@@ -244,3 +244,7 @@ to these IDs; agents do not need to read it.
   Repo: Marcobm1/Cairn
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
   Recommended: claude-code, sonnet, medium
+- [x] [GN-184] 2026-12-08 Preflight checks for Town Hall ([Marcobm1/townhall#42](https://github.com/Marcobm1/townhall/pull/42))
+  Repo: Marcobm1/townhall
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
+  Recommended: claude-code, sonnet, medium

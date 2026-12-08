@@ -19,6 +19,9 @@
   var fullWarn = $("[data-full-warn]"), fullNote = $("[data-full-note]");
   var confirmRadio = root.querySelector('[data-mode][value="confirm"]');
   var fullRadio = root.querySelector('[data-mode][value="full"]');
+  // GN-180: Claude Code and Codex have a third mode, "On this computer" (host).
+  var hostRadio = root.querySelector('[data-mode][value="host"]');
+  var containerConfirm = root.dataset.containerConfirm === "1";
   var scrollBtn = $("[data-scroll-bottom]");
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
@@ -118,7 +121,34 @@
     if (isOC && !isLocalModel(m)) return T.full_local_only;
     return T.full_off;
   }
+  // A work folder, and a session saved on this computer, offer only "On this
+  // computer" (GN-144 answers 4 and 5); it is never picked before they are chosen.
+  function hostOnly() {
+    if (!containerConfirm || !hostRadio) return false;
+    var f = folderSel && folderSel.options[folderSel.selectedIndex];
+    if (f && f.hasAttribute("data-work-folder")) return true;
+    var r = resumeSel && resumeSel.options[resumeSel.selectedIndex];
+    return !!(r && r.value && r.dataset.place !== "container");
+  }
+  var forcedHost = false;
+  function applyPlace() {
+    if (chat || !hostRadio) return;
+    if (hostOnly()) {
+      if (!hostRadio.checked) forcedHost = true;
+      hostRadio.checked = true;
+    } else if (forcedHost) {
+      forcedHost = false;
+      if (hostRadio.checked && confirmRadio) confirmRadio.checked = true;
+    }
+  }
+  function confirmDesc() {
+    if (containerConfirm && !sandboxReady) {
+      return (root.dataset.sandboxSetup || T.full_off_agent || "") + " " + T.confirm_host_hint;
+    }
+    return T.confirm_help;
+  }
   function updateFullMode() {
+    applyPlace();
     if (!fullRadio) return;
     var m = chat ? chat.model : (modelSel.value || "");
     var isOC = agent === "opencode";
@@ -303,10 +333,15 @@
       setEfforts();
       effortSel.value = info.effort;
       if (info.mode === "full" && fullRadio) fullRadio.checked = true;
+      else if (info.mode === "host" && hostRadio) hostRadio.checked = true;
       else if (confirmRadio) confirmRadio.checked = true;
       var msg = T.fixed.replace("{model}", info.model).replace("{folder}", info.folder);
       if (fixedText) fixedText.textContent = msg; else if (fixed) fixed.textContent = msg;
-      if (fullBadge) fullBadge.hidden = info.mode !== "full";
+      if (fullBadge) {
+        fullBadge.hidden = info.mode !== "full" && info.mode !== "host";
+        fullBadge.textContent = info.mode === "host" ? T.host_badge : T.full_badge;
+        fullBadge.classList.toggle("is-host", info.mode === "host");
+      }
     } else {
       if (fullBadge) fullBadge.hidden = true;
       if (confirmRadio) confirmRadio.checked = true;
@@ -382,7 +417,7 @@
       });
   }
   function modeText(before, mode) {
-    return (mode === "full" ? T.mode_changed_full : T.mode_changed_confirm);
+    return (mode === "full" ? T.mode_changed_full : mode === "host" ? T.mode_changed_host : T.mode_changed_confirm);
   }
 
   function settingsText(ev) {
@@ -590,18 +625,32 @@
       { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; } },
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
-        label: function () { return fullRadio && fullRadio.checked ? T.full_label : T.confirm_label; },
-        tone: function () { return fullRadio && fullRadio.checked ? "bad" : ""; },
+        label: function () {
+          if (hostRadio && hostRadio.checked) return T.host_label;
+          return fullRadio && fullRadio.checked ? T.full_label : T.confirm_label;
+        },
+        tone: function () {
+          if (hostRadio && hostRadio.checked) return "warn";
+          return fullRadio && fullRadio.checked ? "bad" : "";
+        },
         isLocked: function () { return !!chat && (busy || changing); },
         renderPopover: function (body, close) {
           var modes = [
-            { val: "confirm", radio: confirmRadio, title: T.confirm_label, desc: T.confirm_help, danger: false },
-            { val: "full", radio: fullRadio, title: T.full_label, desc: fullNote ? fullNote.textContent : T.full_off, danger: true }
+            { val: "confirm", radio: confirmRadio, title: T.confirm_label, desc: confirmDesc(), danger: false },
+            { val: "full", radio: fullRadio, title: T.full_label, desc: fullNote ? fullNote.textContent : T.full_off, danger: true },
+            { val: "host", radio: hostRadio, title: T.host_label, desc: T.host_help, danger: false, warn: true }
           ];
+          // In a work folder only "On this computer" is offered (GN-144 answer 4).
+          var workFolder = (function () {
+            var f = folderSel && folderSel.options[folderSel.selectedIndex];
+            return !!(containerConfirm && f && f.hasAttribute("data-work-folder"));
+          })();
           modes.forEach(function (item) {
             if (!item.radio) return;
+            if (workFolder && item.val !== "host") return;
+            if (!chat && hostOnly() && item.val !== "host") return;
             var active = item.radio.checked;
-            var row = el("button", "cc-pop-mode" + (active ? " is-active" : "") + (item.danger ? " is-danger" : ""));
+            var row = el("button", "cc-pop-mode" + (active ? " is-active" : "") + (item.danger ? " is-danger" : "") + (item.warn ? " is-warn" : ""));
             row.type = "button";
             row.disabled = !!item.radio.disabled;
             if (active) row.setAttribute("aria-current", "true");
@@ -712,6 +761,7 @@
     if (resumeSel && th.session_id && resumeSel.querySelector('option[value="' + CSS.escape(th.session_id) + '"]')) {
       resumeSel.value = th.session_id;
     }
+    updateFullMode();
     syncHeaderContext();
     syncComposer();
     notes.refresh(folderSel.value);

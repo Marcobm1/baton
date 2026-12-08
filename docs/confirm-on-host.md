@@ -249,7 +249,7 @@ OpenCode follow in GN-179; their Confirm still runs on this computer.
     Marco's live check (GN-182).
 - **Never a silent fallback.** When the container is not ready, Confirm is
   refused (403) with the missing steps and one line offering "On this computer"
-  (answer 2). The page offers that choice in GN-180.
+  (answer 2). The page offers that choice (GN-180, below).
 - **Stays on this computer** (`AgentChats.resolve_mode`, used at start, on a
   mode switch and by send-at-reset):
   - a work folder: Confirm becomes `host` (answer 4); the Desktop is never
@@ -266,6 +266,21 @@ OpenCode follow in GN-179; their Confirm still runs on this computer.
 - **Tests:** `tests/test_gn178_confirm_container.py`, with a fake `docker`
   wrapper and the fake CLIs. Tests of host behaviour now ask for `host`
   explicitly.
+
+### Built: GN-180 (2026-12-08)
+
+- Claude Code and Codex: the mode chip has three rows, Confirm, All permissions
+  and "On this computer" (`host`, warn tone, badge `ON THIS COMPUTER`). Gemini
+  and OpenCode keep two rows (their Confirm is already on the host until GN-179).
+- Never pre-selected: Confirm stays the default, even when the container is not
+  ready; then its row shows the setup steps and the host hint, and the host row
+  stays on offer.
+- A work folder (`data-work-folder` on the folder option) and a saved session
+  that lives on this computer (`data-place`) show only "On this computer" and
+  select it. The resume list labels each session "on this computer" or "in the
+  container".
+- Tests: `tests/test_gn180_mode_chip.py` (what the server renders; the script
+  logic is small and has no JS test harness in this repo).
 
 ### If accepted: tasks (draft)
 

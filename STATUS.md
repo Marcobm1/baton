@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Mode chip: \"Confirm\" and \"All permissions\" in the container, \"On this computer\" labelled on the host"
+next: "Confirm in the container for Gemini and OpenCode"
 updated: 2026-12-08
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-08: GN-180: the mode chip has a third row, "On this computer" (never pre-selected, offered even when the container is not ready); work folders and saved host sessions show only it ([docs](docs/confirm-on-host.md#built-gn-180-2026-12-08)).
 - 2026-12-08: GN-178: Confirm for Claude Code and Codex runs in the agent's container and still asks; "On this computer" (mode `host`) is explicit, and the only mode for work folders and host sessions ([docs](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 - 2026-12-07: GN-175: every 30 min Baton syncs its own left-open PRs whose only conflicts are STATUS.md files; one Telegram line when a queued map run waits over 30 min on one ([docs](docs/merge-reliability.md#gn-175)).
-- 2026-12-07: GN-174: after each merge Baton checks the task maps it touched; a deleted unchecked task goes back as done to the archive and a bare line joins its task, by a small PR Baton merges; anything else is one Telegram line ([docs](docs/merge-reliability.md#gn-174)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,12 +31,6 @@ links:
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
-- [ ] [GN-180] Mode chip: "Confirm" and "All permissions" in the container, "On this computer" labelled on the host (after: GN-178)
-  Not ready: offer "On this computer", never pre-selected; work folders show only it; saved host sessions resume only there.
-  The server does this since GN-178 (mode `host`, `AgentChats.resolve_mode`, sessions' `place`); until then a not-ready Confirm is a 403 with no way to pick the host on the page.
-  Page: a third mode row with its badge, `modeText` for `host`, an `ag_mode_changed_host` line, resume list marked by place.
-  Check: `pytest -q` with a new `tests/test_gn180_*.py` (not ready: host row offered, unselected; work folder: only host).
-  Recommended: claude-code, sonnet, medium
 - [ ] [GN-179] Confirm in the container for Gemini and OpenCode (after: GN-178)
   OpenCode Go through the GN-133 volume and the `baton-chat` rules; tests with a fake `docker` and fake CLIs.
   Add both to `CONTAINER_CONFIRM_AGENTS` in `baton/agent_chat.py`, as GN-178 did for Claude Code and Codex.
@@ -77,9 +71,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-180: host radio, `hostOnly`/`applyPlace` in `agents-chat.js`, `data-work-folder`/`data-place` on the page; tests in `tests/test_gn180_mode_chip.py`.
 - 2026-12-08 (claude-code): GN-178: mode `host`, `CONTAINER_CONFIRM_AGENTS`, `AgentChats.resolve_mode`, Codex `danger-full-access` + `untrusted` in the container, `chat_sessions.place`; tests in `tests/test_gn178_confirm_container.py`.
 - 2026-12-08 (claude-code): GN-183: the send-at-reset test now schedules the reset 6 s ahead, so the timer cannot fire before `scheduled` is read (30 runs green).
 - 2026-12-08 (claude-code): GN-75 done on the PC (public URL in `.env`, test notification ok); `baton-opencode-sandbox` rebuilt for GN-136 (sign-in left to Marco).
 - 2026-12-08 (claude-code): GN-144 answers recorded; mapped GN-178 to GN-182 (Confirm in the container), GN-183 (flaky test), GN-184 to GN-187 (preflight in other repos).
 - 2026-12-07 (claude-code): GN-175: `baton/left_open.py` (`LeftOpenWatch`), `Runner.left_open`, `Hub.pr_open`, `Notifier.notify_left_open_wait`, run from the minute tick; tests in `tests/test_gn175_left_open.py`.
-- 2026-12-07 (claude-code): GN-174: `baton/map_guard.py` (`repair_map`, `MapGuard`), `review_merge.guard_maps`, `Hub.merge` returns the merge commit, `Hub.merge_changes`/`map_files`/`file_at`/`open_map_repair`, `Notifier.notify_map_guard`; tests in `tests/test_gn174_map_guard.py`.

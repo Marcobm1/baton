@@ -320,6 +320,7 @@ class Runner:
         with self._lock:
             busy = {t.repo.casefold() for t in self._active.values()}
             records = {t.id: t for t in self.store.all()}
+            now = time.time()
             for task in ordered_queue(records[c.id] for c in candidates if c.id in records):
                 if task.status_task_id:
                     parents = [records.get(run) for run in task.predecessor_runs]
@@ -347,6 +348,8 @@ class Runner:
                             self.store.save(task)
                         continue
                     task.message = ""
+                if task.start_after and task.start_after > now:
+                    continue               # GN-161: waits for its time; the rest of the queue goes on
                 if self._updating or self._overheated or len(self._active) >= self.max_parallel:
                     continue
                 repo_key = task.repo.casefold()
@@ -365,6 +368,15 @@ class Runner:
         if self.on_finished:
             for task in stopped:
                 self.on_finished(task)
+
+    def dispatch_due(self) -> bool:
+        """GN-161: start tasks whose "run again at reset" time has come (the minute tick).
+        True when one was due. Saved in SQLite, so a restart keeps the wait."""
+        now = time.time()
+        if not any(t.start_after and t.start_after <= now for t in self.queued()):
+            return False
+        self.dispatch()
+        return True
 
     def _map_wait(self, task, items):
         try:
@@ -441,8 +453,14 @@ class Runner:
         info: dict[str, dict] = {}
         ahead: dict[str, Task] = {}
         count: dict[str, int] = {}
+        now = time.time()
         for task in ordered_queue(tasks):
             key = task.repo.casefold()
+            if task.start_after and task.start_after > now:
+                # GN-161: waits for its time and holds nobody back (no place in the line).
+                info[task.id] = {"position": 0, "waiting_for": None, "running": slots,
+                                 "max": self.max_parallel, "start_after": task.start_after}
+                continue
             count[key] = count.get(key, 0) + 1
             info[task.id] = {"position": count[key],
                              "waiting_for": ahead.get(key) or running.get(key),

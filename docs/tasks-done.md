@@ -244,6 +244,7 @@ to these IDs; agents do not need to read it.
   Tap a line number to add a note (per task and commit); "N notes · Ask the agent to fix these" opens a prefilled follow-up, never auto-sent; new-side line numbers; "All / Code only" and a breakdown. Spec: GN-159 row of [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
   Check: `pytest -q` with a new `tests/test_gn159_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
   Recommended: claude-code, opus, medium
+- [x] [GN-161] 2026-12-08 Quota left on New task; "Run again at reset" for quota failures (after: GN-160)
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

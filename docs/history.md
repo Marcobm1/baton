@@ -737,6 +737,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-08 (baton status compact)
 
 ### Log
+- 2026-12-08 (claude-code): GN-178: mode `host`, `CONTAINER_CONFIRM_AGENTS`, `AgentChats.resolve_mode`, Codex `danger-full-access` + `untrusted` in the container, `chat_sessions.place`; tests in `tests/test_gn178_confirm_container.py`.
 - 2026-12-08 (claude-code): GN-183: the send-at-reset test now schedules the reset 6 s ahead, so the timer cannot fire before `scheduled` is read (30 runs green).
 - 2026-12-08 (claude-code): GN-144 answers recorded; mapped GN-178 to GN-182 (Confirm in the container), GN-183 (flaky test), GN-184 to GN-187 (preflight in other repos).
 - 2026-12-07 (claude-code): GN-175: `baton/left_open.py` (`LeftOpenWatch`), `Runner.left_open`, `Hub.pr_open`, `Notifier.notify_left_open_wait`, run from the minute tick; tests in `tests/test_gn175_left_open.py`.
@@ -747,6 +748,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-07 (claude-code): GN-172: `baton/preflight.py`, `Runner._preflight`/`_check_cmd`, `_run_agent(prompt=)`; `.baton/preflight.json`; tests in `tests/test_gn172_preflight.py`.
 
 ### Done recently
+- 2026-12-08: GN-181: the local harness's approved `run_command` runs in a `--network=none` container with only the folder mounted; not ready refuses ([docs](docs/confirm-on-host.md#built-gn-181-2026-12-08)).
 - 2026-12-08: GN-180: the mode chip has a third row, "On this computer" (never pre-selected, offered even when the container is not ready); work folders and saved host sessions show only it ([docs](docs/confirm-on-host.md#built-gn-180-2026-12-08)).
 - 2026-12-08: GN-178: Confirm for Claude Code and Codex runs in the agent's container and still asks; "On this computer" (mode `host`) is explicit, and the only mode for work folders and host sessions ([docs](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 - 2026-12-07: GN-175: every 30 min Baton syncs its own left-open PRs whose only conflicts are STATUS.md files; one Telegram line when a queued map run waits over 30 min on one ([docs](docs/merge-reliability.md#gn-175)).

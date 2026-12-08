@@ -78,7 +78,7 @@
     <div class="project-row">
       <a href="/tasks/{{ task.id|urlencode }}">{{ task.title }}</a>
       <span class="small muted">{{ t['prio_' ~ task.priority] }} ·
-        {% if task.id in queue %}{{ t.queue_pos|format(queue[task.id].position|ordinal) }}{% else %}{{ t['st_' ~ task.status] }}{% endif %}</span>
+        {% if task.id in queue and queue[task.id].start_after %}{{ t.queue_start_at|format(queue[task.id].start_after|when) }}{% elif task.id in queue %}{{ t.queue_pos|format(queue[task.id].position|ordinal) }}{% else %}{{ t['st_' ~ task.status] }}{% endif %}</span>
     </div>
     {% endfor %}
     {% for pr in pulls %}<div class="project-row">

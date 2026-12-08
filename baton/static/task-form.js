@@ -156,3 +156,14 @@ if (initial.agent && initial.agent === selectedAgent()) {
     if ([...effort.options].some(o => o.value === initial.effort)) effort.value = initial.effort;
   }
 }
+
+// GN-161: "Use Codex instead" under an agent whose quota is used up: one tap picks the other.
+for (const button of form.querySelectorAll("[data-switch-to]")) {
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    const radio = form.querySelector(`input[name="where"][value="${button.dataset.switchTo}"]`);
+    if (!radio || radio.disabled) return;
+    radio.checked = true;
+    radio.dispatchEvent(new Event("change", {bubbles: true}));
+  });
+}

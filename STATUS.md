@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Quota left on New task; \"Run again at reset\" for quota failures"
+next: "\"Work on this PR\" for any open PR on the project page"
 updated: 2026-12-08
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-08: GN-161: New task shows each agent's quota left, reset and reading age (warning and "Use X instead" when used up); a quota failure offers "Run again at 14:00", a queued follow-up that waits without blocking the queue and survives a restart ([docs](docs/usage-limit.md)).
 - 2026-12-08: GN-159: tap a patch line number to add a note (per task and commit, in this browser); "Ask the agent to fix these" opens a prefilled follow-up; "All / Code only" and a Code/Tests/Docs breakdown ([docs](docs/patch-view-phone.md#line-notes-code-only-and-breakdown-gn-159-2026-12-08)).
 - 2026-12-08: GN-158: one Telegram line when a chat turn of 2+ minutes ends with no page open, a goal ends or the usage limit hits ("Chats" switch); "Mute this repo for 2 h / until tomorrow" ([docs](docs/chat-notifications.md)).
-- 2026-12-08: GN-181: the local harness's approved `run_command` runs in a `--network=none` container with only the folder mounted; not ready refuses ([docs](docs/confirm-on-host.md#built-gn-181-2026-12-08)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -34,13 +34,12 @@ links:
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
 ### Merge reliability (MR)
 ### Ideas from T3 Code, third pass (T3)
-- [ ] [GN-161] Quota left on New task; "Run again at reset" for quota failures (after: GN-160)
-  Under each agent on New task: "62 % left · resets in 2h 10m" with the reading's age, a warning and a one-tap alternative when used up. A task that failed on quota gets "Run again at 14:00": a queued follow-up with a start-after time that does not block the queue and survives a restart.
-  Spec: the GN-161 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
-  Check: `pytest -q` with a new `tests/test_gn161_*.py` (quota line on New task, the follow-up waits without blocking others, kept after a restart), `ruff check baton tests`, `baton check STATUS.md`.
+- [ ] [GN-162] "Work on this PR" for any open PR on the project page
+  Start a task from the head branch of each open PR (also Dependabot or hand-made ones); forks are skipped and only `baton/` branches are ever deleted.
+  Spec: the GN-162 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+  Check: `pytest -q` with a new `tests/test_gn162_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
   Recommended: claude-code, opus, high
 - [ ] [GN-157] Chat list: "New reply" dot and Mark unread (after: GN-166)
-- [ ] [GN-162] "Work on this PR" for any open PR on the project page
 - [ ] [GN-163] Chat: the agent can ask questions with tappable options (after: GN-167)
 - [ ] [GN-164] Chat: "Fork from here" and "Ask aside" (after: GN-166)
 - [ ] [GN-165] Chat: fold finished turns into "Worked 4m · 14 steps" (after: GN-163)
@@ -62,9 +61,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-161: `Task.start_after` (+ SQLite column), `Runner.dispatch_due`, `next_step.quota_lines`/`clock_text`, `?at=` on `/tasks/new`; tests in `tests/test_gn161_quota_run_at.py`.
 - 2026-12-08 (claude-code): GN-159: `patch_lines` gives new-side numbers, `changed_file_kind`/`change_breakdown`/`review_notes_text` in `pr_patch.py`, `review`/`review_sha` on `/tasks/new`, notes and filter in `pr-patch.js`; tests in `tests/test_gn159_patch_review.py`.
 - 2026-12-08 (claude-code): GN-158: `chat_notify.py` (events -> `Notifier.notify_chat`), `viewing` around the chat event stream, `NotificationPreferences.chats/muted_until`, `/machines/notify/mute`; tests in `tests/test_gn158_chat_notify.py`.
 - 2026-12-08 (claude-code): GN-181: `CommandSandbox` in `local_harness.py`, `sandbox_check_docker_command(read_only=False)`; tests in `tests/test_gn181_harness_command_container.py`; checked live: no DNS, no route, writes reach the folder.
 - 2026-12-08 (claude-code): GN-179: Gemini and OpenCode in `CONTAINER_CONFIRM_AGENTS`, `AgentChats.confirm_setup`, `confirm_container_config`, `sandbox_docker_command(signin_volume=)`; tests in `tests/test_gn179_confirm_container.py`.
 - 2026-12-08 (claude-code): GN-180: host radio, `hostOnly`/`applyPlace` in `agents-chat.js`, `data-work-folder`/`data-place` on the page; tests in `tests/test_gn180_mode_chip.py`.
-- 2026-12-08 (claude-code): GN-178: mode `host`, `CONTAINER_CONFIRM_AGENTS`, `AgentChats.resolve_mode`, Codex `danger-full-access` + `untrusted` in the container, `chat_sessions.place`; tests in `tests/test_gn178_confirm_container.py`.

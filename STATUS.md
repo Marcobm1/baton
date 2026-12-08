@@ -48,10 +48,6 @@ links:
 - [ ] [GN-183] Fix the flaky send-at-reset test seen on main's Windows run
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-183).
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-187] Preflight checks for the personal website
-  Repo: Marcobm1/marcobm1.github.io
-  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
-  Recommended: claude-code, sonnet, medium
 ### Ideas from T3 Code, third pass (T3)
 - [ ] [GN-157] Chat list: "New reply" dot and Mark unread (after: GN-166)
 - [ ] [GN-158] Telegram when a long chat turn or goal ends; mute a repo for 2 h

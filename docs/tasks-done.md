@@ -252,3 +252,7 @@ to these IDs; agents do not need to read it.
   Repo: Marcobm1/honeypot-awareness
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
   Recommended: claude-code, sonnet, medium
+- [x] [GN-187] 2026-12-08 Preflight checks for the personal website ([Marcobm1/marcobm1.github.io#2](https://github.com/Marcobm1/marcobm1.github.io/pull/2))
+  Repo: Marcobm1/marcobm1.github.io
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
+  Recommended: claude-code, sonnet, medium

@@ -22,7 +22,15 @@ from ..pr_patch import change_breakdown, parse_review_notes, patch_lines, review
 from ..task_models import opencode_groups
 from ..task_report import format_task_log, task_report
 from ..task_queue import StaleQueue, ordered_queue, queue_version
-from ..task_store import INTERRUPTED_PREFIX, PRIORITIES, Task, UpdateInProgress, is_task_branch, new_id
+from ..task_store import (
+    INTERRUPTED_PREFIX,
+    PRIORITIES,
+    Task,
+    UpdateInProgress,
+    is_pr_branch,
+    is_task_branch,
+    new_id,
+)
 from ..worktree import task_worktree_path
 from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
@@ -138,6 +146,7 @@ async def task_new(
     review: str = "",
     review_sha: str = "",
     at: str = "",
+    pr: int = 0,
     ctx: AppContext = CTX,
 ):
     original = None
@@ -189,6 +198,16 @@ async def task_new(
             map_link_dropped = original.status_task_id
     # GN-86: a follow-up of a task whose PR is still open starts from that PR's head.
     _, followup_pr, live_pr = await followup_start(ctx, original, repo)
+    # GN-162: "Work on this PR" from the project page: any open PR of this repository.
+    work_pr, work_pr_state = (pr if not original else 0), ""
+    if work_pr:
+        _, work_pr_state, work_live = await pr_start(ctx, repo, work_pr)
+        pr_title = (work_live or {}).get("title") or ""
+        title = title or f"PR #{work_pr}: {pr_title}".rstrip(": ")[:200]
+        if not details:
+            details = ctx.t["work_pr_details"].format(
+                url=f"https://github.com/{repo}/pull/{work_pr}",
+                branch=(work_live or {}).get("head_ref") or "?")
     if original and step:
         # GN-111: a prefilled follow-up from the task page's next step. The failing
         # check names come from the same live read, not from the link.
@@ -265,11 +284,13 @@ async def task_new(
         status_project_id=status_project_id, status_task_id=status_task_id, merged_run=merged_run,
         cloud=ctx.settings.cloud_tasks and not status_task_id, error=error[:300], auto_merge=ctx.settings.auto_merge,
         has_token=bool(ctx.settings.github_token), priorities=PRIORITIES, priority=priority,
-        crumb_repo=crumb_repo, reuse=not (followup or status_task_id),
+        crumb_repo=crumb_repo, reuse=not (followup or status_task_id or work_pr),
         max_parallel=ctx.settings.max_parallel, draft_title=title, draft_details=details,
         initial=initial, followup=followup, details_limit=details_limit,
         repo_missing=repo_missing, map_link_dropped=map_link_dropped, followup_pr=followup_pr,
         followup_pr_url=original.pr_url if original else "",
+        work_pr=work_pr, work_pr_state=work_pr_state,
+        work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
         shared=shared and bool(title or details),
         quota_line=quota_line, start_after=start_after,
         start_after_text=next_step.clock_text(start_after) if start_after else "",
@@ -302,6 +323,31 @@ async def followup_start(ctx: AppContext, original: Task | None, repo: str) -> t
     live = await ctx.hub.pull_state(*pr_ref)
     state = live["state"] if live and live["state"] in ("open", "merged", "closed") else "unknown"
     return (original.branch if state == "open" else ""), state, live
+
+
+async def pr_start(ctx: AppContext, repo: str, number: int) -> tuple[str, str, dict | None]:
+    """GN-162: "Work on this PR" for any open pull request of `repo`.
+
+    Returns (branch, state, live): the PR's head branch the task starts from ("" when
+    it cannot), the state for the form: "open", "fork" (its branch lives in another
+    repository: skipped, Baton never fetches from a fork), "merged", "closed",
+    "branch" (a head branch name Baton will not pass to git) or "unknown" (no token,
+    or GitHub did not answer), and GitHub's answer. Asked live on the form and again
+    on submit, like GN-86's follow-ups."""
+    if number <= 0 or repo.startswith(FOLDER_PREFIX):
+        return "", "", None
+    live = await ctx.hub.pull_state(repo, number)
+    state = (live or {}).get("state")
+    if state in ("merged", "closed"):
+        return "", state, live
+    if state != "open":
+        return "", "unknown", live
+    if live.get("fork", True):
+        return "", "fork", live
+    head = live.get("head_ref") or ""
+    if not is_pr_branch(head):
+        return "", "branch", live
+    return head, "open", live
 
 
 def open_map_item(project, item_id: str, repo: str) -> bool:
@@ -701,6 +747,7 @@ async def task_create(
     followup: str = Form(""),
     run_again: str = Form(""),
     start_after: str = Form(""),
+    pr: int = Form(0),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
@@ -728,6 +775,15 @@ async def task_create(
     start_from = ""
     if original and not in_folder and where != "cloud":
         start_from, _, _ = await followup_start(ctx, original, repo)
+    pr_refusal = ""
+    if pr and not original:
+        if in_folder or where == "cloud" or status_task_id:
+            raise HTTPException(400, "Work on a PR is a local task in its repository.")
+        # GN-162: read again on submit; a PR closed, merged or moved to a fork meanwhile
+        # is not worked on (never silently from the base branch instead).
+        start_from, pr_state, _ = await pr_start(ctx, repo, pr)
+        if not start_from:
+            pr_refusal = ctx.t["work_pr_" + pr_state] % f"https://github.com/{repo}/pull/{pr}"
     title, details = title.strip()[:200], details.strip()[:details_limit]
     if not title:
         raise HTTPException(400, "A title is needed")
@@ -754,6 +810,9 @@ async def task_create(
             raise HTTPException(409, msg)
         return RedirectResponse(f"/tasks/new?repo={quote(repo)}&error={quote(msg)}",
                                 status_code=303)
+
+    if pr_refusal:
+        return back(pr_refusal)
 
     if where == "cloud":
         if not ctx.settings.cloud_tasks:

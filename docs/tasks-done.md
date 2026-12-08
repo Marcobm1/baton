@@ -245,6 +245,7 @@ to these IDs; agents do not need to read it.
   Check: `pytest -q` with a new `tests/test_gn159_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
   Recommended: claude-code, opus, medium
 - [x] [GN-161] 2026-12-08 Quota left on New task; "Run again at reset" for quota failures (after: GN-160)
+- [x] [GN-162] 2026-12-08 "Work on this PR" for any open PR on the project page
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

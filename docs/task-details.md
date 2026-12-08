@@ -116,7 +116,7 @@ PR's head, like T3 Code's "Work on PR".
   task Baton already knows is merged makes no call.
 - **Saved on the task.** `Task.start_from` holds the PR's branch (only a
   `baton/<task id>` name, `is_task_branch()`, so nothing else reaches `git
-  fetch`). It survives restarts like any other field (`start_from` column).
+  fetch`; GN-162 widened the runner's check to `is_pr_branch()`). It survives restarts like any other field (`start_from` column).
 - **Checked again when it runs.** A follow-up can wait in the queue while the PR
   merges. `Runner._start_ref()` fetches the branch with an explicit refspec;
   if it is gone, or already contained in `origin/<base>` (Baton merges with merge
@@ -132,6 +132,38 @@ PR's head, like T3 Code's "Work on PR".
 - **The agents are told.** The task prompt says the worktree already holds the
   open PR's work; the reviewer is asked to judge `git diff
   origin/<pr branch>...HEAD`, this task's own work.
+
+## "Work on this PR" for any open PR (GN-162, 2026-12-08)
+
+GN-86 let only Baton's own follow-ups start from an open PR. Now each open PR
+in the project page's "Right now" box has a **Work on this PR** link (also
+Dependabot, Renovate or hand-made PRs). It opens New task with
+`?repo=…&pr=<number>`; the task's worktree starts from the PR's head branch.
+
+- **Same mechanism as GN-86.** The branch goes into `Task.start_from`, and
+  `Runner._start_ref()` fetches it with an explicit refspec and falls back to the
+  base if it is gone or already merged. The task still gets its own
+  `baton/<task id>` branch and its own PR against the base, which includes the
+  PR's commits. The prompt says the owner asked to work on that PR; the reviewer
+  is told to judge `git diff origin/<branch>...HEAD`.
+- **Forks are skipped.** `open_pulls` now asks GitHub for `headRefName` and
+  `isCrossRepository`; a fork's PR shows "From a fork: skipped" instead of the
+  link. `pull_state` adds `head_ref`, `fork` and `title`; a PR whose head repo
+  differs from the repository, or is null (fork deleted), counts as a fork. Why:
+  fetching from someone else's repository would run their branch's code with the
+  agent's full permissions, and `origin` does not have that branch anyway.
+- **Branch names are checked** with `is_pr_branch()` (task_store): plain path
+  components of letters, digits and `_ @ + - .`, never starting with `.` or `-`,
+  no `..`, `:`, `@{`, spaces, `refs/` or a trailing `.lock`. So no name can
+  turn into a `git fetch` option or a second refspec.
+- **Asked live, on the form and on submit** (`pr_start()` in
+  `routes/tasks.py`). If the PR was closed, merged, moved to a fork or GitHub
+  did not answer by the time you press Create, nothing is queued and the form
+  says why. Unlike a follow-up, it never silently starts from the base: the
+  point of the task was that PR.
+- **Only `baton/` branches are ever deleted.** `review_merge` already deletes
+  a branch after merge only when it starts with `baton/`; the PR's own branch is
+  never pushed to or deleted (a test checks its commit is unchanged).
 
 ## Task rows and task times (GN-110, 2026-12-03)
 

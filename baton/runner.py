@@ -98,6 +98,7 @@ from .task_store import (
     TaskStore as TaskStore,
     UpdateInProgress as UpdateInProgress,
     _slug as _slug,
+    is_pr_branch,
     is_task_branch,
     new_id as new_id,
     pr_number as pr_number,
@@ -1106,7 +1107,8 @@ class Runner:
 
     def _start_ref(self, task: Task, repo_dir: Path) -> str:
         """Where the task's worktree starts: `origin/<base>`, or for a follow-up of a
-        task whose PR was open when it was created, that PR's branch (GN-86).
+        task whose PR was open when it was created, that PR's branch (GN-86), or the
+        head branch of an open PR the owner chose to work on (GN-162).
 
         The PR may have been merged or closed while the follow-up waited in the
         queue. A deleted branch, or one already contained in the base (Baton merges
@@ -1118,9 +1120,9 @@ class Runner:
             return base_ref
         if task.policy_key and pr_branch.startswith(PREREQUISITE_PREFIX):
             return self._prerequisite_ref(task, repo_dir)
-        if not is_task_branch(pr_branch) or task.policy_key:
+        if not is_pr_branch(pr_branch) or task.policy_key:
             task.start_from = ""
-            self._log(task, f"!! Not a task branch, starting from {base_ref}")
+            self._log(task, f"!! Not a branch a task may start from, starting from {base_ref}")
             return base_ref
         pr_ref = f"origin/{pr_branch}"
         try:

@@ -14,7 +14,7 @@ from typing import Callable
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .project_detail import DEFAULT_OWNER_TAG, normalize_owner_tag
 from .task_models import catalog
-from .task_store import Task
+from .task_store import Task, is_task_branch
 
 AGENTS = {
     "claude-code": "Claude Code",
@@ -382,8 +382,10 @@ def start_note(task: Task) -> str:
                 " or the PC slept: that run's branch and the files it had changed (uncommitted,"
                 " see `git status`) are already in this worktree. Check them and carry on from"
                 " there instead of starting over.")
+    whose = ("the earlier task this one follows up" if is_task_branch(task.start_from)
+             else "an open pull request the owner asked you to work on")   # GN-162
     return (f"\nIt starts from the head of the still-open pull request branch `{task.start_from}`"
-            f" (the earlier task this one follows up), so that work is already here; your pull"
+            f" ({whose}), so that work is already here; your pull"
             f" request targets `{task.base}` and will include it.")
 
 
@@ -392,7 +394,8 @@ def review_start_note(task: Task) -> str:
     there; the reviewer judges only what this task added on top of them."""
     if not task.start_from or task.start_from.startswith(("commit:", "interrupted:")):
         return ""
-    return (f"\nThe commits of `origin/{task.start_from}` belong to the earlier task's pull"
+    whose = "the earlier task's pull" if is_task_branch(task.start_from) else "the pull"   # GN-162
+    return (f"\nThe commits of `origin/{task.start_from}` belong to {whose}"
             f" request, still open: review this task's work with"
             f" `git diff origin/{task.start_from}...HEAD`.")
 

@@ -39,6 +39,15 @@ links:
   filled, the note shows, nothing was sent and the mode picker is untouched. Check: that test, `pytest -q`, `ruff check baton tests`.
   Recommended: claude-code, sonnet, medium
 
+### Monitoring and alerts (MO)
+- [ ] [GN-189] Snooze a machine alert for a while from Telegram and `/machines`
+  Each machine-alert message on Telegram gets buttons: 1 h, 4 h, until 08:00 tomorrow (reuse the callback poller of
+  `telegram_approvals.py`). The snooze is per machine and alert kind (e.g. this PC's RAM), kept in SQLite with its end
+  time; while it lasts the alert is still recorded and shown on `/machines`, but no Telegram or webhook message is sent.
+  Reply once with "Snoozed until HH:MM"; `/machines` lists active snoozes with an Unmute button. New-login alerts can't be
+  snoozed. Check: new tests for the snooze window and the callback, `pytest -q`, `ruff check baton tests`.
+  Recommended: claude-code, opus, medium
+
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 

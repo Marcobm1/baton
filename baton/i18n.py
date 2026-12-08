@@ -636,7 +636,7 @@ STRINGS = {
         # GN-114: when a conversation last moved, and what it is doing.
         "chat_group_today": "Today", "chat_group_yesterday": "Yesterday", "chat_group_earlier": "Earlier",
         "chat_state_running": "Running", "chat_state_approval": "Waiting for your approval",
-        "chat_state_failed": "Failed",
+        "chat_state_failed": "Failed", "chat_state_unread": "New reply", "chat_mark_unread": "Mark unread",
         "chat_time_now": "now", "chat_time_min": "{n}m", "chat_time_hour": "{n}h", "chat_time_day": "{n}d",
         "chat_quote": "Quote", "chat_show_more": "Show more", "chat_show_less": "Show less",
         "chat_queue": "Queue", "chat_rename_label": "Conversation name",
@@ -1995,7 +1995,7 @@ STRINGS = {
         # GN-114: cuándo se movió una conversación por última vez y qué está haciendo.
         "chat_group_today": "Hoy", "chat_group_yesterday": "Ayer", "chat_group_earlier": "Antes",
         "chat_state_running": "En marcha", "chat_state_approval": "Espera tu aprobación",
-        "chat_state_failed": "Falló",
+        "chat_state_failed": "Falló", "chat_state_unread": "Respuesta nueva", "chat_mark_unread": "Marcar como no leído",
         "chat_time_now": "ahora", "chat_time_min": "{n} min", "chat_time_hour": "{n} h", "chat_time_day": "{n} d",
         "chat_quote": "Citar", "chat_show_more": "Ver más", "chat_show_less": "Ver menos",
         "chat_queue": "En cola", "chat_rename_label": "Nombre de la conversación",

@@ -382,7 +382,39 @@
     }
     var GROUP_LABEL = { today: ["groupToday", "Today"], yesterday: ["groupYesterday", "Yesterday"], earlier: ["groupEarlier", "Earlier"] };
     var STATE_LABEL = { running: ["stateRunning", "Running"], approval: ["stateApproval", "Waiting for your approval"],
-                        failed: ["stateFailed", "Failed"] };
+                        failed: ["stateFailed", "Failed"], unread: ["stateUnread", "New reply"] };
+    // "New reply" (GN-157), per device: id -> seconds when this device last saw the chat
+    // (-1 = marked unread by hand). A chat with no entry counts as seen at the first load.
+    var SEEN_KEY = "baton-chat-seen", SEEN_BASE_KEY = "baton-chat-seen-base";
+    function readSeen() {
+      try { var v = JSON.parse(localStorage.getItem(SEEN_KEY) || "{}"); return v && typeof v === "object" ? v : {}; }
+      catch (e) { return {}; } // silent: private mode or bad JSON, nothing is unread
+    }
+    function writeSeen(seen) {
+      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { /* silent: it just lasts this page */ }
+    }
+    function seenBase() {
+      var base = 0;
+      try {
+        base = Number(localStorage.getItem(SEEN_BASE_KEY)) || 0;
+        if (!base) { base = Date.now() / 1000; localStorage.setItem(SEEN_BASE_KEY, String(base)); }
+      } catch (e) { base = Date.now() / 1000; } // silent: private mode, baseline is this page's start
+      return base;
+    }
+    var seenBaseAt = seenBase();
+    function isUnread(th, seen) {
+      var at = seen[th.id];
+      if (at === -1) return true;
+      return Number(th.answered_at || 0) > (typeof at === "number" ? at : seenBaseAt);
+    }
+    function markSeen(th, force) {
+      var seen = readSeen();
+      if (!force && seen[th.id] === -1) return;
+      var now = Math.max(Date.now() / 1000, Number(th.answered_at || 0));
+      if (seen[th.id] === now) return;
+      seen[th.id] = now;
+      writeSeen(seen);
+    }
     var localState = {};      // id -> state the page itself knows (a local model's turn runs in the page)
     function stateOf(th) { return localState[th.id] || th.state || ""; }
 
@@ -419,7 +451,9 @@
         return;
       }
       var lastGroup = "";
+      var seenMap = readSeen();
       threads.forEach(function (th) {
+        if (th.id === activeId) { markSeen(th, false); seenMap = readSeen(); }
         var group = dayGroup(th.updated_at);
         if (group !== lastGroup) {
           lastGroup = group;
@@ -430,6 +464,7 @@
           listEl.appendChild(head);
         }
         var state = stateOf(th);
+        if (!state && isUnread(th, seenMap)) state = "unread";
         var item = document.createElement("div");
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
         item.dataset.threadId = th.id;
@@ -469,7 +504,8 @@
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();
             activeId = th.id;
-            markActive();
+            markSeen(th, true);
+            render(lastThreads);
             setOpen(false);
             opts.onSelect(th);
           }
@@ -528,6 +564,21 @@
           });
         });
 
+        var mark = document.createElement("button");
+        mark.type = "button";
+        mark.className = "thread-act";
+        mark.title = labels.markUnread || "Mark unread";
+        mark.setAttribute("aria-label", mark.title);
+        mark.appendChild(icon("box"));
+        mark.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          var seen = readSeen();
+          seen[th.id] = -1;
+          writeSeen(seen);
+          render(lastThreads);
+        });
+
+        actions.appendChild(mark);
         actions.appendChild(ren);
         actions.appendChild(del);
         item.appendChild(link);
@@ -608,7 +659,12 @@
         if (state) localState[id] = state; else delete localState[id];
         if (!listEl.querySelector(".rename-input")) render(lastThreads);
       },
-      setActive: function (id) { activeId = id || ""; markActive(); },
+      setActive: function (id) {
+        activeId = id || "";
+        // Opening a chat reads it, even one marked unread by hand.
+        var th = lastThreads.find(function (t) { return t.id === activeId; });
+        if (th) { markSeen(th, true); render(lastThreads); } else markActive();
+      },
       closeDrawer: function () { setOpen(false); }
     };
   }

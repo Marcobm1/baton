@@ -775,6 +775,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .thread-dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); }
 .thread-dot[data-state="running"] { animation: thread-pulse 1.4s ease-in-out infinite; }
 .thread-dot[data-state="approval"] { background: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 30%, transparent); }
+.thread-dot[data-state="unread"] { background: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
 .thread-dot[data-state="failed"] { background: var(--bad); border-radius: var(--radius-xs); }
 @keyframes thread-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .thread-dot[data-state="running"] { animation: none; } }

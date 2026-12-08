@@ -354,7 +354,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         # GN-114: time and state in the conversation list.
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
-            "state_failed", "time_now", "time_min", "time_hour", "time_day")},
+            "state_failed", "state_unread", "mark_unread", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
         "img_refused": t["img_refused"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.

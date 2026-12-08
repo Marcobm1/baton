@@ -111,7 +111,9 @@ class ChatHistory:
                 like = f"%{q}%"
                 rows = conn.execute(
                     """SELECT t.*,
-                              (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count
+                              (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count,
+                              (SELECT MAX(m.created_at) FROM chat_messages m
+                               WHERE m.thread_id = t.id AND m.role = 'assistant') AS answered_at
                        FROM chat_threads t
                        WHERE lower(t.title) LIKE ? OR lower(t.model) LIKE ?
                              OR lower(t.folder_label) LIKE ? OR lower(t.agent) LIKE ?
@@ -122,7 +124,9 @@ class ChatHistory:
             else:
                 rows = conn.execute(
                     """SELECT t.*,
-                              (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count
+                              (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count,
+                              (SELECT MAX(m.created_at) FROM chat_messages m
+                               WHERE m.thread_id = t.id AND m.role = 'assistant') AS answered_at
                        FROM chat_threads t
                        ORDER BY t.updated_at DESC
                        LIMIT ?""",

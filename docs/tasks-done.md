@@ -260,6 +260,7 @@ to these IDs; agents do not need to read it.
   Find out first what each CLI offers for forking; reuse GN-166's linked threads (`chat_continue.py`) for the link back.
   Spec: the GN-164 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169). Check: `pytest -q` with a new `tests/test_gn164_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
   Recommended: claude-code, opus, high
+- [x] [GN-157] 2026-12-08 Chat list: "New reply" dot and Mark unread
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

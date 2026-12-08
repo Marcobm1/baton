@@ -1061,10 +1061,10 @@ On Marco's PC, through the page's own chips, each switch followed by a turn:
 ### Confirm ↔ All permissions in a running conversation
 
 The mode chip also opens between turns. Changing the mode is different from
-changing the model. In "On this computer" (and, until GN-179, Confirm for
-Gemini and OpenCode) the agent runs on this computer; in All permissions, and
-in Confirm for Claude Code and Codex since GN-178, it runs in its Docker
-container, with its own login (an auth volume). A session cannot move between
+changing the model. In "On this computer" the agent runs on this computer; in
+All permissions and in Confirm (Claude Code and Codex since GN-178, Gemini and
+OpenCode since GN-179) it runs in its Docker container, with its own login (an
+auth volume). A session cannot move between
 the two places, so Baton:
 
 1. checks the switch as it checks a start: no turn running and nothing queued,

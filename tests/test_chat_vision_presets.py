@@ -90,7 +90,7 @@ def test_chat_page_renders_presets_context_meter_and_agent_image_upload_cleanup(
         headers = {"X-Baton-CSRF": csrf}
         created = client.post(
             "/api/agents",
-            json={"agent": "gemini", "model": "gemini-3.8-flash", "effort": "low", "folder": "scratch", "mode": "confirm"},
+            json={"agent": "gemini", "model": "gemini-3.8-flash", "effort": "low", "folder": "scratch", "mode": "host"},
             headers=headers,
         )
         assert created.status_code == 200

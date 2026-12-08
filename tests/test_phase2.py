@@ -231,7 +231,7 @@ def test_agent_chats_periodic_reaper_and_turn_timeout(tmp_path):
         reap_interval=0.05,
     )
     try:
-        chat = chats.create(tmp_path, "demo", "opencode-go/glm-5.3", "default", "confirm", "opencode")
+        chat = chats.create(tmp_path, "demo", "opencode-go/glm-5.3", "default", "host", "opencode")
         assert chats.get(chat.id) is not None
         # Wait for the periodic idle reaper to close the idle conversation automatically.
         deadline = time.time() + 5.0

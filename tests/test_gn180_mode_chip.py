@@ -63,10 +63,12 @@ def test_not_ready_still_offers_this_computer_and_never_preselects_it(env, agent
     assert 'data-container-confirm="1"' in page
 
 
-def test_other_agents_have_no_host_row(env):
+def test_gemini_has_the_host_row_too_since_gn179(env):
+    # GN-179 moved Gemini's (and OpenCode's) Confirm into the container as well; the
+    # radios themselves are checked in tests/test_gn179_confirm_container.py.
     client, _ = env
     page = client.get("/chat?agent=gemini").text
-    assert _radio(page, "host") is None and 'data-container-confirm="0"' in page
+    assert 'data-container-confirm="1"' in page
 
 
 def test_work_folders_and_session_places_are_marked(env):

@@ -116,7 +116,7 @@ def test_delayed_permission_alert_fires_only_when_unanswered_and_formats_telegra
     )
     folder = tmp_path / "repo"
     folder.mkdir()
-    chat = chats.create(folder, "repo", "opencode-go/glm-5.3", "default", "confirm", "opencode")
+    chat = chats.create(folder, "repo", "opencode-go/glm-5.3", "default", "host", "opencode")
     try:
         chat.prompt("write a file")
         assert fired_ev.wait(timeout=5.0), "Expected delayed permission alert to fire"
@@ -135,7 +135,7 @@ def test_delayed_permission_alert_fires_only_when_unanswered_and_formats_telegra
         permission_notify_after=0.6,
         reap_interval=0,
     )
-    chat2 = chats2.create(folder, "repo", "opencode-go/glm-5.3", "default", "confirm", "opencode")
+    chat2 = chats2.create(folder, "repo", "opencode-go/glm-5.3", "default", "host", "opencode")
     try:
         chat2.prompt("write a file")
         deadline = time.time() + 5.0

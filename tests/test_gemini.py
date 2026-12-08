@@ -218,7 +218,7 @@ def test_chat_page_offers_gemini_models_with_their_levels(chat_env):
 def test_gemini_chat_sets_default_mode_model_and_thinking_level_and_counts_tokens(chat_env):
     client, headers = chat_env["client"], chat_env["headers"]
     body = {"agent": "gemini", "model": "gemini-3.8-flash", "effort": "low", "folder": "scratch",
-            "mode": "confirm"}
+            "mode": "host"}
     assert client.post("/api/agents", json={**body, "model": "opencode-go/glm-5.3"},
                        headers=headers).status_code == 400
     r = client.post("/api/agents", json=body, headers=headers)

@@ -40,7 +40,7 @@
 
   <div class="chat-pane">
     <section class="chat" data-chat-root data-agent="{{ agent }}" data-csrf="{{ csrf }}"
-             {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}"{% else %}data-chat{% endif %}>
+             {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}" data-confirm-setup="{{ oc.confirm_setup if oc.confirm_setup is defined else (oc.sandbox_setup or '') }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
           <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('menu') }}</button>

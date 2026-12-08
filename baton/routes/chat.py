@@ -264,17 +264,19 @@ async def chat_page(
     selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
     oc: dict = {"available": False, "groups": [], "folders": [], "sandbox_ready": False, "sessions": [], "model_labels": {}}
     if agent == "opencode" and ctx.find_opencode_fn():
-        oc_list, folders, setup = await asyncio.gather(
+        oc_list, folders, setup, confirm_setup = await asyncio.gather(
             asyncio.to_thread(ctx.opencode_models_fn),
             asyncio.to_thread(ctx.chat_folders),
             asyncio.to_thread(ctx.agent_chats.sandbox_setup),
+            # Confirm in the container with a cloud model also needs the sign-in (GN-179).
+            asyncio.to_thread(ctx.agent_chats.confirm_setup, "opencode"),
         )
         active_families = {m["family_key"] for m in view["models"] if m["uses_gpu"]}
         oc_groups = opencode_groups(oc_list, ctx.t, active_families=active_families)
         oc = {"available": True, "groups": oc_groups,
               "model_labels": {m: readable_model_name(m) for g in oc_groups for m in g["models"]},
               "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
-              "sessions": []}
+              "confirm_setup": setup_text(ctx.t, confirm_setup), "sessions": []}
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
         if finder():
@@ -590,14 +592,21 @@ async def _check_full_model(ctx: AppContext, agent: str, model: str, *, setup: b
     return local_models
 
 
-async def _check_confirm_container(ctx: AppContext, agent: str, mode: str) -> None:
-    """Confirm in the agent's container (GN-178): what is missing, step by step, and
-    that "On this computer" is the other choice. Never a silent switch to the host."""
+async def _check_confirm_container(ctx: AppContext, agent: str, mode: str,
+                                   model: str = "") -> list[dict] | None:
+    """Confirm in the agent's container (GN-178, GN-179): what is missing, step by
+    step, and that "On this computer" is the other choice. Never a silent switch to
+    the host. For OpenCode with a local model, returns the local models, so the
+    container reaches them through `host.docker.internal`."""
     if mode != "confirm" or agent not in CONTAINER_CONFIRM_AGENTS:
-        return
-    steps = await asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent)
+        return None
+    steps = await asyncio.to_thread(ctx.agent_chats.confirm_setup, agent, model)
     if steps:
         raise HTTPException(403, f"{setup_text(ctx.t, steps)} {ctx.t['ag_confirm_host_hint']}")
+    if agent == "opencode" and is_local_opencode_model(model):
+        view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
+        return view["models"]
+    return None
 
 
 # What the owner gets a 403 for when a conversation cannot start in the chosen mode.
@@ -646,7 +655,9 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     # saved on this computer: those stay "On this computer" (GN-144 answers 4 and 5).
     mode = ctx.agent_chats.resolve_mode(
         agent, mode, work_folder=folder.get("kind") == "folder", resume_id=resume)
-    await _check_confirm_container(ctx, agent, mode)
+    confirm_models = await _check_confirm_container(ctx, agent, mode, model)
+    if confirm_models is not None:
+        local_models = confirm_models
     # The canonical folder (junctions and links resolved) is what the agent gets.
     path = Path(os.path.realpath(path))
     try:
@@ -1039,7 +1050,9 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
         local_models = await _check_full_model(ctx, chat.agent, chat.model, setup=True)
         if work_folder:
             raise HTTPException(403, ctx.t["ag_full_folder"])
-    await _check_confirm_container(ctx, chat.agent, mode)
+    confirm_models = await _check_confirm_container(ctx, chat.agent, mode, chat.model)
+    if confirm_models is not None:
+        local_models = confirm_models
     tid = getattr(chat, "_thread_id", "")
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
     thread = await asyncio.to_thread(ctx.chat_history.get_thread, tid) if tid else None

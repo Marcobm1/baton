@@ -1088,6 +1088,34 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
 .pl-del { background: color-mix(in srgb, var(--bad) 13%, transparent); }
 .pl-hunk { color: var(--info); background: color-mix(in srgb, var(--info) 8%, transparent); }
 .pl-meta { color: var(--muted); font-style: italic; }
+/* GN-159: new-side line numbers in a gutter; tapping one opens a review note under the line. */
+.pl:has(> .pl-n) { display: flex; padding-left: 0; }
+.pl-t { flex: 1; min-width: 0; }
+/* The base `button` rule makes it inline-flex, so the number is pushed right with justify-content. */
+.pl-n { flex: none; display: flex; justify-content: flex-end; align-items: flex-start; box-sizing: border-box; width: 3.2em;
+  margin: 0 .45rem 0 0; padding: 0 .35rem 0 0; border: 0; border-right: 1px solid var(--line); border-radius: 0;
+  background: none; color: var(--muted); font: inherit; user-select: none; }
+button.pl-n { cursor: pointer; }
+button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: var(--selected); }
+.pl.has-note > .pl-n { color: var(--info); font-weight: 600; }
+.pr-note, .pr-note-edit { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .4rem; margin: .2rem .55rem .35rem calc(3.2em + .45rem);
+  padding: .4rem .55rem; border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--info) 35%, var(--line));
+  background: var(--panel-2); font-family: var(--sans); white-space: normal; }
+.pr-note-text { flex: 1 1 12rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.pr-note-edit textarea { flex: 1 1 100%; box-sizing: border-box; width: 100%; font: 16px/1.4 var(--sans); }
+.pr-note-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.pr-kinds { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; margin: .35rem 0; }
+.pr-breakdown { margin: 0; }
+.pr-kind { white-space: nowrap; }
+.pr-filter { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.pr-filter-btn { min-height: 44px; padding: 0 .8rem; border: 0; background: var(--panel); color: var(--muted); font: inherit; cursor: pointer; }
+.pr-filter-btn + .pr-filter-btn { border-left: 1px solid var(--line); }
+.pr-filter-btn[aria-pressed="true"] { background: var(--selected); color: var(--ink); font-weight: 600; }
+.pr-notes-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .35rem 0; padding: .35rem .6rem;
+  border-radius: var(--radius-sm); border: 1px solid color-mix(in srgb, var(--info) 35%, var(--line)); background: var(--panel-2); }
+.pr-notes-bar[hidden] { display: none; }
+.pr-notes-ask { font-weight: 600; }
+.pr-notes-clear { min-height: 44px; padding: 0 .5rem; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; text-decoration: underline; }
 .deliveries-list { display: flex; flex-direction: column; gap: .75rem; margin-top: .8rem; }
 .delivery-card { padding: .85rem 1rem; border-radius: var(--radius); background: var(--panel-2);
   border: 1px solid var(--line); display: flex; flex-direction: column; gap: .35rem; }

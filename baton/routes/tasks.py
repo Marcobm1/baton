@@ -18,7 +18,7 @@ from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extr
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
 from ..github import GitHubError, parse_pr_url
-from ..pr_patch import patch_lines, valid_sha
+from ..pr_patch import change_breakdown, parse_review_notes, patch_lines, review_notes_text, valid_sha
 from ..task_models import opencode_groups
 from ..task_report import format_task_log, task_report
 from ..task_queue import StaleQueue, ordered_queue, queue_version
@@ -135,6 +135,8 @@ async def task_new(
     from_townhall: str = "",
     step: Literal["", "retry", "checks", "conflicts", "continue"] = "",
     shared: bool = False,
+    review: str = "",
+    review_sha: str = "",
     ctx: AppContext = CTX,
 ):
     original = None
@@ -196,6 +198,13 @@ async def task_new(
         title = f"{prefix}: {original.title}"[:200]
         details += reply
         details_limit += len(reply)
+    notes = parse_review_notes(review[:200_000]) if original else []
+    if notes:
+        # GN-159: the owner's line notes on the PR's patch, prefilled and never sent by itself.
+        text = review_notes_text(notes, review_sha, ctx.t)
+        title = f"{ctx.t['pr_notes_followup_title']}: {original.title}"[:200]
+        details = (details.rstrip("\n") + "\n\n" + text) if details.strip() else text
+        details_limit += len(text) + 2
     # GN-80: an earlier run of this map task already merged; launching it again needs "Run again".
     merged_run = None
     if status_project_id and status_task_id:
@@ -411,6 +420,8 @@ async def task_pr_files(request: Request, task_id: str, sha: str = "", ctx: AppC
     task, repo, number = _task_pr(ctx, task_id)
     result = await ctx.hub.pull_files(repo, number, sha if valid_sha(sha) else "")
     response = ctx.page(request, "_pr_files.html", "tasks", task=task, repo=repo, number=number, pr=result,
+                        breakdown=change_breakdown(result["files"]),
+                        kinds={f.get("kind") for f in result["files"]},
                         pushed=bool(valid_sha(sha) and result["head_sha"] and result["head_sha"] != sha))
     response.headers["Cache-Control"] = "no-store"
     return response

@@ -34,7 +34,13 @@
       .then(function (html) {
         target.innerHTML = html;    // server-rendered and escaped by Jinja
         el.dataset.state = "loaded";
-        if (el === box) initViewed(target);
+        if (el === box) {
+          initViewed(target);
+          initNotes(target);
+          initFilter(target);
+        } else {
+          paintNotesIn(target);
+        }
       })
       .catch(function () {
         el.dataset.state = "";
@@ -98,8 +104,235 @@
     paintViewed(list);
   }
 
+  // GN-159: line notes. Like Viewed they live only in this browser, one list per task
+  // and commit, so a new push starts clean. Tapping a line number opens a small editor
+  // under that line; saved notes show under their line. The bar above the files counts
+  // them and links to a follow-up prefilled with `path:line`, the quoted line and the
+  // note: New task shows it for the owner to read and send, it never sends by itself.
+  let notes = new Map();          // "path\nline" -> {path, line, quote, note}
+  let notesKey = "";
+  let notesList = null;           // the ul.pr-file-list holding the texts in data-*
+
+  function noteId(path, line) { return path + "\n" + line; }
+
+  function saveNotes() {
+    try {
+      localStorage.setItem(notesKey, JSON.stringify(Array.from(notes.values())));
+    } catch (e) {
+      // Storage is full or blocked: the notes last until the page closes.
+    }
+  }
+
+  function notesArray() {
+    return Array.from(notes.values()).sort(function (a, b) {
+      return a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line;
+    });
+  }
+
+  function paintBar() {
+    const bar = box.querySelector(".pr-notes-bar");
+    if (!bar) return;
+    const n = notes.size;
+    bar.hidden = n === 0;
+    const count = bar.querySelector(".pr-notes-count");
+    if (count) {
+      count.textContent = n === 1 ? (bar.dataset.one || "1")
+        : (bar.dataset.template || "{n}").replace("{n}", String(n));
+    }
+    const ask = bar.querySelector("a.pr-notes-ask");
+    if (ask && ask.dataset.base) {
+      ask.href = ask.dataset.base + "&review=" + encodeURIComponent(JSON.stringify(notesArray()));
+    }
+    const clear = bar.querySelector("button.pr-notes-clear");
+    if (clear && clear.dataset.armed) disarm(clear);
+  }
+
+  function disarm(btn) {
+    delete btn.dataset.armed;
+    if (btn.dataset.label) btn.textContent = btn.dataset.label;
+  }
+
+  function quoteOf(lineEl) {
+    const t = lineEl.querySelector(".pl-t");
+    return t ? t.textContent.slice(1).trim().slice(0, 200) : "";
+  }
+
+  function closeEditor(root) {
+    (root || box).querySelectorAll(".pr-note-edit").forEach(function (ed) {
+      const line = ed.previousElementSibling;
+      ed.remove();
+      if (line) {
+        const note = line.nextElementSibling;
+        if (note && note.classList.contains("pr-note")) note.hidden = false;
+      }
+    });
+  }
+
+  function textButton(cls, label) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn ghost small " + cls;
+    b.textContent = label;
+    return b;
+  }
+
+  function noteBlock(item) {
+    const s = document.createElement("span");
+    s.className = "pr-note";
+    s.setAttribute("role", "note");
+    const text = document.createElement("span");
+    text.className = "pr-note-text";
+    text.textContent = item.note;
+    s.append(text, textButton("pr-note-edit-btn", (notesList && notesList.dataset.noteEdit) || "Edit"));
+    return s;
+  }
+
+  // Draw the notes of one file's patch under their lines (after a patch loads or a note changes).
+  function paintNotesIn(root) {
+    const pre = root.querySelector("pre.patch[data-path]");
+    if (!pre) return;
+    const path = pre.dataset.path;
+    pre.querySelectorAll(".pr-note").forEach(function (n) { n.remove(); });
+    pre.querySelectorAll(".pl.has-note").forEach(function (l) { l.classList.remove("has-note"); });
+    notes.forEach(function (item) {
+      if (item.path !== path) return;
+      const line = pre.querySelector('.pl[data-line="' + item.line + '"]');
+      if (!line) return;
+      line.classList.add("has-note");
+      line.after(noteBlock(item));
+    });
+  }
+
+  function openEditor(lineEl) {
+    const pre = lineEl.closest("pre.patch[data-path]");
+    if (!pre || !notesList) return;
+    closeEditor();
+    const path = pre.dataset.path;
+    const n = parseInt(lineEl.dataset.line, 10);
+    const existing = notes.get(noteId(path, n));
+    const shown = lineEl.nextElementSibling;
+    if (shown && shown.classList.contains("pr-note")) shown.hidden = true;
+    const ed = document.createElement("span");
+    ed.className = "pr-note-edit";
+    const area = document.createElement("textarea");
+    area.rows = 3;
+    area.maxLength = 1000;
+    area.placeholder = notesList.dataset.notePlaceholder || "";
+    const numBtn = lineEl.querySelector("button.pl-n");
+    if (numBtn) area.setAttribute("aria-label", numBtn.getAttribute("aria-label") || "");
+    area.value = existing ? existing.note : "";
+    const save = textButton("pr-note-save", notesList.dataset.noteSave || "Save");
+    save.classList.remove("ghost");
+    const actions = document.createElement("span");
+    actions.className = "pr-note-actions";
+    actions.append(save, textButton("pr-note-cancel", notesList.dataset.noteCancel || "Cancel"));
+    if (existing) actions.append(textButton("pr-note-delete", notesList.dataset.noteDelete || "Delete"));
+    ed.append(area, actions);
+    lineEl.after(ed);
+    area.focus();
+  }
+
+  function finishEdit(btn, action) {
+    const ed = btn.closest(".pr-note-edit");
+    const lineEl = ed && ed.previousElementSibling;
+    const pre = ed && ed.closest("pre.patch[data-path]");
+    if (!ed || !lineEl || !pre) return;
+    const path = pre.dataset.path;
+    const n = parseInt(lineEl.dataset.line, 10);
+    const text = (ed.querySelector("textarea") || {}).value || "";
+    if (action === "save" && text.trim()) {
+      notes.set(noteId(path, n), { path: path, line: n, quote: quoteOf(lineEl), note: text.trim() });
+    } else if (action === "delete" || (action === "save" && !text.trim())) {
+      notes.delete(noteId(path, n));
+    }
+    ed.remove();
+    if (action !== "cancel") saveNotes();
+    paintNotesIn(pre.parentElement);
+    paintBar();
+    const num = lineEl.querySelector("button.pl-n");
+    if (num) num.focus();
+  }
+
+  function initNotes(root) {
+    notesList = root.querySelector("ul.pr-file-list[data-notes-key]");
+    if (!notesList) return;
+    notesKey = notesList.dataset.notesKey;
+    notes = new Map();
+    try {
+      const saved = JSON.parse(localStorage.getItem(notesKey) || "[]");
+      if (Array.isArray(saved)) {
+        saved.forEach(function (it) {
+          if (it && typeof it.path === "string" && typeof it.note === "string" && Number.isInteger(it.line)) {
+            notes.set(noteId(it.path, it.line), {
+              path: it.path, line: it.line, quote: typeof it.quote === "string" ? it.quote : "", note: it.note,
+            });
+          }
+        });
+      }
+    } catch (e) {
+      // Unreadable or blocked storage: start with no notes.
+    }
+    const clear = root.querySelector("button.pr-notes-clear");
+    if (clear) clear.dataset.label = clear.textContent;
+    paintBar();
+  }
+
+  // GN-159: "All / Code only" hides test and docs rows (judged by name on the server).
+  function initFilter(root) {
+    const group = root.querySelector(".pr-filter");
+    if (group) group.hidden = false;
+  }
+
+  function applyFilter(btn) {
+    const group = btn.closest(".pr-filter");
+    const list = box.querySelector("ul.pr-file-list");
+    if (!group || !list) return;
+    const codeOnly = btn.dataset.filter === "code";
+    group.querySelectorAll("button.pr-filter-btn").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+    list.querySelectorAll(":scope > li[data-kind]").forEach(function (li) {
+      li.hidden = codeOnly && li.dataset.kind !== "code";
+    });
+  }
+
   box.addEventListener("click", function (ev) {
-    const btn = ev.target instanceof Element ? ev.target.closest("button.pr-viewed") : null;
+    const t = ev.target instanceof Element ? ev.target : null;
+    if (!t) return;
+    const num = t.closest("button.pl-n");
+    if (num) {
+      const lineEl = num.closest(".pl[data-line]");
+      if (lineEl) openEditor(lineEl);
+      return;
+    }
+    const editNote = t.closest(".pr-note-edit-btn");
+    if (editNote) {
+      const lineEl = editNote.closest(".pr-note").previousElementSibling;
+      if (lineEl) openEditor(lineEl);
+      return;
+    }
+    for (const action of ["save", "cancel", "delete"]) {
+      const b = t.closest("button.pr-note-" + action);
+      if (b) { finishEdit(b, action); return; }
+    }
+    const filter = t.closest("button.pr-filter-btn");
+    if (filter) { applyFilter(filter); return; }
+    const clear = t.closest("button.pr-notes-clear");
+    if (clear) {
+      if (!clear.dataset.armed) {      // two taps, no confirm() dialog
+        clear.dataset.armed = "1";
+        clear.textContent = clear.dataset.confirm || clear.textContent;
+        setTimeout(function () { disarm(clear); }, 4000);
+        return;
+      }
+      notes = new Map();
+      saveNotes();
+      closeEditor();
+      box.querySelectorAll(".pr-patch-body").forEach(paintNotesIn);
+      paintBar();
+      return;
+    }
+    const btn = t.closest("button.pr-viewed");
     if (!btn) return;
     ev.preventDefault();              // the button sits inside <summary>: do not toggle the row
     const d = btn.closest("details.pr-file");

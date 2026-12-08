@@ -235,6 +235,15 @@ to these IDs; agents do not need to read it.
 - [x] [GN-151] 2026-12-07 A slow link says so: tap feedback, grace, "Why can't I reach Huo?", slower refresh (after: GN-150)
 - [x] [GN-155] 2026-12-07 Needs you: "Later" (snooze) and "Next for you" (after: GN-150)
 - [x] [GN-156] 2026-12-07 Needs-you count and title on every page, toast for new items (after: GN-155)
+- [x] [GN-158] 2026-12-08 Telegram when a long chat turn or goal ends; mute a repo for 2 h
+  One Telegram line when a chat turn of 2+ minutes ends with no page watching it, a goal is met or blocked, or the usage limit hits, under the GN-117 settings plus a "Chats" switch; "Mute this repo for 2 h / until tomorrow" next to the permanent mute.
+  Spec: the GN-158 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+  Check: `pytest -q` with a new `tests/test_gn158_*.py` (a long turn sends one line, a short one none, a timed mute silences and then lapses).
+  Recommended: claude-code, opus, medium
+- [x] [GN-159] 2026-12-08 Patch review: line notes sent as a follow-up, "Code only" and change breakdown
+  Tap a line number to add a note (per task and commit); "N notes · Ask the agent to fix these" opens a prefilled follow-up, never auto-sent; new-side line numbers; "All / Code only" and a breakdown. Spec: GN-159 row of [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169).
+  Check: `pytest -q` with a new `tests/test_gn159_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
+  Recommended: claude-code, opus, medium
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

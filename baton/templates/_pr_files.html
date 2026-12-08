@@ -6,11 +6,26 @@
 <p class="pr-files-head small muted" data-pr-sha="{{ pr.sha }}">{{ t.pr_files_at.format(n=pr.files|length) }} <code>{{ pr.sha[:7] }}</code> · <a href="{{ gh_files }}">{{ t.pr_files_on_github }} ↗</a></p>
 {% if pushed %}<p class="pr-files-notice small" role="status">{{ t.pr_files_pushed }} <a href="/tasks/{{ task.id|urlencode }}">{{ t.pr_files_reload }}</a></p>{% endif %}
 {% if not pr.files %}<p class="small muted">{{ t.pr_files_none }}</p>{% endif %}
+{# GN-159: what changed by kind (judged by file name), and "All / Code only" once scripts run. #}
+{% if breakdown %}<div class="pr-kinds small">
+  <p class="pr-breakdown muted">{% for b in breakdown %}{% if not loop.first %} · {% endif %}<span class="pr-kind">{{ t['pr_kind_' ~ b.kind] }} <span class="diff-ins">+{{ b.additions }}</span>{% if b.deletions %} <span class="diff-del">−{{ b.deletions }}</span>{% endif %}</span>{% endfor %}</p>
+  {% if 'code' in kinds and kinds|length > 1 %}<div class="pr-filter" role="group" aria-label="{{ t.pr_filter_label }}" hidden>
+    <button type="button" class="pr-filter-btn" data-filter="all" aria-pressed="true">{{ t.pr_filter_all }}</button>
+    <button type="button" class="pr-filter-btn" data-filter="code" aria-pressed="false">{{ t.pr_filter_code }}</button>
+  </div>{% endif %}
+</div>{% endif %}
+{# GN-159: line notes live in this browser per task and commit, like Viewed; the link opens a
+   prefilled follow-up that the owner reads and sends, never sent by itself. #}
+{% if pr.files %}<p class="pr-notes-bar small" role="status" data-template="{{ t.pr_notes_count }}" data-one="{{ t.pr_notes_count_one }}" hidden>
+  <span class="pr-notes-count"></span>{% if task.finished %} · <a class="pr-notes-ask" href="/tasks/new?followup={{ task.id|urlencode }}" data-base="/tasks/new?followup={{ task.id|urlencode }}&amp;review_sha={{ pr.sha }}">{{ t.pr_notes_ask }}</a>{% else %} · <span class="muted">{{ t.pr_notes_wait }}</span>{% endif %}
+  · <button type="button" class="pr-notes-clear" data-confirm="{{ t.pr_notes_clear_confirm }}">{{ t.pr_notes_clear }}</button></p>{% endif %}
 {# GN-120: "Viewed" marks are kept in this browser per task and commit (pr-patch.js); the file header stays pinned while its patch scrolls. #}
 {% if pr.files %}<p class="pr-viewed-count small muted" role="status" data-template="{{ t.pr_viewed_count }}" hidden></p>{% endif %}
-<ul class="pr-file-list" data-viewed-key="baton.pr-viewed:{{ task.id }}:{{ pr.sha }}">
+<ul class="pr-file-list" data-viewed-key="baton.pr-viewed:{{ task.id }}:{{ pr.sha }}" data-notes-key="baton.pr-notes:{{ task.id }}:{{ pr.sha }}"
+    data-note-save="{{ t.pr_note_save }}" data-note-cancel="{{ t.pr_note_cancel }}" data-note-delete="{{ t.pr_note_delete }}"
+    data-note-placeholder="{{ t.pr_note_placeholder }}" data-note-edit="{{ t.pr_note_edit }}">
   {% for f in pr.files %}
-  <li><details class="pr-file" data-path="{{ f.path }}" data-patch="/tasks/{{ task.id|urlencode }}/pr-files/patch?sha={{ pr.sha }}&amp;path={{ f.path|urlencode }}">
+  <li data-kind="{{ f.kind }}"><details class="pr-file" data-path="{{ f.path }}" data-patch="/tasks/{{ task.id|urlencode }}/pr-files/patch?sha={{ pr.sha }}&amp;path={{ f.path|urlencode }}">
     <summary><span class="pr-file-name"><span class="pr-file-status pr-file-{{ f.status }}">{{ t.get('pr_file_' ~ f.status, f.status) }}</span>
       <code>{% if f.previous_path %}{{ f.previous_path }} → {% endif %}{{ f.path }}</code></span>
       <span class="diff-chip"><span class="diff-ins">+{{ f.additions }}</span> <span class="diff-del">-{{ f.deletions }}</span></span>

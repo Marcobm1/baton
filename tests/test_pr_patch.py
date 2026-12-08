@@ -113,7 +113,7 @@ def test_trim_files_stops_keeping_patches_past_the_total_limit():
 
 
 def test_patch_lines_kinds():
-    kinds = [k for k, _ in pr_patch.patch_lines("@@ -1 +1 @@\n ctx\n-old\n+new\n\\ No newline at end of file")]
+    kinds = [k for k, _, _ in pr_patch.patch_lines("@@ -1 +1 @@\n ctx\n-old\n+new\n\\ No newline at end of file")]
     assert kinds == ["hunk", "ctx", "del", "add", "meta"]
 
 
@@ -159,15 +159,15 @@ def test_files_list_and_patches_on_demand(tmp_path, monkeypatch, lang):
     assert "private" in patch.headers["cache-control"]
     body = patch.text
     assert '<pre class="patch"' in body
-    assert '<span class="pl pl-hunk">@@ -1,3 +1,4 @@</span>' in body
-    assert '<span class="pl pl-del">-x = 1</span>' in body
-    assert '<span class="pl pl-add">+x = 2</span>' in body
+    assert '<span class="pl pl-hunk"><span class="pl-t">@@ -1,3 +1,4 @@</span></span>' in body
+    assert '<span class="pl-n" aria-hidden="true"></span><span class="pl-t">-x = 1</span>' in body
+    assert '<span class="pl pl-add" data-line="2">' in body and '<span class="pl-t">+x = 2</span>' in body
     assert "<script>alert(1)</script>" not in body and "&lt;script&gt;" in body
     assert '<span class="pl pl-meta">' in body
     assert len(fake.calls) == calls                          # served from the commit's cache
 
     odd = client.get(_patch_url(html, "docs/new%20%26%20odd%20%23name.md"))
-    assert '<span class="pl pl-add">+hello</span>' in odd.text
+    assert '<span class="pl-t">+hello</span>' in odd.text
 
     big = client.get(_patch_url(html, "big.txt")).text
     assert t["pr_patch_too_large"].format(n=2001) in big and "pl-add" not in big

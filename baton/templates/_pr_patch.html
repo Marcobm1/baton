@@ -1,10 +1,13 @@
-{# GN-84: one file's patch, one column, loaded when its row opens. Text is escaped, never rendered as HTML. #}
+{# GN-84: one file's patch, one column, loaded when its row opens. Text is escaped, never rendered as HTML.
+   GN-159: added and context lines start with their new-side line number, a button that opens a review note. #}
 {% set gh_files = "https://github.com/" ~ repo ~ "/pull/" ~ number ~ "/files" %}
 {% if error %}
 <p class="small" role="alert">{{ t.pr_patch_error }} <a href="{{ gh_files }}">{{ t.pr_files_on_github }} ↗</a></p>
 {% elif file.patch %}
-<pre class="patch" tabindex="0" data-sha="{{ sha }}"><code>
-{%- for kind, text in lines -%}<span class="pl pl-{{ kind }}">{{ text }}</span>{%- endfor -%}
+<pre class="patch" tabindex="0" data-sha="{{ sha }}" data-path="{{ file.path }}"><code>
+{%- for kind, text, n in lines -%}<span class="pl pl-{{ kind }}"{% if n %} data-line="{{ n }}"{% endif %}>
+{%- if n %}<button type="button" class="pl-n" aria-label="{{ t.pr_note_line.format(n=n) }}">{{ n }}</button>{% elif kind in ('del', 'ctx', 'add') %}<span class="pl-n" aria-hidden="true"></span>{% endif -%}
+<span class="pl-t">{{ text }}</span></span>{%- endfor -%}
 </code></pre>
 {% elif file.missing == 'too_large' %}
 <p class="small muted">{{ t.pr_patch_too_large.format(n=file.lines) }} <a href="{{ gh_files }}">{{ t.pr_files_on_github }} ↗</a></p>

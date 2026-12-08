@@ -69,7 +69,7 @@ _OPEN_PULLS = """
 query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: 100, after: $after, orderBy: {field: UPDATED_AT, direction: DESC}) {
-      nodes { number title commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }
+      nodes { number title headRefName isCrossRepository commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } }
       pageInfo { hasNextPage endCursor }
     }
   }
@@ -197,7 +197,10 @@ class Hub:
                             state = (rollup or {}).get("state")
                             checks = {"SUCCESS": "passed", "FAILURE": "failed", "ERROR": "failed",
                                       "PENDING": "pending", "EXPECTED": "pending"}.get(state, "none")
-                            pulls.append({"number": pr["number"], "title": pr["title"], "checks": checks})
+                            # GN-162: the head branch, and whether it lives in a fork (never started from).
+                            pulls.append({"number": pr["number"], "title": pr["title"], "checks": checks,
+                                          "head": pr.get("headRefName") or "",
+                                          "fork": bool(pr.get("isCrossRepository"))})
                         if not page["pageInfo"]["hasNextPage"]:
                             break
                         variables["after"] = page["pageInfo"]["endCursor"]
@@ -225,7 +228,8 @@ class Hub:
         ("" | "passed" | "failed" | "pending" | "none" | "unavailable"),
         checks ({"passed", "failed", "pending"}), and error. An open PR with
         a head commit also carries head_sha: the commit the patch view shows (GN-84),
-        and merge_state: GitHub's raw `mergeable_state` (GN-160).
+        and merge_state: GitHub's raw `mergeable_state` (GN-160). Every open PR also
+        carries title, head_ref (its head branch) and fork (GN-162).
         """
         if not self.settings.github_token:
             return None
@@ -256,6 +260,12 @@ class Hub:
                         "error": "",
                     }
                 draft = bool(pr.get("draft"))
+                # GN-162: the head branch and whether it is in another repository (a fork,
+                # or one GitHub no longer knows: `head.repo` is null once the fork is gone).
+                head = pr.get("head") or {}
+                head_repo = ((head.get("repo") or {}).get("full_name") or "").casefold()
+                about = {"title": pr.get("title") or "", "head_ref": head.get("ref") or "",
+                         "fork": head_repo != repo.casefold()}
                 mergeable = pr.get("mergeable")
                 mergeable_state = (pr.get("mergeable_state") or "").lower()
                 if mergeable is False or mergeable_state == "dirty":
@@ -270,7 +280,7 @@ class Hub:
                     return {
                         "number": number, "state": "open", "draft": draft,
                         "conflicts": conflicts, "checks_state": "unavailable",
-                        "checks": empty_checks, "error": "",
+                        "checks": empty_checks, "error": "", **about,
                     }
                 runs_res, status_res = await asyncio.gather(
                     client.get(f"/repos/{repo}/commits/{head_sha}/check-runs", params={"per_page": 100}),
@@ -317,7 +327,7 @@ class Hub:
                     "checks": checks, "error": "", "head_sha": head_sha,
                     # GN-160: GitHub's own word ("clean", "blocked" when a review or
                     # another protection rule still stands, "behind"...).
-                    "merge_state": mergeable_state,
+                    "merge_state": mergeable_state, **about,
                 }
         except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
             _log.warning("Could not read PR %s#%s: %s", repo, number, exc.__class__.__name__)

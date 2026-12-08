@@ -47,6 +47,24 @@ def is_task_branch(name: str) -> bool:
     return bool(re.fullmatch(r"baton/[\w-]+(\.[\w-]+)*", name))
 
 
+# GN-162: one path component of a pull request's head branch: letters, digits and
+# `_ @ + - .`, never starting with `.` or `-` (so it cannot read as a git option).
+_BRANCH_PART = r"[\w@+][\w.@+-]*"
+
+
+def is_pr_branch(name: str) -> bool:
+    """A branch a task may start from (GN-162): a task branch, or the head branch of an
+    open pull request in the same repository, such as `dependabot/pip/httpx-0.28.1`.
+    Only plain names: no `..`, `:`, `@{`, spaces or `refs/`, nothing ending in `.lock`
+    or `.`, so the name is safe inside the `git fetch` refspec. Baton never deletes
+    such a branch: only `baton/` ones (review_merge)."""
+    if is_task_branch(name):
+        return True
+    return (len(name) <= 200 and ".." not in name and not name.endswith((".lock", "."))
+            and not name.startswith("refs/") and name != "HEAD"
+            and bool(re.fullmatch(rf"{_BRANCH_PART}(/{_BRANCH_PART})*", name, flags=re.ASCII)))
+
+
 # A managed repository task that follows other tasks starts from their commits,
 # kept in `start_from` as "commit:<sha>[,<sha>…]" (HU-05 pilot; the runner checks them).
 PREREQUISITE_PREFIX = "commit:"

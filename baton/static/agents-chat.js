@@ -470,6 +470,16 @@
     });
     if (matchOpt) folderSel.value = matchOpt.value;
   }
+  // GN-168: a prompt link fills the box. It never sends, and it leaves the permission mode alone.
+  if (boot.linked_prompt && !boot.active_thread) {
+    text.value = boot.linked_prompt;
+    var linkNote = document.createElement("p");
+    linkNote.className = "small muted linked-prompt-note";
+    linkNote.textContent = T.linked_prompt_note;
+    text.parentNode.insertBefore(linkNote, text);
+    text.dispatchEvent(new Event("input"));
+    text.focus();
+  }
   function savePrefs() {
     try {
       localStorage.setItem(PREFS, JSON.stringify({ model: modelSel.value, effort: effortSel.value, folder: folderSel.value }));

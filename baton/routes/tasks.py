@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, pwa, quotas, ranking_view, review_merge, task_card, task_defaults, task_filter
+from .. import next_step, prompt_links, pwa, quotas, ranking_view, review_merge, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -275,6 +275,9 @@ async def task_new(
     oc_groups = opencode_groups(oc_list, ctx.t)
     oc_default = (initial["model"] if initial["agent"] == "opencode" and initial["model"]
                   else (oc_groups[0]["models"][0] if oc_groups and oc_groups[0]["models"] else ""))
+    # GN-168: "Ask in chat" on a shared draft; built here from the text, never taken from the query.
+    ask_in_chat = (prompt_links.chat_href("\n\n".join(p for p in (title, details) if p))
+                   if shared and (title or details) else "")
     return ctx.page(
         request, "task_new.html", "tasks", repos=repos, selected=repo,
         folders=[] if status_task_id else folders, folder_agents=FOLDER_AGENTS,
@@ -291,7 +294,7 @@ async def task_new(
         followup_pr_url=original.pr_url if original else "",
         work_pr=work_pr, work_pr_state=work_pr_state,
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
-        shared=shared and bool(title or details),
+        shared=shared and bool(title or details), ask_in_chat=ask_in_chat,
         quota_line=quota_line, start_after=start_after,
         start_after_text=next_step.clock_text(start_after) if start_after else "",
     )

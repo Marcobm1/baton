@@ -1067,6 +1067,16 @@
     showState();
     syncHarnessUi();
   }
+  // GN-168: a prompt link fills the box. It never sends and never touches the permission mode.
+  if (boot.linked_prompt && !boot.active_thread) {
+    text.value = boot.linked_prompt;
+    var linkNote = document.createElement("p");
+    linkNote.className = "small muted linked-prompt-note";
+    linkNote.textContent = T.linked_prompt_note;
+    text.parentNode.insertBefore(linkNote, text);
+    text.dispatchEvent(new Event("input"));
+    text.focus();
+  }
   composer.sync();
   setInterval(function () { if (!document.hidden) refresh(); }, 4000);
 })();

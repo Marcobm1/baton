@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Prompt links into chat and \"Ask in chat\" from Telegram and share"
+next: "Browser check for prompt links"
 updated: 2026-12-08
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-08: GN-168: `/chat?prompt=…` fills the composer (never sent, no mode); Telegram failures and the share target get "Ask in chat" ([docs](docs/user/prompt-links.md)).
 - 2026-12-08: GN-157: the chat list shows a "New reply" dot when the agent answered after this device last opened the chat (per device), and a "Mark unread" button in each row.
 - 2026-12-08: GN-164: "Fork from here" starts a linked chat (Claude/Codex fork their session from the last answer, else as text); "Ask aside" is a read-only, throwaway fork in a sheet ([docs](docs/agents-chat.md#fork-from-here-and-ask-aside-gn-164-2026-12-08)).
-- 2026-12-08: GN-166: "Continue in…" opens a linked chat with another agent whose first message carries the conversation; from 80 % context Send offers "Compact first, then send" ([docs](docs/agents-chat.md#continue-in-another-agent-and-compact-first-gn-166-2026-12-08)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -34,12 +34,10 @@ links:
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
 ### Merge reliability (MR)
 ### Ideas from T3 Code, third pass (T3)
-- [ ] [GN-168] Prompt links into chat and "Ask in chat" from Telegram and share (after: GN-166)
-  `/chat?agent=…&folder=…&prompt=…` fills the composer (cleaned, capped, "Read it before sending", never sent, never
-  changes the permission mode); Telegram failure reports and the share target get "Ask in chat".
-  Spec: the GN-168 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169) (proposal C13).
-  Check: `pytest -q` with a new `tests/test_gn168_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
-  Recommended: claude-code, sonnet, high
+- [ ] [GN-188] Browser check for prompt links (after: GN-168)
+  Add an opt-in browser test like `tests/test_gn166_continue_browser.py`: open `/chat?agent=local&prompt=…`, check the box is
+  filled, the note shows, nothing was sent and the mode picker is untouched. Check: that test, `pytest -q`, `ruff check baton tests`.
+  Recommended: claude-code, sonnet, medium
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
@@ -55,9 +53,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-168: `prompt_links.py`, `prompt` on `/chat`, `linked_prompt` in `agents-chat.js`/`chat.js`, "Ask in chat" in `notify.py` and `/share`; tests in `tests/test_gn168_prompt_links.py`.
 - 2026-12-08 (claude-code): GN-157: `answered_at` in `ChatHistory.list_threads`; seen map in localStorage (`baton-chat-seen`), `unread` state and Mark unread in `chat-common.js`; tests in `tests/test_gn157_new_reply.py`.
 - 2026-12-08 (claude-code): GN-164: `chat_fork.py`, `chat_handover.forked`, `fork_flags`/`read_only` in `chat_claude.py`, `thread/fork` in `chat_codex.py`, `/fork` and `/aside` routes; `attachFork`/`openAside` in `agents-chat.js`; tests in `tests/test_gn164_*.py`.
 - 2026-12-08 (claude-code): GN-166: `chat_continue.py`, `chat_handover.handoff`, `/api/chat-threads/{id}/continue`, `_carry` in `agents_create`, failed compaction holds the queue; `continueIn`/`offerCompact` in `agents-chat.js`; tests in `tests/test_gn166_*.py`.
 - 2026-12-08 (claude-code): GN-165: `createTurnFold` + `stepsMode` in `chat-common.js`, `finishTurn` on done and `foldSavedTurn` in `agents-chat.js`, `ts` on chat events, "Steps" in the ⋯ menu; tests in `tests/test_gn165_fold_turn.py`.
 - 2026-12-08 (claude-code): GN-163: `chat_questions.py`, `ClaudeChat._ask`/`reply`, `POST /api/agents/{id}/question`, question card in `chat-common.js`, `kind` in `chat_approvals`, `Notifier.format_question`; AskUserQuestion on, stdio in Full mode; tests in `tests/test_gn163_ask_questions.py`.
-- 2026-12-08 (claude-code): GN-169: `investigate_href` and `_baton_repo` in `routes/machines.py`, the link under the caught errors on `/machines`; tests in `tests/test_gn169_investigate_errors.py`.

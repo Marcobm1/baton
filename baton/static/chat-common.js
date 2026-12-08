@@ -620,6 +620,11 @@
     var titleEl = root.querySelector("[data-chat-title]");
     var folderBadge = root.querySelector("[data-chat-folder-badge]");
     var branchBadge = root.querySelector("[data-chat-branch-badge]");
+    var stepsSel = root.querySelector("[data-steps-mode]");
+    if (stepsSel) {
+      stepsSel.value = stepsMode();
+      stepsSel.addEventListener("change", function () { setStepsMode(stepsSel.value); });
+    }
     var menuEl = root.querySelector("[data-chat-menu]");
     var menuTrigger = menuEl ? menuEl.querySelector("summary") : null;
     var menuPop = menuEl ? menuEl.querySelector(".chat-menu-pop") : null;
@@ -1712,12 +1717,102 @@
     return null;
   }
 
+
+  // GN-165: a finished turn folds its tool rows under one line, "Worked 4m 12s · 14 steps ·
+  // 3 files +42 −7". The rows stay where they are (so the order with the answer text does not
+  // change); the fold only hides them. A failed step opens the fold. Per device, in
+  // localStorage: "all" (never fold), "fold" (default) or "problems" (failed rows stay shown).
+  var STEPS_KEY = "baton-chat-steps";
+  var STEPS_MODES = ["all", "fold", "problems"];
+  var turnFolds = [];
+  function stepsMode() {
+    var v = "fold";
+    try { v = localStorage.getItem(STEPS_KEY) || "fold"; } catch (e) { /* silent: private mode, default */ }
+    return STEPS_MODES.indexOf(v) >= 0 ? v : "fold";
+  }
+  function setStepsMode(v) {
+    if (STEPS_MODES.indexOf(v) < 0) return;
+    try { localStorage.setItem(STEPS_KEY, v); } catch (e) { /* silent: the choice just lasts this page */ }
+    turnFolds = turnFolds.filter(function (f) { return f.alive(); });
+    turnFolds.forEach(function (f) { f.apply(); });
+  }
+  function fmtDuration(ms) {
+    var s = Math.max(1, Math.round(ms / 1000));
+    if (s < 60) return s + "s";
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + "m" + (s % 60 ? " " + (s % 60) + "s" : "");
+    return Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
+  }
+  function diffCounts(d) {
+    var added = 0, removed = 0;
+    diffLines(d.old, d.new).forEach(function (r) { if (r[0] === "+") added++; else if (r[0] === "-") removed++; });
+    return [added, removed];
+  }
+  function createTurnFold(T) {
+    T = T || {};
+    var tops = [], events = {}, startTs = 0, startedAt = 0, btn = null, open = false;
+    function add(top, ev) {
+      if (tops.indexOf(top) < 0) tops.push(top);
+      events[ev.id] = ev;
+      if (!startedAt) { startedAt = Date.now(); startTs = ev.ts ? ev.ts * 1000 : 0; }
+    }
+    function failedIn(top) { return !!top.querySelector(".ag-status.ag-failed"); }
+    function totals() {
+      var files = {}, added = 0, removed = 0, steps = 0, failed = 0;
+      Object.keys(events).forEach(function (id) {
+        var ev = events[id];
+        steps++;
+        if (ev.status === "failed") failed++;
+        (ev.diffs || []).forEach(function (d) {
+          files[d.path || id] = 1;
+          var c = diffCounts(d); added += c[0]; removed += c[1];
+        });
+      });
+      return { steps: steps, failed: failed, files: Object.keys(files).length, added: added, removed: removed };
+    }
+    function apply() {
+      if (!btn) return;
+      var mode = stepsMode(), t = totals();
+      btn.hidden = mode === "all";
+      var hide = mode !== "all" && !(open || (mode === "fold" && t.failed));
+      btn.setAttribute("aria-expanded", hide ? "false" : "true");
+      tops.forEach(function (top) {
+        top.classList.toggle("ag-folded", hide && !(mode === "problems" && failedIn(top)));
+      });
+    }
+    function finish(ms) {
+      if (btn || !tops.length) return;
+      var t = totals();
+      if (!ms && startedAt) ms = Date.now() - startedAt;
+      var parts = [(T.turn_worked || "Worked {time}").replace("{time}", fmtDuration(ms || 0)),
+        ((t.steps === 1 && T.turn_step_one) || T.turn_steps || "{n} steps").replace("{n}", String(t.steps))];
+      if (t.files) {
+        parts.push(((t.files === 1 && T.turn_file_one) || T.turn_files || "{n} files").replace("{n}", String(t.files))
+          + " +" + t.added + " −" + t.removed);
+      }
+      btn = el("button", "ag-turn-fold" + (t.failed ? " ag-failed" : ""));
+      btn.type = "button";
+      btn.appendChild(el("span", "ag-turn-caret", "▸"));
+      btn.appendChild(el("span", "", parts.join(" · ")));
+      btn.addEventListener("click", function () {
+        open = btn.getAttribute("aria-expanded") !== "true";
+        apply();
+      });
+      tops[0].parentNode.insertBefore(btn, tops[0]);
+      turnFolds.push({ apply: apply, alive: function () { return btn.isConnected; } });
+      apply();
+    }
+    // A turn's rows are in the order of the page, so the first one in the DOM carries the fold.
+    return { add: add, finish: finish, size: function () { return tops.length; }, startTs: function () { return startTs; } };
+  }
+
   function createToolsView(container, opts) {
     opts = opts || {};
     var T = opts.T || {};
     var showToolName = !!opts.showToolName;
     var onInsert = opts.onInsert || null;
     var toolMap = {}, permMap = {}, activeGroup = null;
+    var turn = opts.turn || createTurnFold(T);
 
     function updateGroupSummary(grp) {
       var reads = 0, searches = 0, running = 0, failed = 0;
@@ -1809,6 +1904,7 @@
         container.appendChild(card);
       }
       populateToolCard(card, ev);
+      turn.add(grp ? grp.el : card, ev);
       if (grp) {
         grp.items.set(ev.id, { cat: cat || "read", status: ev.status || "pending" });
         updateGroupSummary(grp);
@@ -2089,15 +2185,24 @@
       activeGroup = null;
     }
 
+    // The turn ended (`ms`: how long it took, when the events say so): fold its rows.
+    function finishTurn(ms) {
+      turn.finish(ms);
+      turn = createTurnFold(T);
+    }
+
     function clear() {
       Object.keys(permMap).forEach(unregisterPendingPerm);
       toolMap = {};
       permMap = {};
       stepMap = {};
       activeGroup = null;
+      turn = createTurnFold(T);
     }
 
     return {
+      finishTurn: finishTurn,
+      turnStart: function () { return turn.startTs(); },
       onTool: onTool,
       onPermission: onPermission,
       onQuestion: onQuestion,
@@ -2627,6 +2732,9 @@
     foldLong: foldLong,
     createAssistantBubble: createAssistantBubble,
     createToolsView: createToolsView,
+    createTurnFold: createTurnFold,
+    stepsMode: stepsMode,
+    setStepsMode: setStepsMode,
     createPlanView: createPlanView,
     createNotes: createNotes
   };

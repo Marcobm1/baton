@@ -774,3 +774,16 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ag-q-summary { margin: .45rem 0 0; }
 .ag-q-summary dt { font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
 .ag-q-summary dd { margin: .1rem 0 .4rem; font-weight: 600; overflow-wrap: anywhere; }
+
+/* GN-165: a finished turn's tool rows fold under one line; the rows keep their place. */
+.ag-folded { display: none !important; }
+.ag-turn-fold { display: flex; align-items: center; gap: .45rem; width: 100%; text-align: left; background: transparent;
+  border: 0; color: var(--muted); font-size: var(--fs-md); padding: .3rem .4rem; border-radius: var(--radius-sm, 6px); cursor: pointer; }
+.ag-turn-fold:hover { background: var(--panel-2); color: var(--ink); filter: none; }
+.ag-turn-fold.ag-failed { color: var(--bad); }
+.ag-turn-caret { display: inline-block; transition: transform .12s; }
+.ag-turn-fold[aria-expanded="true"] .ag-turn-caret { transform: rotate(90deg); }
+.ag-turn-fold[hidden] { display: none; }
+.chat-menu-steps { justify-content: space-between; gap: .6rem; }
+.chat-menu-steps select { max-width: 60%; }
+@media (prefers-reduced-motion: reduce) { .ag-turn-caret { transition: none; } }

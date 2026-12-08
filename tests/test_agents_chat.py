@@ -257,7 +257,8 @@ def test_the_server_fixes_model_folder_and_effort(env, tmp_path):
     r = create(env, effort="xhigh")
     assert r.status_code == 200 and r.json()["effort"] == "default"
     events = stream(env, r.json()["id"])
-    assert events[0] == {"seq": 0, "type": "notice", "key": "ag_effort_missing", "effort": "xhigh"}
+    assert {k: v for k, v in events[0].items() if k != "ts"} == {
+        "seq": 0, "type": "notice", "key": "ag_effort_missing", "effort": "xhigh"}
     cid = r.json()["id"]
     too_long = "x" * (agent_chat.MAX_PROMPT_CHARS + 1)
     assert env["client"].post(f"/api/agents/{cid}/prompt", json={"text": too_long},

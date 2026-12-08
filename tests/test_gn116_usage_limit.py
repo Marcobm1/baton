@@ -30,7 +30,8 @@ def test_a_chat_error_that_names_a_usage_limit_is_marked(tmp_path):
                  "429 Too Many Requests", "Quota exceeded for this account"):
         assert is_quota_error(line), line
         chat._emit_error(line)
-        assert chat.events[-1] == {"seq": len(chat.events) - 1, "type": "error", "text": line, "limit": True}
+        assert {k: v for k, v in chat.events[-1].items() if k != "ts"} == {
+            "seq": len(chat.events) - 1, "type": "error", "text": line, "limit": True}
     chat._emit_error("The process crashed")
     assert "limit" not in chat.events[-1]
     assert not is_quota_error("The process crashed") and not is_quota_error("")
@@ -261,7 +262,8 @@ def test_cancel_stops_the_send_and_the_conversation_stays_open_while_it_waits(en
     assert chats.reap_idle() == 0 and chats.get(cid) is chat    # ...but this one waits for the reset
     assert client.post(f"/api/agents/{cid}/resend/cancel", headers=headers).json() == {"cancelled": True}
     assert client.post(f"/api/agents/{cid}/resend/cancel", headers=headers).json() == {"cancelled": False}
-    assert chat.resend_at is None and chat.events[-1] == {"seq": len(chat.events) - 1, "type": "resend", "state": "cancelled"}
+    assert chat.resend_at is None and {k: v for k, v in chat.events[-1].items() if k != "ts"} == {
+        "seq": len(chat.events) - 1, "type": "resend", "state": "cancelled"}
     assert client.get(f"/api/chat-limit?agent=opencode&chat={cid}").json()["scheduled"] is None
     assert chats.reap_idle() == 1                               # now it is idle like any other
 

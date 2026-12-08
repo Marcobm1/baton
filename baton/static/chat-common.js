@@ -629,6 +629,7 @@
     var menuTrigger = menuEl ? menuEl.querySelector("summary") : null;
     var menuPop = menuEl ? menuEl.querySelector(".chat-menu-pop") : null;
     var toTaskLinks = Array.from(root.querySelectorAll("[data-to-task]"));
+    var continueBtns = Array.from(root.querySelectorAll("[data-continue-in]"));   // GN-166
     var renameBtn = root.querySelector("[data-thread-rename]");
     var deleteBtn = root.querySelector("[data-thread-delete]");
     var csrf = opts.csrf || "";
@@ -729,6 +730,7 @@
         a.hidden = !state.threadId;
         if (state.threadId) a.href = "/tasks/new?from_thread=" + encodeURIComponent(state.threadId);
       });
+      continueBtns.forEach(function (b) { b.hidden = !state.threadId; });
       if (renameBtn) renameBtn.disabled = !state.threadId;
       if (deleteBtn) deleteBtn.disabled = !state.threadId;
     }
@@ -2380,7 +2382,8 @@
   // another agent and leaves the last message in its box as a draft. Nothing here asks the
   // provider anything: the reset time is what the server worked out from the CLIs' readings.
   //   opts: T, agent, text (the CLI's line), fetchInfo(), schedule(), cancel(),
-  //         lastText() (what the owner last wrote), poll() (called while a send is due)
+  //         lastText() (what the owner last wrote), poll() (called while a send is due),
+  //         continueIn(agent, draft) (GN-166; without it, "Switch to" opens an empty chat)
   function fmtLeft(seconds) {
     var s = Math.max(0, Math.round(seconds));
     var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
@@ -2448,10 +2451,22 @@
         });
       }
       (info.others || []).forEach(function (other) {
+        var left = other.left != null ? (T.limit_left || "").replace("{pct}", Math.round(other.left)) : "";
+        if (opts.continueIn) {
+          // GN-166: a new chat with that agent in the same folder, which takes this
+          // conversation with its first message; the last message waits there as a draft.
+          button((T.limit_continue || "").replace("{agent}", other.label), "ghost limit-switch", function () {
+            return opts.continueIn(other.agent, opts.lastText && opts.lastText());
+          });
+          var b = actions.lastChild;
+          b.dataset.agent = other.agent;
+          if (left) b.title = left;
+          return;
+        }
         var a = el("a", "btn small ghost limit-switch", (T.limit_switch || "").replace("{agent}", other.label));
         a.href = "/chat?agent=" + encodeURIComponent(other.agent);
         a.dataset.agent = other.agent;
-        if (other.left != null) a.title = (T.limit_left || "").replace("{pct}", Math.round(other.left));
+        if (left) a.title = left;
         a.addEventListener("click", function () {
           // The draft is written before the page changes; the new chat shows it with "Draft restored".
           var last = opts.lastText && opts.lastText();
@@ -2705,6 +2720,59 @@
     };
   }
 
+  // "Continue this chat in" (GN-166): the other agents, most quota left first, as the
+  // server ranks them. A tap makes the new chat there and opens it; nothing is sent.
+  //   opts: T, fetchTargets() -> [{agent, label, left}], go(agent) -> Promise, onClose()
+  function createContinueCard(opts) {
+    var T = opts.T || {};
+    var box = el("div", "continue-card");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", T.cont_title || "");
+    var head = el("div", "continue-head");
+    head.appendChild(el("strong", "", T.cont_title || ""));
+    var close = el("button", "btn small ghost continue-close", "×");
+    close.type = "button";
+    close.setAttribute("aria-label", T.ctx_send_cancel || "Cancel");
+    close.addEventListener("click", function () { box.remove(); if (opts.onClose) opts.onClose(); });
+    head.appendChild(close);
+    var help = el("p", "small muted continue-help", T.cont_help || "");
+    var list = el("div", "continue-list");
+    var status = el("p", "small muted continue-status", T.cont_loading || "");
+    status.setAttribute("role", "status");
+    [head, help, list, status].forEach(function (n) { box.appendChild(n); });
+    function say(text, bad) {
+      status.textContent = text || "";
+      status.hidden = !text;
+      status.classList.toggle("is-bad", !!bad);
+    }
+    opts.fetchTargets().then(function (targets) {
+      say(targets.length ? "" : T.cont_none || "");
+      targets.forEach(function (t) {
+        var b = el("button", "btn small ghost continue-target");
+        b.type = "button";
+        b.dataset.agent = t.agent;
+        b.appendChild(el("span", "continue-name", t.label));
+        b.appendChild(el("span", "small muted continue-left", t.left != null
+          ? (T.limit_left || "").replace("{pct}", Math.round(t.left)) : T.cont_no_reading || ""));
+        b.addEventListener("click", function () {
+          list.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+          say("");
+          opts.go(t.agent).catch(function (e) {
+            list.querySelectorAll("button").forEach(function (x) { x.disabled = false; });
+            say((T.error || "Error:") + " " + ((e && e.message) || ""), true);
+          });
+        });
+        list.appendChild(b);
+      });
+      var first = list.querySelector("button");
+      if (first) first.focus();
+    }).catch(function (e) { say((T.error || "Error:") + " " + ((e && e.message) || ""), true); });
+    box.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); close.click(); }
+    });
+    return { el: box };
+  }
+
   // 950 -> "950", 22579 -> "23k", 1500 -> "1.5k", 1048576 -> "1M".
   function formatTokens(n) {
     n = Math.max(0, Math.round(Number(n) || 0));
@@ -2715,6 +2783,7 @@
   window.BatonChat = {
     esc: esc, el: el, md: md, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
+    createContinueCard: createContinueCard,
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock,

@@ -9,7 +9,8 @@ Rules, in one place:
 - A queued message is delivered when a turn ends normally, oldest first.
 - If the turn was stopped by the owner or ended in an error, the queue is
   *held*: nothing is sent until the owner sends one item on purpose. Messages
-  written for a turn that went wrong should not fire by themselves.
+  written for a turn that went wrong should not fire by themselves. So is a
+  compaction the agent never confirmed (GN-166, "Compact first, then send").
 - "Send now" on an item: an agent that can take input during a turn gets it
   there (`steer`); otherwise the running turn is interrupted and the item is
   delivered as the next turn.
@@ -163,15 +164,22 @@ class PromptQueue:
     # ------------------------------------------------------------- delivery
     def _turn_ended_well(self) -> bool:
         """Whether the turn that just finished ended normally (call with `cond` held)."""
-        ended = False
+        ended = compacted = False
         for event in reversed(self.events):
             kind = event.get("type")
-            if kind == "compact" or (kind == "user" and not event.get("steered")):
-                break   # where this turn began (a compaction is a turn without a message)
+            if kind == "compact":
+                # A compaction is a turn without a message. One the agent never confirmed
+                # holds what waits for it: "Compact first, then send" (GN-166) must not
+                # send into a context that is still full.
+                return ended and compacted
+            if kind == "user" and not event.get("steered"):
+                break   # where this turn began
             if kind in ("error", "closed") or (kind == "done" and event.get("reason") == "cancelled"):
                 return False
             if kind == "done":
                 ended = True
+            if kind == "compacted":
+                compacted = True
         return ended
 
     def _finish_turn(self) -> None:

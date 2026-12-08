@@ -19,10 +19,12 @@ from ..agent_chat import (
     CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated,
 )
 from ..chat_context import CompactError
+from ..chat_continue import ContinueError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
-from .. import chat_approvals, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
+from .. import chat_approvals, chat_continue, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
+from ..agents import AGENTS
 from ..chat_history import VALID_AGENTS
 from ..chat_limit import LimitError
 from ..chat_plan import normalize as normalize_plan
@@ -47,7 +49,7 @@ _AGENT_LABELS = {
 
 
 def _agent_error(ctx: AppContext,
-                 exc: ChatError | QueueError | CompactError | GoalError | SettingsError | LimitError,
+                 exc: ChatError | QueueError | CompactError | GoalError | SettingsError | LimitError | ContinueError,
                  status: int = 409) -> HTTPException:
     text = ctx.t.get(exc.key, exc.key)
     return HTTPException(status, f"{text} {exc.detail}".strip())
@@ -377,6 +379,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "thinking_s": t["chat_thinking_s"], "thought_for": t["chat_thought_for"],
         "perm_keys": t["ag_perm_keys"], "diff_unchanged": t["ag_diff_unchanged"],
         "kbd_hint": t["chat_kbd_hint"], "lang": lang,
+        "agent_labels": dict(AGENTS),     # GN-166: the links between a chat and the one that carries it on
         "plan": t["ag_plan"], "plan_of": t["ag_plan_of"], "plan_done": t["ag_plan_done"],
         "doc_reading": t["doc_reading"], "doc_cut": t["doc_cut"], "doc_pages": t["doc_pages"],
         "doc_of_context": t["doc_of_context"], "doc_tokens": t["doc_tokens"], "doc_err_broken": t["doc_err_broken"],
@@ -418,7 +421,12 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             **{key: t[key] for key in (
                 "limit_title", "limit_resets", "limit_unknown", "limit_send", "limit_scheduled",
                 "limit_cancel", "limit_switch", "limit_left", "limit_state_sent", "limit_state_skipped",
-                "limit_state_failed", "limit_state_cancelled", "limit_loading")},
+                "limit_state_failed", "limit_state_cancelled", "limit_loading", "limit_continue")},
+            # GN-166: "Continue in…" and "Compact first, then send".
+            **{key: t[key] for key in (
+                "cont_menu", "cont_title", "cont_loading", "cont_none", "cont_no_reading", "cont_help",
+                "cont_from", "cont_to", "cont_first", "ctx_send_title", "ctx_send_compact", "ctx_send_anyway",
+                "ctx_send_cancel", "ctx_send_help")},
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -529,6 +537,10 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         # Only the server writes a worker's lines (CH-07): one written here would
         # stand in for the real result, which is then never saved.
         raise HTTPException(400, "A worker's lines are written by the server.")
+    if meta in chat_continue.METAS:
+        # The links between a chat and the one that carries it on (GN-166): one written
+        # here could point a new chat's first message at any other conversation.
+        raise HTTPException(400, "The links between chats are written by the server.")
     msg = await asyncio.to_thread(
         ctx.chat_history.append_message, thread_id, role, content,
         reasoning=reasoning, meta=meta, tools=tools,
@@ -536,6 +548,54 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
     if msg is None:
         raise HTTPException(404, "Unknown thread")
     return JSONResponse(msg, status_code=201)
+
+
+@router.get("/api/chat-threads/{thread_id}/continue")
+async def chat_threads_continue_targets(thread_id: str, ctx: AppContext = CTX):
+    """GN-166: the agents this chat can be carried on with, most quota left first."""
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    if thread is None:
+        raise HTTPException(404, "Unknown thread")
+
+    def ranked() -> list[dict]:
+        windows = quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
+        return chat_continue.targets(thread["agent"], thread.get("folder_key") or "",
+                                     _agent_availability(ctx), windows)
+
+    return JSONResponse({"targets": await asyncio.to_thread(ranked)})
+
+
+@router.post("/api/chat-threads/{thread_id}/continue")
+async def chat_threads_continue(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """GN-166: "Continue in…": a new thread for another agent in the same folder, linked
+    both ways. Nothing is sent: the owner's first message there carries the conversation."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    target = str(body.get("agent") or "")
+    source = await asyncio.to_thread(_load_thread, ctx, thread_id)
+    try:
+        chat_continue.check(source, target, CHAT_AGENTS)
+    except ContinueError as exc:
+        raise _agent_error(ctx, exc, 404 if exc.key == "cont_err_thread" else 400) from exc
+    source = source or {}           # check() refused a missing one
+    if (await asyncio.to_thread(_agent_availability, ctx)).get(target):
+        raise HTTPException(409, ctx.t["cont_err_missing"])
+    folders = {f["key"] for f in await asyncio.to_thread(ctx.chat_folders)}
+    if source["folder_key"] not in folders:
+        raise HTTPException(409, ctx.t["ag_err_folder"])
+    created = await asyncio.to_thread(
+        ctx.chat_history.create_thread, agent=target, folder_key=source["folder_key"],
+        folder_label=source.get("folder_label") or "", title=source.get("title") or "",
+    )
+    title = source.get("title") or ""
+    await asyncio.to_thread(
+        ctx.chat_history.append_message, created["id"], "system",
+        chat_continue.link_text(source["agent"], source["id"], title), meta=chat_continue.FROM_META)
+    await asyncio.to_thread(
+        ctx.chat_history.append_message, source["id"], "system",
+        chat_continue.link_text(target, created["id"], title), meta=chat_continue.TO_META)
+    href = f"/chat?agent={target}&thread={created['id']}"
+    return JSONResponse({"thread": created["id"], "agent": target, "href": href}, status_code=201)
 
 
 @router.patch("/api/chat-threads/{thread_id}")
@@ -695,6 +755,14 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         )
         tid = created["id"]
     _attach_thread(chat, tid)
+    if existing and not resume:
+        # GN-166: a thread made by "Continue in…" takes the other agent's conversation
+        # with its first message, read now so it holds everything said up to here.
+        link = chat_continue.source_link(existing)
+        source = await asyncio.to_thread(_load_thread, ctx, link["thread"]) if link else None
+        if source:
+            chat._carry = chat_handover.handoff(
+                source.get("messages") or [], AGENTS.get(source["agent"], source["agent"]), folder["label"])
     # The owner's notes go with the first message of a new conversation (CH-09). One
     # that is taken up again already had its start.
     chat._notes_folder = (folder["key"], folder["label"])
@@ -891,6 +959,11 @@ def _limit_card(ctx: AppContext, agent: str, text: str, chat: Any | None) -> dic
     agents' programs: it blocks, so the route runs it in a thread."""
     windows = quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
     info = chat_limit.card(agent, text, windows, _agent_availability(ctx))
+    if chat is not None:
+        # GN-166: "Continue in…" from the card stays in the chat's folder, so a work
+        # folder offers only the agents that may work there.
+        allowed = chat_continue.allowed_agents(getattr(chat, "_notes_folder", ("", ""))[0])
+        info["others"] = [o for o in info["others"] if o["agent"] in allowed]
     waiting = chat_limit.pending(chat) if chat is not None else None
     info["scheduled"] = waiting["at"] if waiting else None
     # Only a live conversation can send again, and only a message that can be sent as it was.

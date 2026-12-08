@@ -90,6 +90,8 @@
       schedule: function () { return api(base + "/resend"); },
       cancel: function () { return api(base + "/resend/cancel"); },
       lastText: function () { return lastOwnText; },
+      // GN-166: "Continue in Codex" takes the conversation along, not only the last message.
+      continueIn: threadId ? continueIn : null,
       // A send is due: has the turn started? (The page may have been asleep or on another device.)
       poll: function () {
         if (!chat) return;
@@ -106,6 +108,60 @@
     limitCard = card;
     scroller.follow(false);
     return card;
+  }
+
+  // ------------------------------------------------------- continue in (GN-166)
+  // Another agent carries this chat on in the same folder. The server makes the new
+  // chat and links the two; its first message takes this conversation along. What is
+  // written here (or, from the usage-limit card, the last message) waits there as a draft.
+  function continueIn(target, draft) {
+    if (!threadId) return Promise.reject(new Error(T.cont_none || ""));
+    return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/continue", { agent: target })
+      .then(function (res) {
+        if (draft && window.BatonDrafts && window.BatonDrafts.stash) {
+          window.BatonDrafts.stash("chat:" + res.agent + ":" + res.thread, draft);
+        }
+        window.location.href = res.href;
+      });
+  }
+  function showContinue() {
+    if (!threadId) return;
+    var old = log.querySelector(".continue-card");
+    if (old) old.remove();
+    var card = BC.createContinueCard({
+      T: T,
+      fetchTargets: function () {
+        return fetch("/api/chat-threads/" + encodeURIComponent(threadId) + "/continue", { cache: "no-store" })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "HTTP " + r.status); return j.targets || []; }); });
+      },
+      go: function (target) { return continueIn(target, text.value.trim()); },
+      onClose: function () { text.focus(); }
+    });
+    add(card.el);
+    scroller.follow(false);
+  }
+  var continueBtn = $("[data-continue-in]");
+  if (continueBtn) continueBtn.addEventListener("click", function () {
+    var menu = continueBtn.closest("details");
+    if (menu) {
+      menu.open = false;
+      var trigger = menu.querySelector("summary");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+    }
+    showContinue();
+  });
+  // A saved link between the two chats: "<agent> <thread id> <title>". Returns the agent's name.
+  function linkLine(m) {
+    var parts = (m.content || "").split(" ");
+    var other = parts[0] || "", tid = parts[1] || "", title = parts.slice(2).join(" ");
+    var label = (T.agent_labels || {})[other] || other;
+    var line = el("p", "muted small cont-link",
+      (m.meta === "continued-from" ? T.cont_from : T.cont_to).replace("{agent}", label) + ": ");
+    var a = el("a", "", (title || T.untitled) + " →");
+    a.href = "/chat?agent=" + encodeURIComponent(other) + "&thread=" + encodeURIComponent(tid);
+    line.appendChild(a);
+    add(line);
+    return label;
   }
 
   function isLocalModel(m) {
@@ -531,6 +587,62 @@
       .then(function () { listen(); })
       .catch(function (e) { note("warn", T.error + " " + e.message); setBusy(false); });
   });
+  // "Compact first, then send" (GN-166): from 80 % of the context, sending asks first.
+  // Compacting runs as its own turn; the message is then queued on the server, so it
+  // goes right after a compaction the agent confirmed, and waits (held) after one that
+  // failed. "Send anyway" is not asked again until the context reaches the next band
+  // (90 %) or is compacted. Never automatic: both are the owner's tap.
+  var declinedBand = 0, choiceBox = null;
+  function contextPct() {
+    var c = chat && context ? context : {};
+    return c.used && c.limit ? Math.min(100, Math.round(c.used / c.limit * 100)) : 0;
+  }
+  function closeChoice() {
+    if (choiceBox) choiceBox.remove();
+    choiceBox = null;
+  }
+  function offerCompact(content, imgs, docs) {
+    var pct = contextPct();
+    var band = pct >= 90 ? 90 : pct >= 80 ? 80 : 0;
+    if (!band || band <= declinedBand || goalTurns || !(context && context.can_compact)) return false;
+    closeChoice();
+    var box = el("div", "ctx-choice");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", T.ctx_send_title.replace("{pct}", pct));
+    box.appendChild(el("p", "", T.ctx_send_title.replace("{pct}", pct)));
+    box.appendChild(el("p", "small muted", T.ctx_send_help));
+    var actions = el("div", "ctx-choice-actions");
+    function choice(label, cls, run) {
+      var b = el("button", "btn small " + cls, label);
+      b.type = "button";
+      b.addEventListener("click", run);
+      actions.appendChild(b);
+      return b;
+    }
+    var first = choice(T.ctx_send_compact, "ctx-choice-compact", function () {
+      closeChoice();
+      if (!chat || busy) return;
+      setBusy(true);
+      api("/api/agents/" + encodeURIComponent(chat.id) + "/compact")
+        .then(function () { listen(); enqueue(content, imgs, docs); })
+        .catch(function (e) { note("warn", T.error + " " + e.message); setBusy(false); });
+    });
+    choice(T.ctx_send_anyway, "ghost ctx-choice-send", function () {
+      declinedBand = band;
+      closeChoice();
+      ask();
+    });
+    choice(T.ctx_send_cancel, "ghost ctx-choice-cancel", function () { closeChoice(); text.focus(); });
+    box.appendChild(actions);
+    box.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); closeChoice(); text.focus(); }
+    });
+    form.parentNode.insertBefore(box, form);
+    choiceBox = box;
+    first.focus();
+    return true;
+  }
+
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
   function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
@@ -740,6 +852,8 @@
     drafts.switchTo(draftKey(""));
     header.setThread("", "");
     retireLimit();
+    closeChoice();
+    declinedBand = 0;
     lastOwnText = "";
     toolsView.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
@@ -776,6 +890,7 @@
     syncComposer();
     notes.refresh(folderSel.value);
     var savedLimit = null;
+    var cameFrom = "", wroteHere = false;      // GN-166: a chat that carries another on
     // GN-165: one fold per saved turn, from the owner's message to the last answer.
     var savedTurn = null, turnFrom = 0, turnTo = 0;
     function foldSavedTurn() {
@@ -791,7 +906,13 @@
         else note("warn", T.error + " " + (m.content || ""));
         return;
       }
+      if (m.role === "system" && (m.meta === "continued-from" || m.meta === "continued-to")) {
+        var who = linkLine(m);
+        if (m.meta === "continued-from") cameFrom = who;
+        return;
+      }
       if (m.role === "user") {
+        wroteHere = true;
         // A goal's automatic message was saved as "<n>/<max>".
         var auto = m.meta === "goal-continue" ? (m.content || "").split("/") : null;
         // The answer to a step was saved as "step-<outcome>:<id>" with the step's name.
@@ -837,6 +958,7 @@
       }
     });
     foldSavedTurn();
+    if (cameFrom && !wroteHere) note("muted small cont-first", T.cont_first.replace("{agent}", cameFrom));
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
@@ -1001,6 +1123,7 @@
       compactNote = note("muted small", T.ctx_compacting);
       setStatus(T.ctx_compacting);
     } else if (ev.type === "compacted") {
+      declinedBand = 0;
       // The "compacting…" line becomes the result, so the history reads as one line.
       if (compactNote && compactNote.isConnected) compactNote.textContent = compactedText(ev.before, ev.after);
       else note("muted small", compactedText(ev.before, ev.after));
@@ -1123,6 +1246,8 @@
       else enqueue(content, imgs, docs);
       return;
     }
+    if (offerCompact(content, imgs, docs)) return;
+    closeChoice();
     setBusy(true);
     try {
       await ensureChat();

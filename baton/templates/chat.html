@@ -58,6 +58,7 @@
             <div id="chat-menu-pop" class="chat-menu-pop" role="menu">
               <a class="chat-menu-item" role="menuitem" data-to-task hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
               {% if is_agent %}<button type="button" class="chat-menu-item worker-menu" role="menuitem" data-new-worker>{{ t.worker_form_title }}</button>{% endif %}
+              {% if is_agent %}<button type="button" class="chat-menu-item" role="menuitem" data-continue-in hidden>{{ t.cont_menu }}</button>{% endif %}
               {% if is_agent %}<label class="chat-menu-item chat-menu-steps">{{ t.ag_steps_label }}
                 <select data-steps-mode>
                   <option value="all">{{ t.ag_steps_all }}</option>

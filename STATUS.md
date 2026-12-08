@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Telegram when a long chat turn or goal ends; mute a repo for 2 h"
+next: Confirm runs in the agent's container for Claude Code and Codex
 updated: 2026-12-08
-updated_by: claude-code
+updated_by: baton
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -50,10 +50,6 @@ links:
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-184] Preflight checks for Town Hall
   Repo: Marcobm1/townhall
-  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
-  Recommended: claude-code, sonnet, medium
-- [ ] [GN-185] Preflight checks for Cairn
-  Repo: Marcobm1/Cairn
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-186] Preflight checks for Honeypot Awareness

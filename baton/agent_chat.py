@@ -385,7 +385,7 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
         # Positional-only: an event can carry its own "kind" (a tool's kind).
         with self.cond:
             if len(self.events) < MAX_EVENTS:
-                self.events.append({"seq": len(self.events), "type": event_type, **data})
+                self.events.append({"seq": len(self.events), "type": event_type, "ts": round(time.time(), 1), **data})
             self.cond.notify_all()
 
     def wait(self, after: int, timeout: float) -> tuple[list[dict], bool]:

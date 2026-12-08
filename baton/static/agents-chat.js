@@ -776,7 +776,15 @@
     syncComposer();
     notes.refresh(folderSel.value);
     var savedLimit = null;
+    // GN-165: one fold per saved turn, from the owner's message to the last answer.
+    var savedTurn = null, turnFrom = 0, turnTo = 0;
+    function foldSavedTurn() {
+      if (savedTurn) savedTurn.finish(Math.max(0, (turnTo - turnFrom) * 1000));
+      savedTurn = null;
+    }
     (th.messages || []).forEach(function (m, index, all) {
+      if (m.role === "user") { foldSavedTurn(); turnFrom = turnTo = m.created_at || 0; }
+      else if (m.role !== "system") turnTo = m.created_at || turnTo;
       if (m.role === "system" && m.meta === "usage-limit") {
         // Only the last message can still be acted on; an older card is just what happened.
         if (index === all.length - 1) savedLimit = showLimit(m.content || "");
@@ -813,7 +821,8 @@
         }
         if (m.tools && m.tools.length) {
           // Saved tool rows (UI-6): the same compact rows and diffs as live.
-          var saved = BC.createToolsView(b.tools, { T: T, showToolName: true });
+          savedTurn = savedTurn || BC.createTurnFold(T);
+          var saved = BC.createToolsView(b.tools, { T: T, showToolName: true, turn: savedTurn });
           m.tools.forEach(function (ev) { saved.onTool(ev); });
         }
         var savedParts = notes.split(m.content || "");
@@ -827,6 +836,7 @@
         }
       }
     });
+    foldSavedTurn();
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
@@ -942,6 +952,7 @@
     after = ev.seq + 1;
     if (ev.type === "user") {
       stopCurrentThink(); finishCurrent(); current = null; toolsView.resetGroup(); refused = false;
+      toolsView.finishTurn(0);   // a turn that never reported "done" still folds
       // The owner wrote: the usage-limit card is over. Baton's own resend (GN-116) says it was sent.
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
@@ -1012,6 +1023,9 @@
       finishCurrent();
       current = null;
       toolsView.resetGroup();
+      // GN-165: the turn's tool rows fold into "Worked 4m 12s · 14 steps".
+      var began = toolsView.turnStart();
+      toolsView.finishTurn(began && ev.ts ? ev.ts * 1000 - began : 0);
       if (ev.reason !== "end_turn" && ev.reason !== "completed" && !(ev.reason === "cancelled" && refused)) {
         note("muted small", ev.reason === "cancelled" ? T.stopped : T.done_reason.replace("{reason}", ev.reason));
       }

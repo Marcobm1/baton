@@ -248,6 +248,11 @@ to these IDs; agents do not need to read it.
 - [x] [GN-162] 2026-12-08 "Work on this PR" for any open PR on the project page
 - [x] [GN-169] 2026-12-08 "Investigate with an agent" for caught errors on /machines
 - [x] [GN-163] 2026-12-08 Chat: the agent can ask questions with tappable options
+- [x] [GN-165] 2026-12-08 Chat: fold finished turns into "Worked 4m · 14 steps" (after: GN-163)
+  When a turn ends, fold its tool rows under "Worked 4m 12s · 14 steps · 3 files +42 −7" (time from the turn's events, steps = tool rows, files and lines from the diffs).
+  A failed step opens the fold; a per-device option "Steps: all / fold finished / only problems". Live and in reopened chats; question cards (GN-163) and approvals stay outside.
+  Spec: the GN-165 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169). Check: `pytest -q` with a new `tests/test_gn165_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
+  Recommended: claude-code, opus, high
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

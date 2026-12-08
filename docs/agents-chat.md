@@ -1311,3 +1311,14 @@ stable; the card and endpoint here are shaped so it could reuse them.
   timeout / cancel, refused questions, the inbox, the Telegram text without
   buttons, and an end-to-end run with the fake CLI (`ask` in
   `tests/fake_claude_chat.py`).
+
+## Folded steps (GN-165, 2026-12-08)
+
+When a turn ends, its tool rows fold under one line: `Worked 4m 12s · 14 steps · 3 files +42 −7`.
+
+- **Time**: from the first tool event to the `done` event (each event now carries `ts`, the server's clock). In a reopened chat it is the owner's message to the last answer of that turn (`created_at`).
+- **Steps** = tool rows (the "step for you" cards are not tool rows). **Files and lines** come from the tools' diffs.
+- The rows keep their place between the text bubbles: the fold only hides them (`.ag-folded`), so the order of the chat never changes. Question cards (GN-163) and approvals are never part of it.
+- A failed step opens the fold. Per device (localStorage `baton-chat-steps`, set in the "⋯" menu, "Steps"): **Show all** (no fold), **Fold finished** (default), **Only problems** (folded, but a failed row stays visible).
+- Live (`agents-chat.js`, on `done` and before the next message) and reopened (`foldSavedTurn`). Local-model chats (`chat.js`) do not fold: they have no per-turn event times.
+- Checks: `tests/test_gn165_fold_turn.py`; rendered, `BATON_VISUAL_SMOKE=1 pytest tests/test_gn165_fold_browser.py`.

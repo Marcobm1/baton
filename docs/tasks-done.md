@@ -123,6 +123,8 @@ to these IDs; agents do not need to read it.
   Check: tests that a caught error raises the count and shows on the page; no secrets or full tracebacks in the page.
   Recommended: claude-code, sonnet, medium
 - [x] [GN-145] 2026-12-07 Local-model approval reminders reach Telegram
+- [x] [GN-75] 2026-12-08 (Marco) Set BATON_PUBLIC_URL and send a test message from /machines (after: GN-78, GN-71)
+  Done by Claude at Marco's request: `BATON_PUBLIC_URL` set to the Tailscale Serve address, Huo restarted, test sent (Telegram: ok).
 
 ### Chat (CH)
 - [x] [GN-04] 2026-11-25 Agents chat for OpenCode, Claude Code and Codex, with tools

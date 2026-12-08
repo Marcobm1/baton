@@ -38,6 +38,17 @@ def _host_sandbox_not_ready(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_harness_container_not_ready(monkeypatch):
+    # GN-181: the local harness's run_command asks Docker whether its container
+    # can start. Here it never can; a test that runs commands injects a fake
+    # ``command_sandbox`` (see tests/test_gn181_harness_command_container.py).
+    from baton import local_harness
+
+    monkeypatch.setattr(local_harness, "sandbox_setup",
+                        lambda agent, image, **_kw: [{"step": "image", "command": ""}])
+
+
+@pytest.fixture(autouse=True)
 def _host_docker_not_watched(monkeypatch):
     # GN-103: the minute tick asks the Docker engine whether it answers. No test may
     # ask this computer's Docker (or raise an alert about it): "no Docker here".

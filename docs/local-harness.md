@@ -192,7 +192,7 @@ browser never sends arbitrary filesystem paths.
 | `read_file` | read | Direct (**Allow / Deny** for `.env*`) | Reads numbered lines from a UTF-8 text file inside the chosen folder (up to 2 MiB, refuses binaries). |
 | `search_files` | search | Direct | Searches text or regex across files inside the folder (skips `.git`, `node_modules`, `.venv`, `__pycache__`, and `.env*`). |
 | `write_file` | edit | **Always Allow / Deny** | Shows a line-by-line diff preview; writes UTF-8 content inside the folder only after approval. |
-| `run_command` | execute | **Always Allow / Deny** | Shows the exact command; executes inside the folder with `agent_env()`, 60 s timeout, 64 KiB output cap, and process-tree teardown. |
+| `run_command` | execute | **Always Allow / Deny** | Shows the exact command; runs it in a Docker container with no network and only the folder mounted at `/workspace` (GN-181), 60 s timeout, 64 KiB output cap, and process-tree teardown plus `docker rm -f`. Refuses when Docker or the image is missing. |
 
 Consecutive read-only / search / fetch / utility calls are collapsed into a
 single expandable `.ag-tool-group` summary in `/chat`, while writes, commands,
@@ -215,7 +215,17 @@ and **Allow / Deny** cards stay prominent.
 - **Path confinement:** every workspace tool resolves canonical paths with
   `os.path.realpath` and verifies `is_relative_to(workspace_root)` to block
   `../` traversal and symlink escapes.
-- **Secret isolation:** `run_command` runs with `agent_env()`, stripping all
+- **Commands in a container (GN-181):** an approved `run_command` runs as
+  `sh -c <command>` in a throwaway container from the agents' image
+  (`BATON_AGENTS_SANDBOX_IMAGE`, default `baton-agents-sandbox:latest`), built
+  like a named check (`sandbox_check_docker_command`, `read_only=False`):
+  `--network=none`, only the chosen folder mounted writable at `/workspace`, no
+  sign-in volume, `--cap-drop=ALL`, `no-new-privileges`, PID and memory caps.
+  Folders with hardlinks are refused. When Docker is missing or stopped, or the
+  image is not built, the tool answers with the step to take and runs nothing
+  on this computer (`CommandSandbox` in `baton/local_harness.py`). The owner's
+  own tools (`~/.baton/tools`) still run on the host: they are his code.
+- **Secret isolation:** the `docker` client runs with `agent_env()`, stripping all
   `BATON_*`, `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_PAT`, `ANTHROPIC_API_KEY`, and
   `OPENCODE_PERMISSION` variables. `search_files` skips `.env*` files, and
   `read_file` asks Allow/Deny before opening `.env*`.
@@ -239,9 +249,10 @@ and **Allow / Deny** cards stay prominent.
   exfiltrating workspace text via a crafted `web_search` / `fetch_url` query.
   Read every diff and command carefully before clicking **Allow**, and avoid
   attaching sensitive folders when browsing untrusted pages.
-- **No OS sandbox for `run_command`:** an *approved* shell command runs as your
-  OS user inside the chosen folder and can reach anything your user can. For
-  unattended autonomous coding with a non-abliterated local model, use
+- **`run_command` is Linux, offline:** an approved command sees a Linux copy of
+  the tools in the image, not Windows programs, and cannot download packages
+  (no network). It can still change or delete anything inside the chosen folder.
+  For unattended autonomous coding with a non-abliterated local model, use
   **Agent → OpenCode** in **All permissions (Docker)** mode (`baton/sandbox.py`).
 - **DNS rebinding:** `validate_public_url` validates DNS immediately before the
   request; a sophisticated attacker controlling a TTL=0 authoritative DNS server

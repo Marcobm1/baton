@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-08: GN-169: "Investigate with an agent" under the caught errors on /machines opens New task for Baton with a read-only brief and the masked errors ([docs](docs/machines.md#investigate-with-an-agent-gn-169-2026-12-08)).
 - 2026-12-08: GN-162: "Work on this PR" on each open PR of the project page starts a task from its head branch (Dependabot and hand-made PRs too); forks are skipped, the PR's branch is never changed or deleted ([docs](docs/task-details.md#work-on-this-pr-for-any-open-pr-gn-162-2026-12-08)).
 - 2026-12-08: GN-161: New task shows each agent's quota left, reset and reading age (warning and "Use X instead" when used up); a quota failure offers "Run again at 14:00", a queued follow-up that waits without blocking the queue and survives a restart ([docs](docs/usage-limit.md)).
-- 2026-12-08: GN-159: tap a patch line number to add a note (per task and commit, in this browser); "Ask the agent to fix these" opens a prefilled follow-up; "All / Code only" and a Code/Tests/Docs breakdown ([docs](docs/patch-view-phone.md#line-notes-code-only-and-breakdown-gn-159-2026-12-08)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -44,7 +44,6 @@ links:
 - [ ] [GN-165] Chat: fold finished turns into "Worked 4m · 14 steps" (after: GN-163)
 - [ ] [GN-166] Chat: "Continue in…" another agent with a handoff; "Compact first, then send" (after: GN-165)
 - [ ] [GN-168] Prompt links into chat and "Ask in chat" from Telegram and share (after: GN-166)
-- [ ] [GN-169] "Investigate with an agent" for caught errors on /machines
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
@@ -60,9 +59,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-169: `investigate_href` and `_baton_repo` in `routes/machines.py`, the link under the caught errors on `/machines`; tests in `tests/test_gn169_investigate_errors.py`.
 - 2026-12-08 (claude-code): GN-162: `open_pulls` head/fork, `pull_state` head_ref/fork/title, `is_pr_branch`, `pr_start` and `pr` on `/tasks/new` and `/tasks`; tests in `tests/test_gn162_work_on_pr.py`.
 - 2026-12-08 (claude-code): GN-161: `Task.start_after` (+ SQLite column), `Runner.dispatch_due`, `next_step.quota_lines`/`clock_text`, `?at=` on `/tasks/new`; tests in `tests/test_gn161_quota_run_at.py`.
 - 2026-12-08 (claude-code): GN-159: `patch_lines` gives new-side numbers, `changed_file_kind`/`change_breakdown`/`review_notes_text` in `pr_patch.py`, `review`/`review_sha` on `/tasks/new`, notes and filter in `pr-patch.js`; tests in `tests/test_gn159_patch_review.py`.
 - 2026-12-08 (claude-code): GN-158: `chat_notify.py` (events -> `Notifier.notify_chat`), `viewing` around the chat event stream, `NotificationPreferences.chats/muted_until`, `/machines/notify/mute`; tests in `tests/test_gn158_chat_notify.py`.
 - 2026-12-08 (claude-code): GN-181: `CommandSandbox` in `local_harness.py`, `sandbox_check_docker_command(read_only=False)`; tests in `tests/test_gn181_harness_command_container.py`; checked live: no DNS, no route, writes reach the folder.
-- 2026-12-08 (claude-code): GN-179: Gemini and OpenCode in `CONTAINER_CONFIRM_AGENTS`, `AgentChats.confirm_setup`, `confirm_container_config`, `sandbox_docker_command(signin_volume=)`; tests in `tests/test_gn179_confirm_container.py`.

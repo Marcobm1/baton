@@ -18,6 +18,28 @@ The counter and list intentionally reset on restart rather than storing error
 text in SQLite. `tests/test_gn141_background_errors.py` covers counting, the
 five-entry limit, redaction, one-line summaries and the rendered page.
 
+### Investigate with an agent (GN-169, 2026-12-08)
+
+Under the list, **Investigate with an agent** is a plain link to New task (the
+same way "Work on this PR" and the map drafts prefill it). It opens the form for
+Baton's own repository (the self-updater's `origin`, else a listed `*/baton`)
+with a read-only brief: find the likely cause of each error in the code and
+report it with a suggested fix, without changing files, committing or opening a
+pull request. Below the brief come the listed errors, newest first, each with
+its time, step, exception type and the one-line summary GN-141 already cleaned
+(secrets masked); the home folder, which carries the Windows user name, becomes
+`~`. Lines that would pass the form's 5,000-character limit are left out.
+
+- **Why a link and not a button that starts a task:** the owner reads the draft,
+  picks the agent and sends it, as with every other prefill. Nothing starts by
+  itself from an error.
+- **Why "read-only" is only in the brief:** Claude Code, Codex and Gemini run
+  with full permissions (see `AGENTS.md`); the owner can pick OpenCode, whose
+  `baton` agent is limited, when the brief alone is not enough.
+- **Not sent:** tracebacks (they stay in the server log) and anything the page
+  does not already show. Code: `investigate_href` in `baton/routes/machines.py`;
+  tests in `tests/test_gn169_investigate_errors.py`.
+
 ## Keep the PC awake; "Interrupted" after a restart (GN-153, 2026-12-07)
 
 A sleeping PC stops every agent mid-task. **Machines → Keep this PC awake**

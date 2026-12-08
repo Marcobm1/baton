@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -24,6 +26,57 @@ def _bearer_token(request: Request) -> str:
     if scheme.lower() != "bearer":
         return ""
     return token.strip()
+
+
+# GN-169: the New task form's limits for a prefilled title and description.
+TITLE_LIMIT, DETAILS_LIMIT = 200, 5000
+
+
+def _mask_home(text: str, home: str) -> str:
+    """Hide the owner's home folder (it carries the Windows user name) from a summary."""
+    if not home or len(home) < 4:
+        return text
+    for variant in {home, home.replace("\\", "/"), home.replace("/", "\\")}:
+        text = text.replace(variant, "~")
+    return text
+
+
+def investigate_href(report: dict, t, repo: str, home: str | None = None) -> str:
+    """GN-169: a link to New task, prefilled with a read-only brief and the caught errors.
+
+    Only the places, exception types and the one-line summaries GN-141 already cleaned
+    (secrets masked) go in, with the home folder masked too and within the form limits.
+    It is a plain link: nothing starts until the owner reads the draft and sends it.
+    """
+    recent = report.get("recent") or []
+    if not recent:
+        return ""
+    home = os.path.expanduser("~") if home is None else home
+    head = " ".join(t[k] for k in ("bg_errors_task_rules", "bg_errors_task_ask", "bg_errors_task_report")) + "\n\n" + t["bg_errors_task_list"].format(count=report.get("count", len(recent)))
+    lines = []
+    for error in recent:
+        kind, sep, message = str(error.get("message", "")).partition(": ")
+        if not sep:
+            kind, message = "", kind
+        stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(error.get("at") or 0))
+        line = f"- {stamp} · {error.get('where', '?')}" + (f" · {kind}" if kind else "")
+        line += f": {_mask_home(message, home)}" if message else ""
+        if len(head) + sum(len(x) + 1 for x in lines) + len(line) + 1 > DETAILS_LIMIT:
+            break
+        lines.append(line)
+    details = (head + "\n" + "\n".join(lines))[:DETAILS_LIMIT]
+    query = {"title": t["bg_errors_task_title"][:TITLE_LIMIT], "details": details}
+    if repo:
+        query = {"repo": repo, **query}
+    return "/tasks/new?" + urlencode(query)
+
+
+def _baton_repo(ctx: AppContext) -> str:
+    """Baton's own repository: the self-updater's origin, else a listed `*/baton`."""
+    repo = getattr(ctx.updater, "repo", "") or ""
+    if repo:
+        return repo
+    return next((r for r in ctx.settings.repos if r.lower().rsplit("/", 1)[-1] == "baton"), "")
 
 
 def _evaluate(ctx: AppContext, cards: list[dict]) -> None:
@@ -60,6 +113,7 @@ async def _render_machines(
     cleanup = ctx.worktree_cleanup
     enabled, days = await asyncio.to_thread(cleanup.preferences)
     count, size = await asyncio.to_thread(cleanup.preview, days)
+    errors = ctx.background_steps.error_report()
     return ctx.page(
         request, "machines.html", "machines", status_code=status_code,
         plain_draft=plain_draft, preferences_draft=preferences_draft,
@@ -70,7 +124,8 @@ async def _render_machines(
         flaky=await asyncio.to_thread(_flaky, ctx),
         cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
         cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
-        background_errors=ctx.background_steps.error_report(),
+        background_errors=errors,
+        investigate_href=investigate_href(errors, ctx.t, _baton_repo(ctx)),
         keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
         auth_enabled=ctx.auth_enabled,

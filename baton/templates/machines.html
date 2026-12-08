@@ -215,6 +215,12 @@
           </div>
           {% endfor %}
         </div>
+        {% if investigate_href %}
+        <p class="small" id="bg-errors-investigate">
+          <a class="btn ghost small" href="{{ investigate_href }}">{{ t.bg_errors_investigate }}</a>
+          <span class="muted">{{ t.bg_errors_investigate_hint }}</span>
+        </p>
+        {% endif %}
         {% else %}
         <p class="small">{{ t.bg_errors_empty }}</p>
         {% endif %}

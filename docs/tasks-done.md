@@ -240,6 +240,22 @@ to these IDs; agents do not need to read it.
 - [x] [GN-176] 2026-12-07 One automatic fix round for a real CI failure (after: GN-172, GN-173)
 - [x] [GN-174] 2026-12-07 Map guard: check every project map after each merge, repair the known shapes, alert otherwise (after: GN-171)
 - [x] [GN-175] 2026-12-07 Left-open PRs stay mergeable; say when the queue waits on one (after: GN-174)
+- [x] [GN-185] 2026-12-08 Preflight checks for Cairn
+  Repo: Marcobm1/Cairn
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
+  Recommended: claude-code, sonnet, medium
+- [x] [GN-184] 2026-12-08 Preflight checks for Town Hall ([Marcobm1/townhall#42](https://github.com/Marcobm1/townhall/pull/42))
+  Repo: Marcobm1/townhall
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
+  Recommended: claude-code, sonnet, medium
+- [x] [GN-186] 2026-12-08 Preflight checks for Honeypot Awareness
+  Repo: Marcobm1/honeypot-awareness
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
+  Recommended: claude-code, sonnet, medium
+- [x] [GN-187] 2026-12-08 Preflight checks for the personal website ([Marcobm1/marcobm1.github.io#2](https://github.com/Marcobm1/marcobm1.github.io/pull/2))
+  Repo: Marcobm1/marcobm1.github.io
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
+  Recommended: claude-code, sonnet, medium
 - [x] [GN-183] 2026-12-08 Fix the flaky send-at-reset test seen on main's Windows run
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-183).
   Recommended: claude-code, sonnet, medium

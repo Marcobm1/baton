@@ -248,3 +248,7 @@ to these IDs; agents do not need to read it.
   Repo: Marcobm1/townhall
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
   Recommended: claude-code, sonnet, medium
+- [x] [GN-186] 2026-12-08 Preflight checks for Honeypot Awareness
+  Repo: Marcobm1/honeypot-awareness
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
+  Recommended: claude-code, sonnet, medium

@@ -48,10 +48,6 @@ links:
 - [ ] [GN-183] Fix the flaky send-at-reset test seen on main's Windows run
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-183).
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-186] Preflight checks for Honeypot Awareness
-  Repo: Marcobm1/honeypot-awareness
-  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
-  Recommended: claude-code, sonnet, medium
 - [ ] [GN-187] Preflight checks for the personal website
   Repo: Marcobm1/marcobm1.github.io
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).

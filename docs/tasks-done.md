@@ -256,3 +256,6 @@ to these IDs; agents do not need to read it.
   Repo: Marcobm1/marcobm1.github.io
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-184-to-gn-187-preflight-in-the-other-repositories).
   Recommended: claude-code, sonnet, medium
+- [x] [GN-183] 2026-12-08 Fix the flaky send-at-reset test seen on main's Windows run
+  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-183).
+  Recommended: claude-code, sonnet, medium

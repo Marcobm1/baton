@@ -233,9 +233,12 @@ def test_a_turn_stopped_by_the_limit_shows_a_card_and_is_saved_for_a_reload(env)
 
 def test_send_at_reset_sends_the_last_message_again_once_and_it_is_saved(env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(chat_limit, "SEND_MARGIN_S", 0.0)
-    cid, chat, at = _hit_the_limit(env, seconds=2)
+    # The reset must stay in the future while the checks below run: int() in _hit_the_limit can cut
+    # the wait to just under (seconds - 1), and a slow runner (GN-183) let the timer fire before
+    # `scheduled == at` was read. 6 s leaves at least 5 s; the timer thread still sends on its own.
+    cid, chat, at = _hit_the_limit(env, seconds=6)
     client, headers = env["client"], env["headers"]
-    assert client.post(f"/api/agents/{cid}/resend").status_code == 403           # needs the page's token
+    assert client.post(f"/api/agents/{cid}/resend").status_code == 403          # needs the page's token
     r = client.post(f"/api/agents/{cid}/resend", headers=headers)
     assert r.status_code == 202 and r.json()["scheduled"] == at
     assert client.get(f"/api/chat-limit?agent=opencode&chat={cid}").json()["scheduled"] == at

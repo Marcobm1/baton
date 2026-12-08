@@ -45,9 +45,6 @@ links:
   Recommended: claude-code, opus, medium
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
 ### Merge reliability (MR)
-- [ ] [GN-183] Fix the flaky send-at-reset test seen on main's Windows run
-  Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-183).
-  Recommended: claude-code, sonnet, medium
 ### Ideas from T3 Code, third pass (T3)
 - [ ] [GN-157] Chat list: "New reply" dot and Mark unread (after: GN-166)
 - [ ] [GN-158] Telegram when a long chat turn or goal ends; mute a repo for 2 h
@@ -79,9 +76,9 @@ links:
 - 2026-12-04 (claude-code): GN-126: "Refresh now" is owner-only, once a minute per provider (Claude Code, Codex); Baton rechecks admission but never restarts the step ([docs](docs/orchestration-bridge.md#a-stale-reading-says-stale-and-can-be-refreshed-gn-126-2026-12-04)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-183: the send-at-reset test now schedules the reset 6 s ahead, so the timer cannot fire before `scheduled` is read (30 runs green).
 - 2026-12-08 (claude-code): GN-75 done on the PC (public URL in `.env`, test notification ok); `baton-opencode-sandbox` rebuilt for GN-136 (sign-in left to Marco).
 - 2026-12-08 (claude-code): GN-144 answers recorded; mapped GN-178 to GN-182 (Confirm in the container), GN-183 (flaky test), GN-184 to GN-187 (preflight in other repos).
 - 2026-12-07 (claude-code): GN-175: `baton/left_open.py` (`LeftOpenWatch`), `Runner.left_open`, `Hub.pr_open`, `Notifier.notify_left_open_wait`, run from the minute tick; tests in `tests/test_gn175_left_open.py`.
 - 2026-12-07 (claude-code): GN-174: `baton/map_guard.py` (`repair_map`, `MapGuard`), `review_merge.guard_maps`, `Hub.merge` returns the merge commit, `Hub.merge_changes`/`map_files`/`file_at`/`open_map_repair`, `Notifier.notify_map_guard`; tests in `tests/test_gn174_map_guard.py`.
 - 2026-12-07 (claude-code): GN-176: `baton/fix_round.py`, `ChecksFailed`, `Runner._plan_fix_round`/`_queue_fix_round`, `Task.fix_of` column, `Hub.failed_logs`, `Notifier.format_fix_failed`; tests in `tests/test_gn176_fix_round.py`.
-- 2026-12-07 (claude-code): GN-173: `baton/flaky.py`, `Hub.rerun_failed_jobs`, re-run once in `wait_for_tests`, `Notifier.notify_flaky`, /machines drawer; tests in `tests/test_gn173_flaky_rerun.py`.

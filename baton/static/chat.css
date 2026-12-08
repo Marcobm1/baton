@@ -662,6 +662,31 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .continue-target, .ctx-choice-actions .btn { flex: 1 1 100%; }
 }
 
+/* "Ask aside" (GN-164): a sheet at the top right on a wide screen, so the composer and
+   its Send stay free; from the bottom on a phone. */
+.aside-sheet { position: fixed; z-index: 40; right: 1rem; top: 4.5rem; width: min(26rem, calc(100vw - 2rem));
+  max-height: min(70vh, 40rem); display: flex; flex-direction: column; gap: .45rem; padding: .75rem;
+  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm); box-shadow: 0 8px 28px rgb(0 0 0 / .28); min-width: 0; }
+.aside-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.aside-title { font-size: 1rem; margin: 0; }
+.aside-help { margin: 0; }
+.aside-log { flex: 1 1 auto; min-height: 3rem; overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; }
+.aside-log p { margin: 0; }
+.aside-question { align-self: flex-end; max-width: 90%; padding: .35rem .55rem; border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel)); overflow-wrap: anywhere; white-space: pre-wrap; }
+.aside-answer { overflow-wrap: anywhere; }
+.aside-error { color: var(--bad); }
+.aside-form { display: flex; flex-direction: column; gap: .4rem; }
+.aside-input { width: 100%; resize: vertical; min-height: 2.6rem; }
+.aside-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.aside-actions .btn { min-height: 2.1rem; }
+@media (max-width: 640px) {
+  .aside-sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 75vh;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0; border-left-width: 1px; border-top: 3px solid var(--accent); }
+  .aside-actions .btn { flex: 1 1 40%; }
+}
+
 /* Workers (CH-07): a plan item or an answer sent to a task of the queue. The
    launch buttons only show where this conversation can have workers. */
 [data-agents]:not(.has-workers) .worker-launch,

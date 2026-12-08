@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Chat: \"Fork from here\" and \"Ask aside\""
+next: "Chat list: \"New reply\" dot and Mark unread"
 updated: 2026-12-08
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-08: GN-164: "Fork from here" starts a linked chat (Claude/Codex fork their session from the last answer, else as text); "Ask aside" is a read-only, throwaway fork in a sheet ([docs](docs/agents-chat.md#fork-from-here-and-ask-aside-gn-164-2026-12-08)).
 - 2026-12-08: GN-166: "Continue in…" opens a linked chat with another agent whose first message carries the conversation; from 80 % context Send offers "Compact first, then send" ([docs](docs/agents-chat.md#continue-in-another-agent-and-compact-first-gn-166-2026-12-08)).
 - 2026-12-08: GN-165: a finished turn folds its tool rows under "Worked 4m 12s · 14 steps · 3 files +42 −7"; a failed step opens it; per-device "Steps" option ([docs](docs/agents-chat.md#folded-steps-gn-165-2026-12-08)).
-- 2026-12-08: GN-163: Claude Code can ask questions with tappable options (one per option, "Something else…", multi-select, "1 of 3"); never answered by itself, in Needs attention and Telegram ([docs](docs/agents-chat.md#questions-with-options-gn-163-2026-12-08)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -34,13 +34,12 @@ links:
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
 ### Merge reliability (MR)
 ### Ideas from T3 Code, third pass (T3)
-- [ ] [GN-164] Chat: "Fork from here" and "Ask aside" (after: GN-166)
-  "Fork from here" under an answer starts a new chat from that point (Claude `--fork-session`, Codex fork).
-  "Ask aside": a sheet with a read-only fork for a quick question while a turn runs; "Add to chat" (as a quote), "Close" deletes it.
-  Find out first what each CLI offers for forking; reuse GN-166's linked threads (`chat_continue.py`) for the link back.
-  Spec: the GN-164 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169). Check: `pytest -q` with a new `tests/test_gn164_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
-  Recommended: claude-code, opus, high
 - [ ] [GN-157] Chat list: "New reply" dot and Mark unread (after: GN-166)
+  In the chat list, a fourth dot "New reply" when the agent answered after this device last opened the chat
+  (per device, in localStorage, beside the GN-114 running/approval/failed dots), and "Mark unread" in the row menu.
+  Spec: the GN-157 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169) (proposal T4).
+  Check: `pytest -q` with a new `tests/test_gn157_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
+  Recommended: claude-code, sonnet, high
 - [ ] [GN-168] Prompt links into chat and "Ask in chat" from Telegram and share (after: GN-166)
 
 ## Blockers
@@ -57,9 +56,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-08 (claude-code): GN-164: `chat_fork.py`, `chat_handover.forked`, `fork_flags`/`read_only` in `chat_claude.py`, `thread/fork` in `chat_codex.py`, `/fork` and `/aside` routes; `attachFork`/`openAside` in `agents-chat.js`; tests in `tests/test_gn164_*.py`.
 - 2026-12-08 (claude-code): GN-166: `chat_continue.py`, `chat_handover.handoff`, `/api/chat-threads/{id}/continue`, `_carry` in `agents_create`, failed compaction holds the queue; `continueIn`/`offerCompact` in `agents-chat.js`; tests in `tests/test_gn166_*.py`.
 - 2026-12-08 (claude-code): GN-165: `createTurnFold` + `stepsMode` in `chat-common.js`, `finishTurn` on done and `foldSavedTurn` in `agents-chat.js`, `ts` on chat events, "Steps" in the ⋯ menu; tests in `tests/test_gn165_fold_turn.py`.
 - 2026-12-08 (claude-code): GN-163: `chat_questions.py`, `ClaudeChat._ask`/`reply`, `POST /api/agents/{id}/question`, question card in `chat-common.js`, `kind` in `chat_approvals`, `Notifier.format_question`; AskUserQuestion on, stdio in Full mode; tests in `tests/test_gn163_ask_questions.py`.
 - 2026-12-08 (claude-code): GN-169: `investigate_href` and `_baton_repo` in `routes/machines.py`, the link under the caught errors on `/machines`; tests in `tests/test_gn169_investigate_errors.py`.
 - 2026-12-08 (claude-code): GN-162: `open_pulls` head/fork, `pull_state` head_ref/fork/title, `is_pr_branch`, `pr_start` and `pr` on `/tasks/new` and `/tasks`; tests in `tests/test_gn162_work_on_pr.py`.
-- 2026-12-08 (claude-code): GN-161: `Task.start_after` (+ SQLite column), `Runner.dispatch_due`, `next_step.quota_lines`/`clock_text`, `?at=` on `/tasks/new`; tests in `tests/test_gn161_quota_run_at.py`.

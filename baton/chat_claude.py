@@ -44,7 +44,7 @@ from .agent_chat import (
     _clip,
 )
 from .chat_documents import is_own_upload
-from . import chat_questions, chat_steps
+from . import chat_fork, chat_questions, chat_steps
 from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
@@ -66,11 +66,14 @@ def claude_chat_command(
     *,
     binary: str | None = None,
     mode: str = "confirm",
+    fork: bool = False,
+    aside: bool = False,
 ) -> list[str] | None:
     """Build the argv for an interactive Claude Code session.
 
     Only "full" (always inside the container) skips the questions. "confirm" (in the
     container, GN-178) and "host" (on this computer) both ask before each action.
+    `fork` and `aside` (GN-164) add `fork_flags()`; an aside never skips a question.
     """
     exe = binary if binary is not None else find_claude()
     if not exe:
@@ -81,7 +84,7 @@ def claude_chat_command(
         "--output-format", "stream-json",
         "--verbose",
     ]
-    if mode == "full":
+    if mode == "full" and not aside:
         # Full mode asks nothing, but a question for the owner (GN-163) still comes over
         # stdio: checked on 2.1.331, only tools that need the user reach Baton there.
         cmd.extend(["--dangerously-skip-permissions", "--permission-prompt-tool", "stdio"])
@@ -99,7 +102,21 @@ def claude_chat_command(
         cmd.extend(["--effort", effort])
     if resume_id:
         cmd.extend(["--resume", resume_id])
+        cmd.extend(fork_flags(fork, aside))
     return cmd
+
+
+def fork_flags(fork: bool, aside: bool) -> list[str]:
+    """The flags that fork the resumed session (GN-164), checked on Claude Code 2.1.331.
+
+    `--fork-session` gives the resumed conversation a new session id, so the original is
+    left as it was. An aside also saves nothing (`--no-session-persistence`, only with
+    `-p`) and runs in plan mode, where Claude itself does not change anything; Baton
+    declines whatever it still asks (`ClaudeChat.read_only`). The last `--permission-mode`
+    wins, so these can follow a command that already set one."""
+    if aside:
+        return ["--fork-session", "--no-session-persistence", "--permission-mode", "plan"]
+    return ["--fork-session"] if fork else []
 
 
 def _tool_kind(name: str) -> str:
@@ -249,6 +266,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
     isolated: bool = False
     permission_timeout: float = PERMISSION_TIMEOUT
     turn_timeout: float = TURN_TIMEOUT
+    fork: bool = False          # GN-164: `resume_id` is forked into a new session
+    read_only: bool = False     # GN-164: an aside; every permission request is declined
 
     def __post_init__(self) -> None:
         self.events: list[dict] = []
@@ -313,7 +332,11 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         pmode = str(resp.get("current_permission_mode") or "")
         if pmode in _BYPASS_MODES and not (self.mode == "full" and self.isolated):
             raise AcpError(f"Claude Code kept unsafe permission mode '{pmode}'.")
-        if self.resume_id:
+        if self.resume_id and (self.fork or self.read_only):
+            # A fork (GN-164) gets its own session id with its first answer; the
+            # original session is not this conversation's and is never recorded here.
+            self.emit("notice", key="ag_forked", session=self.resume_id[:12])
+        elif self.resume_id:
             self.resumed = True
             self._record_session(self.resume_id)
             self.emit("notice", key="ag_resumed", session=self.resume_id[:12])
@@ -543,6 +566,12 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self._send_perm_response(rid, False, {}, "Conversation closed.")
             return
         tool_name = str(req.get("tool_name") or "tool")
+        if self.read_only and tool_name not in CLAUDE_PLAN_TOOLS:
+            # An aside (GN-164) is read-only: nothing that needs permission, no question
+            # for the owner, and no card. Its own to-do list is still fine.
+            self._send_perm_response(rid, False, {}, chat_fork.READ_ONLY_REASON)
+            self.emit("notice", key="aside_declined", tool=tool_name[:60])
+            return
         if tool_name == chat_questions.TOOL:
             self._ask(rid, req)
             return

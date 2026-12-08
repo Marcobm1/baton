@@ -135,6 +135,20 @@ def main() -> None:
             approval_policy = str(pair[1])
             thread_id = str(params.get("threadId") or "")
             send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id}}})
+        elif method == "thread/fork":
+            # GN-164: a new thread with the old one's memory (codex-cli 0.171.0 `thread/fork`).
+            assert params.get("excludeTurns") is True
+            pair = (params.get("sandbox"), params.get("approvalPolicy"))
+            assert pair in (("read-only", "untrusted"), ("danger-full-access", "never"),
+                            ("danger-full-access", "untrusted")), pair
+            approval_policy = str(pair[1])
+            old = cwd / f".fake-codex-{params.get('threadId')}.txt"
+            thread_id = f"codex-fork-{uuid.uuid4().hex[:8]}"
+            if old.exists():
+                (cwd / f".fake-codex-{thread_id}.txt").write_text(old.read_text(encoding="utf-8"), encoding="utf-8")
+            with (cwd / ".fake-codex-forks.txt").open("a", encoding="utf-8") as log:
+                log.write(f"{params.get('threadId')} {thread_id} ephemeral={bool(params.get('ephemeral'))} {pair[1]}\n")
+            send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id}}})
         elif method == "thread/compact/start":
             # 0.171.0 (seen 2026-11-29): an empty answer, then a turn of Codex's own.
             if not turns:

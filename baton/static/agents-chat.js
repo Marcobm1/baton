@@ -151,18 +151,194 @@
     showContinue();
   });
   // A saved link between the two chats: "<agent> <thread id> <title>". Returns the agent's name.
+  // GN-164: a fork's links have the same shape ("Forked from: <title> →").
+  var LINK_TEXT = { "continued-from": "cont_from", "continued-to": "cont_to", "forked-from": "fork_from", "forked-to": "fork_to" };
   function linkLine(m) {
     var parts = (m.content || "").split(" ");
     var other = parts[0] || "", tid = parts[1] || "", title = parts.slice(2).join(" ");
     var label = (T.agent_labels || {})[other] || other;
     var line = el("p", "muted small cont-link",
-      (m.meta === "continued-from" ? T.cont_from : T.cont_to).replace("{agent}", label) + ": ");
+      (T[LINK_TEXT[m.meta]] || "").replace("{agent}", label) + ": ");
     var a = el("a", "", (title || T.untitled) + " →");
     a.href = "/chat?agent=" + encodeURIComponent(other) + "&thread=" + encodeURIComponent(tid);
     line.appendChild(a);
     add(line);
     return label;
   }
+
+  // ------------------------------------------------------ fork from here (GN-164)
+  // Under an answer: a new chat for this agent with the conversation up to that answer.
+  // `id` is the saved message's id; a live answer has none yet and means "the last answer".
+  var liveFork = null, liveForkTurn = 0;
+  function forkFrom(id) {
+    if (!threadId) return Promise.resolve();
+    return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/fork", { message: id || "" })
+      .then(function (res) { window.location.href = res.href; })
+      .catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+  }
+  function attachFork(metaEl, id) {
+    if (!metaEl || metaEl.querySelector("[data-msg-fork]")) return null;
+    var btn = el("button", "", T.fork_btn);
+    btn.type = "button";
+    btn.title = T.fork_btn_title;
+    btn.setAttribute("data-msg-fork", id ? String(id) : "");
+    btn.addEventListener("click", function () {
+      btn.disabled = true;
+      forkFrom(id).then(function () { btn.disabled = false; });
+    });
+    metaEl.appendChild(btn);
+    return btn;
+  }
+  // A live answer can only be forked while it is the last one: the next turn takes it away.
+  function dropLiveFork() {
+    if (liveFork) liveFork.remove();
+    liveFork = null;
+    liveForkTurn += 1;
+  }
+
+  // ----------------------------------------------------------- ask aside (GN-164)
+  // A read-only, throwaway copy of this conversation's session, in a sheet beside the
+  // chat, for a quick question while a turn runs. "Add to chat" quotes its last answer
+  // in the composer (never sent by itself); "Close" ends it, and nothing is kept.
+  var aside = null;
+  function quoted(textValue) {
+    return String(textValue || "").replace(/\r/g, "").trim().split("\n")
+      .map(function (line) { return line ? "> " + line : ">"; }).join("\n");
+  }
+  function openAside() {
+    if (aside) { aside.input.focus(); return; }
+    if (!chat || !chat.alive) { window.BatonNotify.toast(T.aside_err_none, { kind: "bad" }); return; }
+    var sheet = el("section", "aside-sheet");
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-label", T.aside_title);
+    sheet.setAttribute("data-aside", "");
+    var head = el("div", "aside-head");
+    head.appendChild(el("h2", "aside-title", T.aside_title));
+    var closeBtn = el("button", "btn btn-small", T.aside_close);
+    closeBtn.type = "button";
+    closeBtn.setAttribute("data-aside-close", "");
+    head.appendChild(closeBtn);
+    sheet.appendChild(head);
+    sheet.appendChild(el("p", "muted small aside-help", T.aside_help));
+    var logEl = el("div", "aside-log");
+    logEl.setAttribute("aria-live", "polite");
+    sheet.appendChild(logEl);
+    var asideForm = el("form", "aside-form");
+    var input = el("textarea", "aside-input");
+    input.rows = 2;
+    input.placeholder = T.aside_placeholder;
+    input.setAttribute("aria-label", T.aside_placeholder);
+    input.setAttribute("data-aside-text", "");
+    var askBtn = el("button", "btn btn-primary btn-small", T.aside_send);
+    askBtn.type = "submit";
+    askBtn.setAttribute("data-aside-send", "");
+    var addBtn = el("button", "btn btn-small", T.aside_add);
+    addBtn.type = "button";
+    addBtn.disabled = true;
+    addBtn.setAttribute("data-aside-add", "");
+    var actions = el("div", "aside-actions");
+    actions.appendChild(askBtn);
+    actions.appendChild(addBtn);
+    asideForm.appendChild(input);
+    asideForm.appendChild(actions);
+    sheet.appendChild(asideForm);
+    document.body.appendChild(sheet);
+
+    var state = aside = { el: sheet, input: input, id: "", after: 0, stream: null, answer: null, last: "" };
+    var status = el("p", "muted small", T.aside_starting);
+    logEl.appendChild(status);
+    askBtn.disabled = input.disabled = true;
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/aside").then(function (info) {
+      state.id = info.id;
+      state.after = info.events || 0;
+      status.remove();
+      askBtn.disabled = input.disabled = false;
+      input.focus();
+    }).catch(function (e) {
+      status.textContent = e.message || T.error;
+      status.className = "small aside-error";
+    });
+
+    function line(cls, value) {
+      var p = el("p", cls, value);
+      logEl.appendChild(p);
+      logEl.scrollTop = logEl.scrollHeight;
+      return p;
+    }
+    function onEvent(ev) {
+      state.after = ev.seq + 1;
+      if (ev.type === "user") {
+        state.answer = null;
+      } else if (ev.type === "text") {
+        if (!state.answer) state.answer = { el: line("aside-answer msg-body", ""), text: "" };
+        state.answer.text += ev.text || "";
+        state.answer.el.innerHTML = md(state.answer.text);
+        logEl.scrollTop = logEl.scrollHeight;
+      } else if (ev.type === "notice" && ev.key === "aside_declined") {
+        line("muted small", T.aside_declined.replace("{tool}", ev.tool || ""));
+      } else if (ev.type === "error") {
+        line("small aside-error", T.error + " " + (ev.text || ""));
+      } else if (ev.type === "done") {
+        if (state.answer && state.answer.text.trim()) {
+          state.last = state.answer.text.trim();
+          addBtn.disabled = false;
+        }
+        state.answer = null;
+      }
+    }
+    function listenAside() {
+      if (state.stream || !state.id) return;
+      state.stream = new EventSource("/api/agents/" + encodeURIComponent(state.id) + "/events?after=" + state.after);
+      state.stream.onmessage = function (e) { try { onEvent(JSON.parse(e.data)); } catch (err) {} };
+      state.stream.addEventListener("idle", function () {
+        if (state.stream) state.stream.close();
+        state.stream = null;
+        askBtn.disabled = false;
+      });
+    }
+    asideForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var q = input.value.trim();
+      if (!q || !state.id || askBtn.disabled) return;
+      askBtn.disabled = true;
+      line("aside-question", q);
+      input.value = "";
+      api("/api/agents/" + encodeURIComponent(state.id) + "/prompt", { text: q, notes: false })
+        .then(function () { listenAside(); })
+        .catch(function (err) { askBtn.disabled = false; line("small aside-error", err.message || T.error); });
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); asideForm.requestSubmit(); }
+      if (e.key === "Escape") closeAside();
+    });
+    addBtn.addEventListener("click", function () {
+      if (!state.last || text.disabled) return;
+      var current = text.value.replace(/\s+$/, "");
+      text.value = (current ? current + "\n\n" : "") + T.aside_quote + "\n" + quoted(state.last) + "\n\n";
+      text.dispatchEvent(new Event("input"));
+      text.focus();
+    });
+    closeBtn.addEventListener("click", closeAside);
+  }
+  function closeAside() {
+    if (!aside) return;
+    var state = aside;
+    aside = null;
+    if (state.stream) state.stream.close();
+    state.el.remove();
+    if (state.id) api("/api/agents/" + encodeURIComponent(state.id) + "/close").catch(function () {});
+    text.focus();
+  }
+  var asideBtn = $("[data-ask-aside]");
+  if (asideBtn) asideBtn.addEventListener("click", function () {
+    var menu = asideBtn.closest("details");
+    if (menu) {
+      menu.open = false;
+      var trigger = menu.querySelector("summary");
+      if (trigger) trigger.setAttribute("aria-expanded", "false");
+    }
+    openAside();
+  });
 
   function isLocalModel(m) {
     return typeof m === "string" && m.toLowerCase().indexOf("local-") === 0 && m.indexOf("/") > 0;
@@ -846,6 +1022,8 @@
   // ------------------------------------------------------------- history
   function clearView() {
     if (source) { source.close(); source = null; }
+    closeAside();          // GN-164: a side question belongs to the chat it was asked from
+    liveFork = null;
     if (chat) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
     forget();
     threadId = "";
@@ -891,6 +1069,7 @@
     notes.refresh(folderSel.value);
     var savedLimit = null;
     var cameFrom = "", wroteHere = false;      // GN-166: a chat that carries another on
+    var forkWaits = false, forkNative = false; // GN-164: a fork before its first message
     // GN-165: one fold per saved turn, from the owner's message to the last answer.
     var savedTurn = null, turnFrom = 0, turnTo = 0;
     function foldSavedTurn() {
@@ -911,8 +1090,15 @@
         if (m.meta === "continued-from") cameFrom = who;
         return;
       }
+      if (m.role === "system" && (m.meta === "forked-from" || m.meta === "forked-to")) {
+        linkLine(m);
+        if (m.meta === "forked-from") forkWaits = true;
+        return;
+      }
+      if (m.role === "system" && m.meta === "fork-session") { forkNative = true; return; }
       if (m.role === "user") {
         wroteHere = true;
+        forkWaits = false;
         // A goal's automatic message was saved as "<n>/<max>".
         var auto = m.meta === "goal-continue" ? (m.content || "").split("/") : null;
         // The answer to a step was saved as "step-<outcome>:<id>" with the step's name.
@@ -954,11 +1140,13 @@
         if (m.content) {
           b.attachCopy(function () { return m.content; });
           workers.attach(b.meta, function () { return m.content; });
+          if (m.id) attachFork(b.meta, m.id);
         }
       }
     });
     foldSavedTurn();
     if (cameFrom && !wroteHere) note("muted small cont-first", T.cont_first.replace("{agent}", cameFrom));
+    if (forkWaits) note("muted small cont-first", T.fork_first + (forkNative ? " " + T.fork_native : ""));
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
@@ -1073,6 +1261,7 @@
   function handle(ev) {
     after = ev.seq + 1;
     if (ev.type === "user") {
+      dropLiveFork();
       stopCurrentThink(); finishCurrent(); current = null; toolsView.resetGroup(); refused = false;
       toolsView.finishTurn(0);   // a turn that never reported "done" still folds
       // The owner wrote: the usage-limit card is over. Baton's own resend (GN-116) says it was sent.
@@ -1144,6 +1333,14 @@
     } else if (ev.type === "done") {
       stopCurrentThink();
       finishCurrent();
+      // GN-164: the answer that ended this turn can be forked while it is the last one.
+      // After the answer is painted, so it sits after Copy and Quote as on a saved answer.
+      if (current && current.text && threadId) {
+        var forkMeta = current.bubble.meta;
+        dropLiveFork();
+        var turnNow = liveForkTurn;
+        requestAnimationFrame(function () { if (turnNow === liveForkTurn) liveFork = attachFork(forkMeta, ""); });
+      }
       current = null;
       toolsView.resetGroup();
       // GN-165: the turn's tool rows fold into "Worked 4m 12s · 14 steps".

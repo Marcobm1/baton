@@ -254,6 +254,12 @@ to these IDs; agents do not need to read it.
   Spec: the GN-165 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169). Check: `pytest -q` with a new `tests/test_gn165_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
   Recommended: claude-code, opus, high
 - [x] [GN-166] 2026-12-08 Chat: "Continue in…" another agent with a handoff; "Compact first, then send"
+- [x] [GN-164] 2026-12-08 Chat: "Fork from here" and "Ask aside" (after: GN-166)
+  "Fork from here" under an answer starts a new chat from that point (Claude `--fork-session`, Codex fork).
+  "Ask aside": a sheet with a read-only fork for a quick question while a turn runs; "Add to chat" (as a quote), "Close" deletes it.
+  Find out first what each CLI offers for forking; reuse GN-166's linked threads (`chat_continue.py`) for the link back.
+  Spec: the GN-164 row in [t3code-review-3.md](docs/t3code-review-3.md#accepted-gn-146-to-gn-169). Check: `pytest -q` with a new `tests/test_gn164_*.py`, `ruff check baton tests`, `baton check STATUS.md`.
+  Recommended: claude-code, opus, high
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)

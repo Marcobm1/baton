@@ -145,6 +145,17 @@ owner's).
 | OpenCode (Huo tasks) | — | Huo's `baton` agent already denies `git push*`, `git remote*`, `gh *` | `AGENTS.md` | pre-push hook still applies |
 | Gemini (`agy`) | — | — | `GEMINI.md` | paused in Huo; pre-push hook still applies |
 
+### Tuning after the first batch (GN-199, 2026-12-09)
+
+The first batch under the guard logged three refusals of harmless commands:
+`git config --global --get core.hooksPath` (a read), and two Python heredocs
+that edited `STATUS.md` and `baton/git_hooks/pre-push` and merely *mentioned*
+`~/.agent-guard` in their text. Now `git config` reads (`--get`, `--list`,
+`get`, ...) pass, and for interpreters (`python`, `node`, ...) and heredoc
+bodies only a write that **targets** a guard path counts (`open('<path>', ...)`,
+`Path('<path>')`, `> <path>`, `Set-Content <path>`). Git commands inside a
+heredoc fed to a shell are still checked. `tests/test_gn199_guard_false_positives.py`.
+
 ### Overrides
 
 For a legitimate push to another remote, the owner adds the line to

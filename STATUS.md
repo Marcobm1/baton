@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Tests keep the host's global git hooks out of their temporary repos"
+next: "Live check GN-200 in an All permissions chat"
 updated: 2026-12-09
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-09: GN-200: All permissions leaves Docker's open network too: same egress route and per-chat "Open web" switch as Confirm, off by default ([docs](docs/agent-guard.md#all-permissions-leaves-the-open-network-too-gn-200-2026-12-09)).
 - 2026-12-09: GN-193: agent-guard baked into both sandbox images as root; Confirm's container reaches only its provider, GitHub and PyPI/npm, with a per-chat "Open web" switch, off by default ([docs](docs/agent-guard.md#inside-the-docker-sandboxes-gn-193-2026-12-09)).
 - 2026-12-09: GN-194: Huo audits agent-guard every 10 min; refused pushes, blocked commands and unapproved new remotes alert on Telegram and `/machines`, never snoozable ([docs](docs/agent-guard.md#huo-watches-the-guard-gn-194-2026-12-09)).
-- 2026-12-09: GN-189: snooze one machine alert kind for 1 h, 4 h or until 08:00 from Telegram or `/machines`; still recorded and shown, no message sent; new logins never ([docs](docs/machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -36,10 +36,12 @@ links:
 - [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
   Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
   `git push backup --all` should be refused and leave a `command_blocked` line in `~/.agent-guard/events.log`.
-- [ ] [GN-200] All permissions leaves the open network: egress route plus the per-chat Open web switch (after: GN-198)
-  Reuse GN-193's route and switch for All permissions chats and Huo's sandboxed tasks; Open web off by default and shown
-  on the chat. Check: tests for the docker args, `pytest -q`, `ruff check baton tests`.
-  Recommended: claude-code, opus, medium
+- [x] [GN-200] 2026-12-09 All permissions leaves the open network: egress route plus the per-chat Open web switch (after: GN-198)
+- [ ] [GN-201] Live check GN-200 in an All permissions chat (after: GN-200)
+  No image rebuild needed (Python only). With Docker up, in an All permissions chat (Claude Code, `Marcobm1/pilot-sandbox`)
+  run the GN-197 table: `curl -sSI https://example.com` refused (403), PyPI 200, `git remote add` refused; then turn
+  Open web on (chip reads "All permissions · Open web", badge shows): example.com 200. Record it in docs/agent-guard.md.
+  Recommended: claude-code, sonnet, medium
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
@@ -55,9 +57,9 @@ links:
 - 2026-12-04 (claude-code): GN-125: before a mandate the owner may replace the plan (next revision, fresh task IDs, owner-journaled); never after one exists ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-200: `WEB_SWITCH_MODES` in `agent_chat.py` (route for `full` too, OpenCode local model via `--forward`), `full-web` handover place, switch for All permissions in `agents-chat.js`; tests in `tests/test_gn200_full_egress.py`. Added GN-201.
 - 2026-12-09 (claude-code): GN-197 live check in a Confirm chat (Claude Code, pilot-sandbox): example.com 403, PyPI 200, GitHub reached, `git remote add` refused by the baked hook; Open web on: example.com 200.
 - 2026-12-09 (claude-code): GN-199: `_CONFIG_READS`, heredoc bodies and interpreters only blocked when a write targets a guard path (`_targets_protected`); tests in `tests/test_gn199_guard_false_positives.py`.
 - 2026-12-09 (claude-code): GN-196: autouse `_host_git_config_hidden` in `tests/conftest.py` (empty `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM=1`); full suite passes on the PC with agent-guard installed.
 - 2026-12-09 (claude-code): GN-193: `agent_guard.image_setup` + `image-setup` command, system allowlist in pre-push, both Dockerfiles; `confirm_hosts`, proxy `--forward`, Confirm route in `AgentChats.create` (`open_web`), switch and badge in `/chat`; tests in `tests/test_gn193_sandbox_guard.py`.
 - 2026-12-09 (claude-code): GN-194: `guard_watch.py` (`GuardWatch`, minute tick, every 10 min), `AlertEngine.open_event`, `guard_*` alert kinds, /machines card, `BATON_GUARD_WATCH=0`; tests in `tests/test_gn194_guard_watch.py`.
-- 2026-12-09 (claude-code): GN-190: `_runs_a_known_model` in `models.py`, `parse_gpu_apps`/`apps` in `machines.py`, process names in the `gpu_unusual` message; tests in `tests/test_gn190_external_model.py`.

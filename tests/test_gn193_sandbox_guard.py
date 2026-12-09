@@ -179,7 +179,7 @@ def test_the_agent_container_goes_behind_the_route(tmp_path):
     i = argv.index("--network")
     assert argv[i + 1] == "baton-sandbox-x-net" and i < argv.index("img")
     assert "HTTPS_PROXY=http://baton-sandbox-x-egress:3128" in argv
-    # Without a route (All permissions): Docker's default network, as before.
+    # Without a route ("Open web"): Docker's default network, as before.
     plain = sandbox_agent_docker_command("claude-code", tmp_path, "img", ["claude"], container_name="c",
                                          docker_bin="docker")
     assert "--network" not in plain and not any("PROXY" in a for a in plain)
@@ -243,7 +243,8 @@ def test_the_proxy_forward_carries_bytes_to_the_local_port():
 def test_handover_names_the_open_web_place():
     assert chat_handover.place("confirm", True) == "confirm-web"
     assert chat_handover.place("confirm", False) == "confirm"
-    assert chat_handover.place("full", True) == "full"
+    assert chat_handover.place("full", True) == "full-web"  # GN-200
+    assert chat_handover.place("host", True) == "host"
     assert "open internet" in chat_handover.MODES["confirm-web"]
     assert "GitHub" in chat_handover.MODES["confirm"]
 

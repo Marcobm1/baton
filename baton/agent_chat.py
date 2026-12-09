@@ -708,6 +708,14 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
 
 
 CHAT_AGENTS = ("opencode", "gemini", "claude-code", "codex")
+# The modes whose container sits behind an egress route unless the chat's "Open
+# web" switch is on: Confirm (GN-193) and All permissions (GN-200).
+WEB_SWITCH_MODES = ("confirm", "full")
+
+
+def _local_ports(local_models: list[dict] | None) -> tuple[int, ...]:
+    """This computer's llama-server ports an egress route forwards (GN-193)."""
+    return tuple(m["port"] for m in local_models or [] if m.get("port") and m.get("id"))
 
 
 class AgentChats:
@@ -985,11 +993,12 @@ class AgentChats:
         return self.egress_gateway
 
     def open_confirm_route(self, agent: str, chat_id: str, local_ports: tuple[int, ...] = ()) -> EgressRoute:
-        """Confirm's way out of its container (GN-193): the agent's provider, GitHub
-        and the package registries, through an allowlist proxy on an internal
-        Docker network. `local_ports` are this computer's llama-server ports the
-        proxy forwards (OpenCode with a local model). Never the open network: if
-        the route cannot be built the chat does not start."""
+        """A chat container's way out (Confirm since GN-193, All permissions since
+        GN-200): the agent's provider, GitHub and the package registries, through an
+        allowlist proxy on an internal Docker network. `local_ports` are this
+        computer's llama-server ports the proxy forwards (OpenCode with a local
+        model). Never the open network: if the route cannot be built the chat does
+        not start."""
         image = self.sandbox_image if agent == "opencode" else self.agents_sandbox_image
         try:
             return self._egress().open(agent, safe_container_name(chat_id), image,
@@ -1015,8 +1024,9 @@ class AgentChats:
     ) -> tuple[list[str], str, str, EgressRoute | None]:
         """Build command, container_name, session_cwd and egress route for an isolated CLI sandbox.
 
-        With `egress` (Confirm without "Open web", GN-193) the container goes behind
-        its own egress route; otherwise it has Docker's default network."""
+        With `egress` (Confirm or All permissions without "Open web", GN-193 and
+        GN-200) the container goes behind its own egress route; otherwise it has
+        Docker's default network."""
         cname = safe_container_name(chat_id)
         route = self.open_confirm_route(agent, chat_id) if egress else None
         try:
@@ -1046,15 +1056,18 @@ class AgentChats:
         only), `resume_id` is forked into a new session; an aside is read-only, saved
         nowhere, and sends no notifications.
 
-        `open_web` (GN-193) gives Confirm's container Docker's open network instead
-        of its egress route; it means nothing in the other modes."""
+        `open_web` (GN-193, GN-200) gives the container of Confirm or All
+        permissions Docker's open network instead of its egress route; it means
+        nothing on this computer ("host")."""
         if agent not in CHAT_AGENTS:
             raise ChatError("ag_unavailable")
         if (fork or aside) and (agent not in ("claude-code", "codex") or not resume_id):
             raise ChatError("ag_err_resume")
         chat_id = secrets.token_urlsafe(12)
 
-        open_web = bool(open_web) and mode == "confirm"
+        open_web = bool(open_web) and mode in WEB_SWITCH_MODES
+        # Both container modes leave Docker's open network unless "Open web" is on.
+        egress = not open_web
         route: EgressRoute | None = None
         if agent in ("claude-code", "codex"):
             session_cwd = ""
@@ -1096,7 +1109,7 @@ class AgentChats:
                                                 fork=fork, aside=aside)
                     assert inner is not None
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                        agent, folder, chat_id, inner, egress=mode == "confirm" and not open_web)
+                        agent, folder, chat_id, inner, egress=egress)
                 elif self.claude_command:
                     command = self.claude_command(model, effort, resume_id)
                     if command:
@@ -1118,7 +1131,7 @@ class AgentChats:
                 if isolated:
                     inner = ["codex", "app-server"]
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                        agent, folder, chat_id, inner, egress=mode == "confirm" and not open_web)
+                        agent, folder, chat_id, inner, egress=egress)
                 else:
                     cmd_fn = self.codex_command or codex_chat_command
                     command = cmd_fn()
@@ -1164,7 +1177,8 @@ class AgentChats:
                 if hardlinks:
                     raise ChatError("ag_full_hardlink", ", ".join(hardlinks))
                 inner = ["agy", "acp", "--dangerously-skip-permissions"]
-                command, container_name, session_cwd, _ = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
+                command, container_name, session_cwd, route = self._wrap_agent_sandbox(
+                    agent, folder, chat_id, inner, egress=egress)
                 env = agent_env()
                 isolated = True
             else:
@@ -1175,18 +1189,25 @@ class AgentChats:
                 hardlinks = find_hardlinks(folder)
                 if hardlinks:
                     raise ChatError("ag_full_hardlink", ", ".join(hardlinks))
-                config_json = json.dumps(sandbox_opencode_config(local_models or [], mode="full"))
+                # GN-200: as Confirm (GN-193), the local model is reached through the
+                # route's forward to its llama-server port.
+                ports = _local_ports(local_models)
+                route = self.open_confirm_route(agent, chat_id, ports) if egress else None
+                host = route.proxy_name if route is not None else "host.docker.internal"
+                config_json = json.dumps(sandbox_opencode_config(local_models or [], mode="full", host=host))
                 if self.sandbox_command is not None:
                     command = self.sandbox_command(folder, safe_container_name(chat_id), config_json)
                     env = {**agent_env(), "OPENCODE_CONFIG_CONTENT": config_json}
                 else:
                     container_name = safe_container_name(chat_id)
                     command = sandbox_docker_command(
-                        folder, self.sandbox_image, config_json, container_name=container_name
+                        folder, self.sandbox_image, config_json, container_name=container_name,
+                        network_args=route.docker_args() if route is not None else None,
                     )
                     env = agent_env()
                     session_cwd = CONTAINER_WORKSPACE
                 if not command:
+                    self._close_route(route)
                     raise ChatError("ag_full_off")
                 isolated = True
         elif mode == "confirm":
@@ -1201,13 +1222,13 @@ class AgentChats:
             if agent == "gemini":
                 # No --dangerously-skip-permissions: start() sets agy's asking "default" mode.
                 command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                    agent, folder, chat_id, ["agy", "acp"], egress=not open_web)
+                    agent, folder, chat_id, ["agy", "acp"], egress=egress)
                 env = agent_env()
             else:
                 # GN-193: behind the egress route a local model is reached through the
                 # proxy's forward to its llama-server port, not host.docker.internal.
-                ports = tuple(m["port"] for m in local_models or [] if m.get("port") and m.get("id"))
-                route = None if open_web else self.open_confirm_route(agent, chat_id, ports)
+                ports = _local_ports(local_models)
+                route = self.open_confirm_route(agent, chat_id, ports) if egress else None
                 host = route.proxy_name if route is not None else "host.docker.internal"
                 config_json = json.dumps(confirm_container_config(local_models or [], host=host))
                 if self.sandbox_command is not None:

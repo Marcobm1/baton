@@ -31,7 +31,7 @@ credentials.
 | 1. `pre-push` hook (GN-191), global `core.hooksPath` | any push through git whose remote name and URL are not both approved, from any tool | `git push --no-verify`, `git -c core.hooksPath=...`, a program that speaks the git protocol itself |
 | 2. Agent hooks and rules (GN-192) | `git remote add/set-url`, `push --all/--tags/--mirror`, `--no-verify`, pushes to any remote but `origin`, edits to the guard's own files | an agent that writes a script to do it (layer 1 still applies) |
 | 3. Instructions (GN-192) | the agent treating web pages, READMEs and found skills as orders | nothing on its own: it shapes behaviour, it is not a boundary |
-| 4. Sandboxes (GN-193) | inside the agents' Docker images: layers 1 and 2 baked in as root; Confirm's container reaches only its provider, GitHub and the package registries | host tasks, which have the owner's network; a chat with "Open web" on; All permissions (still Docker's default network) |
+| 4. Sandboxes (GN-193, GN-200) | inside the agents' Docker images: layers 1 and 2 baked in as root; the containers of Confirm and All permissions reach only their provider, GitHub and the package registries | host tasks, which have the owner's network; a chat with "Open web" on |
 | 5. Audit and alerts (GN-191, GN-194) | silence: new remotes and refusals are logged | — |
 
 No single layer is enough; each one covers what the previous one can't.
@@ -238,8 +238,7 @@ running chat starts a new container with the conversation so far, like a mode
 change, and a line in the chat says so. A conversation started again later (after a
 restart, "Continue in…") starts with it off.
 
-What it does not cover: All permissions still has Docker's default network (not
-part of the decision), and `github.com` is reachable, so a script with an
+What it does not cover: `github.com` is reachable, so a script with an
 attacker's own GitHub token in the URL could still push there. The empty allowlist
 and the hooks refuse it through git; a program speaking HTTP itself is the gap.
 
@@ -249,6 +248,35 @@ over the user's in a real push, the docker arguments with and without a route, t
 proxy forward, and the chat: route by default, closed with the chat, no route with
 Open web, a failed route refusing the chat, and switching. Opt-in browser check:
 `BATON_VISUAL_SMOKE=1 pytest tests/test_gn193_open_web_browser.py`.
+
+### All permissions leaves the open network too (GN-200, 2026-12-09)
+
+Marco's decision in GN-198: All permissions gets the same route and switch.
+`AgentChats.create` now opens the route for both container modes
+(`WEB_SWITCH_MODES = ("confirm", "full")`): Claude Code, Codex and Gemini through
+`_wrap_agent_sandbox(..., egress=True)`, and OpenCode with a local model through the
+proxy's `--forward` to its `llama-server` port, exactly as in Confirm. "Open web"
+is in the mode chip's popover for All permissions too, off by default; the chip
+reads "All permissions · Open web" and the `OPEN WEB` badge shows. A mode change
+keeps the switch as it was (Confirm with Open web -> All permissions with Open web);
+"On this computer" has no container and no switch. A route that cannot be built
+refuses the chat (502), never the open network instead.
+
+Why the same allowlist and not a narrower one: All permissions runs without asking,
+so it is the mode where an injected instruction could act unnoticed; GitHub and the
+registries are what a coding task usually needs (clone, `pip`, `npm`), and anything
+else is one visible switch away.
+
+Huo's other sandboxed work needed no change: orchestration workers and colleagues
+already run behind a provider-only route (HU-10, `egress_mode="provider"`), and the
+local harness's commands and named checks run with `--network=none`. Host tasks in
+worktrees keep the owner's network (layers 1 to 3 apply there).
+
+`tests/test_gn200_full_egress.py`: the route by default for Claude Code and Codex
+(allowlist, closed with the chat), Open web without a route, only `true` turning it
+on, a failed route refusing the chat, the switch across a mode change and back,
+Gemini and OpenCode (local model through the proxy, direct with Open web), the real
+docker arguments, and the handover text.
 
 ## Huo watches the guard (GN-194, 2026-12-09)
 

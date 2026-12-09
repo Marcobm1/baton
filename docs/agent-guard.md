@@ -167,6 +167,36 @@ switch the guard off: an injected instruction could set it.
   visible switch is better than people falling back to "On this computer".
   Built in GN-193.
 
+## Huo watches the guard (GN-194, 2026-12-09)
+
+Nobody reads `events.log` by hand, so Huo does (`baton/guard_watch.py`, `GuardWatch`):
+
+- On the minute tick, every 10 minutes, it runs the same audit as `baton guard audit`
+  (in-process, over `BATON_LOCAL_ROOT` and Baton's worktrees), which records a
+  `remote_added` line for each new remote.
+- It then reads the lines added to `events.log` since the last check. The read
+  position is kept in `guard-watch.json` in Baton's data folder; the first run
+  starts at the end of the log, so old history is not announced as new.
+- `push_blocked`, `command_blocked` and `remote_added` with `allowed: false` open
+  one alert per kind (`guard_push_blocked`, `guard_command_blocked`,
+  `guard_remote_added`, severity bad) with the count and the last event. It goes
+  to Telegram and shows on `/machines`. A newer event opens a new alert and closes
+  the old one, so it always notifies (`AlertEngine.open_event`). A remote the
+  allowlist approves (`allowed: true`) is a normal change and is not alerted.
+- These alerts cannot be snoozed (like a new login): a refused exfiltration
+  attempt must always reach Marco. Acknowledging one closes it.
+- The "Agent guard" card on `/machines` shows the last 24 h counts and the last
+  check, and warns when git is not using the guard's hook (`hook_not_installed`)
+  or a repository skips it (`local_hooks_path`).
+- Messages hide a password in a URL and the home folder. If the audit itself
+  fails, the log is still read.
+- `BATON_GUARD_WATCH=0` turns it off. The audit runs git in every repository it
+  finds, so with hundreds of worktrees a check can take seconds inside the tick.
+
+`tests/test_gn194_guard_watch.py`: a fake `events.log` and a fake audit cover the
+three events, first run, counts, restarts, half-written lines, a shorter log,
+password hiding, no snooze, the card and the setting.
+
 ## Verification
 
 `tests/test_gn191_agent_guard.py` replays the attack against local bare

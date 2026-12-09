@@ -298,6 +298,8 @@ to these IDs; agents do not need to read it.
 ### Agent security (SE)
 - [x] [GN-191] 2026-12-09 Pre-push guard: pushes only to approved remotes, `baton guard` ([docs](docs/agent-guard.md))
 - [x] [GN-192] 2026-12-09 Agent hooks and rules against the gitcopies.com lure: web content is data ([docs](docs/agent-guard.md#layer-2-the-agents-own-hooks-and-rules-gn-192))
+- [x] [GN-194] 2026-12-09 Huo watches agent-guard: Telegram alert and `/machines` card (after: GN-191)
 
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`
+- [x] [GN-190] 2026-12-09 Count a local model started outside Huo as known GPU use (after: GN-189)

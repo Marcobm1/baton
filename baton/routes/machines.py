@@ -12,7 +12,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import alert_snooze
-from ..alerts import local_gpu_busy
+from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import DEFAULT_ZONE, NotificationPreferences
 from ..worktree_cleanup import DEFAULT_DAYS, MAX_DAYS
@@ -128,6 +128,8 @@ async def _render_machines(
         background_errors=errors,
         snoozes=await asyncio.to_thread(ctx.alerts.active_snoozes),
         snooze_choices=alert_snooze.CHOICES,
+        unsnoozable_kinds=sorted(UNSNOOZABLE_KINDS),
+        guard=await asyncio.to_thread(ctx.guard_watch.summary) if ctx.guard_watch else None,
         investigate_href=investigate_href(errors, ctx.t, _baton_repo(ctx)),
         keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",

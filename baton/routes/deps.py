@@ -84,6 +84,7 @@ class AppContext:
     orchestration: Any = None   # OrchestrationService (HU-03)
     keep_awake: Any = None      # KeepAwake (GN-153)
     sessions: Any = None        # SessionGeneration (GN-154)
+    guard_watch: Any = None     # GuardWatch (GN-194)
     usage_cache: dict = field(default_factory=dict)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0

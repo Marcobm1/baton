@@ -355,6 +355,43 @@ def _is_llama_server(proc: psutil.Process) -> bool:
         return False
 
 
+def _model_path_arg(cmdline: list[str]) -> str | None:
+    """The file after -m / --model (or -m=FILE / --model=FILE) in a server command line."""
+    for i, arg in enumerate(cmdline):
+        if arg in ("-m", "--model"):
+            return cmdline[i + 1] if i + 1 < len(cmdline) else None
+        for flag in ("-m=", "--model="):
+            if arg.startswith(flag):
+                return arg[len(flag):]
+    return None
+
+
+def _same_path(a: str, b: str) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _runs_a_known_model(cfg: Config) -> bool:
+    """Whether a running process is the configured server loaded with a models.json file,
+    whoever started it. Another llama-server or another file does not count."""
+    if not cfg.server or not cfg.models:
+        return False
+    server_stem = Path(cfg.server).stem.lower()
+    try:
+        for proc in psutil.process_iter(["name", "cmdline"]):
+            try:
+                name = (proc.info.get("name") or "").lower().removesuffix(".exe")
+                if name != server_stem:
+                    continue
+                given = _model_path_arg(proc.info.get("cmdline") or [])
+                if given and any(_same_path(given, m.file) for m in cfg.models):
+                    return True
+            except psutil.Error:
+                continue
+    except (psutil.Error, OSError):
+        return False
+    return False
+
+
 def _detach() -> dict:
     if os.name == "nt":
         return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | NO_WINDOW | BREAKAWAY_FROM_JOB}
@@ -628,7 +665,11 @@ class LocalModels:
         The alert check needs only this; the full overview also runs nvidia-smi
         (~50 ms), which the /machines poll already did for its own card.
         """
-        return any(r["uses_gpu"] for r in self._current_rows(load_config(self.data_dir)))
+        cfg = load_config(self.data_dir)
+        if any(r["uses_gpu"] for r in self._current_rows(cfg)):
+            return True
+        # GN-190: a configured model started by hand (a benchmark script) is known use.
+        return _runs_a_known_model(cfg)
 
     def overview(self, lang: str = "en") -> dict:
         cfg = load_config(self.data_dir)

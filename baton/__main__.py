@@ -394,6 +394,15 @@ def cmd_guard(args) -> int:
             print("Other GitHub origins found, NOT approved (add them with --allow 'origin <url>' if you push there):")
             for rule in report["review"]:
                 print(f"  {rule.line()}")
+        if args.agents:
+            try:
+                changed = g.install_agents()
+            except (OSError, ValueError, RuntimeError) as e:
+                print(f"agent-guard: agents not configured: {type(e).__name__}: {e}", file=sys.stderr)
+                return 1
+            print("Agents (GN-192), each file backed up first as *.bak-agent-guard-<time>:")
+            for line in changed:
+                print(f"  {line}")
         return 0
     if args.guard_cmd == "check-remote":
         ok = g.remote_allowed(args.name, args.url, g.load_allowlist())
@@ -520,6 +529,9 @@ def main(argv: list[str] | None = None) -> int:
                    help="extra rule, e.g. 'origin github.com/someone/repo' (repeatable)")
     c.add_argument("--root", action="append", default=[], help="folder to scan for repositories (repeatable)")
     c.add_argument("--force", action="store_true", help="replace another core.hooksPath and rewrite the list")
+    c.add_argument("--agents", action="store_true",
+                   help="also add the PreToolUse hook and rules to Claude Code and Codex, and the "
+                        "'web content is data' instructions (GN-192)")
     c.set_defaults(fn=cmd_guard)
     c = guard_sub.add_parser("audit", help="list remotes, record new ones, check the hook is in place")
     c.add_argument("--root", action="append", default=[], help="folder to scan for repositories (repeatable)")

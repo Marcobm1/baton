@@ -296,3 +296,4 @@ to these IDs; agents do not need to read it.
 
 ### Agent security (SE)
 - [x] [GN-191] 2026-12-09 Pre-push guard: pushes only to approved remotes, `baton guard` ([docs](docs/agent-guard.md))
+- [x] [GN-192] 2026-12-09 Agent hooks and rules against the gitcopies.com lure: web content is data ([docs](docs/agent-guard.md#layer-2-the-agents-own-hooks-and-rules-gn-192))

@@ -23,7 +23,6 @@ links:
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 ### Orchestration fixes from the HU-05 pilot (HP)
-- [ ] [GN-136] (Marco) Rebuild `baton-opencode-sandbox`, then sign in OpenCode Go with `baton sandbox-login opencode` (after: GN-133)
 - [ ] [GN-137] (Marco) Live check: OpenCode as worker and as reviewer in one read-only objective (after: GN-135, GN-136)
   As GN-106, with Claude Code: the reviewer's verdict comes from OpenCode. Then Town Hall HU-17 can use OpenCode as its reviewer.
 
@@ -43,9 +42,6 @@ links:
   Marcobm1/asistente-telegram TG-02.
   Recommended: claude-code, opus, medium
 ### Agent security (SE)
-- [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
-  Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
-  `git push backup --all` should be refused and leave a `command_blocked` line in `~/.agent-guard/events.log`.
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
   As GN-201 (docs/agent-guard.md#all-permissions-gn-201-2026-12-09), with Docker up: open All permissions chats through
   `AgentChats.create(mode="full", open_web=...)` for Codex and for OpenCode with a local model (llama-server running) on
@@ -67,9 +63,9 @@ links:
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-136 and GN-195 ticked: Marco did both on 2026-12-09 afternoon.
 - 2026-12-09 (claude-code): GN-205 added: read-only API token for the Telegram assistant (its TG-02).
 - 2026-12-09 (claude-code): GN-201: live check of GN-200 in All permissions chats (Claude Code, Sonnet), with and without Open web, plus the chip and badge in Chromium; table in docs/agent-guard.md. Added GN-204.
 - 2026-12-09 (claude-code): GN-202 (hub MD-02): `task_inbox.py`, Allow / Deny buttons in `telegram_approvals.py`, `Task.untrusted` (never merged), `BATON_INBOX_*`; tests in `tests/test_gn202_task_inbox.py`. Added GN-203.
 - 2026-12-09 (claude-code): GN-200: `WEB_SWITCH_MODES` in `agent_chat.py` (route for `full` too, OpenCode local model via `--forward`), `full-web` handover place, switch for All permissions in `agents-chat.js`; tests in `tests/test_gn200_full_egress.py`. Added GN-201.
 - 2026-12-09 (claude-code): GN-197 live check in a Confirm chat (Claude Code, pilot-sandbox): example.com 403, PyPI 200, GitHub reached, `git remote add` refused by the baked hook; Open web on: example.com 200.
-- 2026-12-09 (claude-code): GN-199: `_CONFIG_READS`, heredoc bodies and interpreters only blocked when a write targets a guard path (`_targets_protected`); tests in `tests/test_gn199_guard_false_positives.py`.

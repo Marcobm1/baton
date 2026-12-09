@@ -219,6 +219,7 @@ to these IDs; agents do not need to read it.
 
 
 - [x] [GN-167] 2026-12-07 Chat: deny with a note; shrink phone photos and say when one is refused
+- [x] [GN-136] 2026-12-09 Rebuild `baton-opencode-sandbox` and sign in OpenCode Go (done with Marco)
 ### Ideas from T3 Code, third pass (T3)
 - [x] [GN-146] 2026-12-07 Notices and Copy: one notice macro and toast, errors in red, long errors fold, Copy that reports failure
 - [x] [GN-147] 2026-12-07 Touch and polish: 16 px fields, press effect, hit areas, one chevron, theme-color follows the theme
@@ -307,6 +308,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-198] 2026-12-09 Decide whether All permissions also leaves the open network (after: GN-193): yes, as Confirm (GN-200)
 - [x] [GN-200] 2026-12-09 All permissions leaves the open network: egress route plus the per-chat Open web switch (after: GN-198)
 - [x] [GN-201] 2026-12-09 Live check GN-200 in an All permissions chat (after: GN-200)
+- [x] [GN-195] 2026-12-09 Codex trusts the agent-guard hook (`/hooks`, done with Marco)
 
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`

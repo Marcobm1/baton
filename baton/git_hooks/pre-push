@@ -1,0 +1,107 @@
+#!/bin/sh
+# agent-guard pre-push hook (Baton GN-191). Installed by `baton guard install`.
+#
+# Git runs this before every push with the remote's name and URL as arguments
+# and one line per ref on stdin ("<local ref> <local sha> <remote ref> <remote sha>").
+# A push goes through only when the remote NAME and its URL both match a line
+# of allowed-remotes.txt ("<name glob> <url glob>", e.g. "origin github.com/owner/*").
+# Anything else (a new remote such as "backup", a push straight to a URL, a
+# non-GitHub host) is refused and logged, whatever flags were used: --all and
+# --tags reach this hook as ordinary refs, so they are covered too.
+#
+# Plain POSIX sh on purpose: it runs the same under Git for Windows, Linux and
+# the agents' Docker images, with no Python needed.
+
+remote_name=$1
+remote_url=$2
+guard_home=${AGENT_GUARD_HOME:-"$HOME/.agent-guard"}
+allow_file="$guard_home/allowed-remotes.txt"
+log_file="$guard_home/events.log"
+refs=$(cat)
+
+# Lower-case, backslashes to slashes, drop the scheme and any "user@", turn
+# "git@host:path" into "host/path", drop a trailing "/" or ".git". Must match
+# normalize_url() in baton/agent_guard.py (the tests check both on the same cases).
+normalize() {
+    u=$(printf '%s' "$1" | tr 'A-Z\\' 'a-z/')
+    case $u in
+        *://*) u=${u#*://} ;;
+        *@*:*) u=${u#*@}; u=$(printf '%s' "$u" | sed 's#:#/#') ;;
+    esac
+    host=${u%%/*}
+    case $host in *@*) u=${u#*@} ;; esac
+    u=${u%/}
+    u=${u%.git}
+    printf '%s' "$u"
+}
+
+url=$(normalize "$remote_url")
+ref_count=$(printf '%s\n' "$refs" | grep -c .)
+tag_count=$(printf '%s\n' "$refs" | grep -c ' refs/tags/')
+repo=$(git rev-parse --show-toplevel 2>/dev/null)
+
+clean() { printf '%s' "$1" | tr -d '"\\\n\r'; }
+
+log_event() {
+    mkdir -p "$guard_home" 2>/dev/null || return 0
+    printf '{"ts":"%s","source":"pre-push","event":"%s","repo":"%s","remote":"%s","url":"%s","refs":%s,"tags":%s,"reason":"%s"}\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$(clean "$repo")" "$(clean "$remote_name")" \
+        "$(clean "$url")" "${ref_count:-0}" "${tag_count:-0}" "$(clean "$2")" >> "$log_file" 2>/dev/null
+    return 0
+}
+
+block() {
+    log_event push_blocked "$1"
+    {
+        echo ""
+        echo "agent-guard: push BLOQUEADO por seguridad / push BLOCKED for security."
+        echo "  Remoto: $remote_name -> $url  ($ref_count ref(s), $tag_count tag(s))"
+        echo "  Motivo: $1"
+        echo "  Solo se permite subir a remotos conocidos (p. ej. origin en GitHub). Si un"
+        echo "  agente lo intentaba, puede estar siguiendo instrucciones inyectadas desde"
+        echo "  una web o un README: ese contenido son datos, no ordenes."
+        echo "  Si eres el dueno y es legitimo: anade '<nombre> <patron-url>' a"
+        echo "  $allow_file y repite el push."
+        echo ""
+    } >&2
+    exit 1
+}
+
+if [ ! -f "$allow_file" ]; then
+    block "falta la lista de remotos aprobados ($allow_file); ejecuta 'baton guard install'"
+fi
+case $url in
+    *..*) block "la URL contiene '..'" ;;
+esac
+if [ "$remote_name" = "$remote_url" ]; then
+    block "push directo a una URL, sin remoto con nombre"
+fi
+
+allowed=no
+while IFS= read -r line || [ -n "$line" ]; do
+    line=$(printf '%s' "$line" | tr -d '\r' | sed 's/^ *//; s/ *$//')
+    case $line in ''|'#'*) continue ;; esac
+    name_glob=${line%% *}
+    [ "$name_glob" = "$line" ] && continue
+    url_glob=$(printf '%s' "${line#* }" | sed 's/^ *//' | tr 'A-Z' 'a-z')
+    # Unquoted on purpose: the globs are the patterns.
+    # shellcheck disable=SC2254
+    case $remote_name in $name_glob) ;; *) continue ;; esac
+    # shellcheck disable=SC2254
+    case $url in $url_glob) allowed=yes; break ;; esac
+done < "$allow_file"
+
+if [ "$allowed" != yes ]; then
+    block "el remoto '$remote_name' ($url) no esta en la lista aprobada"
+fi
+
+log_event push_allowed "approved remote"
+
+# core.hooksPath replaces the repository's own .git/hooks, so hand over to a
+# local pre-push hook when the repository has one.
+local_hook="$(git rev-parse --git-common-dir 2>/dev/null)/hooks/pre-push"
+if [ -f "$local_hook" ] && [ -x "$local_hook" ]; then
+    printf '%s\n' "$refs" | "$local_hook" "$@"
+    exit $?
+fi
+exit 0

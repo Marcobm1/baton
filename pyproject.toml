@@ -33,7 +33,7 @@ baton = "baton.__main__:main"
 packages = ["baton"]
 
 [tool.setuptools.package-data]
-baton = ["templates/*.html", "static/*", "tool_examples/*.py"]
+baton = ["templates/*.html", "static/*", "tool_examples/*.py", "git_hooks/*"]
 
 [tool.pytest.ini_options]
 # Run the tests in parallel, one worker per physical CPU core (GN-122, docs/testing.md).

@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-09: GN-194: Huo audits agent-guard every 10 min; refused pushes, blocked commands and unapproved new remotes alert on Telegram and `/machines`, never snoozable ([docs](docs/agent-guard.md#huo-watches-the-guard-gn-194-2026-12-09)).
 - 2026-12-09: GN-189: snooze one machine alert kind for 1 h, 4 h or until 08:00 from Telegram or `/machines`; still recorded and shown, no message sent; new logins never ([docs](docs/machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09)).
 - 2026-12-09: GN-190: a configured llama-server with a models.json `-m` file counts as known GPU use even if started by hand; the unusual-GPU alert names the GPU's processes (name, PID).
-- 2026-12-09: GN-188: opt-in browser test for prompt links (`BATON_VISUAL_SMOKE=1`): box filled, note shown, nothing sent, mode untouched.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -40,8 +40,6 @@ links:
   `GIT_CONFIG_NOSYSTEM=1` (as `test_gn191_agent_guard.py` does); never change the real global config.
   Check: `pytest -q` passes on a PC with agent-guard installed, `ruff check baton tests`.
   Recommended: claude-code, sonnet, medium
-### Monitoring and alerts (MO)
-- [x] [GN-190] 2026-12-09 Count a local model started outside Huo as known GPU use (after: GN-189)
 ### Agent security (SE)
 - [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
   Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
@@ -52,10 +50,6 @@ links:
   github.com and the package registries; an "Open web" switch per chat, off by default and shown on the chat
   (decision 2026-12-09). Check: tests for the docker args and images, `pytest -q`, `ruff check baton tests`.
   Recommended: claude-code, opus, high
-- [ ] [GN-194] Huo watches agent-guard: Telegram alert and `/machines` card (after: GN-191)
-  Run `baton guard audit` every 10 min; alert on `push_blocked`, `command_blocked` and unapproved `remote_added`
-  events in `~/.agent-guard/events.log`. Check: tests with a fake log, `pytest -q`, `ruff check baton tests`.
-  Recommended: claude-code, sonnet, medium
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
@@ -71,9 +65,9 @@ links:
 - 2026-12-07 (claude-code): GN-140: "send at reset" is also saved in SQLite; after a restart only Claude Code and Codex chats resume and send, others get the card back; never sends if the owner wrote since ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-194: `guard_watch.py` (`GuardWatch`, minute tick, every 10 min), `AlertEngine.open_event`, `guard_*` alert kinds, /machines card, `BATON_GUARD_WATCH=0`; tests in `tests/test_gn194_guard_watch.py`.
 - 2026-12-09 (claude-code): GN-190: `_runs_a_known_model` in `models.py`, `parse_gpu_apps`/`apps` in `machines.py`, process names in the `gpu_unusual` message; tests in `tests/test_gn190_external_model.py`.
 - 2026-12-09 (claude-code): GN-189: `alert_snooze.py`, `alert_snoozes` table, `AlertEngine.snooze/unsnooze/active_snoozes`, `TelegramApprovals.snooze_buttons`, `/machines` snooze and Unmute; tests in `tests/test_gn189_alert_snooze.py`. Added GN-196.
 - 2026-12-09 (claude-code): GN-188: `tests/test_gn188_prompt_link_browser.py` (opt-in, desktop and mobile).
 - 2026-12-09 (claude-code): GN-192: PreToolUse hook (`check_command`, `hook_main`), `install_agents`, Claude deny rules, Codex `agent-guard.rules`, `baton guard install --agents`; tests in `tests/test_gn192_agent_hooks.py`.
 - 2026-12-09 (claude-code): GN-191: `agent_guard.py`, `git_hooks/pre-push`, `baton guard install/audit/check-remote`; tests in `tests/test_gn191_agent_guard.py`.
-- 2026-12-08 (claude-code): GN-168: `prompt_links.py`, `prompt` on `/chat`, `linked_prompt` in `agents-chat.js`/`chat.js`, "Ask in chat" in `notify.py` and `/share`; tests in `tests/test_gn168_prompt_links.py`.

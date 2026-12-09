@@ -59,6 +59,17 @@ def _host_docker_not_watched(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_guard_not_watched(monkeypatch, tmp_path):
+    # GN-194: the minute tick audits git repositories and reads ~/.agent-guard. No test
+    # may touch this computer's guard or its git settings: an empty guard home and no
+    # audit. Tests of the watch inject their own audit and guard home.
+    from baton import guard_watch
+
+    monkeypatch.setenv("AGENT_GUARD_HOME", str(tmp_path / "guard-home"))
+    monkeypatch.setattr(guard_watch, "run_audit", lambda roots, home: [])
+
+
+@pytest.fixture(autouse=True)
 def _host_docker_hidden_from_egress(monkeypatch):
     # HU-10: a managed worker or colleague opens an egress route (a Docker network
     # and a proxy container) before it starts. No test may touch the host's Docker:

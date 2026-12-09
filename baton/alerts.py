@@ -51,9 +51,12 @@ def _gpu_apps_text(apps: Any) -> str:
 
 
 SEVERITY_RANK = {"warn": 1, "bad": 2}
-ONE_SHOT_KINDS = frozenset({"login_unusual"})
+# GN-194: what agent-guard refused (see guard_watch.py); each is an event, not a condition.
+GUARD_KINDS = frozenset({"guard_push_blocked", "guard_command_blocked", "guard_remote_added"})
+ONE_SHOT_KINDS = frozenset({"login_unusual"}) | GUARD_KINDS
 # GN-189: a new login must always reach the owner, so it can never be snoozed.
-UNSNOOZABLE_KINDS = frozenset({"login_unusual"})
+# The same goes for what agent-guard blocked (GN-194).
+UNSNOOZABLE_KINDS = frozenset({"login_unusual"}) | GUARD_KINDS
 
 
 def snoozable(kind: str) -> bool:
@@ -473,6 +476,33 @@ class AlertEngine:
             self._emit_resolved(resolved, ts)
             return "resolved"
         return None
+
+    def open_event(
+        self,
+        *,
+        machine_id: str,
+        machine_name: str,
+        kind: str,
+        message: str,
+        severity: str = "bad",
+        now: float | None = None,
+    ) -> dict[str, Any] | None:
+        """Open an alert for something that just happened (GN-194), and notify.
+
+        Unlike `set_condition`, a new event always notifies: an alert of this
+        kind that is still open is closed first, so a second refusal an hour
+        later is not swallowed by the first one's open alert.
+        """
+        ts = time.time() if now is None else float(now)
+        with self._lock, db.connect(self.data_dir) as conn:
+            self._resolve_if_clear(conn, machine_id, kind, ts)
+            opened = self._open_or_update(
+                conn, machine_id=machine_id, machine_name=machine_name, kind=kind,
+                severity=severity, message=message, now=ts, immediate=True,
+            )
+        if opened:
+            self._emit_opened(opened, ts)
+        return opened
 
     def active_alerts(self, *, now: float | None = None) -> list[dict[str, Any]]:
         """Open alerts, newest first; `snoozed_until` is set while their messages are held back."""

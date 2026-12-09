@@ -776,6 +776,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-08: GN-164: "Fork from here" starts a linked chat (Claude/Codex fork their session from the last answer, else as text); "Ask aside" is a read-only, throwaway fork in a sheet ([docs](docs/agents-chat.md#fork-from-here-and-ask-aside-gn-164-2026-12-08)).
 
 ### Log
+- 2026-12-08 (claude-code): GN-168: `prompt_links.py`, `prompt` on `/chat`, `linked_prompt` in `agents-chat.js`/`chat.js`, "Ask in chat" in `notify.py` and `/share`; tests in `tests/test_gn168_prompt_links.py`.
 - 2026-12-08 (claude-code): GN-164: `chat_fork.py`, `chat_handover.forked`, `fork_flags`/`read_only` in `chat_claude.py`, `thread/fork` in `chat_codex.py`, `/fork` and `/aside` routes; `attachFork`/`openAside` in `agents-chat.js`; tests in `tests/test_gn164_*.py`.
 - 2026-12-08 (claude-code): GN-165: `createTurnFold` + `stepsMode` in `chat-common.js`, `finishTurn` on done and `foldSavedTurn` in `agents-chat.js`, `ts` on chat events, "Steps" in the ⋯ menu; tests in `tests/test_gn165_fold_turn.py`.
 - 2026-12-08 (claude-code): GN-163: `chat_questions.py`, `ClaudeChat._ask`/`reply`, `POST /api/agents/{id}/question`, question card in `chat-common.js`, `kind` in `chat_approvals`, `Notifier.format_question`; AskUserQuestion on, stdio in Full mode; tests in `tests/test_gn163_ask_questions.py`.

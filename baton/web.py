@@ -36,6 +36,7 @@ from . import __version__, alert_snooze, chat_resend, chat_workers, quotas, stor
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
+from .guard_watch import GuardWatch, default_roots
 from .background import Steps, secret_values
 from .auth import COOKIE_NAME, LoginRateLimiter, SessionGeneration, safe_next_path, verify_session_token
 from .chat_history import ChatHistory
@@ -165,6 +166,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                          on_resolved=notifier.notify_alert_resolved, app_name=settings.title)
     docker_watch = DockerWatch(alerts, lang=settings.lang, app_name=settings.title,
                                enabled=settings.docker_watch)
+    guard_watch = GuardWatch(alerts, settings.data_dir, roots=lambda: default_roots(settings),
+                             lang=settings.lang, app_name=settings.title, enabled=settings.guard_watch)
+
     def chat_quota_left(agent: str, model: str) -> float | None:
         """The least % left among the agent's quota windows, if any is known (for chat goals)."""
         provider = {"claude-code": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
@@ -401,6 +405,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         models=models,
         machines=machines,
         alerts=alerts,
+        guard_watch=guard_watch,
         notifier=notifier,
         agent_chats=agent_chats,
         local_harness=local_harness,
@@ -462,6 +467,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("token usage", ctx.refresh_usage)
         steps.run("machines and alerts", _machines_and_alerts)
         steps.run("Docker engine", docker_watch.tick)
+        steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
         if scheduler.enabled:
             steps.run("scheduler", scheduler.tick)

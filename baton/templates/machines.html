@@ -31,7 +31,7 @@
         <span class="alert-msg">{{ a.message }}</span>
         <span class="alert-meta">{{ a.opened_at|when }}{% if a.acked_at %} · {{ t.al_acked }}{% endif %}{% if a.snoozed_until %} · {{ t.al_snoozed_until.format(time=a.snoozed_until|when) }}{% endif %}</span>
       </div>
-      {% if a.kind != 'login_unusual' and not a.snoozed_until %}
+      {% if a.kind not in unsnoozable_kinds and not a.snoozed_until %}
       <form method="post" action="/machines/alerts/{{ a.id }}/snooze" class="alert-snooze" aria-label="{{ t.al_snooze }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         {% for choice in snooze_choices %}
@@ -68,6 +68,20 @@
         <button type="submit" class="btn ghost small">{{ t.al_unmute }}</button>
       </form>
     </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if guard and guard.enabled %}
+  <section class="alerts-box{% if guard.total or guard.problems %} has-bad{% endif %}" id="agent-guard" role="region" aria-label="{{ t.guard_title }}">
+    <div class="alerts-head"><h3>{{ t.guard_title }}</h3></div>
+    <p class="small muted">{{ t.guard_hint }}</p>
+    <p class="small" data-guard-counts>
+      {% if guard.total %}{{ t.guard_counts.format(push=guard.counts.push_blocked, cmd=guard.counts.command_blocked, remote=guard.counts.remote_added) }}{% else %}{{ t.guard_quiet }}{% endif %}
+      · {% if guard.last_checked_at %}{{ t.guard_checked.format(time=guard.last_checked_at|when) }}{% else %}{{ t.guard_not_yet }}{% endif %}
+    </p>
+    {% for p in guard.problems %}
+    <p class="small" data-guard-problem>⚠️ {{ t['guard_problem_' ~ p.kind] }} <code>{{ p.detail }}</code></p>
     {% endfor %}
   </section>
   {% endif %}

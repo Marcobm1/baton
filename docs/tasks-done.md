@@ -306,6 +306,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-197] 2026-12-09 Rebuild both sandbox images and live-check GN-193 (after: GN-193) ([result](docs/agent-guard.md#live-check-gn-197-2026-12-09))
 - [x] [GN-198] 2026-12-09 Decide whether All permissions also leaves the open network (after: GN-193): yes, as Confirm (GN-200)
 - [x] [GN-200] 2026-12-09 All permissions leaves the open network: egress route plus the per-chat Open web switch (after: GN-198)
+- [x] [GN-201] 2026-12-09 Live check GN-200 in an All permissions chat (after: GN-200)
 
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`

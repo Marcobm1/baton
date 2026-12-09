@@ -772,6 +772,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-09 (baton status compact)
 
 ### Done recently
+- 2026-12-09: GN-193: agent-guard baked into both sandbox images as root; Confirm's container reaches only its provider, GitHub and PyPI/npm, with a per-chat "Open web" switch, off by default ([docs](docs/agent-guard.md#inside-the-docker-sandboxes-gn-193-2026-12-09)).
 - 2026-12-09: GN-194: Huo audits agent-guard every 10 min; refused pushes, blocked commands and unapproved new remotes alert on Telegram and `/machines`, never snoozable ([docs](docs/agent-guard.md#huo-watches-the-guard-gn-194-2026-12-09)).
 - 2026-12-09: GN-189: snooze one machine alert kind for 1 h, 4 h or until 08:00 from Telegram or `/machines`; still recorded and shown, no message sent; new logins never ([docs](docs/machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09)).
 - 2026-12-09: GN-190: a configured llama-server with a models.json `-m` file counts as known GPU use even if started by hand; the unusual-GPU alert names the GPU's processes (name, PID).
@@ -779,6 +780,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-08: GN-164: "Fork from here" starts a linked chat (Claude/Codex fork their session from the last answer, else as text); "Ask aside" is a read-only, throwaway fork in a sheet ([docs](docs/agents-chat.md#fork-from-here-and-ask-aside-gn-164-2026-12-08)).
 
 ### Log
+- 2026-12-09 (claude-code): GN-193: `agent_guard.image_setup` + `image-setup` command, system allowlist in pre-push, both Dockerfiles; `confirm_hosts`, proxy `--forward`, Confirm route in `AgentChats.create` (`open_web`), switch and badge in `/chat`; tests in `tests/test_gn193_sandbox_guard.py`.
 - 2026-12-09 (claude-code): GN-194: `guard_watch.py` (`GuardWatch`, minute tick, every 10 min), `AlertEngine.open_event`, `guard_*` alert kinds, /machines card, `BATON_GUARD_WATCH=0`; tests in `tests/test_gn194_guard_watch.py`.
 - 2026-12-09 (claude-code): GN-190: `_runs_a_known_model` in `models.py`, `parse_gpu_apps`/`apps` in `machines.py`, process names in the `gpu_unusual` message; tests in `tests/test_gn190_external_model.py`.
 - 2026-12-09 (claude-code): GN-189: `alert_snooze.py`, `alert_snoozes` table, `AlertEngine.snooze/unsnooze/active_snoozes`, `TelegramApprovals.snooze_buttons`, `/machines` snooze and Unmute; tests in `tests/test_gn189_alert_snooze.py`. Added GN-196.

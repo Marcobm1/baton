@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-09: GN-202 (hub MD-02): task inbox: labelled GitHub issues from Muse and dots start only after Allow on Telegram, with a limited agent and the PR left open ([docs](docs/task-inbox.md)).
 - 2026-12-09: GN-200: All permissions leaves Docker's open network too: same egress route and per-chat "Open web" switch as Confirm, off by default ([docs](docs/agent-guard.md#all-permissions-leaves-the-open-network-too-gn-200-2026-12-09)).
 - 2026-12-09: GN-193: agent-guard baked into both sandbox images as root; Confirm's container reaches only its provider, GitHub and PyPI/npm, with a per-chat "Open web" switch, off by default ([docs](docs/agent-guard.md#inside-the-docker-sandboxes-gn-193-2026-12-09)).
-- 2026-12-09: GN-194: Huo audits agent-guard every 10 min; refused pushes, blocked commands and unapproved new remotes alert on Telegram and `/machines`, never snoozable ([docs](docs/agent-guard.md#huo-watches-the-guard-gn-194-2026-12-09)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -32,11 +32,14 @@ links:
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
+- [ ] [GN-203] (Marco) Open the task inbox and try it from Muse and dots (after: GN-202)
+  Follow docs/task-inbox.md: create the `huo-task` label, set `BATON_INBOX_REPO`, `BATON_INBOX_AUTHORS`,
+  `BATON_INBOX_MODEL` in `.env`, restart; add the bot logins the "Issue ignored" line names. Check one Allow
+  (comment with the /tasks link, PR left open) and one Deny on Telegram.
 ### Agent security (SE)
 - [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
   Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
   `git push backup --all` should be refused and leave a `command_blocked` line in `~/.agent-guard/events.log`.
-- [x] [GN-200] 2026-12-09 All permissions leaves the open network: egress route plus the per-chat Open web switch (after: GN-198)
 - [ ] [GN-201] Live check GN-200 in an All permissions chat (after: GN-200)
   No image rebuild needed (Python only). With Docker up, in an All permissions chat (Claude Code, `Marcobm1/pilot-sandbox`)
   run the GN-197 table: `curl -sSI https://example.com` refused (403), PyPI 200, `git remote add` refused; then turn
@@ -47,6 +50,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-09 (claude-code): GN-202: inbox tasks run only with a limited agent (OpenCode or local AI) and Baton never merges their PR (`Task.untrusted`); the issue may only pick a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
@@ -54,12 +58,11 @@ links:
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
-- 2026-12-04 (claude-code): GN-125: before a mandate the owner may replace the plan (next revision, fresh task IDs, owner-journaled); never after one exists ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-202 (hub MD-02): `task_inbox.py`, Allow / Deny buttons in `telegram_approvals.py`, `Task.untrusted` (never merged), `BATON_INBOX_*`; tests in `tests/test_gn202_task_inbox.py`. Added GN-203.
 - 2026-12-09 (claude-code): GN-200: `WEB_SWITCH_MODES` in `agent_chat.py` (route for `full` too, OpenCode local model via `--forward`), `full-web` handover place, switch for All permissions in `agents-chat.js`; tests in `tests/test_gn200_full_egress.py`. Added GN-201.
 - 2026-12-09 (claude-code): GN-197 live check in a Confirm chat (Claude Code, pilot-sandbox): example.com 403, PyPI 200, GitHub reached, `git remote add` refused by the baked hook; Open web on: example.com 200.
 - 2026-12-09 (claude-code): GN-199: `_CONFIG_READS`, heredoc bodies and interpreters only blocked when a write targets a guard path (`_targets_protected`); tests in `tests/test_gn199_guard_false_positives.py`.
 - 2026-12-09 (claude-code): GN-196: autouse `_host_git_config_hidden` in `tests/conftest.py` (empty `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM=1`); full suite passes on the PC with agent-guard installed.
 - 2026-12-09 (claude-code): GN-193: `agent_guard.image_setup` + `image-setup` command, system allowlist in pre-push, both Dockerfiles; `confirm_hosts`, proxy `--forward`, Confirm route in `AgentChats.create` (`open_web`), switch and badge in `/chat`; tests in `tests/test_gn193_sandbox_guard.py`.
-- 2026-12-09 (claude-code): GN-194: `guard_watch.py` (`GuardWatch`, minute tick, every 10 min), `AlertEngine.open_event`, `guard_*` alert kinds, /machines card, `BATON_GUARD_WATCH=0`; tests in `tests/test_gn194_guard_watch.py`.

@@ -48,7 +48,7 @@ from .chat_notes import Notes
 from .user_tools import UserTools
 from .machines import MachineStore
 from .models import LocalModels
-from .notify import Notifier
+from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
@@ -62,6 +62,7 @@ from .runner import (
     opencode_models,
 )
 from .self_update import SelfUpdate
+from .task_inbox import TaskInbox
 from .task_models import catalog
 from .telegram_approvals import TelegramApprovals
 from .townhall_bridge import TownHallService
@@ -280,6 +281,25 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                          for name, raw in settings.work_folders},
     )
     worktree_cleanup = WorktreeCleanup(store, runner.repos, list(runner.folders().values()))
+    # GN-202: issues from the GitHub task inbox start only after Allow on Telegram.
+    task_inbox = None
+    if settings.inbox_repo:
+        if telegram_approvals is None:
+            logging.getLogger(__name__).warning(
+                "BATON_INBOX_REPO is set but Telegram approvals are off: the task inbox stays closed")
+        elif not settings.github_token:
+            logging.getLogger(__name__).warning("The task inbox needs a GitHub token: it stays closed")
+        else:
+            task_inbox = TaskInbox(
+                repo=settings.inbox_repo, label=settings.inbox_label, data_dir=settings.data_dir,
+                github=hub, runner=runner, approvals=telegram_approvals,
+                send=lambda title, body, markup: notifier.send_sync(title, body, reply_markup=markup)[0],
+                task_url=lambda task_id: f"{settings.public_url or LOCAL_URL}/tasks/{task_id}",
+                authors=settings.inbox_authors, target=settings.inbox_target,
+                agent=settings.inbox_agent, model=settings.inbox_model,
+                opencode_models=lambda: opencode_models(), lang=settings.lang, app_name=settings.title,
+            )
+            telegram_approvals.on_decision = task_inbox.decide
     # Town Hall orchestration (HU-03): objectives run on this same queue through
     # the policy bridge (HU-01), which only governs tasks carrying a policy_key.
     policy_bridge = PolicyExecutionBridge(
@@ -469,6 +489,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Docker engine", docker_watch.tick)
         steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
+        if task_inbox is not None:
+            steps.run("task inbox", task_inbox.tick)
         if scheduler.enabled:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
@@ -565,6 +587,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.state.quota_tick = _quota_tick   # the minute tick, so tests can run it once
     app.state.agent_chats = agent_chats
     app.state.local_harness = local_harness
+    app.state.task_inbox = task_inbox
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # Text responses travel compressed (CSS and JS shrink ~4x); Starlette leaves
     # server-sent events alone, so live streams are not buffered.

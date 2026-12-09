@@ -405,6 +405,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "start_after" not in cols:
         # GN-161: "Run again at reset": the queued task waits for this unix time.
         conn.execute("ALTER TABLE tasks ADD COLUMN start_after REAL")
+    if "untrusted" not in cols:
+        # GN-202: a task from the GitHub task inbox; its PR is never merged by Baton.
+        conn.execute("ALTER TABLE tasks ADD COLUMN untrusted INTEGER NOT NULL DEFAULT 0")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or

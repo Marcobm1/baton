@@ -88,6 +88,7 @@ to these IDs; agents do not need to read it.
   In `baton/local_harness.py`, run approved commands through a hardened `docker run` like `sandbox_check_docker_command` (folder writable at `/workspace`, no sign-in volume); owner tools in `~/.baton/tools` stay on the host.
   Check: `pytest -q` with a new `tests/test_gn181_*.py` and a fake `docker` (argv has `--network=none`, only the folder mounted; not ready refuses).
   Recommended: claude-code, opus, medium
+- [x] [GN-202] 2026-12-09 Task inbox: GitHub issues from Muse and dots, launched only after Telegram approval (hub MD-02)
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
@@ -304,6 +305,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-199] 2026-12-09 agent-guard lets `git config` reads and mere mentions of its paths through ([docs](docs/agent-guard.md#tuning-after-the-first-batch-gn-199-2026-12-09))
 - [x] [GN-197] 2026-12-09 Rebuild both sandbox images and live-check GN-193 (after: GN-193) ([result](docs/agent-guard.md#live-check-gn-197-2026-12-09))
 - [x] [GN-198] 2026-12-09 Decide whether All permissions also leaves the open network (after: GN-193): yes, as Confirm (GN-200)
+- [x] [GN-200] 2026-12-09 All permissions leaves the open network: egress route plus the per-chat Open web switch (after: GN-198)
 
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`

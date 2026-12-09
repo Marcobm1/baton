@@ -151,6 +151,17 @@ class Settings:
     docker_watch: bool = True
     # Run `baton guard audit` every 10 minutes and alert on what agent-guard refused (GN-194).
     guard_watch: bool = True
+    # GN-202 task inbox: open issues of this repository carrying `inbox_label` become
+    # tasks once the owner presses Allow on Telegram. Empty = off.
+    inbox_repo: str = ""
+    inbox_label: str = "huo-task"
+    # GitHub logins whose issues are read (lower case); empty = the inbox repo's owner.
+    inbox_authors: list[str] = field(default_factory=list)
+    # Repository a task goes to when its issue names none ("" = the inbox repo itself).
+    inbox_target: str = ""
+    # Agent and model for inbox tasks: only the limited agents (opencode, local).
+    inbox_agent: str = "opencode"
+    inbox_model: str = ""
     # Address that opens Baton from the phone (e.g. the Tailscale Serve HTTPS
     # URL), used for links in notifications. Empty = http://127.0.0.1:8787.
     public_url: str = ""
@@ -232,6 +243,12 @@ class Settings:
             telegram_approvals=os.environ.get("BATON_TELEGRAM_APPROVALS", "1") != "0",
             docker_watch=os.environ.get("BATON_DOCKER_WATCH", "1") != "0",
             guard_watch=os.environ.get("BATON_GUARD_WATCH", "1") != "0",
+            inbox_repo=os.environ.get("BATON_INBOX_REPO", "").strip(),
+            inbox_label=os.environ.get("BATON_INBOX_LABEL", "").strip() or "huo-task",
+            inbox_authors=[x.lower() for x in _csv("BATON_INBOX_AUTHORS")],
+            inbox_target=os.environ.get("BATON_INBOX_TARGET_REPO", "").strip(),
+            inbox_agent=os.environ.get("BATON_INBOX_AGENT", "").strip().lower() or "opencode",
+            inbox_model=os.environ.get("BATON_INBOX_MODEL", "").strip(),
             public_url=os.environ.get("BATON_PUBLIC_URL", "").strip(),
             search_url=os.environ.get("BATON_SEARCH_URL", "").strip(),
             brave_api_key=os.environ.get("BATON_BRAVE_API_KEY", "").strip(),

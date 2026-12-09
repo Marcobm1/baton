@@ -862,6 +862,33 @@ class Hub:
         if r.status_code != 201:
             raise GitHubError(f"GitHub did not save the comment ({r.status_code}).")
 
+    def labeled_issues(self, repo: str, label: str) -> list[dict]:
+        """Open issues of `repo` carrying `label`, oldest first (the GN-202 task inbox).
+
+        GitHub's issue list also returns pull requests; those are left out."""
+        r = httpx.get(f"{API}/repos/{repo}/issues", headers=self._sync_headers(), timeout=30,
+                      params={"state": "open", "labels": label, "sort": "created",
+                              "direction": "asc", "per_page": 100})
+        if r.status_code != 200:
+            raise GitHubError(f"GitHub did not list the issues of {repo} ({r.status_code}).", r.status_code)
+        items = r.json()
+        if not isinstance(items, list):
+            raise GitHubError(f"GitHub answered something unexpected for the issues of {repo}.")
+        return [i for i in items if isinstance(i, dict) and "pull_request" not in i]
+
+    def add_labels(self, repo: str, number: int, labels: list[str]) -> None:
+        """Add labels to an issue; GitHub creates a label that does not exist yet."""
+        r = httpx.post(f"{API}/repos/{repo}/issues/{number}/labels", headers=self._sync_headers(),
+                       json={"labels": labels}, timeout=30)
+        if r.status_code != 200:
+            raise GitHubError(f"GitHub did not label the issue ({r.status_code}).", r.status_code)
+
+    def default_branch(self, repo: str) -> str:
+        r = httpx.get(f"{API}/repos/{repo}", headers=self._sync_headers(), timeout=30)
+        if r.status_code != 200:
+            raise GitHubError(f"GitHub did not describe {repo} ({r.status_code}).", r.status_code)
+        return str(r.json().get("default_branch") or "main")
+
     def merge(self, repo: str, number: int, sha: str) -> str:
         """Merge the pull request only if its head is still `sha` (nobody pushed since).
         Returns the merge commit ("" if GitHub did not say)."""

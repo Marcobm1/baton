@@ -152,6 +152,21 @@ For a legitimate push to another remote, the owner adds the line to
 command himself in a terminal. There is deliberately no environment variable to
 switch the guard off: an injected instruction could set it.
 
+## Decisions
+
+- **2026-12-09 (Marco, on Claude's recommendation): Confirm's container leaves the
+  open network.** GN-144 gave the Confirm container an open network. That is the
+  one place where an agent that read the gitcopies page could still upload a copy
+  without git (a script speaking HTTP), because no layer above sees it. Confirm
+  now gets the HU-10 egress route (`baton/egress.py`): the provider's API hosts,
+  `github.com` and the package registries (PyPI, npm). Reading the open web stays
+  possible with an explicit per-chat "Open web" switch, off by default and visible
+  on the chat. Why not open by default: the threat is precisely content from the
+  web, so the safe default is the one that needs no judgement in the moment; why
+  not closed for good: some chats genuinely need to read documentation, and a
+  visible switch is better than people falling back to "On this computer".
+  Built in GN-193.
+
 ## Verification
 
 `tests/test_gn191_agent_guard.py` replays the attack against local bare

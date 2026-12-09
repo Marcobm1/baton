@@ -57,9 +57,11 @@ links:
 - [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
   Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
   `git push backup --all` should be refused and leave a `command_blocked` line in `~/.agent-guard/events.log`.
-- [ ] [GN-193] agent-guard inside the Docker sandboxes; Confirm's open network (after: GN-192)
-  Bake the pre-push hook and allowlist into the agents' images (system gitconfig) and the agent hooks into their
-  settings. Confirm runs with an open network (GN-144): propose the egress allowlist with an opt-in for open web.
+- [ ] [GN-193] agent-guard inside the Docker sandboxes; Confirm leaves the open network (after: GN-192)
+  Bake the pre-push hook, an allowlist and the agents' PreToolUse hook into the agents' images (system gitconfig,
+  Claude managed settings, Codex system hooks). Confirm's container uses the HU-10 egress route: provider hosts,
+  github.com and the package registries; an "Open web" switch per chat, off by default and shown on the chat
+  (decision 2026-12-09). Check: tests for the docker args and images, `pytest -q`, `ruff check baton tests`.
   Recommended: claude-code, opus, high
 - [ ] [GN-194] Huo watches agent-guard: Telegram alert and `/machines` card (after: GN-191)
   Run `baton guard audit` every 10 min; alert on `push_blocked`, `command_blocked` and unapproved `remote_added`
@@ -70,6 +72,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 - 2026-12-08 (Marco): Confirm leaves the host as option B, with the five recommended answers ([doc](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)).
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
@@ -77,7 +80,6 @@ links:
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 - 2026-12-04 (claude-code): GN-125: before a mandate the owner may replace the plan (next revision, fresh task IDs, owner-journaled); never after one exists ([docs](docs/orchestration-bridge.md#the-owner-can-ask-for-a-new-plan-before-the-mandate-gn-125-2026-12-04)).
 - 2026-12-07 (claude-code): GN-140: "send at reset" is also saved in SQLite; after a restart only Claude Code and Codex chats resume and send, others get the card back; never sends if the owner wrote since ([docs](docs/usage-limit.md)).
-- 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
 - 2026-12-09 (claude-code): GN-192: PreToolUse hook (`check_command`, `hook_main`), `install_agents`, Claude deny rules, Codex `agent-guard.rules`, `baton guard install --agents`; tests in `tests/test_gn192_agent_hooks.py`.

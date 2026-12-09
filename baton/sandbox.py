@@ -518,12 +518,18 @@ def sandbox_docker_command(
     cmd: list[str] | None = None,
     docker_bin: str | None = None,
     signin_volume: bool = False,
+    network_args: list[str] | None = None,
 ) -> list[str]:
     """Hardened `docker run` argv (never passed through a shell).
 
     `signin_volume` also mounts OpenCode's own sign-in volume (GN-133), so
     Confirm in the container (GN-179) can use OpenCode Go models. All
     permissions runs local models only and leaves it out.
+
+    `network_args` puts the container behind an egress route (GN-193,
+    `EgressRoute.docker_args()`): no `host.docker.internal`, local models go
+    through the route's forward. Without it the container has Docker's default
+    (open) network and reaches this computer's llama-server directly.
     """
     exe = docker_bin or find_docker() or "docker"
     src = os.path.realpath(folder)
@@ -534,8 +540,11 @@ def sandbox_docker_command(
         "--security-opt=no-new-privileges:true",
         "--pids-limit=256",
         "--memory=4g",
-        "--add-host=host.docker.internal:host-gateway",
     ]
+    if network_args is None:
+        args.append("--add-host=host.docker.internal:host-gateway")
+    else:
+        args.extend(network_args)
     if hasattr(os, "getuid") and hasattr(os, "getgid"):
         # Match host UID/GID on Linux so --cap-drop=ALL can write to /workspace
         # and created files keep host ownership instead of root.
@@ -563,12 +572,16 @@ def sandbox_agent_docker_command(
     *,
     container_name: str,
     docker_bin: str | None = None,
+    network_args: list[str] | None = None,
 ) -> list[str]:
     """Hardened `docker run` argv for Claude Code, Codex, or Gemini inside Docker.
 
     Mounts ONLY the canonical workspace folder at `/workspace` plus the single
     agent's dedicated Docker named auth volume (never host profiles, Baton data,
     other agents' volumes, Docker socket, or host secrets).
+
+    `network_args` puts the container behind an egress route (Confirm, GN-193);
+    without it the container gets Docker's default network.
     """
     profile = AGENT_SANDBOX_PROFILES.get(agent)
     if profile is None:
@@ -582,6 +595,7 @@ def sandbox_agent_docker_command(
         "--security-opt=no-new-privileges:true",
         "--pids-limit=256",
         "--memory=4g",
+        *(network_args or []),
         "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}",
         "--mount", f"type=volume,src={profile.volume},dst={profile.mount_dst}",
         "-w", CONTAINER_WORKSPACE,

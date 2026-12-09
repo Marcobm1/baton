@@ -83,6 +83,10 @@ def _chat_payload(chat) -> dict:
     # How full its context is and whether it can compact (CH-04).
     info["context"] = chat.context_state()
     info["goal"] = chat.goal_state()                 # a goal that keeps the agent going (CH-05)
+    # GN-193: Confirm's container reaches only its provider, GitHub and the package
+    # registries ("allowlist") unless the owner turned on the chat's "Open web" switch.
+    info["open_web"] = bool(getattr(chat, "open_web", False))
+    info["egress"] = "allowlist" if getattr(chat, "egress_route", None) is not None else ""
     return info
 
 
@@ -165,6 +169,11 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 flush()
                 ctx.chat_history.append_message(
                     tid, "system", f"{ev.get('before') or ''} {ev.get('mode') or ''}", meta="mode")
+                last_persisted = idx + 1
+            elif kind == "open_web":
+                # Confirm's "Open web" switch changed, with a new container (GN-193): "on" or "off".
+                flush()
+                ctx.chat_history.append_message(tid, "system", "on" if ev.get("on") else "off", meta="open-web")
                 last_persisted = idx + 1
             elif kind == "settings":
                 # The model or effort changed between turns (GN-46): "<model> <effort>", plus
@@ -410,6 +419,9 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "full_badge": t["ag_full_badge"], "confirm_label": t["ag_confirm"], "full_label": t["ag_full"],
             "confirm_help": t["ag_confirm_help" + suffix],
             "host_label": t["ag_host"], "host_help": t["ag_host_help"], "host_badge": t["ag_host_badge"],
+            # GN-193: Confirm's "Open web" switch.
+            **{"open_web_" + key: t["ag_open_web_" + key] for key in (
+                "label", "state_on", "state_off", "desc_on", "desc_off", "on", "off")},
             "confirm_host_hint": t["ag_confirm_host_hint"], "mode_changed_host": t["ag_mode_changed_host"],
             "lbl_mode": t["ag_mode"], "lbl_resume": t["ag_resume"],
             "queue_title": t["ag_queue_title"], "queue_held": t["ag_queue_held"],
@@ -739,6 +751,12 @@ _MODE_REFUSALS = (
     "ag_full_off", "ag_full_off_agent", "ag_full_abliterated", "ag_full_local_only", "ag_full_hardlink",
     "ag_confirm_off_agent", "ag_confirm_hardlink",
 )
+# The agent, or Confirm's egress route (GN-193), could not be started.
+_START_FAILURES = ("ag_err_start", "ag_confirm_egress")
+
+
+def _start_status(exc: ChatError) -> int:
+    return 403 if exc.key in _MODE_REFUSALS else (502 if exc.key in _START_FAILURES else 409)
 
 
 @router.post("/api/agents")
@@ -749,6 +767,8 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     body = await _json_body(request)
     agent, model = body.get("agent", "opencode"), str(body.get("model") or "")
     effort, mode = str(body.get("effort") or "default"), str(body.get("mode") or "confirm")
+    # GN-193: the chat's "Open web" switch, off unless the page sends exactly true.
+    open_web = body.get("open_web") is True
     resume = str(body.get("resume") or "").strip()
     thread_id = str(body.get("thread_id") or "").strip()
     if agent not in CHAT_AGENTS:
@@ -803,7 +823,7 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
             chat = await asyncio.to_thread(
                 ctx.agent_chats.create, path, folder["label"], model, effort, mode,
                 agent, local_models=local_models, folder_key=folder["key"], resume_id=resume or fork_from,
-                fork=bool(fork_from),
+                fork=bool(fork_from), open_web=open_web,
             )
         except ChatError as exc:
             if not fork_from or exc.key != "ag_err_start":
@@ -815,10 +835,10 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
             chat = await asyncio.to_thread(
                 ctx.agent_chats.create, path, folder["label"], model, effort, mode,
                 agent, local_models=local_models, folder_key=folder["key"], resume_id=resume,
+                open_web=open_web,
             )
     except ChatError as exc:
-        status = 403 if exc.key in _MODE_REFUSALS else (502 if exc.key == "ag_err_start" else 409)
-        raise _agent_error(ctx, exc, status) from exc
+        raise _agent_error(ctx, exc, _start_status(exc)) from exc
 
     if existing and existing["agent"] == agent:
         tid = existing["id"]
@@ -1225,6 +1245,9 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     session cannot follow: a new one starts in the other mode and gets the saved
     conversation with the next message. It is started before the old one is closed,
     so a failure leaves the conversation as it was.
+
+    The same goes for Confirm's "Open web" switch (GN-193, `open_web`): a running
+    container cannot change its network, so a new one starts with the other one.
     """
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
@@ -1232,12 +1255,15 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     mode = str(body.get("mode") or "")
     if mode not in MODES:
         raise HTTPException(400, "Unknown permission mode")
+    was_open = bool(getattr(chat, "open_web", False))
+    open_web = body.get("open_web", was_open) is True
     folder_key, folder_label = getattr(chat, "_notes_folder", ("", chat.folder_label))
     folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
     work_folder = (folders.get(folder_key) or {}).get("kind") == "folder"
     # In a work folder Confirm stays on this computer (GN-144 answer 4).
     mode = ctx.agent_chats.resolve_mode(chat.agent, mode, work_folder=work_folder)
-    if mode == chat.mode:
+    open_web = open_web and mode == "confirm"
+    if mode == chat.mode and open_web == was_open:
         return JSONResponse(_chat_payload(chat))
     if chat.busy or chat.queue_state()["items"]:
         raise _agent_error(ctx, SettingsError("ag_settings_busy"))
@@ -1256,11 +1282,10 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     try:
         new = await asyncio.to_thread(
             ctx.agent_chats.create, chat.folder, folder_label, chat.model, chat.effort, mode,
-            chat.agent, local_models=local_models, folder_key=folder_key,
+            chat.agent, local_models=local_models, folder_key=folder_key, open_web=open_web,
         )
     except ChatError as exc:
-        status = 403 if exc.key in _MODE_REFUSALS else (502 if exc.key == "ag_err_start" else 409)
-        raise _agent_error(ctx, exc, status) from exc
+        raise _agent_error(ctx, exc, _start_status(exc)) from exc
     await asyncio.to_thread(ctx.agent_chats.close, chat.id)
     if tid:
         _attach_thread(new, tid)
@@ -1270,8 +1295,12 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     # does, and the conversation so far.
     new._notes_folder = (folder_key, folder_label)
     new._notes_sent = False
-    new._carry = chat_handover.transcript((thread or {}).get("messages") or [], chat.mode, mode)
-    new.emit("mode", before=chat.mode, mode=mode)
+    new._carry = chat_handover.transcript(
+        (thread or {}).get("messages") or [], chat_handover.place(chat.mode, was_open), chat_handover.place(mode, open_web))
+    if mode != chat.mode:
+        new.emit("mode", before=chat.mode, mode=mode)
+    if bool(getattr(new, "open_web", False)) != was_open:
+        new.emit("open_web", on=bool(getattr(new, "open_web", False)))
     if tid:
         await asyncio.to_thread(ctx.chat_history.update_mode, tid, mode, str(getattr(new, "session_id", "") or ""))
         await asyncio.to_thread(_sync_agent_thread, ctx, new)

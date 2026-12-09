@@ -29,10 +29,19 @@ MAX_TOTAL_CHARS = 40000      # the whole block; older messages go first
 LABELS = {"user": "Owner", "assistant": "You"}
 MODES = {
     # Confirm runs in the agent's container for every chat agent (GN-178, GN-179).
-    "confirm": "inside an isolated Docker container with only this folder, asking before each edit or command (Confirm)",
+    "confirm": ("inside an isolated Docker container with only this folder, whose network reaches only "
+                "the model provider, GitHub and the package registries, asking before each edit or command (Confirm)"),
     "host": "on the owner's computer, asking before each edit or command (On this computer)",
     "full": "inside an isolated Docker container with only this folder, without asking (All permissions)",
+    # GN-193: Confirm's container with the "Open web" switch on.
+    "confirm-web": ("inside an isolated Docker container with only this folder and the open internet, "
+                    "asking before each edit or command (Confirm, Open web)"),
 }
+
+
+def place(mode: str, open_web: bool = False) -> str:
+    """The MODES key for where a session runs: Confirm with "Open web" is its own place."""
+    return "confirm-web" if mode == "confirm" and open_web else mode
 
 
 def _clip(text: str, limit: int) -> str:

@@ -95,7 +95,9 @@ now through `docker run -i`, as All permissions already does.
   - the network: the chat container has open internet today, so an approved
     command could send the folder's contents away. Baton's provider allowlist
     (HU-10, `baton/egress.py`) could close that later, at the cost of package
-    downloads (`pip`, `npm`) inside the chat.
+    downloads (`pip`, `npm`) inside the chat. *Done in GN-193 (2026-12-09): the
+    provider, GitHub and PyPI/npm only, open web by a per-chat switch
+    ([agent-guard.md](agent-guard.md#confirm-leaves-the-open-network)).*
 - **Costs:**
   - Docker Desktop must be running, the image built and the agent signed in
     inside the sandbox. Agents may not start Docker themselves
@@ -224,7 +226,7 @@ commands the owner switches to a container mode.
 
 1. **Yes: B** for repositories and the scratch folder.
 2. When the container is not ready, **offer "On this computer"**, never pre-selected, with its badge.
-3. Network inside the Confirm container: **open**, like All permissions (the allowlist is a later task).
+3. Network inside the Confirm container: **open**, like All permissions (the allowlist is a later task). *Changed 2026-12-09 (GN-193): allowlist by default, "Open web" per chat.*
 4. Work folders **keep host Confirm** as "On this computer".
 5. Saved host sessions of Claude Code and Codex **resume only "On this computer"**, with the label.
 

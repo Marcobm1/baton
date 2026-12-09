@@ -22,6 +22,10 @@ does for OpenCode, and agy edits files inside the folder without asking
 Since GN-179 (2026-12-08) Confirm for both runs in the agent's Docker container
 (only the folder at /workspace), still asking as above; "On this computer"
 (mode "host") is the owner's explicit choice (docs/confirm-on-host.md).
+
+Since GN-193 (2026-12-09) that container leaves the open network: it gets an
+egress route (`baton/egress.py`) to its provider, GitHub and the package
+registries only, unless the owner turns on the chat's "Open web" switch.
 """
 
 from __future__ import annotations
@@ -60,6 +64,7 @@ from .sandbox import (
     stop_container,
 )
 from .chat_approvals import AGENT_LABELS
+from .egress import EgressError, EgressGateway, EgressRoute, confirm_hosts
 from .chat_documents import is_own_upload
 from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState
@@ -133,13 +138,15 @@ def chat_config() -> dict:
     }
 
 
-def confirm_container_config(local_models: list[dict[str, Any]] | None = None) -> dict:
+def confirm_container_config(local_models: list[dict[str, Any]] | None = None, *,
+                             host: str = "host.docker.internal") -> dict:
     """OpenCode's inline config for Confirm in its container (GN-179): the same
     `baton-chat` agent and rules as on this computer, plus this computer's local
-    models through `host.docker.internal`. OpenCode Go comes from the sign-in
-    volume, not from here: no credential is ever in this config."""
+    models through `host` (`host.docker.internal`, or since GN-193 the egress
+    proxy that forwards to them). OpenCode Go comes from the sign-in volume, not
+    from here: no credential is ever in this config."""
     cfg = chat_config()
-    providers = local_provider_config(local_models or [])
+    providers = local_provider_config(local_models or [], host=host)
     if providers:
         cfg["provider"] = providers
     return cfg
@@ -722,7 +729,8 @@ class AgentChats:
                  on_permission_wait: Callable[[dict[str, Any]], None] | None = None,
                  on_chat_event: Callable[[dict[str, Any]], None] | None = None,
                  permission_notify_after: float = 30.0,
-                 quota_left: Callable[[str, str], float | None] | None = None):
+                 quota_left: Callable[[str, str], float | None] | None = None,
+                 egress_gateway: EgressGateway | None = None):
         self.command = command                  # OpenCode
         self.gemini_command = gemini_command
         self.claude_command = claude_command
@@ -740,6 +748,8 @@ class AgentChats:
         self.on_chat_event = on_chat_event
         self.permission_notify_after = max(0.0, float(permission_notify_after))
         self.quota_left = quota_left            # (agent, model) -> % left of its quota window, if known
+        # Opens and closes the egress routes of Confirm's containers (GN-193); created on first use.
+        self.egress_gateway = egress_gateway
         self._chats: dict[str, Any] = {}
         self._lock = threading.Lock()
         self._stop_reaper = threading.Event()
@@ -969,20 +979,60 @@ class AgentChats:
         if self.data_dir is not None:
             record_gemini(self.data_dir, model, tokens, "chat")
 
+    def _egress(self) -> EgressGateway:
+        if self.egress_gateway is None:
+            self.egress_gateway = EgressGateway()
+        return self.egress_gateway
+
+    def open_confirm_route(self, agent: str, chat_id: str, local_ports: tuple[int, ...] = ()) -> EgressRoute:
+        """Confirm's way out of its container (GN-193): the agent's provider, GitHub
+        and the package registries, through an allowlist proxy on an internal
+        Docker network. `local_ports` are this computer's llama-server ports the
+        proxy forwards (OpenCode with a local model). Never the open network: if
+        the route cannot be built the chat does not start."""
+        image = self.sandbox_image if agent == "opencode" else self.agents_sandbox_image
+        try:
+            return self._egress().open(agent, safe_container_name(chat_id), image,
+                                       extra_hosts=confirm_hosts(), local_ports=local_ports)
+        except EgressError as exc:
+            raise ChatError("ag_confirm_egress", str(exc)[:300]) from exc
+
+    def _close_route(self, route: EgressRoute | None) -> None:
+        if route is None:
+            return
+        try:
+            self._egress().close(route)
+        except Exception as exc:
+            _log.warning("Could not remove a chat's egress route (%s)", type(exc).__name__)
+
+    def _drop(self, chat: Any) -> None:
+        """Close a chat that never made it into the list, and its egress route."""
+        chat.close()
+        self._close_route(getattr(chat, "egress_route", None))
+
     def _wrap_agent_sandbox(
-        self, agent: str, folder: Path, chat_id: str, inner_cmd: list[str],
-    ) -> tuple[list[str], str, str]:
-        """Build command, container_name, and session_cwd for an isolated CLI sandbox."""
+        self, agent: str, folder: Path, chat_id: str, inner_cmd: list[str], *, egress: bool = False,
+    ) -> tuple[list[str], str, str, EgressRoute | None]:
+        """Build command, container_name, session_cwd and egress route for an isolated CLI sandbox.
+
+        With `egress` (Confirm without "Open web", GN-193) the container goes behind
+        its own egress route; otherwise it has Docker's default network."""
         cname = safe_container_name(chat_id)
-        if self.agent_sandbox_command is not None:
-            command = self.agent_sandbox_command(agent, folder, cname, inner_cmd)
-            if not command:
-                raise ChatError("ag_full_off_agent")
-            return command, "", ""
-        command = sandbox_agent_docker_command(
-            agent, folder, self.agents_sandbox_image, inner_cmd, container_name=cname,
-        )
-        return command, cname, CONTAINER_WORKSPACE
+        route = self.open_confirm_route(agent, chat_id) if egress else None
+        try:
+            if self.agent_sandbox_command is not None:
+                command = self.agent_sandbox_command(agent, folder, cname, inner_cmd)
+                if not command:
+                    raise ChatError("ag_full_off_agent")
+                return command, "", "", route
+            command = sandbox_agent_docker_command(
+                agent, folder, self.agents_sandbox_image, inner_cmd, container_name=cname,
+                network_args=route.docker_args() if route is not None else None,
+            )
+        except BaseException:
+            self._close_route(route)
+            raise
+        return command, cname, CONTAINER_WORKSPACE, route
 
     def create(self, folder: Path, folder_label: str, model: str, effort: str,
                mode: str = "confirm", agent: str = "opencode", *,
@@ -990,16 +1040,22 @@ class AgentChats:
                folder_key: str = "",
                resume_id: str = "",
                fork: bool = False,
-               aside: bool = False) -> Any:
+               aside: bool = False,
+               open_web: bool = False) -> Any:
         """Start a conversation. With `fork` or `aside` (GN-164, Claude Code and Codex
         only), `resume_id` is forked into a new session; an aside is read-only, saved
-        nowhere, and sends no notifications."""
+        nowhere, and sends no notifications.
+
+        `open_web` (GN-193) gives Confirm's container Docker's open network instead
+        of its egress route; it means nothing in the other modes."""
         if agent not in CHAT_AGENTS:
             raise ChatError("ag_unavailable")
         if (fork or aside) and (agent not in ("claude-code", "codex") or not resume_id):
             raise ChatError("ag_err_resume")
         chat_id = secrets.token_urlsafe(12)
 
+        open_web = bool(open_web) and mode == "confirm"
+        route: EgressRoute | None = None
         if agent in ("claude-code", "codex"):
             session_cwd = ""
             container_name = ""
@@ -1039,7 +1095,8 @@ class AgentChats:
                     inner = claude_chat_command(model, effort, resume_id, binary="claude", mode=mode,
                                                 fork=fork, aside=aside)
                     assert inner is not None
-                    command, container_name, session_cwd = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
+                    command, container_name, session_cwd, route = self._wrap_agent_sandbox(
+                        agent, folder, chat_id, inner, egress=mode == "confirm" and not open_web)
                 elif self.claude_command:
                     command = self.claude_command(model, effort, resume_id)
                     if command:
@@ -1060,7 +1117,8 @@ class AgentChats:
                 from .chat_codex import CodexChat, codex_chat_command
                 if isolated:
                     inner = ["codex", "app-server"]
-                    command, container_name, session_cwd = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
+                    command, container_name, session_cwd, route = self._wrap_agent_sandbox(
+                        agent, folder, chat_id, inner, egress=mode == "confirm" and not open_web)
                 else:
                     cmd_fn = self.codex_command or codex_chat_command
                     command = cmd_fn()
@@ -1074,6 +1132,8 @@ class AgentChats:
                     permission_timeout=self.permission_timeout, turn_timeout=self.turn_timeout,
                     fork=fork, read_only=aside,
                 )
+            chat.egress_route = route
+            chat.open_web = open_web and isolated
             if not aside:
                 # An aside asks nobody anything and its turns are not the chat's: no Telegram.
                 self._attach_permission_notifier(chat)
@@ -1083,7 +1143,7 @@ class AgentChats:
             try:
                 chat.start(command, env)
             except (AcpError, OSError) as exc:
-                chat.close()
+                self._drop(chat)
                 raise ChatError("ag_err_start", str(exc)[:500]) from exc
             chat.last_active = time.time()
             with self._lock:
@@ -1104,7 +1164,7 @@ class AgentChats:
                 if hardlinks:
                     raise ChatError("ag_full_hardlink", ", ".join(hardlinks))
                 inner = ["agy", "acp", "--dangerously-skip-permissions"]
-                command, container_name, session_cwd = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
+                command, container_name, session_cwd, _ = self._wrap_agent_sandbox(agent, folder, chat_id, inner)
                 env = agent_env()
                 isolated = True
             else:
@@ -1140,11 +1200,16 @@ class AgentChats:
                 raise ChatError("ag_confirm_hardlink", ", ".join(hardlinks))
             if agent == "gemini":
                 # No --dangerously-skip-permissions: start() sets agy's asking "default" mode.
-                command, container_name, session_cwd = self._wrap_agent_sandbox(
-                    agent, folder, chat_id, ["agy", "acp"])
+                command, container_name, session_cwd, route = self._wrap_agent_sandbox(
+                    agent, folder, chat_id, ["agy", "acp"], egress=not open_web)
                 env = agent_env()
             else:
-                config_json = json.dumps(confirm_container_config(local_models or []))
+                # GN-193: behind the egress route a local model is reached through the
+                # proxy's forward to its llama-server port, not host.docker.internal.
+                ports = tuple(m["port"] for m in local_models or [] if m.get("port") and m.get("id"))
+                route = None if open_web else self.open_confirm_route(agent, chat_id, ports)
+                host = route.proxy_name if route is not None else "host.docker.internal"
+                config_json = json.dumps(confirm_container_config(local_models or [], host=host))
                 if self.sandbox_command is not None:
                     command = self.sandbox_command(folder, safe_container_name(chat_id), config_json)
                     env = {**agent_env(), "OPENCODE_CONFIG_CONTENT": config_json}
@@ -1154,10 +1219,12 @@ class AgentChats:
                     command = sandbox_docker_command(
                         folder, self.sandbox_image, config_json,
                         container_name=container_name, signin_volume=True,
+                        network_args=route.docker_args() if route is not None else None,
                     )
                     env = agent_env()
                     session_cwd = CONTAINER_WORKSPACE
                 if not command:
+                    self._close_route(route)
                     raise ChatError("ag_confirm_off_agent")
             isolated = True
         elif mode == "host":
@@ -1168,7 +1235,11 @@ class AgentChats:
             env = chat_env(agent)
         else:
             raise ChatError("ag_full_off")
-        self._reap()
+        try:
+            self._reap()
+        except ChatError:
+            self._close_route(route)
+            raise
         chat = AgentChat(id=chat_id, folder=folder, folder_label=folder_label,
                          model=model, effort=effort, mode=mode, agent=agent,
                          on_usage=self._record if agent == "gemini" else None,
@@ -1176,6 +1247,8 @@ class AgentChats:
                          isolated=isolated,
                          permission_timeout=self.permission_timeout,
                          turn_timeout=self.turn_timeout)
+        chat.egress_route = route
+        chat.open_web = open_web and isolated
         self._attach_permission_notifier(chat)
         self._attach_chat_notifier(chat)
         self._set_upload_dir(chat)
@@ -1183,7 +1256,7 @@ class AgentChats:
         try:
             chat.start(command, env)
         except (AcpError, OSError) as exc:
-            chat.close()
+            self._drop(chat)
             raise ChatError("ag_err_start", str(exc)[:500]) from exc
         chat.last_active = time.time()
         with self._lock:
@@ -1195,7 +1268,7 @@ class AgentChats:
         with self._lock:
             chat = self._chats.pop(chat_id, None)
         if chat:
-            chat.close()
+            self._drop(chat)
         return chat is not None
 
     def close_all(self) -> None:

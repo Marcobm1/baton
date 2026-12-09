@@ -28,6 +28,15 @@ RUN apt-get update \
     && mkdir -p /workspace /home/agent/.claude /home/agent/.codex /home/agent/.gemini \
     && chown -R agent:agent /workspace /home/agent
 
+# agent-guard inside the sandbox (GN-193, docs/agent-guard.md): the pre-push hook for
+# every repository (/etc/gitconfig) with an allowlist that approves nothing, the
+# PreToolUse hook and deny rules as Claude Code managed settings, and the hook as a
+# managed Codex hook with its forbidden rules. All owned by root: the agent (uid 1000,
+# no capabilities) can read them but not change them.
+COPY baton/agent_guard.py /etc/agent-guard/agent_guard.py
+COPY baton/git_hooks/pre-push /etc/agent-guard/hooks/pre-push
+RUN python3 -I /etc/agent-guard/agent_guard.py image-setup
+
 USER agent
 ENV PATH="/home/agent/.local/bin:${PATH}"
 

@@ -16,6 +16,10 @@
   var send = $("[data-send]"), modelSel = $("[data-oc-model]"), effortSel = $("[data-oc-effort]");
   var folderSel = $("[data-oc-folder]"), resumeSel = $("[data-oc-resume]"), payg = $("[data-payg-warn]"), fixed = $("[data-fixed]");
   var fixedText = $("[data-fixed-text]"), fullBadge = $("[data-full-badge]");
+  // GN-193: Confirm's container reaches only its provider, GitHub and the package
+  // registries; "Open web" (per chat, off by default) gives it the open network.
+  var webBadge = $("[data-open-web-badge]");
+  var openWeb = false;
   var fullWarn = $("[data-full-warn]"), fullNote = $("[data-full-note]");
   var confirmRadio = root.querySelector('[data-mode][value="confirm"]');
   var fullRadio = root.querySelector('[data-mode][value="full"]');
@@ -384,6 +388,16 @@
     }
     return sandboxReady ? "" : (root.dataset.sandboxSetup || T.full_off_agent || "");
   }
+  // Whether the chat (or the one about to start) runs Confirm in its container,
+  // where the "Open web" switch applies (GN-193).
+  function webSwitchApplies() {
+    if (!containerConfirm) return false;
+    if (chat) return chat.mode === "confirm" && (!!chat.egress || !!chat.open_web);
+    return !!(confirmRadio && confirmRadio.checked) && !hostOnly();
+  }
+  function webOn() {
+    return webSwitchApplies() && (chat ? !!chat.open_web : openWeb);
+  }
   function confirmDesc() {
     var missing = containerConfirm ? confirmMissing() : "";
     if (missing) return missing + " " + T.confirm_host_hint;
@@ -594,8 +608,11 @@
         fullBadge.textContent = info.mode === "host" ? T.host_badge : T.full_badge;
         fullBadge.classList.toggle("is-host", info.mode === "host");
       }
+      if (webBadge) webBadge.hidden = !info.open_web;
     } else {
       if (fullBadge) fullBadge.hidden = true;
+      if (webBadge) webBadge.hidden = true;
+      openWeb = false;          // a new chat starts with "Open web" off (GN-193)
       if (confirmRadio) confirmRadio.checked = true;
       if (resumeSel) resumeSel.value = "";
       if (!modelSel.value && groups.length) chooseCatalog(groups[0].dataset.catalogKey);
@@ -645,13 +662,16 @@
   }
   // Confirm <-> All permissions in a running conversation (GN-46): a new session in
   // the other mode, given the conversation so far with the next message.
-  function changeMode(mode) {
+  // `web` (GN-193) turns Confirm's "Open web" on or off: also a new container.
+  function changeMode(mode, web) {
     if (!chat || busy || changing) return;
     changing = true;
     syncComposer();
     setStatus(T.mode_changing);
     if (source) { source.close(); source = null; }
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/mode", { mode: mode })
+    var body = { mode: mode };
+    if (web !== undefined) body.open_web = !!web;
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/mode", body)
       .then(function (info) {
         chat = info;
         after = 0;
@@ -935,11 +955,13 @@
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () {
           if (hostRadio && hostRadio.checked) return T.host_label;
-          return fullRadio && fullRadio.checked ? T.full_label : T.confirm_label;
+          if (fullRadio && fullRadio.checked) return T.full_label;
+          return webOn() ? T.confirm_label + " · " + T.open_web_label : T.confirm_label;
         },
         tone: function () {
           if (hostRadio && hostRadio.checked) return "warn";
-          return fullRadio && fullRadio.checked ? "bad" : "";
+          if (fullRadio && fullRadio.checked) return "bad";
+          return webOn() ? "warn" : "";
         },
         isLocked: function () { return !!chat && (busy || changing); },
         renderPopover: function (body, close) {
@@ -978,6 +1000,27 @@
             });
             body.appendChild(row);
           });
+          // GN-193: "Open web" for Confirm in the container, off by default. In a
+          // running chat it is a new container with the other network, like a mode.
+          if (!workFolder && webSwitchApplies()) {
+            var on = webOn();
+            var wrow = el("button", "cc-pop-mode cc-pop-web" + (on ? " is-active is-warn" : ""));
+            wrow.type = "button";
+            wrow.setAttribute("role", "switch");
+            wrow.setAttribute("aria-checked", on ? "true" : "false");
+            var whead = el("span", "cc-pop-mode-head");
+            whead.appendChild(el("span", "cc-pop-mode-title", T.open_web_label + ": " + (on ? T.open_web_state_on : T.open_web_state_off)));
+            wrow.appendChild(whead);
+            wrow.appendChild(el("span", "cc-pop-mode-desc", on ? T.open_web_desc_on : T.open_web_desc_off));
+            wrow.addEventListener("click", function () {
+              close(false);
+              if (chat) { changeMode(chat.mode, !on); return; }
+              openWeb = !on;
+              syncComposer();
+              if (!text.disabled) text.focus();
+            });
+            body.appendChild(wrow);
+          }
           if (chat) body.appendChild(el("p", "cc-pop-note muted small", T.mode_switch_help));
         }
       },
@@ -1128,6 +1171,7 @@
         if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
         // The model or effort changed between turns: "<model> <effort>" (GN-46).
         if (m.meta === "mode") note("muted small ag-settings", modeText(counts[0], counts[1]));
+        if (m.meta === "open-web") note("muted small ag-settings", m.content === "on" ? T.open_web_on : T.open_web_off);
         if (m.meta === "settings") note("muted small ag-settings", settingsText({ model: counts[0], effort: counts[1] || "default", resolved: counts[2] || "" }));
       } else {
         var b = createAssistantBubble(T);
@@ -1329,6 +1373,8 @@
       compactNote = null;
     } else if (ev.type === "mode") {
       note("muted small ag-settings", modeText(ev.before, ev.mode));
+    } else if (ev.type === "open_web") {
+      note("muted small ag-settings", ev.on ? T.open_web_on : T.open_web_off);
     } else if (ev.type === "settings") {
       chat.model = ev.model; chat.effort = ev.effort;
       note("muted small ag-settings", settingsText(ev));
@@ -1407,6 +1453,7 @@
     chat = await api("/api/agents", {
       agent: agent, model: modelSel.value, effort: effortSel.value,
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
+      open_web: !!(mode && mode.value === "confirm" && webOn()),
       resume: resumeSel ? resumeSel.value : "",
       thread_id: threadId || ""
     });

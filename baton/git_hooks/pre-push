@@ -17,6 +17,13 @@ remote_url=$2
 guard_home=${AGENT_GUARD_HOME:-"$HOME/.agent-guard"}
 allow_file="$guard_home/allowed-remotes.txt"
 log_file="$guard_home/events.log"
+# The agents' Docker images (GN-193) bake a system allowlist owned by root. When it
+# exists it wins over the user's, so neither the agent nor AGENT_GUARD_HOME can
+# point the hook at a list of its own. (No such file on an ordinary computer.)
+system_allow=/etc/agent-guard/allowed-remotes.txt
+if [ -f "$system_allow" ]; then
+    allow_file=$system_allow
+fi
 refs=$(cat)
 
 # Lower-case, backslashes to slashes, drop the scheme and any "user@", turn

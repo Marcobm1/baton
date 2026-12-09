@@ -48,7 +48,8 @@
           <div class="chat-topbar-meta">
             <span class="chat-meta-chip" data-chat-folder-badge hidden></span>
             <span class="chat-meta-chip chat-meta-branch" data-chat-branch-badge hidden></span>
-            {% if is_agent %}<span class="ag-full-badge" data-full-badge hidden>{{ t.ag_full_badge }}</span>{% endif %}
+            {% if is_agent %}<span class="ag-full-badge" data-full-badge hidden>{{ t.ag_full_badge }}</span>
+            <span class="ag-full-badge is-web" data-open-web-badge hidden title="{{ t.ag_open_web_desc_on }}">{{ t.ag_open_web_badge }}</span>{% endif %}
           </div>
         </div>
         <div class="chat-topbar-actions">

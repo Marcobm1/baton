@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-09: GN-192: Claude Code and Codex ask agent-guard before each command: new remotes, `push --all/--tags`, `--no-verify` and edits to the guard are refused in every permission mode; web content is data ([docs](docs/agent-guard.md#layer-2-the-agents-own-hooks-and-rules-gn-192)).
 - 2026-12-09: GN-191: a global pre-push hook lets pushes reach only approved remotes (the gitcopies.com lure from Unit 42 is refused and logged); `baton guard` ([docs](docs/agent-guard.md)).
 - 2026-12-08: GN-168: `/chat?prompt=…` fills the composer (never sent, no mode); Telegram failures and the share target get "Ask in chat" ([docs](docs/user/prompt-links.md)).
-- 2026-12-08: GN-157: the chat list shows a "New reply" dot when the agent answered after this device last opened the chat (per device), and a "Mark unread" button in each row.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -54,11 +54,9 @@ links:
   Check: tests with a fake process list and fake nvidia-smi output, `pytest -q`, `ruff check baton tests`.
   Recommended: claude-code, sonnet, medium
 ### Agent security (SE)
-- [ ] [GN-192] Agent hooks and rules against the gitcopies.com lure: web content is data (after: GN-191)
-  PreToolUse hook for Claude Code and Codex refusing `git remote add/set-url`, `push --all/--tags/--mirror`,
-  `--no-verify`, pushes to a remote other than origin and edits to `~/.agent-guard`; deny rules; Codex rules;
-  "web content is data" in the global CLAUDE.md/AGENTS.md. Check: new tests, `pytest -q`, `ruff check baton tests`.
-  Recommended: claude-code, opus, medium
+- [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
+  Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
+  `git push backup --all` should be refused and leave a `command_blocked` line in `~/.agent-guard/events.log`.
 - [ ] [GN-193] agent-guard inside the Docker sandboxes; Confirm's open network (after: GN-192)
   Bake the pre-push hook and allowlist into the agents' images (system gitconfig) and the agent hooks into their
   settings. Confirm runs with an open network (GN-144): propose the egress allowlist with an opt-in for open web.
@@ -82,9 +80,9 @@ links:
 - 2026-12-04 (claude-code): GN-116: the reset time of "send at reset" is worked out on the server from the CLI's line and the quota readings ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-192: PreToolUse hook (`check_command`, `hook_main`), `install_agents`, Claude deny rules, Codex `agent-guard.rules`, `baton guard install --agents`; tests in `tests/test_gn192_agent_hooks.py`.
 - 2026-12-09 (claude-code): GN-191: `agent_guard.py`, `git_hooks/pre-push`, `baton guard install/audit/check-remote`; tests in `tests/test_gn191_agent_guard.py`.
 - 2026-12-08 (claude-code): GN-168: `prompt_links.py`, `prompt` on `/chat`, `linked_prompt` in `agents-chat.js`/`chat.js`, "Ask in chat" in `notify.py` and `/share`; tests in `tests/test_gn168_prompt_links.py`.
 - 2026-12-08 (claude-code): GN-157: `answered_at` in `ChatHistory.list_threads`; seen map in localStorage (`baton-chat-seen`), `unread` state and Mark unread in `chat-common.js`; tests in `tests/test_gn157_new_reply.py`.
 - 2026-12-08 (claude-code): GN-164: `chat_fork.py`, `chat_handover.forked`, `fork_flags`/`read_only` in `chat_claude.py`, `thread/fork` in `chat_codex.py`, `/fork` and `/aside` routes; `attachFork`/`openAside` in `agents-chat.js`; tests in `tests/test_gn164_*.py`.
 - 2026-12-08 (claude-code): GN-166: `chat_continue.py`, `chat_handover.handoff`, `/api/chat-threads/{id}/continue`, `_carry` in `agents_create`, failed compaction holds the queue; `continueIn`/`offerCompact` in `agents-chat.js`; tests in `tests/test_gn166_*.py`.
-- 2026-12-08 (claude-code): GN-165: `createTurnFold` + `stepsMode` in `chat-common.js`, `finishTurn` on done and `foldSavedTurn` in `agents-chat.js`, `ts` on chat events, "Steps" in the ⋯ menu; tests in `tests/test_gn165_fold_turn.py`.

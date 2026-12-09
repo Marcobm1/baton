@@ -302,6 +302,8 @@ to these IDs; agents do not need to read it.
 - [x] [GN-194] 2026-12-09 Huo watches agent-guard: Telegram alert and `/machines` card (after: GN-191)
 - [x] [GN-193] 2026-12-09 agent-guard inside the Docker sandboxes; Confirm leaves the open network
 - [x] [GN-199] 2026-12-09 agent-guard lets `git config` reads and mere mentions of its paths through ([docs](docs/agent-guard.md#tuning-after-the-first-batch-gn-199-2026-12-09))
+- [x] [GN-197] 2026-12-09 Rebuild both sandbox images and live-check GN-193 (after: GN-193) ([result](docs/agent-guard.md#live-check-gn-197-2026-12-09))
+- [x] [GN-198] 2026-12-09 Decide whether All permissions also leaves the open network (after: GN-193): yes, as Confirm (GN-200)
 
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`

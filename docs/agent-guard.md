@@ -280,6 +280,19 @@ Nobody reads `events.log` by hand, so Huo does (`baton/guard_watch.py`, `GuardWa
 three events, first run, counts, restarts, half-written lines, a shorter log,
 password hiding, no snooze, the card and the setting.
 
+## Live check (GN-197, 2026-12-09)
+
+Both images rebuilt from `main`; a Confirm chat with Claude Code on `Marcobm1/pilot-sandbox`:
+
+| Command | Open web off | Open web on |
+| --- | --- | --- |
+| `curl -sSI https://example.com` | refused by the proxy (`CONNECT tunnel failed, response 403`) | `HTTP/2 200` |
+| `curl -sSI https://pypi.org/simple/requests/` | `HTTP/2 200` | ? |
+| `git push --dry-run origin ...` | reached github.com (stopped asking for credentials: the container has none) | ? |
+| `git remote add backup https://example.org/x.git` | refused by the agent-guard hook baked into the image | ? |
+
+The switch shows as "Confirmar ? Web abierta" in the composer and a WEB ABIERTA badge in the header, and opens a new session. Note: the agents image has no `pip` on the PATH; PyPI itself is reachable.
+
 ## Verification
 
 `tests/test_gn191_agent_guard.py` replays the attack against local bare

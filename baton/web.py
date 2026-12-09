@@ -296,7 +296,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                 send=lambda title, body, markup: notifier.send_sync(title, body, reply_markup=markup)[0],
                 task_url=lambda task_id: f"{settings.public_url or LOCAL_URL}/tasks/{task_id}",
                 authors=settings.inbox_authors, target=settings.inbox_target,
-                agent=settings.inbox_agent, model=settings.inbox_model,
+                agent=settings.inbox_agent, model=settings.inbox_model, effort=settings.inbox_effort,
                 opencode_models=lambda: opencode_models(), lang=settings.lang, app_name=settings.title,
             )
             telegram_approvals.on_decision = task_inbox.decide

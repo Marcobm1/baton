@@ -13,9 +13,10 @@ Rules (docs/task-inbox.md):
     (`TelegramApprovals.decision_buttons`). With no answer before `ASK_TTL`
     it is never launched.
   - The issue text is untrusted data (it may carry injected instructions). It
-    never picks the agent, the model, the permissions or the merge: an inbox
-    task runs with a limited agent (OpenCode or local AI, never Claude Code,
-    Codex or Gemini with full permissions), and its pull request is always
+    never picks the agent, the model, the effort, the permissions or the merge:
+    an inbox task runs with a limited agent from `.env` (OpenCode, local AI, or
+    Claude Code in its restricted `auto` mode, GN-206; never Codex or Gemini,
+    nor Claude Code with full permissions), and its pull request is always
     left open for the owner (`Task.untrusted`). It may only name the target
     repository with a `Repo: owner/repo` line, shown on Telegram before the
     owner answers. The task uses the text as it was when the question was sent.
@@ -49,6 +50,14 @@ STATE_FILE = "task-inbox.json"
 ASKING, APPROVED, DENIED, EXPIRED, FAILED, IGNORED = (
     "asking", "approved", "denied", "expired", "failed", "ignored")
 OUTCOMES = (APPROVED, DENIED, EXPIRED, FAILED)
+
+# Agents an inbox task may use. OpenCode and local AI are always limited; Claude
+# Code only ever runs an untrusted task in its restricted `auto` mode
+# (`build_agent_cmd` forces it from `Task.untrusted`, GN-206). Codex and Gemini
+# are refused: their task modes run with full permissions.
+INBOX_AGENTS = (*REVIEWED_AGENTS, "claude-code")
+CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+DEFAULT_EFFORT = "medium"
 
 # "Repo: owner/repo", also as a list item, quoted, bold ("**Repo:**") or in backticks.
 _REPO_LINE = re.compile(r"(?im)^[ \t>*_-]*repo[ \t]*:[*_ \t]*`?([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)`?[*_ \t]*$")
@@ -119,6 +128,7 @@ class TaskInbox:
         target: str = "",
         agent: str = "opencode",
         model: str = "",
+        effort: str = DEFAULT_EFFORT,
         opencode_models: Callable[[], list[str]] = lambda: [],
         lang: str = "en",
         app_name: str = "Baton",
@@ -130,13 +140,20 @@ class TaskInbox:
         self.authors = {a.strip().lower() for a in (authors or []) if a.strip()} or {
             self.repo.split("/", 1)[0].lower()}
         self.target = target.strip()
-        if agent not in REVIEWED_AGENTS:
-            # Never Claude Code, Codex or Gemini: they run with full permissions.
+        if agent not in INBOX_AGENTS:
+            # Never Codex or Gemini: their tasks run with full permissions.
             _log.warning("Task inbox: agent %r is not one of %s; using opencode", agent,
-                         ", ".join(REVIEWED_AGENTS))
+                         ", ".join(INBOX_AGENTS))
             agent = "opencode"
         self.agent = agent
         self.model = model.strip()
+        effort = (effort or "").strip().lower() or DEFAULT_EFFORT
+        if effort not in CLAUDE_EFFORTS:
+            _log.warning("Task inbox: effort %r is not one of %s; using %s", effort,
+                         ", ".join(CLAUDE_EFFORTS), DEFAULT_EFFORT)
+            effort = DEFAULT_EFFORT
+        # Only Claude Code takes an effort here; OpenCode and local AI ignore it.
+        self.effort = effort if agent == "claude-code" else ""
         self.github = github
         self.runner = runner
         self.approvals = approvals
@@ -242,6 +259,7 @@ class TaskInbox:
         try:
             rec["repo"] = self._resolve_repo(body)
             rec["agent"], rec["model"] = self.agent, self._resolve_model()
+            rec["effort"] = self.effort
         except Refused as exc:
             self._records[key] = rec
             self._finish(key, rec, FAILED, str(exc))
@@ -263,7 +281,7 @@ class TaskInbox:
 
     def _resolve_model(self) -> str:
         if self.agent != "opencode":
-            return self.model                       # local AI: "" = the runner's local model
+            return self.model                       # "" = local AI's model / Claude Code's default
         if self.model:
             return self.model
         listed = list(self.opencode_models() or [])
@@ -294,7 +312,7 @@ class TaskInbox:
         es = self.lang == "es"
         title = (f"📥 {self.app_name} · Tarea desde GitHub" if es
                  else f"📥 {self.app_name} · Task from GitHub")
-        agent = AGENTS.get(rec["agent"], rec["agent"]) + (f" ({rec['model']})" if rec.get("model") else "")
+        agent = self._agent_label(rec)
         excerpt = rec["body"][:700] + ("…" if len(rec["body"]) > 700 else "")
         hours = max(1, round((rec["expires"] - self._clock()) / 3600))
         lines = [
@@ -303,9 +321,9 @@ class TaskInbox:
             "",
             excerpt or ("(sin texto)" if es else "(no text)"),
             "",
-            (f"Irá a: {rec['repo']} · {agent} · permisos limitados; el PR queda abierto para que lo revises."
+            (f"Irá a: {rec['repo']} · {agent} · {self._mode(rec)}; el PR queda abierto para que lo revises."
              if es else
-             f"Goes to: {rec['repo']} · {agent} · limited permissions; the PR stays open for your review."),
+             f"Goes to: {rec['repo']} · {agent} · {self._mode(rec)}; the PR stays open for your review."),
             ("El texto del issue es dato no confiable: léelo antes de permitir. "
              f"Sin respuesta en {hours} h no se lanza." if es else
              "The issue text is untrusted data: read it before you allow it. "
@@ -313,6 +331,18 @@ class TaskInbox:
             rec["url"],
         ]
         return title, "\n".join(lines).strip()
+
+    def _agent_label(self, rec: dict) -> str:
+        """'Claude Code (opus, medium)': the agent, model and effort the task will use."""
+        agent = rec.get("agent", "")
+        extra = ", ".join(x for x in (rec.get("model") or "", rec.get("effort") or "") if x)
+        return AGENTS.get(agent, agent) + (f" ({extra})" if extra else "")
+
+    def _mode(self, rec: dict) -> str:
+        if rec.get("agent") == "claude-code":
+            return self._t("modo restringido (auto), sin permisos totales",
+                           "restricted mode (auto), no full permissions")
+        return self._t("permisos limitados", "limited permissions")
 
     def _send_quiet_ignored(self, number: int, author: str) -> None:
         es = self.lang == "es"
@@ -355,8 +385,9 @@ class TaskInbox:
 
     def _launch(self, rec: dict) -> Task:
         agent, model, repo = rec["agent"], rec.get("model", ""), rec["repo"]
-        if agent not in REVIEWED_AGENTS:
+        if agent not in INBOX_AGENTS:
             raise Refused("Only a limited agent may take an inbox task.")
+        effort = rec.get("effort", "") if agent == "claude-code" else ""
         reason = self.runner.agents_available().get(agent, "unknown agent")
         if reason:
             raise Refused(reason)
@@ -368,7 +399,7 @@ class TaskInbox:
         task_id = new_id(rec["title"])
         task = Task(id=task_id, repo=repo, title=rec["title"], details=task_details(rec), agent=agent,
                     where="local", created_at=self._clock(), branch=f"baton/{task_id}", base=base,
-                    model=model, issue_url=rec["url"], untrusted=True)
+                    model=model, effort=effort, issue_url=rec["url"], untrusted=True)
         self.runner.submit(task)
         return task
 
@@ -399,15 +430,14 @@ class TaskInbox:
 
     def _comment(self, state: str, rec: dict, detail: str) -> str:
         app = self.app_name
-        agent = AGENTS.get(rec.get("agent", ""), rec.get("agent", "")) + (
-            f" ({rec['model']})" if rec.get("model") else "")
+        agent = self._agent_label(rec)
         if state == APPROVED:
             return self._t(
                 f"✅ Aprobada en Telegram. Tarea en {app}: {detail}\n\n"
-                f"La hace {agent} en `{rec['repo']}` con permisos limitados. El pull request queda "
+                f"La hace {agent} en `{rec['repo']}` ({self._mode(rec)}). El pull request queda "
                 f"abierto para revisión: {app} no lo fusiona.",
                 f"✅ Allowed on Telegram. Task in {app}: {detail}\n\n"
-                f"{agent} does it in `{rec['repo']}` with limited permissions. The pull request stays "
+                f"{agent} does it in `{rec['repo']}` ({self._mode(rec)}). The pull request stays "
                 f"open for review: {app} does not merge it.")
         if state == DENIED:
             return self._t("⛔ Denegada en Telegram: no se lanza.", "⛔ Denied on Telegram: not launched.")

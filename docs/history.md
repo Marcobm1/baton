@@ -772,6 +772,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-09 (baton status compact)
 
 ### Done recently
+- 2026-12-09: GN-200: All permissions leaves Docker's open network too: same egress route and per-chat "Open web" switch as Confirm, off by default ([docs](docs/agent-guard.md#all-permissions-leaves-the-open-network-too-gn-200-2026-12-09)).
 - 2026-12-09: GN-193: agent-guard baked into both sandbox images as root; Confirm's container reaches only its provider, GitHub and PyPI/npm, with a per-chat "Open web" switch, off by default ([docs](docs/agent-guard.md#inside-the-docker-sandboxes-gn-193-2026-12-09)).
 - 2026-12-09: GN-194: Huo audits agent-guard every 10 min; refused pushes, blocked commands and unapproved new remotes alert on Telegram and `/machines`, never snoozable ([docs](docs/agent-guard.md#huo-watches-the-guard-gn-194-2026-12-09)).
 - 2026-12-09: GN-189: snooze one machine alert kind for 1 h, 4 h or until 08:00 from Telegram or `/machines`; still recorded and shown, no message sent; new logins never ([docs](docs/machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09)).
@@ -780,6 +781,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-08: GN-164: "Fork from here" starts a linked chat (Claude/Codex fork their session from the last answer, else as text); "Ask aside" is a read-only, throwaway fork in a sheet ([docs](docs/agents-chat.md#fork-from-here-and-ask-aside-gn-164-2026-12-08)).
 
 ### Log
+- 2026-12-09 (claude-code): GN-197 live check in a Confirm chat (Claude Code, pilot-sandbox): example.com 403, PyPI 200, GitHub reached, `git remote add` refused by the baked hook; Open web on: example.com 200.
 - 2026-12-09 (claude-code): GN-199: `_CONFIG_READS`, heredoc bodies and interpreters only blocked when a write targets a guard path (`_targets_protected`); tests in `tests/test_gn199_guard_false_positives.py`.
 - 2026-12-09 (claude-code): GN-196: autouse `_host_git_config_hidden` in `tests/conftest.py` (empty `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM=1`); full suite passes on the PC with agent-guard installed.
 - 2026-12-09 (claude-code): GN-193: `agent_guard.image_setup` + `image-setup` command, system allowlist in pre-push, both Dockerfiles; `confirm_hosts`, proxy `--forward`, Confirm route in `AgentChats.create` (`open_web`), switch and badge in `/chat`; tests in `tests/test_gn193_sandbox_guard.py`.

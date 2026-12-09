@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Live check GN-200 with Codex and OpenCode in All permissions"
+next: "Read-only API token for the Telegram assistant: GET-only access to the status endpoints"
 updated: 2026-12-09
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-09: GN-206: inbox tasks may run Claude Code (Opus) in its restricted `auto` mode, never full permissions; PR still never merged ([docs](docs/task-inbox.md#claude-code-in-restricted-mode-gn-206-2026-12-09)).
 - 2026-12-09: GN-201: GN-200 checked live in All permissions chats (Claude Code, pilot-sandbox): example.com 403, PyPI 200, `git remote add` refused; Open web on: example.com 200 ([docs](docs/agent-guard.md#all-permissions-gn-201-2026-12-09)).
 - 2026-12-09: GN-202 (hub MD-02): task inbox: labelled GitHub issues from Muse and dots start only after Allow on Telegram, with a limited agent and the PR left open ([docs](docs/task-inbox.md)).
-- 2026-12-09: GN-200: All permissions leaves Docker's open network too: same egress route and per-chat "Open web" switch as Confirm, off by default ([docs](docs/agent-guard.md#all-permissions-leaves-the-open-network-too-gn-200-2026-12-09)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -48,12 +48,17 @@ links:
   `Marcobm1/pilot-sandbox`; off: example.com 403, PyPI 200, the model still answers (OpenCode through `--forward`); on: example.com 200.
   Also switch Open web on in a running chat (new container, line in the chat). Record the table in docs/agent-guard.md.
   Recommended: claude-code, sonnet, medium
+- [ ] [GN-207] Run inbox Claude Code tasks in the Docker sandbox with the closed egress route (after: GN-206)
+  Proposal in docs/task-inbox.md#why-not-the-docker-sandbox-yet-proposed-as-gn-207: a policy-free sandbox path in
+  `Runner._run_agent` for `Task.untrusted` (worktree-only mount, Claude sign-in volume, GN-193 egress route opened
+  and closed, container stopped on cancel; Docker down = task fails, never runs on the PC). Needs Marco's OK first.
+  Recommended: claude-code, opus, high
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
-- 2026-12-09 (claude-code): GN-202: inbox tasks run only with a limited agent (OpenCode or local AI) and Baton never merges their PR (`Task.untrusted`); the issue may only pick a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
+- 2026-12-09 (claude-code): GN-202, GN-206: inbox tasks run only with a limited agent (OpenCode, local AI, Claude Code in `auto` mode) and Baton never merges their PR (`Task.untrusted`); the issue picks only a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
@@ -63,9 +68,9 @@ links:
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-206: `BATON_INBOX_AGENT=claude-code` runs `--permission-mode auto` (forced by `Task.untrusted` in `build_agent_cmd`), `BATON_INBOX_EFFORT`; agent and model on Telegram; tests in `tests/test_gn206_inbox_claude.py`. Added GN-207.
 - 2026-12-09 (claude-code): GN-136 and GN-195 ticked: Marco did both on 2026-12-09 afternoon.
 - 2026-12-09 (claude-code): GN-205 added: read-only API token for the Telegram assistant (its TG-02).
 - 2026-12-09 (claude-code): GN-201: live check of GN-200 in All permissions chats (Claude Code, Sonnet), with and without Open web, plus the chip and badge in Chromium; table in docs/agent-guard.md. Added GN-204.
 - 2026-12-09 (claude-code): GN-202 (hub MD-02): `task_inbox.py`, Allow / Deny buttons in `telegram_approvals.py`, `Task.untrusted` (never merged), `BATON_INBOX_*`; tests in `tests/test_gn202_task_inbox.py`. Added GN-203.
 - 2026-12-09 (claude-code): GN-200: `WEB_SWITCH_MODES` in `agent_chat.py` (route for `full` too, OpenCode local model via `--forward`), `full-web` handover place, switch for All permissions in `agents-chat.js`; tests in `tests/test_gn200_full_egress.py`. Added GN-201.
-- 2026-12-09 (claude-code): GN-197 live check in a Confirm chat (Claude Code, pilot-sandbox): example.com 403, PyPI 200, GitHub reached, `git remote add` refused by the baked hook; Open web on: example.com 200.

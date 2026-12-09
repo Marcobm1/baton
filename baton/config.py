@@ -159,9 +159,11 @@ class Settings:
     inbox_authors: list[str] = field(default_factory=list)
     # Repository a task goes to when its issue names none ("" = the inbox repo itself).
     inbox_target: str = ""
-    # Agent and model for inbox tasks: only the limited agents (opencode, local).
+    # Agent, model and effort for inbox tasks: opencode, local, or claude-code (only
+    # in its restricted `auto` mode, GN-206). The effort is used by Claude Code only.
     inbox_agent: str = "opencode"
     inbox_model: str = ""
+    inbox_effort: str = "medium"
     # Address that opens Baton from the phone (e.g. the Tailscale Serve HTTPS
     # URL), used for links in notifications. Empty = http://127.0.0.1:8787.
     public_url: str = ""
@@ -249,6 +251,7 @@ class Settings:
             inbox_target=os.environ.get("BATON_INBOX_TARGET_REPO", "").strip(),
             inbox_agent=os.environ.get("BATON_INBOX_AGENT", "").strip().lower() or "opencode",
             inbox_model=os.environ.get("BATON_INBOX_MODEL", "").strip(),
+            inbox_effort=os.environ.get("BATON_INBOX_EFFORT", "").strip().lower() or "medium",
             public_url=os.environ.get("BATON_PUBLIC_URL", "").strip(),
             search_url=os.environ.get("BATON_SEARCH_URL", "").strip(),
             brave_api_key=os.environ.get("BATON_BRAVE_API_KEY", "").strip(),

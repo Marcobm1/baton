@@ -89,6 +89,7 @@ to these IDs; agents do not need to read it.
   Check: `pytest -q` with a new `tests/test_gn181_*.py` and a fake `docker` (argv has `--network=none`, only the folder mounted; not ready refuses).
   Recommended: claude-code, opus, medium
 - [x] [GN-202] 2026-12-09 Task inbox: GitHub issues from Muse and dots, launched only after Telegram approval (hub MD-02)
+- [x] [GN-206] 2026-12-09 Task inbox: allow Claude Code (Opus) in restricted mode for inbox tasks
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

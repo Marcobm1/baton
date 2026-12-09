@@ -32,7 +32,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import __version__, chat_resend, chat_workers, quotas, stored_text, task_card, usage
+from . import __version__, alert_snooze, chat_resend, chat_workers, quotas, stored_text, task_card, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -207,6 +207,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         telegram_approvals = TelegramApprovals(
             bot_token=settings.telegram_bot_token, chat_id=settings.telegram_chat_id,
             find_chat=agent_chats.get, lang=settings.lang,
+            # GN-189: the Snooze buttons on machine alerts share this poller.
+            on_snooze=lambda machine_id, machine_name, kind, choice: alert_snooze.apply(
+                alerts, notifier.preferences, machine_id=machine_id, kind=kind, choice=choice,
+                machine_name=machine_name)[1],
         )
         notifier.approvals = telegram_approvals
     townhall_svc = TownHallService(

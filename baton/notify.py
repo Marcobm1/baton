@@ -452,11 +452,21 @@ class Notifier:
         title, body = self.format_alert(alert)
         aid = int(alert.get("id") or 0)
         sev = str(alert.get("severity") or "warn")
+        markup = None
+        if self.approvals is not None and self.telegram_ready:
+            # GN-189: 1 h / 4 h / Until 08:00 (never on a new-login alert).
+            try:
+                markup = self.approvals.snooze_buttons(
+                    str(alert.get("machine_id") or ""), str(alert.get("kind") or ""),
+                    str(alert.get("machine_name") or ""))
+            except Exception as exc:
+                _log.warning("Could not add the Telegram snooze buttons (%s)", type(exc).__name__)
         self.send_async(
             title,
             body,
             severity=sev,
             on_sent=lambda ok: self._mark_alert_notified(aid) if (ok and aid) else None,
+            reply_markup=markup,
         )
 
     def _first_task_photo(self, task: Any) -> tuple[Path, str] | None:

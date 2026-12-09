@@ -248,6 +248,42 @@ clock in winter and summer, and the request payloads with HTTP mocks.
 `tests/test_notify_preferences_browser.py` checks the native form with JavaScript
 disabled in English and Spanish, at 360 and 1280 px in both themes.
 
+## Snooze one alert for a while (GN-189, 2026-12-09)
+
+A known, harmless condition (this PC's RAM while a big model runs, a laptop
+that sleeps) should not keep buzzing the phone. Each machine-alert message on
+Telegram now carries three buttons: **1 h**, **4 h** and **Until 08:00**
+(the next 08:00 in the quiet-hours time zone). The same three buttons sit on
+every active alert on `/machines`.
+
+- **What a snooze covers:** one alert kind of one machine (`machine_id` +
+  `kind`, e.g. `local` + `ram_high`), so this PC's disk still alerts while its
+  RAM is snoozed. It is a row in SQLite (`alert_snoozes`) with its end time,
+  so it survives a restart.
+- **What it holds back:** only the messages. The alert is still opened,
+  escalated, stored and shown on `/machines` (with "Snoozed until …");
+  `AlertEngine._emit_opened` and `_emit_resolved` skip the Telegram and webhook
+  hooks while it lasts. An outage whose opening was held back sends no
+  "recovered" either.
+- **When it ends:** at its end time, or with **Unmute** in the "Snoozed
+  alerts" box of `/machines`. An alert that is still open when the snooze ends
+  is not sent again (Telegram only hears about new or escalated alerts); the
+  next new one is.
+- **Never snoozed:** new-login alerts (`login_unusual`). An unknown session
+  must always reach the owner, so they get no buttons and the route refuses
+  them.
+
+Telegram replies once, quietly, under the alert: "🔕 Snoozed until HH:MM."
+and the buttons go away. The buttons reuse the poller of the Allow once /
+Deny buttons ([telegram-approvals.md](telegram-approvals.md)) with the same
+rules: owner's chat only, random single-use tokens (one press burns all
+three), never any machine name or kind in the button. They stay valid for 12 h
+and are kept in memory, so a restart makes old buttons answer "This button no
+longer works"; use `/machines` then. The webhook channel never gets buttons.
+
+Code: `baton/alert_snooze.py`, `AlertEngine.snooze/unsnooze/active_snoozes`,
+`TelegramApprovals.snooze_buttons`. Tests: `tests/test_gn189_alert_snooze.py`.
+
 ## Docker Desktop down or crashed (GN-103, 2026-12-03)
 
 On 2026-12-03 Docker Desktop 4.75 crashed at start on stale sockets

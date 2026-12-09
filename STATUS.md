@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Snooze a machine alert for a while from Telegram and `/machines`"
+next: "Tests keep the host's global git hooks out of their temporary repos"
 updated: 2026-12-09
 updated_by: claude-code
 open_source: true
@@ -14,8 +14,8 @@ links:
 ---
 
 ## Done recently
+- 2026-12-09: GN-189: snooze one machine alert kind for 1 h, 4 h or until 08:00 from Telegram or `/machines`; still recorded and shown, no message sent; new logins never ([docs](docs/machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09)).
 - 2026-12-09: GN-188: opt-in browser test for prompt links (`BATON_VISUAL_SMOKE=1`): box filled, note shown, nothing sent, mode untouched.
-- 2026-12-09: GN-192: Claude Code and Codex ask agent-guard before each command: new remotes, `push --all/--tags`, `--no-verify` and edits to the guard are refused in every permission mode; web content is data ([docs](docs/agent-guard.md#layer-2-the-agents-own-hooks-and-rules-gn-192)).
 - 2026-12-09: GN-191: a global pre-push hook lets pushes reach only approved remotes (the gitcopies.com lure from Unit 42 is refused and logged); `baton guard` ([docs](docs/agent-guard.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
@@ -33,17 +33,14 @@ links:
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
 ### Merge reliability (MR)
-### Ideas from T3 Code, third pass (T3)
-- [x] [GN-188] 2026-12-09 Browser check for prompt links (after: GN-168)
-
+- [ ] [GN-196] Tests keep the host's global git hooks out of their temporary repos
+  On Marco's PC 150 tests fail at `git push -u origin main` to a temporary local repo: the global agent-guard
+  pre-push hook (GN-191) refuses it. Tests must not depend on this computer and the updater runs them. In
+  `tests/conftest.py` (autouse) point `GIT_CONFIG_GLOBAL` at an empty file in `tmp_path` and set
+  `GIT_CONFIG_NOSYSTEM=1` (as `test_gn191_agent_guard.py` does); never change the real global config.
+  Check: `pytest -q` passes on a PC with agent-guard installed, `ruff check baton tests`.
+  Recommended: claude-code, sonnet, medium
 ### Monitoring and alerts (MO)
-- [ ] [GN-189] Snooze a machine alert for a while from Telegram and `/machines`
-  Each machine-alert message on Telegram gets buttons: 1 h, 4 h, until 08:00 tomorrow (reuse the callback poller of
-  `telegram_approvals.py`). The snooze is per machine and alert kind (e.g. this PC's RAM), kept in SQLite with its end
-  time; while it lasts the alert is still recorded and shown on `/machines`, but no Telegram or webhook message is sent.
-  Reply once with "Snoozed until HH:MM"; `/machines` lists active snoozes with an Unmute button. New-login alerts can't be
-  snoozed. Check: new tests for the snooze window and the callback, `pytest -q`, `ruff check baton tests`.
-  Recommended: claude-code, opus, medium
 - [ ] [GN-190] Count a local model started outside Huo as known GPU use (after: GN-189)
   `ModelManager.uses_gpu` also returns true when a running process is the configured `server` (llama-server) with a
   `-m` file listed in models.json, even if Huo did not start it (e.g. a benchmark script). The unusual-GPU alert
@@ -79,9 +76,9 @@ links:
 - 2026-12-07 (claude-code): GN-140: "send at reset" is also saved in SQLite; after a restart only Claude Code and Codex chats resume and send, others get the card back; never sends if the owner wrote since ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-189: `alert_snooze.py`, `alert_snoozes` table, `AlertEngine.snooze/unsnooze/active_snoozes`, `TelegramApprovals.snooze_buttons`, `/machines` snooze and Unmute; tests in `tests/test_gn189_alert_snooze.py`. Added GN-196.
 - 2026-12-09 (claude-code): GN-188: `tests/test_gn188_prompt_link_browser.py` (opt-in, desktop and mobile).
 - 2026-12-09 (claude-code): GN-192: PreToolUse hook (`check_command`, `hook_main`), `install_agents`, Claude deny rules, Codex `agent-guard.rules`, `baton guard install --agents`; tests in `tests/test_gn192_agent_hooks.py`.
 - 2026-12-09 (claude-code): GN-191: `agent_guard.py`, `git_hooks/pre-push`, `baton guard install/audit/check-remote`; tests in `tests/test_gn191_agent_guard.py`.
 - 2026-12-08 (claude-code): GN-168: `prompt_links.py`, `prompt` on `/chat`, `linked_prompt` in `agents-chat.js`/`chat.js`, "Ask in chat" in `notify.py` and `/share`; tests in `tests/test_gn168_prompt_links.py`.
 - 2026-12-08 (claude-code): GN-157: `answered_at` in `ChatHistory.list_threads`; seen map in localStorage (`baton-chat-seen`), `unread` state and Mark unread in `chat-common.js`; tests in `tests/test_gn157_new_reply.py`.
-- 2026-12-08 (claude-code): GN-164: `chat_fork.py`, `chat_handover.forked`, `fork_flags`/`read_only` in `chat_claude.py`, `thread/fork` in `chat_codex.py`, `/fork` and `/aside` routes; `attachFork`/`openAside` in `agents-chat.js`; tests in `tests/test_gn164_*.py`.

@@ -36,6 +36,12 @@ links:
   Follow docs/task-inbox.md: create the `huo-task` label, set `BATON_INBOX_REPO`, `BATON_INBOX_AUTHORS`,
   `BATON_INBOX_MODEL` in `.env`, restart; add the bot logins the "Issue ignored" line names. Check one Allow
   (comment with the /tasks link, PR left open) and one Deny on Telegram.
+- [ ] [GN-205] Read-only API token for the Telegram assistant: GET-only access to the status endpoints
+  A scoped Bearer token, stored only as a hash like the machine tokens and never `BATON_ACCESS_KEY`,
+  that allows only GET `/api/projects`, `/api/quotas`, `/api/machines` and `/api/alerts`; created,
+  listed and revoked from Huo. Tests: every other route and any POST answer 401. Needed by
+  Marcobm1/asistente-telegram TG-02.
+  Recommended: claude-code, opus, medium
 ### Agent security (SE)
 - [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
   Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
@@ -61,9 +67,9 @@ links:
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-205 added: read-only API token for the Telegram assistant (its TG-02).
 - 2026-12-09 (claude-code): GN-201: live check of GN-200 in All permissions chats (Claude Code, Sonnet), with and without Open web, plus the chip and badge in Chromium; table in docs/agent-guard.md. Added GN-204.
 - 2026-12-09 (claude-code): GN-202 (hub MD-02): `task_inbox.py`, Allow / Deny buttons in `telegram_approvals.py`, `Task.untrusted` (never merged), `BATON_INBOX_*`; tests in `tests/test_gn202_task_inbox.py`. Added GN-203.
 - 2026-12-09 (claude-code): GN-200: `WEB_SWITCH_MODES` in `agent_chat.py` (route for `full` too, OpenCode local model via `--forward`), `full-web` handover place, switch for All permissions in `agents-chat.js`; tests in `tests/test_gn200_full_egress.py`. Added GN-201.
 - 2026-12-09 (claude-code): GN-197 live check in a Confirm chat (Claude Code, pilot-sandbox): example.com 403, PyPI 200, GitHub reached, `git remote add` refused by the baked hook; Open web on: example.com 200.
 - 2026-12-09 (claude-code): GN-199: `_CONFIG_READS`, heredoc bodies and interpreters only blocked when a write targets a guard path (`_targets_protected`); tests in `tests/test_gn199_guard_false_positives.py`.
-- 2026-12-09 (claude-code): GN-196: autouse `_host_git_config_hidden` in `tests/conftest.py` (empty `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM=1`); full suite passes on the PC with agent-guard installed.

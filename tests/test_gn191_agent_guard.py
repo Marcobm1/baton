@@ -231,6 +231,10 @@ def test_install_detects_owner_repos_and_lists_the_rest(env):
         f.write("origin github.com/carmenmorenomorales/carmenmorenomorales\n")
     g.install_git("Marcobm1", [tmp / "roots"])
     assert len(g.load_allowlist()) == 2
+    # An origin approved with --allow is no longer listed for review.
+    report = g.install_git("Marcobm1", [tmp / "roots"],
+                           ["origin github.com/carmenmorenomorales/carmenmorenomorales"])
+    assert {r.url for r in report["review"]} == {"github.com/pingdotgg/t3code"}
 
 
 def test_install_refuses_to_replace_another_hooks_path(env):

@@ -223,6 +223,7 @@ def install_git(owner: str, roots: Iterable[Path], extra: Iterable[str] = (), fo
     remotes = {r: repo_remotes(r) for r in repos}
     rules, others = suggest_rules(remotes, owner)
     rules += parse_allowlist("\n".join(extra))
+    others = [o for o in others if not remote_allowed(o.name, "https://" + o.url, rules)]
     allow = h / ALLOW_FILE
     if allow.exists() and not force:
         kept = load_allowlist(h)

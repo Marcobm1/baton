@@ -17,7 +17,8 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from ..agent_chat import (
-    CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, ChatError, is_abliterated,
+    CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, WEB_SWITCH_MODES, ChatError,
+    is_abliterated,
 )
 from ..chat_context import CompactError
 from ..chat_continue import ContinueError
@@ -83,8 +84,9 @@ def _chat_payload(chat) -> dict:
     # How full its context is and whether it can compact (CH-04).
     info["context"] = chat.context_state()
     info["goal"] = chat.goal_state()                 # a goal that keeps the agent going (CH-05)
-    # GN-193: Confirm's container reaches only its provider, GitHub and the package
-    # registries ("allowlist") unless the owner turned on the chat's "Open web" switch.
+    # GN-193, GN-200: the container (Confirm or All permissions) reaches only its
+    # provider, GitHub and the package registries ("allowlist") unless the owner
+    # turned on the chat's "Open web" switch.
     info["open_web"] = bool(getattr(chat, "open_web", False))
     info["egress"] = "allowlist" if getattr(chat, "egress_route", None) is not None else ""
     return info
@@ -751,7 +753,7 @@ _MODE_REFUSALS = (
     "ag_full_off", "ag_full_off_agent", "ag_full_abliterated", "ag_full_local_only", "ag_full_hardlink",
     "ag_confirm_off_agent", "ag_confirm_hardlink",
 )
-# The agent, or Confirm's egress route (GN-193), could not be started.
+# The agent, or its container's egress route (GN-193, GN-200), could not be started.
 _START_FAILURES = ("ag_err_start", "ag_confirm_egress")
 
 
@@ -1246,8 +1248,9 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     conversation with the next message. It is started before the old one is closed,
     so a failure leaves the conversation as it was.
 
-    The same goes for Confirm's "Open web" switch (GN-193, `open_web`): a running
-    container cannot change its network, so a new one starts with the other one.
+    The same goes for the "Open web" switch of Confirm and All permissions (GN-193,
+    GN-200, `open_web`): a running container cannot change its network, so a new
+    one starts with the other one. A mode change keeps the switch as it was.
     """
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
@@ -1262,7 +1265,7 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     work_folder = (folders.get(folder_key) or {}).get("kind") == "folder"
     # In a work folder Confirm stays on this computer (GN-144 answer 4).
     mode = ctx.agent_chats.resolve_mode(chat.agent, mode, work_folder=work_folder)
-    open_web = open_web and mode == "confirm"
+    open_web = open_web and mode in WEB_SWITCH_MODES
     if mode == chat.mode and open_web == was_open:
         return JSONResponse(_chat_payload(chat))
     if chat.busy or chat.queue_state()["items"]:

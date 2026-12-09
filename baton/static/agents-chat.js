@@ -388,11 +388,12 @@
     }
     return sandboxReady ? "" : (root.dataset.sandboxSetup || T.full_off_agent || "");
   }
-  // Whether the chat (or the one about to start) runs Confirm in its container,
-  // where the "Open web" switch applies (GN-193).
+  // Whether the chat (or the one about to start) runs in a container, where the
+  // "Open web" switch applies: Confirm (GN-193) and All permissions (GN-200).
   function webSwitchApplies() {
+    if (chat) return (chat.mode === "confirm" || chat.mode === "full") && (!!chat.egress || !!chat.open_web);
+    if (fullRadio && fullRadio.checked) return !fullRadio.disabled;
     if (!containerConfirm) return false;
-    if (chat) return chat.mode === "confirm" && (!!chat.egress || !!chat.open_web);
     return !!(confirmRadio && confirmRadio.checked) && !hostOnly();
   }
   function webOn() {
@@ -955,7 +956,7 @@
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () {
           if (hostRadio && hostRadio.checked) return T.host_label;
-          if (fullRadio && fullRadio.checked) return T.full_label;
+          if (fullRadio && fullRadio.checked) return webOn() ? T.full_label + " · " + T.open_web_label : T.full_label;
           return webOn() ? T.confirm_label + " · " + T.open_web_label : T.confirm_label;
         },
         tone: function () {
@@ -1000,8 +1001,9 @@
             });
             body.appendChild(row);
           });
-          // GN-193: "Open web" for Confirm in the container, off by default. In a
-          // running chat it is a new container with the other network, like a mode.
+          // GN-193, GN-200: "Open web" for Confirm and All permissions in the container,
+          // off by default. In a running chat it is a new container with the other
+          // network, like a mode.
           if (!workFolder && webSwitchApplies()) {
             var on = webOn();
             var wrow = el("button", "cc-pop-mode cc-pop-web" + (on ? " is-active is-warn" : ""));
@@ -1453,7 +1455,7 @@
     chat = await api("/api/agents", {
       agent: agent, model: modelSel.value, effort: effortSel.value,
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
-      open_web: !!(mode && mode.value === "confirm" && webOn()),
+      open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
       resume: resumeSel ? resumeSel.value : "",
       thread_id: threadId || ""
     });

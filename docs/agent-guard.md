@@ -321,6 +321,32 @@ Both images rebuilt from `main`; a Confirm chat with Claude Code on `Marcobm1/pi
 
 The switch shows as "Confirmar ? Web abierta" in the composer and a WEB ABIERTA badge in the header, and opens a new session. Note: the agents image has no `pip` on the PATH; PyPI itself is reachable.
 
+### All permissions (GN-201, 2026-12-09)
+
+The same table for GN-200, with the images from GN-197 (GN-200 changed Python only)
+and the code of `main` at #329. Two All permissions chats with Claude Code (Sonnet)
+on `Marcobm1/pilot-sandbox`, opened through `AgentChats.create(mode="full",
+open_web=...)`, the code path the `/chat` page uses; the agent ran each command with
+its Bash tool, and `docker exec` in the same container gave the same results.
+
+| Command | Open web off | Open web on |
+| --- | --- | --- |
+| `curl -sSI https://example.com` | refused by the proxy (`CONNECT tunnel failed, response 403`) | `HTTP/2 200` |
+| `curl -sSI https://pypi.org/simple/requests/` | `HTTP/2 200` (through the proxy) | `HTTP/2 200` |
+| `git remote add backup https://example.org/x.git` | refused by the baked hook (`PreToolUse:Bash hook error: [python3 -I /etc/agent-guard/agent_guard.py hook ...]`) | refused by the same hook |
+
+- Off: the container sat only on its own `baton-sandbox-<id>-net` network; on: only on
+  Docker's `bridge`, with no route. Both containers and the route's network were gone
+  after the chat closed, and `pilot-sandbox` kept `origin` as its only remote.
+- The page, rendered with Chromium (English, desktop and phone, the fake Codex of the
+  GN-193 browser check): after choosing All permissions and turning the switch on, the
+  mode chip reads "All permissions · Open web" before and after the first message, and
+  the top bar shows `OPEN WEB` next to `ALL PERMISSIONS · DOCKER` (hidden on a phone, as
+  all top-bar badges).
+- Not checked live: the switch in a running chat restarting the container (covered by
+  `tests/test_gn200_full_egress.py` and, for Confirm, by GN-197), Codex, Gemini and
+  OpenCode with a local model.
+
 ## Verification
 
 `tests/test_gn191_agent_guard.py` replays the attack against local bare

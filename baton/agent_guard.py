@@ -358,6 +358,27 @@ PROTECTED_FRAGMENTS = ("/.agent-guard", "/.claude/settings.json", "/.claude/sett
                        "/.codex/config.toml", "/.codex/hooks.json", "/.codex/rules/", "/.gitconfig",
                        "/.config/git/")
 IOC_HOSTS = ("gitcopies.com",)
+# GN-199: `git config --get core.hooksPath` only reads; it must not be refused.
+_CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin", "--show-scope"}
+# GN-199: an interpreter or a heredoc body often merely *mentions* a guard path
+# (an agent editing docs, tests or this hook's source). There, only a write that
+# targets the path counts: open('<path>', ...), Path('<path>'), > <path>, Set-Content <path>.
+_INTERPRETERS = {"python", "python3", "py", "node", "perl", "ruby", "deno", "bun"}
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.S | re.M)
+_WRITE_TARGET = re.compile(
+    r"""(?:\b(?:open|Path|write_text|write_bytes|copy\w*|move|rename|unlink|remove|rmtree)\s*\(\s*[rRbBuUfF]*['"]"""
+    r"""(?P<a>[^'"]+)['"])|(?:(?:Set-Content|Add-Content|Out-File|Remove-Item|Copy-Item|Move-Item|New-Item|>>?)"""
+    r"""\s*(?:-\w+\s+)*['"]?(?P<b>[^\s'";|]+))""", re.I)
+
+
+def _targets_protected(text: str) -> bool:
+    for m in _WRITE_TARGET.finditer(text):
+        path = "/" + (m.group("a") or m.group("b") or "").replace("\\", "/").lower().lstrip("/")
+        if any(f in path for f in PROTECTED_FRAGMENTS):
+            return True
+    return False
+
+
 # A word is a run of quoted and unquoted pieces with no blank between them, so
 # `url."https://x/".insteadOf` stays one word, as the shell would see it.
 _TOKEN = re.compile(r'\|\||&&|[;|&\n]|(?:"(?:[^"\\]|\\.)*"|\'[^\']*\'|[^\s;|&"\'])+')
@@ -416,7 +437,8 @@ def _check_git(args: list[str], allowed_remotes: Sequence[str]) -> Verdict | Non
     sub, rest = args[i].lower(), args[i + 1:]
     if sub == "remote" and any(a.lower() in ("add", "set-url", "rename") for a in rest):
         return Verdict("git_remote", "anadir o cambiar un remoto de git esta bloqueado por defecto")
-    if sub == "config" and any(_RISKY_CONFIG.match(a.split("=", 1)[0]) for a in rest):
+    reads_only = bool({a.lower() for a in rest} & _CONFIG_READS) or (rest[:1] in (["get"], ["list"]))
+    if sub == "config" and not reads_only and any(_RISKY_CONFIG.match(a.split("=", 1)[0]) for a in rest):
         return Verdict("git_config", "esa clave de git config cambia a donde va un push o salta el hook")
     if sub != "push":
         return None
@@ -466,6 +488,16 @@ def check_patch(patch: str) -> Verdict | None:
 def check_command(command: str, allowed_remotes: Sequence[str] = ALLOWED_PUSH_REMOTES,
                   _depth: int = 0) -> Verdict | None:
     """Why this shell command must not run, or None. Bash, PowerShell and cmd alike."""
+    bodies = [m.group(3) for m in _HEREDOC.finditer(command)]
+    if bodies:
+        if any(_targets_protected(b) for b in bodies):
+            return Verdict("protected_file", "ese script escribe en la configuracion de agent-guard, git o los agentes")
+        for b in bodies:    # a heredoc fed to a shell is still a script: check its git commands
+            if any(_base(line.split(" ", 1)[0]) == "git" for line in b.splitlines() if line.strip()):
+                v = check_command(b, allowed_remotes, _depth + 1) if _depth < 3 else None
+                if v:
+                    return v
+        command = _HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], command)
     for seg in _segments(command):
         names = [_base(t) for t in seg]
         low = " ".join(seg).lower()
@@ -481,8 +513,13 @@ def check_command(command: str, allowed_remotes: Sequence[str] = ALLOWED_PUSH_RE
                         return v
         text = " ".join(_unquote(t) for t in seg).replace("\\", "/").lower()
         writes = any(">" in t for t in seg if not t.startswith(("'", '"')))
-        if any(f in text for f in PROTECTED_FRAGMENTS) and (names[0] not in _READ_ONLY or writes):
-            return Verdict("protected_file", "ese comando toca la configuracion de agent-guard, git o los agentes")
+        if any(f in text for f in PROTECTED_FRAGMENTS):
+            if names[0] in _INTERPRETERS:
+                touches = writes or _targets_protected(" ".join(_unquote(t) for t in seg))
+            else:
+                touches = names[0] not in _READ_ONLY or writes
+            if touches:
+                return Verdict("protected_file", "ese comando toca la configuracion de agent-guard, git o los agentes")
         if "git" in names:
             k = names.index("git")
             v = _check_git([_unquote(t) for t in seg[k + 1:]], allowed_remotes)

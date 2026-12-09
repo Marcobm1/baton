@@ -301,6 +301,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-192] 2026-12-09 Agent hooks and rules against the gitcopies.com lure: web content is data ([docs](docs/agent-guard.md#layer-2-the-agents-own-hooks-and-rules-gn-192))
 - [x] [GN-194] 2026-12-09 Huo watches agent-guard: Telegram alert and `/machines` card (after: GN-191)
 - [x] [GN-193] 2026-12-09 agent-guard inside the Docker sandboxes; Confirm leaves the open network
+- [x] [GN-199] 2026-12-09 agent-guard lets `git config` reads and mere mentions of its paths through ([docs](docs/agent-guard.md#tuning-after-the-first-batch-gn-199-2026-12-09))
 
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`

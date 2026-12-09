@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-09: GN-193: agent-guard baked into both sandbox images as root; Confirm's container reaches only its provider, GitHub and PyPI/npm, with a per-chat "Open web" switch, off by default ([docs](docs/agent-guard.md#inside-the-docker-sandboxes-gn-193-2026-12-09)).
 - 2026-12-09: GN-194: Huo audits agent-guard every 10 min; refused pushes, blocked commands and unapproved new remotes alert on Telegram and `/machines`, never snoozable ([docs](docs/agent-guard.md#huo-watches-the-guard-gn-194-2026-12-09)).
 - 2026-12-09: GN-189: snooze one machine alert kind for 1 h, 4 h or until 08:00 from Telegram or `/machines`; still recorded and shown, no message sent; new logins never ([docs](docs/machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09)).
-- 2026-12-09: GN-190: a configured llama-server with a models.json `-m` file counts as known GPU use even if started by hand; the unusual-GPU alert names the GPU's processes (name, PID).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -44,12 +44,12 @@ links:
 - [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
   Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
   `git push backup --all` should be refused and leave a `command_blocked` line in `~/.agent-guard/events.log`.
-- [ ] [GN-193] agent-guard inside the Docker sandboxes; Confirm leaves the open network (after: GN-192)
-  Bake the pre-push hook, an allowlist and the agents' PreToolUse hook into the agents' images (system gitconfig,
-  Claude managed settings, Codex system hooks). Confirm's container uses the HU-10 egress route: provider hosts,
-  github.com and the package registries; an "Open web" switch per chat, off by default and shown on the chat
-  (decision 2026-12-09). Check: tests for the docker args and images, `pytest -q`, `ruff check baton tests`.
-  Recommended: claude-code, opus, high
+- [ ] [GN-197] (Marco) Rebuild both sandbox images and live-check GN-193 (after: GN-193)
+  `docker build` both images, then a Confirm chat (Claude Code, Codex): `curl -sI https://example.com` refused,
+  `pip download requests` works, `git push backup --all` refused by the hook; with Open web on, example.com answers.
+  Also: does Codex run the managed hook from `/etc/codex/requirements.toml` without `/hooks`? OpenCode local model works.
+- [ ] [GN-198] (Marco) Decide whether All permissions also leaves the open network (after: GN-193)
+  All permissions still has Docker's default network; the same route plus "Open web" would fit (docs/agent-guard.md).
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
@@ -65,9 +65,9 @@ links:
 - 2026-12-07 (claude-code): GN-140: "send at reset" is also saved in SQLite; after a restart only Claude Code and Codex chats resume and send, others get the card back; never sends if the owner wrote since ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-193: `agent_guard.image_setup` + `image-setup` command, system allowlist in pre-push, both Dockerfiles; `confirm_hosts`, proxy `--forward`, Confirm route in `AgentChats.create` (`open_web`), switch and badge in `/chat`; tests in `tests/test_gn193_sandbox_guard.py`.
 - 2026-12-09 (claude-code): GN-194: `guard_watch.py` (`GuardWatch`, minute tick, every 10 min), `AlertEngine.open_event`, `guard_*` alert kinds, /machines card, `BATON_GUARD_WATCH=0`; tests in `tests/test_gn194_guard_watch.py`.
 - 2026-12-09 (claude-code): GN-190: `_runs_a_known_model` in `models.py`, `parse_gpu_apps`/`apps` in `machines.py`, process names in the `gpu_unusual` message; tests in `tests/test_gn190_external_model.py`.
 - 2026-12-09 (claude-code): GN-189: `alert_snooze.py`, `alert_snoozes` table, `AlertEngine.snooze/unsnooze/active_snoozes`, `TelegramApprovals.snooze_buttons`, `/machines` snooze and Unmute; tests in `tests/test_gn189_alert_snooze.py`. Added GN-196.
 - 2026-12-09 (claude-code): GN-188: `tests/test_gn188_prompt_link_browser.py` (opt-in, desktop and mobile).
 - 2026-12-09 (claude-code): GN-192: PreToolUse hook (`check_command`, `hook_main`), `install_agents`, Claude deny rules, Codex `agent-guard.rules`, `baton guard install --agents`; tests in `tests/test_gn192_agent_hooks.py`.
-- 2026-12-09 (claude-code): GN-191: `agent_guard.py`, `git_hooks/pre-push`, `baton guard install/audit/check-remote`; tests in `tests/test_gn191_agent_guard.py`.

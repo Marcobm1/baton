@@ -16,6 +16,10 @@ only (HTTPS tunnels), and only when:
   metadata addresses), and the tunnel goes to the address that was checked.
 
 Every decision is printed as one JSON line, so `docker logs` is the evidence.
+
+`--forward` (GN-193) adds plain TCP forwards, one per port, from the proxy to
+the same port on this computer (`host.docker.internal`): a Confirm chat with a
+local model reaches its `llama-server` that way and nothing else on the host.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ import select
 import socket
 import socketserver
 import sys
+import threading
 
 READY_LINE = "egress-proxy ready"
 _MAX_HEADER = 8192
@@ -171,6 +176,40 @@ class _Server(socketserver.ThreadingTCPServer):
         super().__init__(address, _Handler)
 
 
+class _ForwardHandler(socketserver.BaseRequestHandler):
+    server: _ForwardServer
+
+    def handle(self) -> None:
+        target = (self.server.target_host, self.server.target_port)
+        try:
+            upstream = socket.create_connection(target, timeout=15)
+        except OSError:
+            _log("deny", target[0], target[1], "local model unreachable")
+            return
+        upstream.settimeout(None)
+        try:
+            _pipe(self.request, upstream)
+        except OSError:  # silent: either side closed the connection
+            pass
+        finally:
+            upstream.close()
+
+
+class _ForwardServer(socketserver.ThreadingTCPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def __init__(self, address, target_host: str, target_port: int):
+        self.target_host = target_host
+        self.target_port = target_port
+        super().__init__(address, _ForwardHandler)
+
+
+def make_forward_server(bind: str, port: int, target_host: str, target_port: int | None = None) -> _ForwardServer:
+    """A plain TCP forward from `bind:port` to `target_host:target_port` (same port by default)."""
+    return _ForwardServer((bind, port), target_host, target_port or port)
+
+
 def make_server(bind: str, port: int, allow: tuple[str, ...], *, ports: frozenset[int] = frozenset({443}),
                 allow_private: bool = False) -> _Server:
     return _Server((bind, port), tuple(allow), ports, allow_private)
@@ -182,11 +221,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=3128)
     parser.add_argument("--allow", default="", help="comma-separated host names or .suffixes")
     parser.add_argument("--ports", default="443", help="comma-separated destination ports")
+    parser.add_argument("--forward", default="", help="comma-separated ports forwarded to --forward-host")
+    parser.add_argument("--forward-host", default="host.docker.internal")
     args = parser.parse_args(argv)
     allow = tuple(h.strip() for h in args.allow.split(",") if h.strip())
     ports = frozenset(int(p) for p in args.ports.split(",") if p.strip())
+    forwards = sorted({int(p) for p in args.forward.split(",") if p.strip()})
     server = make_server(args.bind, args.port, allow, ports=ports)
-    print(READY_LINE, json.dumps({"allow": list(allow), "ports": sorted(ports)}), flush=True)
+    for fport in forwards:
+        fwd = make_forward_server(args.bind, fport, args.forward_host)
+        threading.Thread(target=fwd.serve_forever, daemon=True, name=f"forward-{fport}").start()
+    print(READY_LINE, json.dumps({"allow": list(allow), "ports": sorted(ports), "forward": forwards}), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

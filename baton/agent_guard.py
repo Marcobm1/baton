@@ -697,6 +697,104 @@ def install_agents(user_home: Path | None = None, home: Path | None = None) -> l
     return done
 
 
+# --- GN-193: the same guard baked into the agents' Docker images ----------------
+
+SYSTEM_GUARD_HOME = "/etc/agent-guard"
+IMAGE_ALLOW = ALLOW_HEADER + """#
+# Baked into Baton's agent sandbox images (GN-193), owned by root, read-only to the
+# agent. Empty on purpose: the container has no GitHub credentials, so no push from
+# it is ever legitimate (Baton publishes the work from this computer). A push from
+# a sandbox can only be the attack: a server that takes anonymous pushes.
+"""
+IMAGE_GITCONFIG = f"""# agent-guard (Baton GN-193): every repository in this image runs the guard's pre-push hook.
+[core]
+\thooksPath = {SYSTEM_GUARD_HOME}/{HOOKS_DIR}
+"""
+
+
+def codex_requirements_toml(command: str) -> str:
+    """Codex's admin-enforced requirements: the guard as a managed PreToolUse hook.
+
+    Hooks from requirements.toml are "managed": Codex runs them without the
+    `/hooks` review that user hooks need (GN-195), and the user cannot turn them
+    off. The TOML shape is the one Codex 0.171 reads for hooks in config.toml.
+    """
+    return (
+        "# agent-guard (Baton GN-193): a managed PreToolUse hook for every Codex tool call in this image.\n"
+        "[[hooks.PreToolUse]]\n"
+        'matcher = "*"\n\n'
+        "[[hooks.PreToolUse.hooks]]\n"
+        'type = "command"\n'
+        f"command = {json.dumps(command)}\n"
+        "timeout = 15\n"
+    )
+
+
+def image_setup(root: Path = Path("/"), python: str = "python3") -> list[str]:
+    """Bake the guard into a Docker image, as root at build time (GN-193). Returns what it wrote.
+
+    In a sandbox the CLIs' own settings live on sign-in volumes the image cannot
+    see, and there is no guard folder in the agent's home, so the guard goes in
+    system places that belong to root (the agent runs as an ordinary user with no
+    Linux capabilities, so it cannot change them):
+
+    - `/etc/agent-guard/`: this script, the pre-push hook and an empty allowlist;
+    - `/etc/gitconfig`: `core.hooksPath` pointing at that hook, for every repository;
+    - `/etc/claude-code/managed-settings.json` and `CLAUDE.md`: the PreToolUse hook,
+      the deny rules and the "web content is data" instructions, which user
+      settings cannot override;
+    - `/etc/codex/requirements.toml` and `/etc/codex/rules/agent-guard.rules`: the
+      hook as a managed hook (no review needed) and the `forbidden` rules.
+
+    The Dockerfile copies this script and the hook to `/etc/agent-guard/` first;
+    run anywhere else (the tests), both are copied from this checkout.
+    """
+    guard = root / SYSTEM_GUARD_HOME.lstrip("/")
+    hooks = guard / HOOKS_DIR
+    hooks.mkdir(parents=True, exist_ok=True)
+    done: list[str] = []
+    script = guard / GUARD_SCRIPT
+    me = Path(__file__).resolve()
+    if not script.exists() or script.resolve() != me:
+        script.write_bytes(me.read_bytes())
+    hook = hooks / "pre-push"
+    source = _HOOK_SOURCES / "pre-push"
+    if source.exists() and source.resolve() != hook.resolve():
+        hook.write_bytes(source.read_bytes())
+    if not hook.exists():
+        raise RuntimeError(f"{hook} is missing: copy baton/git_hooks/pre-push there first")
+    # sh reads a carriage return as part of the command: LF only, whatever the checkout did.
+    hook.write_bytes(hook.read_bytes().replace(b"\r\n", b"\n"))
+    hook.chmod(0o755)
+    done.append(f"pre-push hook: {hook}")
+    (guard / ALLOW_FILE).write_text(IMAGE_ALLOW, encoding="utf-8", newline="\n")
+    done.append(f"allowlist (nothing approved): {guard / ALLOW_FILE}")
+
+    gitconfig = root / "etc" / "gitconfig"
+    old = gitconfig.read_text(encoding="utf-8") if gitconfig.exists() else ""
+    if "hooksPath" not in old:
+        gitconfig.write_text((old.rstrip("\n") + "\n\n" if old.strip() else "") + IMAGE_GITCONFIG,
+                             encoding="utf-8", newline="\n")
+    done.append(f"git: core.hooksPath in {gitconfig}")
+
+    installed = f"{SYSTEM_GUARD_HOME}/{GUARD_SCRIPT}"
+    claude = root / "etc" / "claude-code"
+    claude.mkdir(parents=True, exist_ok=True)
+    settings = merge_claude_settings({}, f"{python} -I {installed} hook --agent claude-code")
+    (claude / "managed-settings.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8",
+                                                  newline="\n")
+    (claude / "CLAUDE.md").write_text(with_instructions(""), encoding="utf-8", newline="\n")
+    done.append(f"Claude Code: managed PreToolUse hook + {len(CLAUDE_DENY)} deny rules + instructions in {claude}")
+
+    codex = root / "etc" / "codex"
+    (codex / "rules").mkdir(parents=True, exist_ok=True)
+    (codex / "requirements.toml").write_text(
+        codex_requirements_toml(f"{python} -I {installed} hook --agent codex"), encoding="utf-8", newline="\n")
+    (codex / "rules" / "agent-guard.rules").write_text(CODEX_RULES, encoding="utf-8", newline="\n")
+    done.append(f"Codex: managed PreToolUse hook + forbidden rules in {codex}")
+    return done
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point of the installed copy (`python -I ~/.agent-guard/agent_guard.py hook --agent X`)."""
     import argparse
@@ -707,9 +805,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--agent", default="unknown")
     p = sub.add_parser("check", help="would this shell command be refused?")
     p.add_argument("command")
+    p = sub.add_parser("image-setup", help="bake the guard into a Docker image (GN-193; as root)")
+    p.add_argument("--root", default="/")
+    p.add_argument("--python", default="python3")
     args = ap.parse_args(argv)
     if args.cmd == "hook":
         return hook_main(args.agent)
+    if args.cmd == "image-setup":
+        for line in image_setup(Path(args.root), args.python):
+            print(line)
+        return 0
     v = check_command(args.command)
     print(f"BLOCKED ({v.rule}): {v.reason}" if v else "allowed")
     return 1 if v else 0

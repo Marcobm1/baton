@@ -21,6 +21,13 @@ RUN apt-get update \
     && chown agent:agent /workspace \
     && chown -R agent:agent /home/agent/.local
 
+# agent-guard (GN-193): the pre-push hook for every repository with an allowlist that
+# approves nothing, owned by root. OpenCode has no PreToolUse hook; its `baton` and
+# `baton-chat` rules already deny git push and git remote.
+COPY baton/agent_guard.py /etc/agent-guard/agent_guard.py
+COPY baton/git_hooks/pre-push /etc/agent-guard/hooks/pre-push
+RUN python3 -I /etc/agent-guard/agent_guard.py image-setup
+
 USER agent
 WORKDIR /workspace
 

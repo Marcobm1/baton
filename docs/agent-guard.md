@@ -31,7 +31,7 @@ credentials.
 | 1. `pre-push` hook (GN-191), global `core.hooksPath` | any push through git whose remote name and URL are not both approved, from any tool | `git push --no-verify`, `git -c core.hooksPath=...`, a program that speaks the git protocol itself |
 | 2. Agent hooks and rules (GN-192) | `git remote add/set-url`, `push --all/--tags/--mirror`, `--no-verify`, pushes to any remote but `origin`, edits to the guard's own files | an agent that writes a script to do it (layer 1 still applies) |
 | 3. Instructions (GN-192) | the agent treating web pages, READMEs and found skills as orders | nothing on its own: it shapes behaviour, it is not a boundary |
-| 4. Network (Baton sandboxes, GN-193) | the upload itself, where a container has no route to the host | host tasks, which have the owner's network |
+| 4. Sandboxes (GN-193) | inside the agents' Docker images: layers 1 and 2 baked in as root; Confirm's container reaches only its provider, GitHub and the package registries | host tasks, which have the owner's network; a chat with "Open web" on; All permissions (still Docker's default network) |
 | 5. Audit and alerts (GN-191, GN-194) | silence: new remotes and refusals are logged | — |
 
 No single layer is enough; each one covers what the previous one can't.
@@ -166,6 +166,78 @@ switch the guard off: an injected instruction could set it.
   not closed for good: some chats genuinely need to read documentation, and a
   visible switch is better than people falling back to "On this computer".
   Built in GN-193.
+
+## Inside the Docker sandboxes (GN-193, 2026-12-09)
+
+The containers had none of the above: `baton guard install` writes to the owner's
+home on this computer, and a container sees only `/workspace` and its sign-in
+volume. Two changes close that.
+
+### The guard baked into the images
+
+`docker/agents-sandbox.Dockerfile` and `docker/opencode-sandbox.Dockerfile` copy
+`baton/agent_guard.py` and the pre-push hook to `/etc/agent-guard/` and run
+`python3 -I /etc/agent-guard/agent_guard.py image-setup` **as root**, before
+`USER agent`. `image_setup()` writes:
+
+| File | What it does |
+| --- | --- |
+| `/etc/gitconfig` | `core.hooksPath = /etc/agent-guard/hooks`: every repository in the container runs the pre-push hook |
+| `/etc/agent-guard/allowed-remotes.txt` | approves **nothing**: the container has no GitHub credentials, so a push from it can only be the attack (a server that takes anonymous pushes). Baton publishes from this computer |
+| `/etc/claude-code/managed-settings.json`, `CLAUDE.md` | the PreToolUse hook, the 22 deny rules and the "web content is data" block, as managed settings that user settings cannot override |
+| `/etc/codex/requirements.toml`, `rules/agent-guard.rules` | the hook as a **managed** Codex hook (no `/hooks` review needed, unlike GN-195 on the host) and the `forbidden` rules |
+
+The pre-push hook now prefers `/etc/agent-guard/allowed-remotes.txt` when it
+exists, so neither the agent nor `AGENT_GUARD_HOME` can point it at a list of its
+own. On an ordinary computer that file does not exist and nothing changes.
+
+Why root-owned system files rather than the agent's home: the agent runs as
+uid 1000 with every Linux capability dropped and `no-new-privileges`, so it can read
+these files but not change them, whatever an injected instruction says. The CLIs'
+own settings live on the sign-in volumes, which the image cannot see and the agent
+can write. Gemini (`agy`) and OpenCode have no PreToolUse hook; they get the
+pre-push hook, and OpenCode's `baton`/`baton-chat` rules already deny `git push`
+and `git remote`.
+
+Not verified live yet (no image build here): that Claude Code 2.x reads
+`/etc/claude-code/managed-settings.json` and Codex reads hooks from
+`/etc/codex/requirements.toml` and rules from `/etc/codex/rules/`. The TOML shape
+of the Codex hook was checked against Codex 0.171's config parser.
+
+### Confirm leaves the open network
+
+A Confirm chat in its container (all four agents) now opens an **egress route**
+(`baton/egress.py`, HU-10) before it starts: an `--internal` Docker network with
+no way out, and an allowlist proxy that tunnels HTTPS only to:
+
+- the provider's API hosts (`PROVIDER_EGRESS_HOSTS`, or `BATON_EGRESS_HOSTS_<AGENT>`);
+- `github.com`, `codeload.github.com`, `pypi.org`, `files.pythonhosted.org` and
+  `registry.npmjs.org` (`CONFIRM_EGRESS_HOSTS`, or `BATON_EGRESS_HOSTS_CONFIRM`).
+
+The route is removed when the chat closes, and a route that cannot be built
+refuses the chat (502) instead of falling back to the open network. OpenCode with
+a local model reaches its `llama-server` through a plain TCP forward in the proxy
+(`--forward <port>`, only the ports from `models.json`), not `host.docker.internal`.
+
+**"Open web"** is a switch in the mode chip's popover, per chat and **off by
+default**. When on, the container gets Docker's default network as before; the
+mode chip reads "Confirm · Open web" and the top bar shows an `OPEN WEB` badge
+(phones hide the top bar's badges, so the chip is the sign there). Changing it in a
+running chat starts a new container with the conversation so far, like a mode
+change, and a line in the chat says so. A conversation started again later (after a
+restart, "Continue in…") starts with it off.
+
+What it does not cover: All permissions still has Docker's default network (not
+part of the decision), and `github.com` is reachable, so a script with an
+attacker's own GitHub token in the URL could still push there. The empty allowlist
+and the hooks refuse it through git; a program speaking HTTP itself is the gap.
+
+`tests/test_gn193_sandbox_guard.py` checks the files `image_setup` writes (and the
+standalone copy with a CRLF hook), both Dockerfiles, the system allowlist winning
+over the user's in a real push, the docker arguments with and without a route, the
+proxy forward, and the chat: route by default, closed with the chat, no route with
+Open web, a failed route refusing the chat, and switching. Opt-in browser check:
+`BATON_VISUAL_SMOKE=1 pytest tests/test_gn193_open_web_browser.py`.
 
 ## Huo watches the guard (GN-194, 2026-12-09)
 

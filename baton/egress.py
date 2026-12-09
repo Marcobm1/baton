@@ -20,6 +20,11 @@ the internal network's DNS does not answer outside names (CVE-2024-29018);
 The allowlist is the provider's own API hosts (`PROVIDER_EGRESS_HOSTS`, or the
 owner's `BATON_EGRESS_HOSTS_<AGENT>` override) plus the hosts a task's
 `network_fetch` grants name. Everything else is refused and logged.
+
+Since GN-193 (2026-12-09) a chat in Confirm uses the same kind of route: its
+provider plus GitHub and the package registries (`confirm_hosts`). A local
+model on this computer is reached through a plain TCP forward in the proxy to
+one `llama-server` port (`EgressRoute.local_ports`), never through the allowlist.
 """
 
 from __future__ import annotations
@@ -52,6 +57,14 @@ PROVIDER_EGRESS_HOSTS: dict[str, tuple[str, ...]] = {
     "gemini": ("cloudcode-pa.googleapis.com", "oauth2.googleapis.com", "generativelanguage.googleapis.com"),
     "opencode": ("opencode.ai", "models.dev"),
 }
+# Confirm's container (GN-193) also reaches GitHub (clone, fetch) and the package
+# registries (pip, npm), and nothing else. The owner can replace the list with
+# BATON_EGRESS_HOSTS_CONFIRM; the chat's "Open web" switch gives the open network.
+CONFIRM_EGRESS_HOSTS: tuple[str, ...] = (
+    "github.com", "codeload.github.com",
+    "pypi.org", "files.pythonhosted.org",
+    "registry.npmjs.org",
+)
 # Never on an allowlist, whatever the override says: the host itself and cloud metadata.
 _NEVER = ("host.docker.internal", "gateway.docker.internal", "metadata.google.internal", "localhost")
 _HOST_RE = re.compile(r"^\.?(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
@@ -88,6 +101,28 @@ def provider_hosts(agent: str, environ: Mapping[str, str] | None = None) -> tupl
     return _clean_hosts(PROVIDER_EGRESS_HOSTS.get(agent, ()))
 
 
+def confirm_hosts(environ: Mapping[str, str] | None = None) -> tuple[str, ...]:
+    """What a Confirm chat may reach besides its provider (GN-193; owner override first)."""
+    env = os.environ if environ is None else environ
+    override = env.get(_env_key("confirm"), "").strip()
+    if override:
+        return _clean_hosts(override.split(","))
+    return _clean_hosts(CONFIRM_EGRESS_HOSTS)
+
+
+def clean_ports(ports: Iterable[object]) -> tuple[int, ...]:
+    """Local-model ports a route may forward to this computer: real TCP ports, not the proxy's own."""
+    out: list[int] = []
+    for raw in ports:
+        try:
+            port = int(str(raw).strip())
+        except (TypeError, ValueError):
+            continue
+        if 0 < port < 65536 and port != PROXY_PORT:
+            out.append(port)
+    return tuple(sorted(set(out)))
+
+
 def allowlist(agent: str, extra_hosts: Iterable[str] = (), environ: Mapping[str, str] | None = None
               ) -> tuple[str, ...]:
     """Provider hosts plus the task's granted `network_fetch` hosts."""
@@ -101,6 +136,9 @@ class EgressRoute:
     network: str
     proxy_name: str
     hosts: tuple[str, ...]
+    # GN-193: this computer's llama-server ports the proxy forwards (Confirm with a
+    # local model). The container talks to `<proxy_name>:<port>` instead of the host.
+    local_ports: tuple[int, ...] = ()
 
     @property
     def proxy_url(self) -> str:
@@ -114,6 +152,10 @@ class EgressRoute:
             args.extend(["-e", f"{key}={url}"])
         # Node 22+ only reads the proxy variables with this switch on.
         args.extend(["-e", "NODE_USE_ENV_PROXY=1"])
+        if self.local_ports:
+            # A local model is plain HTTP straight to the proxy's forward, not a tunnel.
+            for key in ("NO_PROXY", "no_proxy"):
+                args.extend(["-e", f"{key}={self.proxy_name}"])
         return args
 
 
@@ -158,19 +200,30 @@ class EgressGateway:
         return allowlist(agent, extra_hosts, self._environ)
 
     def proxy_command(self, route: EgressRoute, image: str) -> list[str]:
-        """The proxy container: same hardening as the sandbox, read-only root, tiny caps."""
-        return [
+        """The proxy container: same hardening as the sandbox, read-only root, tiny caps.
+
+        With `local_ports` it also forwards those ports to this computer
+        (`host.docker.internal`), the only thing on the host it can reach."""
+        argv = [
             self._exe(), "run", "-d", "--rm", "--init",
             "--name", route.proxy_name, "--label", EGRESS_LABEL,
             "--network", route.network,
             "--cap-drop=ALL", "--security-opt=no-new-privileges:true",
             "--pids-limit=64", "--memory=256m", "--read-only",
+        ]
+        if route.local_ports:
+            argv.append("--add-host=host.docker.internal:host-gateway")
+        argv.extend([
             "--entrypoint", "python3", image,
             "-I", "-c", _PROXY_SOURCE.read_text(encoding="utf-8"),
             "--port", str(PROXY_PORT), "--allow", ",".join(route.hosts),
-        ]
+        ])
+        if route.local_ports:
+            argv.extend(["--forward", ",".join(str(p) for p in route.local_ports)])
+        return argv
 
-    def open(self, agent: str, name: str, image: str, extra_hosts: Iterable[str] = ()) -> EgressRoute:
+    def open(self, agent: str, name: str, image: str, extra_hosts: Iterable[str] = (),
+             local_ports: Iterable[object] = ()) -> EgressRoute:
         """Create the internal network and start its proxy. Raises EgressError."""
         hosts = self.hosts(agent, extra_hosts)
         if not hosts:
@@ -178,7 +231,8 @@ class EgressGateway:
         if not self._swept:
             self._swept = True
             self.sweep()
-        route = EgressRoute(network=f"{name}-net", proxy_name=f"{name}-egress", hosts=hosts)
+        route = EgressRoute(network=f"{name}-net", proxy_name=f"{name}-egress", hosts=hosts,
+                            local_ports=clean_ports(local_ports))
         exe = self._exe()
         steps = [
             [exe, "network", "create", "--internal", "--label", EGRESS_LABEL, route.network],

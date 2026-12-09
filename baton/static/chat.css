@@ -339,7 +339,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ag-full-badge { display: inline-block; margin-left: .4rem; padding: .1rem .45rem; border-radius: 999px;
                  background: var(--bad); color: var(--on-accent); font: 700 .66rem var(--mono); letter-spacing: .06em;
                  vertical-align: middle; }
-.ag-full-badge.is-host { background: var(--warn); }
+.ag-full-badge.is-host, .ag-full-badge.is-web { background: var(--warn); }
 .ag-full-badge[hidden] { display: none; }
 .ag-fixed { margin: 0; display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap;
             padding: .45rem .75rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm); }

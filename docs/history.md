@@ -768,3 +768,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-08: GN-178: Confirm for Claude Code and Codex runs in the agent's container and still asks; "On this computer" (mode `host`) is explicit, and the only mode for work folders and host sessions ([docs](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 - 2026-12-07: GN-175: every 30 min Baton syncs its own left-open PRs whose only conflicts are STATUS.md files; one Telegram line when a queued map run waits over 30 min on one ([docs](docs/merge-reliability.md#gn-175)).
 - 2026-12-07: GN-176: a PR whose checks really fail gets one automatic fix round: a follow-up by the same agent from the PR's branch with the failing jobs' log tails; if it fails too, one Telegram line ([docs](docs/merge-reliability.md#gn-176)).
+
+## Archived from STATUS.md on 2026-12-09 (baton status compact)
+
+### Done recently
+- 2026-12-08: GN-164: "Fork from here" starts a linked chat (Claude/Codex fork their session from the last answer, else as text); "Ask aside" is a read-only, throwaway fork in a sheet ([docs](docs/agents-chat.md#fork-from-here-and-ask-aside-gn-164-2026-12-08)).
+
+### Log
+- 2026-12-08 (claude-code): GN-163: `chat_questions.py`, `ClaudeChat._ask`/`reply`, `POST /api/agents/{id}/question`, question card in `chat-common.js`, `kind` in `chat_approvals`, `Notifier.format_question`; AskUserQuestion on, stdio in Full mode; tests in `tests/test_gn163_ask_questions.py`.

@@ -1,0 +1,2 @@
+# Shell hooks run under sh: always LF, even on Windows checkouts (GN-191).
+baton/git_hooks/* text eol=lf

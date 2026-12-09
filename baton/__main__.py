@@ -362,6 +362,57 @@ def cmd_egress_check(args) -> int:
     return 0 if record["ok"] else 1
 
 
+def _guard_roots(args) -> list[Path]:
+    """Where `baton guard` looks for repositories: --root, else the local root and Baton's worktrees."""
+    if args.root:
+        return [Path(r) for r in args.root]
+    s = _settings()
+    roots = [Path(s.local_root)] if s.local_root else []
+    return roots + [s.data_dir / "worktrees"]
+
+
+def cmd_guard(args) -> int:
+    """GN-191: install or check agent-guard (approved git remotes, pre-push hook)."""
+    from . import agent_guard as g
+
+    if args.guard_cmd == "install":
+        owner = args.owner or _settings().owner
+        if not owner:
+            print("agent-guard: say whose GitHub repositories are approved with --owner (or BATON_OWNER).",
+                  file=sys.stderr)
+            return 1
+        try:
+            report = g.install_git(owner, _guard_roots(args), args.allow, force=args.force)
+        except RuntimeError as e:
+            print(f"agent-guard: {e}", file=sys.stderr)
+            return 1
+        print(f"Hooks: {report['hooks']} (git config --global core.hooksPath)")
+        print(f"Approved remotes ({report['allowlist']}), from {report['repos']} repositories:")
+        for rule in report["rules"]:
+            print(f"  {rule.line()}")
+        if report["review"]:
+            print("Other GitHub origins found, NOT approved (add them with --allow 'origin <url>' if you push there):")
+            for rule in report["review"]:
+                print(f"  {rule.line()}")
+        return 0
+    if args.guard_cmd == "check-remote":
+        ok = g.remote_allowed(args.name, args.url, g.load_allowlist())
+        print(f"{'allowed' if ok else 'BLOCKED'}: {args.name} -> {g.normalize_url(args.url)}")
+        return 0 if ok else 1
+    findings = g.audit(_guard_roots(args))
+    if args.json:
+        print(json.dumps(findings, indent=2))
+    else:
+        for f in findings:
+            where = f.get("repo", "")
+            print(f"{f['kind']}: {where} {f.get('remote', '')} {f.get('url', f.get('detail', ''))}".rstrip())
+        if not findings:
+            print("agent-guard: nothing to report.")
+    serious = [f for f in findings if f["kind"] in ("hook_not_installed", "local_hooks_path")
+               or (f["kind"] == "remote_added" and not f.get("allowed"))]
+    return 1 if serious else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="baton", description="A shared project hub for you and your AI agents.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -460,6 +511,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("agent", choices=["claude-code", "codex", "gemini", "opencode"])
     p.add_argument("--image", default="", help="override Docker image (default: the agent's sandbox image)")
     p.set_defaults(fn=cmd_egress_check)
+
+    p = sub.add_parser("guard", help="agent-guard: only let pushes reach approved git remotes (GN-191)")
+    guard_sub = p.add_subparsers(dest="guard_cmd", required=True)
+    c = guard_sub.add_parser("install", help="install the global pre-push hook and the approved-remotes list")
+    c.add_argument("--owner", default="", help="GitHub owner whose repositories are approved (default: BATON_OWNER)")
+    c.add_argument("--allow", action="append", default=[], metavar="'NAME URL'",
+                   help="extra rule, e.g. 'origin github.com/someone/repo' (repeatable)")
+    c.add_argument("--root", action="append", default=[], help="folder to scan for repositories (repeatable)")
+    c.add_argument("--force", action="store_true", help="replace another core.hooksPath and rewrite the list")
+    c.set_defaults(fn=cmd_guard)
+    c = guard_sub.add_parser("audit", help="list remotes, record new ones, check the hook is in place")
+    c.add_argument("--root", action="append", default=[], help="folder to scan for repositories (repeatable)")
+    c.add_argument("--json", action="store_true")
+    c.set_defaults(fn=cmd_guard)
+    c = guard_sub.add_parser("check-remote", help="would a push to this remote be allowed?")
+    c.add_argument("name")
+    c.add_argument("url")
+    c.set_defaults(fn=cmd_guard)
 
     args = ap.parse_args(argv)
     return args.fn(args)

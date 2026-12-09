@@ -15,8 +15,8 @@ links:
 
 ## Done recently
 - 2026-12-09: GN-189: snooze one machine alert kind for 1 h, 4 h or until 08:00 from Telegram or `/machines`; still recorded and shown, no message sent; new logins never ([docs](docs/machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09)).
+- 2026-12-09: GN-190: a configured llama-server with a models.json `-m` file counts as known GPU use even if started by hand; the unusual-GPU alert names the GPU's processes (name, PID).
 - 2026-12-09: GN-188: opt-in browser test for prompt links (`BATON_VISUAL_SMOKE=1`): box filled, note shown, nothing sent, mode untouched.
-- 2026-12-09: GN-191: a global pre-push hook lets pushes reach only approved remotes (the gitcopies.com lure from Unit 42 is refused and logged); `baton guard` ([docs](docs/agent-guard.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -41,12 +41,7 @@ links:
   Check: `pytest -q` passes on a PC with agent-guard installed, `ruff check baton tests`.
   Recommended: claude-code, sonnet, medium
 ### Monitoring and alerts (MO)
-- [ ] [GN-190] Count a local model started outside Huo as known GPU use (after: GN-189)
-  `ModelManager.uses_gpu` also returns true when a running process is the configured `server` (llama-server) with a
-  `-m` file listed in models.json, even if Huo did not start it (e.g. a benchmark script). The unusual-GPU alert
-  names the process using the GPU (nvidia-smi compute apps: name and PID), so a truly unknown one stands out.
-  Check: tests with a fake process list and fake nvidia-smi output, `pytest -q`, `ruff check baton tests`.
-  Recommended: claude-code, sonnet, medium
+- [x] [GN-190] 2026-12-09 Count a local model started outside Huo as known GPU use (after: GN-189)
 ### Agent security (SE)
 - [ ] [GN-195] (Marco) Trust the agent-guard hook in Codex: run `codex`, type `/hooks`, trust it (after: GN-192)
   Codex skips user hooks until reviewed, and Huo runs `codex exec`. Then a Codex task asked to run
@@ -76,9 +71,9 @@ links:
 - 2026-12-07 (claude-code): GN-140: "send at reset" is also saved in SQLite; after a restart only Claude Code and Codex chats resume and send, others get the card back; never sends if the owner wrote since ([docs](docs/usage-limit.md)).
 
 ## Log
+- 2026-12-09 (claude-code): GN-190: `_runs_a_known_model` in `models.py`, `parse_gpu_apps`/`apps` in `machines.py`, process names in the `gpu_unusual` message; tests in `tests/test_gn190_external_model.py`.
 - 2026-12-09 (claude-code): GN-189: `alert_snooze.py`, `alert_snoozes` table, `AlertEngine.snooze/unsnooze/active_snoozes`, `TelegramApprovals.snooze_buttons`, `/machines` snooze and Unmute; tests in `tests/test_gn189_alert_snooze.py`. Added GN-196.
 - 2026-12-09 (claude-code): GN-188: `tests/test_gn188_prompt_link_browser.py` (opt-in, desktop and mobile).
 - 2026-12-09 (claude-code): GN-192: PreToolUse hook (`check_command`, `hook_main`), `install_agents`, Claude deny rules, Codex `agent-guard.rules`, `baton guard install --agents`; tests in `tests/test_gn192_agent_hooks.py`.
 - 2026-12-09 (claude-code): GN-191: `agent_guard.py`, `git_hooks/pre-push`, `baton guard install/audit/check-remote`; tests in `tests/test_gn191_agent_guard.py`.
 - 2026-12-08 (claude-code): GN-168: `prompt_links.py`, `prompt` on `/chat`, `linked_prompt` in `agents-chat.js`/`chat.js`, "Ask in chat" in `notify.py` and `/share`; tests in `tests/test_gn168_prompt_links.py`.
-- 2026-12-08 (claude-code): GN-157: `answered_at` in `ChatHistory.list_threads`; seen map in localStorage (`baton-chat-seen`), `unread` state and Mark unread in `chat-common.js`; tests in `tests/test_gn157_new_reply.py`.

@@ -60,6 +60,36 @@ def _clean_str(val: Any, limit: int = 120) -> str:
     return " ".join(str(val or "").split())[:limit]
 
 
+def parse_gpu_apps(text: str, limit: int = 5) -> list[dict[str, Any]]:
+    """nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader,nounits
+
+    Name and PID only, so an alert can say which process is using the GPU.
+    """
+    apps: list[dict[str, Any]] = []
+    for line in text.strip().splitlines():
+        pid, _, name = line.partition(",")
+        try:
+            pid_n = int(pid.strip())
+        except ValueError:
+            continue
+        name = _clean_str(Path(name.strip().replace("\\", "/")).name, 60)
+        if name and not any(a["pid"] == pid_n for a in apps):
+            apps.append({"pid": pid_n, "name": name})
+    return apps[:limit]
+
+
+def _read_gpu_apps(exe: str) -> list[dict[str, Any]]:
+    try:
+        r = subprocess.run(
+            [exe, "--query-compute-apps=pid,process_name", "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
+            creationflags=NO_WINDOW,
+        )
+        return parse_gpu_apps(r.stdout) if r.returncode == 0 else []
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
 def _read_gpu() -> dict[str, Any] | None:
     exe = shutil.which("nvidia-smi")
     if not exe:
@@ -89,6 +119,7 @@ def _read_gpu() -> dict[str, Any] | None:
             "temp_c": _clean_float(parts[4], lo=-40, hi=150),
             "power_w": _clean_float(parts[5], lo=0, hi=2000),
             "power_limit_w": _clean_float(parts[6], lo=0, hi=2000),
+            "apps": _read_gpu_apps(exe),
         }
     except (OSError, subprocess.SubprocessError):
         return None
@@ -173,6 +204,21 @@ def collect_host_metrics(
     return metrics, (ts, rx_bytes, tx_bytes)
 
 
+def _clean_gpu_apps(raw: Any) -> list[dict[str, Any]]:
+    apps: list[dict[str, Any]] = []
+    for item in (raw if isinstance(raw, list) else [])[:5]:
+        if not isinstance(item, dict) or isinstance(item.get("pid"), bool):
+            continue
+        try:
+            pid = int(item.get("pid"))
+        except (TypeError, ValueError):
+            continue
+        name = _clean_str(item.get("name"), 60)
+        if name:
+            apps.append({"pid": pid, "name": name})
+    return apps
+
+
 def sanitize_metrics(raw: Any) -> dict[str, Any]:
     """Validate and sanitize a heartbeat metrics object from a remote monitor agent."""
     if not isinstance(raw, dict):
@@ -189,6 +235,7 @@ def sanitize_metrics(raw: Any) -> dict[str, Any]:
             "temp_c": _clean_float(gpu_raw.get("temp_c"), lo=-40, hi=150),
             "power_w": _clean_float(gpu_raw.get("power_w"), lo=0, hi=5000),
             "power_limit_w": _clean_float(gpu_raw.get("power_limit_w"), lo=0, hi=5000),
+            "apps": _clean_gpu_apps(gpu_raw.get("apps")),
         }
     net_raw = raw.get("net") if isinstance(raw.get("net"), dict) else {}
     net = {

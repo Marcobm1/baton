@@ -41,6 +41,15 @@ def local_gpu_busy(models, lang: str) -> bool | None:
     except Exception as exc:
         _log.warning("Could not read the local models' GPU use (%s)", type(exc).__name__)
         return None
+
+
+def _gpu_apps_text(apps: Any) -> str:
+    """' (using the GPU: name (PID 123), ...)' so a truly unknown process stands out."""
+    shown = [f"{a['name']} (PID {a['pid']})" for a in (apps if isinstance(apps, list) else [])[:3]
+             if isinstance(a, dict) and a.get("name") and a.get("pid") is not None]
+    return f" (using the GPU: {', '.join(shown)})" if shown else ""
+
+
 SEVERITY_RANK = {"warn": 1, "bad": 2}
 ONE_SHOT_KINDS = frozenset({"login_unusual"})
 # GN-189: a new login must always reach the owner, so it can never be snoozed.
@@ -96,6 +105,10 @@ class AlertEngine:
         self._lock = threading.Lock()
         self._strikes: dict[tuple[str, str], int] = {}
         self._last_resolved: dict[tuple[str, str], float] = {}
+
+    def _gpu_unusual_message(self, apps: Any) -> Callable[[float, str], str]:
+        who = _gpu_apps_text(apps)
+        return lambda v, _s: f"Sustained GPU activity ({v:.0f}%) with no {self.app_name} model active{who}."
 
     def _emit_opened(self, alert: dict[str, Any], now: float | None = None) -> None:
         if self._held_back(alert, now):
@@ -373,7 +386,7 @@ class AlertEngine:
                         conn, machine_id=mid, machine_name=mname, kind="gpu_unusual",
                         value=gpu.get("util_pct"),
                         warn_at=th.gpu_unusual_pct, bad_at=None, clear_below=th.gpu_unusual_clear,
-                        message_fn=lambda v, _s: f"Sustained GPU activity ({v:.0f}%) with no {self.app_name} model active.",
+                        message_fn=self._gpu_unusual_message(gpu.get("apps")),
                         now=ts,
                     )
                     if ev:

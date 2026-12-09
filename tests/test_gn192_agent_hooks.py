@@ -61,6 +61,7 @@ ALLOWED = [
     'git commit -m "docs: explain why git remote add backup is refused"',
     "Get-Content ~/.agent-guard/events.log -Tail 20",
     "cat ~/.agent-guard/allowed-remotes.txt",
+    "rg gitcopies.com ~/.agent-guard/events.log",
     "pytest -q && ruff check baton tests",
     "gh pr create --title x --body-file pr.md",
 ]

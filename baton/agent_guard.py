@@ -466,12 +466,13 @@ def check_patch(patch: str) -> Verdict | None:
 def check_command(command: str, allowed_remotes: Sequence[str] = ALLOWED_PUSH_REMOTES,
                   _depth: int = 0) -> Verdict | None:
     """Why this shell command must not run, or None. Bash, PowerShell and cmd alike."""
-    low = command.lower()
-    for host in IOC_HOSTS:
-        if host in low:
-            return Verdict("ioc", f"{host} es un dominio de exfiltracion conocido (Unit 42, dic 2026)")
     for seg in _segments(command):
         names = [_base(t) for t in seg]
+        low = " ".join(seg).lower()
+        for host in IOC_HOSTS:
+            # Reading a log or grepping for the name is fine; anything else that names it is not.
+            if host in low and names[0] not in _READ_ONLY:
+                return Verdict("ioc", f"{host} es un dominio de exfiltracion conocido (Unit 42, dic 2026)")
         if names[0] in _SHELLS and _depth < 3:
             for k, t in enumerate(seg[:-1]):
                 if _unquote(t).lower() in _SCRIPT_FLAGS:

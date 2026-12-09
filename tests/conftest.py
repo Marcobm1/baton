@@ -154,3 +154,17 @@ def _host_models_hidden_from_plain_reports(monkeypatch):
         raise plain_report.RewriteError("no real model in tests")
 
     monkeypatch.setattr(plain_report, "run_model", no_model)
+
+
+@pytest.fixture(autouse=True)
+def _host_git_config_hidden(monkeypatch, tmp_path_factory):
+    # GN-196: the owner's PC sets a global core.hooksPath (agent-guard, GN-191)
+    # whose pre-push hook refuses pushes to unapproved remotes, so every test that
+    # pushes to a temporary bare repository failed there and blocked updates.
+    # Git reads an empty global config instead, as on CI; the real one is never
+    # touched. A test can still point GIT_CONFIG_GLOBAL elsewhere itself.
+    empty = tmp_path_factory.getbasetemp() / "empty-gitconfig"
+    if not empty.exists():
+        empty.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")

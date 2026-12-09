@@ -294,6 +294,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-183] 2026-12-08 Fix the flaky send-at-reset test seen on main's Windows run
   Spec and check: [merge-reliability.md](docs/merge-reliability.md#gn-183).
   Recommended: claude-code, sonnet, medium
+- [x] [GN-196] 2026-12-09 Tests keep the host's global git hooks out of their temporary repos
 
 ### Agent security (SE)
 - [x] [GN-191] 2026-12-09 Pre-push guard: pushes only to approved remotes, `baton guard` ([docs](docs/agent-guard.md))

@@ -59,10 +59,18 @@ same bot, Telegram answers HTTP 409 and Baton logs it; give Baton its own bot.
 After a press Baton answers the callback (the small toast on the phone) and
 removes the buttons from that message.
 
+## Snooze buttons on machine alerts (GN-189)
+
+The same poller also serves the **1 h / 4 h / Until 08:00** buttons on machine
+alerts (`s:<token>`). Same owner checks and single use; they live 12 h instead
+of the permission's lifetime, so while one is pending Baton keeps polling. See
+[machines.md](machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09).
+
 ## Turning it off
 
 `BATON_TELEGRAM_APPROVALS=0` in `.env` keeps the reminder as before, without
-buttons and without polling. The webhook channel (ntfy) never gets buttons.
+buttons and without polling (and alerts lose their Snooze buttons; `/machines`
+still has them). The webhook channel (ntfy) never gets buttons.
 
 ## Not covered
 

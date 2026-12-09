@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from .. import alert_snooze
 from ..alerts import local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import DEFAULT_ZONE, NotificationPreferences
@@ -125,6 +126,8 @@ async def _render_machines(
         cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
         cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
         background_errors=errors,
+        snoozes=await asyncio.to_thread(ctx.alerts.active_snoozes),
+        snooze_choices=alert_snooze.CHOICES,
         investigate_href=investigate_href(errors, ctx.t, _baton_repo(ctx)),
         keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
@@ -396,6 +399,43 @@ async def alert_ack(
 ):
     ctx.check_post(request, csrf)
     await asyncio.to_thread(ctx.alerts.acknowledge, alert_id)
+    return RedirectResponse("/machines", status_code=303)
+
+
+@router.post("/machines/alerts/{alert_id}/snooze")
+async def alert_snooze_route(
+    request: Request,
+    alert_id: int,
+    duration: str = Form(""),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """GN-189: hold back this alert kind's messages for this machine (1 h, 4 h or until 08:00)."""
+    ctx.check_post(request, csrf)
+    alert = next((a for a in await asyncio.to_thread(ctx.alerts.active_alerts) if a["id"] == alert_id), None)
+    if alert is None:
+        raise HTTPException(404, "No such open alert.")
+    try:
+        await asyncio.to_thread(
+            alert_snooze.apply, ctx.alerts, ctx.notifier.preferences, machine_id=alert["machine_id"],
+            kind=alert["kind"], choice=duration, machine_name=alert["machine_name"],
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return RedirectResponse("/machines#snoozes", status_code=303)
+
+
+@router.post("/machines/snoozes/unmute")
+async def alert_unmute(
+    request: Request,
+    machine_id: str = Form(""),
+    kind: str = Form(""),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """GN-189: end a snooze now; the next new alert of that kind is sent again."""
+    ctx.check_post(request, csrf)
+    await asyncio.to_thread(ctx.alerts.unsnooze, machine_id, kind)
     return RedirectResponse("/machines", status_code=303)
 
 

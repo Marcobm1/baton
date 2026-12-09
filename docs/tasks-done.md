@@ -262,6 +262,7 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, high
 - [x] [GN-157] 2026-12-08 Chat list: "New reply" dot and Mark unread
 - [x] [GN-168] 2026-12-08 Prompt links into chat and "Ask in chat" from Telegram and share
+- [x] [GN-188] 2026-12-09 Browser check for prompt links (after: GN-168)
 
 ### Merge reliability (MR)
 - [x] [GN-177] 2026-12-07 Never merge untested when the repo runs CI on pull requests (#289)
@@ -297,3 +298,6 @@ to these IDs; agents do not need to read it.
 ### Agent security (SE)
 - [x] [GN-191] 2026-12-09 Pre-push guard: pushes only to approved remotes, `baton guard` ([docs](docs/agent-guard.md))
 - [x] [GN-192] 2026-12-09 Agent hooks and rules against the gitcopies.com lure: web content is data ([docs](docs/agent-guard.md#layer-2-the-agents-own-hooks-and-rules-gn-192))
+
+### Monitoring and alerts (MO)
+- [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`

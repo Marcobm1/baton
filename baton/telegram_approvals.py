@@ -13,6 +13,11 @@ Security rules (docs/telegram-approvals.md):
     once: using either button burns both.
   - The answer is always "allow once" or "deny". There is no "always allow".
   - The bot token never appears in a log line or an error.
+
+GN-189 reuses the same poller for the Snooze buttons on machine alerts:
+"1 h", "4 h" and "Until 08:00". Their tokens follow the same rules (owner's
+chat only, random, single use: one press burns all three) and only ever
+snooze; they live longer (`SNOOZE_TTL`) because an alert may be read hours later.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from typing import Any, Callable
 import httpx
 
 from . import chat_approvals
+from .alerts import snoozable
 
 _log = logging.getLogger(__name__)
 
@@ -36,10 +42,14 @@ DEFAULT_TTL = 600.0          # when the permission's own expiry is unknown
 MAX_TTL = 3600.0             # never longer than this, whatever the permission says
 MAX_TOKENS = 200             # pending buttons kept at once (oldest dropped)
 ALLOW, DENY = "a", "d"       # callback_data is "<a|d>:<token>", well under Telegram's 64 bytes
+SNOOZE = "s"                 # "s:<token>" (GN-189)
+SNOOZE_TTL = 12 * 3600.0     # an alert read the next morning can still be snoozed
+MAX_SNOOZES = 150            # pending snooze buttons kept at once (oldest message dropped)
 
 # Results of a button press.
 DONE_ALLOWED, DONE_DENIED = "allowed", "denied"
 IGNORED, UNKNOWN, EXPIRED, ANSWERED = "ignored", "unknown", "expired", "answered"
+SNOOZED, FAILED = "snoozed", "failed"
 
 
 @dataclass
@@ -49,6 +59,16 @@ class _Grant:
     allow: bool
     expires: float
     sibling: str            # the other button's token: both go when one is used
+
+
+@dataclass
+class _Snooze:
+    machine_id: str
+    machine_name: str
+    kind: str
+    choice: str             # "1h", "4h" or "morning"
+    expires: float
+    group: tuple[str, ...]  # the message's three tokens: all go when one is used
 
 
 def _mask(text: str, secret: str) -> str:
@@ -64,6 +84,7 @@ class TelegramApprovals:
         bot_token: str,
         chat_id: str,
         find_chat: Callable[[str], Any],
+        on_snooze: Callable[[str, str, str, str], str] | None = None,
         lang: str = "en",
         client_factory: Callable[[], httpx.Client] | None = None,
         clock: Callable[[], float] = time.time,
@@ -71,11 +92,14 @@ class TelegramApprovals:
         self.bot_token = (bot_token or "").strip()
         self.chat_id = (chat_id or "").strip()
         self.find_chat = find_chat
+        # (machine_id, machine_name, kind, choice) -> "HH:MM" of the end; raises when it cannot.
+        self.on_snooze = on_snooze
         self.lang = lang
         self._client_factory = client_factory or (lambda: httpx.Client(timeout=POLL_SECONDS + 15))
         self._clock = clock
         self._lock = threading.Lock()
         self._tokens: dict[str, _Grant] = {}
+        self._snoozes: dict[str, _Snooze] = {}
         self._offset = 0
         self._wake = threading.Event()
         self._stop = threading.Event()
@@ -112,6 +136,35 @@ class TelegramApprovals:
             {"text": "⛔ Denegar" if es else "⛔ Deny", "callback_data": f"{DENY}:{deny_tok}"},
         ]]}
 
+    def snooze_buttons(self, machine_id: str, kind: str, machine_name: str = "") -> dict | None:
+        """The Snooze keyboard for one machine alert, or None if it cannot have one (GN-189)."""
+        if not (self.ready and self.on_snooze is not None and machine_id and snoozable(kind)):
+            return None
+        now = self._clock()
+        choices = ("1h", "4h", "morning")
+        tokens = tuple(secrets.token_urlsafe(16) for _ in choices)
+        with self._lock:
+            self._drop_expired(now)
+            while len(self._snoozes) >= MAX_SNOOZES:
+                self._burn_snooze(next(iter(self._snoozes)))
+            for tok, choice in zip(tokens, choices, strict=True):
+                self._snoozes[tok] = _Snooze(machine_id, machine_name or machine_id, kind, choice,
+                                             now + SNOOZE_TTL, tokens)
+        self._wake.set()
+        es = self.lang == "es"
+        labels = ("🔕 1 h", "🔕 4 h", "🔕 Hasta las 08:00" if es else "🔕 Until 08:00")
+        return {"inline_keyboard": [[
+            {"text": label, "callback_data": f"{SNOOZE}:{tok}"} for label, tok in zip(labels, tokens, strict=True)
+        ]]}
+
+    def _burn_snooze(self, token: str) -> _Snooze | None:
+        """Remove a snooze token and the rest of its message's buttons (lock held)."""
+        grant = self._snoozes.pop(token, None)
+        if grant is not None:
+            for other in grant.group:
+                self._snoozes.pop(other, None)
+        return grant
+
     def _burn(self, token: str) -> _Grant | None:
         """Remove a token and its sibling (lock held)."""
         grant = self._tokens.pop(token, None)
@@ -122,12 +175,14 @@ class TelegramApprovals:
     def _drop_expired(self, now: float) -> None:
         for tok in [t for t, g in self._tokens.items() if g.expires <= now]:
             self._burn(tok)
+        for tok in [t for t, g in self._snoozes.items() if g.expires <= now]:
+            self._burn_snooze(tok)
 
     def waiting(self) -> int:
         """How many buttons can still be pressed."""
         with self._lock:
             self._drop_expired(self._clock())
-            return len(self._tokens)
+            return len(self._tokens) + len(self._snoozes)
 
     # ------------------------------------------------------------ presses
     def _from_owner(self, query: dict) -> bool:
@@ -165,6 +220,28 @@ class TelegramApprovals:
         state = chat_approvals.state(chat, grant.permission_id, now)
         return ANSWERED if state == chat_approvals.ANSWERED else EXPIRED
 
+    def press_snooze(self, query: dict) -> tuple[str, str]:
+        """Act on one Snooze press: (result, "HH:MM" of the end when it worked)."""
+        if not self.ready or not self._from_owner(query):
+            return IGNORED, ""
+        action, _, token = str(query.get("data") or "").partition(":")
+        if action != SNOOZE or not token:
+            return UNKNOWN, ""
+        now = self._clock()
+        with self._lock:
+            grant = self._snoozes.get(token)
+            if grant is None:
+                return UNKNOWN, ""        # replayed, made up, or another button of a used message
+            self._burn_snooze(token)      # single use, whatever happens next
+        if grant.expires <= now or self.on_snooze is None:
+            return EXPIRED, ""
+        try:
+            clock = self.on_snooze(grant.machine_id, grant.machine_name, grant.kind, grant.choice)
+        except Exception as exc:
+            _log.warning("Could not snooze an alert from Telegram (%s)", type(exc).__name__)
+            return FAILED, ""
+        return SNOOZED, str(clock or "")
+
     def reply_text(self, result: str) -> str:
         es = self.lang == "es"
         return {
@@ -173,6 +250,7 @@ class TelegramApprovals:
             ANSWERED: "Ya estaba respondido." if es else "Already answered.",
             EXPIRED: "Ha caducado." if es else "It expired.",
             UNKNOWN: "Este botón ya no vale." if es else "This button no longer works.",
+            FAILED: "No se pudo silenciar." if es else "Could not snooze it.",
         }.get(result, "")
 
     def handle_update(self, client: httpx.Client, update: dict) -> str:
@@ -180,6 +258,8 @@ class TelegramApprovals:
         query = update.get("callback_query") if isinstance(update.get("callback_query"), dict) else None
         if query is None:
             return IGNORED
+        if str(query.get("data") or "").startswith(f"{SNOOZE}:"):
+            return self._handle_snooze(client, query)
         result = self.press(query)
         if result == IGNORED:
             return result               # another chat: not even an acknowledgement
@@ -191,6 +271,26 @@ class TelegramApprovals:
             self._post(client, "editMessageReplyMarkup",
                        {"chat_id": self.chat_id, "message_id": message["message_id"],
                         "reply_markup": {"inline_keyboard": []}})
+        return result
+
+    def _handle_snooze(self, client: httpx.Client, query: dict) -> str:
+        result, clock = self.press_snooze(query)
+        if result == IGNORED:
+            return result
+        es = self.lang == "es"
+        done = (f"Silenciada hasta las {clock}" if es else f"Snoozed until {clock}") if result == SNOOZED else ""
+        self._post(client, "answerCallbackQuery",
+                   {"callback_query_id": str(query.get("id") or ""), "text": done or self.reply_text(result)})
+        message = query.get("message") if isinstance(query.get("message"), dict) else {}
+        if message.get("message_id") is not None:
+            self._post(client, "editMessageReplyMarkup",
+                       {"chat_id": self.chat_id, "message_id": message["message_id"],
+                        "reply_markup": {"inline_keyboard": []}})
+            if done:
+                # One quiet reply under the alert, so the chat shows how long it is snoozed.
+                self._post(client, "sendMessage",
+                           {"chat_id": self.chat_id, "text": f"🔕 {done}.", "disable_notification": True,
+                            "reply_parameters": {"message_id": message["message_id"]}})
         return result
 
     def _post(self, client: httpx.Client, method: str, payload: dict) -> dict | None:

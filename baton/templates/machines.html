@@ -29,14 +29,44 @@
         <span class="alert-sev sev-{{ a.severity }}">{{ t['al_sev_' ~ a.severity] }}</span>
         <strong>{{ a.machine_name }}</strong>
         <span class="alert-msg">{{ a.message }}</span>
-        <span class="alert-meta">{{ a.opened_at|when }}{% if a.acked_at %} · {{ t.al_acked }}{% endif %}</span>
+        <span class="alert-meta">{{ a.opened_at|when }}{% if a.acked_at %} · {{ t.al_acked }}{% endif %}{% if a.snoozed_until %} · {{ t.al_snoozed_until.format(time=a.snoozed_until|when) }}{% endif %}</span>
       </div>
+      {% if a.kind != 'login_unusual' and not a.snoozed_until %}
+      <form method="post" action="/machines/alerts/{{ a.id }}/snooze" class="alert-snooze" aria-label="{{ t.al_snooze }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% for choice in snooze_choices %}
+        <button type="submit" name="duration" value="{{ choice }}" class="btn ghost small" title="{{ t.al_snooze }}">🔕 {{ t['al_snooze_' ~ choice] }}</button>
+        {% endfor %}
+      </form>
+      {% endif %}
       {% if not a.acked_at %}
       <form method="post" action="/machines/alerts/{{ a.id }}/ack">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button type="submit" class="btn ghost small">{{ t.al_ack }}</button>
       </form>
       {% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if snoozes %}
+  <section class="alerts-box" id="snoozes" role="region" aria-label="{{ t.al_snoozes_title }}">
+    <div class="alerts-head"><h3>{{ t.al_snoozes_title }} ({{ snoozes|length }})</h3></div>
+    <p class="small muted">{{ t.al_snoozes_hint }}</p>
+    {% for z in snoozes %}
+    <div class="alert-row" data-snooze="{{ z.machine_id }}|{{ z.kind }}">
+      <div class="alert-main">
+        <strong>{{ z.machine_name or z.machine_id }}</strong>
+        <span class="alert-msg"><code>{{ z.kind }}</code></span>
+        <span class="alert-meta">{{ t.al_snoozed_until.format(time=z.until|when) }}</span>
+      </div>
+      <form method="post" action="/machines/snoozes/unmute">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="machine_id" value="{{ z.machine_id }}">
+        <input type="hidden" name="kind" value="{{ z.kind }}">
+        <button type="submit" class="btn ghost small">{{ t.al_unmute }}</button>
+      </form>
     </div>
     {% endfor %}
   </section>

@@ -138,6 +138,15 @@ _SCHEMA_SQL = (
         notified_at REAL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_alerts_active ON alerts(resolved_at, opened_at DESC)",
+    # GN-189: one alert kind of one machine kept off Telegram and the webhook until `until`.
+    """CREATE TABLE IF NOT EXISTS alert_snoozes (
+        machine_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        machine_name TEXT NOT NULL DEFAULT '',
+        until REAL NOT NULL,
+        created_at REAL NOT NULL,
+        PRIMARY KEY(machine_id, kind)
+    )""",
     """CREATE TABLE IF NOT EXISTS known_logins (
         machine_id TEXT NOT NULL,
         login_key TEXT NOT NULL,

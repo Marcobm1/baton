@@ -43,6 +43,13 @@ def local_gpu_busy(models, lang: str) -> bool | None:
         return None
 SEVERITY_RANK = {"warn": 1, "bad": 2}
 ONE_SHOT_KINDS = frozenset({"login_unusual"})
+# GN-189: a new login must always reach the owner, so it can never be snoozed.
+UNSNOOZABLE_KINDS = frozenset({"login_unusual"})
+
+
+def snoozable(kind: str) -> bool:
+    """Whether the owner may hold back this alert kind's messages for a while."""
+    return bool(kind) and kind not in UNSNOOZABLE_KINDS
 
 
 @dataclass(frozen=True)
@@ -90,14 +97,18 @@ class AlertEngine:
         self._strikes: dict[tuple[str, str], int] = {}
         self._last_resolved: dict[tuple[str, str], float] = {}
 
-    def _emit_opened(self, alert: dict[str, Any]) -> None:
+    def _emit_opened(self, alert: dict[str, Any], now: float | None = None) -> None:
+        if self._held_back(alert, now):
+            return
         if self.on_opened is not None:
             try:
                 self.on_opened(alert)
             except Exception as exc:
                 _log.warning("Alert notification hook failed (%s)", type(exc).__name__)
 
-    def _emit_resolved(self, alert: dict[str, Any]) -> None:
+    def _emit_resolved(self, alert: dict[str, Any], now: float | None = None) -> None:
+        if self._held_back(alert, now):
+            return              # its opening was held back too: no "recovered" out of nowhere
         if self.on_resolved is not None:
             try:
                 self.on_resolved(alert)
@@ -401,7 +412,7 @@ class AlertEngine:
                     opened.append(ev)
 
         for ev in opened:
-            self._emit_opened(ev)
+            self._emit_opened(ev, ts)
         return opened
 
     def set_condition(
@@ -443,17 +454,22 @@ class AlertEngine:
                         "opened_at": row["opened_at"], "resolved_at": ts,
                     }
         if opened:
-            self._emit_opened(opened)
+            self._emit_opened(opened, ts)
             return "opened"
         if resolved:
-            self._emit_resolved(resolved)
+            self._emit_resolved(resolved, ts)
             return "resolved"
         return None
 
-    def active_alerts(self) -> list[dict[str, Any]]:
+    def active_alerts(self, *, now: float | None = None) -> list[dict[str, Any]]:
+        """Open alerts, newest first; `snoozed_until` is set while their messages are held back."""
+        ts = time.time() if now is None else float(now)
         with db.connect(self.data_dir) as conn:
             rows = conn.execute(
-                "SELECT * FROM alerts WHERE resolved_at IS NULL ORDER BY opened_at DESC, id DESC"
+                "SELECT a.*, s.until AS snoozed_until FROM alerts a "
+                "LEFT JOIN alert_snoozes s ON s.machine_id = a.machine_id AND s.kind = a.kind AND s.until > ? "
+                "WHERE a.resolved_at IS NULL ORDER BY a.opened_at DESC, a.id DESC",
+                (ts,),
             ).fetchall()
         return [dict(r) for r in rows]
 
@@ -506,3 +522,70 @@ class AlertEngine:
                 (ts, ts),
             )
         return int(cur1.rowcount + cur2.rowcount)
+
+    # ------------------------------------------------------------ snoozes (GN-189)
+    def _held_back(self, alert: dict[str, Any], now: float | None = None) -> bool:
+        """True (and marks the alert) when its machine and kind are snoozed right now."""
+        kind = str(alert.get("kind") or "")
+        if not snoozable(kind):
+            return False
+        try:
+            until = self.snoozed_until(str(alert.get("machine_id") or ""), kind, now=now)
+        except Exception as exc:
+            # Unknown snooze state: send the alert rather than lose it.
+            _log.warning("Could not read alert snoozes (%s)", type(exc).__name__)
+            return False
+        if until is None:
+            return False
+        alert["snoozed_until"] = until
+        return True
+
+    def snooze(self, machine_id: str, kind: str, until: float, *, machine_name: str = "",
+               now: float | None = None) -> None:
+        """Hold back Telegram and webhook messages for this machine's `kind` until `until`."""
+        if not machine_id or not snoozable(kind):
+            raise ValueError(f"This alert cannot be snoozed: {kind!r}")
+        ts = time.time() if now is None else float(now)
+        if until <= ts:
+            raise ValueError("A snooze must end in the future.")
+        with db.connect(self.data_dir) as conn:
+            if not machine_name:
+                row = conn.execute(
+                    "SELECT machine_name FROM alerts WHERE machine_id = ? ORDER BY id DESC LIMIT 1",
+                    (machine_id,),
+                ).fetchone()
+                machine_name = row["machine_name"] if row else machine_id
+            conn.execute(
+                "INSERT INTO alert_snoozes (machine_id, kind, machine_name, until, created_at) "
+                "VALUES (?, ?, ?, ?, ?) ON CONFLICT(machine_id, kind) DO UPDATE SET "
+                "machine_name = excluded.machine_name, until = excluded.until, created_at = excluded.created_at",
+                (machine_id, kind, machine_name, float(until), ts),
+            )
+
+    def unsnooze(self, machine_id: str, kind: str) -> bool:
+        """End a snooze now; False when there was none."""
+        with db.connect(self.data_dir) as conn:
+            cur = conn.execute("DELETE FROM alert_snoozes WHERE machine_id = ? AND kind = ?",
+                               (machine_id, kind))
+        return cur.rowcount > 0
+
+    def snoozed_until(self, machine_id: str, kind: str, *, now: float | None = None) -> float | None:
+        """When the running snooze of this machine's `kind` ends; None when it is not snoozed."""
+        ts = time.time() if now is None else float(now)
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute(
+                "SELECT until FROM alert_snoozes WHERE machine_id = ? AND kind = ? AND until > ?",
+                (machine_id, kind, ts),
+            ).fetchone()
+        return float(row["until"]) if row else None
+
+    def active_snoozes(self, *, now: float | None = None) -> list[dict[str, Any]]:
+        """Running snoozes, soonest end first; lapsed ones are deleted on the way."""
+        ts = time.time() if now is None else float(now)
+        with db.connect(self.data_dir) as conn:
+            conn.execute("DELETE FROM alert_snoozes WHERE until <= ?", (ts,))
+            rows = conn.execute(
+                "SELECT machine_id, kind, machine_name, until, created_at FROM alert_snoozes "
+                "ORDER BY until, machine_id, kind"
+            ).fetchall()
+        return [dict(r) for r in rows]

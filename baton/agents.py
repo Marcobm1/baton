@@ -432,7 +432,16 @@ def build_agent_cmd(
     Tasks by Claude Code, Codex and Gemini run with full permissions;
     `restricted` (reviews) keeps Claude Code in `auto` mode and Codex in
     its sandbox. OpenCode and local AI are always limited.
+
+    An untrusted task (GitHub task inbox, GN-202/GN-206) is always restricted,
+    whoever asks: Claude Code gets `auto` mode, never
+    `--dangerously-skip-permissions`, and Gemini, which has no limited task
+    mode, is refused.
     """
+    if task.untrusted:
+        if task.agent == "gemini":
+            raise ValueError("An untrusted task never runs Gemini: it has no limited mode.")
+        restricted = True
     if task.agent == "opencode":
         # The prompt goes as the message argument (opencode.exe directly, no shell).
         return [opencode_bin() or "opencode", "run", "--standalone", "--auto", "--agent", "baton",

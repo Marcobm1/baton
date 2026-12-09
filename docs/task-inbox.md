@@ -7,7 +7,8 @@ a private repository; Baton reads it, asks the owner on Telegram, and only an
 **Allow** press turns it into a task.
 
 Code: `baton/task_inbox.py` (wired in `baton/web.py`), the Allow / Deny
-buttons in `baton/telegram_approvals.py`. Tests: `tests/test_gn202_task_inbox.py`.
+buttons in `baton/telegram_approvals.py`. Tests: `tests/test_gn202_task_inbox.py`
+and, for Claude Code in restricted mode (GN-206), `tests/test_gn206_inbox_claude.py`.
 
 ## Setup (owner)
 
@@ -30,6 +31,19 @@ buttons in `baton/telegram_approvals.py`. Tests: `tests/test_gn202_task_inbox.py
    BATON_INBOX_MODEL=opencode-go/glm-5.3
    ```
 
+   To have **Claude Code (Opus)** do the inbox tasks instead of OpenCode
+   (GN-206; [what that mode protects](#claude-code-in-restricted-mode-gn-206-2026-12-09)):
+
+   ```
+   BATON_INBOX_AGENT=claude-code
+   BATON_INBOX_MODEL=opus
+   BATON_INBOX_EFFORT=medium
+   ```
+
+   `BATON_INBOX_EFFORT` is `low`, `medium` (the default), `high`, `xhigh` or
+   `max`; anything else becomes `medium`. Empty `BATON_INBOX_MODEL` with
+   Claude Code means the CLI's own default model.
+
    `BATON_INBOX_REPO` empty (the default) keeps the inbox closed. It also needs
    Telegram with buttons (`BATON_TELEGRAM_BOT_TOKEN`, `BATON_TELEGRAM_CHAT_ID`,
    `BATON_TELEGRAM_APPROVALS=1`) and a GitHub token that can read, comment on
@@ -46,7 +60,9 @@ buttons in `baton/telegram_approvals.py`. Tests: `tests/test_gn202_task_inbox.py
 Other settings: `BATON_INBOX_LABEL` (default `huo-task`),
 `BATON_INBOX_TARGET_REPO` (where a task goes when its issue names no
 repository; default the inbox repository), `BATON_INBOX_AGENT` (`opencode`,
-the default, or `local`; anything else falls back to `opencode`).
+the default, `local`, or `claude-code` in restricted mode; anything else,
+Codex and Gemini included, falls back to `opencode`), `BATON_INBOX_EFFORT`
+(Claude Code only).
 
 ## What to tell Muse and dots
 
@@ -87,11 +103,14 @@ Anything that reaches Muse or dots (a web page, an email, a shared document)
 can try to plant instructions in the issue they write. So:
 
 - **The text cannot choose how the task runs.** The agent is always a limited
-  one: OpenCode with its `baton` agent (deny everything, then allow) or local
-  AI, never Claude Code, Codex or Gemini, which run with full permissions.
-  The model comes from `.env`, not from the issue. The only thing the issue may
+  one: OpenCode with its `baton` agent (deny everything, then allow), local
+  AI, or Claude Code in its restricted `auto` mode (below); never Codex or
+  Gemini, and never Claude Code with full permissions. Agent, model and
+  effort come from `.env`, not from the issue. The only thing the issue may
   choose is the repository (`Repo:` line), and only one with a local clone;
-  the Telegram message shows it before you answer.
+  the Telegram message shows the repository, agent, model and effort before
+  you answer (for example `Irá a: Marcobm1/baton · Claude Code (opus, medium)
+  · modo restringido (auto), sin permisos totales`).
 - **Its pull request is never merged by Baton** (`Task.untrusted`), whatever
   `BATON_AUTO_MERGE` says, and it gets no automatic fix round. Review it and
   merge it yourself (the task page offers **Merge now** once its checks pass).
@@ -109,6 +128,77 @@ can try to plant instructions in the issue they write. So:
   only your chat, one random token per button bound to one issue and one
   answer, single use.
 
+## Claude Code in restricted mode (GN-206, 2026-12-09)
+
+With `BATON_INBOX_AGENT=claude-code` the task runs Claude Code with
+`--permission-mode auto`, the same mode the reviewer of OpenCode work uses
+([auto-merge.md](auto-merge.md)). Never `--dangerously-skip-permissions`:
+`build_agent_cmd` (`baton/agents.py`) gives every task marked `untrusted` the
+restricted command whoever asks for it, and refuses Gemini for such a task
+(it has no limited task mode; Codex would get its `workspace-write` sandbox,
+but the inbox does not offer it). Everything else stays as in GN-202: PR
+never merged by Baton, no automatic fix round, the issue text framed as
+data, Allow / Deny on Telegram, only a cloned repository.
+
+**What `auto` mode does.** Before each action that could do harm (a shell
+command, a web request, a file outside the task's folder), Claude Code asks a
+separate safety check (a classifier model) whether it fits the task. Edits
+and reads inside the worktree go through; things like sending data to an
+unknown site, downloading and running a script, deleting a lot, touching
+credentials or pushing where it should not are blocked, and Claude has to
+find another way. Nobody is there to answer a prompt in a Baton task, so a
+blocked action simply does not happen.
+
+**What it does not protect.** It is a judgement, not a wall:
+
+- It runs on your PC as your Windows user, not in a container. A command the
+  check lets through can read whatever you can read (other repositories,
+  files in your profile), and it has your normal network.
+- The check is a model and can be fooled or wrong, especially by text written
+  to fool it, which is exactly what an injected issue would be.
+- Its strength is "unlikely", not "impossible". That is why the PR stays
+  open and you read the diff before you merge.
+
+Compared with OpenCode's `baton` agent: OpenCode's list of denied tools is
+fixed and does not depend on a model's judgement, but OpenCode has no OS
+sandbox either; Claude Code with Opus is much better at the work itself and
+adds agent-guard's hook (next point), which OpenCode does not have.
+
+**agent-guard applies.** Its layers are global on this PC, not per run
+([agent-guard.md](agent-guard.md)): the `pre-push` hook through the global
+`core.hooksPath`, and the PreToolUse hook plus 22 deny rules in
+`~/.claude/settings.json`. Checked on 2026-12-09 on Marco's PC: the hook is
+registered for `Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit` and
+`core.hooksPath` points to `~/.agent-guard/hooks`. Hooks run in every
+permission mode, `auto` included. Baton's command passes no `--bare`,
+`--setting-sources` or `--settings` (which would skip your user settings and
+with them the hook); a test checks that. Baton also strips its own and
+GitHub's tokens from the agent's environment (`agent_env`).
+
+### Why not the Docker sandbox yet (proposed as GN-207)
+
+Baton already runs agents inside its Docker sandbox with the closed egress
+route (GN-193/GN-200: only the provider, GitHub and package registries), but
+only for Town Hall tasks: that path (`build_sandbox_run` in
+`baton/workflow_bridge.py`) is bound to a policy attempt, a mandate and its
+database rows. Using it for inbox tasks means a second, policy-free sandbox
+path in `Runner._run_agent`: build the container command, open and close the
+egress route, mount only the worktree, Claude's sign-in volume, stop the
+container on cancel. Not small, so it is a follow-up task, not part of
+GN-206.
+
+| | On the PC, `auto` mode (now) | In the Docker sandbox (GN-207) |
+| --- | --- | --- |
+| Files it can read | everything your user can read | only the worktree |
+| Network | your normal network, filtered by the check | provider, GitHub and registries only |
+| What stops a bad action | a model's judgement plus agent-guard | the container's walls, plus the same hook baked in |
+| Needs Docker running | no | yes; with Docker down the task fails (never falls back to the PC) |
+| Start-up | immediate | slower (container and route) |
+
+Recommendation: keep `auto` mode on the PC while the inbox is new and every PR
+is read anyway; build GN-207 if you want inbox tasks to run unattended for
+longer or in repositories with anything sensitive nearby.
+
 ## Trade-offs
 
 - **Polling, not a webhook.** A GitHub webhook would need Baton reachable from
@@ -117,5 +207,8 @@ can try to plant instructions in the issue they write. So:
 - **PR always left open.** Safer than the usual reviewed auto-merge of
   OpenCode work, at the cost of one tap per task. Revisit if the inbox proves
   quiet and trustworthy.
+- **Claude Code in `auto` mode, not in a container.** Much better work than a
+  cheap OpenCode model, at the cost of Claude quota and of a judgement-based
+  check instead of a wall (see above and GN-207).
 - **No per-issue agent choice.** Choosing agent or model per issue on Telegram
   would need more buttons and more state; the `.env` default keeps it simple.

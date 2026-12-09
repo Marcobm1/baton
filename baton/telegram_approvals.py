@@ -18,6 +18,12 @@ GN-189 reuses the same poller for the Snooze buttons on machine alerts:
 "1 h", "4 h" and "Until 08:00". Their tokens follow the same rules (owner's
 chat only, random, single use: one press burns all three) and only ever
 snooze; they live longer (`SNOOZE_TTL`) because an alert may be read hours later.
+
+GN-202 adds Allow / Deny buttons for a task from the GitHub task inbox
+("y:<token>" / "n:<token>"). Same rules: owner's chat only, random tokens
+bound to one inbox item and one answer, single use (one press burns both).
+They live until the inbox item expires (at most `MAX_DECISION_TTL`); the
+answer goes to `on_decision(key, allow)`, which launches or refuses the task.
 """
 
 from __future__ import annotations
@@ -45,11 +51,15 @@ ALLOW, DENY = "a", "d"       # callback_data is "<a|d>:<token>", well under Tele
 SNOOZE = "s"                 # "s:<token>" (GN-189)
 SNOOZE_TTL = 12 * 3600.0     # an alert read the next morning can still be snoozed
 MAX_SNOOZES = 150            # pending snooze buttons kept at once (oldest message dropped)
+YES, NO = "y", "n"           # "y:<token>" / "n:<token>": a task inbox decision (GN-202)
+MAX_DECISION_TTL = 48 * 3600.0
+MAX_DECISIONS = 100          # pending inbox items with buttons (oldest dropped)
 
 # Results of a button press.
 DONE_ALLOWED, DONE_DENIED = "allowed", "denied"
 IGNORED, UNKNOWN, EXPIRED, ANSWERED = "ignored", "unknown", "expired", "answered"
 SNOOZED, FAILED = "snoozed", "failed"
+DECIDED = "decided"
 
 
 @dataclass
@@ -71,6 +81,14 @@ class _Snooze:
     group: tuple[str, ...]  # the message's three tokens: all go when one is used
 
 
+@dataclass
+class _Decision:
+    key: str                # the inbox item ("owner/repo#12")
+    allow: bool
+    expires: float
+    sibling: str
+
+
 def _mask(text: str, secret: str) -> str:
     return text.replace(secret, "***") if secret else text
 
@@ -85,6 +103,7 @@ class TelegramApprovals:
         chat_id: str,
         find_chat: Callable[[str], Any],
         on_snooze: Callable[[str, str, str, str], str] | None = None,
+        on_decision: Callable[[str, bool], str] | None = None,
         lang: str = "en",
         client_factory: Callable[[], httpx.Client] | None = None,
         clock: Callable[[], float] = time.time,
@@ -94,12 +113,15 @@ class TelegramApprovals:
         self.find_chat = find_chat
         # (machine_id, machine_name, kind, choice) -> "HH:MM" of the end; raises when it cannot.
         self.on_snooze = on_snooze
+        # GN-202: (inbox key, allow) -> the line to show under the message; may raise.
+        self.on_decision = on_decision
         self.lang = lang
         self._client_factory = client_factory or (lambda: httpx.Client(timeout=POLL_SECONDS + 15))
         self._clock = clock
         self._lock = threading.Lock()
         self._tokens: dict[str, _Grant] = {}
         self._snoozes: dict[str, _Snooze] = {}
+        self._decisions: dict[str, _Decision] = {}
         self._offset = 0
         self._wake = threading.Event()
         self._stop = threading.Event()
@@ -157,6 +179,52 @@ class TelegramApprovals:
             {"text": label, "callback_data": f"{SNOOZE}:{tok}"} for label, tok in zip(labels, tokens, strict=True)
         ]]}
 
+    def decision_buttons(self, key: str, expires: float) -> dict | None:
+        """Allow / Deny for one task inbox item (GN-202), or None if it cannot have them.
+
+        Asking again for the same key replaces the old buttons (they stop working)."""
+        if not (self.ready and self.on_decision is not None and key):
+            return None
+        now = self._clock()
+        until = min(float(expires), now + MAX_DECISION_TTL)
+        if until <= now:
+            return None
+        yes_tok, no_tok = secrets.token_urlsafe(16), secrets.token_urlsafe(16)
+        with self._lock:
+            self._drop_expired(now)
+            self._forget_decision(key)
+            while len(self._decisions) >= 2 * MAX_DECISIONS:
+                self._burn_decision(next(iter(self._decisions)))
+            self._decisions[yes_tok] = _Decision(key, True, until, no_tok)
+            self._decisions[no_tok] = _Decision(key, False, until, yes_tok)
+        self._wake.set()
+        es = self.lang == "es"
+        return {"inline_keyboard": [[
+            {"text": "✅ Permitir" if es else "✅ Allow", "callback_data": f"{YES}:{yes_tok}"},
+            {"text": "⛔ Denegar" if es else "⛔ Deny", "callback_data": f"{NO}:{no_tok}"},
+        ]]}
+
+    def forget_decision(self, key: str) -> None:
+        """Drop the buttons of one inbox item (its message was not sent, or it expired)."""
+        with self._lock:
+            self._forget_decision(key)
+
+    def asking(self, key: str) -> bool:
+        """Whether the buttons of this inbox item can still be pressed."""
+        with self._lock:
+            self._drop_expired(self._clock())
+            return any(d.key == key for d in self._decisions.values())
+
+    def _forget_decision(self, key: str) -> None:
+        for tok in [t for t, d in self._decisions.items() if d.key == key]:
+            self._decisions.pop(tok, None)
+
+    def _burn_decision(self, token: str) -> _Decision | None:
+        grant = self._decisions.pop(token, None)
+        if grant is not None:
+            self._decisions.pop(grant.sibling, None)
+        return grant
+
     def _burn_snooze(self, token: str) -> _Snooze | None:
         """Remove a snooze token and the rest of its message's buttons (lock held)."""
         grant = self._snoozes.pop(token, None)
@@ -177,12 +245,14 @@ class TelegramApprovals:
             self._burn(tok)
         for tok in [t for t, g in self._snoozes.items() if g.expires <= now]:
             self._burn_snooze(tok)
+        for tok in [t for t, g in self._decisions.items() if g.expires <= now]:
+            self._burn_decision(tok)
 
     def waiting(self) -> int:
         """How many buttons can still be pressed."""
         with self._lock:
             self._drop_expired(self._clock())
-            return len(self._tokens) + len(self._snoozes)
+            return len(self._tokens) + len(self._snoozes) + len(self._decisions)
 
     # ------------------------------------------------------------ presses
     def _from_owner(self, query: dict) -> bool:
@@ -242,6 +312,28 @@ class TelegramApprovals:
             return FAILED, ""
         return SNOOZED, str(clock or "")
 
+    def press_decision(self, query: dict) -> tuple[str, str]:
+        """Act on one inbox Allow / Deny press: (result, the line `on_decision` returned)."""
+        if not self.ready or not self._from_owner(query):
+            return IGNORED, ""
+        action, _, token = str(query.get("data") or "").partition(":")
+        if action not in (YES, NO) or not token:
+            return UNKNOWN, ""
+        now = self._clock()
+        with self._lock:
+            grant = self._decisions.get(token)
+            if grant is None or grant.allow != (action == YES):
+                return UNKNOWN, ""        # replayed, made up, or the other button's token
+            self._burn_decision(token)    # single use, whatever happens next
+        if grant.expires <= now or self.on_decision is None:
+            return EXPIRED, ""
+        try:
+            line = self.on_decision(grant.key, grant.allow)
+        except Exception as exc:
+            _log.warning("Could not act on a task inbox answer from Telegram (%s)", type(exc).__name__)
+            return FAILED, ""
+        return DECIDED, str(line or "")
+
     def reply_text(self, result: str) -> str:
         es = self.lang == "es"
         return {
@@ -260,6 +352,8 @@ class TelegramApprovals:
             return IGNORED
         if str(query.get("data") or "").startswith(f"{SNOOZE}:"):
             return self._handle_snooze(client, query)
+        if str(query.get("data") or "").startswith((f"{YES}:", f"{NO}:")):
+            return self._handle_decision(client, query)
         result = self.press(query)
         if result == IGNORED:
             return result               # another chat: not even an acknowledgement
@@ -290,6 +384,29 @@ class TelegramApprovals:
                 # One quiet reply under the alert, so the chat shows how long it is snoozed.
                 self._post(client, "sendMessage",
                            {"chat_id": self.chat_id, "text": f"🔕 {done}.", "disable_notification": True,
+                            "reply_parameters": {"message_id": message["message_id"]}})
+        return result
+
+    def _handle_decision(self, client: httpx.Client, query: dict) -> str:
+        result, line = self.press_decision(query)
+        if result == IGNORED:
+            return result
+        if result == FAILED:
+            line = ("No se pudo hacer; mira el registro." if self.lang == "es"
+                    else "It could not be done; see the log.")
+        self._post(client, "answerCallbackQuery",
+                   {"callback_query_id": str(query.get("id") or ""),
+                    "text": (line or self.reply_text(result))[:190]})
+        message = query.get("message") if isinstance(query.get("message"), dict) else {}
+        if message.get("message_id") is not None:
+            self._post(client, "editMessageReplyMarkup",
+                       {"chat_id": self.chat_id, "message_id": message["message_id"],
+                        "reply_markup": {"inline_keyboard": []}})
+            if line:
+                # What happened stays in the chat under the question (task link or "denied").
+                self._post(client, "sendMessage",
+                           {"chat_id": self.chat_id, "text": line, "disable_notification": True,
+                            "disable_web_page_preview": True,
                             "reply_parameters": {"message_id": message["message_id"]}})
         return result
 

@@ -1365,7 +1365,10 @@ class Runner:
                     self._write_git(task, repo_dir, "push", "-u", "origin", task.branch, cwd=wt)
                     step("Branch pushed to GitHub")
                     self._check_cancelled(task)
-                    if not self.auto_merge or task.policy_key:
+                    if task.untrusted:
+                        after = ("It came from the GitHub task inbox, so Baton never merges it: "
+                                 "review it before merging.")
+                    elif not self.auto_merge or task.policy_key:
                         after = "Review it before merging."
                     elif task.agent in REVIEWED_AGENTS:
                         after = ("Baton merges it when the repository's tests pass, after a review "
@@ -1382,8 +1385,9 @@ class Runner:
                     self._committing.discard(task.id)
 
             if publish:
-                # Policy-governed tasks (HU-01) NEVER auto-merge regardless of host defaults.
-                if self.auto_merge and not task.policy_key:
+                # Policy-governed tasks (HU-01) NEVER auto-merge regardless of host defaults,
+                # and neither do tasks from the GitHub task inbox (GN-202).
+                if self.auto_merge and not task.policy_key and not task.untrusted:
                     try:
                         self._finish_pr(task, repo_dir, wt, ident, step)
                     except Cancelled:

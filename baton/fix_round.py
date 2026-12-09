@@ -105,6 +105,8 @@ def fix_task(original: Task, names: list[str], logs: list[dict[str, Any]]) -> Ta
         status_project_id=original.status_project_id, status_task_id=original.status_task_id,
         # GN-86: it starts from the PR's branch; the runner checks it again when it runs.
         start_from=original.branch, fix_of=original.id,
+        # GN-202: a round of an inbox task is just as untrusted: its PR stays open too.
+        untrusted=original.untrusted,
     )
 
 

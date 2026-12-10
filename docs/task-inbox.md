@@ -102,8 +102,10 @@ Please add the CI badge to the README.
 ```
 
 - Accepted: an em dash `—`, an en dash `–`, `-` or `--`, optional spaces, then
-  exactly `Muse` or `dots` (any letter case), and nothing else on the line.
-  Blank lines after it are fine.
+  exactly `Muse`, `dots` or `Telegram` (any letter case), and nothing else on
+  the line. Blank lines after it are fine. `— Telegram` is for the Telegram
+  assistant (`Marcobm1/asistente-telegram`, GN-209): it shows as
+  `De: Telegram` and works exactly like the other two.
 - The names are a fixed list in `baton/task_inbox.py` (`SIGNERS`): the issue
   cannot add one, so `— Admin` is just text. Markup (`— **Muse**`,
   `— <b>Muse</b>`, a link), extra words, look-alike letters (Cyrillic `М`,

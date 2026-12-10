@@ -93,6 +93,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-203] 2026-12-09 Task inbox open: label, `.env` (Claude Code, Opus, restricted) and Huo restarted; issues from Muse and dots reached Telegram and Deny worked twice. The first Allow is still untried.
 - [x] [GN-205] 2026-12-10 Read-only API token for the Telegram assistant: GET-only access to the status endpoints
 - [x] [GN-208] 2026-12-10 Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task
+- [x] [GN-209] 2026-12-10 Read-only API: GET /api/tasks for the Telegram assistant, and a "— Telegram" inbox signature
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

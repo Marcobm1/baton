@@ -1,4 +1,4 @@
-"""JSON API and health check routes (/api/projects, /api/quotas, /api/models, /healthz)."""
+"""JSON API and health check routes (/api/projects, /api/quotas, /api/tasks, /api/models, /healthz)."""
 
 from __future__ import annotations
 
@@ -8,9 +8,35 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse, Response
 
 from .. import pwa, quotas
+from ..task_queue import ordered_queue
 from .deps import CTX, AppContext
 
 router = APIRouter()
+
+# GN-209: what GET /api/tasks shows of each task. An allow-list, not a deny-list:
+# a field added to Task later stays private until it is named here. Never the
+# details (the prompt), the message or review (may quote logs), the branch,
+# worktree or any other path.
+TASK_FIELDS = ("id", "title", "repo", "agent", "model", "status",
+               "created_at", "started_at", "finished_at", "pr_url")
+FINISHED_SHOWN = 10
+
+
+def _task_row(task, **extra) -> dict:
+    return {**{name: getattr(task, name) for name in TASK_FIELDS}, **extra}
+
+
+def tasks_overview(tasks, queue_info: dict) -> dict:
+    """Running, queued (in start order, with their place) and the last finished tasks."""
+    running = [_task_row(t) for t in tasks if t.status in ("running", "sent") and not t.finished]
+    queued = [
+        _task_row(t, position=n, repo_position=queue_info.get(t.id, {}).get("position"),
+                  start_after=t.start_after)
+        for n, t in enumerate(ordered_queue(tasks), start=1)
+    ]
+    finished = sorted((t for t in tasks if t.finished),
+                      key=lambda t: t.finished_at or t.created_at, reverse=True)[:FINISHED_SHOWN]
+    return {"running": running, "queued": queued, "finished": [_task_row(t) for t in finished]}
 
 
 @router.get("/api/projects")
@@ -23,6 +49,13 @@ async def api_projects(refresh: int = 0, ctx: AppContext = CTX):
 async def api_quotas(ctx: AppContext = CTX):
     await asyncio.to_thread(ctx.refresh_go)
     return JSONResponse({"windows": quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)})
+
+
+@router.get("/api/tasks")
+async def api_tasks(ctx: AppContext = CTX):
+    """Where the tasks stand, for read-only helpers such as the Telegram assistant (GN-209)."""
+    tasks = await asyncio.to_thread(ctx.runner.store.all)
+    return JSONResponse(tasks_overview(tasks, ctx.runner.queue_info(tasks)))
 
 
 @router.get("/api/models")

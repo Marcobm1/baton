@@ -240,6 +240,45 @@
       {% endif %}
     </section>
 
+    <section class="mach-card worktree-card" id="api-tokens" aria-labelledby="api-tokens-title">
+      <h3 class="mach-name" id="api-tokens-title">{{ t.apitok_title }}</h3>
+      <p class="muted small">{{ t.apitok_hint }}</p>
+      {% if not auth_enabled %}<p class="warn small">{{ t.apitok_auth_off }}</p>{% endif %}
+      {% if api_token_revoked %}<p class="mach-ok" role="status">{{ t.apitok_revoked }}</p>{% endif %}
+      {% if api_token_error %}<p class="warn small" role="alert">{{ api_token_error }}</p>{% endif %}
+      {% if api_token_created %}
+      <div class="mach-token" role="status">
+        <strong>{{ t.apitok_created.format(name=api_token_created.name) }}</strong>
+        <p class="small">{{ t.mach_token_once }}</p>
+        <pre><code>{{ api_token_created.token }}</code></pre>
+        <p class="small muted">{{ t.apitok_usage }}</p>
+        <pre><code>Authorization: Bearer {{ api_token_created.token }}</code></pre>
+      </div>
+      {% endif %}
+      {% if api_tokens %}
+      <ul class="apitok-list small">
+        {% for tok in api_tokens %}
+        <li>
+          <strong>{{ tok.name }}</strong>
+          <span class="muted">· {{ t.apitok_created_at }} {{ tok.created_at|when }} · {{ t.apitok_last_used }} {{ tok.last_used|when }}</span>
+          <form method="post" action="/machines/api-tokens/{{ tok.id }}/revoke" class="inline-form"
+                onsubmit="return confirm({{ t.apitok_revoke_confirm|tojson|forceescape }})">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="btn ghost small">{{ t.apitok_revoke }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted small">{{ t.apitok_none }}</p>
+      {% endif %}
+      <form method="post" action="/machines/api-tokens/add" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="text" name="name" maxlength="60" required placeholder="{{ t.apitok_name_placeholder }}" aria-label="{{ t.apitok_name_placeholder }}">
+        <button type="submit" class="btn small">{{ t.apitok_create }}</button>
+      </form>
+    </section>
+
     <details class="mach-drawer" id="background-errors"{% if background_errors.count %} open{% endif %}>
       <summary>
         <span>{{ t.bg_errors_title }}</span>

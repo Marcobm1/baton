@@ -32,7 +32,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import __version__, alert_snooze, chat_resend, chat_workers, quotas, stored_text, task_card, usage
+from . import __version__, alert_snooze, api_tokens, chat_resend, chat_workers, quotas, stored_text, task_card, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -373,6 +373,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     auth_enabled = bool(access_key)
     # GN-154: "Sign out every other device" on /machines bumps this number.
     session_generation = SessionGeneration(settings.data_dir)
+    # GN-205: Bearer tokens that may only GET the four status endpoints.
+    read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = strings(settings.lang, settings.title)
 
     templates.env.globals.update(
@@ -449,6 +451,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         auth_enabled=auth_enabled,
         login_limiter=LoginRateLimiter(),
         sessions=session_generation,
+        api_tokens=read_tokens,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),
@@ -616,12 +619,21 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if not auth_enabled:
             return await call_next(request)
         path = request.url.path
+        # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
+        if path == "/api/machines/heartbeat" and request.method == "POST":
+            return await call_next(request)
+        # GN-205: anything else that carries a Bearer token is judged by the read-only
+        # API tokens alone: GET on the four status endpoints, and 401 for every other
+        # request (public pages included, never the login redirect: it is a program).
+        bearer_scheme, _, bearer = request.headers.get("authorization", "").partition(" ")
+        if bearer_scheme.lower() == "bearer":
+            if api_tokens.allows(request.method, path) and await asyncio.to_thread(
+                    read_tokens.verify, bearer.strip()):
+                return await call_next(request)
+            return JSONResponse({"detail": "Authentication required."}, status_code=401)
         if (path in ("/healthz", "/manifest.webmanifest", "/sw.js") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):
             return await call_next(request)
         if path == "/login" and request.method in ("GET", "HEAD", "POST"):
-            return await call_next(request)
-        # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
-        if path == "/api/machines/heartbeat" and request.method == "POST":
             return await call_next(request)
         if verify_session_token(request.cookies.get(COOKIE_NAME), access_key,
                                 generation=session_generation.value):

@@ -91,6 +91,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-202] 2026-12-09 Task inbox: GitHub issues from Muse and dots, launched only after Telegram approval (hub MD-02)
 - [x] [GN-206] 2026-12-09 Task inbox: allow Claude Code (Opus) in restricted mode for inbox tasks
 - [x] [GN-203] 2026-12-09 Task inbox open: label, `.env` (Claude Code, Opus, restricted) and Huo restarted; issues from Muse and dots reached Telegram and Deny worked twice. The first Allow is still untried.
+- [x] [GN-205] 2026-12-10 Read-only API token for the Telegram assistant: GET-only access to the status endpoints
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

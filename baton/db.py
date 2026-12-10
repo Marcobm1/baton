@@ -110,6 +110,15 @@ _SCHEMA_SQL = (
         thresholds_json TEXT NOT NULL,
         created_at REAL NOT NULL
     )""",
+    # GN-205: read-only API tokens (hash only; see api_tokens.py).
+    """CREATE TABLE IF NOT EXISTS api_tokens (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        scope TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        last_used REAL NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

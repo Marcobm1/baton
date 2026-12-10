@@ -34,6 +34,7 @@ Setting `BATON_ACCESS_KEY` in `.env` enables session-cookie authentication via a
   - `Secure`: enabled automatically when served over HTTPS (including behind Tailscale Serve via `X-Forwarded-Proto: https`) and omitted on plain `http://127.0.0.1`.
   - **30-day lifetime** and key-derived signature: sessions survive Baton restarts (`SelfUpdate`) on desktop and phone, while rotating `BATON_ACCESS_KEY` immediately invalidates every session.
 - **Sign out every other device (GN-154):** see [below](#sign-out-every-other-device-gn-154-2026-12-07).
+- **Read-only API tokens (GN-205):** a request with `Authorization: Bearer` is judged only by the read-only tokens (hash stored, created and revoked on /machines): `GET` on `/api/projects`, `/api/quotas`, `/api/machines` and `/api/alerts`, and `401` for everything else, public routes included. Machine heartbeats keep their own tokens. See [api-tokens.md](api-tokens.md).
 - **Separate login CSRF + Origin check + rate limiter:** `/login` uses its own CSRF token (never exposing the authenticated form CSRF token) and throttles repeated failed attempts (`429 Too Many Requests` after 10 failures within 60 seconds).
 
 ### Why `Tailscale-User-Login` is NOT trusted on `127.0.0.1`

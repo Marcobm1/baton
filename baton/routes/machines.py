@@ -1,4 +1,5 @@
-"""Machines monitoring & alerts routes (/machines, /api/machines, /api/alerts, /api/machines/heartbeat)."""
+"""Machines monitoring & alerts routes (/machines, /api/machines, /api/alerts, /api/machines/heartbeat),
+plus the read-only API tokens on /machines (GN-205)."""
 
 from __future__ import annotations
 
@@ -109,6 +110,8 @@ async def _render_machines(
     plain_draft: str | None = None,
     preferences_draft: dict | None = None,
     cleanup_notice: str = "",
+    api_token_created: dict | None = None,
+    api_token_error: str = "",
     status_code: int = 200,
 ):
     cleanup = ctx.worktree_cleanup
@@ -135,6 +138,9 @@ async def _render_machines(
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
         auth_enabled=ctx.auth_enabled,
         signed_out_notice=ctx.t["so_done"] if request.query_params.get("signedout") == "1" else "",
+        api_tokens=await asyncio.to_thread(ctx.api_tokens.list) if ctx.api_tokens else [],
+        api_token_created=api_token_created, api_token_error=api_token_error,
+        api_token_revoked=request.query_params.get("token") == "revoked",
         created=created, error=error,
     )
 
@@ -212,6 +218,37 @@ async def sign_out_all(request: Request, csrf: str = Form(""), ctx: AppContext =
     response = RedirectResponse("/machines?signedout=1#sessions", status_code=303)
     ctx.set_session_cookie(request, response)
     return response
+
+
+@router.post("/machines/api-tokens/add", response_class=HTMLResponse)
+async def api_token_add(request: Request, name: str = Form(""), csrf: str = Form(""), ctx: AppContext = CTX):
+    """GN-205: create a read-only API token; the page shows it once, Huo keeps only its hash."""
+    ctx.check_post(request, csrf)
+    if ctx.api_tokens is None:
+        raise HTTPException(404, "API tokens are not available.")
+    created, error = None, ""
+    try:
+        info, raw_token = await asyncio.to_thread(ctx.api_tokens.create, name)
+        created = {**info, "token": raw_token}
+    except ValueError:
+        error = ctx.t["apitok_name_required"]
+    cards = await asyncio.to_thread(ctx.machines.list_machines)
+    active = await asyncio.to_thread(ctx.alerts.active_alerts)
+    recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
+    return await _render_machines(
+        request, ctx, cards=cards, active=active, recent=recent,
+        api_token_created=created, api_token_error=error, status_code=400 if error else 200,
+    )
+
+
+@router.post("/machines/api-tokens/{token_id}/revoke")
+async def api_token_revoke(request: Request, token_id: str, csrf: str = Form(""), ctx: AppContext = CTX):
+    """GN-205: revoke a read-only API token; it stops working at once."""
+    ctx.check_post(request, csrf)
+    if ctx.api_tokens is None:
+        raise HTTPException(404, "API tokens are not available.")
+    await asyncio.to_thread(ctx.api_tokens.revoke, token_id)
+    return RedirectResponse("/machines?token=revoked#api-tokens", status_code=303)
 
 
 @router.post("/machines/add", response_class=HTMLResponse)

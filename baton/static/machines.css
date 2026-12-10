@@ -81,3 +81,7 @@
 .alerts-history summary { cursor: pointer; font-weight: 600; font-size: var(--fs-base); }
 .alerts-history-list { display: flex; flex-direction: column; gap: .45rem; margin-top: .7rem; }
 .mach-ok { color: var(--ok); font-weight: 600; font-size: var(--fs-md); }
+
+/* GN-205: read-only API tokens */
+.apitok-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
+.apitok-list li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }

@@ -141,6 +141,8 @@ class Status:
             "next_task": self.next_task,
             "tasks_left": self.tasks_left,
             "problems": self.problems,
+            # GN-210: titles only (no description, line or tag) of the unchecked owner tasks.
+            "owner_actions": [item.display_title for item in self.sections.owner_actions],
         }
 
 

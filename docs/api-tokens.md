@@ -2,7 +2,8 @@
 
 A helper program (first user: the Telegram assistant, `Marcobm1/asistente-telegram`
 TG-02) needs to *read* where things stand in Huo: projects, quotas, machines,
-alerts and tasks. It must never start a task, press a button or read anything else.
+alerts, tasks and what waits on the owner. It must never start a task, press a
+button or read anything else.
 
 ## What a token can do
 
@@ -10,14 +11,15 @@ With `Authorization: Bearer <token>` a program may make exactly these requests:
 
 | Method | Path | Returns |
 | --- | --- | --- |
-| `GET` | `/api/projects` | every STATUS.md the hub reads (`?refresh=1` reloads from GitHub) |
+| `GET` | `/api/projects` | every STATUS.md the hub reads (`?refresh=1` reloads from GitHub), with `owner_actions` (GN-210, below) |
 | `GET` | `/api/quotas` | the quota windows |
 | `GET` | `/api/machines` | machine cards, open alerts and the unread count |
 | `GET` | `/api/alerts` | open and recent alerts |
 | `GET` | `/api/tasks` | running, queued and the last 10 finished tasks (GN-209, below) |
+| `GET` | `/api/needs` | the tasks that wait on the owner: open PRs and owner checkpoints (GN-210, below) |
 
 Every other request that carries a Bearer token answers **401**: any other route,
-any other method (`HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`) on these five paths,
+any other method (`HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`) on these six paths,
 and even public paths such as `/healthz` or `/login`. It never gets the login
 redirect, since a program sends it. The one exception is a machine's heartbeat
 (`POST /api/machines/heartbeat`), which keeps its own per-machine tokens; a read
@@ -54,6 +56,22 @@ running, what is waiting, what finished".
   branches, worktrees or other paths. A field added to `Task` later stays out
   until it is named there. Only this exact path is open: `/api/tasks/<id>/events`
   and the artifact routes still answer 401 to a read token.
+
+## `GET /api/needs` and `owner_actions` (GN-210, 2026-12-10)
+
+For the Telegram assistant (`Marcobm1/asistente-telegram` TG-25, TG-27): "what is
+waiting on me".
+
+- `GET /api/needs` is the same route the "Needs you" badge polls (GN-156), now open
+  to read tokens too. It answers
+  `{"keys": ["..."], "items": [{"key": "...", "href": "/tasks/<id>", "title": "..."}]}`:
+  the tasks whose PR waits to be merged or that stopped at an owner checkpoint,
+  oldest wait first (at most 50). Only these three fields per item, never the
+  prompt or logs. `POST` and the other methods still answer 401.
+- Each project in `GET /api/projects` carries `owner_actions`: the titles of its
+  unchecked owner tasks (the `BATON_OWNER_TAG` prefix, such as `(Marco)`, and the
+  task ID removed), from `Sections.owner_actions` in `baton/project_detail.py`.
+  Titles only: no description, line number or dependencies.
 
 ## How it is stored
 

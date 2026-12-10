@@ -27,8 +27,10 @@ from typing import Any
 
 from . import db
 
-# The only paths a read-only token may read, and only with GET (GN-205; /api/tasks: GN-209).
-READ_ONLY_PATHS = frozenset({"/api/projects", "/api/quotas", "/api/machines", "/api/alerts", "/api/tasks"})
+# The only paths a read-only token may read, and only with GET
+# (GN-205; /api/tasks: GN-209; /api/needs: GN-210).
+READ_ONLY_PATHS = frozenset({"/api/projects", "/api/quotas", "/api/machines", "/api/alerts", "/api/tasks",
+                             "/api/needs"})
 TOKEN_PREFIX = "baton_ro_"          # makes a leaked token easy to recognise (and to grep for)
 MAX_TOKEN_LENGTH = 256
 LAST_USED_EVERY = 60.0              # write "last used" at most once a minute per token

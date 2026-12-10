@@ -94,6 +94,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-205] 2026-12-10 Read-only API token for the Telegram assistant: GET-only access to the status endpoints
 - [x] [GN-208] 2026-12-10 Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task
 - [x] [GN-209] 2026-12-10 Read-only API: GET /api/tasks for the Telegram assistant, and a "— Telegram" inbox signature
+- [x] [GN-210] 2026-12-10 Read-only API: owner actions in /api/projects and GET /api/needs for the Telegram assistant
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

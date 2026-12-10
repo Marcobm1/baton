@@ -57,8 +57,9 @@ OUTCOMES = (APPROVED, DENIED, EXPIRED, FAILED)
 
 # Agents an inbox task may use. OpenCode and local AI are always limited; Claude
 # Code only ever runs an untrusted task in its restricted `auto` mode
-# (`build_agent_cmd` forces it from `Task.untrusted`, GN-206). Codex and Gemini
-# are refused: their task modes run with full permissions.
+# (`build_agent_cmd` forces it from `Task.untrusted`, GN-206), inside the Docker
+# sandbox (`baton/inbox_sandbox.py`, GN-207). Codex and Gemini are refused: their
+# task modes run with full permissions.
 INBOX_AGENTS = (*REVIEWED_AGENTS, "claude-code")
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_EFFORT = "medium"
@@ -373,8 +374,8 @@ class TaskInbox:
 
     def _mode(self, rec: dict) -> str:
         if rec.get("agent") == "claude-code":
-            return self._t("modo restringido (auto), sin permisos totales",
-                           "restricted mode (auto), no full permissions")
+            return self._t("modo restringido (auto) en el sandbox de Docker, sin permisos totales",
+                           "restricted mode (auto) in the Docker sandbox, no full permissions")
         return self._t("permisos limitados", "limited permissions")
 
     def _send_quiet_ignored(self, number: int, author: str) -> None:

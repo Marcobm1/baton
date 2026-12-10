@@ -69,14 +69,16 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import attempt_workspace, fix_round, folder_changes, preflight
+from . import attempt_workspace, fix_round, folder_changes, inbox_sandbox, preflight
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
+from .egress import EgressGateway
 from .flaky import FlakyLog
 from .left_open import LeftOpenWatch
 from .map_guard import MapGuard
 from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
+from .sandbox import CONTAINER_WORKSPACE
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, review_verdict as review_verdict
 from .review_merge import (
@@ -193,6 +195,18 @@ class Runner:
         # A fix round's prompt (GN-172), used instead of the task's own prompt.
         self._prompt_overrides: dict[str, str] = {}
         self._available_cache: tuple[float, dict[str, str]] | None = None
+        # GN-207: Claude Code inbox tasks run in the Docker sandbox, behind an egress
+        # route from the same gateway as Town Hall's (one gateway sweeps old routes).
+        self._own_egress: EgressGateway | None = None
+        self.inbox_sandbox = inbox_sandbox.InboxSandbox(store.dir, gateway=self._egress_gateway)
+
+    def _egress_gateway(self) -> EgressGateway:
+        bridge_gateway = getattr(self.policy_bridge, "egress_gateway", None)
+        if bridge_gateway is not None:
+            return bridge_gateway
+        if self._own_egress is None:
+            self._own_egress = EgressGateway()
+        return self._own_egress
 
     # ---------------------------------------------------------- availability
     # Finding the five CLIs walks every PATH folder x PATHEXT extension: about
@@ -437,6 +451,7 @@ class Runner:
                     interrupted.append(old)
                 else:
                     self.store.record_task(old)
+        self.inbox_sandbox.recover()
         return interrupted
 
     def running_count(self) -> int:
@@ -532,14 +547,26 @@ class Runner:
                 ev.set()
             proc = self._procs.get(task_id)
             container = self._containers.get(task_id, "")
-        if container and self.policy_bridge is not None:
-            self.policy_bridge.stop_container_fn(container)
+            task = self._active[task_id]
+        if container:
+            self._stop_container(task, container)
         if proc:
             kill_tree(proc)
         # The task's own thread cleans up and saves the "cancelled" status
         # (one writer per task); wait a little so the page shows the result.
         thread.join(wait)
         return True
+
+    def _stop_container(self, task: Task, name: str) -> None:
+        """Stop a task's container: Town Hall's through the policy bridge, an inbox
+        task's through its sandbox (GN-207)."""
+        if not name:
+            return
+        if task.policy_key:
+            if self.policy_bridge is not None:
+                self.policy_bridge.stop_container_fn(name)
+        else:
+            self.inbox_sandbox.stop(name)
 
     def _check_cancelled(self, task: Task) -> None:
         with self._lock:
@@ -688,7 +715,49 @@ class Runner:
     def _run_agent(self, task: Task, cwd: Path, step, prompt: str | None = None) -> subprocess.Popen:
         """Run the task's agent in `cwd` until it ends; its report goes to task.summary.
 
-        `prompt` replaces the task's own prompt (a preflight fix round, GN-172)."""
+        `prompt` replaces the task's own prompt (a preflight fix round, GN-172).
+        A Claude Code task from the GitHub task inbox runs in the Docker sandbox
+        instead (GN-207), on a copy of `cwd` whose changes come back after a clean exit."""
+        if not task.policy_key and inbox_sandbox.uses_sandbox(task):
+            return self._run_in_inbox_sandbox(task, cwd, step, prompt)
+        return self._launch_agent(task, cwd, step, prompt)
+
+    def _run_in_inbox_sandbox(self, task: Task, wt: Path, step, prompt: str | None) -> subprocess.Popen:
+        """GN-207: the inbox task's agent in its container, never on this computer.
+        Docker not ready, the copy or the egress route failing: the task fails."""
+        if prompt is not None:
+            self._prompt_overrides[task.id] = prompt
+        try:
+            stdin_text = self._prompt(task) + inbox_sandbox.SANDBOX_NOTE
+        finally:
+            self._prompt_overrides.pop(task.id, None)
+        # `untrusted` makes build_agent_cmd give Claude Code its restricted `auto` mode.
+        inner = build_agent_cmd(task, Path(CONTAINER_WORKSPACE), prompt_fn=lambda _t: stdin_text,
+                                local_provider=self.local_provider, claude_bin=lambda: "claude")
+        if "--dangerously-skip-permissions" in inner:
+            raise RuntimeError("An inbox task never runs with full permissions.")
+        self._check_cancelled(task)
+        step("Docker sandbox: copying the worktree and opening the egress route")
+        run = self.inbox_sandbox.prepare(task, wt, inner)
+        try:
+            hosts = ", ".join(run.route.hosts) if run.route is not None else "none"
+            step(f"Docker sandbox ready: container {run.container_name}, network limited to {hosts}")
+            proc = self._launch_agent(task, run.staged.root, step, sandbox=(run, stdin_text))
+            with self._lock:
+                cancelled = task.id in self._cancelled
+            if proc.returncode == 0 and not cancelled:
+                changed = self.inbox_sandbox.publish(run, wt)
+                step(f"Docker sandbox: {len(changed)} changed file(s) copied back to the worktree")
+            return proc
+        finally:
+            try:
+                self.inbox_sandbox.discard(run)
+            except (OSError, attempt_workspace.StagingError) as exc:
+                self._log(task, f"!! The sandbox copy was not removed ({type(exc).__name__})")
+
+    def _launch_agent(self, task: Task, cwd: Path, step, prompt: str | None = None, *,
+                      sandbox: tuple[inbox_sandbox.SandboxRun, str] | None = None) -> subprocess.Popen:
+        """Start the agent's process (or container) in `cwd` and wait for it to end."""
         folder = is_folder_task(task)
         managed = bool(task.policy_key)
         if task.agent == "local" and not task.model and self.local_model:
@@ -710,6 +779,12 @@ class Runner:
             turn_counter = spec.turn_counter
             # Closes the attempt's egress route (HU-10) when the run ends.
             delegations = self.policy_bridge.sandbox_session(spec)
+        elif sandbox is not None:
+            run, stdin_text = sandbox
+            cmd = run.cmd
+            container_name = run.container_name
+            # Closes the inbox task's egress route (GN-207) when the run ends.
+            delegations = self.inbox_sandbox.session(run)
         else:
             env = agent_env()
             if task.agent == "opencode":
@@ -762,8 +837,7 @@ class Runner:
             try:
                 proc.communicate(input=stdin_text, timeout=run_timeout)
             except subprocess.TimeoutExpired:
-                if container_name and self.policy_bridge is not None:
-                    self.policy_bridge.stop_container_fn(container_name)
+                self._stop_container(task, container_name)
                 kill_tree(proc)
                 raise
             except OSError:
@@ -777,8 +851,7 @@ class Runner:
                     self._containers.pop(task.id, None)
                     cancelled = task.id in self._cancelled
                 if cancelled:
-                    if container_name and self.policy_bridge is not None:
-                        self.policy_bridge.stop_container_fn(container_name)
+                    self._stop_container(task, container_name)
                     # Serialized with cancel(): guarantees full process-tree
                     # teardown finishes before _discard() removes the worktree.
                     kill_tree(proc)

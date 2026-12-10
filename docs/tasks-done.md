@@ -92,6 +92,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-206] 2026-12-09 Task inbox: allow Claude Code (Opus) in restricted mode for inbox tasks
 - [x] [GN-203] 2026-12-09 Task inbox open: label, `.env` (Claude Code, Opus, restricted) and Huo restarted; issues from Muse and dots reached Telegram and Deny worked twice. The first Allow is still untried.
 - [x] [GN-205] 2026-12-10 Read-only API token for the Telegram assistant: GET-only access to the status endpoints
+- [x] [GN-208] 2026-12-10 Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes
@@ -312,6 +313,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-200] 2026-12-09 All permissions leaves the open network: egress route plus the per-chat Open web switch (after: GN-198)
 - [x] [GN-201] 2026-12-09 Live check GN-200 in an All permissions chat (after: GN-200)
 - [x] [GN-195] 2026-12-09 Codex trusts the agent-guard hook (`/hooks`, done with Marco)
+- [x] [GN-207] 2026-12-10 Run inbox Claude Code tasks in the Docker sandbox with the closed egress route
 
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`

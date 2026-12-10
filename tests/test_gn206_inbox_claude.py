@@ -20,6 +20,7 @@ from baton.runner import Task
 from test_auto_merge import PASSED, FakeGitHub as MergeGitHub, _runner, _start
 from test_gn202_task_inbox import asks, issue, press, rig
 from test_runner import make_repo
+from test_gn207_inbox_sandbox import fake_sandbox
 
 # Flags that would skip the user's settings, and with them agent-guard's global
 # PreToolUse hook and deny rules in ~/.claude/settings.json.
@@ -54,6 +55,7 @@ def test_a_claude_inbox_task_runs_in_restricted_mode(tmp_path):
     assert not any(flag in cmd for flag in SETTINGS_SKIPPERS)  # agent-guard's hooks still load
     # Marco sees the agent, model, effort and mode before answering, and the issue is told.
     assert "Claude Code (opus, medium)" in question and "modo restringido (auto)" in question
+    assert "sandbox de Docker" in question                    # GN-207
     (_, comment), = gh.comments
     assert "Claude Code (opus, medium)" in comment and "no lo fusiona" in comment
 
@@ -108,9 +110,11 @@ def test_an_untrusted_claude_task_is_never_merged(tmp_path, monkeypatch):
     store, r, calls = _runner(tmp_path, work, gh)
     original = r.submit
     r.submit = lambda task: original(Task(**{**task.__dict__, "untrusted": True}))
+    seen = fake_sandbox(r, tmp_path)                          # GN-207: it runs in the Docker sandbox
     t = _start(r, store, "claude-code")
     assert t.status == "done" and not t.merged and gh.merged == []
-    assert calls == ["claude-code"] and not t.reviewer       # no review, no merge: the owner decides
+    assert len(seen["builds"]) == 1 and not t.reviewer        # no review, no merge: the owner decides
+    assert calls == []                                        # never the host command
     assert t.pr_url and store.get(t.id).untrusted
 
 

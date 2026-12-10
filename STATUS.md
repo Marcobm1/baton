@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-10: GN-207: Claude Code inbox tasks run in the Docker sandbox (copy of the worktree, GN-193 egress route, `auto` mode); Docker down = task fails, never on the PC; verified live ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 - 2026-12-10: GN-208: an inbox issue's optional last line `— Muse` / `— dots` shows as "From: Muse" on Telegram and in the task; plain text, never trusted ([docs](docs/task-inbox.md#who-sent-it-the-signature-line-gn-208-2026-12-10)).
 - 2026-12-10: GN-205: read-only API tokens (hash only) that may only GET `/api/projects`, `/api/quotas`, `/api/machines` and `/api/alerts`; created and revoked on /machines ([docs](docs/api-tokens.md)).
-- 2026-12-09: GN-206: inbox tasks may run Claude Code (Opus) in its restricted `auto` mode, never full permissions; PR still never merged ([docs](docs/task-inbox.md#claude-code-in-restricted-mode-gn-206-2026-12-09)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,7 +31,6 @@ links:
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
-- [x] [GN-208] 2026-12-10 Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task
 ### Agent security (SE)
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
   As GN-201 (docs/agent-guard.md#all-permissions-gn-201-2026-12-09), with Docker up: open All permissions chats through
@@ -39,16 +38,15 @@ links:
   `Marcobm1/pilot-sandbox`; off: example.com 403, PyPI 200, the model still answers (OpenCode through `--forward`); on: example.com 200.
   Also switch Open web on in a running chat (new container, line in the chat). Record the table in docs/agent-guard.md.
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-207] Run inbox Claude Code tasks in the Docker sandbox with the closed egress route (after: GN-206)
-  Proposal in docs/task-inbox.md#why-not-the-docker-sandbox-yet-proposed-as-gn-207: a policy-free sandbox path in
-  `Runner._run_agent` for `Task.untrusted` (worktree-only mount, Claude sign-in volume, GN-193 egress route opened
-  and closed, container stopped on cancel; Docker down = task fails, never runs on the PC). Needs Marco's OK first.
-  Recommended: claude-code, opus, high
+- [ ] [GN-209] (Marco) Live check: an inbox issue, Allow on Telegram, Claude Code in the Docker sandbox, PR left open (after: GN-207)
+  With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,
+  the PR opens and is not merged. Then stop Docker and allow another issue: the task fails saying it is not ready.
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 - 2026-12-09 (claude-code): GN-202, GN-206: inbox tasks run only with a limited agent (OpenCode, local AI, Claude Code in `auto` mode) and Baton never merges their PR (`Task.untrusted`); the issue picks only a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
@@ -56,12 +54,11 @@ links:
 - 2026-12-08 (Marco): Confirm leaves the host as option B, with the five recommended answers ([doc](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)).
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
-- 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 
 ## Log
+- 2026-12-10 (claude-code): GN-207: `baton/inbox_sandbox.py`, `Runner._run_in_inbox_sandbox`, Telegram says "en el sandbox de Docker"; tests in `tests/test_gn207_inbox_sandbox.py`; live run on Marco's PC. Added GN-209 (Marco).
 - 2026-12-10 (claude-code): GN-208: `sender()` and `SIGNERS` in `baton/task_inbox.py`, `From:` in the Telegram question and task details; tests in `tests/test_gn208_inbox_sender.py`.
 - 2026-12-10 (claude-code): GN-205: `baton/api_tokens.py`, `api_tokens` table, Bearer check in `require_auth`, Read-only API tokens card on /machines; tests in `tests/test_gn205_api_tokens.py`.
 - 2026-12-10 (claude-code): GN-203 ticked (inbox open, Deny tested, Allow untried); GN-208 added: show who sent an inbox issue.
 - 2026-12-09 (claude-code): GN-206: `BATON_INBOX_AGENT=claude-code` runs `--permission-mode auto` (forced by `Task.untrusted` in `build_agent_cmd`), `BATON_INBOX_EFFORT`; agent and model on Telegram; tests in `tests/test_gn206_inbox_claude.py`. Added GN-207.
 - 2026-12-09 (claude-code): GN-136 and GN-195 ticked: Marco did both on 2026-12-09 afternoon.
-- 2026-12-09 (claude-code): GN-205 added: read-only API token for the Telegram assistant (its TG-02).

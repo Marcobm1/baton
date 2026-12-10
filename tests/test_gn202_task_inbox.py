@@ -341,6 +341,10 @@ def test_settings_read_the_inbox(monkeypatch):
     monkeypatch.setenv("BATON_INBOX_REPO", "Marcobm1/proyectos")
     monkeypatch.setenv("BATON_INBOX_AUTHORS", "Marcobm1, Muse-App[bot]")
     monkeypatch.setenv("BATON_INBOX_MODEL", "opencode-go/glm-5.3")
+    # The owner's real environment may set these (Huo loads .env and the self-update
+    # runs the tests with it); this test checks their defaults, so clear them.
+    for name in ("BATON_INBOX_AGENT", "BATON_INBOX_LABEL", "BATON_INBOX_TARGET_REPO", "BATON_INBOX_EFFORT"):
+        monkeypatch.delenv(name, raising=False)
     s = Settings.from_env()
     assert s.inbox_repo == "Marcobm1/proyectos" and s.inbox_label == "huo-task"
     assert s.inbox_authors == ["marcobm1", "muse-app[bot]"] and s.inbox_agent == "opencode"

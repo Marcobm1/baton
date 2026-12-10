@@ -799,8 +799,10 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-10 (baton status compact)
 
 ### Log
+- 2026-12-09 (claude-code): GN-201: live check of GN-200 in All permissions chats (Claude Code, Sonnet), with and without Open web, plus the chip and badge in Chromium; table in docs/agent-guard.md. Added GN-204.
 - 2026-12-09 (claude-code): GN-202 (hub MD-02): `task_inbox.py`, Allow / Deny buttons in `telegram_approvals.py`, `Task.untrusted` (never merged), `BATON_INBOX_*`; tests in `tests/test_gn202_task_inbox.py`. Added GN-203.
 - 2026-12-09 (claude-code): GN-200: `WEB_SWITCH_MODES` in `agent_chat.py` (route for `full` too, OpenCode local model via `--forward`), `full-web` handover place, switch for All permissions in `agents-chat.js`; tests in `tests/test_gn200_full_egress.py`. Added GN-201.
 
 ### Done recently
+- 2026-12-09: GN-201: GN-200 checked live in All permissions chats (Claude Code, pilot-sandbox): example.com 403, PyPI 200, `git remote add` refused; Open web on: example.com 200 ([docs](docs/agent-guard.md#all-permissions-gn-201-2026-12-09)).
 - 2026-12-09: GN-202 (hub MD-02): task inbox: labelled GitHub issues from Muse and dots start only after Allow on Telegram, with a limited agent and the PR left open ([docs](docs/task-inbox.md)).

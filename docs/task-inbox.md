@@ -8,7 +8,8 @@ a private repository; Baton reads it, asks the owner on Telegram, and only an
 
 Code: `baton/task_inbox.py` (wired in `baton/web.py`), the Allow / Deny
 buttons in `baton/telegram_approvals.py`. Tests: `tests/test_gn202_task_inbox.py`
-and, for Claude Code in restricted mode (GN-206), `tests/test_gn206_inbox_claude.py`.
+and, for Claude Code in restricted mode (GN-206), `tests/test_gn206_inbox_claude.py`;
+the sender's signature line (GN-208) in `tests/test_gn208_inbox_sender.py`.
 
 ## Setup (owner)
 
@@ -76,7 +77,35 @@ you talk to them):
 > secretos, contraseñas ni datos personales. Huo me pedirá permiso en
 > Telegram antes de empezar y responderá en el propio issue con el enlace de la
 > tarea o el motivo si no se lanza; no hace falta que insistas ni que abras otro
-> issue para la misma tarea.
+> issue para la misma tarea. Termina el cuerpo con una última línea que diga
+> solo `— Muse` (o `— dots`), para que Huo sepa quién lo envía.
+
+### Who sent it: the signature line (GN-208, 2026-12-10)
+
+Muse and dots open issues through their GitHub apps as your own account
+(`Marcobm1`), so the author login cannot tell them apart. So each one ends the
+issue body with a **last line that holds only a dash and its name**:
+
+```
+Please add the CI badge to the README.
+
+— Muse
+```
+
+- Accepted: an em dash `—`, an en dash `–`, `-` or `--`, optional spaces, then
+  exactly `Muse` or `dots` (any letter case), and nothing else on the line.
+  Blank lines after it are fine.
+- The names are a fixed list in `baton/task_inbox.py` (`SIGNERS`): the issue
+  cannot add one, so `— Admin` is just text. Markup (`— **Muse**`,
+  `— <b>Muse</b>`, a link), extra words, look-alike letters (Cyrillic `М`,
+  full-width `Ｍ`) or the line anywhere but last: no sender.
+- Signed: Telegram shows `De: Muse (firma; issue de Marcobm1)`, and the task
+  details start with `From: Muse` and say the signature is a line in the text,
+  not verified. Unsigned: the login, as before (`De: Marcobm1`, which is you).
+- It is **plain text for you to read, never trusted for anything else**: anyone
+  who can write the issue can write the line. It does not pick the agent, the
+  model, the repository or the merge, and it does not replace
+  `BATON_INBOX_AUTHORS`. The line stays in the issue text the agent gets.
 
 ## What happens
 

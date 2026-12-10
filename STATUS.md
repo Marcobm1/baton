@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task"
+next: "Live check GN-200 with Codex and OpenCode in All permissions"
 updated: 2026-12-10
 updated_by: claude-code
 open_source: true
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-10: GN-208: an inbox issue's optional last line `— Muse` / `— dots` shows as "From: Muse" on Telegram and in the task; plain text, never trusted ([docs](docs/task-inbox.md#who-sent-it-the-signature-line-gn-208-2026-12-10)).
 - 2026-12-10: GN-205: read-only API tokens (hash only) that may only GET `/api/projects`, `/api/quotas`, `/api/machines` and `/api/alerts`; created and revoked on /machines ([docs](docs/api-tokens.md)).
 - 2026-12-09: GN-206: inbox tasks may run Claude Code (Opus) in its restricted `auto` mode, never full permissions; PR still never merged ([docs](docs/task-inbox.md#claude-code-in-restricted-mode-gn-206-2026-12-09)).
-- 2026-12-09: GN-201: GN-200 checked live in All permissions chats (Claude Code, pilot-sandbox): example.com 403, PyPI 200, `git remote add` refused; Open web on: example.com 200 ([docs](docs/agent-guard.md#all-permissions-gn-201-2026-12-09)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,12 +31,7 @@ links:
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
-- [ ] [GN-208] Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task
-  Muse and dots open issues through their GitHub apps as Marco's own account (`Marcobm1`), so the author
-  login cannot tell them apart. Read an optional last line `— Muse` / `— dots` from the issue body, show it
-  as "From: Muse" in the Telegram question and the task details (plain text, never trusted for anything
-  else), and document the signature line in docs/task-inbox.md. Tests: signed, unsigned, forged markup.
-  Recommended: claude-code, opus, medium
+- [x] [GN-208] 2026-12-10 Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task
 ### Agent security (SE)
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
   As GN-201 (docs/agent-guard.md#all-permissions-gn-201-2026-12-09), with Docker up: open All permissions chats through
@@ -64,9 +59,9 @@ links:
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 
 ## Log
+- 2026-12-10 (claude-code): GN-208: `sender()` and `SIGNERS` in `baton/task_inbox.py`, `From:` in the Telegram question and task details; tests in `tests/test_gn208_inbox_sender.py`.
 - 2026-12-10 (claude-code): GN-205: `baton/api_tokens.py`, `api_tokens` table, Bearer check in `require_auth`, Read-only API tokens card on /machines; tests in `tests/test_gn205_api_tokens.py`.
 - 2026-12-10 (claude-code): GN-203 ticked (inbox open, Deny tested, Allow untried); GN-208 added: show who sent an inbox issue.
 - 2026-12-09 (claude-code): GN-206: `BATON_INBOX_AGENT=claude-code` runs `--permission-mode auto` (forced by `Task.untrusted` in `build_agent_cmd`), `BATON_INBOX_EFFORT`; agent and model on Telegram; tests in `tests/test_gn206_inbox_claude.py`. Added GN-207.
 - 2026-12-09 (claude-code): GN-136 and GN-195 ticked: Marco did both on 2026-12-09 afternoon.
 - 2026-12-09 (claude-code): GN-205 added: read-only API token for the Telegram assistant (its TG-02).
-- 2026-12-09 (claude-code): GN-201: live check of GN-200 in All permissions chats (Claude Code, Sonnet), with and without Open web, plus the chip and badge in Chromium; table in docs/agent-guard.md. Added GN-204.

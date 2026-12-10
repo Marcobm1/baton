@@ -281,6 +281,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                          for name, raw in settings.work_folders},
     )
     worktree_cleanup = WorktreeCleanup(store, runner.repos, list(runner.folders().values()))
+    runner.inbox_sandbox.image = settings.agents_sandbox_image   # GN-207
     # GN-202: issues from the GitHub task inbox start only after Allow on Telegram.
     task_inbox = None
     if settings.inbox_repo:

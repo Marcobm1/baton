@@ -49,6 +49,17 @@ def _host_harness_container_not_ready(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_inbox_sandbox_not_ready(monkeypatch):
+    # GN-207: a Claude Code inbox task runs only in the Docker sandbox. Here the
+    # sandbox is never ready; a test that runs one injects ``setup`` and a fake
+    # ``command_builder`` on ``runner.inbox_sandbox`` (tests/test_gn207_inbox_sandbox.py).
+    from baton import inbox_sandbox
+
+    monkeypatch.setattr(inbox_sandbox, "sandbox_setup",
+                        lambda agent, image, **_kw: [{"step": "image", "command": ""}])
+
+
+@pytest.fixture(autouse=True)
 def _host_docker_not_watched(monkeypatch):
     # GN-103: the minute tick asks the Docker engine whether it answers. No test may
     # ask this computer's Docker (or raise an alert about it): "no Docker here".

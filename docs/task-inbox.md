@@ -9,7 +9,9 @@ a private repository; Baton reads it, asks the owner on Telegram, and only an
 Code: `baton/task_inbox.py` (wired in `baton/web.py`), the Allow / Deny
 buttons in `baton/telegram_approvals.py`. Tests: `tests/test_gn202_task_inbox.py`
 and, for Claude Code in restricted mode (GN-206), `tests/test_gn206_inbox_claude.py`;
-the sender's signature line (GN-208) in `tests/test_gn208_inbox_sender.py`.
+the sender's signature line (GN-208) in `tests/test_gn208_inbox_sender.py`; the
+Docker sandbox for Claude Code tasks (GN-207) in `baton/inbox_sandbox.py` and
+`tests/test_gn207_inbox_sandbox.py`.
 
 ## Setup (owner)
 
@@ -44,6 +46,13 @@ the sender's signature line (GN-208) in `tests/test_gn208_inbox_sender.py`.
    `BATON_INBOX_EFFORT` is `low`, `medium` (the default), `high`, `xhigh` or
    `max`; anything else becomes `medium`. Empty `BATON_INBOX_MODEL` with
    Claude Code means the CLI's own default model.
+
+   Claude Code inbox tasks run **in the Docker sandbox** (GN-207,
+   [below](#in-the-docker-sandbox-gn-207-2026-12-10)), so they also need, once:
+   the image (`docker build -f docker/agents-sandbox.Dockerfile -t baton-agents-sandbox:latest .`)
+   and Claude's sign-in inside it (`baton sandbox-login claude-code`), the same
+   ones All permissions chats use. With Docker stopped the task fails; it
+   never runs on the PC instead.
 
    `BATON_INBOX_REPO` empty (the default) keeps the inbox closed. It also needs
    Telegram with buttons (`BATON_TELEGRAM_BOT_TOKEN`, `BATON_TELEGRAM_CHAT_ID`,
@@ -133,13 +142,14 @@ can try to plant instructions in the issue they write. So:
 
 - **The text cannot choose how the task runs.** The agent is always a limited
   one: OpenCode with its `baton` agent (deny everything, then allow), local
-  AI, or Claude Code in its restricted `auto` mode (below); never Codex or
+  AI, or Claude Code in its restricted `auto` mode inside the Docker sandbox
+  (below); never Codex or
   Gemini, and never Claude Code with full permissions. Agent, model and
   effort come from `.env`, not from the issue. The only thing the issue may
   choose is the repository (`Repo:` line), and only one with a local clone;
   the Telegram message shows the repository, agent, model and effort before
   you answer (for example `Irá a: Marcobm1/baton · Claude Code (opus, medium)
-  · modo restringido (auto), sin permisos totales`).
+  · modo restringido (auto) en el sandbox de Docker, sin permisos totales`).
 - **Its pull request is never merged by Baton** (`Task.untrusted`), whatever
   `BATON_AUTO_MERGE` says, and it gets no automatic fix round. Review it and
   merge it yourself (the task page offers **Merge now** once its checks pass).
@@ -180,9 +190,9 @@ blocked action simply does not happen.
 
 **What it does not protect.** It is a judgement, not a wall:
 
-- It runs on your PC as your Windows user, not in a container. A command the
-  check lets through can read whatever you can read (other repositories,
-  files in your profile), and it has your normal network.
+- On its own it runs on your PC as your Windows user. A command the check lets
+  through can read whatever you can read and has your normal network. Since
+  GN-207 the container below adds the walls.
 - The check is a model and can be fooled or wrong, especially by text written
   to fool it, which is exactly what an injected issue would be.
 - Its strength is "unlikely", not "impossible". That is why the PR stays
@@ -204,29 +214,73 @@ permission mode, `auto` included. Baton's command passes no `--bare`,
 with them the hook); a test checks that. Baton also strips its own and
 GitHub's tokens from the agent's environment (`agent_env`).
 
-### Why not the Docker sandbox yet (proposed as GN-207)
+### In the Docker sandbox (GN-207, 2026-12-10)
 
-Baton already runs agents inside its Docker sandbox with the closed egress
-route (GN-193/GN-200: only the provider, GitHub and package registries), but
-only for Town Hall tasks: that path (`build_sandbox_run` in
-`baton/workflow_bridge.py`) is bound to a policy attempt, a mandate and its
-database rows. Using it for inbox tasks means a second, policy-free sandbox
-path in `Runner._run_agent`: build the container command, open and close the
-egress route, mount only the worktree, Claude's sign-in volume, stop the
-container on cancel. Not small, so it is a follow-up task, not part of
-GN-206.
+Marco gave his OK on 2026-12-10. A Claude Code inbox task (`Task.untrusted`)
+now runs in the agents' Docker sandbox, still in `auto` mode. Code:
+`baton/inbox_sandbox.py`, called from `Runner._run_agent`. Unlike a Town Hall
+worker (`build_sandbox_run` in `baton/workflow_bridge.py`), no policy,
+mandate or database row is behind it.
 
-| | On the PC, `auto` mode (now) | In the Docker sandbox (GN-207) |
+One run:
+
+1. **Ready, or the task fails.** Docker must answer, the image must exist and
+   Claude must be signed in inside its volume (`sandbox_setup`, as for All
+   permissions). Otherwise the task fails with the missing steps (for Docker:
+   `schtasks /run /tn "Docker Desktop"`). **It never falls back to the PC.**
+2. **A copy, not the worktree.** Baton copies the worktree's files into
+   `<data>/inbox-sandbox/attempt-*` (the HU-08 staging code) and mounts only
+   that copy at `/workspace`. It never copies the worktree's `.git` file or
+   links. Why not mount the worktree itself: its `.git` points at the real
+   repository on your PC. If the container rewrote it (say, into a folder
+   with a config holding `core.fsmonitor = <command>`), Baton's next
+   `git add` on the host would run that command as you.
+3. **The egress route** (GN-193): an internal Docker network plus an allowlist
+   proxy. Claude's API, GitHub and the package registries, nothing else. The
+   route closes when the run ends, however it ends.
+4. **The container.** All capabilities dropped, `no-new-privileges`, PID and
+   memory caps, the `agent` user (uid 1000), only Claude's own sign-in volume
+   (`baton-sandbox-claude-auth`), no Baton or GitHub variables. Claude runs
+   `-p --permission-mode auto` (`build_agent_cmd` still forces it). agent-guard's
+   hook and deny rules are baked into the image as managed settings. The
+   prompt adds a note: no Git in `/workspace`, limited network, no links or `.git`.
+5. **Back to the worktree.** Only after a clean exit (code 0, not cancelled),
+   Baton lists what changed in the copy. A link, a `.git` at any depth
+   (`.GIT`, `.git.`, `git~1` too) or a path leaving the folder means nothing is
+   copied back and the task fails. Otherwise the changes are copied into the
+   worktree all or nothing (`attempt_workspace.publish`). Baton then runs the
+   preflight, commits, pushes and opens the PR as before: **never merged**
+   (GN-202). A preflight fix round runs in a fresh copy the same way.
+6. **Cancel or timeout** stops the container (`docker rm -f`) and the
+   process. The copy is always deleted, and a restart removes copies a crash
+   left behind.
+
+The route comes from the same `EgressGateway` as Town Hall's. On its first
+use a gateway sweeps old `baton.egress` routes, so a third gateway would also
+sweep routes that are in use.
+
+Verified on Marco's PC on 2026-12-10 (Docker 29.5.2, image from 2026-12-09):
+
+| Check | Result |
+| --- | --- |
+| `example.com` from the container | refused (proxy 403) |
+| `api.anthropic.com`, `github.com`, `pypi.org` | reached (404, 200, 200) |
+| `/workspace` | only the worktree's files; `git status`: "not a git repository" |
+| user, managed settings | `uid=1000(agent)`; `/etc/claude-code/managed-settings.json` present |
+| Real task: Claude Code (opus, low) through `Runner`, local repository | done in 16 s; `HELLO.md` copied back and committed; route and container gone |
+
+| | On the PC, `auto` mode (GN-206) | In the Docker sandbox (GN-207, now) |
 | --- | --- | --- |
-| Files it can read | everything your user can read | only the worktree |
-| Network | your normal network, filtered by the check | provider, GitHub and registries only |
-| What stops a bad action | a model's judgement plus agent-guard | the container's walls, plus the same hook baked in |
+| Files it can read | everything your user can read | only a copy of the worktree |
+| Network | your normal network, filtered by the check | Claude's API, GitHub and registries only |
+| What stops a bad action | a model's judgement plus agent-guard | the container's walls, plus the same check and hook baked in |
+| Git metadata | the real worktree | none; Baton refuses any `.git` the agent creates |
 | Needs Docker running | no | yes; with Docker down the task fails (never falls back to the PC) |
-| Start-up | immediate | slower (container and route) |
+| Start-up | immediate | a few seconds more (copy and route) |
+| Size limit | none | 20,000 files / 512 MiB copied per run |
 
-Recommendation: keep `auto` mode on the PC while the inbox is new and every PR
-is read anyway; build GN-207 if you want inbox tasks to run unattended for
-longer or in repositories with anything sensitive nearby.
+OpenCode and local AI inbox tasks still run on the PC with their limited modes.
+Their sandbox would need its own sign-in and config, which no task needs yet.
 
 ## Trade-offs
 
@@ -236,8 +290,13 @@ longer or in repositories with anything sensitive nearby.
 - **PR always left open.** Safer than the usual reviewed auto-merge of
   OpenCode work, at the cost of one tap per task. Revisit if the inbox proves
   quiet and trustworthy.
-- **Claude Code in `auto` mode, not in a container.** Much better work than a
-  cheap OpenCode model, at the cost of Claude quota and of a judgement-based
-  check instead of a wall (see above and GN-207).
+- **Claude Code in `auto` mode, in a container (GN-207).** Much better work
+  than a cheap OpenCode model, at the cost of Claude quota. The container is the
+  wall and the check stays on top. Price: Docker must be running, the image
+  and Claude's sandbox sign-in must exist, and a run starts a few seconds
+  later.
+- **A copy of the worktree, not the worktree.** Safer (the container never
+  sees Git metadata pointing at your PC), at the cost of copying the files each
+  run and of the agent having no `git` inside. Baton still commits on the host.
 - **No per-issue agent choice.** Choosing agent or model per issue on Telegram
   would need more buttons and more state; the `.env` default keeps it simple.

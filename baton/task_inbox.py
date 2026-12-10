@@ -69,8 +69,8 @@ _REPO_LINE = re.compile(r"(?im)^[ \t>*_-]*repo[ \t]*:[*_ \t]*`?([A-Za-z0-9_.-]+/
 
 # The names a signature line may carry (lower case -> as shown). Fixed on
 # purpose: the issue text cannot add a name, so "— Admin" or "— Baton" is
-# just text.
-SIGNERS = {"muse": "Muse", "dots": "dots"}
+# just text. "Telegram": the Telegram assistant (GN-209).
+SIGNERS = {"muse": "Muse", "dots": "dots", "telegram": "Telegram"}
 # The whole last line: a dash (em, en, or one or two hyphens), then only the name.
 _SIGNATURE = re.compile(r"^(?:—|–|-{1,2})[ \t]*([A-Za-z]+)[ \t]*$")
 
@@ -102,7 +102,7 @@ def target_repo(body: str) -> str:
 
 
 def sender(body: str) -> str:
-    """Who signed the issue: "Muse" or "dots" from a last line `— Muse`, else "".
+    """Who signed the issue: "Muse", "dots" or "Telegram" from a last line `— Muse`, else "".
 
     Plain text for people to read (GN-208): it never changes what the task may do."""
     lines = [ln.strip() for ln in clean(body or "").splitlines() if ln.strip()]

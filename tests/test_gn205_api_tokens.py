@@ -1,4 +1,4 @@
-"""GN-205: read-only API tokens may only GET the four status endpoints."""
+"""GN-205: read-only API tokens may only GET the status endpoints (READ_ONLY_PATHS)."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def test_last_used_is_written_at_most_once_a_minute(tmp_path):
     assert store.list()[0]["last_used"] == 1061.0
 
 
-def test_token_reads_only_the_four_status_endpoints(tmp_path, monkeypatch):
+def test_token_reads_only_the_status_endpoints(tmp_path, monkeypatch):
     app = _app(tmp_path, monkeypatch)
     _, raw = app.state.ctx.api_tokens.create("Telegram assistant")
     client = TestClient(app)
@@ -115,13 +115,13 @@ def test_every_other_route_and_any_post_answer_401(tmp_path, monkeypatch):
             r = client.request(method, url, headers=_bearer(raw), follow_redirects=False)
             assert r.status_code == 401, (method, route.path, r.status_code)
             checked += 1
-        # POST, PUT, PATCH and DELETE on the four read-only paths are refused too.
+        # POST, PUT, PATCH and DELETE on the read-only paths are refused too.
         if route.path in READ_ONLY_PATHS:
             for method in ("POST", "PUT", "PATCH", "DELETE"):
                 assert client.request(method, url, headers=_bearer(raw)).status_code == 401
     assert checked > 50    # the walk really covered Huo's routes
     # Paths that are not routes at all are refused as well (not redirected to /login).
-    assert client.get("/api/projects/../tasks", headers=_bearer(raw)).status_code == 401
+    assert client.get("/api/projects/../models", headers=_bearer(raw)).status_code == 401
     assert client.get("/api/models", headers=_bearer(raw)).status_code == 401
     assert client.get("/", headers=_bearer(raw), follow_redirects=False).status_code == 401
     # Even public paths: a Bearer token is judged on its own, never ignored.

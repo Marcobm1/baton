@@ -4,7 +4,7 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Read-only API token for the Telegram assistant: GET-only access to the status endpoints"
-updated: 2026-12-09
+updated: 2026-12-10
 updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
@@ -31,15 +31,17 @@ links:
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
-- [ ] [GN-203] (Marco) Open the task inbox and try it from Muse and dots (after: GN-202)
-  Follow docs/task-inbox.md: create the `huo-task` label, set `BATON_INBOX_REPO`, `BATON_INBOX_AUTHORS`,
-  `BATON_INBOX_MODEL` in `.env`, restart; add the bot logins the "Issue ignored" line names. Check one Allow
-  (comment with the /tasks link, PR left open) and one Deny on Telegram.
 - [ ] [GN-205] Read-only API token for the Telegram assistant: GET-only access to the status endpoints
   A scoped Bearer token, stored only as a hash like the machine tokens and never `BATON_ACCESS_KEY`,
   that allows only GET `/api/projects`, `/api/quotas`, `/api/machines` and `/api/alerts`; created,
   listed and revoked from Huo. Tests: every other route and any POST answer 401. Needed by
   Marcobm1/asistente-telegram TG-02.
+  Recommended: claude-code, opus, medium
+- [ ] [GN-208] Task inbox: say who sent each issue (Muse, dots or Marco) on Telegram and in the task
+  Muse and dots open issues through their GitHub apps as Marco's own account (`Marcobm1`), so the author
+  login cannot tell them apart. Read an optional last line `— Muse` / `— dots` from the issue body, show it
+  as "From: Muse" in the Telegram question and the task details (plain text, never trusted for anything
+  else), and document the signature line in docs/task-inbox.md. Tests: signed, unsigned, forged markup.
   Recommended: claude-code, opus, medium
 ### Agent security (SE)
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
@@ -68,9 +70,9 @@ links:
 - 2026-12-04 (claude-code): agents never start Docker Desktop directly (it died with the agent's Job Object or the Claude app); only `schtasks /run /tn "Docker Desktop"`, and they report instead of renaming Docker's folders ([docs](docs/docker-start.md)).
 
 ## Log
+- 2026-12-10 (claude-code): GN-203 ticked (inbox open, Deny tested, Allow untried); GN-208 added: show who sent an inbox issue.
 - 2026-12-09 (claude-code): GN-206: `BATON_INBOX_AGENT=claude-code` runs `--permission-mode auto` (forced by `Task.untrusted` in `build_agent_cmd`), `BATON_INBOX_EFFORT`; agent and model on Telegram; tests in `tests/test_gn206_inbox_claude.py`. Added GN-207.
 - 2026-12-09 (claude-code): GN-136 and GN-195 ticked: Marco did both on 2026-12-09 afternoon.
 - 2026-12-09 (claude-code): GN-205 added: read-only API token for the Telegram assistant (its TG-02).
 - 2026-12-09 (claude-code): GN-201: live check of GN-200 in All permissions chats (Claude Code, Sonnet), with and without Open web, plus the chip and badge in Chromium; table in docs/agent-guard.md. Added GN-204.
 - 2026-12-09 (claude-code): GN-202 (hub MD-02): `task_inbox.py`, Allow / Deny buttons in `telegram_approvals.py`, `Task.untrusted` (never merged), `BATON_INBOX_*`; tests in `tests/test_gn202_task_inbox.py`. Added GN-203.
-- 2026-12-09 (claude-code): GN-200: `WEB_SWITCH_MODES` in `agent_chat.py` (route for `full` too, OpenCode local model via `--forward`), `full-web` handover place, switch for All permissions in `agents-chat.js`; tests in `tests/test_gn200_full_egress.py`. Added GN-201.

@@ -472,4 +472,8 @@ once its listener is ready. Without scripts the status links remain available.
 The task history keeps search visible. Desktop filters open on demand and stay
 visible for filtered results. Mobile filters still open above the search bar.
 The chat start screen groups prompt suggestions and keeps permission controls
-in the composer. The shared accent follows the green in Huo's existing mark.
+in the composer. The Graphite palette (GN-212) keeps green in Huo's mark and uses slate
+on light surfaces and pale lavender on dark surfaces for primary actions.
+Project initials stay neutral across reorders. Warning and failure colours
+carry meaning alongside text. Keep browser chrome, login, manifest and the
+offline page aligned with the canvas tokens.

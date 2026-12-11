@@ -236,7 +236,7 @@
     document.querySelectorAll("[data-needs-bar]").forEach(function (bar) {
       bar.hidden = n === 0;
       var text = bar.querySelector("[data-needs-count]");
-      if (text) text.textContent = fmt(text.dataset.fmt, n);
+      if (text) text.textContent = n === 1 && text.dataset.one ? text.dataset.one : fmt(text.dataset.fmt, n);
     });
     document.querySelectorAll("[data-needs-key]").forEach(function (row) {
       var fresh = unseen.indexOf(row.dataset.needsKey) >= 0;

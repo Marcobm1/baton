@@ -63,6 +63,6 @@
 {% macro live_status() -%}
 <p class="live-status small" data-live-status hidden
    data-updated="{{ t.live_updated }}" data-failed="{{ t.live_failed }}" data-paused="{{ t.live_paused }}">
-  <span data-live-text></span> · <button type="button" class="live-retry" data-live-retry>{{ t.live_retry }}</button>
+  <span data-live-text></span> <button type="button" class="live-retry" data-live-retry>{{ t.live_retry }}</button>
 </p>
 {%- endmacro %}

@@ -4,8 +4,8 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Live check GN-200 with Codex and OpenCode in All permissions"
-updated: 2026-12-10
-updated_by: claude-code
+updated: 2026-12-11
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-11: Compact project list, readable attention rows, task filters and chat shortcuts ([design](docs/design.md)).
 - 2026-12-10: GN-210: each project in `GET /api/projects` lists its `owner_actions` (titles only), and read-only tokens may GET `/api/needs` (key, link, title) ([docs](docs/api-tokens.md#get-apineeds-and-owner_actions-gn-210-2026-12-10)).
 - 2026-12-10: GN-209: read-only tokens may also GET `/api/tasks` (running, queued with place, last 10 finished; allow-listed fields, no prompt, logs or paths); `— Telegram` inbox signature ([docs](docs/api-tokens.md#get-apitasks-gn-209-2026-12-10)).
-- 2026-12-10: GN-207: Claude Code inbox tasks run in the Docker sandbox (copy of the worktree, GN-193 egress route, `auto` mode); Docker down = task fails, never on the PC; verified live ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -56,9 +56,9 @@ links:
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 
 ## Log
+- 2026-12-11 (codex): Updated the Huo workspace and added project disclosure keyboard and live reorder tests. Pending owner review.
 - 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.
 - 2026-12-10 (claude-code): GN-209: `GET /api/tasks` (`tasks_overview` in `baton/routes/api.py`), added to `READ_ONLY_PATHS` and the Machines hint; `Telegram` in `SIGNERS`; tests in `tests/test_gn209_api_tasks.py`. Renumbered the GN-207 live check to GN-210.
 - 2026-12-10 (claude-code): GN-207: `baton/inbox_sandbox.py`, `Runner._run_in_inbox_sandbox`, Telegram says "en el sandbox de Docker"; tests in `tests/test_gn207_inbox_sandbox.py`; live run on Marco's PC. Added GN-210 (Marco; first numbered GN-209).
 - 2026-12-10 (claude-code): GN-208: `sender()` and `SIGNERS` in `baton/task_inbox.py`, `From:` in the Telegram question and task details; tests in `tests/test_gn208_inbox_sender.py`.
 - 2026-12-10 (claude-code): GN-205: `baton/api_tokens.py`, `api_tokens` table, Bearer check in `require_auth`, Read-only API tokens card on /machines; tests in `tests/test_gn205_api_tokens.py`.
-- 2026-12-10 (claude-code): GN-203 ticked (inbox open, Deny tested, Allow untried); GN-208 added: show who sent an inbox issue.

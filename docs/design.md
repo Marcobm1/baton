@@ -460,3 +460,16 @@ hidden without scripts and on wide screens, where the Cancel button in the page 
   GIFs are left alone (they would stop moving). If the shrunk file is still over 4 MB, or the
   file is empty or unreadable, or four are already attached, a red chip says which file and why
   instead of dropping it silently. Drawing on images is left out for now.
+
+## Project overview and daily work (2026-12-11)
+
+The attention list gives each decision a row. Projects show current work or the
+next step, priority and progress. Open the name for the project, the live task
+for its log, or the chevron for context and task actions. The disclosure follows
+the project ID through a live reorder. A phone uses the native status picker
+once its listener is ready. Without scripts the status links remain available.
+
+The task history keeps search visible. Desktop filters open on demand and stay
+visible for filtered results. Mobile filters still open above the search bar.
+The chat start screen groups prompt suggestions and keeps permission controls
+in the composer. The shared accent follows the green in Huo's existing mark.

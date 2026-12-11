@@ -204,12 +204,12 @@
           </div>
           <div class="chat-log" data-log aria-live="polite">
             <div class="chat-empty" data-empty data-empty-state="chat">
-              <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
+              <span class="empty-icon" aria-hidden="true"><img src="/static/huo-icon.svg?v={{ css_v }}" width="48" height="48" alt=""></span>
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
               <p class="empty-body">{{ empty_text }}</p>
               <div class="chat-suggests">
                 {% for sug in suggestions %}
-                <button type="button" class="suggest-chip" data-suggest="{{ sug }}">{{ sug }}</button>
+                <button type="button" class="suggest-chip" data-suggest="{{ sug }}">{{ sug }} {{ icon('right') }}</button>
                 {% endfor %}
               </div>
             </div>

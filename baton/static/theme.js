@@ -148,3 +148,13 @@
   });
 })();
 
+
+// Native status picker on small screens. Keep the links until this listener exists.
+(function () {
+  var filter = document.querySelector("#projects .project-filter");
+  if (!filter) return;
+  filter.addEventListener("change", function () {
+    location.assign(filter.value === "all" ? "/" : "/?status=" + encodeURIComponent(filter.value));
+  });
+  filter.hidden = false;
+})();

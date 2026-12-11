@@ -812,3 +812,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-09: GN-206: inbox tasks may run Claude Code (Opus) in its restricted `auto` mode, never full permissions; PR still never merged ([docs](docs/task-inbox.md#claude-code-in-restricted-mode-gn-206-2026-12-09)).
 - 2026-12-09: GN-201: GN-200 checked live in All permissions chats (Claude Code, pilot-sandbox): example.com 403, PyPI 200, `git remote add` refused; Open web on: example.com 200 ([docs](docs/agent-guard.md#all-permissions-gn-201-2026-12-09)).
 - 2026-12-09: GN-202 (hub MD-02): task inbox: labelled GitHub issues from Muse and dots start only after Allow on Telegram, with a limited agent and the PR left open ([docs](docs/task-inbox.md)).
+
+## Archived from STATUS.md on 2026-12-11 (baton status compact)
+
+### Done recently
+- 2026-12-10: GN-207: Claude Code inbox tasks run in the Docker sandbox (copy of the worktree, GN-193 egress route, `auto` mode); Docker down = task fails, never on the PC; verified live ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
+
+### Log
+- 2026-12-10 (claude-code): GN-203 ticked (inbox open, Deny tested, Allow untried); GN-208 added: show who sent an inbox issue.

@@ -836,3 +836,23 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .chat-menu-steps { justify-content: space-between; gap: .6rem; }
 .chat-menu-steps select { max-width: 60%; }
 @media (prefers-reduced-motion: reduce) { .ag-turn-caret { transition: none; } }
+
+/* A single list of prompt shortcuts, with a consistent left edge on phones. */
+.chat-empty { width: 100%; max-width: 28rem; }
+.chat-empty .empty-icon { width: 48px; height: 48px; border: 0; background: transparent; margin-bottom: .35rem; }
+.chat-empty .empty-title { font-size: clamp(var(--fs-xl), 3vw, var(--fs-2xl)); letter-spacing: -.03em; }
+.chat-suggests { display: grid; width: 100%; gap: 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); justify-content: stretch; margin-top: .9rem; }
+.chat-suggests .suggest-chip { justify-content: space-between; gap: .65rem; border: none; border-radius: 0;
+  text-align: left; min-height: 48px; padding: .68rem .9rem; background: transparent; }
+.chat-suggests .suggest-chip + .suggest-chip { border-top: 1px solid var(--line); }
+.chat-suggests .suggest-chip:hover { background: var(--accent-soft); color: var(--accent); }
+.chat-suggests .suggest-chip .icon { color: var(--muted); width: 15px; }
+.chat-input.composer { border-radius: var(--radius-lg); }
+.cc-chip-model { color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 599px) {
+  .composer-chips { scroll-snap-type: x proximity; padding-right: 1.2rem;
+    mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent); }
+  .composer-chips .cc-chip { scroll-snap-align: start; }
+  .composer-chips .cc-chip:last-child { scroll-snap-align: end; }
+}

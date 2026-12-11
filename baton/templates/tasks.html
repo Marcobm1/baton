@@ -16,7 +16,7 @@
 {# GN-112: "N new for you · Mark all seen". Only static/needs-you.js knows what was seen, so it
    shows this bar; data-needs-you-live carries the fresh keys to the badges after a live update. #}
 <div class="needs-bar" data-needs-bar data-needs-you-live="{{ needs_keys|join(' ') }}" hidden>
-  <span class="needs-bar-text" data-needs-count data-fmt="{{ t.needs_you_new }}"></span>
+  <span class="needs-bar-text" data-needs-count data-one="{{ t.needs_you_one }}" data-fmt="{{ t.needs_you_new }}"></span>
   <button type="button" class="btn ghost small" data-needs-mark-all>{{ icon('check') }} {{ t.needs_mark_all }}</button>
 </div>
 {% if not tasks %}
@@ -83,7 +83,7 @@
 {% if active %}
 <section><h3>{{ t.right_now }} <small class="muted">({{ active|length }})</small></h3>
 {% if queue %}
-<p class="muted small queue-help">{{ t.queue_drag_help }}</p>
+{% if queue|length > 1 %}<p class="muted small queue-help">{{ t.queue_drag_help }}</p>{% endif %}
 <div class="queue-tools" id="queue-tools" data-version="{{ queue_version }}" data-csrf="{{ csrf }}"
      data-error="{{ t.queue_error }}"
      data-drop-chain="{{ t.queue_drop_chain }}" data-drop-priority="{{ t.queue_drop_priority }}"
@@ -105,7 +105,7 @@
   <div class="jobs-head"><h3>{{ t.history }}</h3></div>
   {# A plain GET form: works without scripts. On a phone it is pinned above the tab bar and
      "Filters" opens the chips (static/task-filters.js); without scripts the chips just show. #}
-  <div class="task-search-bar" id="task-search-bar">
+  <div class="task-search-bar{% if filters_on %} has-filters{% endif %}" id="task-search-bar">
     <form class="task-search" method="get" action="/tasks#history" role="search">
       {%- for key, value in base.items() if value and key != 'q' %}
       <input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}

@@ -680,13 +680,26 @@
     baseline.set(region, html);
     // Keep what the person opened or focused, when the same element is still there.
     var open = Array.prototype.map.call(region.querySelectorAll("details"), function (d) { return d.open; });
+    // A project may change groups, disappear or move when the hub refreshes.
+    var projectIds = new Set(Array.from(region.querySelectorAll("details[data-project-id][open]"),
+      function (d) { return d.dataset.projectId; }));
+    var activeProject = document.activeElement && document.activeElement.closest("details[data-project-id]");
+    var localIndex = activeProject ? focusables(activeProject).indexOf(document.activeElement) : -1;
     var reachable = focusables(region);
     var focused = reachable.indexOf(document.activeElement);
     var tag = focused >= 0 ? reachable[focused].tagName : "";
     region.innerHTML = html;
     var details = region.querySelectorAll("details");
     if (details.length === open.length) open.forEach(function (o, i) { details[i].open = o; });
-    if (focused >= 0) {
+    var sameProject;
+    region.querySelectorAll("details[data-project-id]").forEach(function (d) {
+      d.open = projectIds.has(d.dataset.projectId);
+      if (activeProject && activeProject.dataset.projectId === d.dataset.projectId) sameProject = d;
+    });
+    if (focused >= 0 && activeProject) {
+      var target = sameProject && focusables(sameProject)[localIndex];
+      if (target && target.tagName === tag) target.focus({preventScroll: true});
+    } else if (focused >= 0) {
       var again = focusables(region)[focused];
       if (again && again.tagName === tag) again.focus({preventScroll: true});
     }

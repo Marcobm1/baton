@@ -5,64 +5,64 @@
 /* ---------------------------------------------------------------- tokens */
 :root {
   color-scheme: light;
-  --bg: #faf9f5;            /* warm off-white canvas (Claude Code light) */
-  --sidebar: #f0f4f3;       /* warm side rail */
+  --bg: #f7f7f9;            /* Graphite canvas */
+  --sidebar: #efeff3;       /* side rail */
   --panel: #ffffff;         /* cards and elevated surfaces */
-  --panel-2: #f0f4f3;       /* insets: segmented controls, code, inputs */
-  --selected: #e0ece7;      /* active navigation and selected rows */
-  --line: #dfe6e4;          /* hairline borders and dividers */
-  --track: #e5ece9;         /* empty part of a bar */
-  --ink: #172724;           /* main text */
-  --muted: #506460;         /* secondary text */
-  --faint: #586c68;         /* mono labels */
-  --primary: #006e57;       /* primary action */
-  --on-primary: #faf9f5;    /* text on primary buttons */
-  --accent: #006e57;        /* links, focus rings, progress indicators */
-  --accent-soft: #dbf3e9;   /* subtle blue tint */
+  --panel-2: #efeff3;       /* insets: segmented controls, code, inputs */
+  --selected: #e9e9f1;      /* active navigation and selected rows */
+  --line: #dce2eb;          /* hairline borders and dividers */
+  --track: #e4e9f1;         /* empty part of a bar */
+  --ink: #1c1d26;           /* main text */
+  --muted: #526073;         /* secondary text */
+  --faint: #526073;         /* mono labels */
+  --primary: #41435d;       /* primary action */
+  --on-primary: #ffffff;    /* text on primary buttons */
+  --accent: #34374b;        /* links, focus rings, progress indicators */
+  --accent-soft: #e9e9f1;   /* selection tint */
   --on-accent: #ffffff;     /* text on semantic/accent badges */
   --ok: #1d7348; --warn: #8a5d0b; --bad: #ad3530; --info: #2b65a0;
-  --fast: #8a5d0b; --spare: #006e57;
-  --high: #ad3530; --medium: #8a5d0b; --low: #586c68;
+  --fast: #8a5d0b; --spare: #34374b;
+  --high: #ad3530; --medium: #8a5d0b; --low: #526073;
   --claude: #d97757; --openai: #4a86b5; --gemini: #3b78e7; --opencode: #d9ab2b;
   --shadow: 0 1px 2px #1f1e1c0a;
   --lift: 0 8px 22px #1f1e1c29;   /* a row picked up to drag */
-  --focus: #006e57;
+  --focus: #34374b;
   --logo-filter: none;
 }
-/* Dark: neutral near-black (Claude Code desktop look). Same values for "Auto"
+/* Dark: Graphite. Same values for "Auto"
    on a dark system and for the explicit "Dark" choice. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0c0c0d; --sidebar: #101716; --panel: #151d1d; --panel-2: #1c2727;
-    --selected: #223330; --line: #293635; --track: #30403d;
-    --ink: #ececef; --muted: #a1a1a8; --faint: #a0abaa;
-    --primary: #62dcbb; --on-primary: #0c0c0d;
-    --accent: #62dcbb; --accent-soft: #15362e; --on-accent: #0c0c0d;
+    --bg: #14151b; --sidebar: #191a21; --panel: #20212a; --panel-2: #191a21;
+    --selected: #303245; --line: #344154; --track: #3c4958;
+    --ink: #f3f5fa; --muted: #b0bbc9; --faint: #abb7c8;
+    --primary: #c0c5ee; --on-primary: #14151b;
+    --accent: #c0c5ee; --accent-soft: #303245; --on-accent: #14151b;
     --ok: #4cc38a; --warn: #e5a94b; --bad: #ef7d74; --info: #74a9df;
     --fast: #e5a94b; --spare: #74a9df;
     --high: #ef7d74; --medium: #e5a94b; --low: #8e8e96;
     --claude: #e58a6a; --openai: #74a9df; --gemini: #7aa7f5; --opencode: #e8c04f;
     --shadow: 0 1px 2px #0000004d;
     --lift: 0 8px 22px #000000a6;
-    --focus: #62dcbb;
+    --focus: #c0c5ee;
     --logo-filter: invert(1);
   }
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0c0c0d; --sidebar: #101716; --panel: #151d1d; --panel-2: #1c2727;
-  --selected: #223330; --line: #293635; --track: #30403d;
-  --ink: #ececef; --muted: #a1a1a8; --faint: #a0abaa;
-  --primary: #62dcbb; --on-primary: #0c0c0d;
-  --accent: #62dcbb; --accent-soft: #15362e; --on-accent: #0c0c0d;
+  --bg: #14151b; --sidebar: #191a21; --panel: #20212a; --panel-2: #191a21;
+  --selected: #303245; --line: #344154; --track: #3c4958;
+  --ink: #f3f5fa; --muted: #b0bbc9; --faint: #abb7c8;
+  --primary: #c0c5ee; --on-primary: #14151b;
+  --accent: #c0c5ee; --accent-soft: #303245; --on-accent: #14151b;
   --ok: #4cc38a; --warn: #e5a94b; --bad: #ef7d74; --info: #74a9df;
   --fast: #e5a94b; --spare: #74a9df;
   --high: #ef7d74; --medium: #e5a94b; --low: #8e8e96;
   --claude: #e58a6a; --openai: #74a9df; --gemini: #7aa7f5; --opencode: #e8c04f;
   --shadow: 0 1px 2px #0000004d;
   --lift: 0 8px 22px #000000a6;
-  --focus: #62dcbb;
+  --focus: #c0c5ee;
   --logo-filter: invert(1);
 }
 :root {
@@ -1420,17 +1420,14 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden
   padding: 1rem 5rem 1rem 1.15rem; gap: 1rem; min-height: 84px; }
 .project-avatar { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--radius);
   font-size: var(--fs-lg); font-weight: 700; color: var(--accent); background: var(--accent-soft); }
-.project-card:nth-child(4n+2) .project-avatar { color: var(--info); background: color-mix(in srgb, var(--info) 12%, var(--panel)); }
-.project-card:nth-child(4n+3) .project-avatar { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
-.project-card:nth-child(4n) .project-avatar { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--panel)); }
 .project-line .c-head { justify-content: flex-start; }
 .project-line .c-name::after { content: ""; position: absolute; inset: 0; }
 .project-line .c-next, .project-live { margin: .12rem 0 0; line-height: 1.45; }
 .project-live { position: relative; display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; }
 .project-priority { display: flex; align-items: center; gap: .45rem; color: var(--muted); font-size: var(--fs-md); }
 .project-priority::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
-.prio-high .project-priority::before { background: var(--high); }
-.prio-medium .project-priority::before { background: var(--medium); }
+.prio-high .project-priority::before { background: var(--warn); }
+.prio-medium .project-priority::before { background: var(--muted); }
 .project-line .progress-nums { min-width: 3em; text-align: right; }
 .project-details > summary { position: absolute; right: .9rem; top: 20px; display: grid; place-items: center;
   width: 44px; height: 44px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; list-style: none; }

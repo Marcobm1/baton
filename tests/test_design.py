@@ -454,8 +454,12 @@ def test_pwa_manifest_icons_and_unauthenticated_access(tmp_path, monkeypatch):
     for html in (client.get("/login").text, open_client.get("/").text):
         assert '<link rel="manifest" href="/manifest.webmanifest">' in html
         assert '<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=' in html
-        assert 'name="theme-color" content="#faf9f5"' in html
-        assert 'name="theme-color" content="#0c0c0d"' in html
+        for palette in (LIGHT, DARK):
+            assert f'name="theme-color" content="{palette["bg"]}"' in html
+    assert manifest["background_color"] == manifest["theme_color"] == DARK["bg"]
+    script = (STATIC / "theme.js").read_text(encoding="utf-8")
+    for palette in (LIGHT, DARK):
+        assert palette["bg"] in script
 
     # Every shortcut URL opens cleanly without query parameters, and English labels match.
     for s in shortcuts_es:

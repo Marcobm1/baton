@@ -320,3 +320,6 @@ to these IDs; agents do not need to read it.
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`
 - [x] [GN-190] 2026-12-09 Count a local model started outside Huo as known GPU use (after: GN-189)
+
+### Huo interface (UX)
+- [x] [GN-212] 2026-12-11 Apply Graphite to both themes and the installed app

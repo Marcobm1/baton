@@ -23,7 +23,7 @@
     });
   }
   // theme-color follows Huo's own choice, not just the system's (GN-147).
-  var COLORS = { light: "#faf9f5", dark: "#0c0c0d" };
+  var COLORS = { light: "#f7f7f9", dark: "#14151b" };
   function paintThemeColor(theme) {
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
       if (!m.dataset.media) m.dataset.media = m.getAttribute("media") || "";

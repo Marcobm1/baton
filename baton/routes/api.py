@@ -74,8 +74,8 @@ async def webmanifest(ctx: AppContext = CTX):
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#0c0c0d",
-        "theme_color": "#0c0c0d",
+        "background_color": "#14151b",
+        "theme_color": "#14151b",
         "icons": [
             {"src": "/static/huo-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
             {"src": "/static/huo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},

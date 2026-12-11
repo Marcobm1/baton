@@ -50,8 +50,8 @@ def offline_document(t: dict, title: str, lang: str) -> str:
 <meta name="color-scheme" content="light dark">
 <title>{e(t["offline_title"] % title)}</title>
 <style>
-  :root {{ color-scheme: light dark; --bg: #faf9f5; --fg: #1f1e1d; --muted: #6b6a66; --accent: #b84424; --on-accent: #fff; }}
-  @media (prefers-color-scheme: dark) {{ :root {{ --bg: #0c0c0d; --fg: #ececec; --muted: #9a9a9a; --accent: #e8794f; --on-accent: #0c0c0d; }} }}
+  :root {{ color-scheme: light dark; --bg: #f7f7f9; --fg: #1c1d26; --muted: #526073; --accent: #41435d; --on-accent: #fff; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --bg: #14151b; --fg: #f3f5fa; --muted: #b0bbc9; --accent: #c0c5ee; --on-accent: #14151b; }} }}
   html, body {{ margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }}
   main {{ min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;

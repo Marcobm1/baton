@@ -204,6 +204,9 @@ def test_later_and_next_at_360px(tmp_path, monkeypatch, theme, lang):
             later.click()
             menu = page.locator("#snooze-menu")
             expect(menu).to_be_visible()
+            # A delayed scroll event without any movement must not dismiss the menu.
+            page.evaluate("window.dispatchEvent(new Event('scroll'))")
+            expect(menu).to_be_visible()
             expect(menu.locator('[data-snooze-for="dismiss"]')).to_be_hidden()
             expect(menu.locator('[data-snooze-for="change"]')).to_be_visible()
             assert page.evaluate("(() => { const r = document.getElementById('snooze-menu')"

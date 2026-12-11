@@ -57,6 +57,7 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
 
         # Nothing held: the list is replaced in place, without reloading the page.
         page.locator("#note").fill("")
+        page.locator("#note").blur()  # An empty field still holds updates while focused.
         page.clock.run_for(3_000)
         expect(queued).to_have_count(3)
         expect(status).to_contain_text("Updated")
@@ -64,7 +65,7 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
 
         # The queue script bound the new rows: a drag saves and shows the server's order in place.
         page.locator("[data-queue-id=c] .queue-grip").drag_to(queued.first, target_position={"x": 20, "y": 2})
-        expect(queued.nth(1)).to_have_attribute("data-queue-id", "c")
+        expect(queued.first).to_have_attribute("data-queue-id", "c")
         assert page.evaluate("window.notReloaded === true")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         visual.ARTIFACTS.mkdir(exist_ok=True)
@@ -73,6 +74,8 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
         # A failed update says so and keeps the list; Retry brings it back.
         page.route("**/tasks", lambda route: route.abort())
         page.clock.run_for(11_000)
+        expect(status).not_to_contain_text("Could not update")
+        page.clock.run_for(16_000)  # GN-151 allows 15 seconds for recovery.
         expect(status).to_contain_text("Could not update")
         expect(queued).to_have_count(3)
         page.screenshot(path=visual.ARTIFACTS / f"live-tasks-failed-{width}.png")
@@ -246,8 +249,8 @@ def test_connection_indicator_on_non_live_page_tracks_visibility_and_streams(chr
         # The stream is closed and /healthz answered meanwhile (GN-151: probed during the grace):
         # the indicator is back to connected; Retry, if still shown, checks /healthz again.
         retry = conn.locator("[data-conn-retry]")
-        if retry.is_visible():
-            retry.click()
+        # Recovery can hide Retry between a visibility check and a separate click.
+        retry.evaluate("button => { if (button.getClientRects().length) button.click(); }")
         expect(conn).to_have_attribute("data-state", "connected")
 
         # Drop the real server and return to the tab: /healthz fails immediately on visibilitychange.

@@ -96,6 +96,7 @@
   }
 
   var menu = document.getElementById("snooze-menu");
+  var menuAnchor = null;
   var menuFor = null;      // the button that opened the menu
   var menuKey = "";        // the key it puts off (the button may be swapped while the menu is open)
   var openLists = {};      // which "Snoozed (N)" folds are open, by list name (survives live swaps)
@@ -117,6 +118,7 @@
       menuFor.setAttribute("aria-expanded", "false");
       if (focusBack && document.contains(menuFor)) menuFor.focus();
     }
+    menuAnchor = null;
     menuFor = null;
     menuKey = "";
   }
@@ -136,11 +138,12 @@
     menu.hidden = false;
     // Fixed under the button (above it when there is no room), kept inside the window.
     var r = button.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menuAnchor = r;
     var top = r.bottom + 4 + h > window.innerHeight - 8 ? r.top - h - 4 : r.bottom + 4;
     menu.style.top = Math.max(8, top) + "px";
     menu.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + "px";
     var first = menu.querySelector("[data-snooze-for]:not([hidden])");
-    if (first) first.focus();
+    if (first) first.focus({preventScroll: true});
   }
 
   function snooze(key, how) {
@@ -346,7 +349,12 @@
     var next = items[(i + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
     if (next) { next.focus(); event.preventDefault(); }
   });
-  window.addEventListener("scroll", function () { closeMenu(false); }, true);
+  window.addEventListener("scroll", function () {
+    // A scroll queued before the tap can arrive after the menu was positioned.
+    if (!menuFor || !menuAnchor) return;
+    var now = menuFor.getBoundingClientRect();
+    if (now.top !== menuAnchor.top || now.left !== menuAnchor.left) closeMenu(false);
+  }, true);
   window.addEventListener("resize", function () { closeMenu(false); });
   // A snooze that runs out while the page is open: the item comes back within a minute.
   setInterval(paint, 60000);

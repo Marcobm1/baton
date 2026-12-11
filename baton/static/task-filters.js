@@ -1,5 +1,5 @@
 // The "Filters" button on /tasks (GN-109). On a phone the search bar is pinned above the
-// tab bar and the filter chips open above it; on a desktop the chips are always shown and
+// tab bar and the filter chips open above it; on desktop with active filters the chips show and
 // the button is hidden by CSS. Without scripts the chips simply show (html:not(.js)).
 //
 // The open state is a class on <html> (html.filters-open), not on the bar: static/live.js

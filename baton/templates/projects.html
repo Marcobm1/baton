@@ -7,20 +7,29 @@
 
 <section id="projects">
   <div class="page-head">
-    <h2>{{ t.projects }} <small class="muted">({{ count }})</small></h2>
+    <h2>{{ t.projects }}</h2>
     <div class="proj-head-actions">
       {% if count %}
-      <nav class="chips" aria-label="{{ t.projects }}">
-        <a class="chip" href="/"{% if status_filter == 'all' %} aria-current="true"{% endif %}>{{ t.all_projects }} <span class="count">{{ count }}</span></a>
+      <select class="project-filter" aria-label="{{ t.filter_status }}" hidden>
+        <option value="all">{{ t.all_projects }} ({{ count }})</option>
         {% for key in ('active', 'planned', 'paused', 'done') if status_counts[key] %}
-        <a class="chip" href="/?status={{ key }}"{% if status_filter == key %} aria-current="true"{% endif %}>{{ t[key] }} <span class="count">{{ status_counts[key] }}</span></a>
+        <option value="{{ key }}"{% if status_filter == key %} selected{% endif %}>{{ t[key] }} ({{ status_counts[key] }})</option>
         {% endfor %}
-      </nav>
+      </select>
       {% endif %}
       {{ m.live_status() }}
-      <a class="btn ghost small" href="/?refresh=1{% if status_filter != 'all' %}&amp;status={{ status_filter }}{% endif %}">{{ t.refresh }}</a>
+      <a class="btn ghost small" title="{{ t.refresh }}" aria-label="{{ t.refresh }}" href="/?refresh=1{% if status_filter != 'all' %}&amp;status={{ status_filter }}{% endif %}">{{ icon('reload') }}</a>
+      <a class="btn project-create" href="/tasks/new">{{ icon("plus") }} {{ t.task_button }}</a>
     </div>
   </div>
+  {% if count %}
+  <nav class="chips" aria-label="{{ t.projects }}">
+    <a class="chip" href="/"{% if status_filter == 'all' %} aria-current="true"{% endif %}>{{ t.all_projects }} <span class="count">{{ count }}</span></a>
+    {% for key in ('active', 'planned', 'paused', 'done') if status_counts[key] %}
+    <a class="chip" href="/?status={{ key }}"{% if status_filter == key %} aria-current="true"{% endif %}>{{ t[key] }} <span class="count">{{ status_counts[key] }}</span></a>
+    {% endfor %}
+  </nav>
+  {% endif %}
   {# The cached view, never ?refresh=1: that one asks GitHub again. #}
   <div id="projects-live" data-live="60" data-live-src="/{% if status_filter != 'all' %}?status={{ status_filter }}{% endif %}">
   {% if no_token %}<p class="warn">{{ t.token_none }}</p>{% endif %}
@@ -71,58 +80,71 @@
 
   {% for key, items in groups.items() if items %}
   {% if status_filter == 'all' %}<h3 class="group">{{ t[key] }}</h3>{% endif %}
-  <div class="cards">
+  <div class="project-list">
     {% for p in items %}
     {% set s = p.status %}
     {% set rk = p.repo.casefold() %}
     {% set live = running_tasks.get(rk) if running_tasks is defined else none %}
     {% set last = latest_tasks.get(rk) if latest_tasks is defined else none %}
-    <article class="card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}">
-      <div class="c-head">
-        <a class="c-name" href="/p/{{ p.id }}" title="{{ t.open_project }}">{{ s.name }}</a>
-        <span class="c-head-tags">
-          {% if p.stale %}<span class="stale" title="{{ t.stale }}">{{ icon('warn') }}</span>{% endif %}
-          <span class="badge prio">{{ t[s.priority] }}</span>
-        </span>
-      </div>
-      {% if p.blocked %}<p class="blocked-note small">{{ t.blocked_by }}: {{ p.blocked_by|join(', ') }}</p>{% endif %}
-      {% if s.sections.owner_actions %}<a class="badge owner-badge" href="/p/{{ p.id }}?tab=next#owner-actions">{{ t.your_turn }} ({{ s.sections.owner_actions|length }})</a>{% endif %}
-      {% if s.parent %}<p class="muted small c-sub">{{ t.subproject_of }} {{ s.parent }}</p>{% endif %}
-      {% if s.summary %}<p class="c-summary">{{ s.summary }}</p>{% endif %}
-
-      {% if live %}
-      <a class="c-activity is-running small" href="/tasks/{{ live.id|urlencode }}">
-        <span class="act-dot" aria-hidden="true"></span>
-        <span>{{ t['st_' ~ live.status]|capitalize }}: {{ live.title|truncate(56, True, '…') }}</span>
-      </a>
-      {% elif last %}
-      <a class="c-activity st-{{ last.status }} small" href="/tasks/{{ last.id|urlencode }}">
-        <span>{{ icon('check') if last.status == 'done' else icon('x') if last.status == 'failed' else '·' }} {{ last.title|truncate(48, True, '…') }}</span>
-        {% if last.diff_stat %}<span class="diff-chip"><span class="diff-ins">+{{ last.diff_stat.insertions }}</span> <span class="diff-del">-{{ last.diff_stat.deletions }}</span></span>{% endif %}
-      </a>
-      {% endif %}
-
-      {% if s.next_task %}<p class="c-next" title="{{ s.next_task }}"><span class="label">{{ t.next_task }}</span> {{ s.next_task|truncate(86, True, '…') }}</p>{% endif %}
-      {% if s.progress is not none %}
-      <div class="progress-line">
-        <div class="bar thin" title="{{ s.tasks_done }}/{{ s.tasks_total }} {{ t.tasks }}"><span class="fill" style="width: {{ s.progress }}%"></span></div>
-        <span class="small muted progress-nums">{{ s.tasks_done }}/{{ s.tasks_total }} · {{ s.progress|round|int }}%</span>
-      </div>
-      {% endif %}
-      {% if s.problems %}<p class="warn small">{{ t.problems }}: {{ s.problems|join('; ') }}</p>{% endif %}
-      <div class="c-foot">
-        <a class="c-repo small muted" href="{{ p.html_url }}" title="{{ t.updated }} {{ s.updated or '?' }}{% if s.updated_by %} {{ t.by }} {{ s.updated_by }}{% endif %}">{{ p.repo }}{% if p.path != 'STATUS.md' %}/{{ p.path.rsplit('/', 1)[0].split('/')[-1] }}{% endif %}</a>
-        <div class="c-actions">
-          {% set d = s.sections.upcoming|first %}
-          {% if d %}
-          <a class="btn ghost small icon" href="/tasks/new?repo={{ p.repo|urlencode }}" title="{{ t.task_button }}" aria-label="{{ t.task_button }}">{{ icon('plus') }}</a>
-          <a class="btn small" href="{{ m.draft_href(p, d.title, d.detail, d.recommended, d.repo) }}"
-             title="{{ d.title }}{% if d.recommended.agent %} · {{ agents.get(d.recommended.agent, d.recommended.agent) }}{% endif %}">{{ icon('play') }} {{ t.launch_next }}</a>
-          {% else %}
-          <a class="btn small" href="/tasks/new?repo={{ p.repo|urlencode }}">{{ icon('plus') }} {{ t.task_button }}</a>
-          {% endif %}
+    {% set d = s.sections.upcoming|first %}
+    <article class="project-card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}">
+      <div class="project-line">
+        <span class="project-avatar" aria-hidden="true">{{ s.name[:1]|upper }}</span>
+        <div class="project-copy">
+          <div class="c-head">
+            <a class="c-name" href="/p/{{ p.id }}" title="{{ t.open_project }}">{{ s.name }}</a>
+            {% if p.stale %}<span class="stale" title="{{ t.stale }}">{{ icon('warn') }}</span>{% endif %}
+          </div>
+          {% if live %}
+          <a class="project-live small" href="/tasks/{{ live.id|urlencode }}">
+            <span class="act-dot" aria-hidden="true"></span>
+            {{ t['st_' ~ live.status]|capitalize }} · {{ live.title }}
+          </a>
+          {% elif s.next_task %}<p class="c-next">{{ s.next_task }}</p>
+          {% elif s.summary %}<p class="c-next">{{ s.summary }}</p>{% endif %}
+          {% if p.blocked %}<p class="blocked-note small">{{ t.blocked_by }}: {{ p.blocked_by|join(', ') }}</p>{% endif %}
+          {% if s.problems %}<p class="warn small">{{ t.problems }}: {{ s.problems|join('; ') }}</p>{% endif %}
         </div>
+        <span class="project-priority" title="{{ t.priority }}">{{ t[s.priority]|capitalize }}</span>
+        {% if s.progress is not none %}
+        <div class="progress-line">
+          <div class="bar thin" title="{{ s.tasks_done }}/{{ s.tasks_total }} {{ t.tasks }}"><span class="fill" style="width: {{ s.progress }}%"></span></div>
+          <span class="small muted progress-nums">{{ s.progress|round|int }}%</span>
+        </div>
+        {% endif %}
       </div>
+      <details class="project-details" data-project-id="{{ p.id }}">
+        <summary aria-label="{{ t.details }} · {{ s.name }}" title="{{ t.details }}">{{ icon('down') }}</summary>
+        <div class="project-extra">
+          {% if s.sections.owner_actions %}<a class="badge owner-badge" href="/p/{{ p.id }}?tab=next#owner-actions">{{ t.your_turn }} ({{ s.sections.owner_actions|length }})</a>{% endif %}
+          {% if s.parent %}<p class="muted small c-sub">{{ t.subproject_of }} {{ s.parent }}</p>{% endif %}
+          {% if s.summary and (live or s.next_task) %}<p class="c-summary">{{ s.summary }}</p>{% endif %}
+
+          {% if last and not live %}
+          <a class="c-activity st-{{ last.status }} small" href="/tasks/{{ last.id|urlencode }}">
+            <span>{{ icon('check') if last.status == 'done' else icon('x') if last.status == 'failed' else '·' }} {{ last.title|truncate(48, True, '…') }}</span>
+            {% if last.diff_stat %}<span class="diff-chip"><span class="diff-ins">+{{ last.diff_stat.insertions }}</span> <span class="diff-del">-{{ last.diff_stat.deletions }}</span></span>{% endif %}
+          </a>
+          {% endif %}
+
+          {% if live and s.next_task and s.next_task != live.title %}
+          <p class="c-next"><strong>{{ t.next_task }}</strong> · {{ s.next_task }}</p>
+          {% endif %}
+          {% if s.progress is not none %}<p class="small muted">{{ s.tasks_done }}/{{ s.tasks_total }} {{ t.tasks }}</p>{% endif %}
+          <div class="c-foot">
+            <a class="c-repo small muted" href="{{ p.html_url }}" title="{{ t.updated }} {{ s.updated or '?' }}{% if s.updated_by %} {{ t.by }} {{ s.updated_by }}{% endif %}">{{ p.repo }}{% if p.path != 'STATUS.md' %}/{{ p.path.rsplit('/', 1)[0].split('/')[-1] }}{% endif %}</a>
+            <div class="c-actions">
+              {% if d %}
+              <a class="btn ghost small icon" href="/tasks/new?repo={{ p.repo|urlencode }}" title="{{ t.task_button }}" aria-label="{{ t.task_button }}">{{ icon('plus') }}</a>
+              <a class="btn small" href="{{ m.draft_href(p, d.title, d.detail, d.recommended, d.repo) }}"
+                 title="{{ d.title }}{% if d.recommended.agent %} · {{ agents.get(d.recommended.agent, d.recommended.agent) }}{% endif %}">{{ icon('play') }} {{ t.launch_next }}</a>
+              {% else %}
+              <a class="btn small" href="/tasks/new?repo={{ p.repo|urlencode }}">{{ icon('plus') }} {{ t.task_button }}</a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </details>
     </article>
     {% endfor %}
   </div>

@@ -1,5 +1,5 @@
 /* Machines monitoring page. All colours come from style.css tokens. */
-.mach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; margin: 1rem 0 1.4rem; }
+.mach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; margin: 1rem 0 1.4rem; }
 .mach-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
              padding: 1rem 1.1rem; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: .65rem; }
 .mach-card.is-offline { border-color: var(--bad); }

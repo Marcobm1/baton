@@ -186,7 +186,7 @@ def test_chat_draft_follows_the_conversation(chromium, chat_server, page):
     page.goto(url)                                              # flushed by pagehide, not the timer
     expect(composer).to_have_value("A note for a new chat")
     expect(page.locator(".draft-note")).to_contain_text("Draft restored")
-    assert sorted(saved(page)) == [PREFIX + "chat:gemini:" + thread_id, PREFIX + "chat:gemini:new"]
+    assert sorted(saved(page)) == sorted([PREFIX + "chat:gemini:" + thread_id, PREFIX + "chat:gemini:new"])
 
     page.locator(".draft-note").get_by_role("button", name="Discard").click()
     expect(composer).to_have_value("")

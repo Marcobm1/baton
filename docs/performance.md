@@ -53,3 +53,65 @@ caching since the 2026-11-29 review): the 19 files the pages load weigh 318 KB,
 - `/machines` still runs `nvidia-smi` once per poll (~47 ms): that is the live
   GPU reading the page shows.
 - `/` depends on GitHub (cached `BATON_CACHE_SECONDS`); not measurable offline.
+
+
+## Large task histories and chat (GN-225, 2026-12-12)
+
+Measured against the Graphite branch at `aa1a906` on a Linux test host with
+Python 3.12. Both runs use the same scripts from this PR. Use a separate
+checkout of the baseline and point PYTHONPATH there to run the old code.
+From the optimized checkout with the development dependencies installed:
+
+```sh
+git worktree add --detach ../huo-baseline aa1a906
+PYTHONPATH=../huo-baseline python scripts/bench_history.py
+PYTHONPATH=. python scripts/bench_history.py
+PYTHONPATH=../huo-baseline python scripts/bench_chat.py
+PYTHONPATH=. python scripts/bench_chat.py
+```
+
+The server test seeds a fresh SQLite database with 5,000 synthetic tasks,
+including eight queued runs and 25 repository names. It times in-process
+FastAPI requests after one warm-up per route. GitHub projects, providers,
+quotas, machine readings and background workers are excluded. Queue measures
+the runner's local read alone. The chat test requires Playwright Chromium.
+It constructs ten 450-line file comparisons with one edit each and finishes
+the turn summary in a detached DOM after three warm-ups. It checks the
+insertions and deletions. The measurements exclude network latency, model
+generation, initial database creation, browser layout and paint.
+
+| Operation | Baseline median ms | Updated median ms | Time saved |
+| --- | ---: | ---: | ---: |
+| `/home` | 178.28 | 7.56 | 95.8% |
+| `/inbox` | 158.34 | 6.39 | 96.0% |
+| `/agents` | 196.87 | 6.36 | 96.8% |
+| `/tasks/new` | 223.30 | 6.65 | 97.0% |
+| `/tasks` | 183.32 | 34.05 | 81.4% |
+| `/tasks?view=board` | 175.70 | 34.11 | 80.6% |
+| `/tasks?q=needle` | 254.69 | 58.10 | 77.2% |
+| `/api/tasks` | 156.71 | 5.19 | 96.7% |
+| `/api/recent-tasks?repo=demo/repo1` | 157.76 | 4.31 | 97.3% |
+| `/commands` | 183.87 | 18.92 | 89.7% |
+| `/` | 162.95 | 18.19 | 88.8% |
+| `queue` | 146.61 | 0.62 | 99.6% |
+| `chat` | 59.20 | 7.30 | 87.7% |
+
+Each median uses 15 samples. Compare locally before extrapolating to other
+hardware or history sizes. The synthetic workload favours reads of older
+completed work. Open PRs and failed runs still need attention and remain in
+the inbox even outside the latest results.
+
+### Trade-offs
+
+- Five SQLite indexes speed up list, repository, map, PR and recent-result
+  reads. Their first build takes time and they add storage and write cost.
+  Existing databases create them during normal schema initialization.
+- A single read transaction covers each multi-step snapshot. Hydrate only
+  the visible history page, and keep the active queue and referenced parents
+  complete. The filter pass still scans lightweight metadata and a search
+  reads the existing summary prefix. No cross-request task cache is used.
+- Approval state is read live. Review evidence is restricted to human scores
+  on linked local runs in the configured time window. Startup recovery skips
+  tasks already represented in the ranking.
+- Reuse diff counts through weak keys. Skip unchanged Markdown during
+  reasoning updates. A change to either side of a diff invalidates its counts.

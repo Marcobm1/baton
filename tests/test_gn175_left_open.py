@@ -5,6 +5,7 @@ GitHub is faked; git is real (a bare "origin" on disk), as in test_auto_merge.py
 
 import subprocess
 import sys
+import threading
 import time
 
 from baton import runner as runner_mod
@@ -54,7 +55,12 @@ def _left_open(tmp_path, monkeypatch, script):
     gh = FakeGitHub(FAILED)
     store, r, _ = _runner(tmp_path, work, gh)
     r._agent_cmd = lambda task, wt, restricted=False: [sys.executable, "-c", script]
+    # Saving "done" precedes the final dispatch. Do not let that dispatch
+    # consume a synthetic waiting task inserted by a test after _start returns.
+    dispatched = threading.Event()
+    r.on_finished = lambda task: dispatched.set()
     task = _start(r, store, "claude-code")
+    assert dispatched.wait(timeout=10)
     assert task.status == "done" and not task.merged and task.message.startswith("Pull request left open")
     return work, origin, store, r, task
 

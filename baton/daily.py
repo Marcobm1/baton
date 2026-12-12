@@ -47,14 +47,11 @@ def category(text):
     return "general"
 
 
-def evidence(ctx, tasks, windows, now):
+def evidence(ctx, windows, now):
     """Only explicit human reviews of linked tasks, never inferred scores."""
-    by_id = {t.id: t for t in tasks if t.where == "local"}
     scores = defaultdict(lambda: defaultdict(list))
-    for job in ctx.ranking.overview("task")[1]:
-        task = by_id.get(job["task_id"])
-        if task and job["started"] >= now - MONTH and job["human"] is not None:
-            scores[task.agent][category(task.title)].append(job["human"])
+    for agent, title, score in ctx.ranking.recent_human_reviews(now - MONTH):
+        scores[agent][category(title)].append(score)
     result = {}
     for agent in AGENTS:
         own = [w for w in windows if w["provider"] == ("claude" if agent == "claude-code" else agent)]

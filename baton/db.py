@@ -417,6 +417,17 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "untrusted" not in cols:
         # GN-202: a task from the GitHub task inbox; its PR is never merged by Baton.
         conn.execute("ALTER TABLE tasks ADD COLUMN untrusted INTEGER NOT NULL DEFAULT 0")
+    # Narrow indexes for frequent reads. No prompts, reviews or step JSON in the keys.
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_list ON tasks("
+                 "created_at DESC, id, repo, agent, where_kind, status, pr_url, merged)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_map ON tasks("
+                 "status_project_id, status_task_id, created_at DESC) WHERE status_project_id != ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_repo_date ON tasks(repo, created_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_finished ON tasks("
+                 "COALESCE(NULLIF(finished_at,0),created_at) DESC, created_at DESC) "
+                 "WHERE status IN ('done','no-changes','failed','cancelled') OR (status='sent' AND summary!='')")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_pr ON tasks(created_at DESC) "
+                 "WHERE status='done' AND pr_url!=''")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or

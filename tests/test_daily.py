@@ -34,7 +34,7 @@ def test_decisions(tmp_path, monkeypatch):
     assert [item["key"] for item in rows] == ["a:pr", "c:failed"]
     one.merged = True
     assert [item["key"] for item in daily.decisions(ctx, tasks, [], time.time())] == ["c:failed"]
-    assert daily.evidence(ctx, tasks, [], time.time())["codex"]["known"] is False
+    assert daily.evidence(ctx, [], time.time())["codex"]["known"] is False
 
 
 @pytest.mark.skipif(os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Opt-in browser checks")
@@ -118,7 +118,7 @@ def test_daily_browser(tmp_path, monkeypatch, chromium, lang, theme):
             worker.join(timeout=10)
 
 
-def test_review_evidence_and_duplicate_badges():
+def test_review_evidence_and_duplicate_badges(tmp_path):
     from baton import task_card
 
     now = time.time()
@@ -128,13 +128,18 @@ def test_review_evidence_and_duplicate_badges():
         item.pr_url = "https://github.com/x/demo/pull/7"
     assert task_card.needs_owner_keys([one, two]) == ["one:pr"]
     assert len(task_card.next_for_you([one, two])) == 1
-    jobs = [{"started": now, "task_id": "one", "human": 8},
-            {"started": now, "task_id": "two", "human": None, "agent": 10},
-            {"started": now-40*86400, "task_id": "one", "human": 2}]
-    ctx = SimpleNamespace(ranking=SimpleNamespace(overview=lambda origin: ([], jobs)))
+    from baton.task_store import TaskStore
+
+    store = TaskStore(tmp_path)
+    ctx = SimpleNamespace(ranking=store.ranking)
+    old = _task("old", created=now-40*86400)
+    old.status = "done"
+    store.save_many([one, two, old])
+    for task, reviewer, score in [(one, "human", 8), (two, "codex", 10), (old, "human", 2)]:
+        ctx.ranking.review(store.record_task(task), reviewer, score, score, score, "")
     for age, known in [(7200, False), (10, True)]:
         windows = daily.freshness([dict(provider="codex", age_s=age, left=0)])
-        data = daily.evidence(ctx, [one, two], windows, now)["codex"]
+        data = daily.evidence(ctx, windows, now)["codex"]
         assert data["known"] == data["exhausted"] == known
         assert data["count"] == 1 and data["mean"] == 8
 

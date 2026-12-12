@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import daily, next_step, prompt_links, pwa, quotas, ranking_view, review_merge, task_card, task_defaults, task_filter
+from .. import daily, next_step, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -53,24 +53,12 @@ async def tasks_page(
     ctx: AppContext = CTX,
 ):
     board = request.query_params.get("view") == "board"
-    tasks = ctx.store.all()
-    queue = ordered_queue(tasks)
-    active = [x for x in tasks if x.status == "running" or (x.status == "queued" and x.where != "local")] + queue
-    everything = [x for x in tasks if x.status not in ("queued", "running")]
-    # GN-109: search and filters apply to the history only. "Right now" stays whole so the
-    # queue's drag always sees every queued row.
-    all_repos = task_filter.tally(everything, lambda x: x.repo)
-    all_agents = task_filter.tally(everything, task_filter.agent_key)
-    if repo not in all_repos:
-        repo = ""
-    if agent not in all_agents:
-        agent = ""
     pr_on = pr == "open"
     query = task_filter.clean_query(q)
-    tests = task_filter.predicates(query=query, repo=repo, agent=agent, pr=pr_on, status=status)
-    facets = task_filter.facets(everything, tests)
-    history = task_filter.apply(everything, tests)
-    page = ranking_view.paginate(history, page_number, ranking_view.PER_PAGE_TASKS)
+    tasks, everything, all_repos, all_agents, repo, agent, facets, page, links = await asyncio.to_thread(
+        ctx.store.listing, query, repo, agent, pr_on, status, page_number, board)
+    queue = ordered_queue(tasks)
+    active = [x for x in tasks if x.status == "running" or x.where != "local"] + queue
     # GN-110: what each visible row's three lines say; only running rows look at their log (its mtime).
     now = time.time()
     shown = [*active, *page["items"]]
@@ -90,21 +78,21 @@ async def tasks_page(
     pending = []
     if board and not (agent or pr_on or status != "all"):
         projects, _ = await ctx.hub.load()
-        pending = list(daily.pending(projects, tasks, query, repo))
+        pending = await asyncio.to_thread(lambda: list(daily.pending(projects, links, query, repo)))
     counts = {key: facets["status"].get(key, 0) for key in ("done", "no-changes", "failed", "cancelled", "sent")}
     # Chips list every repo and agent of the whole history (most tasks first) with the
     # count the page would show if picked, so a chip never vanishes while it is selected.
     by_total = sorted(all_repos, key=lambda name: -all_repos[name])
     agent_total = sorted(all_agents, key=lambda name: -all_agents[name])
     return ctx.page(
-        request, "tasks.html", "tasks", tasks=tasks, active=active, board=board, pending=pending, columns=columns, status=status,
+        request, "tasks.html", "tasks", tasks=bool(tasks or everything), active=active, board=board, pending=pending, columns=columns, status=status,
         repo=repo, repos={name: facets["repo"].get(name, 0) for name in by_total},
         agent=agent, agent_chips={name: facets["agent"].get(name, 0) for name in agent_total},
         pr=pr_on, pr_count=facets["pr"], pr_any=any(task_filter.pr_open(x) for x in everything),
         query=query, has_history=bool(everything),
         filters_on=sum([status != "all", bool(repo), bool(agent), pr_on]),
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
-        history=page, cards=cards, needs_keys=task_card.needs_owner_keys(tasks),
+        history=page, cards=cards, needs_keys=task_card.needs_owner_keys([*tasks, *everything]),
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), any_running=bool(active),
     )
 
@@ -252,7 +240,10 @@ async def task_new(
     windows = await asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home)
     quota_line = next_step.quota_lines(available, windows, ctx.t)
     start_after = valid_start_after(at) if original else None
-    history = ctx.store.all()
+    folders = ctx.work_folders()
+    folder_keys = {f["key"] for f in folders}
+    allowed = set(repos) | (set() if status_task_id else folder_keys)
+    history = await asyncio.to_thread(ctx.store.form_history, allowed if not repo else set())
     initial = task_defaults.initial_choice(
         {"agent": agent, "model": model, "effort": effort}, history,
         available, catalogs, oc_list,
@@ -260,13 +251,11 @@ async def task_new(
     # A draft can name another repository (Repo: line); match its letter case
     # to the listed one, or warn instead of silently picking another.
     listed = {r.casefold(): r for r in repos}
-    folders = ctx.work_folders()
-    folder_keys = {f["key"] for f in folders}
     # GN-121: with no repository asked for, start from the one the newest task used.
     # Only a repository still on the list: one that left it falls back to the first.
     crumb_repo = repo          # the phone's breadcrumb names a repository only when the address did
     if not repo:
-        repo = task_defaults.last_repo(history, set(repos) | (set() if status_task_id else folder_keys))
+        repo = task_defaults.last_repo(history, allowed)
     # GN-121: and the priority of that newest task, kept by the server so the phone
     # and the computer agree.
     priority = task_defaults.last_priority(history, PRIORITIES)
@@ -306,7 +295,7 @@ async def task_new(
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
         shared=shared and bool(title or details), ask_in_chat=ask_in_chat,
         quota_line=quota_line, start_after=start_after,
-        evidence=await asyncio.to_thread(daily.evidence, ctx, history, daily.freshness(windows), time.time()),
+        evidence=await asyncio.to_thread(daily.evidence, ctx, daily.freshness(windows), time.time()),
         start_after_text=next_step.clock_text(start_after) if start_after else "",
     )
 
@@ -524,7 +513,7 @@ async def recent_tasks(repo: str = "", ctx: AppContext = CTX):
 
     Read only. Fetched when the owner opens the list or changes the repository, so
     the form page never carries every repository's task text."""
-    items = task_defaults.recent_for_repo(ctx.store.all(), repo) if repo else []
+    items = await asyncio.to_thread(ctx.store.recent_for_repo, repo) if repo else []
     return JSONResponse({"tasks": items}, headers={"Cache-Control": "no-store"})
 
 
@@ -534,7 +523,7 @@ async def needs_you(ctx: AppContext = CTX):
 
     Read only and small: the badge's keys plus each item's title and link. The page polls
     it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
-    items = task_card.next_for_you(ctx.store.maybe_waiting_on_owner(), limit=50)
+    items = task_card.next_for_you(await asyncio.to_thread(ctx.store.maybe_waiting_on_owner), limit=50)
     return JSONResponse({"keys": [x["key"] for x in items], "items": items},
                         headers={"Cache-Control": "no-store"})
 
@@ -896,18 +885,18 @@ async def daily_page(request: Request, ctx: AppContext = CTX):
 
 def _daily_view(request, ctx, view, actions, errors):
     now = time.time()
-    tasks = ctx.store.all()
+    tasks = ctx.store.active() if view == "agents" else ctx.store.overview(25 if view == "home" else 0, decisions=True)
     windows = daily.capacity(ctx)
     active = [x for x in tasks if x.status in ("running", "queued")]
     done = sorted((x for x in tasks if x.finished_at and x.finished), key=lambda x: -x.finished_at)
     extra = {}
     if view == "agents":
-        extra.update(evidence=daily.evidence(ctx, tasks, windows, now), available=ctx.runner.agents_available(),
+        extra.update(evidence=daily.evidence(ctx, windows, now), available=ctx.runner.agents_available(),
                      usage={x["app"]: x["week"].total for x in ctx.token_usage()["apps"]})
     elif view == "home":
         extra.update(machines=ctx.machines.list_machines(refresh_local=False))
     return ctx.page(request, "daily.html", view, view=view, now=now, active=active, recent=done[:25],
-                    decisions=sorted(actions + daily.decisions(ctx, tasks, windows, now),
+                    decisions=[] if view == "agents" else sorted(actions + daily.decisions(ctx, tasks, windows, now),
                                      key=lambda item: (item["group"], item["since"])),
                     partial=bool(errors), windows=windows, **extra)
 
@@ -916,5 +905,5 @@ def _daily_view(request, ctx, view, actions, errors):
 async def commands(ctx: AppContext = CTX):
     projects, errors = await ctx.hub.load()
     rows = [[p.status.name, f"/p/{p.id}"] for p in projects]
-    rows.extend([x.title, f"/tasks/{x.id}"] for x in ctx.store.all())
+    rows.extend(await asyncio.to_thread(ctx.store.command_rows))
     return JSONResponse({"rows": rows, "partial": bool(errors)}, headers={"Cache-Control": "no-store"})

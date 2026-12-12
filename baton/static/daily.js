@@ -12,8 +12,10 @@
   function paint() {
     const q = fold(field.value.trim());
     nav.replaceChildren();
-    for (const [label, url] of choices) {
-      if (!fold(label).includes(q)) continue;
+    for (const row of choices) {
+      const [label, url] = row;
+      // Normalize only labels examined by a search, once per opening.
+      if (q && !(row[2] ??= fold(label)).includes(q)) continue;
       const link = document.createElement("a");
       link.textContent = label;
       link.href = url;
@@ -47,6 +49,8 @@
   dialog.querySelector("button").onclick = () => dialog.close();
   dialog.onclose = () => {
     controller?.abort();
+    choices = defaults;
+    nav.replaceChildren();
     field.value = "";
     returnTo?.focus({preventScroll:true});
   };

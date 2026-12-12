@@ -55,7 +55,7 @@ class LeftOpenWatch:
 
     # ------------------------------------------------------------------ sync
     def left_open(self) -> list[Task]:
-        return [t for t in self.runner.store.all()
+        return [t for t in self.runner.store.maybe_waiting_on_owner()
                 if t.where == "local" and t.status == "done" and not t.merged and t.pr_url
                 and t.branch.startswith("baton/") and (t.message or "").startswith(LEFT_OPEN)]
 
@@ -128,7 +128,7 @@ class LeftOpenWatch:
     # ----------------------------------------------------------------- waits
     def check_waits(self, now: float) -> list[dict]:
         """One alert per queued map run that has waited over ``WAIT_ALERT`` on a left-open PR."""
-        records = {t.id: t for t in self.runner.store.all()}
+        records = {t.id: t for t in self.runner.store.active(parents=True)}
         sent, waiting = [], set()
         for task in records.values():
             if task.status != "queued" or not task.status_task_id or task.message != WAITING_PR:

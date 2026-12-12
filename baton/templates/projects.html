@@ -23,6 +23,7 @@
       <a class="btn project-create" href="/tasks/new">{{ icon("plus") }} {{ t.task_button }}</a>
     </div>
   </div>
+  {% include "_daily.html" %}
   {% if count %}
   <nav class="chips" aria-label="{{ t.projects }}">
     <a class="chip" href="/"{% if status_filter == 'all' %} aria-current="true"{% endif %}>{{ t.all_projects }} <span class="count">{{ count }}</span></a>
@@ -94,7 +95,7 @@
     {% set live = running_tasks.get(rk) if running_tasks is defined else none %}
     {% set last = latest_tasks.get(rk) if latest_tasks is defined else none %}
     {% set d = s.sections.upcoming|first %}
-    <article class="project-card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}">
+    <article class="project-card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}" data-repository="{{ p.repo }}">
       <div class="project-line">
         <span class="project-avatar" aria-hidden="true">{{ s.name[:1]|upper }}</span>
         <div class="project-copy">

@@ -66,7 +66,11 @@
     }
   }
 
-  var checking = false;
+  var checking = false, lastActivity = Date.now();
+  function active() { lastActivity = Date.now(); }
+  ["pointerdown", "keydown", "scroll", "visibilitychange"].forEach(function (name) {
+    document.addEventListener(name, active, {passive: true});
+  });
   function poll() {
     if (document.hidden || checking) return;
     checking = true;
@@ -80,5 +84,9 @@
   }
 
   document.addEventListener("visibilitychange", poll);
-  setInterval(poll, 5000);
+  var ticks = 0;
+  setInterval(function () {
+    ticks++;
+    if (Date.now() - lastActivity < 60000 || ticks % 4 === 0) poll();
+  }, 5000);
 })();

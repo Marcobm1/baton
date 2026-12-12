@@ -170,12 +170,14 @@
     var map = readSnooze();
     map[key] = { until: untilFor(how), at: Date.now(), how: how };
     writeSnooze(map);
+    share([{key: key, action: how, until: map[key].until || 0}]);
   }
 
   function wake(key) {
     var map = readSnooze();
     delete map[key];
     writeSnooze(map);
+    share([{key: key, action: "wake"}]);
   }
 
   document.addEventListener("click", function (event) {
@@ -257,6 +259,7 @@
 
   function markSeen(more) {
     writeSeen(readSeen().concat(more));
+    share(more.map(key => ({key, action:"seen"})));
     paint();
   }
 
@@ -326,13 +329,81 @@
       .catch(function () { /* offline or a slow link: the next poll tries again (GN-151 shows the state) */ })
       .then(function () { polling = false; });
   }
-  setInterval(poll, 30000);
+  var streaming = false, lastPoll = 0;
+  document.addEventListener("huo:change", function (event) {
+    streaming = event.detail !== "down";
+    if (event.detail === "tasks" || event.detail === "ready") {
+      lastPoll = Date.now();
+      poll();
+    }
+  });
+  setInterval(function () {
+    if (!streaming || Date.now() - lastPoll >= 240000) { lastPoll = Date.now(); poll(); }
+  }, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
 
   // A task page that waits on the owner: seen by opening it.
+  var syncChain = Promise.resolve();
+  function syncing() {
+    try { return localStorage.getItem("huo-sync") === "1"; } catch { return false; }
+  }
+  function syncError() {
+    const es = document.documentElement.lang.startsWith("es");
+    window.BatonNotify?.toast(es ? "No se han sincronizado los avisos" : "Alert sync unavailable", {kind:"error"});
+  }
+  function share(changes) {
+    if (!syncing() || !changes.length || !window.crypto?.subtle) return;
+    syncChain = syncChain.then(async () => {
+      for (let i=0; i<changes.length; i+=100) {
+        const r = await fetch("/api/workspace/marks", {method:"POST",
+          headers:{"Content-Type":"application/json","X-CSRF-Token":document.querySelector("meta[name=huo-csrf]").content},
+          body:JSON.stringify(changes.slice(i,i+100)),keepalive:true});
+        if (!r.ok) throw new Error("sync");
+      }
+    }).catch(syncError);
+  }
+  function pullMarks() {
+    if (!syncing() || document.hidden || !window.crypto?.subtle) return;
+    syncChain = syncChain.then(async () => {
+      const response = await fetch("/api/workspace/marks",{cache:"no-store"});
+      if (!response.ok) throw new Error("sync");
+      const data = await response.json();
+      const names = new Set([...keys(), ...Object.keys(readSnooze()),
+        ...Array.from(document.querySelectorAll("[data-snooze-key]"), x => x.dataset.snoozeKey)]);
+      const pairs = await Promise.all([...names].map(async key => {
+        const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+        return [key, data[Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2,"0")).join("")]];
+      }));
+      if (!syncing()) return;
+      const seen = readSeen(), map = readSnooze();
+      for (const [key, entry] of pairs) {
+        if (!entry) continue;
+        if (entry.seen) seen.push(key);
+        if (!entry.how) delete map[key];
+        else map[key] = {until:entry.until_ms,at:entry.changed_ms,how:entry.how};
+      }
+      writeSeen(seen);
+      writeSnooze(map);
+      paint();
+    }).catch(syncError);
+  }
+  document.addEventListener("huo:sync", () => {
+    // Opt-in deliberately publishes current local choices before the first merge.
+    const local = readSeen().map(key => ({key,action:"seen"}));
+    for (const [key,entry] of Object.entries(readSnooze())) {
+      if (live(entry,Date.now())) local.push({key,action:entry.how,until:entry.until || 0});
+    }
+    share(local);
+    pullMarks();
+  });
+  document.addEventListener("visibilitychange",pullMarks);
+  document.addEventListener("huo:change",e => { if (["ready","marks"].includes(e.detail)) pullMarks(); });
+  document.addEventListener("baton:live",pullMarks);
+  setInterval(function () { if (!streaming) pullMarks(); }, 60000);
+  pullMarks();
   var opened = Array.prototype.map.call(document.querySelectorAll("[data-needs-seen]"),
     function (el) { return el.dataset.needsSeen; });
-  if (opened.length) writeSeen(readSeen().concat(opened)); else if (readSeen().length) writeSeen(readSeen());
+  if (opened.length) markSeen(opened); else if (readSeen().length) writeSeen(readSeen());
 
   // Delegated on document: the bar and the rows are replaced by live updates (static/live.js).
   document.addEventListener("click", function (event) {

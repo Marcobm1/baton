@@ -103,3 +103,83 @@ Run the regular suite and enable BATON_VISUAL_SMOKE=1 for
 tests/test_workspace_speed.py and tests/test_live_updates_browser.py.
 Check phone and desktop layouts, keyboard navigation, stale responses, approvals,
 deferred rows, reconnects and queue reordering. No real task or provider is needed.
+
+## 12 December 2026 · WS-04 through WS-06
+
+### 2. Live updates
+
+Projects and Tasks use one authenticated event stream per visible browser origin
+where Web Locks and BroadcastChannel are supported. Other browsers can use one
+stream per visible tab or the previous polling fallback. The stream carries only
+ready, pulse and change names. Task writes update a SQLite marker in the same
+transaction. Approvals are checked in memory. The stream checks both every
+650 ms and verifies the session again. A pulse every 12 seconds keeps the
+connection alive. After 27 seconds without a pulse, tabs resume polling.
+Remote repository changes still need a hub refresh. A healthy connection
+reconciles idle lists every four minutes and busy queues every 45 seconds.
+Hidden pages release the lock. Editing, dragging and scrolling still defer swaps.
+
+- On Chromium at 360 and 1280 px, a new completed task appeared in the second
+  tab in 234 and 342 ms in one local run. These are samples, not percentiles.
+- The idle browser test advances a controlled clock 492 seconds after warm-up.
+  With identical data it counted 24 fetches with fallback polling and 3 with
+  simulated healthy heartbeats. This excludes the stream, heartbeats, initial
+  page and server-side revision checks. Tests also exercise real streams,
+  transfer of the leader role and offline recovery.
+- Approximate gzip sizes at level 9 on LF files were 925 bytes for the event
+  client, 2,755 for daily.js and 1,331 for daily.css. The 375-byte loader imports
+  the 3,662-byte chat review module only on demand. GZip middleware already covers
+  larger assets. Machine checks slow from 5 to 20 seconds after one idle minute.
+- Main chat rendering already batches by animation frame. The side conversation
+  now does too. The review test uses 120 messages. Keep the existing DOM so
+  browser find, selection and anchors keep working. No virtual scrolling yet.
+
+### 3. Daily workspace
+
+On Projects, expand the activity summary. The first visit shows today. Later
+visits use a per-browser server timestamp, with today, seven days and timeline
+options. Counts cover finished tasks with a finish timestamp. The drawer lists
+up to 80 recent results and links to the run or a new task. Focus lasts for the
+tab and filters the repository cards and activity, never the attention section.
+Timed approvals stay first. Checkpoints, owner items and recent outcomes remain
+actionable. View offers compact rows and the optional daily report on arrival.
+
+Search pages, projects, task titles, agent names and conversation titles from
+Ctrl/Cmd K or the mobile magnifier. Try @codex or > followed by a page name.
+Approximate matches cover navigation and project names. Use Alt+F or the star
+to save the highlighted result. Favourites and templates are explicit local
+saves. Recent result titles and links require opt-in and are cleared on opt-out.
+There is no offline copy of the entire workspace. The last visible data can
+remain on screen while the tab reconnects.
+
+Enable alert sync on each trusted device under View (HTTPS or localhost).
+Only the current installation is shared. The database holds hashed item keys,
+timestamps and seen/deferred choices. Expired records are pruned on access
+after 30 days. Disabling sync stops sharing on that browser. The browser
+retains its own local state. Read-only integration tokens gain no endpoints.
+
+### 4. Conversation and task tools
+
+Open the conversation menu and choose Explore and hand off. Search the loaded
+messages, pin within this tab, compare two messages or read without tool events.
+Use the existing fork, attachment and Continue in actions as usual. Handoff
+creates an editable summary from the first user request, selected messages,
+branch if present and latest reply. Check the commit, files, evidence and
+remaining work before copying. Pattern redaction is best effort. It cannot
+identify all sensitive information. Nothing is sent to another agent.
+
+Draft transfer is explicit. Share from a saved conversation, then retrieve once
+in the same thread on a second device. The current server process keeps plain
+text in memory for up to ten minutes, with no attachments. Restarting clears it.
+Use only trusted devices. Local composer draft storage still applies.
+
+New task → Templates and queue preview appends acceptance criteria without
+discarding existing instructions. Save custom text and optionally apply saved
+agent, model and effort if available. Check the final choices before submitting.
+The local queue preview shows occupied slots, existing order, scheduled starts,
+predecessor IDs and possible overlaps by mentioned filename. It cannot predict
+unmentioned edits or completion times. Existing quota, retry, conflict and
+follow-up actions keep their normal confirmation paths. No automatic retries.
+
+Run tests/test_workspace_daily.py with BATON_VISUAL_SMOKE=1 and Chromium for the
+browser cases. Use a disposable profile for tests and never seed real drafts.

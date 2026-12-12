@@ -57,6 +57,7 @@
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
             <div id="chat-menu-pop" class="chat-menu-pop" role="menu">
+              <button type="button" class="chat-menu-item" role="menuitem" data-chat-review>{{ 'Explorar y preparar relevo' if lang == 'es' else 'Explore and hand off' }}</button>
               <a class="chat-menu-item" role="menuitem" data-to-task hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
               {% if is_agent %}<button type="button" class="chat-menu-item worker-menu" role="menuitem" data-new-worker>{{ t.worker_form_title }}</button>{% endif %}
               {% if is_agent %}<button type="button" class="chat-menu-item" role="menuitem" data-continue-in hidden>{{ t.cont_menu }}</button>{% endif %}
@@ -276,6 +277,7 @@
       {% endif %}
     </section>
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
+    <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt}|tojson }}</script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}

@@ -172,6 +172,8 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=mobile, is_mobile=mobile)
     try:
         page = context.new_page()
+        # Exercise the timer fallback deterministically. Real streams run in test_workspace_daily.
+        page.add_init_script("window.EventSource = undefined")
         page.clock.install()
         page.goto(f"http://127.0.0.1:{port}/tasks")
         page.evaluate("window.notReloaded = true")

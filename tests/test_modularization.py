@@ -26,7 +26,8 @@ def test_runner_and_web_modular_exports():
     assert callable(review_merge.finish_pr)
     assert callable(review_merge.wait_for_tests)
     assert callable(review_merge.run_review)
-    assert len(routes.ROUTERS) == 14   # + workers (CH-07), orchestration (HU-03)
+    assert len(routes.ROUTERS) == 15   # Includes the daily workspace router.
+    assert routes.ROUTERS.count(routes.workspace.router) == 1
 
 
 def test_create_app_instances_have_isolated_context(tmp_path):

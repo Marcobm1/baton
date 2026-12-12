@@ -276,8 +276,13 @@
       } else if (ev.type === "text") {
         if (!state.answer) state.answer = { el: line("aside-answer msg-body", ""), text: "" };
         state.answer.text += ev.text || "";
-        state.answer.el.innerHTML = md(state.answer.text);
-        logEl.scrollTop = logEl.scrollHeight;
+        var answer = state.answer;
+        if (!answer.frame) answer.frame = requestAnimationFrame(function () {
+          answer.frame = null;
+          if (!answer.el.isConnected) return;
+          answer.el.innerHTML = md(answer.text);
+          logEl.scrollTop = logEl.scrollHeight;
+        });
       } else if (ev.type === "notice" && ev.key === "aside_declined") {
         line("muted small", T.aside_declined.replace("{tool}", ev.tool || ""));
       } else if (ev.type === "error") {

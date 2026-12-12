@@ -387,6 +387,16 @@ def _row_from_legacy_dict(raw: dict) -> tuple | None:
 
 def _migrate_schema(conn: sqlite3.Connection) -> None:
     """Apply idempotent additive column migrations on existing SQLite databases."""
+    # Change markers commit atomically with the writes, including other processes.
+    conn.execute("CREATE TABLE IF NOT EXISTS workspace_marks ("
+                 "key TEXT PRIMARY KEY, seen INTEGER, how TEXT, until_ms INTEGER, changed_ms INTEGER)")
+    for action in ("INSERT", "UPDATE", "DELETE"):
+        conn.execute(f"""CREATE TRIGGER IF NOT EXISTS workspace_task_{action}
+            AFTER {action} ON tasks BEGIN
+            INSERT INTO meta(key,value) VALUES ('workspace_tasks','1')
+            ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1;
+            END""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_finished_activity ON tasks(finished_at DESC)")
     cols = {row[1] for row in conn.execute("PRAGMA table_info(tasks)")}
     if "diff_stat" not in cols:
         conn.execute("ALTER TABLE tasks ADD COLUMN diff_stat TEXT")

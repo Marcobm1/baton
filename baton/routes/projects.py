@@ -141,6 +141,11 @@ async def projects_page(
                 "snooze_key": owner_snooze_key(p.id, [a.display_title for a in actions]),
             })
     seen_repos: set[str] = set()
+    for task in all_tasks:
+        if task.status == "queued" and task.message.startswith("Waiting at an owner checkpoint"):
+            attention.append({"kind": "owner", "project": task.repo.split("/")[-1],
+                              "label": task.title, "count": 1, "href": f"/tasks/{task.id}",
+                              "snooze_key": f"{task.id}:checkpoint"})
     for t in all_tasks:
         rk = t.repo.casefold()
         if rk in seen_repos:

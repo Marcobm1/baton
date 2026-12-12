@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Measure live refresh traffic and add change notifications"
+next: "Evaluate agent recommendations on historical tasks"
 updated: 2026-12-12
 updated_by: codex
 open_source: true
@@ -14,19 +14,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-12: Shared change events, activity, focus, optional alert sync, chat review, drafts and queue preview ([guide](docs/huo-roadmap.md)).
 - 2026-12-12: SQL history, focused overview reads, conditional refresh, attention overflow, approval countdown and keyboard/mobile search ([roadmap](docs/huo-roadmap.md)).
 - 2026-12-11: Compact project list, readable attention rows, task filters and chat shortcuts ([design](docs/design.md)).
-- 2026-12-10: GN-210: each project in `GET /api/projects` lists its `owner_actions` (titles only), and read-only tokens may GET `/api/needs` (key, link, title) ([docs](docs/api-tokens.md#get-apineeds-and-owner_actions-gn-210-2026-12-10)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Workspace improvements (WS)
-- [ ] [WS-04] Measure live refresh traffic and add change notifications (after: WS-03)
-  Follow [phase 2](docs/huo-roadmap.md). Compare idle and active requests, bytes and time to update.
-  Keep polling fallback, unsent input, order and scroll position. Test reconnect on phone and desktop.
-  Recommended: codex, gpt-5.5, high
-- [ ] [WS-05] Add a since-last-visit digest and project focus (after: WS-02)
-  Group new results and owner decisions by project. Verify timestamps and never hide timed approvals.
+- [ ] [WS-07] Evaluate agent recommendations on historical tasks (after: WS-06)
+  Follow [phase 5](docs/huo-roadmap.md). Compare recommendations with a simple baseline on held-out tasks.
+  Check sample size, uncertainty, quota freshness and permission constraints. Do not start agents.
   Recommended: codex, gpt-5.5, high
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
@@ -64,9 +61,9 @@ links:
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 
 ## Log
+- 2026-12-12 (codex): WS-04 through WS-06. See [workspace guide](docs/huo-roadmap.md) and tests/test_workspace_daily.py. No changes to permission modes or owner-only work.
 - 2026-12-12 (codex): WS-01 to WS-03. See [measurements and remaining work](docs/huo-roadmap.md) and scripts/benchmark_workspace.py. GN-204 and owner checks remain open.
 - 2026-12-11 (codex): Updated the Huo workspace and added project disclosure keyboard and live reorder tests. Pending owner review.
 - 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.
 - 2026-12-10 (claude-code): GN-209: `GET /api/tasks` (`tasks_overview` in `baton/routes/api.py`), added to `READ_ONLY_PATHS` and the Machines hint; `Telegram` in `SIGNERS`; tests in `tests/test_gn209_api_tasks.py`. Renumbered the GN-207 live check to GN-210.
 - 2026-12-10 (claude-code): GN-207: `baton/inbox_sandbox.py`, `Runner._run_in_inbox_sandbox`, Telegram says "en el sandbox de Docker"; tests in `tests/test_gn207_inbox_sandbox.py`; live run on Marco's PC. Added GN-210 (Marco; first numbered GN-209).
-- 2026-12-10 (claude-code): GN-208: `sender()` and `SIGNERS` in `baton/task_inbox.py`, `From:` in the Telegram question and task details; tests in `tests/test_gn208_inbox_sender.py`.

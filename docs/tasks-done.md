@@ -325,3 +325,6 @@ to these IDs; agents do not need to read it.
 - [x] [WS-01] 2026-12-12 Page task history in SQLite and limit overview reads
 - [x] [WS-02] 2026-12-12 Show all attention rows, timed requests and workspace search
 - [x] [WS-03] 2026-12-12 Return only live fragments, revalidate unchanged views and slow idle local model checks
+- [x] [WS-04] 2026-12-12 Measure live refresh traffic and add change notifications (after: WS-03)
+- [x] [WS-05] 2026-12-12 Add a since-last-visit digest and project focus (after: WS-02)
+- [x] [WS-06] 2026-12-12 Add chat review, handoff drafts, templates and queue previews (after: WS-05)

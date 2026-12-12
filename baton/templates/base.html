@@ -2,6 +2,7 @@
 <!doctype html>
 <html lang="{{ lang }}">
 <head>
+  <meta name="huo-csrf" content="{{ csrf }}">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
@@ -33,6 +34,7 @@
   <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
+  {% if nav in ('projects','tasks','chat') %}<link rel="stylesheet" href="/static/daily.css?v={{ css_v }}">{% endif %}
   {% block styles %}{% endblock %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
@@ -240,6 +242,7 @@
   <button type="button" role="menuitem" data-snooze-for="dismiss">{{ t.snooze_dismiss }}</button>
 </div>
 <script src="/static/theme.js?v={{ css_v }}" defer></script>
+
 <script src="/static/needs-you.js?v={{ css_v }}" defer></script>
 <dialog id="workspace-jump" aria-label="{{ t.jump }}" data-error="{{ t.jump_error }}"
         data-project="{{ t.projects }}" data-task="{{ t.tasks_nav }}" data-history="{{ t.search_tasks }}"
@@ -253,6 +256,9 @@
   <div id="jump-list" role="listbox" aria-label="{{ t.jump }}"></div>
 </dialog>
 <script src="/static/workspace-jump.js?v={{ css_v }}" defer></script>
+{% if nav in ('tasks','projects') %}
+<script src="/static/workspace-events.js?v={{ css_v }}" defer></script>
+{% endif %}
 </body>
 </html>
 {% endif %}

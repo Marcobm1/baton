@@ -44,12 +44,20 @@ async def workspace_search(q: str = Query("", max_length=100), ctx: AppContext =
     """Session-only jump targets. Do not extend read-only token permissions."""
     words = q.strip().casefold().split()
     if not words:
-        return JSONResponse({"projects": [], "tasks": []}, headers={"Cache-Control": "no-store"})
-    (projects, _), tasks = await asyncio.gather(
-        ctx.hub.load(), asyncio.to_thread(ctx.store.search_titles, q.strip()))
+        return JSONResponse({"projects": [], "tasks": [], "threads": []}, headers={"Cache-Control": "no-store"})
+    (projects, _), tasks, threads = await asyncio.gather(
+        ctx.hub.load(), asyncio.to_thread(ctx.store.search_titles, q.strip()),
+        asyncio.to_thread(ctx.chat_history.list_threads, limit=5, query=q.strip()))
+    threads = [{"id": t["id"], "agent": t["agent"], "title": t["title"]} for t in threads]
     matches = [{"id": p.id, "title": p.status.name, "repo": p.repo} for p in projects
                if all(word in f"{p.status.name} {p.repo} {p.id}".casefold() for word in words)]
-    return JSONResponse({"projects": matches[:6], "tasks": tasks}, headers={"Cache-Control": "no-store"})
+    if not matches and len(words) == 1 and len(words[0]) >= 4:
+        from difflib import get_close_matches
+        names = {p.status.name.casefold(): p for p in projects}
+        for name in get_close_matches(words[0], names, n=3, cutoff=0.75):
+            p = names[name]
+            matches.append({"id": p.id, "title": p.status.name, "repo": p.repo})
+    return JSONResponse({"projects": matches[:6], "tasks": tasks, "threads": threads}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/projects")

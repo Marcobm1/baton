@@ -515,7 +515,9 @@
   }
 
   // GN-151: the page's pace, doubled per slow step, with jitter once slowed.
+  var streaming = false, changeQueued = false;
   function pace() {
+    if (streaming && !failed) return every() < 60000 ? 45000 : 240000;
     if (!slowLevel) return every();
     return jitter(Math.min(MAX_EVERY, every() * Math.pow(2, slowLevel)));
   }
@@ -796,7 +798,8 @@
           retrying = false;
           render();
           renderConn();
-          schedule(next);
+          schedule(changeQueued ? 120 : next);
+          changeQueued = false;
         }
         return ok;
       });
@@ -905,6 +908,17 @@
   refreshInfo = function () { return {ms: slowLevel ? Math.min(MAX_EVERY, every() * Math.pow(2, slowLevel)) : every(),
                                       slowed: slowLevel > 0}; };
   api.refresh = function () { return refresh(true, true); };
+  document.addEventListener("huo:change", function (event) {
+    if (event.detail === "down") {
+      streaming = false;
+      if (!inflight) schedule(every());
+      return;
+    }
+    streaming = true;
+    if (event.detail === "pulse" || event.detail === "marks" || (event.detail === "approvals" && !document.getElementById("projects-live"))) return;
+    if (inflight) changeQueued = true;
+    else schedule(100);
+  });
   render();
   renderConn();
   schedule(every());

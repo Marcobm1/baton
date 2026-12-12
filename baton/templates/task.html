@@ -267,12 +267,13 @@
          data-start="{{ log_start }}"{% if not log_lines %} hidden{% endif %}>{% for line in log_lines %}<span class="task-log-line">{{ line }}</span>{% endfor %}</pre>
   </section>
   {% endif %}
+  {% if trace %}{% include "_execution.html" %}{% endif %}
   <details id="task-details">
     <summary>{{ t.task_details_short }}</summary>
     {% if task.details %}<h3>{{ t.objective }}</h3><div class="md">{{ task.details|md|safe }}</div>{% endif %}
     {% if task.branch %}<p>{{ t.branch }} <code>{{ task.branch }}</code></p>{% endif %}
     {% if task.worktree %}<p class="small">{{ t.worktree_kept }} <code>{{ task.worktree }}</code></p>{% endif %}
-    {% if task.steps or task.status == 'running' %}<h3>{{ t.steps }}</h3><ul id="task-steps" class="small steps">{% for s in task.steps %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
+    {% if not trace and (task.steps or task.status == 'running') %}<h3>{{ t.steps }}</h3><ul id="task-steps" class="small steps">{% for s in task.steps %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}
     {% if task.where == 'local' and task.status != 'running' %}<h3>{{ t.log }}</h3>{% if log %}<pre id="task-log" class="log">{{ log }}</pre>{% else %}<p>{{ t.no_log }}</p>{% endif %}{% endif %}
   </details>
 </article>

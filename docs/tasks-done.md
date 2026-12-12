@@ -328,3 +328,11 @@ to these IDs; agents do not need to read it.
 - [x] [WS-04] 2026-12-12 Measure live refresh traffic and add change notifications (after: WS-03)
 - [x] [WS-05] 2026-12-12 Add a since-last-visit digest and project focus (after: WS-02)
 - [x] [WS-06] 2026-12-12 Add chat review, handoff drafts, templates and queue previews (after: WS-05)
+- [x] [WS-07] Evaluate agent recommendations on historical tasks (after: WS-06)
+  Follow [phase 5](docs/huo-roadmap.md). Compare recommendations with a simple baseline on held-out tasks.
+  Check sample size, uncertainty, quota freshness and permission constraints. Do not start agents.
+  Recommended: codex, gpt-5.5, high
+- [x] [WS-08] Show task execution history and evidence gaps (after: WS-07)
+  Start phase 6 with recorded times, checks, review evidence and explicit gaps. Keep it read-only.
+- [x] [WS-09] Validate execution signals against labelled examples (after: WS-08)
+  Measure false positives and missed loops on labelled traces. Keep warnings advisory.

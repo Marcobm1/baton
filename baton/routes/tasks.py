@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
+from .. import next_step, oversight, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -425,9 +425,12 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         th = await asyncio.to_thread(ctx.chat_history.get_thread, task.chat_thread_id)
         if th:
             chat_thread = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
+    structured = parse_structured_report(task.summary)
+    decisions = await asyncio.to_thread(ctx.store.attempt_decisions, task) if task.policy_key and task.finished else None
     return ctx.page(
         request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
-        structured=parse_structured_report(task.summary), pr_state=pr_state, pr_files_url=pr_files_url,
+        structured=structured, pr_state=pr_state, pr_files_url=pr_files_url,
+        trace=oversight.trace(task, structured, pr_state) if task.finished else None, decisions=decisions,
         log="\n".join(log_lines), log_start=log_start, log_lines=log_lines,
         can_cancel=ctx.runner.can_cancel(task.id),
         report_error=report_error, ranking_job=ctx.store.record_task(task),

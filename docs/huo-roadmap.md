@@ -183,3 +183,72 @@ follow-up actions keep their normal confirmation paths. No automatic retries.
 
 Run tests/test_workspace_daily.py with BATON_VISUAL_SMOKE=1 and Chromium for the
 browser cases. Use a disposable profile for tests and never seed real drafts.
+
+## WS-07 - Compare agents
+
+Open Ranking or New task, then Compare agents. Choose the permission group,
+repository and specialty. These filters never edit the task, run a provider,
+change permissions or guarantee availability. Local repository tasks only.
+Exclude inbox work, automatic fix rounds, incomplete times, cancellations,
+cloud work and no-change runs. The outcome is done versus failed, not quality,
+merge status or causation. The first matching title keyword group wins
+(tests, docs, UI, fixes, other). A median rework rating uses only structured
+review scores. Missing scores stay blank. Duration includes failed attempts.
+
+Within each permission group freeze training immediately before the final
+20% of starts, including ties in validation. Exclude overlapping work from
+training. For each observed agent with prior data, compare its Laplace-smoothed
+completion rate with a repository and specialty estimate shrunk toward that
+rate with five prior observations. Brier is mean squared probability error.
+This tests probability estimates, not the unobserved outcome of reassigning
+work. The validation panel always covers the entire permission group.
+
+A suggestion requires at least 20 scored cases, lower contextual error,
+and at least two agents with five relevant observations each. The highest
+lower Wilson bound must exceed the other eligible upper bounds (95%, rounded).
+These are descriptive safeguards, not proof of superiority. The selected
+sample determines the displayed rates. Review the alternatives manually.
+
+Quota demand extrapolates mean use since window start to reset. Require
+an official reading within 15 minutes, a known reset, positive use and
+at least 10% elapsed in a five-hour or weekly window. Unknown otherwise.
+No quota history is stored. Local models have no provider forecast.
+
+## WS-08 - Execution health and task evidence
+
+Machines > Execution health reads a snapshot of the existing machine, service
+and alert state. Inspect Machines for resource alerts and background errors.
+Compare two rolling seven-day windows by finish time. Durations use valid
+start/end pairs among local done, failed and no-change runs. Counts measure
+throughput, not quality. Active tasks use the last visible step or log update.
+Missing times, over ten quiet minutes, or four consecutive identical steps
+among the last 20 are reasons to inspect. Polling, long commands and quiet
+providers can trigger these hints. No additional event log, export or action.
+
+Open Timeline and evidence on a finished task. Step times have no date.
+Preserve runner order across midnight. Show explicit attempt approvals and
+owner resolutions only for matching policy key and queue ID. Never infer the
+actor from merge status. No operator notes, decision IDs or additional raw
+logs are copied. The review, structured checks and current PR checks are
+separate. Missing CI is unknown. A zero-change claim alongside a recorded
+nonempty Git diff calls for review, since a reviewer can add changes too.
+
+To check scope, include a line such as 'Huo paths: src/, README.md' in the
+task instructions. Use exact case-sensitive repository paths and trailing
+slashes for directories, separated by commas. Multiple lines combine.
+No globs. This is a review aid, never an access control. Git may abbreviate
+renames or quote paths. The stored list can be truncated (normally 50 files).
+Inspect the complete diff before drawing conclusions.
+
+Smoke tests use BATON_VISUAL_SMOKE=1 with tests/test_evidence.py and
+tests/test_oversight.py. Validate on a labelled sample before changing
+thresholds or considering an intervention. No research export is enabled.
+
+### WS-09 - Synthetic signal calibration
+
+Run python -m scripts.benchmark_oversight. The 12 deliberately varied examples
+gave 4 true positives, 4 true negatives, 2 false positives (normal polling and
+a quiet compiler), and 2 misses (alternating steps and numbered retries).
+This small fixture exercises limitations. It does not estimate field accuracy.
+Keep the hints advisory. Do not treat a quiet run as a failure. WS-10 needs
+independently labelled real examples before tuning or claiming accuracy.

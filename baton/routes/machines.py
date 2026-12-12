@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import alert_snooze
+from .. import alert_snooze, oversight
 from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import DEFAULT_ZONE, NotificationPreferences
@@ -142,6 +142,16 @@ async def _render_machines(
         api_token_created=api_token_created, api_token_error=api_token_error,
         api_token_revoked=request.query_params.get("token") == "revoked",
         created=created, error=error,
+    )
+
+
+@router.get("/machines/inspection", response_class=HTMLResponse)
+def inspection(request: Request, ctx: AppContext = CTX):
+    cards = ctx.machines.list_machines()
+    return ctx.page(
+        request, "inspection.html", "machines", snapshot=oversight.snapshot(ctx.store, time.time()),
+        total=len(cards), online=sum(m.get("status") == "online" for m in cards),
+        alerts=ctx.alerts.active_count(), errors=ctx.background_steps.error_report()["count"],
     )
 
 

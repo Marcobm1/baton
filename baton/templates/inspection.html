@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ t.inspection }} · {{ title }}{% endblock %}
+{% block main %}
+{% set es = lang == 'es' %}
+<div class="page-head"><h2>{{ t.inspection }}</h2><a href="/machines" class="chip">{{ t.mach_title }}</a></div>
+<p class="small muted">{{ 'Instantánea local' if es else 'Local snapshot' }} · {{ snapshot.now|when }} · <a href="/machines/inspection">{{ 'Actualizar' if es else 'Refresh' }}</a></p>
+<div class="kpis">
+  <a class="kpi kpi-action" href="/machines"><span>{{ 'Equipos conectados' if es else 'Online machines' }}</span><strong>{{ online }}/{{ total }}</strong></a>
+  <a class="kpi kpi-action" href="/machines"><span>{{ 'Alertas sin atender' if es else 'Unacknowledged alerts' }}</span><strong>{{ alerts }}</strong></a>
+  <a class="kpi kpi-action" href="/machines#background-errors"><span>{{ 'Errores desde el arranque' if es else 'Errors since startup' }}</span><strong>{{ errors }}</strong></a>
+  <a class="kpi kpi-action" href="/tasks"><span>{{ 'En ejecución' if es else 'Running' }}</span><strong>{{ snapshot.running }}</strong></a>
+</div>
+<section class="card">
+  <h3>{{ 'Ejecuciones que conviene revisar' if es else 'Runs to inspect' }} · {{ snapshot.signals|length }}</h3>
+  {% for s in snapshot.signals %}
+  <p><a href="/tasks/{{ s.id|urlencode }}">{{ s.title }}</a> · {{ 'Última actividad' if es else 'Last activity' }} · {{ s.idle or ('Sin datos' if es else 'Unknown') }}
+    {% if s.repeat >= 4 %} · {{ 'Pasos idénticos seguidos' if es else 'Consecutive identical steps' }} × {{ s.repeat }}{% endif %}</p>
+  {% endfor %}
+  <p class="small muted">{{ 'Señales orientativas. Más de 10 minutos sin actividad visible, falta de hora o cuatro pasos idénticos seguidos entre los últimos 20. Una espera normal puede cumplir estos criterios. No se detiene ninguna tarea.' if es else 'Hints only. Over ten minutes without visible activity, missing timing or four consecutive identical steps among the last 20. Normal waits may qualify. No task is stopped.' }}</p>
+</section>
+<h3>{{ 'Actividad local por fecha de fin' if es else 'Local activity by finish time' }}</h3>
+<div class="kpis">
+{% for w in snapshot.weeks %}
+  <article class="kpi">
+    <b>{{ ('Últimos 7 días' if es else 'Last 7 days') if loop.first else ('7 días anteriores' if es else 'Previous 7 days') }}</b>
+    <strong>{{ w.done }} <small>{{ t.st_done }}</small></strong>
+    <span>{{ t.st_failed }} · {{ w.failed }}</span>
+    <span>{{ t['st_no-changes'] }} · {{ w.unchanged }}</span>
+    <span>{{ 'Duración mediana' if es else 'Median duration' }} · {{ w.duration or '—' }} (n={{ w.timed }})</span>
+  </article>
+{% endfor %}
+</div>
+{% endblock %}

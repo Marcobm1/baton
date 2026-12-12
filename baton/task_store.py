@@ -314,6 +314,35 @@ class TaskStore:
             """).fetchall()
         return [_task_from_row(row) for row in rows]
 
+    def attempt_decisions(self, task):
+        """Only expose the linked attempt's approval presence and recorded resolution."""
+        with db_connect(self.dir) as conn:
+            row = conn.execute("""
+                SELECT approval_json IS NOT NULL AS approval,
+                       CASE WHEN json_valid(owner_settlement_json)
+                            THEN json_extract(owner_settlement_json, '$.outcome') END AS outcome,
+                       CASE WHEN json_valid(owner_settlement_json)
+                            THEN json_extract(owner_settlement_json, '$.at') END AS resolved
+                FROM host_attempts WHERE policy_key = ? AND queue_task_id = ?
+            """, (task.policy_key, task.id)).fetchone()
+        return dict(row) if row else None
+
+    def inspection_rows(self, since, now):
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            if not conn.in_transaction:
+                conn.execute("BEGIN")
+            completed = conn.execute("""
+                SELECT started_at, finished_at, status FROM tasks
+                WHERE where_kind='local' AND status IN ('done','failed','no-changes')
+                AND finished_at BETWEEN ? AND ?
+            """, (since, now)).fetchall()
+            active = conn.execute("""
+                SELECT * FROM tasks WHERE where_kind='local' AND status='running'
+                ORDER BY started_at, id
+            """)
+            return completed, [_task_from_row(r) for r in active]
+
     def evidence_history(self):
         from .evidence import history
 

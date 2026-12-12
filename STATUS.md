@@ -61,7 +61,7 @@ links:
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 
 ## Log
-- 2026-12-12 (codex): WS-04 through WS-06. See [workspace guide](docs/huo-roadmap.md) and tests/test_workspace_daily.py. No changes to permission modes or owner-only work.
+- 2026-12-12 (codex): WS-04 through WS-06, including Spanish mobile checks. See [workspace guide](docs/huo-roadmap.md) and tests/test_workspace_daily.py. No changes to permission modes or owner-only work.
 - 2026-12-12 (codex): WS-01 to WS-03. See [measurements and remaining work](docs/huo-roadmap.md) and scripts/benchmark_workspace.py. GN-204 and owner checks remain open.
 - 2026-12-11 (codex): Updated the Huo workspace and added project disclosure keyboard and live reorder tests. Pending owner review.
 - 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.

@@ -13,7 +13,7 @@
 #daily-items { overflow:auto; max-height:40dvh; padding:.4rem 0; font-size:var(--fs-sm); color:var(--muted); }
 .daily-row { width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer;
   background:none; border:none; border-top:1px solid var(--line); padding:.65rem .4rem;
-  display:grid; grid-template-columns: minmax(0,1.3fr) minmax(0,3fr) 6rem 8rem; }
+  border-radius:0; display:grid; grid-template-columns: minmax(0,1.3fr) minmax(0,3fr) 6rem 8rem; }
 .daily-row:hover { background:var(--panel-2); }
 .daily-row span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .daily-row span:nth-child(2) { color:var(--ink); font-weight:600; }

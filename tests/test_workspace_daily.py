@@ -7,6 +7,7 @@ import pytest
 
 from baton.task_store import Task
 from test_chat_browser import chromium as chromium
+from test_queue import _web
 from test_queue_edits_browser import _serve
 from test_workspace_speed import workspace
 
@@ -241,6 +242,36 @@ def test_idle_request_budget(chromium, tmp_path, monkeypatch):
         print("idle-fetch-count", counts)
         assert counts[0] >= 16 and 0 < counts[1] <= counts[0] * 0.3
     finally:
+        server.should_exit = True
+        worker.join(timeout=5)
+        sock.close()
+
+
+@pytest.mark.skipif(os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Browser checks")
+def test_return_to_spanish_mobile_view(chromium, tmp_path, monkeypatch):
+    app = _web(tmp_path, monkeypatch, tmp_path, tmp_path / "gates", lang="es").app
+    server, worker, sock = _serve(app)
+    url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+    browser, expect = chromium
+    context = browser.new_context(viewport={"width": 360, "height": 800}, color_scheme="dark",
+                                  is_mobile=True, has_touch=True)
+    try:
+        page = context.new_page()
+        page.goto(url)
+        summary = page.locator("#daily-summary")
+        expect(summary).to_contain_text("Hoy")
+        page.goto("about:blank")
+        app.state.ctx.store.save(Task("new", "x/demo", "Probar móvil", "", "codex", "local",
+                                    time.time() - 50, status="failed", finished_at=time.time()))
+        page.wait_for_timeout(1100)  # The endpoint uses a half-open interval of whole seconds.
+        page.goto(url)
+        expect(summary).to_have_text("Desde tu última visita · 1 finalizada · 1 fallida")
+        summary.click()
+        page.locator(".daily-row").first.click()
+        expect(page.locator("#daily-detail")).to_have_text("Probar móvil")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        context.close()
         server.should_exit = True
         worker.join(timeout=5)
         sock.close()

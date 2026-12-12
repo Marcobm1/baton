@@ -57,10 +57,10 @@
     const total = Object.values(data.counts).reduce((a,b) => a+b,0);
     const failed = data.counts.failed || 0;
     $("summary").textContent = period.selectedOptions[0].textContent + " · " +
-      (total ? total + t(" finalizadas"," finished") : t("Sin novedades","No updates")) +
-      (failed ? " · " + failed + t(" fallidas"," failed") : "");
+      (total ? total + t(total === 1 ? " finalizada" : " finalizadas"," finished") : t("Sin novedades","No updates")) +
+      (failed ? " · " + failed + t(failed === 1 ? " fallida" : " fallidas"," failed") : "");
     const list = $("items");
-    if (list.contains(document.activeElement)) return;
+    if (list.contains(document.activeElement) || $("drawer").open) return;
     list.replaceChildren();
     for (const item of data.items) {
       const row = document.createElement("button");

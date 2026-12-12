@@ -94,7 +94,9 @@ export function review() {
           compare.disabled = picked.size !== 2;
         };
       }
-      message.textContent = matching.length + t(" mensajes · Las chinchetas duran esta sesión."," messages · Pins last this session.");
+      const count = matching.length;
+      message.textContent = count + (count === 1 ? t(" mensaje"," message") : t(" mensajes"," messages")) +
+        t(" · Los mensajes quedan fijados durante esta sesión."," · Pins last this session.");
     }
     search.oninput = render;
     render();

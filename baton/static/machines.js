@@ -66,13 +66,27 @@
     }
   }
 
+  var checking = false, lastActivity = Date.now();
+  function active() { lastActivity = Date.now(); }
+  ["pointerdown", "keydown", "scroll", "visibilitychange"].forEach(function (name) {
+    document.addEventListener(name, active, {passive: true});
+  });
   function poll() {
-    if (document.hidden) return;
-    fetch("/api/machines", { cache: "no-store" })
+    if (document.hidden || checking) return;
+    checking = true;
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 12000);
+    fetch("/api/machines", { cache: "no-store", signal: controller.signal })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { if (j && Array.isArray(j.machines)) j.machines.forEach(updateCard); })
-      .catch(function () {});
+      .catch(function () { /* The global connection indicator reports network errors. */ })
+      .finally(function () { clearTimeout(timeout); checking = false; });
   }
 
-  setInterval(poll, 5000);
+  document.addEventListener("visibilitychange", poll);
+  var ticks = 0;
+  setInterval(function () {
+    ticks++;
+    if (Date.now() - lastActivity < 60000 || ticks % 4 === 0) poll();
+  }, 5000);
 })();

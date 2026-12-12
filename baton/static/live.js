@@ -515,7 +515,9 @@
   }
 
   // GN-151: the page's pace, doubled per slow step, with jitter once slowed.
+  var streaming = false, changeQueued = false;
   function pace() {
+    if (streaming && !failed) return every() < 60000 ? 45000 : 240000;
     if (!slowLevel) return every();
     return jitter(Math.min(MAX_EVERY, every() * Math.pow(2, slowLevel)));
   }
@@ -713,6 +715,8 @@
     document.dispatchEvent(new CustomEvent("baton:live", {detail: {region: region}}));
   }
 
+  // Only acknowledge the exact fragment that was successfully applied.
+  var appliedTag = null;
   function refresh(force, showRetrying) {
     var mine = ++seq;
     if (inflight) inflight.abort();  // its answer would be older than this one
@@ -728,13 +732,19 @@
     var url = new URL(source(), location.href);
     var next = pace();
     var started = Date.now();
-    return rawFetch(url.href, {credentials: "same-origin", cache: "no-store",
+    var headers = {"X-Huo-Live": "1"};
+    if (appliedTag && !force) headers["If-None-Match"] = appliedTag;
+    var candidate = null;
+    return rawFetch(url.href, {credentials: "same-origin", cache: "no-store", headers: headers,
                                signal: controller ? controller.signal : undefined})
       .then(function (response) {
         // A redirect elsewhere (the sign-in page) is not this page.
+        if (response.status === 304 && headers["If-None-Match"] &&
+            new URL(response.url, location.href).pathname === url.pathname) return null;
         if (!response.ok || new URL(response.url, location.href).pathname !== url.pathname) {
           throw new Error("HTTP " + response.status);
         }
+        candidate = response.headers && response.headers.get("ETag");
         return response.text();
       })
       .then(function (text) {
@@ -754,12 +764,15 @@
           next = BUSY_RETRY;
           return false;
         }
-        var doc = new DOMParser().parseFromString(text, "text/html");
-        var fresh = regions.map(function (r) { return doc.getElementById(r.id); });
-        if (fresh.some(function (f) { return !f; })) throw new Error("live part missing");
-        var held = anchors();
-        fresh.forEach(function (f, i) { swap(regions[i], f, force); });
-        keepAnchor(held);
+        if (text !== null) {
+          var doc = new DOMParser().parseFromString(text, "text/html");
+          var fresh = regions.map(function (r) { return doc.getElementById(r.id); });
+          if (fresh.some(function (f) { return !f; })) throw new Error("live part missing");
+          var held = anchors();
+          fresh.forEach(function (f, i) { swap(regions[i], f, force); });
+          keepAnchor(held);
+          appliedTag = candidate;
+        }
         lastOk = Date.now();
         failed = paused = false;
         failStreak = 0;
@@ -785,7 +798,8 @@
           retrying = false;
           render();
           renderConn();
-          schedule(next);
+          schedule(changeQueued ? 120 : next);
+          changeQueued = false;
         }
         return ok;
       });
@@ -894,6 +908,17 @@
   refreshInfo = function () { return {ms: slowLevel ? Math.min(MAX_EVERY, every() * Math.pow(2, slowLevel)) : every(),
                                       slowed: slowLevel > 0}; };
   api.refresh = function () { return refresh(true, true); };
+  document.addEventListener("huo:change", function (event) {
+    if (event.detail === "down") {
+      streaming = false;
+      if (!inflight) schedule(every());
+      return;
+    }
+    streaming = true;
+    if (event.detail === "pulse" || event.detail === "marks" || (event.detail === "approvals" && !document.getElementById("projects-live"))) return;
+    if (inflight) changeQueued = true;
+    else schedule(100);
+  });
   render();
   renderConn();
   schedule(every());

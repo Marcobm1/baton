@@ -55,6 +55,11 @@
     <textarea name="details" rows="5" maxlength="{{ details_limit }}">{{ draft_details }}</textarea>
   </label>
 
+  <details class="wide ws-tools" data-task-tools>
+    <summary>{{ 'Plantillas y previsión de cola' if lang == 'es' else 'Templates and queue preview' }}</summary>
+    <div data-template-panel></div>
+  </details>
+  <script src="/static/task-planner.js?v={{ css_v }}" defer></script>
   <fieldset class="wide where">
     <legend>{{ t.where_title }}</legend>
     <div class="choices">

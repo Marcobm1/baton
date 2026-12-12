@@ -103,7 +103,7 @@ async def projects_page(
     status_counts = {k: len(v) for k, v in all_groups.items()}
     groups = all_groups if status == "all" else {status: all_groups[status]}
 
-    all_tasks = ctx.store.all()
+    all_tasks = await asyncio.to_thread(ctx.store.project_overview)
     running = {x.repo for x in all_tasks if x.status in ("queued", "running")}
     running_tasks: dict[str, object] = {}
     latest_tasks: dict[str, object] = {}
@@ -126,6 +126,7 @@ async def projects_page(
         "count": 1,
         "href": item["href"],
         "waiting": item["waiting"],
+        "remaining": max(0, int(item["expires"] - time.time())),
         "folder": item["folder"],
     } for item in chat_approvals.pending(ctx.agent_chats.open_chats())]
     for p in projects:
@@ -140,6 +141,11 @@ async def projects_page(
                 "snooze_key": owner_snooze_key(p.id, [a.display_title for a in actions]),
             })
     seen_repos: set[str] = set()
+    for task in all_tasks:
+        if task.status == "queued" and task.message.startswith("Waiting at an owner checkpoint"):
+            attention.append({"kind": "owner", "project": task.repo.split("/")[-1],
+                              "label": task.title, "count": 1, "href": f"/tasks/{task.id}",
+                              "snooze_key": f"{task.id}:checkpoint"})
     for t in all_tasks:
         rk = t.repo.casefold()
         if rk in seen_repos:
@@ -172,7 +178,7 @@ async def projects_page(
         groups=groups, status_filter=status, status_counts=status_counts,
         count=len(projects), errors=errors, no_token=not ctx.settings.github_token,
         running=running, running_tasks=running_tasks, latest_tasks=latest_tasks,
-        attention=attention[:8],
+        attention=attention,
     )
 
 

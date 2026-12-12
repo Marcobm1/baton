@@ -5,6 +5,7 @@
 {% block main %}
 {% import "_macros.html" as m with context %}
 
+{% if not live_only %}
 <section id="projects">
   <div class="page-head">
     <h2>{{ t.projects }}</h2>
@@ -22,6 +23,7 @@
       <a class="btn project-create" href="/tasks/new">{{ icon("plus") }} {{ t.task_button }}</a>
     </div>
   </div>
+  {% include "_daily.html" %}
   {% if count %}
   <nav class="chips" aria-label="{{ t.projects }}">
     <a class="chip" href="/"{% if status_filter == 'all' %} aria-current="true"{% endif %}>{{ t.all_projects }} <span class="count">{{ count }}</span></a>
@@ -31,7 +33,8 @@
   </nav>
   {% endif %}
   {# The cached view, never ?refresh=1: that one asks GitHub again. #}
-  <div id="projects-live" data-live="60" data-live-src="/{% if status_filter != 'all' %}?status={{ status_filter }}{% endif %}">
+  {% endif %}
+<div id="projects-live" data-live="60" data-live-src="/{% if status_filter != 'all' %}?status={{ status_filter }}{% endif %}">
   {% if no_token %}<p class="warn">{{ t.token_none }}</p>{% endif %}
   {% if errors %}
   {% for e in errors %}{{ m.notice('bad', e) }}{% endfor %}
@@ -62,19 +65,24 @@
     {# GN-155: every item but a chat approval has "Later" (an approval is denied by itself after
        10 minutes, so it cannot wait). static/needs-you.js shows the button, hides what this
        device put off, folds it under "Snoozed (N)" and keeps the count right. #}
-    <div class="attn-list" data-snooze-list="attention">
+    <div id="attention-items" class="attn-list" data-snooze-list="attention">
       {% for item in attention %}
       <div class="attn-row" data-live-key="attn:{{ item.kind }}:{{ item.href }}"{% if item.snooze_key %} data-snooze-key="{{ item.snooze_key }}"{% endif %}>
       <a class="attn-item attn-{{ item.kind }}" href="{{ item.href }}">
         <span class="attn-tag">{{ t['attn_' ~ item.kind] }}{% if item.count > 1 %} ({{ item.count }}){% endif %}</span>
         <strong>{{ item.project }}</strong>
         <span class="attn-label">{{ item.label|truncate(72, True, '…') }}</span>
-        {% if item.waiting is defined %}<span class="attn-wait small muted" data-live-ignore title="{{ item.folder }}">{{ t.attn_waiting.format(time=(item.waiting|dur) if item.waiting >= 60 else '<1m') }}</span>{% endif %}
+        {% if item.waiting is defined %}<span class="attn-wait small muted" data-live-ignore title="{{ item.folder }}" data-remaining="{{ item.remaining }}" data-left="{{ t.attn_left }}" data-expired="{{ t.attn_expired }}">{{ t.attn_waiting.format(time=(item.waiting|dur) if item.waiting >= 60 else '<1m') }}</span>{% endif %}
       </a>
       {% if item.snooze_key %}<button type="button" class="snooze-btn" data-snooze-open{% if item.kind == 'failed' %} data-snooze-failed{% endif %} aria-haspopup="menu" aria-expanded="false" aria-controls="snooze-menu" aria-label="{{ t.snooze_later }}: {{ item.project }}" hidden>{{ t.snooze_later }}</button>{% endif %}
       </div>
       {% endfor %}
     </div>
+    {% if attention|length > 8 %}
+    <button type="button" class="btn ghost small" data-attention-expand hidden
+            aria-expanded="false" aria-controls="attention-items"
+            data-more="{{ t.attn_more }}" data-less="{{ t.attn_less }}">{{ t.attn_more }}</button>
+    {% endif %}
   </section>
   {% endif %}
 
@@ -87,7 +95,7 @@
     {% set live = running_tasks.get(rk) if running_tasks is defined else none %}
     {% set last = latest_tasks.get(rk) if latest_tasks is defined else none %}
     {% set d = s.sections.upcoming|first %}
-    <article class="project-card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}">
+    <article class="project-card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}" data-repository="{{ p.repo }}">
       <div class="project-line">
         <span class="project-avatar" aria-hidden="true">{{ s.name[:1]|upper }}</span>
         <div class="project-copy">
@@ -150,5 +158,5 @@
   </div>
   {% endfor %}
   </div>
-</section>
+{% if not live_only %}</section>{% endif %}
 {% endblock %}

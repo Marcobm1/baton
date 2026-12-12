@@ -57,13 +57,15 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
 
         # Nothing held: the list is replaced in place, without reloading the page.
         page.locator("#note").fill("")
+        # Empty but focused is still editing. Release focus before the next tick.
+        page.locator("#note").blur()
         page.clock.run_for(3_000)
         expect(queued).to_have_count(3)
         expect(status).to_contain_text("Updated")
         assert page.evaluate("window.notReloaded === true")
 
         # The queue script bound the new rows: a drag saves and shows the server's order in place.
-        page.locator("[data-queue-id=c] .queue-grip").drag_to(queued.first, target_position={"x": 20, "y": 2})
+        page.locator("[data-queue-id=c] .queue-grip").drag_to(queued.nth(1).locator(".queue-grip"))
         expect(queued.nth(1)).to_have_attribute("data-queue-id", "c")
         assert page.evaluate("window.notReloaded === true")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -72,7 +74,10 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
 
         # A failed update says so and keeps the list; Retry brings it back.
         page.route("**/tasks", lambda route: route.abort())
-        page.clock.run_for(11_000)
+        with page.expect_event("requestfailed", predicate=lambda r: r.url.endswith("/tasks")):
+            page.clock.run_for(11_000)
+        # GN-151 keeps one failed poll quiet for 15 seconds.
+        page.clock.run_for(16_000)
         expect(status).to_contain_text("Could not update")
         expect(queued).to_have_count(3)
         page.screenshot(path=visual.ARTIFACTS / f"live-tasks-failed-{width}.png")
@@ -167,6 +172,8 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=mobile, is_mobile=mobile)
     try:
         page = context.new_page()
+        # Exercise the timer fallback deterministically. Real streams run in test_workspace_daily.
+        page.add_init_script("window.EventSource = undefined")
         page.clock.install()
         page.goto(f"http://127.0.0.1:{port}/tasks")
         page.evaluate("window.notReloaded = true")
@@ -182,10 +189,11 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
         server = worker = sock = None
 
         # GN-151: the first failed poll (10 s) stays green through the 15 s grace...
-        page.clock.run_for(11_000)
+        with page.expect_event("requestfailed", predicate=lambda r: r.url.endswith("/tasks")):
+            page.clock.run_for(11_000)
         expect(conn).to_have_attribute("data-state", "connected")
         # ...then amber ("Reconnecting…") + "Last data ...".
-        page.clock.run_for(15_000)
+        page.clock.run_for(16_000)
         expect(conn).to_have_attribute("data-state", "reconnecting")
         expect(role_status).to_contain_text("Reconnecting")
         expect(conn.locator("[data-conn-detail]")).to_be_visible()

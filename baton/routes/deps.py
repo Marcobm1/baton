@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import asyncio
 import secrets
@@ -12,7 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
 from .. import quotas, usage
@@ -99,7 +100,19 @@ class AppContext:
     _gemini_refreshing: bool = False
 
     def page(self, request: Request, name: str, nav: str, *, status_code: int = 200, **ctx):
-        return self.templates.TemplateResponse(request, name, {"nav": nav, **ctx}, status_code=status_code)
+        partial = name in ("tasks.html", "projects.html") and request.headers.get("X-Huo-Live") == "1"
+        response = self.templates.TemplateResponse(
+            request, name, {"nav": nav, "live_only": partial, **ctx}, status_code=status_code)
+        if name in ("tasks.html", "projects.html"):
+            response.headers.add_vary_header("X-Huo-Live")
+        if partial and status_code == 200:
+            tag = '"' + hashlib.sha256(response.body).hexdigest() + '"'
+            response.headers["ETag"] = tag
+            response.headers["Cache-Control"] = "private, no-store"
+            if request.headers.get("If-None-Match") == tag:
+                return Response(status_code=304, headers={
+                    "ETag": tag, "Vary": "X-Huo-Live", "Cache-Control": "private, no-store"})
+        return response
 
     @staticmethod
     def check_origin(request: Request) -> None:

@@ -31,6 +31,7 @@ def test_a_pending_approval_is_listed_with_agent_waiting_time_and_link(env):  # 
     assert ES["needs_attention"] in page and "attn-approval" in page
     assert ES["attn_approval"] in page and "<strong>OpenCode</strong>" in page
     assert ES["attn_waiting"].format(time="&lt;1m") in page
+    assert 'data-remaining="' in page and ES["attn_left"] in page
     [link] = approval_links(page)
     assert link.startswith(f"/approvals/{cid}/{perm['id']}?")
     thread = chat._thread_id

@@ -1,0 +1,60 @@
+/* Shared workspace surfaces. All colours inherit the active theme. */
+.daily, .ws-dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius); }
+.daily { margin:.75rem 0 1rem; padding:.55rem .85rem; }
+.daily-bar, .daily-tools, .daily-tabs, .daily-row, .ws-actions {
+  display:flex; align-items:center; gap:.6rem; min-width:0; justify-content:space-between;
+}
+.daily-tabs { margin:.6rem 0; flex-wrap:wrap; }
+.daily-heading { color:var(--ink); display:flex; gap:.5rem; align-items:center; padding:.4rem 0; background:none;
+  text-align:left; border:none; font:inherit; font-weight:600; cursor:pointer; }
+.daily-heading svg { color:var(--accent); flex:none; }
+.daily-heading[aria-expanded=true] svg { transform:rotate(180deg); }
+.daily select { max-width:min(19rem,50vw); width:auto; min-width:0; font-size:var(--fs-sm); }
+#daily-items { overflow:auto; max-height:40dvh; padding:.4rem 0; font-size:var(--fs-sm); color:var(--muted); }
+.daily-row { width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer;
+  background:none; border:none; border-top:1px solid var(--line); padding:.65rem .4rem;
+  border-radius:0; display:grid; grid-template-columns: minmax(0,1.3fr) minmax(0,3fr) 6rem 8rem; }
+.daily-row:hover { background:var(--panel-2); }
+.daily-row span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.daily-row span:nth-child(2) { color:var(--ink); font-weight:600; }
+.daily-row span:nth-child(3) { color:var(--accent); }
+.daily-row.is-failed span:nth-child(3) { color:var(--bad); }
+.ws-dialog { padding:1.2rem; width:min(94vw,35rem); max-height:85dvh; overflow:auto; overflow-wrap:anywhere; }
+.ws-dialog::backdrop { background:color-mix(in srgb,var(--ink) 35%,transparent); }
+.ws-dialog label { display:flex; align-items:center; gap:.6rem; margin:.9rem 0; }
+.ws-dialog input[type=checkbox] { width:1.15rem; height:1.15rem; flex:none; }
+#daily-drawer { margin:0 0 0 auto; max-height:100dvh; height:100dvh; border-radius:0; }
+#daily-drawer form { text-align:right; }
+#projects .project-card[hidden], #projects .project-list[hidden], #projects .group[hidden] { display:none; }
+.daily-compact #projects .project-line { padding-block:.45rem; }
+.daily-compact #projects .project-line .c-next { display:none; }
+.daily-compact #projects .attn-row { padding-block:.1rem; }
+@media(max-width:670px) {
+  .daily-bar { flex-wrap:wrap; }
+  .daily-tools { width:100%; }
+  .daily-tools select { flex:1; max-width:76%; }
+  .daily-row { grid-template-columns:minmax(0,1fr) auto; gap:.2rem; }
+  .daily-row span:nth-child(2) { grid-row:1; grid-column:1 / -1; }
+  .daily-row span:nth-child(4) { grid-column:1 / -1; }
+  .daily-heading { min-height:44px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .daily *, .ws-dialog *, #workspace-jump * { transition:none; animation:none; scroll-behavior:auto; }
+}
+
+.chat-review { width:min(94vw,52rem); }
+.review-list { max-height:49dvh; overflow:auto; margin-top:.7rem; }
+.review-row { display:grid; grid-template-columns:2.6rem minmax(0,1fr) 2rem; align-items:center;
+  gap:.35rem; padding:.3rem 0; border-top:1px solid var(--line); }
+.review-row .review-link { text-align:left; white-space:normal; justify-content:flex-start; overflow-wrap:anywhere; }
+.review-row input { width:1.1rem; height:1.1rem; }
+.review-text, .review-compare { white-space:pre-wrap; overflow-wrap:anywhere; }
+.review-compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.review-compare section { padding:.9rem; max-height:55dvh; overflow:auto; background:var(--panel-2); border-radius:var(--radius); }
+.review-panel textarea, .review-panel input[type=search] { width:100%; margin:.5rem 0; }
+.ws-tools { padding:.75rem; background:var(--panel-2); border-radius:var(--radius); min-width:0; overflow-wrap:anywhere; }
+.ws-tools summary { cursor:pointer; font-weight:600; }
+.ws-tools [hidden] { display:none; }
+.ws-tools select { width:100%; }
+.ws-tools p { white-space:pre-wrap; }
+@media (max-width:560px) { .review-compare { grid-template-columns:1fr; } }

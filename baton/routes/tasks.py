@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, prompt_links, pwa, quotas, ranking_view, review_merge, task_card, task_defaults, task_filter
+from .. import next_step, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -52,24 +52,13 @@ async def tasks_page(
     page_number: int = Query(1, alias="page"),
     ctx: AppContext = CTX,
 ):
-    tasks = ctx.store.all()
+    query = task_filter.clean_query(q)
+    pr_on = pr == "open"
+    tasks, page, facets, all_repos, all_agents, repo, agent, any_pr = await asyncio.to_thread(
+        ctx.store.history_page, query=query, repo=repo, agent=agent, pr=pr_on,
+        status=status, page_number=page_number)
     queue = ordered_queue(tasks)
     active = [x for x in tasks if x.status == "running" or (x.status == "queued" and x.where != "local")] + queue
-    everything = [x for x in tasks if x.status not in ("queued", "running")]
-    # GN-109: search and filters apply to the history only. "Right now" stays whole so the
-    # queue's drag always sees every queued row.
-    all_repos = task_filter.tally(everything, lambda x: x.repo)
-    all_agents = task_filter.tally(everything, task_filter.agent_key)
-    if repo not in all_repos:
-        repo = ""
-    if agent not in all_agents:
-        agent = ""
-    pr_on = pr == "open"
-    query = task_filter.clean_query(q)
-    tests = task_filter.predicates(query=query, repo=repo, agent=agent, pr=pr_on, status=status)
-    facets = task_filter.facets(everything, tests)
-    history = task_filter.apply(everything, tests)
-    page = ranking_view.paginate(history, page_number, ranking_view.PER_PAGE_TASKS)
     # GN-110: what each visible row's three lines say; only running rows look at their log (its mtime).
     now = time.time()
     shown = [*active, *page["items"]]
@@ -84,17 +73,15 @@ async def tasks_page(
     counts = {key: facets["status"].get(key, 0) for key in ("done", "no-changes", "failed", "cancelled", "sent")}
     # Chips list every repo and agent of the whole history (most tasks first) with the
     # count the page would show if picked, so a chip never vanishes while it is selected.
-    by_total = sorted(all_repos, key=lambda name: -all_repos[name])
-    agent_total = sorted(all_agents, key=lambda name: -all_agents[name])
     return ctx.page(
-        request, "tasks.html", "tasks", tasks=tasks, active=active, status=status,
-        repo=repo, repos={name: facets["repo"].get(name, 0) for name in by_total},
-        agent=agent, agent_chips={name: facets["agent"].get(name, 0) for name in agent_total},
-        pr=pr_on, pr_count=facets["pr"], pr_any=any(task_filter.pr_open(x) for x in everything),
-        query=query, has_history=bool(everything),
+        request, "tasks.html", "tasks", tasks=bool(tasks or all_repos), active=active, status=status,
+        repo=repo, repos={name: facets["repo"].get(name, 0) for name in all_repos},
+        agent=agent, agent_chips={name: facets["agent"].get(name, 0) for name in all_agents},
+        pr=pr_on, pr_count=facets["pr"], pr_any=any_pr,
+        query=query, has_history=bool(all_repos),
         filters_on=sum([status != "all", bool(repo), bool(agent), pr_on]),
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
-        history=page, cards=cards, needs_keys=task_card.needs_owner_keys(tasks),
+        history=page, cards=cards,
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), any_running=bool(active),
     )
 

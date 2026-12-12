@@ -816,9 +816,19 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-11 (baton status compact)
 
 ### Done recently
+- 2026-12-10: GN-210: each project in `GET /api/projects` lists its `owner_actions` (titles only), and read-only tokens may GET `/api/needs` (key, link, title) ([docs](docs/api-tokens.md#get-apineeds-and-owner_actions-gn-210-2026-12-10)).
 - 2026-12-10: GN-209: read-only tokens may also GET `/api/tasks` (running, queued with place, last 10 finished; allow-listed fields, no prompt, logs or paths); `— Telegram` inbox signature ([docs](docs/api-tokens.md#get-apitasks-gn-209-2026-12-10)).
 - 2026-12-10: GN-207: Claude Code inbox tasks run in the Docker sandbox (copy of the worktree, GN-193 egress route, `auto` mode); Docker down = task fails, never on the PC; verified live ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 
 ### Log
+- 2026-12-10 (claude-code): GN-208: `sender()` and `SIGNERS` in `baton/task_inbox.py`, `From:` in the Telegram question and task details; tests in `tests/test_gn208_inbox_sender.py`.
 - 2026-12-10 (claude-code): GN-205: `baton/api_tokens.py`, `api_tokens` table, Bearer check in `require_auth`, Read-only API tokens card on /machines; tests in `tests/test_gn205_api_tokens.py`.
 - 2026-12-10 (claude-code): GN-203 ticked (inbox open, Deny tested, Allow untried); GN-208 added: show who sent an inbox issue.
+
+## Archived from STATUS.md on 2026-12-12 (baton status compact)
+
+### Done recently
+- 2026-12-11: Compact project list, readable attention rows, task filters and chat shortcuts ([design](docs/design.md)).
+
+### Log
+- 2026-12-10 (claude-code): GN-207: `baton/inbox_sandbox.py`, `Runner._run_in_inbox_sandbox`, Telegram says "en el sandbox de Docker"; tests in `tests/test_gn207_inbox_sandbox.py`; live run on Marco's PC. Added GN-210 (Marco; first numbered GN-209).

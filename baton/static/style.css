@@ -1258,10 +1258,11 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 .queue-tools { margin-top: .75rem; }
 @media (max-width: 640px) {
   .queue-grip { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
-  /* A queued card keeps its whole width for the text: the grip goes under it. */
-  .task-card[data-queue-id] { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; }
-  .task-card[data-queue-id] .task-body { grid-row: 1; }
-  .task-card[data-queue-id] .queue-moves { grid-row: 2; }
+  /* Keep the grip in the top half of each row so dragging to the next
+     row's upper edge targets that row, even on a short screen. */
+  .task-list[data-snooze-list="active"] .task-card[data-queue-id] {
+    display:grid; grid-template-columns:44px minmax(0,1fr); align-items:start; gap:.3rem;
+  }
   .live-retry { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .35rem; margin: 0; }
 }
 .queue-help { margin: .4rem 0 0; }
@@ -1478,3 +1479,63 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden
   .task-line1:has(.snooze-btn:not([hidden])) .task-title { flex-basis: calc(100% - 2rem); }
   .task-line1 .snooze-btn { margin-left: auto; }
 }
+
+/* Daily workspace */
+.daily-search { display:flex; align-items:center; justify-content:center; gap:.6rem; padding:.45rem;
+  background:var(--panel-2); color:var(--ink); min-width:44px; min-height:44px; }
+#commands { background:var(--panel); color:var(--ink); width:min(32rem,94vw); max-height:80dvh;
+  padding:.85rem; border:1px solid var(--line); border-radius:var(--radius-lg); }
+#commands::backdrop { background:color-mix(in srgb,black 45%,transparent); }
+#commands div,.lane-controls,.move-controls { display:flex; gap:.5rem; align-items:center; }
+#commands input { min-width:0; flex:1; }
+#commands button,.move-controls button { min-width:44px; min-height:44px; padding:.35rem; }
+#commands nav { display:grid; overflow:auto; max-height:52dvh; margin-top:.5rem; }
+#commands a { color:var(--ink); padding:.75rem; min-height:44px; overflow-wrap:anywhere; }
+#commands a:is(:hover,:focus),.daily-row:hover { background:var(--accent-soft); }
+.daily-grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr)); }
+.daily-card,.agent-advice { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel);
+  padding:clamp(.65rem,2vw,1.3rem); margin-bottom:1rem; min-width:0; overflow-wrap:anywhere; }
+.daily-card h3,.daily-board h3 { margin:.2rem 0 .85rem; font-size:var(--fs-lg); }
+.daily-card h3 a,.daily-row,.daily-row a { color:var(--ink); }
+.daily-row { display:flex; align-items:center; justify-content:space-between; gap:.7rem; min-height:48px;
+  padding:.7rem .25rem; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.daily-row small,.daily-card h3 small { display:block; font-size:var(--fs-sm); color:var(--muted); font-weight:400; margin-top:.25rem; }
+.daily-row a { flex:1; }
+.daily-row button { min-height:44px; }
+.daily-row.is-snoozed { opacity:.75; }
+.page-home [data-snooze-list]:not(.show-snoozed) > .daily-row:not(.is-snoozed):nth-child(n+5 of .daily-row:not(.is-snoozed)) { display:none; }
+.agent-advice summary { cursor:pointer; padding:.4rem; }
+.daily-board { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.55rem; margin-top:1rem; }
+.daily-board section { background:var(--panel-2); border-radius:var(--radius); padding:.55rem; min-width:0; }
+.daily-board .task-list { padding:0; margin:0; list-style:none; }
+.daily-board .task-row { display:block; background:var(--panel); padding:.65rem; margin-bottom:.55rem; overflow-wrap:anywhere; }
+.daily-board .task-line1,.daily-board .task-line2,.daily-board .task-line3 { flex-wrap:wrap; white-space:normal; }
+.daily-board .task-title { white-space:normal; overflow-wrap:anywhere; display:block; }
+.daily-board .queue-moves { float:right; }
+.lane-controls { margin-bottom:.6rem; flex-wrap:wrap; }
+.lane-controls .chip { min-height:44px; display:inline-flex; align-items:center; }
+.lane-controls [aria-current] { background:var(--accent-soft); color:var(--accent); }
+.lane-controls select { display:none; }
+@media(max-width:1150px) {
+  .daily-board { display:block; }
+  .daily-board:has(.selected) section:not(.selected) { display:none; }
+  .lane-controls select { display:block; width:auto; min-height:44px; }
+}
+.daily-board .task-list { border:0; background:transparent; overflow:visible; }
+.daily-board .task-line1 { gap:.3rem; align-items:center; }
+.daily-board .task-line1 .task-title { flex:1 0 calc(100% - 2rem); }
+.daily-board .task-when { order:3; margin-left:auto; }
+.daily-board .task-row { border:1px solid var(--line); border-radius:var(--radius); }
+.daily-board .task-row .snooze-btn { min-height:44px; margin-left:0; }
+.daily-board .task-body { grid-template-columns:minmax(0,1fr); gap:.5rem; }
+.daily-board .task-line2-text { white-space:normal; overflow-wrap:anywhere; }
+.move-controls button { display:grid; place-items:center; font-size:var(--fs-lg); background:var(--panel-2); color:var(--ink); }
+.daily-card h3 a,.daily-row,.daily-row a { text-decoration:none; }
+.daily-card h3 a:hover,.daily-row:hover a { text-decoration:underline; }
+.daily-card h3 { letter-spacing:-.02em; }
+.daily-row > :last-child:not(:only-child) { text-align:right; }
+.daily-row > strong { flex-shrink:0; max-width:42%; }
+.daily-row a { display:flex; flex-direction:column; justify-content:center; min-height:44px; }
+.daily-card .btn { margin-top:.5rem; min-height:44px; }
+.daily-grid > .daily-card { margin-bottom:0; }
+.daily-grid + .daily-card { margin-top:1rem; }

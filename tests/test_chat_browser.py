@@ -295,6 +295,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator("[data-ctx-meter]")).to_contain_text("Context: 4.7k / 10k · 47%")
         # CH-05: a goal. The chip sets the cap for the next message only; the banner counts the
         # automatic messages; the log says why it ended.
+        page.locator("[data-cc-settings]").click()
         chip = page.locator('[data-cc-chip="goal"]')
         expect(chip).to_contain_text("Goal: off")
         chip.click()
@@ -390,3 +391,74 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         assert not failures, f"{layout}/{theme} buttons below 3:1 contrast:\n" + "\n".join(failures)
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("width", [320, 1280])
+def test_composer_settings(chromium, chat_server, width):
+    browser, expect = chromium
+    url, _ = chat_server
+    page = browser.new_page(viewport={"width": width, "height": 640}, is_mobile=width == 320)
+    try:
+        assert page.goto(url).ok
+        draft = page.locator("[data-text]")
+        draft.fill("Keep this draft")
+        trigger = page.locator("[data-cc-settings]")
+        dialog = page.locator("#cc-settings")
+        for chip in ("model", "mode"):
+            expect(page.locator(f'[data-cc-chip="{chip}"]')).to_be_visible()
+        expect(page.locator(".cc-context")).to_contain_text("Gemini")
+        assert page.locator(".composer-bar, .composer-chips, .cc-context").evaluate_all(
+            "els => els.every(el => el.scrollWidth <= el.clientWidth + 1)"
+        )
+        trigger.press("Enter")
+        expect(dialog).to_be_visible()
+        goal = dialog.locator('[data-cc-chip="goal"]')
+        goal.press("Enter")
+        expect(dialog.locator("#cc-popover")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(goal).to_be_focused()
+        dialog.evaluate("el => el.requestClose()")
+        expect(dialog).to_be_hidden()
+        expect(trigger).to_be_focused()
+        expect(draft).to_have_value("Keep this draft")
+    finally:
+        page.close()
+
+
+def test_find_and_diff(chromium, chat_server):
+    browser, expect = chromium
+    url, thread = chat_server
+    page = browser.new_page(viewport={"width": 320, "height": 640}, is_mobile=True)
+    page.set_default_timeout(4000)
+    try:
+        page.goto(f"{url}&thread={thread}")
+        expect(page.locator(".ag-diff-card")).to_have_count(1)
+        page.locator(".ag-turn-fold").first.click()
+        toggle = page.locator(".diff-toggle")
+        toggle.click()
+        expect(page.locator(".ag-diff-table")).to_be_hidden()
+        toggle.click()
+        page.evaluate("window.BatonNotify.copy = async text => { window.copied = text; return true; }")
+        page.locator(".diff-copy").click()
+        assert page.evaluate("window.copied") == "timeout = 10\n"
+        page.locator(".msg-body").last.evaluate("""el => {
+            el.append(" Diseño " + "Long message ".repeat(600) + " DISEÑO");
+        }""")
+        scroll = page.locator("[data-chat-scroll]")
+        scroll.evaluate("el => el.scrollTop = 42")
+        page.locator(".chat-menu-trigger").click()
+        page.locator("[data-find-chat]").click()
+        field = page.locator(".thread-find input")
+        field.fill("diseno")
+        expect(page.locator(".thread-find output")).to_have_text("1/2")
+        field.press("Enter")
+        expect(page.locator(".thread-find output")).to_have_text("2/2")
+        field.press("Shift+Enter")
+        expect(page.locator(".thread-find output")).to_have_text("1/2")
+        field.fill("nosuchmatch")
+        expect(page.locator(".thread-find output")).to_have_text("0")
+        field.press("Escape")
+        expect(field).to_be_hidden()
+        assert abs(scroll.evaluate("el => el.scrollTop") - 42) < 2
+    finally:
+        page.close()

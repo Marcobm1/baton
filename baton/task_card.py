@@ -183,9 +183,22 @@ def needs_owner_key(task) -> str:
     return f"{task.id}:{'pr' if task.status == 'done' else 'checkpoint'}"
 
 
+def unique_pulls(tasks):
+    """Use the newest linked run for each repository and PR across decision views."""
+    seen = set()
+    for task in tasks:
+        ref = parse_pr_url(task.pr_url) if task.status == "done" else None
+        if ref:
+            key = (ref[0].casefold(), ref[1])
+            if key in seen:
+                continue
+            seen.add(key)
+        yield task
+
+
 def needs_owner_keys(tasks) -> list[str]:
     """The badge's keys for these tasks, in their order, without the ones that wait on nobody."""
-    return [key for key in map(needs_owner_key, tasks) if key]
+    return [key for key in map(needs_owner_key, unique_pulls(tasks)) if key]
 
 
 def snooze_key(task) -> str:
@@ -212,7 +225,7 @@ def next_for_you(tasks, exclude_id: str = "", limit: int = 10) -> list[dict]:
 
     The browser shows the first one it has not put off ("Later" is per device), so a
     few extra come along; the task being looked at is left out."""
-    waiting = [x for x in tasks if x.id != exclude_id and needs_owner(x)]
+    waiting = [x for x in unique_pulls(tasks) if x.id != exclude_id and needs_owner(x)]
     waiting.sort(key=waiting_since)
     return [{"key": needs_owner_key(x), "href": f"/tasks/{x.id}", "title": x.title}
             for x in waiting[:limit]]

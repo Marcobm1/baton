@@ -22,6 +22,11 @@ function setup(tools, signal) {
     try {
       const result = await fetch("/tasks/queue", {method: "POST", body});
       if (result.ok || result.status === 409) {
+        if (result.status === 409) {
+          window.BatonNotify.toast(document.documentElement.lang === "es"
+            ? "La cola cambió. Se recuperó el orden del servidor."
+            : "Queue changed. Restored server order.");
+        }
         // Show the server's order in place; reload only if that fails.
         if (!window.BatonLive || !await window.BatonLive.refresh()) location.reload();
         return true;
@@ -232,6 +237,17 @@ function setup(tools, signal) {
 
   for (const task of queue) {
     const row = task.row;
+    row.querySelectorAll("[data-move]").forEach(button => {
+      const delta = Number(button.dataset.move);
+      const target = rows[rows.indexOf(row) + delta];
+      button.disabled = !target;
+      if (target) button.onclick = async () => {
+        if (await submit(delta < 0 ? "before" : "after", [task.id], target.dataset.queueId)) {
+          const moved = [...document.querySelectorAll("[data-queue-id]")].find(r => r.dataset.queueId === task.id);
+          moved?.querySelector("[data-move]:enabled")?.focus();
+        }
+      };
+    });
     row.addEventListener("pointerdown", event => {
       if (pending || drag || armed || event.button !== 0 || !event.isPrimary) return;
       if (event.target.closest("button, input, select, textarea, label, summary")) return;

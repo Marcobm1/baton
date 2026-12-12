@@ -26,15 +26,18 @@ CATALOG = {"gpt-6.2-astra": {"label": "Astra", "efforts": ["low", "medium", "hig
 
 
 @pytest.fixture
-def codex_server(tmp_path, monkeypatch):
+def codex_server(tmp_path, monkeypatch, request):
     monkeypatch.setattr(web, "find_codex", lambda: "fake-codex")
     monkeypatch.setattr(web, "catalog", lambda agent: CATALOG if agent == "codex" else {})
     app = web.create_app(Settings(data_dir=tmp_path / "data", self_update=False, lang="es",
                                   chat_scratch=str(tmp_path / "scratch")))
     ctx = app.state.ctx
     monkeypatch.setattr(ctx.models, "overview", lambda lang: {"models": []})
-    monkeypatch.setattr(ctx.agent_chats, "sandbox_setup", lambda agent="opencode", *_a, **_kw: [{"step": "start", "command": ""}])
     ctx.agent_chats.codex_command = lambda: [sys.executable, str(FAKE_CODEX)]
+    if getattr(request, "param", "") == "offline":
+        monkeypatch.setattr(ctx.agent_chats, "sandbox_setup", lambda *_a, **_kw: [{"step": "start", "command": ""}])
+    else:
+        ctx.agent_chats.agent_sandbox_command = lambda agent, folder, name, inner: [sys.executable, str(FAKE_CODEX)]
     server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
@@ -58,14 +61,14 @@ def test_model_and_effort_change_between_turns(chromium, codex_server, layout, w
     try:
         page = context.new_page()
         assert page.goto(f"{codex_server}/chat?agent=codex").ok
-        # All permissions says what is missing, not just "no".
-        expect(page.locator("[data-full-note]")).to_contain_text("abre Docker Desktop")
 
         def ask():
             page.locator("[data-text]").fill("settings?")
             page.locator("[data-send]").click()
 
         def pick(chip, name):
+            if chip == "effort":
+                page.locator("[data-cc-settings]").click()
             page.locator(f'[data-cc-chip="{chip}"]').click()
             page.locator(".cc-pop-opt", has_text=name).first.click()
 
@@ -164,3 +167,14 @@ def test_the_mode_changes_between_turns_with_a_new_session(chromium, opencode_se
         expect(page.locator('[data-cc-chip="mode"]')).to_contain_text("Todos los permisos")
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("codex_server", ["offline"], indirect=True)
+def test_missing_docker_hint(chromium, codex_server):
+    browser, expect = chromium
+    page = browser.new_page()
+    try:
+        page.goto(f"{codex_server}/chat?agent=codex")
+        expect(page.locator("[data-full-note]")).to_contain_text("abre Docker Desktop")
+    finally:
+        page.close()

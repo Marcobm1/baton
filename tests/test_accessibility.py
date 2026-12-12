@@ -237,6 +237,7 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             pw.expect(chat_menu_trigger).to_be_focused()
 
             # Composer chip popover: Enter opens, moves focus inside, active option has aria-current, Escape returns focus.
+            page.locator("[data-cc-settings]").click()
             goal_chip = page.locator('[data-cc-chip="goal"]')
             pw.expect(goal_chip).to_have_attribute("aria-expanded", "false")
             goal_chip.focus()
@@ -253,6 +254,8 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             pw.expect(popover).to_be_hidden()
             pw.expect(goal_chip).to_have_attribute("aria-expanded", "false")
             pw.expect(goal_chip).to_be_focused()
+            page.keyboard.press("Escape")
+            pw.expect(page.locator("[data-cc-settings]")).to_be_focused()
 
             # 3. Task queue on /tasks: drag only (GN-143), no arrows or checkboxes.
             page.goto("http://testserver/tasks")
@@ -395,14 +398,18 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
             for sel in (".chat .sidebar-toggle", ".chat-new-icon", ".chat-menu-trigger", "[data-attach-btn]", "[data-send]"):
                 b = box(page.locator(sel))
                 assert b["h"] >= 44 and b["w"] >= 44, (sel, b)
+            page.locator("[data-cc-settings]").click()
             assert box(page.locator('[data-cc-chip="goal"]'))["h"] >= 44
+            page.keyboard.press("Escape")
 
             page.locator(".chat-menu-trigger").click()
             assert box(page.locator("[data-to-task]"))["h"] >= 44
             page.keyboard.press("Escape")
 
+            page.locator("[data-cc-settings]").click()
             page.locator('[data-cc-chip="goal"]').click()
             assert box(page.locator("#cc-popover .cc-pop-mode").first)["h"] >= 44
+            page.keyboard.press("Escape")
             page.keyboard.press("Escape")
 
             page.locator(".chat .sidebar-toggle").click()

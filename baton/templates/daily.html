@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block refresh %}{% endblock %}
+{% block main %}
+{% import "_macros.html" as m with context %}
+{% set es = lang == 'es' %}
+{% set unknown = 'Sin datos' if es else 'Unknown' %}
+{% macro run(x) %}
+<a class="daily-row" href="/tasks/{{ x.id }}" data-live-key="run:{{ x.id }}" {% if x.finished_at %}data-finished="{{ x.finished_at }}"{% endif %}>
+  <span>{{ x.title }}<small>{{ agents.get(x.agent,x.agent) }} · {{ x.repo|repo_label }}</small></span>
+  <span>{{ t['st_' ~ x.status] }}<small>{% if x.started_at and not x.finished_at %}{{ ((now-x.started_at)/60)|int }} min{% else %}{{ (x.finished_at or x.created_at)|when }}{% endif %}</small></span>
+</a>
+{% endmacro %}
+{% macro quota(w) %}
+<a class="daily-row" href="/quotas"><span>{{ w.provider|capitalize }} · {{ w.kind }}
+<small>{{ w.seen_at|when }}{% if w.resets_at %} · {{ 'Reinicio' if es else 'Reset' }} {{ w.resets_at|when }}{% endif %}</small></span>
+<strong>{% if w.stale %}{{ 'Dato antiguo' if es else 'Stale' }}{% else %}{{ w.left }}% {{ 'libre' if es else 'left' }}{% endif %}</strong></a>
+{% endmacro %}
+<div class="page-head"><h2>{{ nav_label.text }}</h2>{{ m.live_status() }}</div>
+<div id="daily-live" data-live="30" data-snapshot="{{ now }}">
+{% if view == 'agents' %}
+<div class="daily-grid">
+{% for key, data in evidence.items() %}
+<section class="daily-card">
+<h3>{{ agents[key] }} <small>{{ (t.unavailable if available.get(key,'missing') else ('Disponible' if es else 'Available')) }}</small></h3>
+{% for x in active if x.agent == key %}{{ run(x) }}{% else %}<p class="muted">{{ 'Sin tareas activas' if es else 'No active tasks' }}</p>{% endfor %}
+{% for w in data.windows %}{{ quota(w) }}{% else %}<p>{{ t.quotas }} · {{ unknown }}</p>{% endfor %}
+<a class="daily-row" href="/quotas">Tokens · 7 {{ 'días' if es else 'days' }} <strong>{{ usage.get(key,unknown) }}</strong></a>
+<a class="daily-row" href="/ranking">{{ 'Valoraciones humanas' if es else 'Human reviews' }} · 30 {{ 'días' if es else 'days' }} <strong>{{ (data.mean|string + "/10") if data.count else unknown }} · n={{ data.count }}</strong></a>
+{% if not available.get(key,'missing') %}<a class="btn ghost" href="/tasks/new?agent={{ key }}">{{ t.task_button }}</a>{% else %}<p class="muted">{{ available.get(key,unknown) }}</p>{% endif %}
+</section>
+{% endfor %}
+</div>
+{% else %}
+{% if partial %}<p class="warn">{{ 'Algunos proyectos no están disponibles' if es else 'Some projects are unavailable' }}</p>{% endif %}
+{% set kinds = {'owner':'Proyecto','approval':'Permiso','question':'Pregunta','checkpoint':'Decisión','pr':'PR','failed':'Fallo','machine':'Máquina','quota':'Cuota'} if es else {'owner':'Project','approval':'Approval','question':'Question','checkpoint':'Decision','pr':'PR','failed':'Failed','machine':'Machine','quota':'Quota'} %}
+{% set groups = ['Ahora','Por revisar','Incidencias'] if es else ['Now','For review','Issues'] %}
+<section class="daily-card">
+{% if view == 'home' %}<h3><a href="/inbox">{{ 'Necesita tu atención' if es else 'Needs your attention' }} →</a></h3>{% endif %}
+{% for group, rows in decisions|groupby('group') %}
+{% if view == 'inbox' %}<h3>{{ groups[group] }}</h3>{% endif %}
+<div data-snooze-list="daily-{{ group }}">
+{% for x in rows %}
+<div class="daily-row" data-live-key="{{ x.key }}" {% if x.expires %}data-expires="{{ x.expires }}"{% elif x.kind != 'machine' %}data-snooze-key="{{ x.key }}"{% endif %} {% if x.kind in ('pr','checkpoint') %}data-needs-key="{{ x.key }}"{% endif %}>
+<a href="{{ x.href }}">{{ x.title }}<small>{{ kinds[x.kind] }} · {{ x.since|when if x.since else unknown }} {% if x.kind in ('pr','checkpoint') %}<span class="needs-new" hidden>{{ t.needs_new }}</span>{% endif %}</small></a>
+{% if not x.expires and x.kind != 'machine' %}<button type="button" class="snooze-btn" data-snooze-open {% if x.kind == 'failed' %}data-snooze-failed{% endif %} aria-haspopup="menu" aria-expanded="false" aria-controls="snooze-menu" hidden>{{ t.snooze_later }}</button>{% endif %}
+</div>
+{% endfor %}
+</div>
+{% else %}<p class="muted">{{ 'Todo al día' if es else 'All caught up' }}</p>{% endfor %}
+</section>
+{% if view == 'home' %}
+<div class="daily-grid">
+<section class="daily-card"><h3><a href="/tasks">{{ 'En curso y en cola' if es else 'Running and queued' }} →</a></h3>
+{% for x in active[:5] %}{{ run(x) }}{% else %}<p>{{ 'Sin tareas activas' if es else 'No active tasks' }}</p>{% endfor %}</section>
+<section class="daily-card" data-recent><h3><a href="/tasks#history">{{ 'Últimos resultados' if es else 'Recent results' }} →</a></h3>
+{% for x in recent %}{{ run(x) }}{% endfor %}
+<p hidden>{{ 'Sin novedades' if es else 'Nothing new' }}</p></section>
+</div>
+<section class="daily-card"><h3><a href="/agents">{{ 'Capacidad' if es else 'Capacity' }} →</a></h3>
+{% for w in windows %}{{ quota(w) }}{% else %}<p>{{ t.quotas }} · {{ unknown }}</p>{% endfor %}
+{% for machine in machines %}<a class="daily-row" href="/machines">{{ machine.name }} <span>{{ machine.status }} · {{ machine.last_seen|when if machine.last_seen else unknown }}</span></a>{% endfor %}
+</section>
+{% endif %}
+{% endif %}
+</div>
+{% endblock %}

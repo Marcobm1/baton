@@ -57,6 +57,10 @@
 
   <fieldset class="wide where">
     <legend>{{ t.where_title }}</legend>
+    <details class="agent-advice" data-evidence='{{ evidence|tojson }}'>
+      <summary>{{ 'Comparar agentes para esta tarea' if lang == 'es' else 'Compare agents for this task' }}</summary>
+      <div></div>
+    </details>
     <div class="choices">
       {% set first = namespace(done=false) %}
       {% for key in ['claude-code', 'codex', 'gemini', 'opencode', 'local'] %}

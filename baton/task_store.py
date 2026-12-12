@@ -9,6 +9,8 @@ import os
 import re
 import sqlite3
 import threading
+from collections import namedtuple
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -276,6 +278,28 @@ ON CONFLICT(id) DO UPDATE SET
     untrusted = excluded.untrusted"""
 
 
+# Lightweight records for filters. Never pass these to save() or to the runner.
+_HistoryRow = namedtuple("_HistoryRow", "id repo agent where status pr_url merged")
+_SearchRow = namedtuple("_SearchRow", _HistoryRow._fields + ("title", "branch", "summary"))
+_MapLink = namedtuple("_MapLink", "status_project_id status_task_id")
+
+
+# Keep this predicate in sync with Task.finished and the partial index in db.py.
+_FINISHED = "status IN ('done','no-changes','failed','cancelled') OR (status='sent' AND summary!='')"
+
+
+def _fetch_ids(conn, ids):
+    """Batch reads within one snapshot, including on SQLite builds with a 999-variable cap."""
+    ids = list(dict.fromkeys(ids))
+    rows = {}
+    for start in range(0, len(ids), 900):
+        chunk = ids[start:start+900]
+        placeholders = ",".join("?" for _ in chunk)
+        for row in conn.execute(f"SELECT * FROM tasks WHERE id IN ({placeholders})", chunk):
+            rows[row["id"]] = _task_from_row(row)
+    return rows
+
+
 class TaskStore:
     def __init__(self, data_dir: Path):
         self.dir = Path(data_dir)
@@ -290,6 +314,157 @@ class TaskStore:
         if not self._legacy_migrated and self.file.is_file():
             migrate_legacy_tasks(self.dir, conn)
             self._legacy_migrated = True
+
+    @contextmanager
+    def _snapshot(self):
+        # SQLite does not start a read transaction for a SELECT by default.
+        # Hold one across related queries, never across network or agent calls.
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            if not conn.in_transaction:
+                conn.execute("BEGIN")
+            yield conn
+
+    def active(self, *, parents=False):
+        with self._snapshot() as conn:
+            tasks = [_task_from_row(r) for r in conn.execute(
+                "SELECT * FROM tasks WHERE status IN ('queued','running') ORDER BY created_at DESC")]
+            if parents:
+                seen = {t.id for t in tasks}
+                ids = {p for t in tasks if t.status == "queued" for p in t.predecessor_runs} - seen
+                tasks.extend(_fetch_ids(conn, ids).values())
+            return tasks
+
+    def overview(self, limit, *, decisions=False):
+        """Active tasks and bounded results. Inbox also needs older failures and PRs."""
+        with self._snapshot() as conn:
+            ids = [r[0] for r in conn.execute("SELECT id FROM tasks WHERE status IN ('queued','running')")]
+            order = "COALESCE(NULLIF(finished_at,0),created_at) DESC, created_at DESC"
+            if decisions:
+                ids.extend(r[0] for r in conn.execute("SELECT id FROM tasks WHERE status='failed'"))
+                # Explicit partial indexes avoid a scan of all completed runs on an unanalyzed database.
+                ids.extend(r[0] for r in conn.execute(
+                    "SELECT id FROM tasks INDEXED BY idx_tasks_pr WHERE status='done' AND pr_url!=''"))
+                condition = " AND finished_at IS NOT NULL AND finished_at != 0"
+            else:
+                ids.extend(r[0] for r in conn.execute("SELECT id FROM tasks WHERE status='sent' AND summary=''"))
+                condition = ""
+            if limit:
+                ids.extend(r[0] for r in conn.execute(
+                    f"SELECT id FROM tasks INDEXED BY idx_tasks_finished WHERE ({_FINISHED}){condition} "
+                    f"ORDER BY {order} LIMIT ?", (limit,)))
+            return sorted(_fetch_ids(conn, ids).values(), key=lambda t: t.created_at, reverse=True)
+
+    def recovery_candidates(self):
+        """Restart examines interrupted runs and outstanding ranking backfill only."""
+        with self._snapshot() as conn:
+            rows = conn.execute("""
+                SELECT * FROM tasks t WHERE status='running' OR
+                    ((status IN ('done','no-changes','failed','cancelled')
+                      OR (status='sent' AND where_kind='cloud' AND summary!=''))
+                     AND NOT EXISTS (SELECT 1 FROM task_jobs j WHERE j.task_id=t.id))
+                ORDER BY created_at DESC""")
+            return [_task_from_row(row) for row in rows]
+
+    def for_repo(self, repo):
+        with self._snapshot() as conn:
+            # Preserve Unicode case folding rather than SQLite's ASCII-only NOCASE.
+            key = repo.casefold()
+            names = [name for name, in conn.execute("SELECT DISTINCT repo FROM tasks") if name.casefold() == key]
+            if not names:
+                return []
+            marks = ",".join("?" for _ in names)
+            return [_task_from_row(row) for row in conn.execute(
+                f"SELECT * FROM tasks WHERE repo IN ({marks}) ORDER BY created_at DESC", names)]
+
+    def form_history(self, allowed):
+        """Only the newest run, newest local choice and newest allowed repository matter."""
+        with self._snapshot() as conn:
+            ids = [r[0] for r in conn.execute("SELECT id FROM tasks ORDER BY created_at DESC, rowid LIMIT 1")]
+            ids.extend(r[0] for r in conn.execute(
+                "SELECT id FROM tasks WHERE where_kind='local' AND agent!='' ORDER BY created_at DESC, rowid LIMIT 1"))
+            if allowed:
+                for row in conn.execute("SELECT id,repo FROM tasks ORDER BY created_at DESC, rowid"):
+                    if row["repo"] in allowed:
+                        ids.append(row["id"])
+                        break
+            runs = _fetch_ids(conn, ids)
+            return [runs[i] for i in dict.fromkeys(ids)]
+
+    def recent_for_repo(self, repo):
+        from .task_defaults import recent_for_repo
+        with self._snapshot() as conn:
+            rows = conn.execute("SELECT * FROM tasks WHERE repo=? AND where_kind='local' ORDER BY created_at DESC",
+                                (repo,))
+            return recent_for_repo((_task_from_row(r) for r in rows), repo, ordered=True)
+
+    def command_rows(self):
+        with self._snapshot() as conn:
+            return [[title, f"/tasks/{tid}"] for tid, title in conn.execute(
+                "SELECT id,title FROM tasks ORDER BY created_at DESC")]
+
+    def listing(self, query, repo, agent, pr_on, status, page_number, board):
+        """One consistent history, including filter counts, active queue and page contents."""
+        from . import ranking_view, task_filter
+
+        with self._snapshot() as conn:
+            active = [_task_from_row(r) for r in conn.execute(
+                "SELECT * FROM tasks WHERE status IN ('queued','running') ORDER BY created_at DESC")]
+            fields = "id, repo, agent, where_kind, status, pr_url, merged"
+            if query:
+                fields += f", title, branch, substr(summary,1,{task_filter.SUMMARY_CHARS})"
+            kind = _SearchRow if query else _HistoryRow
+            history = [kind(*r) for r in conn.execute(
+                f"SELECT {fields} FROM tasks WHERE status NOT IN ('running','queued') "
+                "ORDER BY created_at DESC, rowid")]
+            repos = task_filter.tally(history, lambda x: x.repo)
+            agents = task_filter.tally(history, task_filter.agent_key)
+            repo = repo if repo in repos else ""
+            agent = agent if agent in agents else ""
+            # Query is common to every facet. Case-fold the summary only once per row.
+            matches = history
+            if query:
+                matches = [t for t in history if task_filter.matches_query(t, query)]
+            tests = task_filter.predicates(repo=repo, agent=agent, pr=pr_on, status=status)
+            facets = task_filter.facets(matches, tests)
+            chosen = task_filter.apply(matches, tests)
+            page = ranking_view.paginate(chosen, page_number, ranking_view.PER_PAGE_TASKS)
+            rows = _fetch_ids(conn, (t.id for t in page["items"]))
+            page["items"] = [rows[t.id] for t in page["items"]]
+            links = []
+            if board and not (agent or pr_on or status != "all"):
+                links = [_MapLink(*r) for r in conn.execute(
+                    "SELECT DISTINCT status_project_id,status_task_id FROM tasks WHERE status_project_id!=''")]
+        return active, history, repos, agents, repo, agent, facets, page, links
+
+    def project_cards(self):
+        """Keep all active tasks plus the last result and last decision candidate per repo."""
+        with self._snapshot() as conn:
+            results, decisions, ids = set(), set(), []
+            for tid, repo, state in conn.execute("SELECT id,repo,status FROM tasks ORDER BY created_at DESC, rowid"):
+                key = repo.casefold()
+                if state in ("queued", "running"):
+                    ids.append(tid)
+                elif state in ("done", "failed", "cancelled", "no-changes", "sent"):
+                    if key not in results or (state in ("done", "failed") and key not in decisions):
+                        ids.append(tid)
+                    if state != "sent":
+                        results.add(key)
+                    if state in ("done", "failed"):
+                        decisions.add(key)
+            rows = _fetch_ids(conn, ids)
+            return [rows[tid] for tid in ids]
+
+    def map_runs(self, pid, item=None):
+        with self._snapshot() as conn:
+            sql = "SELECT * FROM tasks WHERE status_project_id=?"
+            if pid:
+                sql += " AND status_project_id!=''"
+            params = [pid]
+            if item is not None:
+                sql += " AND status_task_id=?"
+                params.append(item)
+            return [_task_from_row(r) for r in conn.execute(sql + " ORDER BY created_at DESC", params)]
 
     def all(self) -> list[Task]:
         with db_connect(self.dir) as conn:
@@ -338,8 +513,8 @@ class TaskStore:
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
             rows = conn.execute(
-                "SELECT * FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0) "
-                "OR (status = 'queued' AND message LIKE 'Waiting at an owner checkpoint%') "
+                "SELECT * FROM tasks INDEXED BY idx_tasks_pr WHERE status='done' AND pr_url!='' AND merged=0 "
+                "UNION ALL SELECT * FROM tasks WHERE status='queued' AND message LIKE 'Waiting at an owner checkpoint%' "
                 "ORDER BY created_at DESC").fetchall()
         return [_task_from_row(r) for r in rows]
 

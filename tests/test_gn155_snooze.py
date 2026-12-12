@@ -155,7 +155,7 @@ def test_spanish_strings(app):  # noqa: F811
 def test_script_keeps_snoozes_per_device_and_wakes_them():
     assert '"baton-needs-snooze"' in SCRIPT
     # A put-off "Your turn" key leaves the badge too.
-    assert "seen.indexOf(k) < 0 && !isSnoozed(k, map)" in SCRIPT
+    assert "!seen.has(k) && !isSnoozed(k, map)" in SCRIPT
     # Timed snoozes end at their time; "until something changes" is forgotten after 60 days.
     assert "now < until" in SCRIPT and "60 * 24 * HOUR" in SCRIPT
     # Another tab, a live swap and the clock all repaint.

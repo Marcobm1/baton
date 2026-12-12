@@ -132,6 +132,17 @@ class Ranking:
                        (job, task.reviewer, *(rating[k] for k in CRITERIA), rating["comment"]))
         return job
 
+    def recent_human_reviews(self, since):
+        """Read only the scores used by agent suggestions, never prompts or evaluator reports."""
+        with self.database() as db:
+            return db.execute("""
+                SELECT t.agent, t.title, (r.fulfillment + r.correctness + r.rework) / 3.0
+                FROM reviews r JOIN jobs j ON j.id=r.job
+                JOIN task_jobs tj ON tj.job=j.id JOIN tasks t ON t.id=tj.task_id
+                WHERE r.role='human' AND j.started>=? AND t.where_kind='local'
+                ORDER BY j.started DESC, j.id DESC
+            """, (since,)).fetchall()
+
     def overview(self, origin="all"):
         # Existing delegation databases need no migration. Only Baton tasks have a link.
         origins = {"all": "1", "task": "task_id IS NOT NULL", "delegation": "task_id IS NULL"}

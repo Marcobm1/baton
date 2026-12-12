@@ -137,7 +137,7 @@ def next_in_chain(store: TaskStore, task):
     """The chain task that starts after `task` (it lists `task` as a predecessor), if any."""
     if not getattr(task, "status_task_id", ""):
         return None
-    after = [t for t in store.all() if task.id in t.predecessor_runs and t.status in ("running", "queued")]
+    after = [t for t in store.active() if task.id in t.predecessor_runs and t.status in ("running", "queued")]
     return min(after, key=lambda t: (t.status != "running", t.created_at), default=None)
 
 

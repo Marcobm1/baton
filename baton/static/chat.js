@@ -481,13 +481,16 @@
       if (m.thinkSec) {
         b.thinkSummary.textContent = (T.thought_for || "Thought for {s}s").replace("{s}", String(m.thinkSec));
       }
-      b.thinkText.textContent = m.reasoning;
+      if (b.paintedReasoning !== m.reasoning) b.thinkText.textContent = b.paintedReasoning = m.reasoning;
     }
     // A line the model wrote as a proposed note becomes a card, not text.
     if (m.trace) BC.renderLoop(b, m.trace, T);
-    var parts = notes.split(m.content || "");
-    b.body.innerHTML = md(parts.text);
-    notes.renderProposals(b.body, parts.proposals);
+    if (b.paintedContent !== m.content) {
+      var parts = notes.split(m.content || "");
+      b.body.innerHTML = md(parts.text);
+      notes.renderProposals(b.body, parts.proposals);
+      b.paintedContent = m.content;
+    }
     b.metaText.textContent = m.meta || "";
     b.meta.querySelectorAll("button").forEach(function (btn) { btn.remove(); });
     var streaming = m.meta === T.thinking || m.meta === T.writing || m.meta === T.lh_running_tools || m.meta === T.lh_waiting_perm;

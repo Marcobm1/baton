@@ -1294,7 +1294,17 @@
     m.queued = true;
     requestAnimationFrame(function () {
       m.queued = false;
-      if (m.thought) { m.bubble.think.hidden = false; m.bubble.thinkText.textContent = m.thought; }
+      if (m.thought && m.paintedThought !== m.thought) {
+        m.bubble.think.hidden = false;
+        m.bubble.thinkText.textContent = m.paintedThought = m.thought;
+      }
+      // A reasoning chunk does not change Markdown or invalidate interactive step cards.
+      if (m.paintedText === m.text && m.paintedFinal === m.final) {
+        scroller.follow(false);
+        return;
+      }
+      m.paintedText = m.text;
+      m.paintedFinal = m.final;
       // A line the agent wrote as a proposed note becomes a card, not text.
       var parts = notes.split(m.text);
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.

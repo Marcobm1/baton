@@ -110,3 +110,26 @@ def test_local_chat_list_shows_time_and_state(chromium, queue_server, layout):
         _check_list(page, expect, layout, "local", "chat-list-local")
     finally:
         context.close()
+
+
+def test_sidebar_refresh_keeps_the_focused_action(chromium, chat_server):
+    browser, expect = chromium
+    url, _ = chat_server
+    context = _context(browser, "desktop")
+    try:
+        page = context.new_page()
+        page.goto(url)
+        _serve_fake_list(page, "gemini")
+        item = page.locator('[data-thread-id="t1"].thread-item')
+        expect(item).to_have_attribute("data-state", "running")
+        action = item.locator(".thread-act").first
+        action.focus()
+        updated = _thread(1, "gemini", "Finished migration", page.evaluate("Date.now()/1000"), "failed")
+        page.route("**/api/chat-threads", lambda route: route.fulfill(json={"threads": [updated]}))
+        page.evaluate("document.dispatchEvent(new CustomEvent('baton-threads-changed'))")
+        expect(item).to_have_attribute("data-state", "failed")
+        expect(item.locator(".thread-title")).to_have_text("Finished migration")
+        expect(action).to_be_focused()
+        expect(page.locator(".thread-item")).to_have_count(1)
+    finally:
+        context.close()

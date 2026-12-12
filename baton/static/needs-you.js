@@ -48,8 +48,8 @@
 
   // Keeps only keys that still wait on the owner, so the list never outgrows the badge.
   function writeSeen(list) {
-    var now = keys();
-    var kept = list.filter(function (k, i) { return now.indexOf(k) >= 0 && list.indexOf(k) === i; });
+    var now = new Set(keys());
+    var kept = Array.from(new Set(list)).filter(function (k) { return now.has(k); });
     try { localStorage.setItem(STORE, JSON.stringify(kept)); } catch (e) { /* not stored; the badge still updates */ }
     return kept;
   }
@@ -223,9 +223,9 @@
   var baseTitle = document.title.replace(/^\(\d+\)\s/, "");
 
   function paint() {
-    var seen = readSeen(), map = readSnooze();
-    var unseen = keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map); });
-    var n = unseen.length;
+    var seen = new Set(readSeen()), map = readSnooze();
+    var unseen = new Set(keys().filter(function (k) { return !seen.has(k) && !isSnoozed(k, map); }));
+    var n = unseen.size;
     var label = fmt(shell.dataset.needsFmt, n);
     document.querySelectorAll("[data-needs-badge]").forEach(function (el) {
       if (el.textContent !== String(n)) el.textContent = String(n);
@@ -242,7 +242,7 @@
       if (text) text.textContent = n === 1 && text.dataset.one ? text.dataset.one : fmt(text.dataset.fmt, n);
     });
     document.querySelectorAll("[data-needs-key]").forEach(function (row) {
-      var fresh = unseen.indexOf(row.dataset.needsKey) >= 0;
+      var fresh = unseen.has(row.dataset.needsKey);
       row.classList.toggle("is-new", fresh);
       var mark = row.querySelector(".needs-new");
       if (mark) mark.hidden = !fresh;
@@ -258,11 +258,11 @@
   var polling = false;
 
   function announce(items) {
-    var seen = readSeen(), map = readSnooze(), fresh = [];
+    var seen = new Set(readSeen()), map = readSnooze(), fresh = [];
     items.forEach(function (x) {
       if (known[x.key]) return;
       known[x.key] = true;
-      if (seen.indexOf(x.key) < 0 && !isSnoozed(x.key, map)) fresh.push(x);
+      if (!seen.has(x.key) && !isSnoozed(x.key, map)) fresh.push(x);
     });
     if (!fresh.length || !window.BatonNotify) return;
     var first = fresh[0];

@@ -231,7 +231,7 @@ class Runner:
     # ----------------------------------------------------------------- queue
     def queued(self) -> list[Task]:
         """Local tasks waiting to start, in the order they will start."""
-        return ordered_queue(self.store.all())
+        return ordered_queue(self.store.active())
 
     def add_update_guard(self, busy: Callable[[], bool]) -> None:
         """Make updates and restarts also wait while `busy()` is true (GN-91).
@@ -245,7 +245,7 @@ class Runner:
     def reserve_update(self) -> bool:
         with self._lock:
             if self._updating or self._active or any(
-                t.where == "local" and t.status in ("running", "queued") for t in self.store.all()
+                t.where == "local" and t.status in ("running", "queued") for t in self.store.active()
             ) or any(busy() for busy in self._update_guards):
                 return False
             self._updating = True
@@ -270,7 +270,8 @@ class Runner:
         with self._lock:
             if self._updating:
                 raise UpdateInProgress
-            history = self.store.all() if any(t.status_task_id for t in tasks) else []
+            projects = {t.status_project_id for t in tasks if t.status_task_id}
+            history = [run for pid in projects for run in self.store.map_runs(pid)]
             active = {(t.status_project_id, t.status_task_id) for t in history if t.status in ("running", "queued")}
             if expected_runs and tasks:
                 latest = self.store.latest_map_runs(history, tasks[0].status_project_id)
@@ -303,7 +304,7 @@ class Runner:
     def merged_map_run(self, pid: str, item: str) -> Task | None:
         """The newest run of map task `item` whose PR merged (GN-80): launching it again would
         redo merged work. The newest run is checked on GitHub first (it may have been merged by hand)."""
-        runs = [t for t in self.store.all() if t.status_project_id == pid and t.status_task_id == item]
+        runs = self.store.map_runs(pid, item)
         if runs:
             self.refresh_map_merge(runs[0])
             runs[0] = self.store.get(runs[0].id) or runs[0]
@@ -313,7 +314,7 @@ class Runner:
         """Start queued tasks while there are free slots. Called when a task
         is submitted, when one finishes and when Baton starts."""
         # Network reads must not hold the lock used to cancel a running agent.
-        snapshot = self.store.all()
+        snapshot = self.store.active(parents=True)
         candidates = [t for t in snapshot if t.where == "local" and t.status == "queued"]
         required_runs = {run for t in candidates for run in t.predecessor_runs}
         for parent in snapshot:
@@ -334,7 +335,7 @@ class Runner:
                 maps[pid] = "Waiting for the current project checklist."
         with self._lock:
             busy = {t.repo.casefold() for t in self._active.values()}
-            records = {t.id: t for t in self.store.all()}
+            records = {t.id: t for t in self.store.active(parents=True)}
             now = time.time()
             for task in ordered_queue(records[c.id] for c in candidates if c.id in records):
                 if task.status_task_id:
@@ -443,7 +444,7 @@ class Runner:
         starts them. Returns the interrupted tasks, for one phone notice."""
         interrupted = []
         with self._lock:
-            for old in self.store.all():
+            for old in self.store.recovery_candidates():
                 if old.status == "running":
                     old.status, old.message = "failed", INTERRUPTED_MESSAGE
                     old.finished_at = old.finished_at or time.time()
@@ -463,7 +464,7 @@ class Runner:
         """For each queued task: its place in its repository's queue (1 = next)
         and what it waits for: the queued task just ahead of it, else the task
         running in that repository, else (None) a free slot on this computer."""
-        tasks = self.store.all() if tasks is None else tasks
+        tasks = self.store.active() if tasks is None else tasks
         running = {t.repo.casefold(): t for t in tasks if t.where == "local" and t.status == "running"}
         slots = sum(1 for t in tasks if t.where == "local" and t.status == "running")
         info: dict[str, dict] = {}

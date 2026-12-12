@@ -359,3 +359,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-224] 2026-12-12 Verify the complete daily workflow (after: GN-214, GN-215, GN-219, GN-222, GN-223)
   Run docs/huo-ux.md acceptance scenarios with both themes, languages and mobile and desktop layouts.
   Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-225] 2026-12-12 Speed up large task histories, queue reads and chat diffs (after: GN-224)

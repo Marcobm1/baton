@@ -316,6 +316,8 @@
     var activeId = opts.activeId || "";
     var timer = null;
     var lastThreads = [];
+    var refreshId = 0;
+    var threadRows = new Map();
     var opener = null;
 
     // GN-152: Android Back closes the drawer (static/back.js).
@@ -419,7 +421,14 @@
     function stateOf(th) { return localState[th.id] || th.state || ""; }
 
     function render(threads) {
-      listEl.innerHTML = "";
+      // Keep action buttons and their focus alive during polls and streaming state updates.
+      var previous = threadRows;
+      threadRows = new Map();
+      var cursor = listEl.firstElementChild;
+      function place(node) {
+        if (node === cursor) cursor = cursor.nextElementSibling;
+        else listEl.insertBefore(node, cursor);
+      }
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id]; });
       if (!threads.length) {
@@ -447,7 +456,7 @@
           hint.textContent = labels.emptyHint;
           box.appendChild(hint);
         }
-        listEl.appendChild(box);
+        listEl.replaceChildren(box);
         return;
       }
       var lastGroup = "";
@@ -457,23 +466,36 @@
         var group = dayGroup(th.updated_at);
         if (group !== lastGroup) {
           lastGroup = group;
-          var head = document.createElement("div");
-          head.className = "thread-group";
-          head.dataset.group = group;
-          head.textContent = labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1];
-          listEl.appendChild(head);
+          var head = cursor && cursor.dataset.group === group ? cursor : document.createElement("div");
+          if (head !== cursor) {
+            head.className = "thread-group";
+            head.dataset.group = group;
+            head.textContent = labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1];
+          }
+          place(head);
         }
         var state = stateOf(th);
         if (!state && isUnread(th, seenMap)) state = "unread";
-        var item = document.createElement("div");
+        var prior = previous.get(th.id);
+        var item = prior || document.createElement("div");
+        item._thread = th;
+        threadRows.set(th.id, item);
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
         item.dataset.threadId = th.id;
         if (state) item.dataset.state = state;
-
-        var link = document.createElement("a");
+        else delete item.dataset.state;
+        var link = prior ? item.querySelector(".thread-link") : document.createElement("a");
+        if (th.id === activeId) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+        var relative = relTime(th.updated_at);
+        var key = JSON.stringify([th.title, th.agent, th.folder_label, th.model, th.updated_at, relative, state]);
+        if (prior && item._displayKey === key) {
+          place(item);
+          return;
+        }
+        item._displayKey = key;
         link.className = "thread-link";
         link.href = "/chat?agent=" + encodeURIComponent(th.agent) + "&thread=" + encodeURIComponent(th.id);
-        if (th.id === activeId) link.setAttribute("aria-current", "page");
         var top = document.createElement("span");
         top.className = "thread-top";
         if (state && STATE_LABEL[state]) {
@@ -491,16 +513,20 @@
         top.appendChild(title);
         var when = document.createElement("time");
         when.className = "thread-time small muted";
-        when.textContent = relTime(th.updated_at);
+        when.textContent = relative;
         if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
         top.appendChild(when);
         var meta = document.createElement("span");
         meta.className = "thread-meta small muted";
         var sub = [shortAgent(th.agent), th.folder_label || th.model].filter(Boolean).join(" · ");
         meta.textContent = sub;
-        link.appendChild(top);
-        link.appendChild(meta);
+        link.replaceChildren(top, meta);
+        if (prior) {
+          place(item);
+          return;
+        }
         link.addEventListener("click", function (ev) {
+          var th = item._thread;
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();
             activeId = th.id;
@@ -521,7 +547,7 @@
         ren.appendChild(icon("edit"));
         ren.addEventListener("click", function (ev) {
           ev.stopPropagation();
-          renameInPlace(link, th.title || "", {
+          renameInPlace(link, item._thread.title || "", {
             label: labels.renameLabel || labels.rename || "Rename",
             onSave: function (cleanTitle) {
               fetch("/api/chat-threads/" + encodeURIComponent(th.id), {
@@ -583,8 +609,13 @@
         actions.appendChild(del);
         item.appendChild(link);
         item.appendChild(actions);
-        listEl.appendChild(item);
+        place(item);
       });
+      while (cursor) {
+        var next = cursor.nextElementSibling;
+        cursor.remove();
+        cursor = next;
+      }
     }
 
     function markActive() {
@@ -600,13 +631,15 @@
     }
 
     function refresh(nextActiveId) {
+      var requestId = ++refreshId;
       if (typeof nextActiveId === "string") activeId = nextActiveId;
       var q = searchEl ? searchEl.value.trim() : "";
       var url = "/api/chat-threads" + (q ? "?q=" + encodeURIComponent(q) : "");
       return fetch(url, { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-          if (!d || !Array.isArray(d.threads)) return;
+          if (requestId !== refreshId || !d || !Array.isArray(d.threads)) return;
+          if (listEl.querySelector(".rename-input") || (searchEl && searchEl.value.trim() !== q)) return;
           render(d.threads);
           if (activeId && opts.onActiveMeta) {
             var match = d.threads.find(function (t) { return t.id === activeId; });
@@ -1097,6 +1130,16 @@
     if (a.length * b.length > 250000) {
       return a.map(function (l) { return ["-", l]; }).concat(b.map(function (l) { return ["+", l]; }));
     }
+    // Equal leading lines would be consumed immediately during backtracking.
+    // Avoid allocating a matrix for that portion of a mostly unchanged file.
+    var start = 0;
+    while (start < a.length && start < b.length && a[start] === b[start]) {
+      out.push([" ", a[start++]]);
+    }
+    if (start) { a = a.slice(start); b = b.slice(start); }
+    if (!a.length || !b.length) {
+      return out.concat(a.map(function (l) { return ["-", l]; }), b.map(function (l) { return ["+", l]; }));
+    }
     var n = a.length, m = b.length, L = [];
     for (var i = 0; i <= n; i++) { L.push(new Uint32Array(m + 1)); }
     for (i = n - 1; i >= 0; i--) for (var j = m - 1; j >= 0; j--) {
@@ -1113,6 +1156,8 @@
     return out;
   }
 
+  // Reuse counts for the fold summary without retaining the comparison matrix or rows.
+  var diffStats = new WeakMap();
   function diffBlock(d, unchangedTpl) {
     var wrap = document.createElement("div");
     wrap.className = "ag-block ag-diff-card";
@@ -1147,6 +1192,7 @@
       if (r[0] === "+") added++;
       if (r[0] === "-") removed++;
     });
+    diffStats.set(d, {old: d.old, next: d.new, counts: [added, removed]});
     if (added || removed) {
       var stats = document.createElement("span");
       stats.className = "ag-diff-stats";
@@ -1888,9 +1934,13 @@
     return Math.floor(m / 60) + "h" + (m % 60 ? " " + (m % 60) + "m" : "");
   }
   function diffCounts(d) {
+    var cached = diffStats.get(d);
+    if (cached && cached.old === d.old && cached.next === d.new) return cached.counts;
     var added = 0, removed = 0;
     diffLines(d.old, d.new).forEach(function (r) { if (r[0] === "+") added++; else if (r[0] === "-") removed++; });
-    return [added, removed];
+    var counts = [added, removed];
+    diffStats.set(d, {old: d.old, next: d.new, counts: counts});
+    return counts;
   }
   function createTurnFold(T) {
     T = T || {};
@@ -1916,9 +1966,9 @@
     }
     function apply() {
       if (!btn) return;
-      var mode = stepsMode(), t = totals();
+      var mode = stepsMode(), failed = btn.classList.contains("ag-failed");
       btn.hidden = mode === "all";
-      var hide = mode !== "all" && !(open || (mode === "fold" && t.failed));
+      var hide = mode !== "all" && !(open || (mode === "fold" && failed));
       btn.setAttribute("aria-expanded", hide ? "false" : "true");
       tops.forEach(function (top) {
         top.classList.toggle("ag-folded", hide && !failedIn(top) && !top.querySelector(".ag-perm-actions button:enabled"));

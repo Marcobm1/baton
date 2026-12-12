@@ -15,9 +15,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-12: GN-225 reduced history reads and repeated chat rendering. [Before and after](docs/performance.md).
 - 2026-12-12: GN-214–224 added chat search, daily views, agent comparisons, the board and commands. [Review notes](docs/huo-ux.md).
 - 2026-12-11: GN-213 grouped advanced chat settings while keeping permissions and destination visible.
-- 2026-12-11: GN-212 Graphite for light, dark and installed Huo.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -57,9 +57,9 @@ links:
 - 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 
 ## Log
+- 2026-12-12 (codex): Benchmarked GN-225 with 5,000 synthetic tasks and a ten-file chat turn. Added query parity and recovery tests.
 - 2026-12-12 (codex): Completed GN-214–224 and added bilingual browser checks for the daily workflow.
 - 2026-12-11 (codex): Implemented GN-213 with a responsive settings dialog and keyboard and draft checks.
 - 2026-12-11 (codex): Implemented GN-212 Graphite and mapped GN-213 to GN-224 in docs/huo-ux.md.
 - 2026-12-11 (codex): Updated the Huo workspace and added project disclosure keyboard and live reorder tests. Fixed premature snooze menu dismissal and updated chat, queue and reconnect browser checks.
 - 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.
-- 2026-12-10 (claude-code): GN-209: `GET /api/tasks` (`tasks_overview` in `baton/routes/api.py`), added to `READ_ONLY_PATHS` and the Machines hint; `Telegram` in `SIGNERS`; tests in `tests/test_gn209_api_tasks.py`. Renumbered the GN-207 live check to GN-210.

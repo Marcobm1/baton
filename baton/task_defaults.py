@@ -42,14 +42,14 @@ def last_priority(tasks, priorities) -> str:
 RECENT_LIMIT = 5
 
 
-def recent_for_repo(tasks, repo: str, limit: int = RECENT_LIMIT, max_details: int = 5000) -> list[dict]:
+def recent_for_repo(tasks, repo: str, limit: int = RECENT_LIMIT, max_details: int = 5000, *, ordered=False) -> list[dict]:
     """GN-121: the newest local tasks of `repo` that can be started again as they are.
 
     One entry per title (the newest), no cloud tasks (they have no agent or model to
     reuse), and none whose details are longer than the form accepts (a follow-up's
     context): cutting them would start a different task than the one shown."""
     seen, out = set(), []
-    for t in sorted(tasks, key=lambda t: t.created_at, reverse=True):
+    for t in tasks if ordered else sorted(tasks, key=lambda t: t.created_at, reverse=True):
         key = t.title.strip().casefold()
         if (t.repo != repo or t.where != "local" or not t.title.strip() or key in seen
                 or len(t.details) > max_details):

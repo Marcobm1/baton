@@ -54,7 +54,7 @@ async def api_quotas(ctx: AppContext = CTX):
 @router.get("/api/tasks")
 async def api_tasks(ctx: AppContext = CTX):
     """Where the tasks stand, for read-only helpers such as the Telegram assistant (GN-209)."""
-    tasks = await asyncio.to_thread(ctx.runner.store.all)
+    tasks = await asyncio.to_thread(ctx.runner.store.overview, FINISHED_SHOWN)
     return JSONResponse(tasks_overview(tasks, ctx.runner.queue_info(tasks)))
 
 

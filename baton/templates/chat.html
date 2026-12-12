@@ -67,6 +67,7 @@
                   <option value="fold">{{ t.ag_steps_fold }}</option>
                   <option value="problems">{{ t.ag_steps_problems }}</option>
                 </select></label>{% endif %}
+              <button type="button" class="chat-menu-item" role="menuitem" data-find-chat>{{ 'Buscar en la conversación' if lang == 'es' else 'Find in conversation' }}</button>
               <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
               <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
             </div>
@@ -148,6 +149,14 @@
       </div>
       {% endif %}
 
+          <div class="thread-find" hidden role="search">
+            <input autocomplete="off" type="search" aria-label="{{ 'Buscar' if lang == 'es' else 'Search' }}" placeholder="{{ 'Buscar' if lang == 'es' else 'Find' }}">
+            <output></output>
+            <button type="button" aria-label="{{ 'Anterior' if lang == 'es' else 'Previous' }}">↑</button>
+            <button type="button" aria-label="{{ 'Siguiente' if lang == 'es' else 'Next' }}">↓</button>
+            <button type="button" aria-label="{{ 'Cerrar' if lang == 'es' else 'Close' }}">×</button>
+            <small>{{ 'Solo mensajes cargados' if lang == 'es' else 'Loaded messages only' }}</small>
+          </div>
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}
@@ -229,30 +238,48 @@
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
             <div class="attach-bar" data-attach-bar hidden></div>
             <textarea data-text rows="1" placeholder="{{ t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
+            <div class="cc-context">
+              <span class="cc-destination" data-cc-destination></span>
+              <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_mode if is_agent else t.lh_mode }}"></button>
+            </div>
             <div class="composer-bar" data-composer-bar>
               <div class="composer-chips" data-composer-chips>
                 <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">{{ icon('plus') }}</button>
-                <button type="button" class="cc-chip" data-cc-chip="agent" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_agent }}"></button>
                 <button type="button" class="cc-chip cc-chip-model" data-cc-chip="model" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_model }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="effort" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_effort }}"></button>
-                {% if is_agent %}
-                <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_mode }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="goal" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.goal }}"></button>
-                {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_resume }}"></button>{% endif %}
-                {% else %}
-                <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.lh_mode }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}" hidden></button>
-                <button type="button" class="cc-chip" data-cc-chip="loop" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.loop }}" hidden></button>
-                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_preset }}"></button>
-                {% endif %}
+                <button type="button" class="cc-chip cc-icon-chip" data-cc-settings aria-haspopup="dialog"
+                        aria-controls="cc-settings" aria-label="{{ t.chat_settings }}" title="{{ t.chat_settings }}">
+                  <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none"
+                       stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+                    <path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/>
+                  </svg>
+                </button>
               </div>
               <div class="composer-right">
                 <button type="submit" class="btn cc-send" data-send aria-label="{{ t.chat_send }}" title="{{ t.chat_send }}"><span class="cc-send-icon" aria-hidden="true">{{ icon('send') }}</span><span class="cc-send-text">{{ t.chat_send }}</span></button>
               </div>
             </div>
+            <dialog id="cc-settings" class="cc-settings" aria-labelledby="cc-settings-title">
+              <div class="cc-settings-head">
+                <button type="button" data-cc-back aria-label="{{ t.ag_q_back }}" hidden>{{ icon('right') }}</button>
+                <strong id="cc-settings-title">{{ t.chat_settings }}</strong>
+                <button type="button" data-cc-close aria-label="{{ t.close_label }}">{{ icon('x') }}</button>
+              </div>
+              <div class="cc-settings-list">
+                  <button type="button" class="cc-chip" data-cc-chip="agent" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_agent }}"></button>
+                  <button type="button" class="cc-chip" data-cc-chip="effort" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_effort }}"></button>
+                  {% if is_agent %}
+                  <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}"></button>
+                  <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
+                  <button type="button" class="cc-chip" data-cc-chip="goal" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.goal }}"></button>
+                  {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_resume }}"></button>{% endif %}
+                  {% else %}
+                  <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}" hidden></button>
+                  <button type="button" class="cc-chip" data-cc-chip="loop" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.loop }}" hidden></button>
+                  <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
+                  <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_preset }}"></button>
+                  {% endif %}
+              </div>
+            </dialog>
             <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog"></div>
           </form>
           <div class="composer-status composer-kbd small muted" data-composer-status>

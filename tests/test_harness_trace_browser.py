@@ -67,6 +67,7 @@ def test_each_round_is_drawn_as_it_happens(chromium, loop_server, layout, width,
         # Tools on, in the scratch folder; then the Loop chip appears.
         page.locator('[data-cc-chip="mode"]').click()
         page.locator(".cc-pop-mode").nth(1).click()
+        page.locator("[data-cc-settings]").click()
         chip = page.locator('[data-cc-chip="loop"]')
         expect(chip).to_be_visible()
         expect(chip).to_contain_text("Bucle: oculto")

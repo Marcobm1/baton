@@ -12,6 +12,13 @@
     <a class="btn" href="/tasks/new">{{ icon('plus') }} {{ t.task_button }}</a>
   </div>
 </div>
+{% set es = lang == 'es' %}
+{% set lanes = ['Pendientes','En cola','En curso','Revisión','Finalizadas'] if es else ['Pending','Queued','Running','Review','Finished'] %}
+<div class="lane-controls">
+  <a class="chip" href="{{ request.url.remove_query_params('view').path }}?{{ request.url.remove_query_params('view').query }}" {% if not board %}aria-current="page"{% endif %}>{{ 'Lista' if es else 'List' }}</a>
+  <a class="chip" href="?{{ request.url.include_query_params(view='board').query }}" {% if board %}aria-current="page"{% endif %}>{{ 'Tablero' if es else 'Board' }}</a>
+  {% if board %}<select data-lane aria-label="{{ 'Columna' if es else 'Lane' }}">{% for lane in lanes %}<option value="{{ loop.index0 }}">{{ lane }}</option>{% endfor %}</select>{% endif %}
+</div>
 <div id="tasks-live" data-live="{{ 10 if any_running else 60 }}">
 {# GN-112: "N new for you · Mark all seen". Only static/needs-you.js knows what was seen, so it
    shows this bar; data-needs-you-live carries the fresh keys to the badges after a live update. #}
@@ -19,7 +26,7 @@
   <span class="needs-bar-text" data-needs-count data-one="{{ t.needs_you_one }}" data-fmt="{{ t.needs_you_new }}"></span>
   <button type="button" class="btn ghost small" data-needs-mark-all>{{ icon('check') }} {{ t.needs_mark_all }}</button>
 </div>
-{% if not tasks %}
+{% if not tasks and not pending %}
 <div class="empty-state" data-empty-state="tasks">
   <span class="empty-icon" aria-hidden="true">{{ icon('tasks') }}</span>
   <h3 class="empty-title">{{ t.empty_tasks_title }}</h3>
@@ -47,6 +54,12 @@
   <li class="task-row st-{{ x.status }} task-card{% if c.stale %} is-stale{% endif %}" data-live-key="task:{{ x.id }}"{% if c.needs_key %} data-needs-key="{{ c.needs_key }}"{% endif %}{% if c.snooze_key %} data-snooze-key="{{ c.snooze_key }}"{% endif %}{% if x.id in queue %} data-queue-id="{{ x.id }}" data-priority="{{ x.priority }}" data-parents="{{ x.predecessor_runs|select('in', queue)|join(' ') }}"{% endif %}>
     {% if x.id in queue %}<span class="queue-moves"><span class="queue-grip" aria-hidden="true">⠿</span></span>{% endif %}
     <div class="task-body">
+      {% if board and x.id in queue and queue|length > 1 %}
+      <div class="move-controls">
+        <button type="button" data-move="-1" aria-label="{{ 'Subir' if es else 'Move up' }} · {{ x.title }}">↑</button>
+        <button type="button" data-move="1" aria-label="{{ 'Bajar' if es else 'Move down' }} · {{ x.title }}">↓</button>
+      </div>
+      {% endif %}
       <div class="task-line1">
         <span class="st-glyph" aria-hidden="true"></span>
         <a class="task-title" href="/tasks/{{ x.id }}">{{ x.title }}</a>
@@ -81,9 +94,10 @@
   </li>
 {% endmacro %}
 {% if active %}
-<section><h3>{{ t.right_now }} <small class="muted">({{ active|length }})</small></h3>
+<section>{% if not board %}<h3>{{ t.right_now }} <small class="muted">({{ active|length }})</small></h3>
+{% endif %}
 {% if queue %}
-{% if queue|length > 1 %}<p class="muted small queue-help">{{ t.queue_drag_help }}</p>{% endif %}
+{% if queue|length > 1 and not board %}<p class="muted small queue-help">{{ t.queue_drag_help }}</p>{% endif %}
 <div class="queue-tools" id="queue-tools" data-version="{{ queue_version }}" data-csrf="{{ csrf }}"
      data-error="{{ t.queue_error }}"
      data-drop-chain="{{ t.queue_drop_chain }}" data-drop-priority="{{ t.queue_drop_priority }}"
@@ -92,17 +106,17 @@
   <span role="alert" id="queue-error"></span>
 </div>
 {% endif %}
-<ul class="task-list" data-snooze-list="active">{% for x in active %}{{ row(x) }}{% endfor %}</ul>
+{% if not board %}<ul class="task-list" data-snooze-list="active">{% for x in active %}{{ row(x) }}{% endfor %}</ul>{% endif %}
 </section>
 {% endif %}
 {# GN-109: every link and the search form keep the other filters (status, repo, agent, PR open, q);
    a new search or chip starts again at page 1. #}
-{% set base = {'status': status if status != 'all' else none, 'repo': repo or none, 'agent': agent or none,
+{% set base = {'view':'board' if board else none, 'status': status if status != 'all' else none, 'repo': repo or none, 'agent': agent or none,
                'pr': 'open' if pr else none, 'q': query or none} %}
 {% macro q(changes) -%}?{{ base|combine(changes)|dictsort|selectattr(1)|list|urlencode }}{%- endmacro %}
 {% if has_history %}
 <section id="history">
-  <div class="jobs-head"><h3>{{ t.history }}</h3></div>
+  {% if not board %}<div class="jobs-head"><h3>{{ t.history }}</h3></div>{% endif %}
   {# A plain GET form: works without scripts. On a phone it is pinned above the tab bar and
      "Filters" opens the chips (static/task-filters.js); without scripts the chips just show. #}
   <div class="task-search-bar{% if filters_on %} has-filters{% endif %}" id="task-search-bar">
@@ -146,8 +160,8 @@
     </div>
   </div>
   {% if history['items'] %}
-  <ul class="task-list" data-snooze-list="history">{% for x in history['items'] %}{{ row(x) }}{% endfor %}</ul>
-  {{ m.pager(history, base, '#history') }}
+  {% if not board %}<ul class="task-list" data-snooze-list="history">{% for x in history['items'] %}{{ row(x) }}{% endfor %}</ul>
+  {{ m.pager(history, base, '#history') }}{% endif %}
   {% else %}
   <div class="empty-state is-compact" data-empty-state="tasks-filtered">
     <p class="empty-title">{% if query %}{{ t.empty_tasks_search|format(query) }}{% else %}{{ t.empty_tasks_filtered }}{% endif %}</p>
@@ -158,6 +172,20 @@
   </div>
   {% endif %}
 </section>
+{% endif %}
+{% if board %}
+<div class="daily-board">
+{% for lane in lanes %}
+  {% set i = loop.index0 %}
+  <section><h3>{{ lane }} · {{ pending|length if not i else columns[i]|length }}</h3>
+    <ul class="task-list" data-snooze-list="lane-{{ i }}">
+      {% if not i %}{% for item in pending %}<li><a class="daily-row" href="{{ item.href }}"><span>{{ item.title }}<small>{{ item.repo }} · {{ item.key }}</small></span></a></li>{% endfor %}
+      {% else %}{% for x in columns[i] %}{{ row(x) }}{% endfor %}{% endif %}
+    </ul>
+  </section>
+{% endfor %}
+</div>
+{{ m.pager(history, base, '#history') }}
 {% endif %}
 </div>
 {# Outside #tasks-live: they bind again after every update (the queue; the Filters button). #}

@@ -13,7 +13,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, prompt_links, pwa, quotas, ranking_view, review_merge, task_card, task_defaults, task_filter
+from .. import daily, next_step, prompt_links, pwa, quotas, ranking_view, review_merge, task_card, task_defaults, task_filter
 from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
@@ -52,6 +52,7 @@ async def tasks_page(
     page_number: int = Query(1, alias="page"),
     ctx: AppContext = CTX,
 ):
+    board = request.query_params.get("view") == "board"
     tasks = ctx.store.all()
     queue = ordered_queue(tasks)
     active = [x for x in tasks if x.status == "running" or (x.status == "queued" and x.where != "local")] + queue
@@ -81,13 +82,22 @@ async def tasks_page(
     cards = {x.id: task_card.card(x, now, ctx.t, ctx.store.log_mtime(x.id) if x.status == "running" else None,
                                   pulls_by_repo)
              for x in shown}
+    columns = {i: [] for i in range(1, 5)}
+    if board:
+        for x in shown:
+            lane = 1 if x.status == "queued" else 2 if x.status == "running" else 3 if task_card.needs_owner(x) else 4
+            columns[lane].append(x)
+    pending = []
+    if board and not (agent or pr_on or status != "all"):
+        projects, _ = await ctx.hub.load()
+        pending = list(daily.pending(projects, tasks, query, repo))
     counts = {key: facets["status"].get(key, 0) for key in ("done", "no-changes", "failed", "cancelled", "sent")}
     # Chips list every repo and agent of the whole history (most tasks first) with the
     # count the page would show if picked, so a chip never vanishes while it is selected.
     by_total = sorted(all_repos, key=lambda name: -all_repos[name])
     agent_total = sorted(all_agents, key=lambda name: -all_agents[name])
     return ctx.page(
-        request, "tasks.html", "tasks", tasks=tasks, active=active, status=status,
+        request, "tasks.html", "tasks", tasks=tasks, active=active, board=board, pending=pending, columns=columns, status=status,
         repo=repo, repos={name: facets["repo"].get(name, 0) for name in by_total},
         agent=agent, agent_chips={name: facets["agent"].get(name, 0) for name in agent_total},
         pr=pr_on, pr_count=facets["pr"], pr_any=any(task_filter.pr_open(x) for x in everything),
@@ -296,6 +306,7 @@ async def task_new(
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
         shared=shared and bool(title or details), ask_in_chat=ask_in_chat,
         quota_line=quota_line, start_after=start_after,
+        evidence=await asyncio.to_thread(daily.evidence, ctx, history, daily.freshness(windows), time.time()),
         start_after_text=next_step.clock_text(start_after) if start_after else "",
     )
 
@@ -861,3 +872,49 @@ async def task_create(
     except UpdateInProgress as exc:
         raise HTTPException(503, ctx.t["update_testing"]) from exc
     return RedirectResponse(f"/tasks/{task.id}", status_code=303)
+
+
+@router.get("/home", response_class=HTMLResponse)
+@router.get("/inbox", response_class=HTMLResponse)
+@router.get("/agents", response_class=HTMLResponse)
+async def daily_page(request: Request, ctx: AppContext = CTX):
+    from .projects import owner_snooze_key
+
+    view = request.url.path.strip("/")
+    actions = []
+    errors = []
+    if view != "agents":
+        projects, errors = await ctx.hub.load()
+        for project in projects:
+            titles = [a.display_title for a in project.status.sections.owner_actions]
+            if titles:
+                actions.append(dict(key=owner_snooze_key(project.id, titles), group=1, title=titles[0],
+                                    kind="owner", since=project.pushed_at.timestamp() if project.pushed_at else 0,
+                                    href=f"/p/{project.id}?tab=next#owner-actions"))
+    return await asyncio.to_thread(_daily_view, request, ctx, view, actions, errors)
+
+
+def _daily_view(request, ctx, view, actions, errors):
+    now = time.time()
+    tasks = ctx.store.all()
+    windows = daily.capacity(ctx)
+    active = [x for x in tasks if x.status in ("running", "queued")]
+    done = sorted((x for x in tasks if x.finished_at and x.finished), key=lambda x: -x.finished_at)
+    extra = {}
+    if view == "agents":
+        extra.update(evidence=daily.evidence(ctx, tasks, windows, now), available=ctx.runner.agents_available(),
+                     usage={x["app"]: x["week"].total for x in ctx.token_usage()["apps"]})
+    elif view == "home":
+        extra.update(machines=ctx.machines.list_machines(refresh_local=False))
+    return ctx.page(request, "daily.html", view, view=view, now=now, active=active, recent=done[:25],
+                    decisions=sorted(actions + daily.decisions(ctx, tasks, windows, now),
+                                     key=lambda item: (item["group"], item["since"])),
+                    partial=bool(errors), windows=windows, **extra)
+
+
+@router.get("/commands")
+async def commands(ctx: AppContext = CTX):
+    projects, errors = await ctx.hub.load()
+    rows = [[p.status.name, f"/p/{p.id}"] for p in projects]
+    rows.extend([x.title, f"/tasks/{x.id}"] for x in ctx.store.all())
+    return JSONResponse({"rows": rows, "partial": bool(errors)}, headers={"Cache-Control": "no-store"})

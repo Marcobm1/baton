@@ -323,3 +323,39 @@ to these IDs; agents do not need to read it.
 
 ### Huo interface (UX)
 - [x] [GN-212] 2026-12-11 Apply Graphite to both themes and the installed app
+- [x] [GN-213] 2026-12-11 Simplify the chat composer on phones and desktop (after: GN-212)
+  Move secondary settings into a sheet. Keep permissions visible. Verify keyboard, Back, draft and 320 px layout.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-214] 2026-12-12 Fold tool activity and improve file diffs (after: GN-213)
+  Keep errors and pending approvals visible. Verify streamed updates, copy and per-file expansion on reload.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-215] 2026-12-12 Search the current conversation (after: GN-213)
+  Add previous and next matches. Check accented text, long history and return to the original scroll position.
+  Recommended: codex, gpt-6.2-astra, medium
+- [x] [GN-216] 2026-12-12 Share attention and capacity data across views (after: GN-212)
+  Reuse task, quota and approval readers. Test deduplication, stale readings, snooze and permissions.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-217] 2026-12-12 Build the daily home view (after: GN-216)
+  Show active work, decisions, recent completions and capacity. Verify first visit, return, offline and empty states.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-218] 2026-12-12 Build the agent overview (after: GN-216)
+  Show current tasks, runtime, usage, quota windows and historical results. Test unavailable providers.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-219] 2026-12-12 Explain agent suggestions before task creation (after: GN-218)
+  Show evidence and uncertainty. Test cold starts, ties, user overrides and unavailable agents.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-220] 2026-12-12 Unify the decision inbox (after: GN-216)
+  Group approvals, PRs, failures and alerts. Check deep links, expiry, seen counts and Later across pages.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-221] 2026-12-12 Add a five-column board beside the task list (after: GN-212)
+  Map existing states without changing execution. Verify filter parity, failed jobs, live changes and mobile lanes.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-222] 2026-12-12 Reorder queued work from the board (after: GN-221)
+  Reuse queue validation. Test keyboard controls, drag, conflicts and dependency order.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-223] 2026-12-12 Add a keyboard and mobile command palette (after: GN-217, GN-218, GN-220, GN-221)
+  Find projects, tasks and destinations. Test Ctrl/Cmd+K, mobile search, Escape, Back and draft preservation.
+  Recommended: codex, gpt-6.2-astra, high
+- [x] [GN-224] 2026-12-12 Verify the complete daily workflow (after: GN-214, GN-215, GN-219, GN-222, GN-223)
+  Run docs/huo-ux.md acceptance scenarios with both themes, languages and mobile and desktop layouts.
+  Recommended: codex, gpt-6.2-astra, high

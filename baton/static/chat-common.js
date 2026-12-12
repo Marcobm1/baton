@@ -1116,7 +1116,8 @@
   function diffBlock(d, unchangedTpl) {
     var wrap = document.createElement("div");
     wrap.className = "ag-block ag-diff-card";
-    var raw = diffLines(d.old, d.new).slice(0, 2000);
+    var allRows = diffLines(d.old, d.new);
+    var raw = allRows.slice(0, 2000);
     var oldNo = 0, newNo = 0, added = 0, removed = 0;
     var rows = raw.map(function (r) {
       var kind = r[0];
@@ -1142,6 +1143,10 @@
     pathEl.className = "ag-path";
     pathEl.textContent = d.path || "";
     head.appendChild(pathEl);
+    allRows.slice(raw.length).forEach(function (r) {
+      if (r[0] === "+") added++;
+      if (r[0] === "-") removed++;
+    });
     if (added || removed) {
       var stats = document.createElement("span");
       stats.className = "ag-diff-stats";
@@ -1196,6 +1201,29 @@
       table.appendChild(line);
     });
     flushGap();
+    var es = document.documentElement.lang === "es";
+    var toggle = el("button", "diff-toggle");
+    toggle.appendChild(icon("minus"));
+    toggle.type = "button";
+    toggle.setAttribute("aria-label", (es ? "Cambios en " : "Changes in ") + d.path);
+    toggle.setAttribute("aria-expanded", "true");
+    toggle.onclick = function () {
+      table.hidden = !table.hidden;
+      toggle.replaceChildren(icon(table.hidden ? "plus" : "minus"));
+      toggle.setAttribute("aria-expanded", String(!table.hidden));
+    };
+    head.prepend(toggle);
+    var copy = el("button", "diff-copy", es ? "Copiar" : "Copy");
+    copy.type = "button";
+    copy.onclick = function () {
+      window.BatonNotify.copy(d.new || "").then(function (ok) {
+        window.BatonNotify.toast(ok ? (es ? "Copiado" : "Copied") : window.BatonNotify.strings.failed);
+      });
+    };
+    head.appendChild(copy);
+    if (allRows.length > raw.length) {
+      table.appendChild(el("div", "ag-diff-gap", es ? "Vista parcial · 2000 líneas" : "Partial preview · 2000 lines"));
+    }
     wrap.appendChild(table);
     return wrap;
   }
@@ -1274,6 +1302,38 @@
     var chips = opts.chips || [];
     var labels = opts.labels || {};
     var chipEls = {};
+    var settings = root.querySelector("#cc-settings");
+    var trigger = root.querySelector("[data-cc-settings]");
+    var destination = root.querySelector("[data-cc-destination]");
+    var list = settings.querySelector(".cc-settings-list");
+    var back = settings.querySelector("[data-cc-back]");
+    var watch = window.BatonBack ? window.BatonBack.follow(function () { close(true); }) : function () {};
+
+    // Advanced pickers share the original controls, current values and handlers.
+    // The modal owns Back on Android. Inline pickers use the app's CloseWatcher.
+    trigger.addEventListener("click", function () {
+      close(false);
+      settings.showModal();
+    });
+    function dismiss() {
+      close(false);
+      if (settings.open) settings.close();
+      trigger.focus({preventScroll: true});
+    }
+    settings.querySelector("[data-cc-close]").addEventListener("click", dismiss);
+    back.addEventListener("click", function () { close(true); });
+    settings.addEventListener("cancel", function (event) {
+      event.preventDefault();
+      if (openId) close(true);
+      else dismiss();
+    });
+    settings.addEventListener("click", function (event) {
+      if (event.target !== settings) return;
+      var rect = settings.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right ||
+          event.clientY < rect.top || event.clientY > rect.bottom) dismiss();
+    });
+
     var openId = "";
 
     chips.forEach(function (cfg) {
@@ -1290,6 +1350,7 @@
 
     function close(restoreFocus) {
       if (!openId) return;
+      watch(false);
       var prev = chipEls[openId];
       if (prev) prev.setAttribute("aria-expanded", "false");
       openId = "";
@@ -1297,6 +1358,12 @@
         popover.hidden = true;
         popover.innerHTML = "";
         popover.style.left = "";
+        if (settings.contains(popover)) {
+          form.appendChild(popover);
+          list.hidden = false;
+          back.hidden = true;
+          if (!restoreFocus) settings.close();
+        }
       }
       if (restoreFocus) {
         var box = root.querySelector("[data-text]");
@@ -1306,7 +1373,7 @@
     }
 
     function positionPopover(btn) {
-      if (!popover || !form || !btn) return;
+      if (!popover || !form || !btn || settings.open) return;
       if (window.innerWidth < 600) {
         popover.style.left = "";
         return;
@@ -1426,6 +1493,14 @@
       if (openId && openId !== id && chipEls[openId]) {
         chipEls[openId].setAttribute("aria-expanded", "false");
       }
+      if (list.contains(btn)) {
+        if (!settings.open) settings.showModal();
+        list.hidden = true;
+        back.hidden = false;
+        settings.appendChild(popover);
+      } else {
+        watch(true);
+      }
       openId = id;
       btn.setAttribute("aria-expanded", "true");
       popover.innerHTML = "";
@@ -1467,6 +1542,9 @@
         btn.classList.toggle("is-bad", tone === "bad");
         btn.classList.toggle("is-accent", tone === "accent");
         btn.innerHTML = "";
+        if (list.contains(btn) && cfg.title && cfg.title !== text) {
+          btn.appendChild(mk("span", "cc-setting-name", cfg.title));
+        }
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
         var caret = btn.appendChild(mk("span", "cc-chip-caret"));
@@ -1474,6 +1552,12 @@
         btn.title = locked ? ((cfg.title || "") + " · " + (labels.locked || "Locked")) : (cfg.title || text);
         if (locked && openId === cfg.id) close(false);
       });
+      var parts = ["agent", "folder", "goal"].map(function (id) {
+        var chip = chipEls[id];
+        if (!chip || chip.hidden || (id === "goal" && !chip.classList.contains("is-warn"))) return "";
+        return chip.querySelector(".cc-chip-label").textContent;
+      }).filter(Boolean);
+      destination.textContent = destination.title = parts.join(" · ");
     }
 
     chips.forEach(function (cfg) {
@@ -1487,7 +1571,7 @@
     });
 
     document.addEventListener("click", function (ev) {
-      if (!openId || !popover) return;
+      if (!openId || !popover || settings.open) return;
       if (popover.contains(ev.target)) return;
       var btn = chipEls[openId];
       if (btn && btn.contains(ev.target)) return;
@@ -1533,6 +1617,7 @@
 
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
+        if (settings.open) return;
         if (openId) {
           ev.preventDefault();
           close(true);
@@ -1836,7 +1921,7 @@
       var hide = mode !== "all" && !(open || (mode === "fold" && t.failed));
       btn.setAttribute("aria-expanded", hide ? "false" : "true");
       tops.forEach(function (top) {
-        top.classList.toggle("ag-folded", hide && !(mode === "problems" && failedIn(top)));
+        top.classList.toggle("ag-folded", hide && !failedIn(top) && !top.querySelector(".ag-perm-actions button:enabled"));
       });
     }
     function finish(ms) {
@@ -1928,7 +2013,21 @@
       if (showToolName && ev.name && ev.name !== ev.title) body.appendChild(toolBlock("tool", ev.name));
       var shown = String(ev.title || "").trim();
       if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input));
-      (ev.diffs || []).forEach(function (d) { body.appendChild(diffBlock(d, T.diff_unchanged)); });
+      var files = new Map();
+      (ev.diffs || []).forEach(function (d) {
+        var path = d.path || "";
+        if (!files.has(path)) files.set(path, []);
+        files.get(path).push(d);
+      });
+      files.forEach(function (changes) {
+        var group = body;
+        if (changes.length > 1) {
+          group = el("details", "ag-file-group");
+          group.appendChild(el("summary", "", changes[0].path + " · " + changes.length));
+          body.appendChild(group);
+        }
+        changes.forEach(function (d) { group.appendChild(diffBlock(d, T.diff_unchanged)); });
+      });
       if (ev.output) body.appendChild(toolBlock(T.output || "Result", ev.output));
       if (body.childNodes.length) card.appendChild(body);
       // Like Claude Code: an edit shows its diff straight away; reads and commands stay folded.
@@ -2880,4 +2979,94 @@
     try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) {}
     location.href = "/chat?agent=" + encodeURIComponent(sw.value);
   });
+})();
+
+// GN-215. Ranges leave rendered Markdown, streaming updates and copy handlers intact.
+(function () {
+  const panel = document.querySelector(".thread-find");
+  const log = document.querySelector("[data-log]");
+  const scroll = document.querySelector("[data-chat-scroll]");
+  if (!panel || !log || !scroll) return;
+  const input = panel.querySelector("input");
+  const [prev, next, exit] = panel.querySelectorAll("button");
+  const fold = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  let hits = [], index = 0, top, expanded, timer;
+  const back = window.BatonBack.follow(close);
+  function close() {
+    clearTimeout(timer);
+    back(false);
+    if (expanded) expanded.classList.add("is-folded");
+    panel.hidden = true;
+    input.value = "";
+    hits = [];
+    if (CSS.highlights) CSS.highlights.delete("thread-match");
+    document.querySelector(".chat-menu-trigger").focus({preventScroll:true});
+    scroll.scrollTop = top;
+  }
+  function show(delta) {
+    if (expanded) expanded.classList.add("is-folded");
+    expanded = null;
+    if (CSS.highlights) CSS.highlights.delete("thread-match");
+    prev.disabled = next.disabled = !hits.length;
+    index = hits.length ? (index + delta + hits.length) % hits.length : 0;
+    panel.querySelector("output").textContent = hits.length ? (index + 1) + "/" + hits.length : "0";
+    if (!hits.length) return;
+    const r = hits[index], parent = r.startContainer.parentElement;
+    expanded = parent.closest(".is-folded");
+    if (expanded) expanded.classList.remove("is-folded");
+    if (CSS.highlights) CSS.highlights.set("thread-match", new Highlight(r));
+    else parent.scrollIntoView({block:"center"});
+    scroll.scrollTop += r.getBoundingClientRect().top - scroll.getBoundingClientRect().top - scroll.clientHeight / 3;
+  }
+  function search() {
+    const query = fold(input.value.trim());
+    hits = [];
+    index = 0;
+    if (query) log.querySelectorAll(".msg-body").forEach(body => {
+      const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+      for (let node; (node = walker.nextNode());) {
+        if (node.parentElement.closest("button,[hidden]")) continue;
+        const text = fold(node.data);
+        let offsets;
+        if (text.length !== node.length) {
+          offsets = [];
+          for (let i=0; i<node.length; i++) if (fold(node.data[i])) offsets.push(i);
+          offsets.push(node.length);
+        }
+        for (let i=text.indexOf(query); i>=0; i=text.indexOf(query,i+query.length)) {
+          const r = new Range();
+          r.setStart(node, offsets ? offsets[i] : i);
+          r.setEnd(node, offsets ? offsets[i+query.length] : i+query.length);
+          hits.push(r);
+        }
+      }
+    });
+    show(0);
+  }
+  document.querySelector("[data-find-chat]").onclick = () => {
+    document.querySelector("[data-chat-menu]").open = false;
+    top = scroll.scrollTop;
+    panel.hidden = false;
+    back(true);
+    input.focus();
+    search();
+  };
+  input.oninput = search;
+  next.onclick = () => show(1);
+  prev.onclick = () => show(-1);
+  exit.onclick = close;
+  panel.onkeydown = e => {
+    if (e.key === "Escape" || (e.key === "Enter" && e.target === input)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") close();
+      else show(e.shiftKey ? -1 : 1);
+    }
+  };
+  new MutationObserver(() => {
+    if (panel.hidden) return;
+    clearTimeout(timer);
+    timer = setTimeout(search, 180);
+  }).observe(log, {childList:true, characterData:true, subtree:true});
+  window.addEventListener("pagehide", () => { if (!panel.hidden) close(); });
 })();

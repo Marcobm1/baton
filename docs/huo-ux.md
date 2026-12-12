@@ -102,3 +102,33 @@ Capture the same data before and after each change. Check these outcomes:
 - Run the standard suite, opt-in browser checks, Ruff, JavaScript syntax checks
   and the status validator. Keep a working list route and existing deep links
   during rollout so a single feature can be reverted independently.
+
+## Implementation and verification · 2026-12-12
+
+- The existing project route remains at `/`. The sidebar and More menu link
+  to `/home`, `/agents` and `/inbox`. The command palette loads titles and
+  internal links on demand, without storing queries. Chat search only examines
+  loaded message text. Its highlights do not replace Markdown or copy handlers.
+- Home uses the last rendered foreground visit as its lower bound. The live
+  region only swaps on success and the existing connection indicator reports
+  outages. Only the initial render advances the device cursor. Each tab keeps
+  its initial boundary until navigation. The latest five results link to history.
+- The task badge counts unseen task decisions. The inbox also shows chat
+  approvals, project actions and alerts. Expiring decisions cannot be deferred.
+  A new failure gets its own run key. Machine alert settings stay on Machines.
+- Quota windows over one hour old or past reset do not count as evidence.
+  Never compare percentages between providers. The comparison uses explicit
+  human ratings out of ten for similar task titles in the last 30 days.
+  Require three samples each for two available agents with known capacity
+  above 10% and a unique leader. Missing evidence, including local quota, is
+  labelled. The form never changes the chosen radio button on this basis.
+- Select Board at `/tasks?view=board`. Both views use the same history page
+  and filters. Active work stays complete so reordering sees the whole queue.
+  Pending excludes owner actions, unmet dependencies and mapped runs. Finished
+  includes failed and cancelled outcomes with links to the run. Returning to
+  `/tasks` always restores the original list.
+- Run `BATON_VISUAL_SMOKE=1 pytest tests/test_daily.py tests/test_chat_browser.py
+  tests/test_queue_edits_browser.py tests/test_chat_settings_browser.py`.
+  The fixtures use a loopback server and no executing agents. Browser emulation
+  covers narrow screens and the native dialog close request. Device-specific
+  keyboard and system Back gestures still merit a physical phone check.

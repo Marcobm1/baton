@@ -57,7 +57,7 @@ def test_next_for_you_is_oldest_first_without_the_current_task():
     now = time.time()
     tasks = [
         _task("new", status="done", pr_url=PR, finished_at=now - 60),
-        _task("old", status="done", pr_url=PR, finished_at=now - 3600),
+        _task("old", status="done", pr_url="https://github.com/u/demo/pull/6", finished_at=now - 3600),
         _task("gate", status="queued", message=GATE, created_at=now - 600),
         _task("merged", status="done", pr_url=PR, merged=True, finished_at=now - 9000),
         _task("failed", status="failed", finished_at=now - 9000),

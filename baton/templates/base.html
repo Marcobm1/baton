@@ -53,7 +53,11 @@
 {% macro icon(name) -%}
 <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-{%- if name == 'projects' %}<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>
+{%- if name == 'home' %}<path d="M3 10l9-7 9 7v11h-7v-7h-4v7H3z"/>
+{%- elif name == 'inbox' %}<path d="M3 14l4-10h10l4 10v6H3zM3 14h6l1 3h4l1-3h6"/>
+{%- elif name == 'agents' %}<rect x="3" y="6" width="18" height="14" rx="4"/><path d="M12 3v3M8 12v2m8-2v2"/>
+{%- elif name == 'find' %}<circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+{%- elif name == 'projects' %}<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>
 {%- elif name == 'tasks' %}<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/>
 {%- elif name == 'quotas' %}<path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/><path d="M4 19h16"/>
 {%- elif name == 'models' %}<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M10 10h4v4h-4z"/><path d="M9.5 3v3.5M14.5 3v3.5M9.5 17.5V21M14.5 17.5V21M3 9.5h3.5M3 14.5h3.5M17.5 9.5H21M17.5 14.5H21"/>
@@ -116,10 +120,13 @@
 {%- endmacro %}
 {# Daily work first, then the system pages. On a phone the first four are
    tabs and the rest sit behind "More". #}
-{% set sections = [('projects', '/', t.projects), ('tasks', '/tasks', t.tasks_nav),
+{% set es = lang == 'es' %}
+{% set search = 'Buscar en Huo' if es else 'Search Huo' %}
+{% set sections = [('home','/home','Inicio' if es else 'Home'), ('projects', '/', t.projects), ('tasks', '/tasks', t.tasks_nav),
                    ('chat', '/chat', t.chat_nav), ('townhall', '/townhall', t.townhall_nav),
                    ('quotas', '/quotas', t.quotas), ('models', '/models', t.models_nav),
-                   ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking)] %}
+                   ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking),
+                   ('inbox','/inbox','Bandeja' if es else 'Inbox'), ('agents','/agents','Agentes' if es else 'Agents')] %}
 {% set system_keys = ['quotas', 'models', 'machines', 'ranking'] %}
 {% set tab_keys = ['projects', 'tasks', 'chat', 'quotas'] %}
 {% set nav_label = namespace(text=title) %}
@@ -138,6 +145,7 @@
       </button>
     </div>
     {% set alert_n = active_alerts_count() if active_alerts_count is defined else 0 %}
+    <button type="button" class="daily-search" data-palette aria-label="{{ search }}" title="{{ search }} · Ctrl K">{{ icon('find') }}<span class="side-text">{{ search }}</span></button>
     <nav id="side-nav" class="side-nav" aria-label="{{ t.nav_panel }}">
       {% for key, href, label in sections %}
       {% if key == system_keys[0] %}<hr class="side-sep">{% endif %}
@@ -166,6 +174,7 @@
     <a class="brand mobile-brand" href="/" aria-label="{{ title }}" title="{{ title }}"><span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="28" height="28"></span></a>
     <div class="mobile-loc">{% block mobile_loc %}<span class="mobile-loc-cur">{{ nav_label.text }}</span>{% endblock %}</div>
     <div class="mobile-top-right">
+      <button type="button" class="daily-search" data-palette aria-label="{{ search }}">{{ icon('find') }}</button>
       {{ conn_status('mobile') }}
       <button type="button" class="theme-cycle" data-theme-cycle
               data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
@@ -233,6 +242,15 @@
   <button type="button" role="menuitem" data-snooze-for="change">{{ t.snooze_change }}</button>
   <button type="button" role="menuitem" data-snooze-for="dismiss">{{ t.snooze_dismiss }}</button>
 </div>
+<dialog id="commands" aria-label="{{ search }}">
+  <div><input type="search" autocomplete="off" placeholder="{{ search }}" aria-label="{{ search }}"><button type="button" aria-label="{{ 'Cerrar' if es else 'Close' }}">×</button></div>
+  <nav aria-label="{{ search }}">
+    {% for key, href, label in sections %}<a href="{{ href }}">{{ label }}</a>{% endfor %}
+    <a href="/tasks/new">{{ t.task_button }}</a><a href="/chat?new=1">{{ t.chat_new }}</a>
+  </nav>
+  <output></output>
+</dialog>
+<script src="/static/daily.js?v={{ css_v }}" defer></script>
 <script src="/static/theme.js?v={{ css_v }}" defer></script>
 <script src="/static/needs-you.js?v={{ css_v }}" defer></script>
 </body>

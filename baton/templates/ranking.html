@@ -29,6 +29,7 @@
 {% macro score(value) -%}{{ '%.1f'|format(value) if value is not none else '—' }}{%- endmacro %}
 
 <div class="page-head ranking-head"><h2>{{ t.ranking }}</h2>
+  <a class="chip" href="/ranking/evidence">{{ t.evidence }}</a>
   <nav class="chips" aria-label="{{ t.origin }}">
     {% for value, label in [('all', t.all_origins), ('task', t.baton_task), ('delegation', t.delegation)] %}
     <a class="chip" href="{{ q({'origin': value, 'page': none, 'model': none}) }}"{% if value == origin %} aria-current="true"{% endif %}>{{ label }}</a>

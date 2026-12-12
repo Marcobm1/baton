@@ -183,3 +183,33 @@ follow-up actions keep their normal confirmation paths. No automatic retries.
 
 Run tests/test_workspace_daily.py with BATON_VISUAL_SMOKE=1 and Chromium for the
 browser cases. Use a disposable profile for tests and never seed real drafts.
+
+## WS-07 - Compare agents
+
+Open Ranking or New task, then Compare agents. Choose the permission group,
+repository and specialty. These filters never edit the task, run a provider,
+change permissions or guarantee availability. Local repository tasks only.
+Exclude inbox work, automatic fix rounds, incomplete times, cancellations,
+cloud work and no-change runs. The outcome is done versus failed, not quality,
+merge status or causation. The first matching title keyword group wins
+(tests, docs, UI, fixes, other). A median rework rating uses only structured
+review scores. Missing scores stay blank. Duration includes failed attempts.
+
+Within each permission group freeze training immediately before the final
+20% of starts, including ties in validation. Exclude overlapping work from
+training. For each observed agent with prior data, compare its Laplace-smoothed
+completion rate with a repository and specialty estimate shrunk toward that
+rate with five prior observations. Brier is mean squared probability error.
+This tests probability estimates, not the unobserved outcome of reassigning
+work. The validation panel always covers the entire permission group.
+
+A suggestion requires at least 20 scored cases, lower contextual error,
+and at least two agents with five relevant observations each. The highest
+lower Wilson bound must exceed the other eligible upper bounds (95%, rounded).
+These are descriptive safeguards, not proof of superiority. The selected
+sample determines the displayed rates. Review the alternatives manually.
+
+Quota demand extrapolates mean use since window start to reset. Require
+an official reading within 15 minutes, a known reset, positive use and
+at least 10% elapsed in a five-hour or weekly window. Unknown otherwise.
+No quota history is stored. Local models have no provider forecast.

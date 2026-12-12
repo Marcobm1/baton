@@ -314,6 +314,13 @@ class TaskStore:
             """).fetchall()
         return [_task_from_row(row) for row in rows]
 
+    def evidence_history(self):
+        from .evidence import history
+
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            return history(conn)
+
     def search_titles(self, query: str):
         """Return navigation metadata only, never prompts or conversation bodies."""
         words = query.casefold().split()

@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import ranking_view
+from .. import evidence, quotas, ranking_view
 from ..ranking import CRITERIA, historical_score
 from .deps import CTX, AppContext
 
@@ -34,6 +34,23 @@ def ranking_page(request: Request, origin: Literal["all", "delegation", "task"] 
         stats=ranking_view.summary(rows, jobs, view),
         pending_count=len(ranking_view.job_list(jobs, "pending", model)),
         jobs=ranking_view.paginate(listed, page_number, ranking_view.PER_PAGE_JOBS),
+    )
+
+
+@router.get("/ranking/evidence", response_class=HTMLResponse)
+def agent_evidence(request: Request, group: Literal["full", "review"] = "review",
+                   repo: str = "", topic: str = "", ctx: AppContext = CTX):
+    runs = ctx.store.evidence_history()
+    repos = sorted({r.repo for r in runs})
+    if topic and topic not in {*evidence.TOPICS, "other"}:
+        raise HTTPException(422, "Unknown specialty")
+    rows, check, pick = evidence.compare(runs, group, repo, topic)
+    windows = quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
+    return ctx.page(
+        request, "evidence.html", "ranking", rows=rows, check=check, pick=pick,
+        repo=repo, repos=sorted(set(repos) | ({repo} if repo else set())), group=group,
+        topic=topic, windows=[(w, evidence.forecast(w)) for w in windows
+                             if (w["provider"] == "opencode") == (group == "review")],
     )
 
 

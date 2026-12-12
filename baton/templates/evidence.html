@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ t.evidence }} · {{ title }}{% endblock %}
+{% block styles %}
+<style>
+.evidence-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem;align-items:end}
+.evidence-filters label {min-width:0}
+.evidence-filters select {width:100%;margin-top:.35rem}
+.evidence-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem;margin-block:1rem}
+.evidence-list .kpi {gap:.55rem}
+</style>
+{% endblock %}
+{% block main %}
+{% set es = lang == 'es' %}
+{% set unknown = 'Sin datos suficientes' if es else 'Insufficient data' %}
+<div class="page-head"><h2>{{ t.evidence }}</h2><a class="chip" href="/ranking">{{ t.ranking }}</a></div>
+<form class="card evidence-filters" method="get">
+  <label>{{ 'Permisos' if es else 'Permissions' }}
+    <select name="group">
+      <option value="review" {% if group == 'review' %}selected{% endif %}>{{ 'Con revisión' if es else 'Reviewed' }}</option>
+      <option value="full" {% if group == 'full' %}selected{% endif %}>{{ 'Acceso completo' if es else 'Full access' }}</option>
+    </select>
+  </label>
+  <label>{{ 'Repositorio' if es else 'Repository' }}
+    <select name="repo"><option value="">{{ 'Todos' if es else 'All' }}</option>
+    {% for r in repos %}<option {% if r == repo %}selected{% endif %} value="{{ r }}">{{ r }}</option>{% endfor %}</select>
+  </label>
+  <label>{{ 'Especialidad' if es else 'Specialty' }}
+    <select name="topic">
+    {% for key, label in [('', 'Todas' if es else 'All'), ('tests', 'Pruebas' if es else 'Tests'), ('docs', 'Documentación' if es else 'Docs'), ('ui', 'Interfaz' if es else 'UI'), ('fix', 'Correcciones' if es else 'Fixes'), ('other', 'Otras' if es else 'Other')] %}
+      <option value="{{ key }}" {% if topic == key %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+    </select>
+  </label>
+  <button class="btn" type="submit">{{ 'Comparar' if es else 'Compare' }}</button>
+</form>
+<p>{% if pick %}{{ 'Sugerencia por intervalo de finalización' if es else 'Suggested by completion interval' }} · <b>{{ pick }}</b>
+{% else %}{{ 'Sin evidencia suficiente para recomendar un agente.' if es else 'Not enough evidence to recommend an agent.' }}{% endif %}</p>
+<div class="evidence-list">
+{% for r in rows %}
+  <article class="kpi">
+    <b>{{ r.agent }}</b>
+    <strong>{{ (100*r.wins/r.n)|round|int }}% <small>{{ r.wins }}/{{ r.n }}</small></strong>
+    <span>{{ 'Finalizadas · IC del 95 %' if es else 'Completed · 95% CI' }} · {{ r.lo }}–{{ r.hi }}%</span>
+    <span>{{ 'Mediana' if es else 'Median' }} · {{ r.seconds//60 }} min {{ r.seconds%60 }} s</span>
+    <span>{{ 'Sin retoques' if es else 'Rework score' }} · {% if r.rated %}{{ r.rework }}/10 (n={{ r.rated }}){% else %}—{% endif %}</span>
+  </article>
+{% else %}<p>{{ unknown }}</p>{% endfor %}
+</div>
+<p class="small muted">{{ 'Tareas locales completadas o fallidas, agrupadas por palabras del título. Un 10 significa que no hubo que retocar la entrega. La dificultad puede variar. Comprueba disponibilidad y permisos en la tarea. Tu selección se mantiene.' if es else 'Completed or failed local tasks, grouped by title keywords. A 10 means no edits needed. Difficulty may vary. Check availability and permissions in the task. Your selection stays unchanged.' }}</p>
+<section class="card">
+  <h3>{{ 'Validación histórica del grupo de permisos' if es else 'Historical validation by permission group' }}</h3>
+  {% if check %}
+  <p>{{ 'Último 20 % · casos evaluados' if es else 'Last 20% · evaluated cases' }} {{ check.n }}/{{ check.held }}</p>
+  <p>{{ 'Error de Brier · menor es mejor' if es else 'Brier score · lower is better' }}</p>
+  <p>{{ 'Solo agente' if es else 'Agent only' }} <b>{{ '%.4f'|format(check.baseline) }}</b> · {{ 'Con repositorio y especialidad' if es else 'With repository and specialty' }} <b>{{ '%.4f'|format(check.contextual) }}</b></p>
+  {% else %}<p>{{ unknown }}</p>{% endif %}
+  <p class="small muted">{{ 'Solo se conoce el resultado del agente que trabajó. Se exigen 20 casos de validación, menor error y al menos dos agentes con cinco tareas cada uno y un líder con intervalo separado.' if es else 'Only the assigned agent’s outcome is known. Requires 20 validation cases, lower error, at least two agents with five tasks each and a leader with a separate interval.' }}</p>
+</section>
+<section class="card">
+  <h3>{{ t.quotas }}</h3>
+  <p class="small muted">{{ 'Consumo observado y demanda estimada al reinicio si se mantiene el ritmo. Una proyección superior al 100 % indica riesgo de agotamiento.' if es else 'Observed usage and estimated demand at reset at the same pace. Over 100% indicates risk of exhaustion.' }}</p>
+  {% for w, estimate in windows %}
+    <p><b>{{ w.provider }} · {{ w.kind }}</b> · {% if estimate is none %}{{ unknown }}{% else %}{{ w.used }}% → ≈ {{ estimate }}%{% endif %}</p>
+  {% else %}<p>{{ unknown }}</p>{% endfor %}
+</section>
+{% endblock %}

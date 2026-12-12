@@ -5,6 +5,7 @@
 {% block refresh %}<noscript><meta http-equiv="refresh" content="{{ 10 if any_running else 300 }}"></noscript>{% endblock %}
 {% block main %}
 {% import "_macros.html" as m with context %}
+{% if not live_only %}
 <div class="page-head">
   <h2>{{ t.tasks_nav }}</h2>
   <div class="page-head-actions">
@@ -12,6 +13,7 @@
     <a class="btn" href="/tasks/new">{{ icon('plus') }} {{ t.task_button }}</a>
   </div>
 </div>
+{% endif %}
 <div id="tasks-live" data-live="{{ 10 if any_running else 60 }}">
 {# GN-112: "N new for you · Mark all seen". Only static/needs-you.js knows what was seen, so it
    shows this bar; data-needs-you-live carries the fresh keys to the badges after a live update. #}
@@ -160,7 +162,9 @@
 </section>
 {% endif %}
 </div>
+{% if not live_only %}
 {# Outside #tasks-live: they bind again after every update (the queue; the Filters button). #}
 <script src="/static/task-queue.js?v={{ css_v }}" defer></script>
 <script src="/static/task-filters.js?v={{ css_v }}" defer></script>
+{% endif %}
 {% endblock %}

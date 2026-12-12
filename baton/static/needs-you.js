@@ -37,6 +37,28 @@
   var shell = document.querySelector("[data-needs-you]");
   if (!shell) return;
 
+  // Use server time remaining, even when the phone clock is off.
+  var countdownTimer;
+  function countdown() {
+    clearTimeout(countdownTimer);
+    if (document.hidden) return;
+    var ticking = false;
+    document.querySelectorAll(".attn-wait[data-remaining]").forEach(function (el) {
+      if (!el.deadline) el.deadline = Date.now() + Number(el.dataset.remaining) * 1000;
+      var seconds = Math.max(0, Math.ceil((el.deadline - Date.now()) / 1000));
+      var time = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+      el.textContent = seconds ? fmt(el.dataset.left, time) : el.dataset.expired;
+      el.classList.toggle("deadline-soon", seconds <= 90);
+      if (seconds) ticking = true;
+    });
+    if (ticking) countdownTimer = setTimeout(countdown, 1000);
+  }
+  if (document.getElementById("projects-live")) {
+    document.addEventListener("baton:live", countdown);
+    document.addEventListener("visibilitychange", countdown);
+    countdown();
+  }
+
   function keys() { return (shell.dataset.needsYou || "").split(" ").filter(Boolean); }
 
   function readSeen() {
@@ -98,6 +120,7 @@
   var menu = document.getElementById("snooze-menu");
   var menuFor = null;      // the button that opened the menu
   var menuKey = "";        // the key it puts off (the button may be swapped while the menu is open)
+  var expandedAttention = false;
   var openLists = {};      // which "Snoozed (N)" folds are open, by list name (survives live swaps)
 
   function stateText(entry) {
@@ -155,6 +178,13 @@
     writeSnooze(map);
   }
 
+  document.addEventListener("click", function (event) {
+    var toggle = event.target.closest("[data-attention-expand]");
+    if (!toggle) return;
+    expandedAttention = !expandedAttention;
+    paint();
+  });
+
   function paintSnooze(map) {
     var m = menu ? menu.dataset : {};
     document.querySelectorAll("[data-snooze-key]").forEach(function (item) {
@@ -200,6 +230,19 @@
       if (!list) return;
       var n = list.querySelectorAll(":scope > :not(.snooze-fold):not(.is-snoozed)").length;
       if (count.textContent !== String(n)) count.textContent = String(n);
+      var toggle = box.querySelector("[data-attention-expand]");
+      if (!toggle) return;
+      var visible = 0;
+      list.querySelectorAll(".attn-row").forEach(function (row) {
+        var deferred = row.classList.contains("is-snoozed");
+        if (!deferred) visible++;
+        // Time-limited requests have no snooze key and always stay visible.
+        row.hidden = !deferred && !expandedAttention && visible > 8 && row.hasAttribute("data-snooze-key");
+      });
+      var urgent = list.querySelectorAll(".attn-row:not([data-snooze-key])").length;
+      toggle.hidden = n <= Math.max(8, urgent);
+      toggle.setAttribute("aria-expanded", String(expandedAttention));
+      toggle.textContent = expandedAttention ? toggle.dataset.less : toggle.dataset.more;
     });
     document.querySelectorAll("[data-next-for-you]").forEach(function (nav) {
       var shown = false;

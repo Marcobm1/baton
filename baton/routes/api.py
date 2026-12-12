@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse, Response
 
 from .. import pwa, quotas
@@ -37,6 +37,19 @@ def tasks_overview(tasks, queue_info: dict) -> dict:
     finished = sorted((t for t in tasks if t.finished),
                       key=lambda t: t.finished_at or t.created_at, reverse=True)[:FINISHED_SHOWN]
     return {"running": running, "queued": queued, "finished": [_task_row(t) for t in finished]}
+
+
+@router.get("/api/workspace-search")
+async def workspace_search(q: str = Query("", max_length=100), ctx: AppContext = CTX):
+    """Session-only jump targets. Do not extend read-only token permissions."""
+    words = q.strip().casefold().split()
+    if not words:
+        return JSONResponse({"projects": [], "tasks": []}, headers={"Cache-Control": "no-store"})
+    (projects, _), tasks = await asyncio.gather(
+        ctx.hub.load(), asyncio.to_thread(ctx.store.search_titles, q.strip()))
+    matches = [{"id": p.id, "title": p.status.name, "repo": p.repo} for p in projects
+               if all(word in f"{p.status.name} {p.repo} {p.id}".casefold() for word in words)]
+    return JSONResponse({"projects": matches[:6], "tasks": tasks}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/projects")

@@ -66,13 +66,19 @@
     }
   }
 
+  var checking = false;
   function poll() {
-    if (document.hidden) return;
-    fetch("/api/machines", { cache: "no-store" })
+    if (document.hidden || checking) return;
+    checking = true;
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 12000);
+    fetch("/api/machines", { cache: "no-store", signal: controller.signal })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { if (j && Array.isArray(j.machines)) j.machines.forEach(updateCard); })
-      .catch(function () {});
+      .catch(function () { /* The global connection indicator reports network errors. */ })
+      .finally(function () { clearTimeout(timeout); checking = false; });
   }
 
+  document.addEventListener("visibilitychange", poll);
   setInterval(poll, 5000);
 })();

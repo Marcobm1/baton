@@ -405,6 +405,12 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # Durable AttemptKey link for policy-governed Town Hall orchestration tasks (HU-01).
         conn.execute("ALTER TABLE tasks ADD COLUMN policy_key TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_policy_key ON tasks(policy_key)")
+    # Narrow indexes for list pages. Avoid reading large prompt, review and summary fields.
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_history_repo ON tasks(repo, status, created_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_history_agent ON tasks("
+                 "CASE WHEN where_kind='cloud' THEN 'cloud' ELSE agent END, status, created_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_history_pr ON tasks(created_at DESC, status) "
+                 "WHERE pr_url != '' AND merged = 0")
     if "start_from" not in cols:
         # GN-86: the open PR branch a follow-up starts from ("" = the base branch).
         conn.execute("ALTER TABLE tasks ADD COLUMN start_from TEXT NOT NULL DEFAULT ''")

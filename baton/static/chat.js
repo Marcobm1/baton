@@ -555,12 +555,22 @@
     text.disabled = !ready();
     updateContextMeter();
   }
+  var modelCheck = false;
+  var lastModels = "", idleChecks = 0;
   function refresh() {
-    if (busy) return;
-    fetch("/api/models", { cache: "no-store" })
+    if (busy || document.hidden || modelCheck) return;
+    modelCheck = true;
+    var controller = new AbortController();
+    var timeout = setTimeout(function () { controller.abort(); }, 12000);
+    fetch("/api/models", { cache: "no-store", signal: controller.signal })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (view) {
         if (!view) return;
+        var signature = JSON.stringify(view.models.map(function (m) {
+          return [m.id, m.status, m.ctx, m.abliterated, m.uses_gpu];
+        }));
+        idleChecks = signature === lastModels ? idleChecks + 1 : 0;
+        lastModels = signature;
         view.models.forEach(function (m) {
           var o = modelSel.querySelector('option[value="' + CSS.escape(m.id) + '"]');
           if (o) {
@@ -573,7 +583,12 @@
         showState();
         syncHarnessUi();
       })
-      .catch(function () {});
+      .catch(function () { idleChecks = 0; })
+      .finally(function () {
+        clearTimeout(timeout);
+        modelCheck = false;
+        scheduleModels();
+      });
   }
   function setBusy(on) {
     syncSend();
@@ -1078,5 +1093,23 @@
     text.focus();
   }
   composer.sync();
-  setInterval(function () { if (!document.hidden) refresh(); }, 4000);
+  var modelTimer;
+  function scheduleModels() {
+    clearTimeout(modelTimer);
+    if (document.hidden) return;
+    var slow = idleChecks >= 3 && option().dataset.status !== "loading";
+    modelTimer = setTimeout(function () {
+      if (busy) scheduleModels();
+      else refresh();
+    }, slow ? 20000 : 4000);
+  }
+  function checkNow() {
+    clearTimeout(modelTimer);
+    idleChecks = 0;
+    if (!document.hidden && !busy) refresh();
+    else scheduleModels();
+  }
+  modelSel.addEventListener("change", checkNow);
+  document.addEventListener("visibilitychange", checkNow);
+  scheduleModels();
 })();

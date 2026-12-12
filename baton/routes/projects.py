@@ -103,7 +103,7 @@ async def projects_page(
     status_counts = {k: len(v) for k, v in all_groups.items()}
     groups = all_groups if status == "all" else {status: all_groups[status]}
 
-    all_tasks = ctx.store.all()
+    all_tasks = await asyncio.to_thread(ctx.store.project_overview)
     running = {x.repo for x in all_tasks if x.status in ("queued", "running")}
     running_tasks: dict[str, object] = {}
     latest_tasks: dict[str, object] = {}
@@ -126,6 +126,7 @@ async def projects_page(
         "count": 1,
         "href": item["href"],
         "waiting": item["waiting"],
+        "remaining": max(0, int(item["expires"] - time.time())),
         "folder": item["folder"],
     } for item in chat_approvals.pending(ctx.agent_chats.open_chats())]
     for p in projects:
@@ -172,7 +173,7 @@ async def projects_page(
         groups=groups, status_filter=status, status_counts=status_counts,
         count=len(projects), errors=errors, no_token=not ctx.settings.github_token,
         running=running, running_tasks=running_tasks, latest_tasks=latest_tasks,
-        attention=attention[:8],
+        attention=attention,
     )
 
 

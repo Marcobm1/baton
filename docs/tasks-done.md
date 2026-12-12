@@ -320,3 +320,8 @@ to these IDs; agents do not need to read it.
 ### Monitoring and alerts (MO)
 - [x] [GN-189] 2026-12-09 Snooze a machine alert for a while from Telegram and `/machines`
 - [x] [GN-190] 2026-12-09 Count a local model started outside Huo as known GPU use (after: GN-189)
+
+### Workspace improvements (WS)
+- [x] [WS-01] 2026-12-12 Page task history in SQLite and limit overview reads
+- [x] [WS-02] 2026-12-12 Show all attention rows, timed requests and workspace search
+- [x] [WS-03] 2026-12-12 Return only live fragments, revalidate unchanged views and slow idle local model checks

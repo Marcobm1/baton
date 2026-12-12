@@ -820,3 +820,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 
 ### Log
 - 2026-12-10 (claude-code): GN-203 ticked (inbox open, Deny tested, Allow untried); GN-208 added: show who sent an inbox issue.
+
+## Archived from STATUS.md on 2026-12-12 (baton status compact)
+
+### Done recently
+- 2026-12-10: GN-209: read-only tokens may also GET `/api/tasks` (running, queued with place, last 10 finished; allow-listed fields, no prompt, logs or paths); `— Telegram` inbox signature ([docs](docs/api-tokens.md#get-apitasks-gn-209-2026-12-10)).
+
+### Log
+- 2026-12-10 (claude-code): GN-205: `baton/api_tokens.py`, `api_tokens` table, Bearer check in `require_auth`, Read-only API tokens card on /machines; tests in `tests/test_gn205_api_tokens.py`.

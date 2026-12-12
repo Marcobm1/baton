@@ -291,6 +291,58 @@ class TaskStore:
             migrate_legacy_tasks(self.dir, conn)
             self._legacy_migrated = True
 
+    def project_overview(self) -> list[Task]:
+        """Active tasks, latest delivery and latest actionable outcome per repository."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            conn.create_function("fold_repo", 1, str.casefold, deterministic=True)
+            rows = conn.execute("""
+                WITH recent AS (
+                    SELECT rowid AS rid,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY fold_repo(repo), status IN ('done','failed')
+                               ORDER BY created_at DESC, rowid
+                           ) AS position
+                    FROM tasks
+                    WHERE status IN ('done','failed','no-changes','cancelled')
+                       OR (status = 'sent' AND summary != '')
+                )
+                SELECT * FROM tasks WHERE rowid IN (
+                    SELECT rid FROM recent WHERE position = 1
+                    UNION ALL SELECT rowid FROM tasks WHERE status IN ('queued','running')
+                ) ORDER BY created_at DESC, rowid
+            """).fetchall()
+        return [_task_from_row(row) for row in rows]
+
+    def search_titles(self, query: str):
+        """Return navigation metadata only, never prompts or conversation bodies."""
+        words = query.casefold().split()
+        if not words:
+            return []
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+
+            def matches(*fields):
+                text = " ".join(fields).casefold()
+                return all(word in text for word in words)
+
+            conn.create_function("matches", 5, matches)
+            rows = conn.execute("""
+                SELECT id, title, repo, agent FROM tasks
+                WHERE matches(id, title, repo, agent, coalesce(status_task_id, ''))
+                ORDER BY id = ? DESC, status_task_id = ? COLLATE NOCASE DESC, created_at DESC LIMIT 8
+            """, (query, query)).fetchall()
+        return [dict(row) for row in rows]
+
+    def history_page(self, **filters):
+        from .task_history import read_page
+
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            if not conn.in_transaction:
+                conn.execute("BEGIN")
+            return read_page(conn, **filters)
+
     def all(self) -> list[Task]:
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)

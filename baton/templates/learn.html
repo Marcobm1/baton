@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% import "_learn.html" as L with context %}
 {% import "_macros.html" as m with context %}
+{#- LE-12: the overview, as "Home, top to bottom" in docs/learn-redesign.md: continue where
+    he left off, today's review and this week's study time, then every subject with its ring. -#}
+{% set learn_section = 'home' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ t.learn_nav }} · {{ title }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
 {% block main %}
 <section class="learn learn-home">
-<div class="page-head">
-  <h1>{{ course.title or t.learn_nav }}</h1>
-</div>
+<h1 class="learn-sr">{{ course.title or t.learn_nav }}</h1>
 
 {% if problems %}
 <div class="learn-problems">
@@ -23,50 +24,72 @@
 {% endif %}
 
 {% if usable %}
-{% if next_unit %}
-{% set next_subject = course.subject(next_topic.subject) %}
-<a class="learn-continue" href="{{ next_unit.url }}">
-  <span class="learn-continue-label">{{ t.learn_continue if next_started else t.learn_start }}</span>
-  <span class="learn-continue-title">{{ next_unit.title }}</span>
-  <span class="learn-meta">{{ next_topic.title }} · {{ next_subject.title }}</span>
-</a>
+{% if card %}
+{# (1) Continue: the next step, where it is, and the topic's four phases as a bar. #}
+<section class="learn-continue-card" aria-labelledby="learn-continue-title">
+  <p class="learn-continue-label">{{ t.learn_home_continue if card.started else t.learn_home_start }}</p>
+  <h2 class="learn-continue-title" id="learn-continue-title">{{ card.unit.title }}</h2>
+  <p class="learn-continue-where">{{ card.topic.title }}
+    {%- if card.part_number %} · {{ t.learn_part_n_of|format(card.part_number, card.parts_total) }}
+    {%- if card.minutes %} · {{ t.learn_about_minutes|format(card.minutes) }}{% endif %}
+    {%- else %} · {{ card.subject.title }}{% endif %}</p>
+  {{ L.phase_bar(card.phases) }}
+  <p class="learn-continue-phase">{{ t.learn_in_phase|format(card.phase.title, card.phase_number) }}</p>
+  <a class="learn-continue" href="{{ card.unit.url }}">{{ t.learn_continue if card.started else t.learn_start }}</a>
+</section>
 {% endif %}
 
-{# LE-09: the review queue, once something is in it. #}
-{% if queue.size %}
-<a class="learn-review-card{% if not queue.due %} is-quiet{% endif %}" href="/learn/review">
-  <span class="learn-review-label">{{ t.learn_review }}</span>
-  <span class="learn-review-title">{{ t.learn_review_due|format(queue.due) if queue.due else t.learn_review_none }}</span>
-  {% if queue.due %}<span class="learn-meta">{{ t.learn_review_left|format(queue.questions|length, queue.terms|length) }}</span>
-  {% elif queue.next_day %}<span class="learn-meta">{{ t.learn_review_next_on|format(queue.next_day, queue.next_count) }}</span>{% endif %}
-</a>
-{% endif %}
+{# (2) Today's review (LE-09) and study time this week (learn_time.py). #}
+<div class="learn-tiles">
+  <a class="learn-review-card{% if not queue.due %} is-quiet{% endif %}" href="/learn/review">
+    <span class="learn-tile-label">{{ t.learn_review_today }}</span>
+    <span class="learn-tile-number" aria-hidden="true">{{ queue.due }}</span>
+    <span class="learn-sr">{{ t.learn_review_due|format(queue.due) if queue.due else t.learn_review_none }}</span>
+    <span class="learn-tile-line">
+      {%- if queue.due %}{{ t.learn_review_left|format(queue.questions|length, queue.terms|length) }}
+      {%- elif queue.next_day %}{{ t.learn_review_next_on|format(queue.next_day, queue.next_count) }}
+      {%- else %}<span aria-hidden="true">{{ t.learn_review_none }}</span>{% endif -%}
+    </span>
+  </a>
+  <section class="learn-time-tile" aria-labelledby="learn-time-label">
+    <h2 class="learn-tile-label" id="learn-time-label">{{ t.learn_time_week }}</h2>
+    <p class="learn-tile-number">{{ week.total }}</p>
+    <ol class="learn-week">
+      {% for day in week.days %}
+      <li{% if day.today %} class="is-today"{% endif %}><span class="learn-week-bar" aria-hidden="true"><span style="height: {{ day.height }}%"></span></span><span class="learn-sr">{{ day.name }}: {{ t.learn_minutes|format(day.minutes) }}</span></li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>
 
+{# (3) Every subject as a card with its ring (learn_home.subject_ring; LE-13 changes the number). #}
 {% if course.subjects %}
-<h2 class="learn-section-title">{{ t.learn_subjects }}</h2>
+<div class="learn-subjects-head" id="subjects">
+  <h2>{{ t.learn_subjects }}</h2>
+  <span class="learn-subjects-note">{{ t.learn_mastery_total }}</span>
+</div>
 <ol class="learn-subjects">
   {% for subject in course.subjects %}
-  <li class="learn-subject{% if subject.status == 'planned' %} is-quiet{% endif %}">
-    <div class="learn-subject-head">
+  {% set ring = rings[subject.id] %}
+  <li class="learn-subject{% if not ring.startable %} is-off{% endif %}">
+    {{ L.ring(ring.percent) }}
+    <div class="learn-subject-body">
       <a class="learn-subject-link" href="/learn/{{ subject.id }}">{{ subject.title }}</a>
-      {{ L.status('subject', subject.status) }}
+      <p class="learn-subject-line">{{ L.status('subject', subject.status) }}
+        {%- if subject.status and ring.topics %} · {% endif %}{% if ring.topics %}{{ t.learn_topics_content|format(ring.with_content, ring.topics) }}{% endif %}</p>
+      {% if ring.segments %}
+      <ol class="learn-topic-segs" aria-hidden="true">
+        {% for seg in ring.segments %}<li class="learn-topic-seg{% if seg.planned %} is-planned{% endif %}" title="{{ seg.title }}"><span style="width: {{ seg.percent }}%"></span></li>{% endfor %}
+      </ol>
+      {% endif %}
     </div>
-    {% set totals = subject_totals[subject.id] %}
-    {% if totals[0] %}<p class="learn-subject-progress">{{ L.progress_bar(totals[0], totals[1]) }}</p>{% endif %}
-    {% if subject.topics %}{{ L.topic_list(subject) }}{% endif %}
   </li>
   {% endfor %}
 </ol>
 {% else %}
-<p class="muted">{{ t.learn_empty }}</p>
+<p class="learn-meta">{{ t.learn_empty }}</p>
 {% endif %}
 
-<h2 class="learn-section-title">{{ t.learn_library }}</h2>
-<ul class="learn-lib-kinds">
-  {% for item in library %}
-  <li><a href="{{ item.url }}">{{ t['learn_lib_' ~ item.kind] }}</a> <span class="learn-meta">{{ item.count }}</span></li>
-  {% endfor %}
-</ul>
 <p class="learn-export"><a href="/learn/progress.json" download>{{ t.learn_export }}</a></p>
 {% endif %}
 </section>

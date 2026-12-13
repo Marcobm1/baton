@@ -1,0 +1,43 @@
+{#- LE-12: Learn's own header and navigation (docs/learn-redesign.md, "Learn: its own place").
+    Included by base.html on every /learn page instead of Huo's sidebar, top bar and tab bar.
+    The four sections sit in the header on a wide screen and are a bottom bar on a phone
+    (learn.css); one link goes back to Huo. A page names its section with
+    {% set learn_section = 'home' | 'subjects' | 'review' | 'library' %}. -#}
+{% set section = learn_section if learn_section is defined else '' %}
+{% macro learn_icon(name, size=22) -%}
+<svg class="learn-icon" viewBox="0 0 24 24" width="{{ size }}" height="{{ size }}" aria-hidden="true" fill="none"
+     stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+{%- if name == 'book' %}<path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2z"/><path d="M12 6.5v13"/>
+{%- elif name == 'home' %}<path d="M4 10.8 12 4.5l8 6.3"/><path d="M6 9.4v10.1h4.5v-5.2h3v5.2H18V9.4"/>
+{%- elif name == 'subjects' %}<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.3 8.5 4.5 8.5-4.5"/>
+{%- elif name == 'review' %}<path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2"/><path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2"/><path d="M17.8 3.4v3.7h-3.7"/><path d="M6.2 20.6v-3.7h3.7"/>
+{%- elif name == 'library' %}<path d="M3.5 9 12 4.2 20.5 9z"/><path d="M6 9.5v9M10 9.5v9M14 9.5v9M18 9.5v9"/><path d="M3.5 19.5h17"/>
+{%- endif %}</svg>
+{%- endmacro %}
+<header class="learn-top">
+  <div class="learn-top-in">
+    <a class="learn-brand" href="/learn">{{ learn_icon('book', 26) }}<span>{{ t.learn_nav }}</span></a>
+    <nav class="learn-nav" aria-label="{{ t.learn_sections }}">
+      {% for key, href, label in [('home', '/learn', t.learn_home), ('subjects', '/learn#subjects', t.learn_subjects),
+                                  ('review', '/learn/review', t.learn_review), ('library', '/learn/library/glossary', t.learn_library)] %}
+      <a href="{{ href }}" data-learn-section="{{ key }}"{% if key == section %} aria-current="{{ 'page' if key in ('home', 'review') else 'true' }}"{% endif %}>{{ learn_icon(key) }}<span>{{ label }}</span></a>
+      {% endfor %}
+    </nav>
+    <div class="learn-top-end">
+      {{ conn_status('learn') }}
+      {# The mode: Auto follows the system; Paper and Night are Huo's light and dark choices
+         (theme.js keeps them and marks the pressed one; base.html sets it before the first paint). #}
+      <div class="learn-aa" data-learn-aa>
+        <button type="button" class="learn-aa-button" aria-expanded="false" aria-controls="learn-aa-panel"
+                aria-label="{{ t.learn_mode }}" title="{{ t.learn_mode }}"><span aria-hidden="true">Aa</span></button>
+        <div class="learn-aa-panel" id="learn-aa-panel" role="group" aria-labelledby="learn-aa-title" hidden>
+          <p class="learn-aa-title" id="learn-aa-title">{{ t.learn_mode }}</p>
+          <button type="button" data-theme-choice="auto" aria-pressed="false">{{ t.learn_mode_auto }}</button>
+          <button type="button" data-theme-choice="light" aria-pressed="false">{{ t.learn_mode_paper }}</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">{{ t.learn_mode_night }}</button>
+        </div>
+      </div>
+      <a class="learn-to-huo" href="/">{{ t.learn_back_to_app }}</a>
+    </div>
+  </div>
+</header>

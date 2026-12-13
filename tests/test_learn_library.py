@@ -140,11 +140,13 @@ def test_library_routes_answer_before_the_subject_routes(tmp_path):
     assert make_client(tmp_path, None).get(f"{LIB}/glossary").status_code == 404     # Learn is off
 
 
-def test_overview_links_the_library_with_counts(tmp_path):
-    body = main_of(make_client(tmp_path, EXAMPLE, "es").get("/learn").text)
-    assert '<h2 class="learn-section-title">Biblioteca</h2>' in body
-    assert '<a href="/learn/library/glossary">Glosario</a> <span class="learn-meta">3</span>' in body
-    assert '<a href="/learn/library/resources">Otros recursos</a> <span class="learn-meta">1</span>' in body
+def test_learn_navigation_links_the_library_and_its_tabs_have_counts(tmp_path):
+    client = make_client(tmp_path, EXAMPLE, "es")
+    nav = client.get("/learn").text
+    assert '<a href="/learn/library/glossary" data-learn-section="library">' in nav
+    page = client.get(f"{LIB}/glossary").text
+    assert 'data-learn-section="library" aria-current="true"' in page
+    assert 'href="/learn/library/resources">Otros recursos <span class="learn-lib-n">1</span>' in page
 
 
 def test_glossary_is_alphabetical_and_searchable_in_both_languages(tmp_path, course_copy):

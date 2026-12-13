@@ -1,14 +1,10 @@
 {% extends "base.html" %}
 {#- LE-03: one library entry, every field it has (unknown ones as plain rows), and who cites it. -#}
 {% set list_title = t['learn_lib_' ~ kind] %}
+{% set learn_section = 'library' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ items[0].title }} · {{ t.learn_library }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
-{% block mobile_loc -%}
-  <a class="mobile-loc-parent" href="/learn/library/{{ kind }}">{{ list_title }}</a>
-  <span class="mobile-loc-sep" aria-hidden="true">›</span>
-  <span class="mobile-loc-cur">{{ items[0].title }}</span>
-{%- endblock %}
 {% block main %}
 <section class="learn learn-entry-page">
 <div class="page-head page-head-back"><a class="back-link" href="/learn/library/{{ kind }}">← {{ list_title }}</a></div>

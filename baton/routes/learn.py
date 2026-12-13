@@ -26,6 +26,10 @@ the agent only: no route here returns it, before or after a correction.
 The review queue (LE-09) is ``learn_review.ReviewStore``: ``/learn/review`` and its
 two POSTs come before the subject routes, like the library. Every Learn time comes
 from ``ctx.learn_clock``; "today" is a day in his time zone (``_zone``).
+
+LE-12: the overview is built by ``learn_home`` (the continue card, the subject rings)
+and ``learn_time`` (study time this week). ``POST /learn/study-time`` takes the active
+seconds a study page reports, with the ``X-Baton-CSRF`` header like the checks.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from markupsafe import Markup, escape
 
 from ..learn_correct import MAX_FIELD, Submissions, clean
+from ..learn_home import continue_card, subject_ring
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
                            filter_options, kind_entries, library_rows, library_url,
                            neighbours, steps, term_language, term_names, topic_resources, usable,
@@ -50,6 +55,7 @@ from ..learn_progress import (Attempt, ProgressStore, Snapshot, TopicProgress, c
 from ..learn_render import PartRenderer, value_html
 from ..learn_review import INTERVALS, Card, Found, ReviewStore
 from ..learn_review import questions as all_questions
+from ..learn_time import StudyTime, minutes
 from ..learn_widgets import WIDGET_HEADERS, read_widget
 from ..learning import Course, Entry, Exercise, Part, Question, Reference, Subject, Term, Topic
 from .deps import CTX, AppContext
@@ -124,6 +130,10 @@ def _reviews(ctx: AppContext) -> ReviewStore:
     return ReviewStore(ctx.settings.data_dir, clock=ctx.learn_clock, zone=_zone(ctx))
 
 
+def _study_time(ctx: AppContext) -> StudyTime:
+    return StudyTime(ctx.settings.data_dir, clock=ctx.learn_clock, zone=_zone(ctx))
+
+
 def _submissions(ctx: AppContext) -> Submissions:
     return Submissions(ctx.settings.data_dir)
 
@@ -163,20 +173,56 @@ def _progress_by_path(progress: dict) -> dict[str, TopicProgress]:
     return {f"{subject}/{topic}": p for (subject, topic), p in progress.items()}
 
 
+def _week_view(t: dict[str, str], week) -> dict:
+    """Study time this week: the total in words and seven bars, Monday first (LE-12)."""
+    most = week.most
+    names = [t[f"learn_day_{n}"] for n in range(7)]
+    days = [{"name": names[i], "minutes": minutes(seconds), "today": d == week.today,
+             "height": round(100 * seconds / most) if most else 0} for i, (d, seconds) in enumerate(week.days)]
+    total = minutes(week.total)
+    hours, mins = divmod(total, 60)
+    text = t["learn_time_h_min"] % (hours, mins) if hours else t["learn_minutes"] % mins
+    return {"total": text, "days": days}
+
+
 @router.get("/learn", response_class=HTMLResponse)
 async def learn_home(request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
     snap = await _snapshot(ctx)
-    progress = course_progress(course, snap, _phase_titles(ctx.t))
+    titles = _phase_titles(ctx.t)
+    progress = course_progress(course, snap, titles)
     found = continue_unit(course, snap, progress)
+    card = None
+    if found:
+        topic, unit = found
+        card = continue_card(_subject(course, topic.subject), topic, unit, progress[(topic.subject, topic.id)],
+                             titles)
     queue = await asyncio.to_thread(_reviews(ctx).queue, course)
+    week = await asyncio.to_thread(_study_time(ctx).week)
     return ctx.page(
         request, "learn.html", "learn", course=course, usable=usable(course), queue=queue,
         problems=course.problems[:FIRST_PROBLEMS], more=max(0, len(course.problems) - FIRST_PROBLEMS),
-        next_topic=found[0] if found else None, next_unit=found[1] if found else None,
-        next_started=bool(found and progress[(found[0].subject, found[0].id)].started),
-        progress=_progress_by_path(progress), subject_totals=_subject_totals(course, progress),
-        library=_library_counts(course))
+        card=card, week=_week_view(ctx.t, week),
+        rings={subject.id: subject_ring(subject, progress) for subject in course.subjects})
+
+
+@router.post("/learn/study-time")
+async def learn_study_time(request: Request, ctx: AppContext = CTX):
+    """LE-12: the active seconds a study page counted so far (``static/learn-shell.js``)."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    await _course(ctx)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "The body is not JSON.") from None
+    view = body.get("view") if isinstance(body, dict) else None
+    seconds = body.get("seconds") if isinstance(body, dict) else None
+    if not isinstance(seconds, int) or isinstance(seconds, bool):
+        raise HTTPException(400, "seconds must be a whole number.")
+    kept = await asyncio.to_thread(_study_time(ctx).record, view, seconds)
+    if kept is None:
+        raise HTTPException(400, "No such page view.")
+    return JSONResponse({"seconds": kept}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/learn/progress.json")
@@ -186,6 +232,7 @@ async def learn_progress_export(ctx: AppContext = CTX):
     data = await asyncio.to_thread(_store(ctx).export)
     data["submissions"] = [sub.export() for sub in await asyncio.to_thread(_submissions(ctx).all)]
     data.update(await asyncio.to_thread(_reviews(ctx).export))
+    data.update(await asyncio.to_thread(_study_time(ctx).export))
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})

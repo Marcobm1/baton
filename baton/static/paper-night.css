@@ -1,0 +1,154 @@
+/* Paper and Night (docs/learn-redesign.md): the tokens, the fonts and the base type.
+
+   One set of custom properties, two values each: Paper (day) and Night. They take
+   effect on a page whose <html> has the class "paper-night"; today only Learn does
+   (LE-12). DS-02 adopts them on the rest of Huo by adding the class, renaming nothing.
+
+   The mode is Huo's theme choice, kept in localStorage ("baton-theme") and set before
+   the first paint by the script in base.html: "light" is Paper, "dark" is Night, no
+   choice (Auto) follows prefers-color-scheme. Every text and background pair in use
+   must keep a contrast of 4.5:1 or more in both modes (tests/test_learn_contrast.py).
+
+   The selectors carry two classes' weight (:root.paper-night) so they win over
+   style.css's :root[data-theme] blocks, which come first. */
+
+/* --- fonts: woff2 files in /static/fonts, licences beside them (OFL 1.1) ----------
+   Latin subsets from Google Fonts; they hold every Spanish letter and sign
+   (docs/dependencies.md has the source, version and sha256 of each file). */
+@font-face { font-family: "Lora"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("/static/fonts/lora-latin.woff2") format("woff2"); }
+@font-face { font-family: "Lora"; font-style: italic; font-weight: 400 700; font-display: swap;
+  src: url("/static/fonts/lora-italic-latin.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/static/fonts/poppins-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("/static/fonts/poppins-500-latin.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("/static/fonts/poppins-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/static/fonts/ibm-plex-mono-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("/static/fonts/ibm-plex-mono-600-latin.woff2") format("woff2"); }
+
+/* --- Paper ---------------------------------------------------------------------- */
+:root.paper-night {
+  color-scheme: light;
+  --ground: #FBF8F1;
+  --bar: #F3EEE3;
+  --surface: #FFFDF8;
+  --surface-strong: #F4EDE0;
+  --surface-off: #F6F2E9;
+  --code-inline: #EFE8DA;
+  --code-block: #F1EBDD;
+  --line: #E4DCCB;
+  --line-strong: #E0D8C7;
+  --track: #E6DFCF;
+  --outline: #B9AF9C;
+  --text: #1C1B19;
+  --text-reading: #23221F;
+  --text-secondary: #57534C;
+  --text-muted: #6B665D;
+  --accent: #A9502F;
+  --on-accent: #FFFFFF;
+  --accent-text: #8F4226;
+  --accent-tint: #F6E4DA;
+  --accent-tint-strong: #F3D9CC;
+  --seen: #E3B29E;
+  --review: #8A5A00;
+  --review-tint: #FBF0D6;
+  --review-line: #E7CF99;
+
+  /* Type. Fallbacks keep the measure close while a file loads (font-display: swap). */
+  --font-reading: "Lora", Georgia, Cambria, "Times New Roman", serif;
+  --font-ui: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-code: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  --radius-card: 16px;
+  --radius-button: 12px;
+
+  /* Huo's own tokens, as these roles, so its pieces (buttons, fields, dialogs,
+     notices) look like the page they sit on. */
+  --bg: var(--ground);
+  --sidebar: var(--bar);
+  --panel: var(--surface);
+  --panel-2: var(--code-inline);
+  --selected: var(--accent-tint);
+  --ink: var(--text);
+  --muted: var(--text-muted);
+  --faint: var(--text-muted);
+  --primary: var(--accent);
+  --on-primary: var(--on-accent);
+  --accent-soft: var(--accent-tint);
+  --warn: var(--review);
+  --focus: var(--accent);
+  --sans: var(--font-ui);
+  --mono: var(--font-code);
+  --shadow: none;
+}
+
+/* --- Night: the same roles. Auto follows the system unless Paper was chosen. ------- */
+@media (prefers-color-scheme: dark) {
+  :root.paper-night:not([data-theme="light"]) {
+    color-scheme: dark;
+    --ground: #171614;
+    --bar: #121110;
+    --surface: #1F1E1B;
+    --surface-strong: #26231F;
+    --surface-off: #1A1917;
+    --code-inline: #2A2824;
+    --code-block: #100F0E;
+    --line: #2E2C28;
+    --line-strong: #34322D;
+    --track: #38352F;
+    --outline: #5C574E;
+    --text: #EDE8DD;
+    --text-reading: #E6E0D4;
+    --text-secondary: #BDB6A8;
+    --text-muted: #A39C8E;
+    --accent: #E08A66;
+    --on-accent: #2A120A;
+    --accent-text: #F0A887;
+    --accent-tint: #33211A;
+    --accent-tint-strong: #46291E;
+    --seen: #6B4334;
+    --review: #E8B45A;
+    --review-tint: #262010;
+    --review-line: #4A3C1C;
+  }
+}
+:root.paper-night[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #171614;
+  --bar: #121110;
+  --surface: #1F1E1B;
+  --surface-strong: #26231F;
+  --surface-off: #1A1917;
+  --code-inline: #2A2824;
+  --code-block: #100F0E;
+  --line: #2E2C28;
+  --line-strong: #34322D;
+  --track: #38352F;
+  --outline: #5C574E;
+  --text: #EDE8DD;
+  --text-reading: #E6E0D4;
+  --text-secondary: #BDB6A8;
+  --text-muted: #A39C8E;
+  --accent: #E08A66;
+  --on-accent: #2A120A;
+  --accent-text: #F0A887;
+  --accent-tint: #33211A;
+  --accent-tint-strong: #46291E;
+  --seen: #6B4334;
+  --review: #E8B45A;
+  --review-tint: #262010;
+  --review-line: #4A3C1C;
+}
+
+/* --- base type: :where() keeps these as weak as plain element rules, so any class wins --- */
+:where(:root.paper-night) body { font: 15px/1.55 var(--font-ui); color: var(--text); background: var(--ground); }
+:where(:root.paper-night) :is(h1, h2) { font-family: var(--font-reading); font-weight: 600; letter-spacing: 0; }
+:where(:root.paper-night) :is(code, pre, kbd) { font-family: var(--font-code); }
+:where(:root.paper-night) :is(.btn, button) { font-family: var(--font-ui); }
+@media (prefers-reduced-motion: reduce) {
+  :where(:root.paper-night) *, :where(:root.paper-night) *::before, :where(:root.paper-night) *::after {
+    transition-duration: 0s !important; animation-duration: 0s !important; }
+}

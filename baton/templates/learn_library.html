@@ -2,15 +2,11 @@
 {% import "_learn.html" as L with context %}
 {#- LE-03: one list of the library with a text filter and the filters its fields allow.
     The form works without scripts (GET); static/learn.js filters the same rows as you type. -#}
+{% set learn_section = 'library' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ t['learn_lib_' ~ kind] }} · {{ t.learn_library }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
-{% block mobile_loc -%}
-  <a class="mobile-loc-parent" href="/learn">{{ t.learn_nav }}</a>
-  <span class="mobile-loc-sep" aria-hidden="true">›</span>
-  <span class="mobile-loc-cur">{{ t.learn_library }}</span>
-{%- endblock %}
 {% block main %}
 <section class="learn learn-library">
 <div class="page-head page-head-back"><a class="back-link" href="/learn">← {{ t.learn_nav }}</a></div>

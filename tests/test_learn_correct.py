@@ -265,6 +265,7 @@ def _sample_urls(client, sub_id: int) -> dict[str, list[str]]:
     return {
         "/learn": ["/learn"],
         "/learn/progress.json": ["/learn/progress.json"],
+        "/learn/review": ["/learn/review"],
         "/learn/library": ["/learn/library"],
         "/learn/library/{list_name}": [f"/learn/library/{k}" for k in ("glossary", "papers", "videos", "tools",
                                                                       "resources")],

@@ -1501,6 +1501,14 @@ STRINGS = {
         "learn_ask_prompt": "A question about the part “%s” (%s), attached. It is context only: answer here and do not change any file.\n\n",
         "learn_ask_check_left_out": "[A check question goes here; it is left out so its answer is not given away.]",
         "learn_ask_widget": "[An interactive widget goes here: %s]",
+        # LE-09: the review queue (docs/learning.md#review-queue-le-09-2026-12-13).
+        "learn_review": "Review", "learn_review_due": "%s due today", "learn_review_none": "Nothing due today",
+        "learn_review_left": "Questions: %s · Terms: %s", "learn_review_next_on": "Next on %s: %s",
+        "learn_review_how": "A question you miss comes back here after 1, 3, 7, 16 and 35 days, with the terms it names.",
+        "learn_review_term": "Term", "learn_review_recall": "Recall the English name and the definition.",
+        "learn_review_show": "Show the answer", "learn_review_knew": "I knew it", "learn_review_missed": "I didn't",
+        "learn_review_tomorrow": "It comes back tomorrow.", "learn_review_in_days": "It comes back in %s days.",
+        "learn_review_learned": "Learned: it leaves the review queue.",
     },
     "es": {
         "create_next": "Crear siguiente tarea",
@@ -2993,6 +3001,13 @@ STRINGS = {
         "learn_ask_prompt": "Una pregunta sobre la parte «%s» (%s), adjunta. Es solo contexto: responde aquí y no cambies ningún archivo.\n\n",
         "learn_ask_check_left_out": "[Aquí va una pregunta de comprobación; se omite para no dar su respuesta.]",
         "learn_ask_widget": "[Aquí va un widget interactivo: %s]",
+        "learn_review": "Repaso", "learn_review_due": "%s para hoy", "learn_review_none": "Nada para hoy",
+        "learn_review_left": "Preguntas: %s · Términos: %s", "learn_review_next_on": "Próximo el %s: %s",
+        "learn_review_how": "Una pregunta que fallas vuelve aquí a los 1, 3, 7, 16 y 35 días, con los términos que nombra.",
+        "learn_review_term": "Término", "learn_review_recall": "Recuerda el nombre en inglés y la definición.",
+        "learn_review_show": "Ver la respuesta", "learn_review_knew": "Lo sabía", "learn_review_missed": "No lo sabía",
+        "learn_review_tomorrow": "Vuelve mañana.", "learn_review_in_days": "Vuelve dentro de %s días.",
+        "learn_review_learned": "Aprendida: sale de la cola de repaso.",
     },
 }
 

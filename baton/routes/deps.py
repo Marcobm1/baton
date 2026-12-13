@@ -89,6 +89,9 @@ class AppContext:
     api_tokens: Any = None      # ApiTokenStore (GN-205)
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
     learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
+    # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
+    # tests replace it to move time.
+    learn_clock: Callable[[], float] = time.time
     usage_cache: dict = field(default_factory=dict)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0

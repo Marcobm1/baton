@@ -100,3 +100,8 @@ when ready to design and build it.
   `.env` files. An agent working on the Desktop can read all of it; in Confirm
   mode reads do not ask. Naming a narrower folder avoids that.
 
+## 8. A Telegram reminder when Learn reviews are due (from LE-09, 2026-12-13)
+
+- One message a day, after the quiet hours, when `/learn/review` has cards due ("5 to review today",
+  a link): `learn_review.ReviewStore.queue` already gives the count in his time zone; it would need a
+  daily job in the scheduler and an on/off switch with the other notification settings.

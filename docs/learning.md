@@ -8,9 +8,10 @@ a library and also show inside the topics that use them. It must grow over time.
 Status: the loader and `baton learn check` are built (LE-01, see [Built](#built-le-01-2026-12-13)),
 and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)), the glossary
 popovers and library pages (LE-03, see [Built](#built-le-03-2026-12-13)), checks, the
-topic quiz and progress (LE-04, see [Built](#built-le-04-2026-12-13)), widgets (LE-05) and
-answers corrected by an agent (LE-08, see [How an answer is corrected](#how-an-answer-is-corrected-le-08-2026-12-13)).
-Tasks LE-06, LE-07 and LE-09 in `STATUS.md` build the rest.
+topic quiz and progress (LE-04, see [Built](#built-le-04-2026-12-13)), widgets (LE-05),
+answers corrected by an agent (LE-08, see [How an answer is corrected](#how-an-answer-is-corrected-le-08-2026-12-13))
+and the review queue (LE-09, see [Review queue](#review-queue-le-09-2026-12-13)).
+Tasks LE-06 and LE-07 in `STATUS.md` build the rest.
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -546,6 +547,74 @@ the chat (far over the 2,000 characters a prompt link may carry, which is why th
 document), with 82 checks left out. No rubric line was in any page before or after the four
 answers; every page fit 380 px in both themes with long code and output; the folder was unchanged.
 
+## Review queue (LE-09, 2026-12-13)
+
+`baton/learn_review.py` (the boxes, the sync with the content), the `/learn/review` routes in
+`routes/learn.py` (before the subject routes), `templates/learn_review.html` and the card on `/learn`.
+
+| Address | What it does |
+|---|---|
+| `/learn/review` | What is due today, one at a time: questions first, then terms as cards |
+| `POST /learn/review/question` | `subject`, `topic`, `question`, `choice`: one review, graded on the server; 303 to `/learn/review?after=<subject>/<topic>/<question>`, the question graded |
+| `POST /learn/review/term` | `term`, `knew` = 1 or 0: he marks the card himself |
+
+**Leitner boxes.** A card sits in a box, and box n waits 1, 3, 7, 16 or 35 days. A miss
+puts it in the first box (back tomorrow); a right review moves it one box on; right in the
+35-day box, it is learned and leaves the queue. A missed check or quiz question enters with
+the glossary terms it names (a quiz question's `terms`, and every `[[id]]` in its prompt,
+options and explanation). Alternatives not taken:
+
+- **SM-2 / Anki** (a "how hard was it" grade from 0 to 5 and an ease factor per card): finer
+  intervals, but a grade to choose after every card and a schedule he cannot predict. The task
+  set fixed steps (1, 3, 7, 16, 35 days) that he can read on every card.
+- **FSRS** (a fitted memory model, Anki's newer default): the best schedules, but it needs
+  hundreds of reviews to fit its parameters and a library to run; his queue starts with tens.
+- **One fixed interval** (everything again in a week): no spacing, so easy cards waste time.
+
+What Leitner loses: it does not learn from him (a card that is hard for him waits as long as an
+easy one in the same box), and one miss sends a card back to the start, however long it lasted.
+
+**Rules decided here:**
+
+- **Only a review moves a card on.** A right answer in a part or the quiz (say "Try again" just
+  after the miss) changes nothing; a miss anywhere sends the question and its terms back to box 0.
+  A term already due keeps its day, so missing a question in a review does not take its terms out
+  of today's session.
+- **"Today" is a day in his time zone**: the one saved with the notification settings (Europe/Madrid
+  by default), so a card due tomorrow turns due at his midnight, not the server's or UTC's. Every
+  Learn time (answers, marks, the quiz, reviews) comes from one clock, `AppContext.learn_clock`;
+  tests replace it to move days.
+- **A changed question starts again**: when its prompt, options, type or answer differ from the
+  version he last saw (a fingerprint stored on the card), it goes back to box 0 and is due at once,
+  because he has not seen this version. A changed explanation does not count (he is not asked it).
+  A term whose Spanish name, English name or definition changed does the same. So fixing a typo in a
+  prompt resets that card; that is the price of never asking him an old version.
+- **A question or term the content no longer has is dropped quietly**: not shown, not counted, no
+  error; its row stays, as LE-04's do, so it resumes where it was if it comes back.
+- **Storage**: `learn_reviews` (one row per card: box, due day, fingerprint, last miss, last review)
+  and `learn_review_log` (every review: box before, options chosen, right or not, time). Reviews are
+  not written to `learn_answers`, so they never change a topic's progress or where Continue goes.
+  Misses are read from `learn_answers`, so misses from before LE-09 entered the queue the first time
+  it was read. The JSON export has both tables (`reviews`, `review_log`).
+- **The page**: a question is the same form and graded block as a check, titled "Topic · Part" (or
+  "Topic · Quiz"), with "Review: part" and when it comes back ("It comes back in 3 days"). A term card
+  shows the Spanish name; "Show the answer" (a `<details>`, so no script is needed) opens the English
+  name, the definition and "I knew it" / "I didn't", two equal buttons so the page does not nudge.
+  `/learn` shows a "Review" card with the number due once anything is in the queue, else nothing.
+- No notification yet: a Telegram reminder is an idea in [ideas.md](ideas.md).
+
+What Marco's course showed that the example did not (checked read-only on 2026-12-13, with a
+temporary data folder and a moved clock): 132 questions (82 checks, 50 quiz questions). **None of the
+82 checks names a term**: his checks never write `[[id]]` in the prompt, options or explanation (the
+example's does), so a missed check brings no term and only quiz questions do (73 of his 242 terms,
+up to 3 per question, `broadcasting` and `model-capacity` named by 4). Task LE-11 proposes an optional
+`terms` on checks. Definitions are plain text with `*`, `+=` and `@` in them (`matmul`, `in-place`), so
+the card shows them as text, never as Markdown (`*` would turn into italics). 10 terms have the same
+Spanish and English name (`buffer`, `transformer`): the card then asks only for the definition in practice.
+Every one of the 132 questions (form and graded) and 73 term cards, the longest Spanish name 50 characters,
+fit 380 px with no console error; the queue of 205 cards was computed in 19 ms and `/learn/review` drew in
+at most 82 ms; the folder was unchanged.
+
 ## Security
 
 The content is written by people and by agents, and a topic can embed HTML. So:
@@ -599,7 +668,7 @@ facts against Pyodide's and NumPy's current documentation before Marco decides.
   the end of each; resources of the topic at the side (below, on a phone).
 - `/learn/library/<kind>` and `/learn/library/<kind>/<id>`: filter and search;
   each entry lists the topics that cite it (built, LE-03).
-- `/learn/review`: what is due today (see LE-09).
+- `/learn/review`: what is due today (built, [LE-09](#review-queue-le-09-2026-12-13)).
 
 Follow `docs/design.md`: no emoji, no uppercase monospace labels, no help text for
 what is obvious, near-black dark theme, phone first.
@@ -607,5 +676,5 @@ what is obvious, near-black dark theme, phone first.
 ## Later ideas
 
 Level tests every 6 to 8 weeks with a history of scores; a daily reminder on
-Telegram when a review is due; diagrams from text (Mermaid) once there is a way to
+Telegram when a review is due ([ideas.md](ideas.md)); diagrams from text (Mermaid) once there is a way to
 ship the renderer without a CDN; notes per part; search across the content.

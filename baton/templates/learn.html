@@ -32,6 +32,16 @@
 </a>
 {% endif %}
 
+{# LE-09: the review queue, once something is in it. #}
+{% if queue.size %}
+<a class="learn-review-card{% if not queue.due %} is-quiet{% endif %}" href="/learn/review">
+  <span class="learn-review-label">{{ t.learn_review }}</span>
+  <span class="learn-review-title">{{ t.learn_review_due|format(queue.due) if queue.due else t.learn_review_none }}</span>
+  {% if queue.due %}<span class="learn-meta">{{ t.learn_review_left|format(queue.questions|length, queue.terms|length) }}</span>
+  {% elif queue.next_day %}<span class="learn-meta">{{ t.learn_review_next_on|format(queue.next_day, queue.next_count) }}</span>{% endif %}
+</a>
+{% endif %}
+
 {% if course.subjects %}
 <h2 class="learn-section-title">{{ t.learn_subjects }}</h2>
 <ol class="learn-subjects">

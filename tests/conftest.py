@@ -179,3 +179,20 @@ def _host_git_config_hidden(monkeypatch, tmp_path_factory):
         empty.write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+# GN-212: browser tests skip themselves when Playwright or Chromium is missing, so a
+# CI job without a browser stays green while they never run. The CI job that installs
+# Chromium sets BATON_REQUIRE_BROWSER=1: there, such a skip is a failure instead.
+_BROWSER_SKIP_WORDS = ("chromium", "playwright")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    if report.skipped and os.environ.get("BATON_REQUIRE_BROWSER") == "1":
+        reason = str(report.longrepr[-1] if isinstance(report.longrepr, tuple) else report.longrepr)
+        if any(word in reason.lower() for word in _BROWSER_SKIP_WORDS):
+            report.outcome = "failed"
+            report.longrepr = f"BATON_REQUIRE_BROWSER=1 but the browser test was skipped: {reason}"
+    return report

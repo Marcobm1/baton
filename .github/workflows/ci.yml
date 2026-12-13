@@ -14,6 +14,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -28,6 +29,28 @@ jobs:
         env:
           PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
       - run: baton check STATUS.md
+
+  # GN-212: the job above has no browser, so every Playwright test skips there. This
+  # one installs Chromium for the pinned Playwright and runs every test file that uses
+  # it; BATON_REQUIRE_BROWSER=1 turns a "no browser" skip into a failure.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      # The Chromium build this Playwright version expects, plus the system
+      # libraries it needs (--with-deps uses apt, hence the runner's sudo).
+      - run: python -m playwright install --with-deps chromium
+      - run: pytest -q $(grep -lE "playwright|chromium" tests/test_*.py)
+        env:
+          BATON_REQUIRE_BROWSER: "1"
+          PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
 
   lint:
     runs-on: ubuntu-latest

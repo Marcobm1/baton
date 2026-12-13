@@ -12,6 +12,7 @@ from baton.config import Settings
 from baton.github import Hub
 from baton.web import create_app
 from test_task_map import MAP_STATUS, _make_project
+from browser_proxy import serve_from
 
 
 def test_graph_and_board(tmp_path, monkeypatch):
@@ -29,10 +30,7 @@ def test_graph_and_board(tmp_path, monkeypatch):
     monkeypatch.setattr(ctx, "catalog_fn", lambda agent: {"opus": {"efforts": ["medium"]}})
     # Serve the real read-only template and assets without starting background
     # workers or connecting to GitHub. SSE has separate route coverage.
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, content=route.request.post_data,
-                             headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers["content-type"], body=res.content)
+    serve = serve_from(client)
 
     with pw.sync_playwright() as driver:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL")
@@ -151,10 +149,7 @@ def test_kanvas_ideas_highlight_filters_and_routing(tmp_path, monkeypatch):
     monkeypatch.setattr(Hub, "load", projects)
     client = TestClient(create_app(Settings(data_dir=tmp_path, lang="en", owner_tag="(Marco)", self_update=False)))
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, content=route.request.post_data,
-                             headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers["content-type"], body=res.content)
+    serve = serve_from(client)
 
     with pw.sync_playwright() as driver:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL")

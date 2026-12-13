@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Self-update unblocked: the hanging browser test fixed, a time limit per test, browser tests in CI (GN-212).
 - 2026-12-13: Learn section: course loader, `baton learn check` and an example course ([format](docs/learning.md#built-le-01-2026-12-13)).
 - 2026-12-12: Task timelines, scope checks, weekly trends and an on-demand execution health page ([guide](docs/huo-roadmap.md)).
-- 2026-12-12: Permission-aware agent comparisons and chronological validation in Ranking and New task ([guide](docs/huo-roadmap.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -35,6 +35,8 @@ links:
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
 - [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
+- [ ] [GN-213] (Marco) Decide: queue local tasks during a self-update verification instead of answering 503 (after: GN-212)
+  Proposal and trade-offs in [self-update.md](docs/self-update.md#why-new-tasks-get-503-during-verification-and-a-proposal-gn-212-2026-12-13).
 ### Agent security (SE)
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
   As GN-201 (docs/agent-guard.md#all-permissions-gn-201-2026-12-09), with Docker up: open All permissions chats through
@@ -87,9 +89,9 @@ links:
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 
 ## Log
+- 2026-12-13 (claude-code): GN-212. Browser proxy leaves live streams pending, 180 s limit per test, CI `browser` job with Chromium ([testing.md](docs/testing.md#browser-tests-that-hung-the-self-update-gn-212-2026-12-13)).
 - 2026-12-13 (claude-code): LE-01. `baton/learning.py`, `baton learn check`, `docs/learning-example/`, BATON_LEARNING_DIR; open points decided in docs/learning.md. Marco's course passes.
 - 2026-12-13 (claude): Learn section designed with Marco: format and security rules in docs/learning.md, tasks LE-01 to LE-09. No code yet.
 - 2026-12-12 (codex): WS-08 and WS-09. Compare saved task evidence with Git and CI when available. Diagnostics remain advisory. See tests/test_oversight.py.
 - 2026-12-12 (codex): WS-07. Added read-only evidence and quota projections. No agent dispatch or changes to permissions. See tests/test_evidence.py.
 - 2026-12-12 (codex): WS-04 through WS-06, including Spanish mobile checks. See [workspace guide](docs/huo-roadmap.md) and tests/test_workspace_daily.py. No changes to permission modes or owner-only work.
-- 2026-12-12 (codex): WS-01 to WS-03. See [measurements and remaining work](docs/huo-roadmap.md) and scripts/benchmark_workspace.py. GN-204 and owner checks remain open.

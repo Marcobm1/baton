@@ -14,6 +14,7 @@ from baton.github import Hub
 from baton.task_store import Task
 from test_gemini import CATALOG
 from test_task_map import MAP_STATUS, _make_project
+from browser_proxy import serve_from
 
 PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
@@ -119,17 +120,8 @@ def _launch_browser(pw):
 
 
 def _route_client(page, client: TestClient):
-    def serve(route):
-        req = route.request
-        res = client.request(req.method, req.url, content=req.post_data_buffer, headers=req.headers)
-        route.fulfill(
-            status=res.status_code,
-            content_type=res.headers.get("content-type", "text/plain"),
-            body=res.content,
-        )
-
     page.add_init_script("window.EventSource = undefined")
-    page.route("http://testserver/**", serve)
+    page.route("http://testserver/**", serve_from(client))
 
 
 @pytest.mark.parametrize("width,height", [(1280, 860), (360, 780)], ids=["desktop-1280", "phone-360"])
@@ -211,11 +203,14 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 assert not page.locator("[data-chat-shell]").evaluate("el => el.classList.contains('sidebar-open')")
 
             # Chat overflow menu: Enter opens, focuses first item, ArrowDown navigates, Escape returns focus.
+            # Its items, in order: "Explore and hand off", "Convert to task", "New worker" (GN-212).
             chat_menu_trigger = page.locator("[data-chat-menu] > summary")
             pw.expect(chat_menu_trigger).to_have_attribute("aria-expanded", "false")
             chat_menu_trigger.focus()
             page.keyboard.press("Enter")
             pw.expect(chat_menu_trigger).to_have_attribute("aria-expanded", "true")
+            pw.expect(page.locator("[data-chat-review]")).to_be_focused()
+            page.keyboard.press("ArrowDown")
             pw.expect(page.locator("[data-to-task]")).to_be_focused()
             page.keyboard.press("ArrowDown")
             pw.expect(page.locator("[data-new-worker]")).to_be_focused()
@@ -225,7 +220,11 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
 
             # Worker <dialog>: open via keyboard from overflow menu, verify aria-labelledby and focus return on Escape.
             page.keyboard.press("Enter")
-            pw.expect(page.locator("[data-to-task]")).to_be_focused()
+            pw.expect(page.locator("[data-chat-review]")).to_be_focused()
+            page.keyboard.press("End")
+            page.keyboard.press("Home")
+            pw.expect(page.locator("[data-chat-review]")).to_be_focused()
+            page.keyboard.press("ArrowDown")
             page.keyboard.press("ArrowDown")
             pw.expect(page.locator("[data-new-worker]")).to_be_focused()
             page.keyboard.press("Enter")

@@ -838,8 +838,10 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-13 (baton status compact)
 
 ### Log
+- 2026-12-12 (codex): WS-01 to WS-03. See [measurements and remaining work](docs/huo-roadmap.md) and scripts/benchmark_workspace.py. GN-204 and owner checks remain open.
 - 2026-12-11 (codex): Updated the Huo workspace and added project disclosure keyboard and live reorder tests. Pending owner review.
 - 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.
 
 ### Done recently
+- 2026-12-12: Permission-aware agent comparisons and chronological validation in Ranking and New task ([guide](docs/huo-roadmap.md)).
 - 2026-12-12: Shared change events, activity, focus, optional alert sync, chat review, drafts and queue preview ([guide](docs/huo-roadmap.md)).

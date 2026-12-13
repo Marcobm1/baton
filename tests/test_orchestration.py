@@ -24,6 +24,7 @@ from townhall.workflow import HandoffDecision, WorkflowState
 from baton import github, web
 from baton.config import Settings
 from baton.orchestration import OWNER_ID
+from browser_proxy import serve_from
 
 REPO = "u/demo"
 
@@ -630,11 +631,7 @@ def test_mobile_page_has_no_sideways_scroll(tmp_path, monkeypatch):
     oid = create(client, ctx, goal="A long objective " * 12)
     confirm(client, ctx, oid)
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, content=route.request.post_data,
-                             headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/html"),
-                      body=res.content)
+    serve = serve_from(client, default_type="text/html")
 
     with pw.sync_playwright() as driver:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL")

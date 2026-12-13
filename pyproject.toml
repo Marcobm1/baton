@@ -39,6 +39,11 @@ baton = ["templates/*.html", "static/*", "tool_examples/*.py", "git_hooks/*"]
 # Run the tests in parallel, one worker per physical CPU core (GN-122, docs/testing.md).
 # `pytest -n 0` runs them in one process, e.g. to debug with pdb.
 addopts = "-n auto"
+# GN-212: a test that runs past this many seconds prints every thread's stack and its
+# worker process exits, so the run fails in minutes instead of hanging until Huo's
+# 30-minute update limit. Built into pytest; see docs/testing.md#time-limit-per-test.
+faulthandler_timeout = 180
+faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 target-version = "py311"

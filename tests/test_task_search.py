@@ -11,6 +11,7 @@ from baton.config import Settings
 from baton.github import Hub
 from baton.i18n import strings
 from baton.runner import Task
+from browser_proxy import serve_from
 from test_chat_browser import chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
 
 EN = strings("en", "Huo")
@@ -204,11 +205,7 @@ def test_phone_bar_is_pinned_above_the_tab_bar_and_filters_open_the_chips(make, 
     browser, expect = chromium
     client = make()
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, content=route.request.post_data,
-                             headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
-                      body=res.content)
+    serve = serve_from(client)
 
     for scheme in ("light", "dark"):
         context = browser.new_context(viewport={"width": 360, "height": 740}, is_mobile=True, has_touch=True,
@@ -266,11 +263,7 @@ def test_desktop_shows_the_chips_in_the_page_and_no_script_needs_no_button(make,
     browser, expect = chromium
     client = make()
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, content=route.request.post_data,
-                             headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
-                      body=res.content)
+    serve = serve_from(client)
 
     for label, options in (("desktop", {"viewport": {"width": 1280, "height": 800}}),
                            ("phone without scripts", {"viewport": {"width": 360, "height": 740},

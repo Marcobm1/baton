@@ -8,6 +8,14 @@
 // focus back to the term. The page sends only its own terms, as JSON in
 // #learn-terms; every text goes in with textContent, never as HTML.
 //
+// Checks (LE-04). A check is a form that works without scripts (the server answers
+// with the part again, this check graded). Here it is sent in the background as
+// JSON with the X-Baton-CSRF header, and the block the server graded replaces the
+// form: the answer and the explanation only exist after he answers. That block is
+// the same HTML the no-script page shows, escaped by the server's renderer, so it
+// goes in as HTML; its glossary terms come with it and get popovers. "Try again"
+// brings the empty form back.
+//
 // Library filter. The list's GET form works without scripts. Here it filters as you
 // type: every word must be in the row's data-search (already lower case without
 // accents, made by learn_pages.search_text) and each select must match its data-f-*.
@@ -24,13 +32,13 @@
 
   function setupTerms() {
     var source = document.getElementById("learn-terms");
-    if (!source) return;
-    var data;
-    try {
-      data = JSON.parse(source.textContent);
-    } catch (err) {
-      console.warn("Learn: glossary data unreadable", err && err.name);
-      return;
+    var data = {};
+    if (source) {
+      try {
+        data = JSON.parse(source.textContent);
+      } catch (err) {
+        console.warn("Learn: glossary data unreadable", err && err.name);
+      }
     }
     var terms = data.terms || {};
     var t = data.t || {};
@@ -138,8 +146,23 @@
       }
     }
 
-    var links = document.querySelectorAll("a.learn-ref-term[data-term]");
-    Array.prototype.forEach.call(links, function (term) {
+    function bind(root) {
+      var links = root.querySelectorAll("a.learn-ref-term[data-term]");
+      Array.prototype.forEach.call(links, bindTerm);
+    }
+
+    // Terms that arrive later (a graded check's explanation): {lang, terms, t}.
+    function add(more) {
+      if (!more) return;
+      Object.keys(more.terms || {}).forEach(function (id) { terms[id] = more.terms[id]; });
+      if (more.t && !t.close) t = more.t;
+      if (more.lang && !langs[0]) langs = more.lang;
+    }
+
+    window.LearnTerms = { add: add, bind: bind };
+
+    function bindTerm(term) {
+      if (term.hasAttribute("aria-haspopup")) return;         // already a button
       if (!terms[term.getAttribute("data-term")]) return;    // no data: stays a plain link
       term.setAttribute("role", "button");
       term.setAttribute("aria-haspopup", "dialog");
@@ -159,7 +182,9 @@
           else open(term);
         }
       });
-    });
+    }
+
+    bind(document);
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && !pop.hidden) {
@@ -182,6 +207,75 @@
       pop.classList.toggle("is-sheet", PHONE.matches);
       place(opener);
     });
+  }
+
+  // --- checks (LE-04) ------------------------------------------------------------------
+
+  function setupChecks() {
+    var meta = document.querySelector('meta[name="huo-csrf"]');
+    var csrf = meta ? meta.getAttribute("content") : "";
+
+    function fail(form, text) {
+      var error = form.querySelector(".learn-check-error");
+      if (!error) return;
+      error.textContent = text || "";
+      error.hidden = !text;
+    }
+
+    function attach(form) {
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var chosen = Array.prototype.map.call(form.querySelectorAll('input[name="choice"]:checked'),
+                                              function (input) { return Number(input.value); });
+        if (!chosen.length) {
+          fail(form, form.getAttribute("data-msg-choose"));
+          return;
+        }
+        fail(form, "");
+        var button = form.querySelector('button[type="submit"]');
+        if (button) button.disabled = true;
+        fetch(form.action, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf, "Accept": "application/json" },
+          body: JSON.stringify({ chosen: chosen })
+        }).then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return response.json();
+        }).then(function (data) {
+          var section = form.closest(".learn-check");
+          var holder = document.createElement("div");
+          holder.innerHTML = data.html;
+          var graded = holder.firstElementChild;
+          if (!section || !graded) throw new Error("no graded block");
+          section.replaceWith(graded);
+          if (window.LearnTerms) {
+            window.LearnTerms.add(data.terms);
+            window.LearnTerms.bind(graded);
+          }
+          var again = graded.querySelector("[data-learn-again]");
+          if (again) {
+            again.setAttribute("role", "button");
+            again.addEventListener("click", function (ev) {
+              if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
+              ev.preventDefault();
+              form.reset();
+              if (button) button.disabled = false;
+              graded.replaceWith(section);
+              var first = section.querySelector('input[name="choice"]');
+              if (first) first.focus();
+            });
+          }
+          var verdict = graded.querySelector(".learn-verdict");
+          if (verdict) verdict.focus({ preventScroll: true });
+        }).catch(function (err) {
+          console.warn("Learn: check not sent", err && err.message);
+          if (button) button.disabled = false;
+          fail(form, form.getAttribute("data-msg-failed"));
+        });
+      });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll("form[data-learn-check]"), attach);
   }
 
   // --- library filter -------------------------------------------------------------
@@ -245,5 +339,6 @@
   }
 
   setupTerms();
+  setupChecks();
   setupFilter();
 })();

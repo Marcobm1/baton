@@ -16,6 +16,8 @@
   <li class="learn-topic">
     <a class="learn-topic-link" href="/learn/{{ subject.id }}/{{ topic.id }}">{{ topic.title }}</a>
     {{ status('topic', topic.status) }}
+    {% set done = progress[subject.id ~ '/' ~ topic.id] if progress is defined else none %}
+    {% if done and done.started %}{{ progress_bar(done.done, done.total) }}{% endif %}
     {% if detailed %}
     {% if topic.summary %}<p class="learn-topic-summary">{{ topic.summary }}</p>{% endif %}
     {% set written = topic.parts|selectattr('id', 'defined')|list %}
@@ -75,4 +77,41 @@
 {% macro term_data(render) -%}
 {% set data = render.term_data() %}
 {% if data.terms %}<script type="application/json" id="learn-terms">{{ data|tojson }}</script>{% endif %}
+{%- endmacro %}
+
+
+{# LE-04: progress. A thin bar with the count in words (never by colour alone). #}
+{% macro progress_bar(done, total) -%}
+{% if total %}
+<span class="learn-progress">
+  <span class="learn-progress-bar" aria-hidden="true"><span style="width: {{ (100 * done / total)|round(1) }}%"></span></span>
+  <span class="learn-progress-text">{{ t.learn_steps_done|format(done, total) }}</span>
+</span>
+{% endif %}
+{%- endmacro %}
+
+{# Mark a part read at its stop, or the reading check or an exercise done; and undo it. #}
+{% macro mark(topic, unit, kind, item, do_label, done_label, undo_label) -%}
+<form class="learn-mark" method="post" action="/learn/{{ topic.subject }}/{{ topic.id }}/mark">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="kind" value="{{ kind }}">
+  <input type="hidden" name="item" value="{{ item }}">
+  {% if unit and unit.done %}
+  <input type="hidden" name="done" value="0">
+  <span class="learn-done">{{ done_label|format(unit.done_day) }}</span>
+  <button type="submit" class="btn ghost small">{{ undo_label }}</button>
+  {% else %}
+  <input type="hidden" name="done" value="1">
+  <button type="submit">{{ do_label }}</button>
+  {% endif %}
+</form>
+{%- endmacro %}
+
+{# The soft gate: what is still open before this step. It never blocks the page. #}
+{% macro missing(units) -%}
+{% if units %}
+<p class="learn-missing">{{ t.learn_missing }}
+  {% for unit in units %}<a href="{{ unit.url }}">{{ unit.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+</p>
+{% endif %}
 {%- endmacro %}

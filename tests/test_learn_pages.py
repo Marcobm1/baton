@@ -18,7 +18,8 @@ from fastapi.testclient import TestClient
 from baton import github, web
 from baton.config import Settings
 from baton.i18n import strings
-from baton.learn_pages import CourseCache, continue_topic, steps
+from baton.learn_pages import CourseCache, steps
+from baton.learn_progress import Snapshot, continue_unit, course_progress
 from baton.learn_render import ALERTS, PartRenderer
 from baton.learning import Markdown, PythonRun, Question, Reference, Widget, load_course
 
@@ -137,9 +138,10 @@ def test_problems_in_one_part_show_the_first_ones_and_the_rest_still_works(tmp_p
 def test_overview_lists_subjects_topics_status_and_where_to_continue(tmp_path):
     body = main_of(make_client(tmp_path, EXAMPLE, "es").get("/learn").text)
     assert "<h1>Example course</h1>" in body
+    # Nothing studied yet: "Start" leads to the first part (LE-04 makes it the next step).
     cont = body[body.index('class="learn-continue"'):]
-    assert cont.startswith(f'class="learn-continue" href="{TOPIC}"')
-    assert ES["learn_continue"] in cont[:400] and "Lists: names, objects and copies" in cont[:400]
+    assert cont.startswith(f'class="learn-continue" href="{PART1}"')
+    assert ES["learn_start"] in cont[:400] and "Lists: names, objects and copies" in cont[:400]
     assert f'<a class="learn-subject-link" href="{SUBJECT}">Python basics</a>' in body
     assert '<a class="learn-subject-link" href="/learn/02-statistics">Statistics for data</a>' in body
     assert f'learn-status-planned">{ES["learn_subject_planned"]}<' in body
@@ -149,10 +151,18 @@ def test_overview_lists_subjects_topics_status_and_where_to_continue(tmp_path):
     assert planned and 'href="/learn/02-statistics/' not in body
 
 
-def test_continue_skips_planned_topics(course_copy):
-    edit(course_copy, f"{TOPIC_DIR}/topic.yml", "status: active", "status: planned")
-    assert continue_topic(load_course(course_copy)) is None
-    assert continue_topic(load_course(EXAMPLE)).id == "01-lists"
+def _continue(course):
+    titles = {"reading-check": "R", "exercises": "E", "quiz": "Q"}
+    return continue_unit(course, Snapshot(), course_progress(course, Snapshot(), titles))
+
+
+def test_continue_skips_planned_and_done_topics(course_copy):
+    for status in ("planned", "done"):
+        edit(course_copy, f"{TOPIC_DIR}/topic.yml", "status: active", f"status: {status}")
+        assert _continue(load_course(course_copy)) is None
+        edit(course_copy, f"{TOPIC_DIR}/topic.yml", f"status: {status}", "status: active")
+    topic, unit = _continue(load_course(EXAMPLE))
+    assert (topic.id, unit.kind, unit.id) == ("01-lists", "part", "01-what-a-list-holds")
 
 
 def test_subject_page(tmp_path):
@@ -248,8 +258,8 @@ def test_part_content_renders(tmp_path):
     assert f'<p class="learn-callout-title">{ES["learn_alert_important"]}</p>' in article
     assert "[!IMPORTANT]" not in article
     # The check: prompt and options, never the answer's explanation.
-    assert '<section class="learn-check" data-question="what-a-list-stores">' in article
-    assert "<li>Inside the list, one after the other.</li>" in article
+    assert '<section class="learn-check" id="check-what-a-list-stores" data-question="what-a-list-stores">' in article
+    assert '<span class="learn-option-text">Inside the list, one after the other.</span>' in article
     assert "Each number is an object of its own" not in body
     # The widget is a titled placeholder; python run is ordinary code.
     assert "<figcaption>A list is a row of references</figcaption>" in article
@@ -268,7 +278,8 @@ def test_table_scrolls_in_its_own_box_and_pipes_in_references_work(tmp_path):
 def test_quiz_and_statements_show_no_answers(tmp_path):
     client = make_client(tmp_path)
     quiz = main_of(client.get(f"{TOPIC}/phase/quiz").text)
-    assert 'data-question="alias-append"' in quiz and 'data-question="shallow-nested"' in quiz
+    # LE-04: the quiz starts with a button; its questions come one at a time (test_learn_progress.py).
+    assert "/quiz/start" in quiz and "2 questions" in quiz
     assert "Assignment never copies" not in quiz and "The copy is shallow" not in quiz   # explain
     assert "data-answer" not in quiz and "correct" not in quiz
     reading = html.unescape(main_of(client.get(f"{TOPIC}/phase/reading-check").text))

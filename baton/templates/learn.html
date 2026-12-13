@@ -23,12 +23,12 @@
 {% endif %}
 
 {% if usable %}
-{% if next_topic %}
+{% if next_unit %}
 {% set next_subject = course.subject(next_topic.subject) %}
-<a class="learn-continue" href="/learn/{{ next_topic.subject }}/{{ next_topic.id }}">
-  <span class="learn-continue-label">{{ t.learn_continue }}</span>
-  <span class="learn-continue-title">{{ next_topic.title }}</span>
-  <span class="learn-meta">{{ next_subject.title }}</span>
+<a class="learn-continue" href="{{ next_unit.url }}">
+  <span class="learn-continue-label">{{ t.learn_continue if next_started else t.learn_start }}</span>
+  <span class="learn-continue-title">{{ next_unit.title }}</span>
+  <span class="learn-meta">{{ next_topic.title }} · {{ next_subject.title }}</span>
 </a>
 {% endif %}
 
@@ -41,6 +41,8 @@
       <a class="learn-subject-link" href="/learn/{{ subject.id }}">{{ subject.title }}</a>
       {{ L.status('subject', subject.status) }}
     </div>
+    {% set totals = subject_totals[subject.id] %}
+    {% if totals[0] %}<p class="learn-subject-progress">{{ L.progress_bar(totals[0], totals[1]) }}</p>{% endif %}
     {% if subject.topics %}{{ L.topic_list(subject) }}{% endif %}
   </li>
   {% endfor %}
@@ -55,6 +57,7 @@
   <li><a href="{{ item.url }}">{{ t['learn_lib_' ~ item.kind] }}</a> <span class="learn-meta">{{ item.count }}</span></li>
   {% endfor %}
 </ul>
+<p class="learn-export"><a href="/learn/progress.json" download>{{ t.learn_export }}</a></p>
 {% endif %}
 </section>
 {% endblock %}

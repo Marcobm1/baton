@@ -6,9 +6,10 @@ losing detail. Subjects hold topics; papers, videos, tools and the glossary live
 a library and also show inside the topics that use them. It must grow over time.
 
 Status: the loader and `baton learn check` are built (LE-01, see [Built](#built-le-01-2026-12-13)),
-and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)) and the glossary
-popovers and library pages (LE-03, see [Built](#built-le-03-2026-12-13)).
-Tasks LE-04 to LE-09 in `STATUS.md` build the rest.
+and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)), the glossary
+popovers and library pages (LE-03, see [Built](#built-le-03-2026-12-13)) and checks, the
+topic quiz and progress (LE-04, see [Built](#built-le-04-2026-12-13)).
+Tasks LE-05 to LE-09 in `STATUS.md` build the rest.
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -177,7 +178,7 @@ course, the order of a topic's steps), `baton/learn_render.py` (HTML), templates
 
 | Address | What it shows |
 |---|---|
-| `/learn` | Subjects with their topics and status, and "Continue": for now the first topic whose status is not `planned` (LE-04 adds progress) |
+| `/learn` | Subjects with their topics and status, and "Continue" (LE-04: the next unfinished step) |
 | `/learn/<subject>` | Goal, requirements, book, start date, when it closes, topics (planned ones greyed, not links) |
 | `/learn/<subject>/<topic>` | The four phases as a numbered list (theory with its parts, reading check, exercises, quiz) and Start |
 | `/learn/<subject>/<topic>/<part>` | One part, "Part 1 of 4 · 35 min", the summary, the text, the stop, previous/next |
@@ -292,6 +293,72 @@ in"), list fields of `{title, url}` (`docs`) and of bare addresses (`links`), 13
 kinds, a `source` field on 200 glossary terms, and that most entries are not cited yet
 (145 of 242 terms, 12 of 133 papers).
 
+## Built (LE-04, 2026-12-13)
+
+Checks graded in the page, the topic quiz and study progress: `baton/learn_progress.py`
+(storage, grading, what progress means), `PartRenderer.check` with `question_form` and
+`question_graded` (the LE-04 seam), the POST routes in `routes/learn.py`,
+`templates/_learn_quiz.html` and the checks in `static/learn.js`.
+
+| Address | What it does |
+|---|---|
+| `POST .../<topic>/check/<question>` | Grades a check of a part. JSON (`{"chosen": [2]}`, header `X-Baton-CSRF`) answers with the graded block; a form answers with a 303 to the part, `?checked=<id>`, that one check graded |
+| `POST .../<topic>/mark` | `kind` = `part`, `reading-check` or `exercise`, `item`, `done` = 1 or 0: a part read at its stop, a statement done, or undone |
+| `POST .../<topic>/quiz/start`, `.../quiz/answer` | A new attempt; one answer of it (`attempt`, `question`, `choice`) |
+| `.../phase/quiz?attempt=<n>[&after=<id>]` | The attempt's next question, the answer to `after`, or its score when finished |
+| `GET /learn/progress.json` | Every stored row as JSON, as a download |
+
+- **Graded on the server.** Before he answers, the page has the prompt and the options
+  only: no answer, no explanation, no class or attribute that tells which option is right.
+  The reply is the block drawn again by `question_graded`: his options and the right ones,
+  each named in words ("Your answer", "Correct answer"; colour only helps), the verdict
+  and the explanation. The script puts that HTML in place of the form (it is the same HTML
+  the no-script page shows, escaped by the renderer), moves the focus to the verdict and
+  gives the explanation's glossary terms their popovers (`window.LearnTerms`). "Try again"
+  brings the empty form back; without scripts it is a link to the plain part. `single` is
+  radio buttons (the browser asks for one), `multi` checkboxes; right means exactly the
+  answer's options. A bad choice is a 400 and nothing is stored.
+- **Same checks as the rest of Baton.** Every POST passes `ctx.check_post`: the form token
+  (or `X-Baton-CSRF` for the script) and the Origin check. Every form works without scripts:
+  the POST answers with a 303 to the page that shows the result.
+- **Storage** (in `db.py`'s schema, created on an existing database the next time it opens):
+  `learn_marks` (subject, topic, kind, item, time), `learn_answers` (every answer: question,
+  options chosen, right or not, time, quiz attempt or none) and `learn_quiz_attempts`
+  (question ids in the order asked, start, end, score, total). All keyed by the content's ids,
+  so editing a text keeps its progress. An id the content no longer has is skipped when
+  progress is computed; its rows stay and the export has them. An open attempt whose
+  remaining questions were removed is finished with what was answered. Nothing is written
+  to the content folder (a test compares every file's size and time before and after).
+- **Progress.** A topic is a list of units in study order: each written part, the reading
+  check, each exercise, the quiz. A part is done when marked read at its stop; the reading
+  check and each exercise when marked done (a button under the statement; LE-08 will add the
+  chat correction); the quiz when one attempt was finished. `/learn` and the subject page show
+  "n of m steps" per subject and per started topic (a thin bar plus the words); the topic page
+  shows parts read, exercises done, the best quiz score and Start or Continue.
+- **Continue** is the next unit not done in the topic touched last (any mark, answer or
+  attempt), else in the first topic, in course order, that is not done. Topics whose status
+  is `planned` or `done` are skipped (`done` means finished before Baton); the subject's
+  status is not looked at, because Marco's planned subject "Fundamentos de ML" has an active
+  review topic. With nothing studied the card says Start and leads to the first part.
+- **Soft gates.** Every step page lists what is still open before it ("Still open before
+  this: ...", links), and nothing is ever locked: the quiz can be taken with every part unread.
+- **The quiz**: Start creates an attempt with the topic's question ids. One question at a
+  time ("Question 2 of 5"); after each answer the graded block and "Next question" (the last
+  one: "See your score"). Answering a question twice (Back, a resend) keeps the first answer.
+  The score page: "n of m right", then each miss with its prompt, a link to its `part` and its
+  `terms` (links with popovers). The start page lists the attempts with date and score; an
+  unfinished attempt is where the quiz page resumes. Alternative not taken: the whole quiz on
+  one page graded at the end (it hides one question's lesson until all are answered).
+- **Export**: "Export my progress (JSON)" at the bottom of `/learn` downloads
+  `learn-progress-YYYY-MM-DD.json` with `marks`, `answers` and `quiz_attempts`, times in ISO 8601.
+
+What Marco's course showed that the example did not (checked read-only on 2026-12-13, with a
+temporary data folder): 82 checks in 15 parts (up to 30 in one topic, 7 of them `multi`) and
+quizzes of 15 to 18 questions, every one with a `part` and `terms` that exist; options with
+code that stay inside a 380 px screen when graded; a planned subject holding an active topic
+(see Continue); three subjects with no topics yet (no bar is drawn). Every part rendered in
+15 to 25 ms; no explanation text was in any page before answering; the folder was unchanged.
+
 ## Security
 
 The content is written by people and by agents, and a topic can embed HTML. So:
@@ -333,7 +400,7 @@ facts against Pyodide's and NumPy's current documentation before Marco decides.
 
 ## Pages
 
-- `/learn`: subjects with progress, and "continue" (the next unfinished step).
+- `/learn`: subjects with progress, and "continue" (the next unfinished step) (built, LE-04).
 - `/learn/<subject>`: goal, requirements, topics (planned ones are listed, greyed).
 - `/learn/<subject>/<topic>`: the four phases; parts one at a time, with a stop at
   the end of each; resources of the topic at the side (below, on a phone).

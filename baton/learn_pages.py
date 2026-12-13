@@ -140,11 +140,6 @@ def neighbours(all_steps: list[Step], key: str) -> tuple[Step | None, Step | Non
             all_steps[index + 1] if index + 1 < len(all_steps) else None)
 
 
-def continue_topic(course: Course) -> Topic | None:
-    """Where to continue. For now the first topic that is not planned (LE-04 adds progress)."""
-    return next((t for t in course.topics() if t.status != "planned"), None)
-
-
 def written_parts(topic: Topic) -> list[Part]:
     return [p for p in topic.parts if isinstance(p, Part)]
 

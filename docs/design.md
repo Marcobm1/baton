@@ -1,9 +1,72 @@
-# Design system (2026-11-24)
+# Design system (2026-11-24, Paper and Night since 2026-12-13)
 
-Designed for a control-panel look (light grey page, white rounded cards,
-pill tabs, small monospace labels, thin bars, status dots) with a light and a
-dark theme that are easy to switch. The reference was a personal dashboard; we
-took the style, not its name or logo.
+Huo is a control panel (rounded cards, pill tabs, thin bars, status dots) in two
+modes of one system, **Paper** (day) and **Night**. Learn got them first (LE-12,
+[learn-redesign.md](learn-redesign.md)); on 2026-12-13 Marco decided that they
+replace the near-black theme of 2026-11-26 on every page (DS-02), and dropped the
+Graphite restyle (#344). The sections below "Components" are the history of each
+page; where they name an old colour or font, this top part wins.
+
+## Paper and Night on every page (DS-02, 2026-12-13)
+
+- **One token file.** `static/paper-night.css` holds every colour: the 24 roles of
+  [learn-redesign.md](learn-redesign.md#tokens) and Huo's own colours below, Paper
+  first, then Night twice (Auto at night, and chosen). Huo's names (`--bg`,
+  `--panel`, `--ink`...) are aliases of the roles, written once. Every page's
+  `<html>` has the class `paper-night` (`base.html`, `login.html`); the offline page,
+  the manifest and the `theme-color` tags cannot load a stylesheet, so they read the
+  same file through `pwa.mode_colours()`. `tests/test_design.py` fails on a hex
+  colour (or `rgb()`, `hsl()`...) in any other stylesheet, in a template or in a
+  script (one allowed: the white under a photo turned into a JPEG).
+- **Huo's names as roles.** `--bg` ground, `--sidebar` bar (the phone's top and
+  bottom bars too), `--panel` surface, `--panel-2` surface-strong (insets, fields,
+  chips), `--selected` and `--accent-soft` accent-tint, `--ink` text, `--muted`
+  text-secondary, `--faint` text-muted, `--primary` and `--focus` accent, `--shadow`
+  none (cards have a 1 px line, no shadow; only a dragged row keeps `--lift`).
+- **Accent on a tint is accent-text.** Paper's accent reaches 4.39:1 on its own
+  tint, under 4.5, so a rule with an accent-tint background writes its text in
+  `--accent-text` (as Learn does). The test checks it.
+- **The states.** They differ in lightness, not in hue alone, and every one is
+  4.5:1 or more as text on every ground and tint in its mode:
+
+  | Token | State | Paper | Night |
+  |---|---|---|---|
+  | `--ok` | done, sent, online | `#1C4428` | `#A3DDB3` |
+  | `--warn` | running, attention, the owner's turn on the map | `#7A4F00` | `#E8B45A` |
+  | `--bad` | failed, alerts, high priority | `#8A2A22` | `#F08A7F` |
+  | `--queued` | queued, low priority | `#6B665D` | `#9A9385` |
+  | `--info` | diff hunks, review notes | `#2B65A0` | `#74A9DF` |
+
+  CIE L* in Paper: done 25, failed 32, running 37, queued 43; in Night: queued 61,
+  failed 68, running 76, done 83. Every pair is at least 5 apart in both modes
+  (`test_the_states_differ_in_lightness_not_hue_alone`). They also differ in shape
+  (GN-148): a pulsing dot running, a dashed ring queued, a check done, a square
+  failed; a queued pill and a queued card on the task map have a dashed border.
+  Running and queued used to share amber; now queued is the quiet grey.
+- **Providers:** `--claude` (Paper uses accent-text, Night the accent), `--openai`,
+  and `--gemini`, `--opencode` for dots only.
+- **Type.** Poppins for the interface (body 15 px), Lora for page and section
+  headings (`h1`, `h2`) and long reading text (markdown: a task's objective, summary
+  and review, a project's task details; their tables stay in Poppins), IBM Plex Mono for code, logs, ids,
+  numbers in tables and keyboard keys. Labels, table heads, pills and form labels
+  are sentence case in Poppins (`--fs-sm`, pills `--fs-xs`): no uppercase
+  monospace label is left. Chat messages stay in Poppins: a conversation is read
+  in short turns, and #345 is reworking that page.
+- **Corners.** Cards 16 px (`--radius`), buttons and fields 12 px
+  (`--radius-button`), small pieces 8 and 6, pills fully round.
+- **Contrast.** Two tests: `test_every_rule_with_a_text_and_a_background_reaches_4_5_to_1`
+  reads every rule of every Huo stylesheet that sets both a text and a background
+  (`color-mix()` worked out as the browser does, a see-through one laid over a
+  card) in both modes; `tests/test_paper_night_browser.py` opens every page (projects,
+  a project and its map, tasks, a running and a failed task, new task, chat, Town
+  Hall, quotas, models, machines, ranking, tools, notes, login, the offline page) at
+  380 and 1280 px in both modes and measures every visible text against what is
+  drawn under it, and checks no page scrolls sideways at 320 px.
+- **Alternatives not taken.** Keep Huo's old token blocks and map them onto the
+  roles inside `style.css` (two files with colours, the test could not say where a
+  colour belongs); a separate class per page (one more thing to forget on a new
+  page); give the manifest both modes (it takes one colour: Night's, so the splash
+  screen does not flash white in a dark room; the pages then set the bar per mode).
 
 ## Layout
 
@@ -17,11 +80,13 @@ took the style, not its name or logo.
 
 ## Theme
 
-- Three choices: **Auto** (follow the system), **Light**, **Dark**. The
-  sidebar has a three-button switch; the phone top bar has one button that
-  cycles through them.
-- The choice is stored in `localStorage` (`baton-theme`) and set as
-  `<html data-theme="light|dark">`. Auto removes the attribute.
+- Three choices: **Auto** (follow the system), **Paper**, **Night** (DS-02; they
+  were Light and Dark). The sidebar and the phone top bar have one button that
+  cycles through them ("Mode: Paper"); Learn's "Aa" panel has the same three as
+  buttons. Both write the same choice.
+- The choice is stored in `localStorage` (`baton-theme`: `light` is Paper, `dark`
+  is Night) and set as `<html data-theme="light|dark">`. Auto removes the attribute.
+  The offline page reads it too.
 - A tiny inline script in `<head>`, before the stylesheet, applies the saved
   choice before the first paint, so a dark page never flashes white. The
   buttons themselves are in `static/theme.js` (deferred). Without JavaScript
@@ -34,8 +99,8 @@ took the style, not its name or logo.
 
 Sizes and corners are tokens too, next to the colours in `static/style.css`.
 `tests/test_design.py` fails on a raw `rem`/`px` in any `font-size` or
-`border-radius` of the eight stylesheets (`learn.css` joined in LE-02); `em`, `%`, `inherit`, `0` and
-`999px` pills are fine.
+`border-radius` of the nine stylesheets (`learn.css` joined in LE-02, `daily.css` in DS-02); `em`, `%`,
+`inherit`, `0` and `999px` pills are fine.
 
 | Token | Value | Use |
 |---|---|---|
@@ -47,7 +112,8 @@ Sizes and corners are tokens too, next to the colours in `static/style.css`.
 | `--fs-xl` | 1.2rem | section headings |
 | `--fs-2xl` | 1.5rem | page titles, big numbers |
 | `--fs-field` | 16px | touch form fields (below 16 px iOS zooms) |
-| `--radius-xs` / `-sm` / `--radius` | 6 / 8 / 12 px | tags and code / buttons and inputs / cards |
+| `--radius-xs` / `-sm` / `--radius` | 6 / 8 / 16 px | tags and code / small buttons / cards (12 until DS-02) |
+| `--radius-button` | 12 px | buttons and fields (paper-night.css, DS-02) |
 
 The ~70 old sizes were rounded to the nearest step (at most about 1 px
 change), so pages look the same. Alternative not taken: keep every size and
@@ -55,28 +121,22 @@ only name them (a long list nobody can choose from).
 
 ## Tokens
 
-All colours are CSS variables in one place at the top of `static/style.css`:
-the light block, then the same names for dark, twice (inside
-`@media (prefers-color-scheme: dark)` for Auto, and under
-`:root[data-theme="dark"]`). The rest of the CSS only uses `var(--…)`.
-`tests/test_design.py` checks that no colour is written outside those blocks,
-that both dark blocks match, and the contrast below.
+All colours are CSS variables in `static/paper-night.css` (see "Paper and Night on
+every page" above); the rest of the CSS only uses `var(--…)`. `tests/test_design.py`
+checks that no colour is written anywhere else, that both Night blocks match, and
+the contrast.
 
-- **Dark is neutral near-black (Claude Code desktop look)** (`#0c0c0d` page,
-  `#111113` sidebar, `#161618` cards, `#1e1e21` insets, `#2a2a2e` borders —
-  replaced the earlier blue-grey palette in UI-1 on 2026-11-26): avoids pure
-  `#000000` so surfaces and hairline borders stay clearly separated while
-  dropping the blue tint.
-- **Contrast:** every text colour (`ink`, `muted`, `faint`, `accent`, `ok`,
-  `warn`, `bad`) is at least 4.5:1 (WCAG AA) on cards, insets and the page, in
-  both themes. The first light palette failed for labels, green and amber; it
-  was darkened until the test passed.
-- **Meaning:** green = fine, amber = attention (quota burning fast, queued,
-  running), red = problem (exhausted, failed, high priority). States also
-  carry a text label, never colour alone.
-- **Providers:** Claude orange, OpenAI/Codex blue, OpenCode yellow, for
-  provider marks elsewhere (model badges, task map). Not on `/quotas` (see
-  below).
+- **Until 2026-12-13** the tokens sat at the top of `static/style.css`: a warm
+  light theme and a neutral near-black dark one (`#0c0c0d` page, UI-1 on
+  2026-11-26). Paper and Night replaced both (DS-02).
+- **Contrast:** every text colour (`ink`, `muted`, `faint`, `accent`, `accent-text`,
+  `ok`, `warn`, `bad`, `queued`, `info`) is at least 4.5:1 (WCAG AA) on cards,
+  insets, bars and the page in both modes, and on the tints except plain accent.
+- **Meaning:** green = fine, amber = attention (quota burning fast, running), red =
+  problem (exhausted, failed, high priority), grey = waiting (queued). States
+  also carry a text label and a shape, never colour alone.
+- **Providers:** Claude terracotta, OpenAI/Codex blue, for provider marks
+  elsewhere (model badges, task map lanes). Not on `/quotas` (see below).
 - **Quotas (Marco, 2026-12-01):** every quota bar and token sparkline uses the
   one accent colour. Four provider colours plus amber/red overrides and a
   coloured stripe beside each window were tiring to read. Only the verdict
@@ -84,10 +144,11 @@ that both dark blocks match, and the contrast below.
 
 ## Components
 
-- Cards: 14 px radius, 1 px border, very soft shadow (border only in dark).
-- Labels and table heads: monospace, uppercase, letter-spaced, small.
+- Cards: 16 px radius, 1 px border, no shadow (DS-02).
+- Labels and table heads: Poppins, sentence case, small and muted (DS-02; they
+  were uppercase monospace).
 - Numbers: tabular figures so columns don't jump.
-- Pills: monospace uppercase with a status dot.
+- Pills: Poppins, sentence case, with a status dot.
 - Bars: 6 px (4 px on project cards), rounded. Quota bars show what is *left*,
   like the number above them (they used to show what was used next to a "% left"
   label). The elapsed-time tick was dropped (2026-12-01): the pace verdict
@@ -98,8 +159,9 @@ that both dark blocks match, and the contrast below.
   the week is used up). It counts on the server's clock (the page carries the
   server's time) and reloads once when a window resets, so the card shows it
   full. Days with no tokens draw no sparkline bar instead of a flat stub.
-- Fonts: system sans and system monospace only. No web fonts, icon fonts or
-  CDNs: icons are inline SVG drawn for Baton.
+- Fonts: Poppins, Lora and IBM Plex Mono, served by Huo from `static/fonts`
+  (DS-02; system fonts until then). No font CDN, no icon font: icons are inline
+  SVG drawn for Baton.
 - `prefers-reduced-motion` turns transitions off; focus is a visible 2 px
   outline in both themes.
 - Buttons: a bare `<button>` gets the primary look with a *plain* colour, so
@@ -306,7 +368,8 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   check, x, warn, play, box, box-on) instead of ＋ ☰ ✓ ✗ ✕ ⚠ ▶ ☐ ☑. Decorative
   ones (★ ☁ 🖥 🔒 ↺) are gone. Text arrows (← → ↗) stay.
 - **Labels:** form labels, section headings and table headers are sentence
-  case in the text face. Uppercase monospace stays for state chips only.
+  case in the text face. Uppercase monospace stayed for state chips until DS-02,
+  which made them sentence case too.
 - **Copy:** "New task"; shorter queue, merge, token and map hints; "1 job".
 
 

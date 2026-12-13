@@ -1,5 +1,6 @@
-"""Design system guards: theme switch on every page, colours only as tokens,
-both dark blocks identical, and WCAG AA contrast for text colours."""
+"""Design system guards: the mode switch on every page, colours only in the token file
+(Paper and Night, static/paper-night.css), both Night blocks identical, the contrast
+of every text on its background, and the four states apart in lightness (DS-02)."""
 
 import re
 from pathlib import Path
@@ -7,27 +8,17 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import github
+from baton import github, pwa
 from baton.config import Settings
 from baton.web import create_app
+from design_tokens import (ALL_SHEETS, HUO_SHEETS, blocks, colour, contrast, declaration, lightness, over, rgba,
+                           rules, tokens)
 
 STATIC = Path(__file__).resolve().parents[1] / "baton" / "static"
+TEMPLATES = STATIC.parent / "templates"
 CSS = (STATIC / "style.css").read_text(encoding="utf-8")
+DOC = (Path(__file__).resolve().parents[1] / "docs" / "design.md").read_text(encoding="utf-8")
 HEX = re.compile(r"#[0-9a-fA-F]{3,8}\b")
-
-
-def _block(css: str, selector: str) -> str:
-    start = css.index(selector)
-    return css[start:css.index("}", start)]
-
-
-def _tokens(block: str) -> dict[str, str]:
-    return dict(re.findall(r"--([\w-]+):\s*(#[0-9a-fA-F]{6})\b", block))
-
-
-LIGHT = _tokens(_block(CSS, ":root {\n  color-scheme: light;"))
-DARK = _tokens(_block(CSS, ':root[data-theme="dark"]'))
-DARK_AUTO = _tokens(_block(CSS, ':root:not([data-theme="light"])'))
 
 
 @pytest.mark.parametrize("lang", ["en", "es"])
@@ -36,9 +27,13 @@ def test_theme_switch_on_every_page(tmp_path, monkeypatch, lang):
         return [], []
     monkeypatch.setattr(github.Hub, "load", no_projects)
     client = TestClient(create_app(Settings(data_dir=tmp_path, lang=lang, self_update=False)))
-    for path in ("/", "/tasks", "/tasks/new", "/quotas", "/models", "/chat", "/townhall", "/ranking"):
+    for path in ("/", "/tasks", "/tasks/new", "/quotas", "/models", "/chat", "/townhall", "/ranking", "/machines",
+                 "/tools", "/notes"):
         page = client.get(path).text
         head = page[:page.index("</head>")]
+        # DS-02: Paper and Night on every page, with the token file and the two first faces.
+        assert f'<html lang="{lang}" class="paper-night">' in page, path
+        assert "/static/paper-night.css?v=" in head and "/static/fonts/poppins-400-latin.woff2" in head, path
         # The saved theme is applied by an inline script before the stylesheet loads.
         assert head.index('localStorage.getItem("baton-theme")') < head.index("/static/style.css"), path
         assert "data-theme-choice=" not in page and page.count("data-theme-cycle") == 2, path
@@ -46,18 +41,50 @@ def test_theme_switch_on_every_page(tmp_path, monkeypatch, lang):
     assert client.get("/static/theme.js").status_code == 200
 
 
-def test_colours_live_only_in_the_token_blocks():
-    rest = CSS[CSS.index(":root {\n  --sans"):]          # everything after the tokens
-    assert not HEX.findall(rest) and "rgb(" not in rest
-    for name in ("quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css", "learn.css"):
-        assert not HEX.findall((STATIC / name).read_text(encoding="utf-8")), name
+def test_colours_live_only_in_the_token_file():
+    # DS-02: static/paper-night.css is the one place with colours. Every other stylesheet
+    # and every template uses var(--…); the pieces that cannot (theme-color tags, the
+    # manifest, the offline page) read the file through pwa.mode_colours().
+    for name in sorted(p.name for p in STATIC.glob("*.css")):
+        if name == "paper-night.css":
+            continue
+        css = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
+        assert not HEX.findall(css), (name, HEX.findall(css))
+        assert not re.search(r"\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(", css), name
+    for path in sorted(TEMPLATES.glob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        # A colour in a template is a hex after a colon, a quote of content= or a space;
+        # links to an anchor (href="#notes") are not colours.
+        found = re.findall(r"(?:[:\s]|content=\")(#[0-9a-fA-F]{3,8})\b(?![\w-])", text)
+        assert not found, (path.name, found)
+        assert not re.search(r"\b(rgba?|hsla?)\(", text), path.name
+    # Scripts: only the white a photo gets under a transparent PNG before it becomes a JPEG.
+    for path in sorted(STATIC.glob("*.js")):
+        found = [h for h in re.findall(r"[\"'](#[0-9a-fA-F]{3,8})[\"']", path.read_text(encoding="utf-8"))]
+        assert found == (["#fff"] if path.name == "chat-common.js" else []), (path.name, found)
+
+
+def test_the_pieces_without_a_stylesheet_use_the_token_file(tmp_path):
+    paper, night = pwa.mode_colours()["light"], pwa.mode_colours()["dark"]
+    assert paper == blocks()["light"] and night == blocks()["dark"]
+    client = TestClient(create_app(Settings(data_dir=tmp_path, lang="en", self_update=False)))
+    head = client.get("/").text.split("</head>")[0]
+    assert f'name="theme-color" content="{paper["bar"]}"' in head and f'name="theme-color" content="{night["bar"]}"' in head
+    manifest = client.get("/manifest.webmanifest").json()
+    assert manifest["background_color"] == night["ground"] and manifest["theme_color"] == night["bar"]
+    offline = pwa.offline_document({"offline_title": "%s", "offline_text": "%s", "offline_retry": "r", "offline_auto": "a"},
+                                   "Huo", "en")
+    for role in ("ground", "text", "text-muted", "accent", "on-accent"):
+        assert paper[role] in offline and night[role] in offline, role
+    # The offline page follows his choice too (the same key as every page).
+    assert offline.index('localStorage.getItem("baton-theme")') < offline.index("<style>")
+    assert ':root[data-theme="dark"]' in offline
 
 
 def test_type_and_radius_use_the_tokens():
     # Sizes and corners come from the scale in style.css (docs/design.md), not from
     # one-off numbers. `em`, `%`, `inherit`, 0 and 999px (a pill) are shapes, not steps.
-    names = ("style.css", "quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css", "learn.css")
-    for name in names:
+    for name in ALL_SHEETS:
         css = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
         for value in re.findall(r"font-size:\s*([^;}]+)", css):
             assert not re.search(r"\d(rem|px)", value), (name, "font-size", value)
@@ -67,34 +94,90 @@ def test_type_and_radius_use_the_tokens():
         assert f"--{token}:" in CSS, token
 
 
-def test_dark_blocks_match():
-    # "Auto" on a dark system and the explicit "Dark" choice must look the same.
-    assert DARK == DARK_AUTO and set(DARK) <= set(LIGHT)
+def test_night_blocks_match():
+    # "Auto" on a dark system and the explicit "Night" choice must look the same, and
+    # Night gives a value to every colour Paper has.
+    found = blocks()
+    assert found["dark"] == found["dark-auto"] and set(found["dark"]) == set(found["light"])
 
 
-def _contrast(a: str, b: str) -> float:
-    def lum(h):
-        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
-        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-    hi, lo = sorted((lum(a), lum(b)), reverse=True)
-    return (hi + 0.05) / (lo + 0.05)
+# The colours a text may have, and what is drawn under it where no rule sets a background.
+TEXTS = ("ink", "muted", "faint", "accent", "accent-text", "ok", "warn", "bad", "queued", "info", "claude", "openai")
+GROUNDS = ("bg", "sidebar", "panel", "panel-2", "surface-off", "code-block")
+# Fills that never carry text of their own: progress, lines, dots and stripes.
+DECOR = ("track", "line", "line-strong", "outline", "seen", "gemini", "opencode", "high", "medium", "low")
+# A rule whose background is a tint of what lies under it, by selector.
+UNDER = {".chip[aria-current] .count": "primary"}
 
 
-@pytest.mark.parametrize("theme", [LIGHT, DARK], ids=["light", "dark"])
-def test_text_contrast_is_wcag_aa(theme):
-    for fg in ("ink", "muted", "faint", "accent", "ok", "warn", "bad"):
-        for bg in ("panel", "panel-2", "bg", "sidebar", "selected"):
-            assert _contrast(theme[fg], theme[bg]) >= 4.5, (fg, bg)
-    assert _contrast(theme["on-accent"], theme["accent"]) >= 4.5
-    assert _contrast(theme["on-primary"], theme["primary"]) >= 4.5
+@pytest.mark.parametrize("mode", ["light", "dark"], ids=["paper", "night"])
+def test_every_text_colour_reaches_4_5_to_1_on_every_ground(mode):
+    values = tokens(mode)
+    failing = [(fg, bg, round(contrast(rgba(values[fg]), rgba(values[bg])), 2))
+               for fg in TEXTS for bg in GROUNDS if contrast(rgba(values[fg]), rgba(values[bg])) < 4.5]
+    # On the tints: everything but plain accent (accent-text is the accent on a tint, as in Learn).
+    for bg in ("selected", "accent-soft", "review-tint"):
+        failing += [(fg, bg) for fg in TEXTS if fg != "accent" and contrast(rgba(values[fg]), rgba(values[bg])) < 4.5]
+    for fg, bg in (("on-primary", "primary"), ("on-accent", "accent"), ("on-accent", "bad"), ("on-accent", "ok")):
+        if contrast(rgba(values[fg]), rgba(values[bg])) < 4.5:
+            failing.append((fg, bg))
+    assert not failing, failing
 
 
-def _rules(css: str):
-    """Yield (selector, body) for every plain rule, including ones inside @media."""
-    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
-    for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
-        yield " ".join(sel.split()), body
+@pytest.mark.parametrize("mode", ["light", "dark"], ids=["paper", "night"])
+def test_every_rule_with_a_text_and_a_background_reaches_4_5_to_1(mode):
+    # Every rule of every Huo stylesheet that sets both: its text over its background
+    # (a see-through background over what lies under it, a card unless UNDER says).
+    values = tokens(mode)
+    checked, failing = 0, []
+    for name in HUO_SHEETS:
+        for selector, body in rules((STATIC / name).read_text(encoding="utf-8")):
+            text = declaration(body, "color")
+            ground = declaration(body, "background-color") or declaration(body, "background")
+            if not text or not ground:
+                continue
+            fg = colour(text, values)
+            bg = colour(ground, values, fg) if fg else None
+            if fg is None or bg is None:
+                continue
+            under = rgba(values[UNDER.get(selector, "panel")])
+            bg = over(bg, under)
+            ratio = contrast(over(fg, bg), bg)
+            checked += 1
+            if ratio < 4.5:
+                failing.append((name, selector[:80], text, ground, round(ratio, 2)))
+    assert checked > 150 and not failing, failing
+
+
+def test_text_and_background_use_the_right_kind_of_token():
+    # A text colour is a text role, a background is a ground or a tint: a new colour
+    # cannot slip past the two lists above. Plain accent never sits on its own tint.
+    allowed_text = {*TEXTS, "on-primary", "on-accent", "text", "text-secondary", "text-muted", "review", "st-color"}
+    for name in HUO_SHEETS:
+        for selector, body in rules((STATIC / name).read_text(encoding="utf-8")):
+            for used in re.findall(r"(?:^|[;\s])color:\s*var\(--([a-z0-9-]+)\)", body):
+                assert used in allowed_text, (name, selector, used)
+            ground = declaration(body, "background") or ""
+            if re.fullmatch(r"var\(--(accent-soft|selected)\)", ground.replace("!important", "").strip()):
+                assert declaration(body, "color") != "var(--accent)", (name, selector)
+
+
+def test_the_states_differ_in_lightness_not_hue_alone():
+    # Done, running, failed (and alerts) and queued: every pair at least 5 CIE L* apart in
+    # both modes, so they still read apart in grey or for colour-blind eyes (docs/design.md).
+    for mode in ("light", "dark"):
+        values = tokens(mode)
+        states = {name: lightness(values[name]) for name in ("ok", "warn", "bad", "queued")}
+        names = sorted(states)
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                assert abs(states[a] - states[b]) >= 5, (mode, a, b, states)
+    # And the table in docs/design.md is the file.
+    rows = dict((r[0], (r[1], r[2])) for r in re.findall(
+        r"^\s*\| `--([a-z-]+)` \| [^|]* \| `(#[0-9A-F]{6})` \| `(#[0-9A-F]{6})` \|", DOC, re.M))
+    assert {"ok", "warn", "bad", "queued"} <= set(rows)
+    for name, (paper, night) in rows.items():
+        assert (blocks()["light"][name], blocks()["dark"][name]) == (paper, night), name
 
 
 def _is_bare(selector: str) -> bool:
@@ -108,8 +191,8 @@ def test_no_important_on_bare_element_selectors():
     # `button { color: x !important }` beats every class on every button, so a
     # chip that sets its own text colour turns invisible. That happened in the
     # dark theme of /chat (suggestion chips, the attach button, Sign out).
-    for name in ("style.css", "quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css", "learn.css"):
-        for selectors, body in _rules((STATIC / name).read_text(encoding="utf-8")):
+    for name in ALL_SHEETS:
+        for selectors, body in rules((STATIC / name).read_text(encoding="utf-8")):
             if "!important" not in body or selectors.lstrip().startswith("@"):
                 continue
             for sel in selectors.split(","):
@@ -454,8 +537,8 @@ def test_pwa_manifest_icons_and_unauthenticated_access(tmp_path, monkeypatch):
     for html in (client.get("/login").text, open_client.get("/").text):
         assert '<link rel="manifest" href="/manifest.webmanifest">' in html
         assert '<link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=' in html
-        assert 'name="theme-color" content="#faf9f5"' in html
-        assert 'name="theme-color" content="#0c0c0d"' in html
+        assert f'name="theme-color" content="{pwa.theme_colours()["light"]}"' in html
+        assert f'name="theme-color" content="{pwa.theme_colours()["dark"]}"' in html
 
     # Every shortcut URL opens cleanly without query parameters, and English labels match.
     for s in shortcuts_es:

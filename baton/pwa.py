@@ -8,6 +8,10 @@ from __future__ import annotations
 import html
 import json
 import re
+from functools import lru_cache
+from pathlib import Path
+
+TOKENS_CSS = Path(__file__).resolve().parent / "static" / "paper-night.css"
 
 TITLE_LIMIT = 200
 DETAILS_LIMIT = 5000      # the New task form's default limit for the details box
@@ -39,9 +43,40 @@ def shared_draft(title: str, text: str, url: str) -> tuple[str, str]:
     return title[:TITLE_LIMIT], details[:DETAILS_LIMIT]
 
 
+@lru_cache(maxsize=1)
+def mode_colours() -> dict[str, dict[str, str]]:
+    """Paper and Night's colours by role ({"light": {...}, "dark": {...}}), read from
+    static/paper-night.css, the one file that holds colours (DS-02). The pieces that
+    cannot load a stylesheet use it: the theme-color tags, the manifest and the
+    offline page, which the service worker serves without asking Huo for anything."""
+    css = TOKENS_CSS.read_text(encoding="utf-8")
+
+    def block(selector: str) -> dict[str, str]:
+        start = css.index(selector + " {")
+        body = css[start:css.index("}", start)]
+        return dict(re.findall(r"--([a-z-]+):\s*(#[0-9A-Fa-f]{6})\b", body))
+
+    return {"light": block("\n:root.paper-night"), "dark": block(':root.paper-night[data-theme="dark"]')}
+
+
+def theme_colours() -> dict[str, str]:
+    """The browser bar's colour in each mode: Paper's and Night's bar."""
+    colours = mode_colours()
+    return {"light": colours["light"]["bar"], "dark": colours["dark"]["bar"]}
+
+
 def offline_document(t: dict, title: str, lang: str) -> str:
-    """The page shown when Huo cannot be reached. Self-contained: no request is made for it."""
+    """The page shown when Huo cannot be reached. Self-contained: no request is made for it.
+
+    Paper and Night with the values of paper-night.css, the mode he chose in Huo (the same
+    "baton-theme" key, read before the first paint), and the system's fonts: the page
+    cannot fetch Lora or Poppins while Huo is away."""
     e = html.escape
+    paper, night = mode_colours()["light"], mode_colours()["dark"]
+
+    def roles(c: dict[str, str]) -> str:
+        return (f"--bg: {c['ground']}; --fg: {c['text']}; --muted: {c['text-muted']}; "
+                f"--accent: {c['accent']}; --on-accent: {c['on-accent']};")
     return f"""<!doctype html>
 <html lang="{e(lang)}">
 <head>
@@ -49,17 +84,22 @@ def offline_document(t: dict, title: str, lang: str) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>{e(t["offline_title"] % title)}</title>
+<script>
+  try {{ var m = localStorage.getItem("baton-theme"); if (m === "light" || m === "dark") document.documentElement.dataset.theme = m; }}
+  catch (err) {{}}
+</script>
 <style>
-  :root {{ color-scheme: light dark; --bg: #faf9f5; --fg: #1f1e1d; --muted: #6b6a66; --accent: #b84424; --on-accent: #fff; }}
-  @media (prefers-color-scheme: dark) {{ :root {{ --bg: #0c0c0d; --fg: #ececec; --muted: #9a9a9a; --accent: #e8794f; --on-accent: #0c0c0d; }} }}
+  :root {{ color-scheme: light; {roles(paper)} }}
+  @media (prefers-color-scheme: dark) {{ :root:not([data-theme="light"]) {{ color-scheme: dark; {roles(night)} }} }}
+  :root[data-theme="dark"] {{ color-scheme: dark; {roles(night)} }}
   html, body {{ margin: 0; height: 100%; background: var(--bg); color: var(--fg);
-    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }}
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }}
   main {{ min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center;
     justify-content: center; text-align: center; gap: .75rem; padding: 2rem 1.5rem; }}
-  h1 {{ font-size: 1.35rem; margin: 0; }}
+  h1 {{ font: 600 1.5rem/1.25 Georgia, Cambria, "Times New Roman", serif; margin: 0; }}
   p {{ margin: 0; max-width: 28rem; }}
   .muted {{ color: var(--muted); font-size: .9rem; }}
-  button {{ margin-top: .5rem; min-height: 44px; padding: 0 1.5rem; border: 0; border-radius: 10px;
+  button {{ margin-top: .5rem; min-height: 44px; padding: 0 1.5rem; border: 0; border-radius: 12px;
     background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 600; cursor: pointer; }}
 </style>
 </head>

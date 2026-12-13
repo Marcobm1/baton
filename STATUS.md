@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Paper and Night on every page of Huo: one token file, Poppins and Lora, sentence-case labels, states apart in lightness, Auto/Paper/Night everywhere ([notes](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 - 2026-12-13: Learn shows seen and demonstrated: one rule in `learn_mastery.py`, rings with both arcs, the subject page with its path of topics ([notes](docs/learn-redesign.md#built-le-13-2026-12-13)).
 - 2026-12-13: Learn reading mode on phone and PC: read line, term sheet, the stop, three columns, "Aa" sizes, focus mode, notes, position ([notes](docs/learn-redesign.md#built-le-14-2026-12-13)).
-- 2026-12-13: Learn is its own place in Paper and Night: own header and sections, Lora/Poppins/IBM Plex Mono served by Huo, new home with continue card, review, study time and subject rings ([notes](docs/learn-redesign.md#built-le-12-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -73,15 +73,12 @@ links:
   `learn_home.continue_card`: for a part with a stored position (`learn_reading`), name its section, not the phase.
   Check: a unit test and the `/learn` page test.
   Recommended: claude-code, sonnet, medium
-### Design system (DS)
-- [ ] [DS-02] Paper and Night on every page of Huo (after: DS-01, LE-12)
-  Page by page, layouts kept. Update [design.md](docs/design.md). Contrast test for every token pair.
-  Recommended: claude-code, opus, high
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-13 (claude-code, Marco's DS-02): Paper and Night are Huo's only theme; every colour lives in `static/paper-night.css`, a test fails on any other ([docs](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 - 2026-12-13 (Marco): Learn section: content in a private folder outside Baton, Spanish with English terms, NumPy pilot first, open exercises corrected in the chat ([docs](docs/learning.md#decisions-marco-2026-12-13)).
 - 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
@@ -89,12 +86,11 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
-- 2026-12-08 (Marco): Confirm leaves the host as option B, with the five recommended answers ([doc](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)).
 
 ## Log
+- 2026-12-13 (claude-code): DS-02. Every page in Paper and Night (class on `<html>`, tokens, fonts, radii), states by lightness, accent-text on tints, mode Auto/Paper/Night; offline page and manifest read the token file; Playwright 320/380/1280 both modes. Marco's course: 22 pages fit, read-only.
 - 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.
 - 2026-12-13 (claude-code): LE-14. `learn_part.html`, `learn_reading.py` (notes, positions), add-term, stop with go=next; Playwright 320 to 1280. Marco's course: 15 parts fit, read-only.
 - 2026-12-13 (claude-code): LE-12. Paper and Night tokens and fonts, Learn's own shell, new home, study time per day, contrast tests. Marco's course: 36 pages at 320/380/1280 in both modes, no overflow or contrast miss, read-only.
 - 2026-12-13 (claude): Learn redesign approved by Marco from mockups: docs/learn-redesign.md, tasks LE-12 to LE-15, DS-01 and DS-02. No code.
 - 2026-12-13 (claude-code): CI fix for LE-09: the browser tests tick the "reference" option's radio, not the label's centre, where the term's button sat on Linux at 1280 px.
-- 2026-12-13 (claude-code): LE-09. `learn_review.py`, `learn_reviews` and `learn_review_log` tables, `/learn/review` (questions, then term cards), count on `/learn`, `AppContext.learn_clock`, his time zone; Playwright 380/1280. Marco's course: 132 questions, 73 terms, read-only.

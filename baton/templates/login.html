@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="{{ lang }}">
+<html lang="{{ lang }}" class="paper-night">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="{{ theme_colors.light }}" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="{{ theme_colors.dark }}" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -23,6 +23,9 @@
   <link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v={{ css_v }}">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v={{ css_v }}">
   <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
+  <link rel="preload" href="/static/fonts/lora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/paper-night.css?v={{ css_v }}">
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
 </head>

@@ -111,9 +111,15 @@ def test_service_worker_is_served_from_the_root_and_without_a_session(make_clien
 
 def test_service_worker_never_stores_anything(make_client):
     js = make_client(lang="en").get("/sw.js").text
+    page = _embedded_page(js)
+    worker = js.replace(json.dumps(page), "")
     # It may delete caches (clean-up), never open or fill one.
     for forbidden in ("caches.open", "caches.match", ".put(", ".add(", ".addAll(", "localStorage", "indexedDB"):
-        assert forbidden not in js, forbidden
+        assert forbidden not in worker, forbidden
+    # The offline page only reads the mode he chose (DS-02): it writes nothing anywhere.
+    assert re.findall(r"localStorage\.\w+", page) == ["localStorage.getItem"]
+    for forbidden in ("caches.", "indexedDB", "sessionStorage", "document.cookie", "setItem"):
+        assert forbidden not in page, forbidden
     assert 'request.mode !== "navigate"' in js and 'request.method !== "GET"' in js
     assert "x-huo" in js
 

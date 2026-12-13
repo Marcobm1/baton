@@ -82,9 +82,10 @@ def test_the_stylesheet_holds_the_documented_table_in_both_modes():
     for role, (paper, night) in table.items():
         assert PAPER.get(role) == paper, role
         assert NIGHT.get(role) == night, role
-    # Auto at night and a chosen Night are the same values.
+    # Auto at night and a chosen Night are the same values. Huo's own colours (the states,
+    # the providers) sit in the same blocks since DS-02; tests/test_design.py checks those.
     assert NIGHT_AUTO == NIGHT
-    assert set(NIGHT) == set(table) and set(PAPER) == set(table)
+    assert set(NIGHT) == set(PAPER) and set(table) <= set(NIGHT)
 
 
 def _rules(css: str) -> list[tuple[str, str]]:

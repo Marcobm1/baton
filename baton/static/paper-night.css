@@ -1,16 +1,20 @@
 /* Paper and Night (docs/learn-redesign.md): the tokens, the fonts and the base type.
 
    One set of custom properties, two values each: Paper (day) and Night. They take
-   effect on a page whose <html> has the class "paper-night"; today only Learn does
-   (LE-12). DS-02 adopts them on the rest of Huo by adding the class, renaming nothing.
+   effect on a page whose <html> has the class "paper-night": since DS-02 every page
+   of Huo has it (base.html, login.html; the offline page in pwa.py copies the values).
+   This is the only file with colours in it: tests/test_design.py fails on a hex
+   colour in any other stylesheet or template (docs/design.md).
 
    The mode is Huo's theme choice, kept in localStorage ("baton-theme") and set before
    the first paint by the script in base.html: "light" is Paper, "dark" is Night, no
    choice (Auto) follows prefers-color-scheme. Every text and background pair in use
-   must keep a contrast of 4.5:1 or more in both modes (tests/test_learn_contrast.py).
+   must keep a contrast of 4.5:1 or more in both modes (tests/test_learn_contrast.py for
+   Learn, tests/test_design.py for the rest of Huo).
 
-   The selectors carry two classes' weight (:root.paper-night) so they win over
-   style.css's :root[data-theme] blocks, which come first. */
+   Below the roles of docs/learn-redesign.md come Huo's own colours (DS-02): the four
+   states, information blue, the providers' marks and the drag shadow. A state also
+   differs from the others in lightness, never by hue alone (docs/design.md). */
 
 /* --- fonts: woff2 files in /static/fonts, licences beside them (OFL 1.1) ----------
    Latin subsets from Google Fonts; they hold every Spanish letter and sign
@@ -65,21 +69,41 @@
   --radius-card: 16px;
   --radius-button: 12px;
 
-  /* Huo's own tokens, as these roles, so its pieces (buttons, fields, dialogs,
-     notices) look like the page they sit on. */
+  /* Huo's own colours (DS-02). The states: done, running, failed (and alerts), queued.
+     In Paper they are dark enough for 4.5:1 on every ground and tint, and spread in
+     lightness (CIE L* 25, 37, 32, 43); Night mirrors that on the light side. */
+  --ok: #1C4428;
+  --warn: #7A4F00;
+  --bad: #8A2A22;
+  --queued: #6B665D;
+  --info: #2B65A0;
+  --claude: #8F4226;
+  --openai: #2B65A0;
+  --gemini: #3B6FD1;
+  --opencode: #9A7410;
+  --lift: 0 8px 22px #1C1B1929;   /* a row picked up to drag: the one shadow left */
+  --logo-filter: none;
+}
+
+/* Huo's own names, as the roles above, so every page and the pieces Learn borrows
+   (buttons, fields, dialogs, notices) look like the page they sit on. They point at
+   roles, so they follow the mode without being written twice. */
+:root.paper-night {
   --bg: var(--ground);
   --sidebar: var(--bar);
   --panel: var(--surface);
-  --panel-2: var(--code-inline);
+  --panel-2: var(--surface-strong);
   --selected: var(--accent-tint);
   --ink: var(--text);
-  --muted: var(--text-muted);
+  --muted: var(--text-secondary);
   --faint: var(--text-muted);
   --primary: var(--accent);
   --on-primary: var(--on-accent);
   --accent-soft: var(--accent-tint);
-  --warn: var(--review);
   --focus: var(--accent);
+  --high: var(--bad);
+  --medium: var(--warn);
+  --low: var(--queued);
   --sans: var(--font-ui);
   --mono: var(--font-code);
   --shadow: none;
@@ -113,6 +137,17 @@
     --review: #E8B45A;
     --review-tint: #262010;
     --review-line: #4A3C1C;
+    --ok: #A3DDB3;
+    --warn: #E8B45A;
+    --bad: #F08A7F;
+    --queued: #9A9385;
+    --info: #74A9DF;
+    --claude: #E08A66;
+    --openai: #74A9DF;
+    --gemini: #7AA7F5;
+    --opencode: #E8C04F;
+    --lift: 0 8px 22px #000000A6;
+    --logo-filter: invert(1);
   }
 }
 :root.paper-night[data-theme="dark"] {
@@ -141,6 +176,17 @@
   --review: #E8B45A;
   --review-tint: #262010;
   --review-line: #4A3C1C;
+  --ok: #A3DDB3;
+  --warn: #E8B45A;
+  --bad: #F08A7F;
+  --queued: #9A9385;
+  --info: #74A9DF;
+  --claude: #E08A66;
+  --openai: #74A9DF;
+  --gemini: #7AA7F5;
+  --opencode: #E8C04F;
+  --lift: 0 8px 22px #000000A6;
+  --logo-filter: invert(1);
 }
 
 /* --- base type: :where() keeps these as weak as plain element rules, so any class wins --- */

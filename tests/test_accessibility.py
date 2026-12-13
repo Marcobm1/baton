@@ -85,8 +85,8 @@ def _make_client(tmp_path: Path, monkeypatch, *, lang: str = "en"):
 
 
 @pytest.mark.parametrize("lang,theme_prefix,auto_name,light_name", [
-    ("en", "Theme", "Auto", "Light"),
-    ("es", "Tema", "Auto", "Claro"),
+    ("en", "Mode", "Auto", "Paper"),
+    ("es", "Modo", "Auto", "Papel"),
 ])
 def test_accessibility_attributes_in_rendered_html(tmp_path, monkeypatch, lang, theme_prefix, auto_name, light_name):
     client, thread_id = _make_client(tmp_path, monkeypatch, lang=lang)
@@ -155,18 +155,18 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 pw.expect(side_btn).to_have_attribute("aria-expanded", "true")
 
                 theme_btn = page.locator(".sidebar [data-theme-cycle]")
-                pw.expect(theme_btn).to_have_attribute("aria-label", "Theme: Auto")
+                pw.expect(theme_btn).to_have_attribute("aria-label", "Mode: Auto")
                 theme_btn.focus()
                 page.keyboard.press("Enter")
-                pw.expect(theme_btn).to_have_attribute("aria-label", "Theme: Light")
+                pw.expect(theme_btn).to_have_attribute("aria-label", "Mode: Paper")
                 page.keyboard.press("Enter")
-                pw.expect(theme_btn).to_have_attribute("aria-label", "Theme: Dark")
+                pw.expect(theme_btn).to_have_attribute("aria-label", "Mode: Night")
             else:
                 theme_btn = page.locator(".mobile-top [data-theme-cycle]")
-                pw.expect(theme_btn).to_have_attribute("aria-label", "Theme: Auto")
+                pw.expect(theme_btn).to_have_attribute("aria-label", "Mode: Auto")
                 theme_btn.focus()
                 page.keyboard.press("Enter")
-                pw.expect(theme_btn).to_have_attribute("aria-label", "Theme: Light")
+                pw.expect(theme_btn).to_have_attribute("aria-label", "Mode: Paper")
 
                 more_summary = page.locator("[data-tab-more] > summary")
                 pw.expect(more_summary).to_have_attribute("aria-expanded", "false")

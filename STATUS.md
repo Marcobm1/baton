@@ -85,9 +85,9 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 
 ## Log
+- 2026-12-13 (claude-code): LE-07 CI fix (Windows): `requirements-run.txt` is read with line endings normalised, so a CRLF checkout keeps the same sha; regression test.
 - 2026-12-13 (claude-code): LE-06 ticked (option A); LE-07: `learn_run.py`, Run and build routes, `baton learn build-runner`, fake-sandbox tests. Pyodide wasm32 and NumPy's default integer checked; his course read-only (54 blocks).
 - 2026-12-13 (claude-code): LE-15. `learn_search.py`, `/learn/search.json` (ETag), `learn-search.js` (hands off to Huo's Ctrl+K search), `LearnNotice`; Playwright 320/380/1280 both modes. Marco's course: 77 KB index, ~1 ms per key, read-only.
 - 2026-12-13 (claude-code): DS-02. Every page in Paper and Night (class on `<html>`, tokens, fonts, radii), states by lightness, accent-text on tints, mode Auto/Paper/Night; offline page and manifest read the token file; Playwright 320/380/1280 both modes. Marco's course: 22 pages fit, read-only.
 - 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.
 - 2026-12-13 (claude-code): LE-14. `learn_part.html`, `learn_reading.py` (notes, positions), add-term, stop with go=next; Playwright 320 to 1280. Marco's course: 15 parts fit, read-only.
-- 2026-12-13 (claude-code): LE-12. Paper and Night tokens and fonts, Learn's own shell, new home, study time per day, contrast tests. Marco's course: 36 pages at 320/380/1280 in both modes, no overflow or contrast miss, read-only.

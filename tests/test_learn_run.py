@@ -324,6 +324,16 @@ def test_the_image_is_checked_against_the_requirements_it_was_built_from(tmp_pat
     assert read_requirements(course_copy) == (text, code_hash(text))
 
 
+def test_line_endings_do_not_change_the_requirements_sha(course_copy):  # noqa: F811
+    # A Windows checkout (git autocrlf) writes CRLF; the image must not look stale for it.
+    path = course_copy / REQUIREMENTS_FILE
+    lf = path.read_text(encoding="utf-8")
+    path.write_bytes(lf.replace("\n", "\r\n").encode("utf-8"))
+    crlf_found = read_requirements(course_copy)
+    path.write_bytes(lf.encode("utf-8"))
+    assert crlf_found == read_requirements(course_copy) == (lf, code_hash(lf))
+
+
 def test_a_course_without_requirements_cannot_run(tmp_path, course_copy):  # noqa: F811
     (course_copy / REQUIREMENTS_FILE).unlink()
     fake = FakeSandbox()

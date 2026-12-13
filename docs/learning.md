@@ -813,7 +813,8 @@ Marco's PC.** Hence:
    The image is `python:3.13-slim` (his PC has 3.13) plus those pins, installed with
    `--no-deps --only-binary=:all:` (no package's setup code runs) and `pip check`.
    Baton labels it with the file's SHA-256 (`baton.learn.requirements`); a different
-   label is "out of date". **Building is the owner's action only**: "Build the runner
+   label is "out of date". The hash is taken after line endings are made `\n`, so a
+   Windows checkout (CRLF) and a Linux one of the same file give the same label. **Building is the owner's action only**: "Build the runner
    image" under a block when the image is missing or out of date, or
    `baton learn build-runner [dir]`. A run or a status check never builds. The build
    log is `learn-run-build.log` in Baton's data folder. `baton learn check` validates the

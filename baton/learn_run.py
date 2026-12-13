@@ -239,7 +239,10 @@ def read_requirements(course_root: Path) -> tuple[str, str] | None:
     data = real.read_bytes()
     if len(data) > 64 * 1024:
         raise ValueError(f"{REQUIREMENTS_FILE} is too long")
-    text = data.decode("utf-8-sig")
+    # Line endings are not content: a Windows checkout (CRLF) and a Linux one (LF) of the
+    # same file must give the same sha, or the image looks stale after a plain git checkout.
+    # This also matches how the rest of the content is read (``read_text``).
+    text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     parse_requirements(text)
     return text, hashlib.sha256(text.encode("utf-8")).hexdigest()
 

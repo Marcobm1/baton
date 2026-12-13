@@ -95,8 +95,10 @@ async def webmanifest(ctx: AppContext = CTX):
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#0c0c0d",
-        "theme_color": "#0c0c0d",
+        # One value each, so Night's (the splash screen in a dark room); the pages set the
+        # bar's colour per mode with their theme-color tags (DS-02, docs/design.md).
+        "background_color": pwa.mode_colours()["dark"]["ground"],
+        "theme_color": pwa.theme_colours()["dark"],
         "icons": [
             {"src": "/static/huo-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
             {"src": "/static/huo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},

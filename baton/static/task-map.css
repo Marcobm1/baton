@@ -354,15 +354,18 @@ button.tm-chip[aria-pressed="true"] {
   white-space: nowrap;
 }
 .tm-s-ready { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-.tm-s-ready .tm-badge, .tm-badge.st-ready { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.tm-s-ready .tm-badge, .tm-badge.st-ready { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .tm-s-blocked { border-style: dashed; }
 .tm-s-blocked .tm-c-title { color: var(--muted); }
 .tm-s-blocked .tm-badge, .tm-badge.st-blocked { color: var(--muted); background: var(--panel-2); }
 .tm-s-owner { border-color: color-mix(in srgb, var(--warn) 65%, var(--line)); }
 .tm-s-owner .tm-badge, .tm-badge.st-owner { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
-.tm-s-running, .tm-s-queued { border-color: var(--claude); }
-.tm-s-running .tm-badge, .tm-badge.st-running,
-.tm-s-queued .tm-badge, .tm-badge.st-queued { color: var(--claude); background: color-mix(in srgb, var(--claude) 14%, transparent); }
+/* DS-02: running and queued are told apart by the state colours (and lightness), and a
+   queued card has a dashed border, like the queued rows on Tasks. */
+.tm-s-running { border-color: var(--warn); }
+.tm-s-queued { border-color: var(--queued); border-style: dashed; }
+.tm-s-running .tm-badge, .tm-badge.st-running { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.tm-s-queued .tm-badge, .tm-badge.st-queued { color: var(--queued); background: var(--panel-2); }
 .tm-s-running .tm-badge::before {
   content: "";
   display: inline-block;
@@ -473,8 +476,6 @@ button.tm-chip[aria-pressed="true"] {
   color: var(--muted);
   margin-bottom: 3px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .04em;
 }
 .tm-f input[type=text],
 .tm-f textarea,
@@ -572,8 +573,6 @@ button.tm-chip[aria-pressed="true"] {
 .tm-dp-label {
   font-size: var(--fs-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .04em;
   color: var(--muted);
   display: flex;
   align-items: center;

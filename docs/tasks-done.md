@@ -352,3 +352,4 @@ to these IDs; agents do not need to read it.
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night
+- [x] [DS-02] 2026-12-13 Paper and Night on every page of Huo

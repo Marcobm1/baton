@@ -838,6 +838,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-13 (baton status compact)
 
 ### Log
+- 2026-12-13 (claude-code): LE-09. `learn_review.py`, `learn_reviews` and `learn_review_log` tables, `/learn/review` (questions, then term cards), count on `/learn`, `AppContext.learn_clock`, his time zone; Playwright 380/1280. Marco's course: 132 questions, 73 terms, read-only.
 - 2026-12-13 (claude-code): LE-08. `learn_correct.py`, `learn_submissions` table, answer forms, Claude Code `--tools ""` corrector (prompt on stdin, nonce-fenced data), waiting/resend, polling, "Ask about this part". Marco's course: 4 rubrics, read-only.
 - 2026-12-13 (claude-code): LE-05. `learn_widgets.py`, widget route, `<iframe sandbox="allow-scripts">` with `?theme=`, one message shape clamped, Playwright sandbox/CSP/message tests. Marco's 10 widgets: no errors at 380 px, read-only.
 - 2026-12-13 (claude-code): LE-04. `learn_progress.py`, 3 tables in `db.py`, graded checks (JSON + no-script form), mark read/done, quiz with score and misses, soft gates, `/learn/progress.json`, Playwright 380/1280. Marco's course: 82 checks and 3 quizzes, read-only.
@@ -854,6 +855,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.
 
 ### Done recently
+- 2026-12-13: Learn is its own place in Paper and Night: own header and sections, Lora/Poppins/IBM Plex Mono served by Huo, new home with continue card, review, study time and subject rings ([notes](docs/learn-redesign.md#built-le-12-2026-12-13)).
 - 2026-12-13: Learn: review queue in Leitner boxes (1, 3, 7, 16, 35 days) for missed questions and their terms, `/learn/review` with term cards, count on `/learn` ([notes](docs/learning.md#review-queue-le-09-2026-12-13)).
 - 2026-12-13: Learn: answers to reading checks and exercises corrected by Claude Code with no tools, saved per attempt; "Ask about this part" opens the chat with the part attached ([notes](docs/learning.md#how-an-answer-is-corrected-le-08-2026-12-13)).
 - 2026-12-13: Learn: widgets in sandboxed frames, served only from their topic folder with a CSP that blocks every request ([notes](docs/learning.md#built-le-05-2026-12-13)).

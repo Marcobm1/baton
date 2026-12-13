@@ -33,7 +33,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import __version__, alert_snooze, api_tokens, chat_resend, chat_workers, quotas, stored_text, task_card, usage
+from . import __version__, alert_snooze, api_tokens, chat_resend, chat_workers, pwa, quotas, stored_text, task_card, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -384,6 +384,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.globals.update(
         t=t, title=settings.title, version=__version__, lang=settings.lang, csrf=csrf_token,
         agents=AGENTS, auth_enabled=auth_enabled, active_alerts_count=alerts.active_count,
+        # DS-02: the browser bar's colour in Paper and in Night (static/paper-night.css).
+        theme_colors=pwa.theme_colours(),
         # Changes whenever any stylesheet, script or icon changes, so browsers (and
         # phones, which cache hard) never keep an old copy after an update.
         css_v=hashlib.sha256(b"".join(

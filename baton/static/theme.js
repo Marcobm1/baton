@@ -1,4 +1,4 @@
-// Theme buttons (Auto / Light / Dark) and collapsible desktop sidebar rail.
+// Mode buttons (Auto / Paper / Night; "light" and "dark" in storage) and collapsible desktop sidebar rail.
 // Choices are persisted in localStorage and applied before first paint in <head>.
 (function () {
   var d = document.documentElement, order = ["auto", "light", "dark"];
@@ -23,8 +23,8 @@
     });
   }
   // theme-color follows Huo's own choice, not just the system's (GN-147). The two
-  // colours come from the page's own light and dark tags (Learn has its own, LE-12).
-  var COLORS = { light: "#faf9f5", dark: "#0c0c0d" };
+  // colours come from the page's own light and dark tags: Paper's and Night's bar (DS-02).
+  var COLORS = {};
   document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
     var media = m.getAttribute("media") || "";
     if (/light/.test(media)) COLORS.light = m.getAttribute("content");

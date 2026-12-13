@@ -66,15 +66,16 @@ def test_the_current_section_is_marked(tmp_path):
         assert re.findall(r'data-learn-section="(\w+)" aria-current="(\w+)"', top) == [(key, value)], path
 
 
-def test_the_mode_is_set_before_the_first_paint_and_huo_pages_keep_their_look(tmp_path):
+def test_the_mode_is_set_before_the_first_paint_and_huo_pages_share_it(tmp_path):
     client = make_client(tmp_path)
     page = client.get("/learn").text
     head = page[:page.index("</head>")]
     # The saved choice (light = Paper, dark = Night) is applied by an inline script before any stylesheet.
     assert head.index('localStorage.getItem("baton-theme")') < head.index('rel="stylesheet"')
     assert '<meta name="theme-color" content="#F3EEE3"' in head and '<meta name="theme-color" content="#121110"' in head
+    # DS-02: the rest of Huo is in Paper and Night too, with its own navigation and no Learn shell.
     tasks = client.get("/tasks").text
-    assert "paper-night" not in tasks and '<nav id="side-nav"' in tasks and "learn-shell.js" not in tasks
+    assert 'class="paper-night"' in tasks and '<nav id="side-nav"' in tasks and "learn-shell.js" not in tasks
 
 
 def test_study_pages_and_only_they_count_time(tmp_path):

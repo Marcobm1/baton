@@ -6,16 +6,16 @@
 .mach-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
 .mach-name { margin: 0; font-size: var(--fs-lg); font-weight: 650; }
 .mach-os { margin: .15rem 0 0; font-size: var(--fs-md); color: var(--muted); }
-.mach-badge { font: 600 .7rem var(--mono); text-transform: uppercase; letter-spacing: .06em;
+.mach-badge { font: 600 var(--fs-xs) var(--sans);
               padding: .18rem .55rem; border-radius: 999px; white-space: nowrap; }
 .mach-badge.st-online { background: color-mix(in srgb, var(--ok) 15%, var(--panel)); color: var(--ok); }
 .mach-badge.st-offline { background: color-mix(in srgb, var(--bad) 15%, var(--panel)); color: var(--bad); }
 .mach-badge.st-pending { background: color-mix(in srgb, var(--warn) 15%, var(--panel)); color: var(--warn); }
 .mach-tag { font: 600 .66rem var(--mono); padding: .12rem .42rem; border-radius: 999px; margin-left: .4rem;
-            background: var(--accent-soft); color: var(--accent); vertical-align: middle; }
+            background: var(--accent-soft); color: var(--accent-text); vertical-align: middle; }
 .mach-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .65rem; margin: 0; }
 .mach-stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .45rem .6rem; }
-.mach-stat dt { font: 600 .66rem var(--mono); color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
+.mach-stat dt { font: 600 var(--fs-sm) var(--sans); color: var(--faint); }
 .mach-stat dd { margin: .15rem 0 0; font: 600 .86rem var(--mono); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .mach-foot { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-top: auto;
              padding-top: .5rem; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
@@ -72,7 +72,7 @@
 .alert-snooze { display: flex; gap: .3rem; flex-wrap: wrap; }
 .alert-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem .6rem; min-width: 0; flex: 1; }
 .alert-msg { white-space: pre-line; overflow-wrap: anywhere; min-width: 0; }
-.alert-sev { font: 700 .64rem var(--mono); text-transform: uppercase; padding: .12rem .45rem; border-radius: 999px; }
+.alert-sev { font: 700 var(--fs-xs) var(--sans); padding: .12rem .45rem; border-radius: 999px; }
 .alert-sev.sev-warn { background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); }
 .alert-sev.sev-bad { background: var(--bad); color: var(--on-accent); }
 .alert-meta { font-size: var(--fs-sm); color: var(--muted); }

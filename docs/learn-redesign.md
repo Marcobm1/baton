@@ -124,6 +124,11 @@ The same tokens and fonts, page by page, keeping each page's layout (DS-02).
 task board) is a separate change and is not decided here: if it merges first,
 DS-02 themes what it adds.
 
+Built on 2026-12-13 (DS-02): every page has the `paper-night` class, colours live
+only in `static/paper-night.css`, and Huo's states, type and corners are described
+in [design.md](design.md#paper-and-night-on-every-page-ds-02-2026-12-13). Whichever of
+DS-02 and #345 merges second takes the other in: #345 uses these tokens for what it adds.
+
 ## Screen anatomy
 
 Measures from the mockups, in CSS px. Phone artboards are 390 wide.

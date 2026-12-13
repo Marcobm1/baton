@@ -359,6 +359,64 @@ code that stay inside a 380 px screen when graded; a planned subject holding an 
 (see Continue); three subjects with no topics yet (no bar is drawn). Every part rendered in
 15 to 25 ms; no explanation text was in any page before answering; the folder was unchanged.
 
+## Built (LE-05, 2026-12-13)
+
+Widgets in sandboxed frames: `baton/learn_widgets.py` (which file a URL may serve, the
+headers), the route in `routes/learn.py`, `PartRenderer.widget` (the LE-05 seam) and the
+widget part of `static/learn.js`.
+
+| Address | What it serves |
+|---|---|
+| `/learn/<subject>/<topic>/widget/<src>?theme=light\|dark` | The widget file as written, with the CSP above, `nosniff` and `Cache-Control: no-cache` |
+
+- **Which file.** Only a `src` that one of the topic's parts names, and only if
+  `learning.topic_file` still accepts it when served (the folder can change after it was
+  read: a widget swapped for a symlink out is refused), it ends in `.html` and is not a
+  rubric. Every refusal is the same 404. So `..`, `%2e%2e`, `%2F` and `%5C`, an absolute
+  or drive path, an `.html` no part names, and another topic's widget (through this topic
+  or by changing `..` in the address) all give 404; a test tries each. The file read lives
+  in `learn_widgets`, not in the routes, which still never read the content folder.
+- **The frame.** `<figure>` with the widget's `title` as caption, then
+  `<iframe sandbox="allow-scripts" title="…" loading="lazy" referrerpolicy="no-referrer">`.
+  Its starting height is the block's `height` (320 px when absent), clamped like the
+  messages. The frame has no `src` in the HTML: `learn.js` sets it with `?theme=`, the
+  theme the page shows (`data-theme`, else the system's), because the theme button lives
+  in the browser's storage and the server cannot know it. When the theme changes, the
+  widget loads again in the new one. A `<noscript>` frame with the same attributes loads
+  the file without `?theme=` (the widget follows the system's theme).
+- **A widget reads `?theme=light|dark`** and sets it on `<html>` (the example and all of
+  Marco's do). It reports its height with
+  `parent.postMessage({type: "learn-widget-height", height}, "*")`. The page takes it only
+  when `event.source` is one of its widget frames and `event.origin` is `"null"` (the
+  opaque origin of a sandboxed frame), the data has exactly those two keys, and the height
+  is a finite number; it rounds up and clamps to 80 to 3000 px. The frame's outline is a
+  `box-shadow`, not a border, so the height asked for is the height the widget gets.
+- **Measure the content, not the frame.** `document.documentElement.scrollHeight` is never
+  less than the frame, so a widget that reports it can grow but never shrink below the
+  block's `height`. The example reports the height of `<html>`
+  (`getBoundingClientRect().height`, margins included) from a `ResizeObserver`, so it also
+  grows when a longer answer wraps.
+- **What the browser test proves** (example widget, 380 and 1280 px): inside the frame
+  `self.origin` is `"null"`; `document.cookie`, `parent.document`, `parent.location` and
+  `localStorage` throw; `fetch` of `/api/...` (relative and absolute) and of another site,
+  and an image from Huo, are blocked, and no such request reaches the server. Messages of
+  another shape, a height as text, NaN or Infinity, extra keys, an array, from the page
+  itself or from another sandboxed frame change nothing; 1e9 becomes 3000 and -5 becomes 80.
+  Weakening the sandbox or removing the CSP makes it fail.
+- **Huo's own pages set no frame policy** (no `X-Frame-Options`, no `frame-ancestors`), so
+  nothing here had to make room for this same-site frame. Other sites framing Huo get no
+  session (its cookie is `SameSite=Strict`) when sign-in is on; with sign-in off they can
+  frame it. Task GN-214 proposes `frame-ancestors 'self'` for every page.
+
+What Marco's course showed that the example did not (checked read-only on 2026-12-13): 13
+widget blocks over 10 files (`capacidad.html` and `umbral.html` are reused by 3 and 2
+parts), all of them reading `?theme=` and sending the right message. At 380 px, in dark
+and light, with every control used once: no console error, no CSP report, no sideways
+scroll in the page or inside any frame, and the frame height equal to the widget's content.
+They report `documentElement.scrollHeight`, so their frames never shrink below the block's
+`height`; `modelo-de-amenaza.html` grows from 1200 to 2297 px on a phone (under the 3000
+cap). Nothing they do needs more than the CSP allows. The folder was unchanged.
+
 ## Security
 
 The content is written by people and by agents, and a topic can embed HTML. So:
@@ -369,11 +427,15 @@ The content is written by people and by agents, and a topic can embed HTML. So:
   resolving it; no symlinks out), in an
   `<iframe sandbox="allow-scripts">` **without** `allow-same-origin`, and with its
   own response header `Content-Security-Policy: default-src 'none'; script-src
-  'unsafe-inline'; style-src 'unsafe-inline'; img-src data:`. Why: without
+  'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; sandbox allow-scripts`
+  and `X-Content-Type-Options: nosniff`. Why: without
   same-origin the frame cannot read Huo's cookies or call its API, and the CSP
-  stops it from loading or sending anything over the network. The only channel is
+  stops it from loading or sending anything over the network. The CSP's `sandbox`
+  (added in LE-05) gives the file the same sandbox when it is opened on its own,
+  outside the frame. The only channel is
   `postMessage`; the page accepts one message shape,
-  `{type: "learn-widget-height", height}`, and clamps the number.
+  `{type: "learn-widget-height", height}`, only from that frame, and clamps the
+  number (80 to 3000 px). Built: [LE-05](#built-le-05-2026-12-13).
 - Rubrics never reach the browser before a submission.
 - Text sent to a correcting agent (the statement, the rubric, his answer) is
   passed as data in the prompt, never through a shell, and the agent runs

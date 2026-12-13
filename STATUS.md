@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Learn: widgets in sandboxed frames, served only from their topic folder with a CSP that blocks every request ([notes](docs/learning.md#built-le-05-2026-12-13)).
 - 2026-12-13: Learn: checks graded on the server, the topic quiz one question at a time, progress in SQLite, "Continue", JSON export ([notes](docs/learning.md#built-le-04-2026-12-13)).
 - 2026-12-13: Learn: glossary popovers (only the page's terms are sent) and library pages with filters and "Cited in" ([notes](docs/learning.md#built-le-03-2026-12-13)).
-- 2026-12-13: Learn pages: overview, subject, topic, parts one at a time with a stop, callouts, phone first ([notes](docs/learning.md#built-le-02-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -44,14 +44,15 @@ links:
   `Marcobm1/pilot-sandbox`; off: example.com 403, PyPI 200, the model still answers (OpenCode through `--forward`); on: example.com 200.
   Also switch Open web on in a running chat (new container, line in the chat). Record the table in docs/agent-guard.md.
   Recommended: claude-code, sonnet, medium
+- [ ] [GN-214] Forbid other sites from framing Huo
+  Huo sets no frame policy today (found in LE-05). Add `Content-Security-Policy: frame-ancestors 'self'` (and `X-Frame-Options: SAMEORIGIN`
+  for old browsers) to every page in a `web.py` middleware, leaving the widget CSP of `learn_widgets` alone. Check: a test that pages carry it,
+  the LE-05 browser tests still pass (the widget frame is same-site), and a page of another origin cannot frame `/`.
+  Recommended: claude-code, sonnet, medium
 - [ ] [GN-211] (Marco) Live check: an inbox issue, Allow on Telegram, Claude Code in the Docker sandbox, PR left open (after: GN-207)
   With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,
   the PR opens and is not merged. Then stop Docker and allow another issue: the task fails saying it is not ready.
 ### Learn section (LE)
-- [ ] [LE-05] Widgets in sandboxed frames (after: LE-02)
-  Exactly the rules in [learning.md](docs/learning.md#security): path stays in the topic folder, no `allow-same-origin`, the CSP header,
-  one accepted message shape. Tests for path escape and for the headers. Replace `PartRenderer.widget`.
-  Recommended: claude-code, opus, high
 - [ ] [LE-06] (Marco) Decide where `python run` code executes (after: LE-05)
   Options and recommendation in [learning.md](docs/learning.md#open-decision-for-le-06-where-python-run-code-executes).
 - [ ] [LE-07] Runnable Python blocks (after: LE-06)
@@ -80,9 +81,9 @@ links:
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 
 ## Log
+- 2026-12-13 (claude-code): LE-05. `learn_widgets.py`, widget route, `<iframe sandbox="allow-scripts">` with `?theme=`, one message shape clamped, Playwright sandbox/CSP/message tests. Marco's 10 widgets: no errors at 380 px, read-only.
 - 2026-12-13 (claude-code): LE-04. `learn_progress.py`, 3 tables in `db.py`, graded checks (JSON + no-script form), mark read/done, quiz with score and misses, soft gates, `/learn/progress.json`, Playwright 380/1280. Marco's course: 82 checks and 3 quizzes, read-only.
 - 2026-12-13 (claude-code): LE-03. `[[id]]` popover/bottom sheet (`static/learn.js`), `[[kind:id]]` links, `/learn/library/...` lists and entries, topic resources include cited entries, reserved subject names. Checked on Marco's course read-only.
 - 2026-12-13 (claude-code): LE-02. `/learn` pages, `learn_render.PartRenderer` with seams for LE-03/04/05/07, nav entry, rubric URL test, Playwright 380/1280. All 32 pages of Marco's course render.
 - 2026-12-13 (claude-code): GN-212. Browser proxy leaves live streams pending, 180 s limit per test, CI `browser` job with Chromium ([testing.md](docs/testing.md#browser-tests-that-hung-the-self-update-gn-212-2026-12-13)).
 - 2026-12-13 (claude-code): LE-01. `baton/learning.py`, `baton learn check`, `docs/learning-example/`, BATON_LEARNING_DIR; open points decided in docs/learning.md. Marco's course passes.
-- 2026-12-13 (claude): Learn section designed with Marco: format and security rules in docs/learning.md, tasks LE-01 to LE-09. No code yet.

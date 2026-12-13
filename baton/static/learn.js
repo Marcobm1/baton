@@ -19,6 +19,13 @@
 // Library filter. The list's GET form works without scripts. Here it filters as you
 // type: every word must be in the row's data-search (already lower case without
 // accents, made by learn_pages.search_text) and each select must match its data-f-*.
+//
+// Widgets (LE-05, docs/learning.md#security). A widget is an <iframe
+// sandbox="allow-scripts"> without allow-same-origin: it runs with an opaque origin
+// and its file's CSP blocks every request, so its one way out is postMessage. The
+// page accepts one shape, {type: "learn-widget-height", height}, only from one of
+// its own widget frames, and clamps the number. The frame gets ?theme=light|dark,
+// the theme the page shows; a change of theme loads it again in the new one.
 (function () {
   "use strict";
 
@@ -338,7 +345,59 @@
     });
   }
 
+  // --- widgets (LE-05) --------------------------------------------------------------
+
+  // Same numbers as learn_widgets.MIN_HEIGHT and MAX_HEIGHT (a browser test holds them).
+  var WIDGET_MIN = 80;
+  var WIDGET_MAX = 3000;
+
+  function pageTheme() {
+    var chosen = document.documentElement.dataset.theme;
+    if (chosen === "light" || chosen === "dark") return chosen;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+
+  // The height in a well-formed message, clamped; null for anything else.
+  function widgetHeight(data) {
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    var keys = Object.keys(data);
+    if (keys.length !== 2 || data.type !== "learn-widget-height" || keys.indexOf("height") < 0) return null;
+    if (typeof data.height !== "number" || !isFinite(data.height)) return null;
+    return Math.min(WIDGET_MAX, Math.max(WIDGET_MIN, Math.ceil(data.height)));
+  }
+
+  function setupWidgets() {
+    var frames = Array.prototype.slice.call(document.querySelectorAll("iframe[data-learn-widget]"));
+    if (!frames.length) return;
+    var theme = "";
+    function load() {
+      var now = pageTheme();
+      if (now === theme) return;
+      theme = now;
+      frames.forEach(function (frame) {
+        frame.src = frame.getAttribute("data-src") + "?theme=" + now;
+      });
+    }
+    load();
+    // The theme button sets data-theme on <html>; "auto" follows the system.
+    new MutationObserver(load).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+    var system = window.matchMedia("(prefers-color-scheme: dark)");
+    if (system.addEventListener) system.addEventListener("change", load);
+
+    window.addEventListener("message", function (event) {
+      var frame = null;
+      for (var i = 0; i < frames.length; i++) {
+        if (event.source && frames[i].contentWindow === event.source) { frame = frames[i]; break; }
+      }
+      // A sandboxed frame's origin is opaque: the browser writes it as "null".
+      if (!frame || event.origin !== "null") return;
+      var height = widgetHeight(event.data);
+      if (height !== null) frame.style.height = height + "px";
+    });
+  }
+
   setupTerms();
   setupChecks();
   setupFilter();
+  setupWidgets();
 })();

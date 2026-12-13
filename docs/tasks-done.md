@@ -349,6 +349,9 @@ to these IDs; agents do not need to read it.
 - [x] [LE-12] 2026-12-13 Learn as its own place: Paper and Night tokens, fonts, shell and home
 - [x] [LE-14] 2026-12-13 Reading mode on phone and PC
 - [x] [LE-13] 2026-12-13 Seen and demonstrated progress, and the subject page (after: LE-12)
+- [x] [LE-15] 2026-12-13 Quick search with Ctrl+K and short notices (after: LE-12)
+  They replace LE-14's inline "Guardadas" (notes) and "Añadido al repaso" (term card).
+  Recommended: claude-code, opus, medium
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night

@@ -42,6 +42,9 @@ where he was inside it are ``learn_reading.ReadingStore``; both POSTs pass
 read and the reply goes to the next step, which the server works out (never an
 address the form sends). "Add to review" on a term's card is ``POST
 /learn/review/add-term``.
+
+LE-15: ``GET /learn/search.json`` is the quick search's index (``learn_search``): topics,
+parts, both names of each glossary term and the papers, from the loaded course only.
 """
 
 from __future__ import annotations
@@ -70,6 +73,7 @@ from ..learn_progress import (Attempt, ProgressStore, Snapshot, continue_unit,
 from ..learn_render import PartRenderer, value_html
 from ..learn_review import INTERVALS, Card, Found, ReviewStore
 from ..learn_review import questions as all_questions
+from ..learn_search import SearchIndex
 from ..learn_time import StudyTime, minutes
 from ..learn_widgets import WIDGET_HEADERS, read_widget
 from ..learning import Course, Entry, Exercise, Part, Question, Reference, Subject, Term, Topic
@@ -256,6 +260,22 @@ async def learn_progress_export(ctx: AppContext = CTX):
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
+
+
+_SEARCH = SearchIndex()
+
+
+@router.get("/learn/search.json")
+async def learn_search_index(request: Request, ctx: AppContext = CTX):
+    """LE-15: what the quick search (Ctrl+K) matches, built from the loaded course
+    (``learn_search``). Before the subject routes. ``no-cache`` makes the browser ask
+    every time, and the ETag lets it keep its copy (304) while the course is unchanged."""
+    course = await _course(ctx)
+    body, etag = await asyncio.to_thread(_SEARCH.get, course)
+    headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
+    if etag in [tag.strip() for tag in request.headers.get("if-none-match", "").split(",")]:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="application/json", headers=headers)
 
 
 # --- the review queue (LE-09) ---------------------------------------------------------

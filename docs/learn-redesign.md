@@ -310,7 +310,7 @@ Decided while building, where this document was silent or open:
 12. **Pills are 44 px high:** the tap-target rule wins over a slimmer pill.
 13. **Notes** save themselves 1.5 s after he stops typing, when the field loses the
     focus and when he leaves, and with "Guardar notas" (the form works without
-    scripts). The word "Guardadas" next to the button stands in for LE-15's notices.
+    scripts). The word "Guardadas" next to the button stood in for LE-15's notices, which replaced it.
 14. **Resources** in the rail are the topic's: a part has no list of its own.
 15. **Motion:** the sheet slides up in 180 ms, a graded question and the offer fade in
     over 160 ms; under `prefers-reduced-motion` no animation or transition runs in Learn.
@@ -366,3 +366,58 @@ Decided while building, where this document was silent or open:
     each topic's parts and minutes left the page: the design does not have them.
 13. **A subject that cannot start** still shows its real numbers on its own page (usually 0);
     on home it keeps LE-12's dash.
+
+## Built (LE-15, 2026-12-13)
+
+- **Quick search:** the dialog is in `templates/_learn_top.html`, its behaviour in
+  `static/learn-search.js`, its index in `baton/learn_search.py` (`GET /learn/search.json`,
+  [what it holds](learning.md#quick-search-le-15-2026-12-13)); styles at the end of
+  `static/learn.css`.
+- **Short notices:** one polite live region in the shell (`[data-learn-notice]`,
+  `role="status"`), filled by `LearnNotice.show` in `static/learn-shell.js`.
+- **Checked** with `tests/test_learn_search.py` and, in Chromium at 380 and 1280 px in both
+  modes (and 320 px for overflow), `tests/test_learn_search_browser.py`, on the example
+  course grown to 242 terms and 133 papers. Marco's course (3 topics, 15 parts, 242 terms,
+  133 papers): a 77 KB index, a 304 on the next page, about 1 ms per key press, no
+  sideways scroll and no text under 4.5:1 at 320, 380 and 1280 px in Paper and Night
+  (read-only, progress in a temporary folder, on 2026-12-13).
+
+Decided while building, where this document was silent or open:
+
+1. **"Readings" are the library's papers.** Videos, tools and other resources are not in
+   the search; their lists keep their own filter.
+2. **A term is found by either name**, never by its definition, so a common word does not
+   match half the glossary. Topics and parts also match their summary, and a part its
+   topic's title; papers match their authors and year.
+3. **The search runs in the browser** over an index the server builds once per loaded
+   course and sends once per page (the first time the search opens). Typing never waits
+   on the network.
+4. **Order:** groups in a fixed order (topics, parts, glossary, papers). Inside a group, a
+   name that is exactly the typed words first, then one that starts with them, then one
+   with a word that starts with the first typed word, then the rest in course order.
+5. **Group sizes:** 8 topics, 8 parts, 6 terms, 6 papers. A longer glossary or papers
+   group ends with "Ver los N", the library list filtered by the same words (it takes
+   `?q=`). With nothing typed the search lists the topics.
+6. **The phone's button** is a 44 px search icon in the header, before "Aa", also on the
+   reading bar. From 900 px it is hidden and Ctrl+K (Cmd+K on a Mac) is the way in, so the
+   PC header keeps exactly the items of "Screen anatomy". Without scripts the button is
+   not shown.
+7. **The dialog** is the whole screen on a phone (the keyboard takes the lower half) and a
+   640 px panel near the top on a PC. The chosen result is surface-strong with a 3 px accent
+   bar at its left (a shape, not only a fill). The result count is said to a screen reader,
+   not shown; "nothing found" is shown.
+8. **Huo's own search** (`static/workspace-jump.js`, also Ctrl+K) leaves the shortcut to
+   Learn's on Learn pages. The last row of Learn's search, "Buscar «…» en todo Huo", closes
+   it and opens Huo's with the same words. Huo's pages keep Ctrl+K for Huo's search.
+9. **Notices** say "Notas guardadas" and "«term» añadido al repaso" (the term named, as the
+   card may be closed by then). They show for 3.5 s, under the header on a phone (where
+   neither the term sheet nor the keyboard covers them) and low in the right corner on a
+   PC, above every sheet, and ignore taps. They fade in over 160 ms, not under
+   `prefers-reduced-motion`.
+10. **When "Notas guardadas" is said:** on "Guardar notas" and when he leaves the field. The
+    quiet save 1.5 s after he stops typing still happens but waits to be announced, so a
+    screen reader is not interrupted at every pause. A failed save is not a notice: "No se
+    guardaron" stays next to the button until he acts.
+11. **The term card** no longer says "Añadido al repaso" inline (LE-14, item 11): once added,
+    the link becomes a quiet "En tu repaso" and the notice says what happened.
+

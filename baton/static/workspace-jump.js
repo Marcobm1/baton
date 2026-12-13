@@ -149,19 +149,23 @@
     }, 180);
   }
 
-  function open() {
+  function open(query) {
     if (dialog.open || document.querySelector("dialog[open]")) return;
     dialog.showModal();
-    input.value = "";
+    input.value = typeof query === "string" ? query : "";
     search();
     input.focus();
   }
+  // LE-15: inside Learn, Ctrl+K opens Learn's own search (static/learn-search.js); its
+  // last row hands the typed words to this one, through HuoJump.open(query).
+  window.HuoJump = {open: open};
+  const learn = document.getElementById("learn-search");
   document.querySelectorAll("[data-jump]").forEach(button => {
     button.hidden = false;
-    button.addEventListener("click", open);
+    button.addEventListener("click", () => open());
   });
   document.addEventListener("keydown", event => {
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
+    if (!learn && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
         event.key.toLowerCase() === "k" && !event.isComposing) {
       event.preventDefault();
       open();

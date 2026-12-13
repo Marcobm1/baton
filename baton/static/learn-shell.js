@@ -18,8 +18,37 @@
 // sends its view's total (not an increment) every FLUSH seconds while it counts, and when
 // it is hidden or left, with fetch keepalive so the last report survives the navigation.
 // The server keeps the highest total per view, so a repeat changes nothing.
+//
+// LE-15: short notices ("Notes saved", "“term” added to review"). LearnNotice.show(text)
+// writes into the one polite live region the shell has from the start
+// ([data-learn-notice], role="status"): a screen reader reads it when it is free, the
+// focus never moves, and the notice goes away by itself after NOTICE_MS. Failures are not
+// notices: they stay next to what failed until he acts (learn.js).
 (function () {
   "use strict";
+
+  // --- short notices ----------------------------------------------------------------
+  var NOTICE_MS = 3500;
+  var noticeBox = document.querySelector("[data-learn-notice]");
+  var noticeTimer = null, noticeFrame = null;
+  window.LearnNotice = {
+    show: function (text) {
+      if (!noticeBox || !text) return;
+      clearTimeout(noticeTimer);
+      clearTimeout(noticeFrame);
+      // Emptied first and filled a moment later, so the same words twice are read twice.
+      noticeBox.textContent = "";
+      noticeBox.classList.remove("is-shown");
+      noticeFrame = setTimeout(function () {
+        noticeBox.textContent = text;
+        noticeBox.classList.add("is-shown");
+        noticeTimer = setTimeout(function () {
+          noticeBox.classList.remove("is-shown");
+          noticeBox.textContent = "";
+        }, NOTICE_MS);
+      }, 60);
+    }
+  };
 
   // --- the "Aa" panel -------------------------------------------------------------
   var aa = document.querySelector("[data-learn-aa]");

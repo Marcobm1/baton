@@ -1047,3 +1047,21 @@ def load_course(root: Path | str) -> Course:
 
 def check_course(root: Path | str) -> list[Problem]:
     return load_course(root).problems
+
+
+def read_part(course_root: Path | str, topic_dir: Path, name: str) -> Part | None:
+    """One part read again from disk, now (LE-07).
+
+    A ``python run`` request runs the code that is on disk at that moment, not what
+    the cached course or the page holds. ``name`` is a part's file name (an id and
+    ``.md``, nothing else) and goes through ``topic_file`` like every file a topic
+    names; ``None`` when it is refused or cannot be read."""
+    if not isinstance(name, str) or not name.endswith(".md") or not ID.fullmatch(name[:-3]):
+        return None
+    try:
+        path = topic_file(topic_dir, name)
+    except ValueError:
+        return None
+    if path.suffix.lower() != ".md" or is_rubric(name) or not path.is_file():
+        return None
+    return _Reader(Path(course_root)).part(topic_dir, name)

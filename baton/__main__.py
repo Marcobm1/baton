@@ -173,6 +173,7 @@ def cmd_check(args) -> int:
 
 def cmd_learn_check(args) -> int:
     from .config import configured_learning_dir
+    from .learn_run import REQUIREMENTS_FILE, read_requirements
     from .learning import Part, load_course
 
     folder = args.dir or configured_learning_dir()
@@ -180,14 +181,42 @@ def cmd_learn_check(args) -> int:
         print("baton learn check: no folder given and BATON_LEARNING_DIR is not set", file=sys.stderr)
         return 2
     course = load_course(Path(folder))
-    for problem in course.problems:
+    problems = [str(p) for p in course.problems]
+    try:     # LE-07: the pins python run blocks are built with
+        read_requirements(Path(folder))
+    except (ValueError, OSError) as exc:
+        problems.append(f"{REQUIREMENTS_FILE}: {exc}")
+    for problem in problems:
         print(problem)
-    if course.problems:
-        print(f"{folder}: {len(course.problems)} problem(s)", file=sys.stderr)
+    if problems:
+        print(f"{folder}: {len(problems)} problem(s)", file=sys.stderr)
         return 1
     topics = list(course.topics())
     parts = sum(1 for t in topics for p in t.parts if isinstance(p, Part))
     print(f"{folder}: ok ({len(course.subjects)} subjects, {len(topics)} topics, {parts} parts)")
+    return 0
+
+
+def cmd_learn_build_runner(args) -> int:
+    """LE-07: build the image python run blocks run in, from the content's requirements-run.txt."""
+    from .config import Settings, configured_learning_dir
+    from .learn_run import BUILD_LOG, IMAGE, REQUIREMENTS_FILE, LearnRunner
+
+    folder = args.dir or configured_learning_dir()
+    if not folder:
+        print("baton learn build-runner: no folder given and BATON_LEARNING_DIR is not set", file=sys.stderr)
+        return 2
+    runner = LearnRunner(Settings.from_env().data_dir)
+    print(f"Building {IMAGE} from {Path(folder) / REQUIREMENTS_FILE} (log: {runner.build_log}) ...")
+    try:
+        ok = runner.build_now(Path(folder))
+    except (ValueError, OSError) as exc:
+        print(f"baton learn build-runner: {exc}", file=sys.stderr)
+        return 1
+    if not ok:
+        print(f"The build failed: see {BUILD_LOG} in Baton's data folder ({runner.build_log}).", file=sys.stderr)
+        return 1
+    print(f"{IMAGE}: ready ({runner.status(Path(folder)).state})")
     return 0
 
 
@@ -479,6 +508,10 @@ def main(argv: list[str] | None = None) -> int:
     c = learn_sub.add_parser("check", help="validate a course folder (docs/learning.md)")
     c.add_argument("dir", nargs="?", help="course folder (default: BATON_LEARNING_DIR)")
     c.set_defaults(fn=cmd_learn_check)
+    c = learn_sub.add_parser("build-runner",
+                             help="build the Docker image python run blocks run in (needs Docker and the network)")
+    c.add_argument("dir", nargs="?", help="course folder (default: BATON_LEARNING_DIR)")
+    c.set_defaults(fn=cmd_learn_build_runner)
 
     p = sub.add_parser("new", help="create a STATUS.md from the template")
     p.add_argument("name")

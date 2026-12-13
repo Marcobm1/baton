@@ -1,0 +1,5 @@
+# What python run blocks may import (LE-07, docs/learning.md#runnable-python-blocks-le-07-2026-12-13).
+# One package per line as name==version, every dependency included (`pip freeze` writes this),
+# no options or URLs. Baton builds its runner image from it only when you ask.
+# This example uses Python's standard library alone, so it lists no package. Marco's course would have:
+# numpy==2.5.5

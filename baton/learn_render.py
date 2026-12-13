@@ -19,9 +19,8 @@ Each later task replaces exactly one method of ``PartRenderer`` (the seams):
                   questions with the same ``question_form`` and ``question_graded``
 - ``widget``      LE-05 (built): an ``<iframe sandbox="allow-scripts">`` whose
                   file ``routes/learn.py`` serves through ``learn_widgets``
-- ``python_run``  LE-07, runnable code
-
-Until then ``python run`` is ordinary code.
+- ``python_run``  LE-07 (built): the code with Copy and Run; ``run_result`` draws what a
+                  run printed. The block names itself by position and hash, never by code
 
 LE-14, reading: every ``h2`` gets an id (``section_id``: ``s-`` and a slug of its
 text, unique on the page) and a part's sections are noted in ``sections``, for the
@@ -46,12 +45,14 @@ import datetime
 import re
 import unicodedata
 from typing import Any
+from urllib.parse import quote
 
 from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 
 from .learn_pages import library_url, term_language, term_names
 from .learn_progress import Answer
+from .learn_run import Limits, RunResult, code_hash, run_blocks
 from .learn_widgets import clamp_height, widget_url
 from .learning import (REFERENCE, Course, Exercise, Markdown, Part, PythonRun, Question, Reference, Term,
                        Topic, Widget)
@@ -445,8 +446,51 @@ class PartRenderer:
                 f'</figure>\n')
 
     def python_run(self, block: PythonRun) -> str:
-        """LE-07 replaces this with runnable code; for now it is ordinary Python code."""
-        return self.code_block(block.code, "python", pre_class="learn-code")
+        """LE-07: the code with Copy and, when the page can run it, Run.
+
+        The block names itself by position and hash (``data-run-url``, ``data-run-sha``);
+        the code never travels back to the server. ``static/learn.js`` asks whether the
+        sandbox is ready (``data-run-status``): if it is, Run shows; if not, the reason
+        shows and Copy stays. Without scripts there is no Run, only the code."""
+        index = next((n for n, b in enumerate(run_blocks(self._part), 1) if b is block), 0) if self._part else 0
+        if self.topic is None or not index:
+            return self.code_block(block.code, "python", pre_class="learn-code")
+        base = f"/learn/{quote(self.topic.subject)}/{quote(self.topic.id)}/run"
+        t = self.t
+        run = (f'<button type="button" class="learn-run-go" data-learn-run-go hidden>{escape(t["learn_run"])}</button>')
+        copy = f'<button type="button" class="learn-code-copy" data-learn-copy>{escape(t["learn_copy"])}</button>'
+        return (f'<div class="learn-codeblock learn-run" data-learn-run'
+                f' data-run-url="{escape(base)}/{quote(self._part.id)}/{index}" data-run-sha="{code_hash(block.code)}"'
+                f' data-run-status="{escape(base)}/status" data-msg-running="{escape(t["learn_run_running"])}"'
+                f' data-msg-failed="{escape(t["learn_run_failed"])}" data-msg-build="{escape(t["learn_run_build"])}">\n'
+                f'<div class="learn-code-head"><span class="learn-code-lang">python</span>'
+                f'<span class="learn-run-actions">{run}{copy}</span></div>\n'
+                f'<pre class="learn-code"><code class="language-python">{escape(block.code)}</code></pre>\n'
+                f'<p class="learn-run-note" data-learn-run-note hidden></p>\n'
+                f'<div class="learn-run-out" data-learn-run-out aria-live="polite"></div>\n'
+                f'</div>\n')
+
+    def run_result(self, result: RunResult, limits: Limits) -> str:
+        """LE-07: what a run printed, under its block. The output is plain text, escaped
+        here; the status says how it ended (exit status, time limit, output cut)."""
+        t = self.t
+        if result.timed_out:
+            state, head = "is-stopped", t["learn_run_timeout"] % _seconds(limits.seconds)
+        elif result.exit_code is None:
+            state, head = "is-stopped", t["learn_run_stopped"]
+        else:
+            state = "is-ok" if result.exit_code == 0 else "is-error"
+            head = t["learn_run_exit"] % (result.exit_code, _seconds(result.seconds))
+        body = (f'<pre class="learn-run-output"><code>{escape(result.output)}</code></pre>\n' if result.output
+                else f'<p class="learn-run-empty">{escape(t["learn_run_no_output"])}</p>\n')
+        cut = (f'<p class="learn-run-cut">{escape(t["learn_run_truncated"] % (limits.output_bytes // 1024))}</p>\n'
+               if result.truncated else "")
+        return (f'<div class="learn-run-result {state}" data-learn-run-result>\n'
+                f'<p class="learn-run-status">{escape(head)}</p>\n{body}{cut}</div>\n')
+
+
+def _seconds(value: float) -> str:
+    return f"{value:.1f}".rstrip("0").rstrip(".")
 
 
 # --- library values (LE-03) ------------------------------------------------------

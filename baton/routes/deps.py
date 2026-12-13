@@ -89,6 +89,7 @@ class AppContext:
     api_tokens: Any = None      # ApiTokenStore (GN-205)
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
     learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
+    learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
     # tests replace it to move time.
     learn_clock: Callable[[], float] = time.time

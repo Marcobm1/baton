@@ -41,6 +41,13 @@
 // follows the scroll; the position inside the part is sent while he reads (only after
 // his own scrolling) and, when he comes back, offered, never jumped to; focus mode
 // leaves only the text and the line; his notes are sent in the background.
+//
+// Runnable blocks (LE-07, docs/learning.md). A python run block names itself by its
+// position and the hash of its code; the code is never sent. The page asks once whether
+// the sandbox is ready: if it is, Run shows; if not, the reason shows and Copy stays
+// (and, when the image is missing or out of date, a button builds it: only on a press).
+// One run at a time. The result is the block the server drew, with the output escaped
+// there; every message from the server goes in with textContent.
 (function () {
   "use strict";
 
@@ -541,6 +548,129 @@
     });
   }
 
+  // --- runnable blocks (LE-07) ---------------------------------------------------------
+
+  function setupRuns() {
+    var blocks = Array.prototype.slice.call(document.querySelectorAll("[data-learn-run]"));
+    if (!blocks.length) return;
+    var statusUrl = blocks[0].getAttribute("data-run-status");
+    var running = false;
+    var buildUrl = statusUrl.replace(/\/status$/, "/build");
+
+    function post(url, body) {
+      return fetch(url, {
+        method: "POST", credentials: "same-origin",
+        headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf(), "Accept": "application/json"},
+        body: JSON.stringify(body || {})
+      }).then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (data) {
+          return {ok: response.ok, status: response.status, data: data};
+        });
+      });
+    }
+
+    function note(block, text, build) {
+      var box = block.querySelector("[data-learn-run-note]");
+      if (!box) return;
+      box.textContent = text || "";
+      if (build) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "learn-run-build";
+        button.textContent = block.getAttribute("data-msg-build");
+        button.addEventListener("click", startBuild);
+        box.appendChild(document.createTextNode(" "));
+        box.appendChild(button);
+      }
+      box.hidden = !text;
+    }
+
+    function show(state) {
+      blocks.forEach(function (block) {
+        var go = block.querySelector("[data-learn-run-go]");
+        if (go) {
+          go.hidden = !state.ready;
+          go.disabled = running;
+        }
+        note(block, state.ready ? "" : state.message, !state.ready && state.can_build);
+      });
+      if (state.building) setTimeout(ask, 5000);
+    }
+
+    function ask() {
+      fetch(statusUrl, {credentials: "same-origin", headers: {"Accept": "application/json"}})
+        .then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          return response.json();
+        })
+        .then(show)
+        .catch(function (err) { console.warn("Learn: run status not read", err && err.message); });
+    }
+
+    function startBuild(event) {
+      event.target.disabled = true;
+      post(buildUrl).then(function (reply) {
+        if (reply.ok) show(reply.data);
+        else show({ready: false, message: reply.data.error || "", can_build: false});
+      }).catch(function (err) {
+        console.warn("Learn: build not started", err && err.message);
+        event.target.disabled = false;
+      });
+    }
+
+    function setRunning(on) {
+      running = on;
+      blocks.forEach(function (block) {
+        var go = block.querySelector("[data-learn-run-go]");
+        if (go) go.disabled = on;
+      });
+    }
+
+    function run(block) {
+      if (running) return;
+      var out = block.querySelector("[data-learn-run-out]");
+      var go = block.querySelector("[data-learn-run-go]");
+      setRunning(true);
+      block.setAttribute("aria-busy", "true");
+      out.textContent = "";
+      var wait = document.createElement("p");
+      wait.className = "learn-run-status is-running";
+      wait.textContent = block.getAttribute("data-msg-running");
+      out.appendChild(wait);
+      post(block.getAttribute("data-run-url"), {sha: block.getAttribute("data-run-sha")}).then(function (reply) {
+        out.textContent = "";
+        if (reply.ok && typeof reply.data.html === "string") {
+          out.innerHTML = reply.data.html;      // drawn by the server, output escaped there
+          return;
+        }
+        var error = document.createElement("p");
+        error.className = "learn-run-status is-error";
+        error.setAttribute("role", "alert");
+        error.textContent = reply.data.error || block.getAttribute("data-msg-failed");
+        out.appendChild(error);
+        if (reply.status === 503) ask();       // the sandbox stopped being ready: say why
+      }).catch(function (err) {
+        console.warn("Learn: block not run", err && err.message);
+        out.textContent = "";
+        var error = document.createElement("p");
+        error.className = "learn-run-status is-error";
+        error.setAttribute("role", "alert");
+        error.textContent = block.getAttribute("data-msg-failed");
+        out.appendChild(error);
+      }).then(function () {
+        block.removeAttribute("aria-busy");
+        setRunning(false);
+        if (go) go.focus({preventScroll: true});
+      });
+    }
+
+    blocks.forEach(function (block) {
+      var go = block.querySelector("[data-learn-run-go]");
+      if (go) go.addEventListener("click", function () { run(block); });
+    });
+    ask();
+  }
+
   // --- the reading screen (LE-14) ------------------------------------------------------
 
   var SAVE_AFTER_MS = 1500;     // quiet time after scrolling before the position is sent
@@ -797,5 +927,6 @@
   setupWidgets();
   setupAnswers();
   setupCopy();
+  setupRuns();
   setupReading();
 })();

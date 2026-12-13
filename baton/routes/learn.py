@@ -43,6 +43,12 @@ read and the reply goes to the next step, which the server works out (never an
 address the form sends). "Add to review" on a term's card is ``POST
 /learn/review/add-term``.
 
+LE-07: a ``python run`` block runs through ``learn_run.LearnRunner`` (``ctx.learn_runner``)
+in a Docker container with no network. The POST names the block (part, position, hash of
+its code) and never carries code; ``learn_run`` reads it from disk and refuses a hash that
+does not match. It passes ``ctx.check_post`` like every write. Building the image is its
+own POST, only when he presses the button.
+
 LE-15: ``GET /learn/search.json`` is the quick search's index (``learn_search``): topics,
 parts, both names of each glossary term and the papers, from the loaded course only.
 """
@@ -50,6 +56,7 @@ parts, both names of each glossary term and the papers, from the loaded course o
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from typing import Any
 
@@ -72,6 +79,7 @@ from ..learn_progress import (Attempt, ProgressStore, Snapshot, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html
 from ..learn_review import INTERVALS, Card, Found, ReviewStore
+from ..learn_run import Refused, Status, block_ref, state_key
 from ..learn_review import questions as all_questions
 from ..learn_search import SearchIndex
 from ..learn_time import StudyTime, minutes
@@ -594,6 +602,83 @@ async def learn_widget(subject_id: str, topic_id: str, src: str, ctx: AppContext
     if body is None:
         raise HTTPException(404, "No such widget.")
     return Response(body, media_type="text/html; charset=utf-8", headers=WIDGET_HEADERS)
+
+
+# --- runnable blocks (LE-07) -------------------------------------------------------------
+
+_INDEX = re.compile(r"[0-9]{1,4}")
+_NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _runner(ctx: AppContext):
+    if ctx.learn_runner is None:
+        raise HTTPException(404, "Runnable blocks are off.")
+    return ctx.learn_runner
+
+
+def _run_message(t: dict[str, str], key: str, detail: str = "") -> str:
+    text = t.get(key) or t["learn_run_failed"]
+    return text % (detail or "?") if "%s" in text else text
+
+
+def _run_status(t: dict[str, str], status: Status) -> dict:
+    message = "" if status.ready else _run_message(t, state_key(status.state), status.detail)
+    if status.build_failed:
+        message = f"{message} {t['learn_run_build_failed']}".strip()
+    return {"ready": status.ready, "state": status.state, "message": message, "can_build": status.can_build,
+            "building": status.state == "building", "build": t["learn_run_build"]}
+
+
+def _refused(t: dict[str, str], exc: Refused) -> JSONResponse:
+    return JSONResponse({"error": _run_message(t, exc.key, exc.detail), "state": exc.state},
+                        status_code=exc.status, headers=_NO_STORE)
+
+
+@router.get("/learn/{subject_id}/{topic_id}/run/status")
+async def learn_run_status(subject_id: str, topic_id: str, ctx: AppContext = CTX):
+    """Can this computer run the topic's blocks now, and if not, why (in his language)."""
+    course = await _course(ctx)
+    _topic(course, subject_id, topic_id)
+    status = await asyncio.to_thread(_runner(ctx).status, course.root)
+    return JSONResponse(_run_status(ctx.t, status), headers=_NO_STORE)
+
+
+@router.post("/learn/{subject_id}/{topic_id}/run/build")
+async def learn_run_build(subject_id: str, topic_id: str, request: Request, ctx: AppContext = CTX):
+    """Build the runner image, because he pressed the button (never on a run)."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    course = await _course(ctx)
+    _topic(course, subject_id, topic_id)
+    try:
+        status = await asyncio.to_thread(_runner(ctx).start_build, course.root)
+    except Refused as exc:
+        return _refused(ctx.t, exc)
+    return JSONResponse(_run_status(ctx.t, status), status_code=202, headers=_NO_STORE)
+
+
+@router.post("/learn/{subject_id}/{topic_id}/run/{part_id}/{index}")
+async def learn_run(subject_id: str, topic_id: str, part_id: str, index: str, request: Request,
+                    ctx: AppContext = CTX):
+    """Run one block: ``{"sha": "<hex>"}`` names it with the position in the address.
+
+    No code is read from the request. The answer is the result drawn by the server
+    (``PartRenderer.run_result``: the output escaped) plus how it ended."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "The body is not JSON.") from None
+    course = await _course(ctx)
+    runner = _runner(ctx)
+    try:
+        ref = block_ref(subject_id, topic_id, part_id, int(index) if _INDEX.fullmatch(index) else -1,
+                        body.get("sha") if isinstance(body, dict) else None)
+        result = await asyncio.to_thread(runner.run, course, ref)
+    except Refused as exc:
+        return _refused(ctx.t, exc)
+    html = PartRenderer(course, ctx.t).run_result(result, runner.limits)
+    return JSONResponse({"exit": result.exit_code, "timed_out": result.timed_out, "truncated": result.truncated,
+                         "seconds": round(result.seconds, 2), "html": html}, headers=_NO_STORE)
 
 
 @router.get("/learn/{subject_id}/{topic_id}/{part_id}", response_class=HTMLResponse)

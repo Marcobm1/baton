@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
 updated: 2026-12-13
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -31,6 +31,11 @@ links:
   As GN-106, with Claude Code: the reviewer's verdict comes from OpenCode. Then Town Hall HU-17 can use OpenCode as its reviewer.
 
 ### Tasks, agents and providers (AG)
+- [ ] [GN-226] Pause the queue when an agent runs out of quota
+  On 2026-12-13 Claude hit its 5-hour limit: the running task failed with exit 1 and Huo then started the six queued ones,
+  which failed in seconds ("You've hit your 5-hour limit" in each log). Keep that agent's queued tasks waiting until the reset
+  time, show the cut task as paused by quota and retry it after the reset, and say it once on Telegram. Tests with fake logs.
+  Recommended: claude-code, opus, high
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
@@ -85,9 +90,9 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 
 ## Log
+- 2026-12-13 (claude): GN-226 added at Marco's request after a usage limit burned the whole queue. No code.
 - 2026-12-13 (claude-code): LE-07 CI fix (Windows): `requirements-run.txt` is read with line endings normalised, so a CRLF checkout keeps the same sha; regression test.
 - 2026-12-13 (claude-code): LE-06 ticked (option A); LE-07: `learn_run.py`, Run and build routes, `baton learn build-runner`, fake-sandbox tests. Pyodide wasm32 and NumPy's default integer checked; his course read-only (54 blocks).
 - 2026-12-13 (claude-code): LE-15. `learn_search.py`, `/learn/search.json` (ETag), `learn-search.js` (hands off to Huo's Ctrl+K search), `LearnNotice`; Playwright 320/380/1280 both modes. Marco's course: 77 KB index, ~1 ms per key, read-only.
 - 2026-12-13 (claude-code): DS-02. Every page in Paper and Night (class on `<html>`, tokens, fonts, radii), states by lightness, accent-text on tints, mode Auto/Paper/Night; offline page and manifest read the token file; Playwright 320/380/1280 both modes. Marco's course: 22 pages fit, read-only.
 - 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.
-- 2026-12-13 (claude-code): LE-14. `learn_part.html`, `learn_reading.py` (notes, positions), add-term, stop with go=next; Playwright 320 to 1280. Marco's course: 15 parts fit, read-only.

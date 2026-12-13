@@ -9,9 +9,9 @@ Status: the loader and `baton learn check` are built (LE-01, see [Built](#built-
 and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)), the glossary
 popovers and library pages (LE-03, see [Built](#built-le-03-2026-12-13)), checks, the
 topic quiz and progress (LE-04, see [Built](#built-le-04-2026-12-13)), widgets (LE-05),
-answers corrected by an agent (LE-08, see [How an answer is corrected](#how-an-answer-is-corrected-le-08-2026-12-13))
-and the review queue (LE-09, see [Review queue](#review-queue-le-09-2026-12-13)).
-Tasks LE-06 and LE-07 in `STATUS.md` build the rest.
+answers corrected by an agent (LE-08, see [How an answer is corrected](#how-an-answer-is-corrected-le-08-2026-12-13)),
+the review queue (LE-09, see [Review queue](#review-queue-le-09-2026-12-13)) and runnable
+`python run` blocks (LE-06 decided, LE-07 built, see [Runnable Python blocks](#runnable-python-blocks-le-07-2026-12-13)).
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -54,6 +54,7 @@ format. Tests use it, and it is what a new user copies to start.
 
 ```
 course.yml
+requirements-run.txt                             optional: what python run blocks import (LE-07)
 subjects/<subject>/subject.yml
 subjects/<subject>/<topic>/topic.yml
 subjects/<subject>/<topic>/NN-name.md            parts
@@ -63,6 +64,7 @@ subjects/<subject>/<topic>/exercises/NN-name.md  statement
 subjects/<subject>/<topic>/exercises/NN-name.rubric.md   corrector only
 subjects/<subject>/<topic>/quiz.yml              optional
 subjects/<subject>/<topic>/widgets/*.html        optional
+subjects/<subject>/<topic>/data/                 optional: read-only at /data when a block runs (LE-07)
 library/glossary.yml  papers.yml  videos.yml  tools.yml  resources.yml
 ```
 
@@ -90,7 +92,7 @@ readable without Baton:
 | `[[paper:id]]`, `[[video:id]]`, `[[tool:id]]`, `[[book:id]]`… | Link to a library entry; the entry lists the topics that cite it |
 | `> [!IMPORTANT]` and the other four GitHub alerts | Callouts. In his content: IMPORTANT = key idea, WARNING = where it breaks, CAUTION = common confusion, TIP = habit, NOTE = side fact |
 | ```` ```check ```` (YAML) | An inline question, graded in the page |
-| ```` ```python run ```` | Code he can run from the page (see LE-06) |
+| ```` ```python run ```` | Code he can run from the page, in the Docker sandbox ([LE-07](#runnable-python-blocks-le-07-2026-12-13)) |
 | ```` ```widget ```` (YAML: `src`, `title`, `height`) | An interactive piece, in a sandboxed frame |
 
 **A `check` block / a `quiz.yml` question**: `id`, `type` (`single`, `multi`),
@@ -716,9 +718,13 @@ The content is written by people and by agents, and a topic can embed HTML. So:
   passed as data in the prompt, never through a shell, and the agent runs
   with no tools. What that does and does not protect against:
   [prompt injection](#why-his-answer-cannot-steer-the-corrector-and-where-that-stops).
+- A `python run` block runs only as written on disk (the page names it by position and
+  hash, never sends code), only in a Docker container with no network, read-only, not
+  root and with limits; never on the host. What that does and does not protect against:
+  [LE-07](#what-the-sandbox-protects-against-and-what-it-does-not).
 - No request to a third party while studying: no CDN fonts, scripts or analytics.
 
-## Open decision for LE-06: where `python run` code executes
+## Where `python run` code executes (LE-06, decided 2026-12-13)
 
 Found on 2026-12-13 while writing the pilot: Pyodide (Python compiled to
 WebAssembly, runs in the browser) ships `wasm32` wheels, and WebAssembly has
@@ -733,8 +739,123 @@ layout would print numbers that contradict the text. Options:
   but the numbers differ and the runtime has to be downloaded once, pinned by
   version and hash, and served by Baton (no CDN at study time).
 
-Recommended: A, with the copy button as the fallback. LE-06 must confirm these
-facts against Pyodide's and NumPy's current documentation before Marco decides.
+**Decision (Marco, 2026-12-13): A**, Claude's recommendation, with Copy as the
+fallback. Built in [LE-07](#runnable-python-blocks-le-07-2026-12-13).
+
+The two facts, checked on 2026-12-13 against the current documentation (both hold):
+
+- **Pyodide is a 32-bit WebAssembly build.** The stable docs are for Pyodide 314.0.8
+  (13 Nov 2026). Its [platform ABI page](https://pyodide.org/en/stable/development/abi.html)
+  names the wheel tags `pyemscripten_${YEAR}_${PATCH}_wasm32` (before PEP 783:
+  `pyodide_${YEAR}_${PATCH}_wasm32`), e.g. `pyemscripten_2026_0_wasm32` for Python 3.14.
+  Neither that page nor the parts of the changelog read mention a `wasm64`/memory64 build.
+  One correction to the text above: the tag is no longer `pyodide_*`, it is `pyemscripten_*`.
+- **NumPy's default integer follows the pointer size.** The
+  [NumPy 2.0 migration guide](https://numpy.org/doc/stable/numpy_2_0_migration_guide.html):
+  "The default integer used by NumPy is now 64bit on all 64bit systems (and 32bit on 32bit
+  system)", equivalent to `np.intp`. So on Pyodide `np.array([1, 2]).dtype` is `int32`.
+  Applying the guide to Pyodide is our inference; the guide does not name it.
+
+## Runnable Python blocks (LE-07, 2026-12-13)
+
+`baton/learn_run.py` (which block, the container, the runner), the routes in
+`routes/learn.py`, `PartRenderer.python_run` and `run_result` (the LE-07 seam), the
+runnable part of `static/learn.js` and `baton learn build-runner`. Tests:
+`tests/test_learn_run.py` (a fake sandbox; no Docker) and `tests/test_learn_run_browser.py`
+(Chromium at 380 and 1280 px, Paper and Night; skipped where Chromium is missing).
+
+**The rule it is built on: the page must never become a way to run arbitrary code on
+Marco's PC.** Hence:
+
+1. **The browser never sends code.** Each block carries its address and the SHA-256 of
+   its code: `POST /learn/<subject>/<topic>/run/<part>/<n>` with `{"sha": "<hex>"}` (n is
+   its position among the part's `python run` blocks, from 1). The server reads the part
+   again from disk at that moment (`learning.read_part`: an id and `.md`, through
+   `topic_file`), takes block n, and refuses with 409 when its hash is not the one sent,
+   404 when the part (as listed in `topic.yml`) or the position does not exist. Anything
+   else in the body is ignored; a test sends `"code": "import os…"` and checks that only
+   the block on disk ran. The code that is checked is the code that runs (one read, no
+   second look at the file). **Editing code in the page is out of scope**: it would
+   make the page a code runner. To change a block, change the part; to try a variation,
+   copy it.
+2. **Only inside the sandbox, never on the host.** One throwaway container per run,
+   from `docker_command`:
+
+   | Flag | Why |
+   |---|---|
+   | `--network=none` | No network at all: not the internet, not Huo, not the egress route |
+   | `--read-only`, `--tmpfs /work` and `/tmp` (`noexec,nosuid,nodev`, 64 MB each) | Nothing in the image changes; what it writes disappears with it and cannot be run as a program |
+   | `--user 10001:10001`, `--cap-drop=ALL`, `no-new-privileges` | Not root, no Linux capabilities, no way to gain them |
+   | `--memory=512m --memory-swap=512m`, `--cpus=1`, `--pids-limit=64` | One block cannot take the PC's memory or CPU, nor fork without end |
+   | 30 s from `docker run` (start included), output capped at 64 KB | Baton removes the container (`docker rm -f`) when either is passed and says which |
+   | `--rm`, `--init` | Removed when it ends; children reaped |
+   | `--mount …/data,dst=/data,readonly` only if the topic has `data/` | The one host folder it may see. It must really be inside the topic (no symlink or junction out) and hold no hard link, else the run is refused |
+   | `python -I -` with the code on standard input | Never on a command line, never through a shell; `-I` ignores `PYTHON*` variables and the current folder |
+
+   No other host folder, no Docker socket, no volume, no environment from the host.
+   When Docker is not installed or not running, the image is missing or out of date, or
+   the course has no `requirements-run.txt`, the request answers 503 with the reason
+   and the page shows it under the block with Copy. Docker failing to start the
+   container (exit 125 to 127) is a refusal too, and its message is never shown as
+   output (a block that calls `sys.exit(125)` is taken for one: the cost is a refusal).
+3. **The interpreter and libraries: `requirements-run.txt` at the content root**, next
+   to `course.yml` (it belongs to the course, not to Baton). One package per line as
+   `name==version`, every dependency included (what `pip freeze` writes), comments
+   allowed; no options, URLs, ranges, extras or markers, so the content cannot point
+   pip at another index or a repository. Only comments means the standard library
+   alone (the example course). For his course:
+
+   ```
+   # Same NumPy as his PC (Python 3.13.15, NumPy 2.5.5 on 2026-12-13).
+   numpy==2.5.5
+   ```
+
+   The image is `python:3.13-slim` (his PC has 3.13) plus those pins, installed with
+   `--no-deps --only-binary=:all:` (no package's setup code runs) and `pip check`.
+   Baton labels it with the file's SHA-256 (`baton.learn.requirements`); a different
+   label is "out of date". **Building is the owner's action only**: "Build the runner
+   image" under a block when the image is missing or out of date, or
+   `baton learn build-runner [dir]`. A run or a status check never builds. The build
+   log is `learn-run-build.log` in Baton's data folder. `baton learn check` validates the
+   file too.
+4. **The same checks as every write**: the `X-Baton-CSRF` token and the Origin check on
+   the run and the build. One run at a time (another is 429, "Another block is
+   running"), at most 20 a minute. Each run is logged (`baton.learn_run`: the block,
+   the first 12 characters of its hash, the exit status, the time, timed out or cut),
+   never its output.
+5. **The page.** Run sits next to Copy in the block's head and shows only once the
+   page has asked `GET …/run/status` and the sandbox is ready; otherwise the reason
+   shows under the code (Copy is always there). While it runs the block says "Running
+   in the sandbox…" and every Run button waits. The result goes under the code: the
+   exit status and the time, or "Stopped after 30 s: the time limit", or "Stopped: the
+   output passed the limit", then the output as plain text in its own scrolling box
+   (escaped by the server; every message from the server goes in with `textContent`).
+   Without scripts there is no Run, only the code.
+
+Facts the design leans on: Marco's course has 54 blocks (43 in the NumPy topic), each
+one imports what it uses (every run is a fresh container: a block never sees another
+block's variables), none reads a file or asks for input (standard input is closed after
+the code), and they import only NumPy and the standard library. On his PC (Windows) and
+in the container (Linux), CPython is 64-bit and NumPy's default integer is `int64`, so
+the numbers match the text (checked on 2026-12-13: Python 3.13.15, NumPy 2.5.5,
+`np.array([1]).dtype` is `int64`). One difference remains: `np.long` (C `long`) is 32-bit
+on Windows and 64-bit on Linux (the LLP64 and LP64 data models of the C compilers; no
+block of his uses it). **His course has no `requirements-run.txt` yet** (it lives in
+`Marcobm1/aprendizaje`), so until it is added there the page says the course cannot run
+and offers Copy.
+
+### What the sandbox protects against, and what it does not
+
+| It stops | It does not stop |
+|---|---|
+| Another site, or a page, making Huo run code of its choosing: the request carries no code, and the token and Origin checks hold | A block that is itself harmful. The content is written by agents and by him; whoever can write `BATON_LEARNING_DIR` (or push to `Marcobm1/aprendizaje`) decides what runs. Read content changes as you would read code |
+| A block reaching the network: no download, no sending his data out, no call to Huo's API | A block reading `data/` (by design) and printing it to the page |
+| A block reading his files, Baton's data, the content folder, the Docker socket or host secrets: none of them is mounted or passed | An escape through a bug in the Linux kernel or Docker Desktop. Containers share the kernel of Docker's WSL 2 machine; they are not virtual machines. Keep Docker Desktop updated |
+| A block writing anywhere that outlives it | Up to 1 CPU and 512 MB for 30 s per run, 20 runs a minute |
+| Fork bombs, memory floods, endless loops, output floods: limits, then removal | A misleading output: what the code prints is shown (as text, never as HTML) |
+| A container left behind: `--rm`, and `docker rm -f` by name when Baton stops it | The packages themselves: the build downloads pinned wheels from PyPI. Exact pins and binary wheels only, but no `--require-hashes` yet, and `python:3.13-slim` is a tag, not a digest (a rebuild takes the latest 3.13 patch) |
+
+Live check on this PC with Docker up and his course: task LE-17 in `STATUS.md`.
 
 ## Pages
 

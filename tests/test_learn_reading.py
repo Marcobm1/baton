@@ -184,8 +184,14 @@ def test_questions_are_numbered_in_their_part_and_code_has_copy(tmp_path):
     assert f'<p class="learn-check-title">{ES["learn_quiz_question"] % (1, 1)} ' in article
     head = f'<div class="learn-code-head"><span class="learn-code-lang">python</span><button type="button" ' \
            f'class="learn-code-copy" data-learn-copy>{ES["learn_copy"]}</button></div>'
-    assert article.count(head) == 2
+    assert article.count(head) == 1
     assert '<pre><code class="language-python">numbers = [10, 20, 30]' in article
+    # LE-07: the python run block has Run (shown once the sandbox is ready) next to Copy.
+    run_head = (f'<div class="learn-code-head"><span class="learn-code-lang">python</span>'
+                f'<span class="learn-run-actions"><button type="button" class="learn-run-go" data-learn-run-go hidden>'
+                f'{ES["learn_run"]}</button><button type="button" class="learn-code-copy" data-learn-copy>'
+                f'{ES["learn_copy"]}</button></span></div>')
+    assert article.count(run_head) == 1
     # The graded reply keeps the number.
     r = client.post(f"{TOPIC}/check/what-a-list-stores", json={"chosen": [2]}, headers={"X-Baton-CSRF": token(client)})
     assert f'{ES["learn_quiz_question"] % (1, 1)} ' in r.json()["html"]

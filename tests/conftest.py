@@ -60,6 +60,21 @@ def _host_inbox_sandbox_not_ready(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_learn_runner_not_ready(monkeypatch):
+    # LE-07: python run blocks run in Docker. No test may ask this computer's Docker,
+    # run a container or build the image: "no Docker here". Tests that run blocks
+    # give ``LearnRunner`` a fake sandbox (tests/test_learn_run.py).
+    from baton import learn_run
+
+    def no_run(self, code, limits, data):
+        raise learn_run.SandboxError("no Docker in tests")
+
+    monkeypatch.setattr(learn_run.DockerSandbox, "state", lambda self, sha: "no-docker")
+    monkeypatch.setattr(learn_run.DockerSandbox, "run", no_run)
+    monkeypatch.setattr(learn_run.DockerSandbox, "build", lambda self, requirements, sha, log: False)
+
+
+@pytest.fixture(autouse=True)
 def _host_docker_not_watched(monkeypatch):
     # GN-103: the minute tick asks the Docker engine whether it answers. No test may
     # ask this computer's Docker (or raise an alert about it): "no Docker here".

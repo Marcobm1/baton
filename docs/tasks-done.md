@@ -352,6 +352,8 @@ to these IDs; agents do not need to read it.
 - [x] [LE-15] 2026-12-13 Quick search with Ctrl+K and short notices (after: LE-12)
   They replace LE-14's inline "Guardadas" (notes) and "Añadido al repaso" (term card).
   Recommended: claude-code, opus, medium
+- [x] [LE-06] 2026-12-13 (Marco) Decide where `python run` code executes: option A, Docker sandbox on this PC ([why](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
+- [x] [LE-07] 2026-12-13 Runnable Python blocks, in the Docker sandbox ([design](docs/learning.md#runnable-python-blocks-le-07-2026-12-13))
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night

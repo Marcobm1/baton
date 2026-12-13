@@ -74,6 +74,7 @@ from .worktree_cleanup import WorktreeCleanup
 from .keep_awake import KeepAwake
 from .learn_correct import Corrector
 from .learn_pages import CourseCache
+from .learn_run import LearnRunner
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 # Quota windows orchestration admission must find fresh and above the floor; others: 5 h only.
@@ -467,6 +468,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         api_tokens=read_tokens,
         learning=learning,
         learn_corrector=learn_corrector,
+        # LE-07: python run blocks in a Docker container with no network; never on the host.
+        learn_runner=LearnRunner(settings.data_dir),
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),

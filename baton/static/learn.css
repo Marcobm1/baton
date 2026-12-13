@@ -318,6 +318,27 @@ a.learn-path-title:hover { text-decoration: underline; }
 .learn-shell .learn-code-copy:hover { background: var(--surface-strong); color: var(--text); }
 html:not(.js) .learn-code-copy { display: none; }
 .learn-prose .learn-codeblock pre { margin: 0; border: 0; border-radius: 0; }
+/* LE-07: a python run block. Run sits next to Copy; the note (why it cannot run) and the
+   result go under the code, inside the same box. States differ by words, not only colour. */
+.learn-run-actions { display: flex; align-items: center; gap: 4px; }
+.learn-shell .learn-run-go { min-height: 44px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 10px;
+  background: var(--accent-tint); color: var(--accent-text); font: 600 13px/1.2 var(--font-ui); }
+.learn-shell .learn-run-go:hover:not(:disabled) { background: var(--accent-tint-strong); }
+.learn-shell .learn-run-go:disabled { opacity: .6; cursor: progress; }
+.learn-run-note { margin: 0 !important; padding: 10px 16px; border-top: 1px solid var(--line);
+  font: 14px/1.5 var(--font-ui); color: var(--text-secondary); }
+.learn-shell .learn-run-build { min-height: 44px; margin-top: 6px; padding: 0 12px; border: 1px solid var(--line-strong);
+  border-radius: 10px; background: var(--surface); color: var(--text); font: 500 13px/1.2 var(--font-ui); }
+.learn-run-out:empty { display: none; }
+.learn-run-out { border-top: 1px solid var(--line); background: var(--surface); }
+.learn-run-status { margin: 0 !important; padding: 8px 16px; font: 600 13px/1.4 var(--font-ui); color: var(--text-secondary); }
+.learn-run-status.is-running { font-weight: 500; }
+.learn-run-result.is-ok .learn-run-status { color: var(--accent); }
+.learn-run-result.is-error .learn-run-status, .learn-run-result.is-stopped .learn-run-status,
+.learn-run-status.is-error { color: var(--review); }
+.learn-prose .learn-run-output { margin: 0; padding: 4px 16px 12px; border: 0; border-radius: 0; background: transparent;
+  max-height: 24rem; overflow: auto; white-space: pre; font: 13px/1.5 var(--font-code); color: var(--text); }
+.learn-run-empty, .learn-run-cut { margin: 0 !important; padding: 0 16px 10px; font: 13px/1.4 var(--font-ui); color: var(--text-muted); }
 /* A table scrolls inside its own box on a phone instead of widening the page. */
 .learn-table { margin: 1em 0; overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .learn-table table { border-collapse: collapse; width: max-content; min-width: 100%; font: 15px/1.5 var(--font-ui); color: var(--text); }

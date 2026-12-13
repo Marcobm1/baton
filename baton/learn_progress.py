@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -153,8 +154,9 @@ def _answer(row) -> Answer:
 
 
 class ProgressStore:
-    def __init__(self, data_dir: Path | str):
+    def __init__(self, data_dir: Path | str, clock: Callable[[], float] = time.time):
         self.data_dir = Path(data_dir)
+        self.clock = clock      # LE-09: one clock for every Learn time (AppContext.learn_clock), so tests can move it
 
     def set_mark(self, subject: str, topic: str, kind: str, item: str, done: bool = True,
                  at: float | None = None) -> None:
@@ -164,14 +166,14 @@ class ProgressStore:
             if done:
                 conn.execute("INSERT INTO learn_marks(subject, topic, kind, item, done_at) VALUES (?,?,?,?,?) "
                              "ON CONFLICT(subject, topic, kind, item) DO NOTHING",
-                             (subject, topic, kind, item, at or time.time()))
+                             (subject, topic, kind, item, at or self.clock()))
             else:
                 conn.execute("DELETE FROM learn_marks WHERE subject=? AND topic=? AND kind=? AND item=?",
                              (subject, topic, kind, item))
 
     def record_answer(self, subject: str, topic: str, question: str, chosen: list[int], correct: bool,
                       attempt: int | None = None, at: float | None = None) -> Answer:
-        answer = Answer(question, list(chosen), correct, at or time.time(), attempt)
+        answer = Answer(question, list(chosen), correct, at or self.clock(), attempt)
         with db.connect(self.data_dir) as conn:
             conn.execute("INSERT INTO learn_answers(subject, topic, question, chosen, correct, answered_at, attempt) "
                          "VALUES (?,?,?,?,?,?,?)",
@@ -182,7 +184,7 @@ class ProgressStore:
 
     def start_quiz(self, subject: str, topic: str, questions: list[str]) -> Attempt:
         """A new attempt; an unfinished one of the same topic is left as it was (it shows as not finished)."""
-        now = time.time()
+        now = self.clock()
         with db.connect(self.data_dir) as conn:
             cur = conn.execute("INSERT INTO learn_quiz_attempts(subject, topic, questions, started_at) VALUES (?,?,?,?)",
                                (subject, topic, json.dumps(list(questions)), now))
@@ -224,7 +226,7 @@ class ProgressStore:
         were removed from the content does not stay open for ever."""
         if not attempt.finished and not attempt.pending(present):
             counted = [a for q, a in attempt.answers.items() if q in present]
-            attempt.finished_at = time.time()
+            attempt.finished_at = self.clock()
             attempt.score = sum(1 for a in counted if a.correct)
             attempt.total = len(counted)
             with db.connect(self.data_dir) as conn:
@@ -268,7 +270,7 @@ class ProgressStore:
                          "questions": _attempt(r).questions, "started_at": iso(r["started_at"]),
                          "finished_at": iso(r["finished_at"]), "score": r["score"], "total": r["total"]}
                         for r in conn.execute("SELECT * FROM learn_quiz_attempts ORDER BY started_at, id")]
-        return {"format": "baton-learn-progress", "version": 1, "exported_at": iso(time.time()),
+        return {"format": "baton-learn-progress", "version": 1, "exported_at": iso(self.clock()),
                 "marks": marks, "answers": answers, "quiz_attempts": attempts}
 
 

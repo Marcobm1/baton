@@ -172,6 +172,32 @@ _SCHEMA_SQL = (
         corrector TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_learn_submissions_item ON learn_submissions(subject, topic, kind, item, attempt)",
+    # LE-09: the review queue (learn_review.py), Leitner boxes. kind: question | term
+    # (a term has subject = topic = ''). box 0..4 waits 1, 3, 7, 16, 35 days; 5 = learned.
+    # due is a day in his time zone ('' when learned); seen fingerprints the version he saw.
+    """CREATE TABLE IF NOT EXISTS learn_reviews (
+        kind TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        item TEXT NOT NULL,
+        box INTEGER NOT NULL,
+        due TEXT NOT NULL,
+        seen TEXT NOT NULL,
+        missed_at REAL NOT NULL,
+        reviewed_at REAL,
+        PRIMARY KEY(kind, subject, topic, item)
+    )""",
+    """CREATE TABLE IF NOT EXISTS learn_review_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        item TEXT NOT NULL,
+        box INTEGER NOT NULL,
+        chosen TEXT NOT NULL,
+        correct INTEGER NOT NULL,
+        reviewed_at REAL NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

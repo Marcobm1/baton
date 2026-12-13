@@ -23,8 +23,14 @@ p.learn-meta { margin: .25rem 0; }
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink);
   text-decoration: none; box-shadow: var(--shadow); }
 .learn-continue:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.learn-continue-label { color: var(--accent); font-size: var(--fs-md); font-weight: 600; }
-.learn-continue-title { font-size: var(--fs-lg); font-weight: 620; }
+/* LE-09: the review queue on /learn, the same card as Continue; quiet when nothing is due. */
+.learn-review-card { display: flex; flex-direction: column; gap: .15rem; padding: .9rem 1.1rem; margin-bottom: 1rem;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink);
+  text-decoration: none; }
+.learn-review-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.learn-review-card.is-quiet .learn-review-title { color: var(--muted); font-weight: 550; font-size: var(--fs-base); }
+.learn-continue-label, .learn-review-label { color: var(--accent); font-size: var(--fs-md); font-weight: 600; }
+.learn-continue-title, .learn-review-title { font-size: var(--fs-lg); font-weight: 620; }
 .learn-subjects, .learn-topics, .learn-part-list { list-style: none; margin: 0; padding: 0; }
 .learn-subjects { display: grid; gap: .8rem; }
 .learn-subject { padding: .9rem 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -239,6 +245,23 @@ label.learn-option:has(input:focus-visible) { outline: 2px solid var(--accent); 
 .learn-attempts ul { margin: 0; padding: 0; list-style: none; }
 .learn-attempts li { display: flex; gap: .8rem; padding: .35rem 0; border-top: 1px solid var(--line);
   font-variant-numeric: tabular-nums; }
+
+/* LE-09: /learn/review. A question is a check; a term is a card that shows its back on demand. */
+.learn-review { max-width: 72ch; }
+.learn-review-when { margin: .6rem 0 0 !important; color: var(--muted); font-size: var(--fs-md); }
+.learn-card-front { margin: .2rem 0 .3rem !important; font-size: var(--fs-xl); font-weight: 650; overflow-wrap: anywhere; }
+.learn-card-back { margin-top: .7rem; }
+.learn-card-back > summary { list-style: none; cursor: pointer; width: max-content; }
+.learn-card-back > summary::-webkit-details-marker { display: none; }
+/* A button, not a disclosure row: no chevron (style.css draws one on every <details>). */
+details.learn-card-back > summary::before { content: none; }
+.learn-card-en { margin: .9rem 0 .3rem !important; font-size: var(--fs-lg); font-weight: 620; overflow-wrap: anywhere; }
+.learn-card-def { margin: 0 !important; line-height: 1.6; }
+.learn-card-marks { display: flex; flex-wrap: wrap; gap: .5rem; margin: .9rem 0 0; }
+@media (max-width: 899.98px) {
+  .learn-card-back > summary, .learn-card-marks .btn, .learn-review .learn-check-actions .btn { min-height: 44px; }
+  .learn-card-marks .btn { flex: 1 1 8rem; justify-content: center; }
+}
 
 /* Exercises and the reading check: the statement only. */
 .learn-statement + .learn-statement { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }

@@ -22,6 +22,10 @@ browser.
 Answers to the reading check and the exercises (LE-08) are stored and corrected by
 ``learn_correct.Corrector`` (``ctx.learn_corrector``). The rubric is read there, for
 the agent only: no route here returns it, before or after a correction.
+
+The review queue (LE-09) is ``learn_review.ReviewStore``: ``/learn/review`` and its
+two POSTs come before the subject routes, like the library. Every Learn time comes
+from ``ctx.learn_clock``; "today" is a day in his time zone (``_zone``).
 """
 
 from __future__ import annotations
@@ -44,6 +48,8 @@ from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES,
 from ..learn_progress import (Attempt, ProgressStore, Snapshot, TopicProgress, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html
+from ..learn_review import INTERVALS, Card, Found, ReviewStore
+from ..learn_review import questions as all_questions
 from ..learn_widgets import WIDGET_HEADERS, read_widget
 from ..learning import Course, Entry, Exercise, Part, Question, Reference, Subject, Term, Topic
 from .deps import CTX, AppContext
@@ -106,7 +112,16 @@ def _resources(course: Course, topic: Topic, t: dict[str, str]) -> list[dict]:
 
 
 def _store(ctx: AppContext) -> ProgressStore:
-    return ProgressStore(ctx.settings.data_dir)
+    return ProgressStore(ctx.settings.data_dir, clock=ctx.learn_clock)
+
+
+def _zone(ctx: AppContext) -> str:
+    """His time zone: the one saved with the notification settings (Europe/Madrid by default)."""
+    return ctx.notifier.preferences.quiet_zone
+
+
+def _reviews(ctx: AppContext) -> ReviewStore:
+    return ReviewStore(ctx.settings.data_dir, clock=ctx.learn_clock, zone=_zone(ctx))
 
 
 def _submissions(ctx: AppContext) -> Submissions:
@@ -154,8 +169,9 @@ async def learn_home(request: Request, ctx: AppContext = CTX):
     snap = await _snapshot(ctx)
     progress = course_progress(course, snap, _phase_titles(ctx.t))
     found = continue_unit(course, snap, progress)
+    queue = await asyncio.to_thread(_reviews(ctx).queue, course)
     return ctx.page(
-        request, "learn.html", "learn", course=course, usable=usable(course),
+        request, "learn.html", "learn", course=course, usable=usable(course), queue=queue,
         problems=course.problems[:FIRST_PROBLEMS], more=max(0, len(course.problems) - FIRST_PROBLEMS),
         next_topic=found[0] if found else None, next_unit=found[1] if found else None,
         next_started=bool(found and progress[(found[0].subject, found[0].id)].started),
@@ -169,9 +185,107 @@ async def learn_progress_export(ctx: AppContext = CTX):
     await _course(ctx)
     data = await asyncio.to_thread(_store(ctx).export)
     data["submissions"] = [sub.export() for sub in await asyncio.to_thread(_submissions(ctx).all)]
+    data.update(await asyncio.to_thread(_reviews(ctx).export))
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
+
+
+# --- the review queue (LE-09) ---------------------------------------------------------
+
+def _review_title(t: dict[str, str], found: Found) -> str:
+    """Where a question comes from: "Topic · Part" for a check, "Topic · Quiz" for the quiz."""
+    where = t["learn_phase_quiz"] if found.in_quiz or found.part is None else found.part.title
+    return f"{found.topic.title} · {where}"
+
+
+def _review_after(t: dict[str, str], found: Found, card: Card) -> str:
+    """Under a graded review: the part to read again, when it comes back, and the next card."""
+    if card.learned:
+        when = t["learn_review_learned"]
+    elif card.box == 0:
+        when = t["learn_review_tomorrow"]
+    else:
+        when = t["learn_review_in_days"] % INTERVALS[card.box]
+    part = found.part
+    back = (f'<p class="learn-miss-links"><a href="/learn/{found.topic.subject}/{found.topic.id}/{part.id}">'
+            f'{escape(t["learn_quiz_review_part"] % part.title)}</a></p>\n') if part else ""
+    return (f'{back}<p class="learn-review-when">{escape(when)}</p>\n'
+            f'<p class="learn-check-actions"><a class="btn" href="/learn/review" data-learn-next>'
+            f'{escape(t["learn_next"])}</a></p>\n')
+
+
+def _review_view(ctx: AppContext, course: Course, after: str) -> dict:
+    """The review page: the question just reviewed, graded, or the first card due.
+
+    ``after`` is ``subject/topic/question``. Runs in a thread (it syncs the database)."""
+    t = ctx.t
+    reviews = _reviews(ctx)
+    queue = reviews.queue(course)
+    render = PartRenderer(course, t, csrf=ctx.csrf_token)
+    view: dict[str, Any] = {"queue": queue, "render": render, "graded": None, "question": None, "term": None}
+    key = tuple(after.split("/"))
+    found = all_questions(course).get(key) if len(key) == 3 else None
+    last = reviews.last_review("question", *key) if found else None
+    card = reviews.card("question", *key) if last else None
+    if found is not None and last is not None and card is not None:
+        render.topic = found.topic
+        view["graded"] = Markup(render.question_graded(found.question, last[0], last[1],
+                                                       title=_review_title(t, found),
+                                                       after=_review_after(t, found, card)))
+        return view
+    first = queue.first
+    if first is not None and first.found is not None:
+        found = first.found
+        render.topic = found.topic
+        view["question"] = Markup(render.question_form(
+            found.question, action="/learn/review/question", title=_review_title(t, found),
+            hidden={"subject": found.topic.subject, "topic": found.topic.id, "question": found.question.id}))
+    elif first is not None:
+        view["term"] = first.term
+    return view
+
+
+@router.get("/learn/review", response_class=HTMLResponse)
+async def learn_review(request: Request, ctx: AppContext = CTX):
+    course = await _course(ctx)
+    view = await asyncio.to_thread(_review_view, ctx, course, request.query_params.get("after", ""))
+    return ctx.page(request, "learn_review.html", "learn", course=course, **view)
+
+
+@router.post("/learn/review/question")
+async def learn_review_question(request: Request, ctx: AppContext = CTX):
+    """One review of a question due today, graded here; then the page shows it graded."""
+    form = await _form(request, ctx)
+    course = await _course(ctx)
+    subject_id, topic_id, question_id = (str(form.get(k, "")) for k in ("subject", "topic", "question"))
+    found = all_questions(course).get((subject_id, topic_id, question_id))
+    if found is None:
+        raise HTTPException(404, "No such question.")
+    question = found.question
+    try:
+        chosen = parse_choice(question, form.getlist("choice"))
+    except ValueError:
+        return RedirectResponse("/learn/review", status_code=303)
+    card = await asyncio.to_thread(_reviews(ctx).review_question, course, subject_id, topic_id, question_id,
+                                   chosen, grade(question, chosen))
+    if card is None:         # not due (a second submit, Back): nothing stored
+        return RedirectResponse("/learn/review", status_code=303)
+    after = urlencode({"after": f"{subject_id}/{topic_id}/{question_id}"})
+    return RedirectResponse(f"/learn/review?{after}#check-{question_id}", status_code=303)
+
+
+@router.post("/learn/review/term")
+async def learn_review_term(request: Request, ctx: AppContext = CTX):
+    """He marks a term card himself: ``knew`` = 1 (he recalled it) or 0."""
+    form = await _form(request, ctx)
+    course = await _course(ctx)
+    term = str(form.get("term", ""))
+    if term not in course.library.glossary:
+        raise HTTPException(404, "No such term in the glossary.")
+    knew = str(form.get("knew", "")) == "1"
+    await asyncio.to_thread(_reviews(ctx).review_term, course, term, knew)
+    return RedirectResponse("/learn/review", status_code=303)
 
 
 # --- the library (LE-03) --------------------------------------------------------
@@ -423,6 +537,8 @@ async def learn_check(subject_id: str, topic_id: str, question_id: str, request:
         return RedirectResponse(f"{part_url}#check-{question_id}", status_code=303)
     correct = grade(question, chosen)
     answer = await asyncio.to_thread(_store(ctx).record_answer, subject_id, topic_id, question.id, chosen, correct)
+    if not correct:      # LE-09: into the review queue now, with the version he saw
+        await asyncio.to_thread(_reviews(ctx).sync, course)
     if not is_json:
         return RedirectResponse(f"{part_url}?checked={question_id}#check-{question_id}", status_code=303)
     render = PartRenderer(course, ctx.t, topic=topic, csrf=ctx.csrf_token, graded={question.id: answer})
@@ -495,7 +611,10 @@ async def learn_quiz_answer(subject_id: str, topic_id: str, request: Request, ct
         chosen = parse_choice(question, form.getlist("choice"))
     except ValueError:
         return RedirectResponse(_quiz_url(topic, attempt), status_code=303)
-    await asyncio.to_thread(store.answer_quiz, attempt, question.id, chosen, grade(question, chosen), set(questions))
+    correct = grade(question, chosen)
+    await asyncio.to_thread(store.answer_quiz, attempt, question.id, chosen, correct, set(questions))
+    if not correct:      # LE-09: into the review queue now, with the version he saw
+        await asyncio.to_thread(_reviews(ctx).sync, course)
     return RedirectResponse(_quiz_url(topic, attempt, question.id) + f"#check-{question.id}", status_code=303)
 
 

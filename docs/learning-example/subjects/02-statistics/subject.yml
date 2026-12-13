@@ -1,0 +1,7 @@
+title: Statistics for data
+goal: Describe a dataset with a few numbers and say how much to trust them.
+status: planned
+requires: [01-python-basics]
+topics:
+  - title: "Mean, median and spread"
+    planned: true

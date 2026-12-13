@@ -1,0 +1,15 @@
+# Readings. Cite one as [[paper:id]] or list it in topic.yml (resources).
+# Fields: id, n, title, authors, year, url, kind (technical | policy),
+# status (read | reading | pending), read_on, summary, keywords (list of {en, es}), tags, note.
+- id: numpy-array-programming
+  n: 1
+  title: Array programming with NumPy
+  authors: Harris et al.
+  year: 2020
+  url: https://www.nature.com/articles/s41586-020-2649-2
+  kind: technical
+  status: pending
+  summary: How NumPy's array model works and why it became the base of scientific Python.
+  keywords:
+    - {en: array, es: array}
+  tags: [python]

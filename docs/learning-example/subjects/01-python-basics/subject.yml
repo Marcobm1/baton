@@ -1,0 +1,11 @@
+title: Python basics
+goal: >-
+  Read and write small Python programs that work with lists, and explain what
+  each line does to memory.
+status: active          # active | planned | blocked | done
+requires: []            # subject folders that must be closed first
+started: 2026-12-13
+book: book:fluent-python
+closes_when: The lists exercise is done and corrected.
+topics:
+  - 01-lists

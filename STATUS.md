@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
 updated: 2026-12-13
-updated_by: claude
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,15 +14,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Learn section: course loader, `baton learn check` and an example course ([format](docs/learning.md#built-le-01-2026-12-13)).
 - 2026-12-12: Task timelines, scope checks, weekly trends and an on-demand execution health page ([guide](docs/huo-roadmap.md)).
 - 2026-12-12: Permission-aware agent comparisons and chronological validation in Ranking and New task ([guide](docs/huo-roadmap.md)).
-- 2026-12-12: Shared change events, activity, focus, optional alert sync, chat review, drafts and queue preview ([guide](docs/huo-roadmap.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
   Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
+  Recommended: codex, gpt-6.2-sol, high
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
 ### Orchestration fixes from the HU-05 pilot (HP)
@@ -45,12 +46,9 @@ links:
   With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,
   the PR opens and is not merged. Then stop Docker and allow another issue: the task fails saying it is not ready.
 ### Learn section (LE)
-- [ ] [LE-01] Load and validate course content
-  Follow [learning.md](docs/learning.md). A `baton/learning.py` that reads `BATON_LEARNING_DIR` into plain objects (no web code),
-  `baton learn check [dir]`, and the example course in `docs/learning-example/` covering every block type. Tests on the example only.
-  Recommended: claude-code, opus, high
 - [ ] [LE-02] Learn pages: overview, subject, topic and parts (after: LE-01)
   Navigation entry only when the folder is set. Markdown with raw HTML off, the five callouts, fenced blocks shown as plain code for now.
+  Read with `learning.load_course` (Built section of learning.md): render each `Markdown` block, never the rubric paths.
   Phone first, both languages, [design.md](docs/design.md). Playwright check at 380 px on the example course.
   Recommended: claude-code, opus, high
 - [ ] [LE-03] Glossary popovers and library pages (after: LE-02)
@@ -89,9 +87,9 @@ links:
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 
 ## Log
+- 2026-12-13 (claude-code): LE-01. `baton/learning.py`, `baton learn check`, `docs/learning-example/`, BATON_LEARNING_DIR; open points decided in docs/learning.md. Marco's course passes.
 - 2026-12-13 (claude): Learn section designed with Marco: format and security rules in docs/learning.md, tasks LE-01 to LE-09. No code yet.
 - 2026-12-12 (codex): WS-08 and WS-09. Compare saved task evidence with Git and CI when available. Diagnostics remain advisory. See tests/test_oversight.py.
 - 2026-12-12 (codex): WS-07. Added read-only evidence and quota projections. No agent dispatch or changes to permissions. See tests/test_evidence.py.
 - 2026-12-12 (codex): WS-04 through WS-06, including Spanish mobile checks. See [workspace guide](docs/huo-roadmap.md) and tests/test_workspace_daily.py. No changes to permission modes or owner-only work.
 - 2026-12-12 (codex): WS-01 to WS-03. See [measurements and remaining work](docs/huo-roadmap.md) and scripts/benchmark_workspace.py. GN-204 and owner checks remain open.
-- 2026-12-11 (codex): Updated the Huo workspace and added project disclosure keyboard and live reorder tests. Pending owner review.

@@ -171,6 +171,26 @@ def cmd_check(args) -> int:
     return 1 if bad else 0
 
 
+def cmd_learn_check(args) -> int:
+    from .config import configured_learning_dir
+    from .learning import Part, load_course
+
+    folder = args.dir or configured_learning_dir()
+    if not folder:
+        print("baton learn check: no folder given and BATON_LEARNING_DIR is not set", file=sys.stderr)
+        return 2
+    course = load_course(Path(folder))
+    for problem in course.problems:
+        print(problem)
+    if course.problems:
+        print(f"{folder}: {len(course.problems)} problem(s)", file=sys.stderr)
+        return 1
+    topics = list(course.topics())
+    parts = sum(1 for t in topics for p in t.parts if isinstance(p, Part))
+    print(f"{folder}: ok ({len(course.subjects)} subjects, {len(topics)} topics, {parts} parts)")
+    return 0
+
+
 def cmd_status_compact(args) -> int:
     from .status import size_warnings
     from .status_compact import compact_file
@@ -453,6 +473,12 @@ def main(argv: list[str] | None = None) -> int:
     c = status_sub.add_parser("review", help="find open tasks completed or made obsolete in other projects")
     c.add_argument("--interactive", action="store_true", help="offer to mark one listed task done")
     c.set_defaults(fn=cmd_status_review)
+
+    p = sub.add_parser("learn", help="work with the Learn section's course folder")
+    learn_sub = p.add_subparsers(dest="learn_cmd", required=True)
+    c = learn_sub.add_parser("check", help="validate a course folder (docs/learning.md)")
+    c.add_argument("dir", nargs="?", help="course folder (default: BATON_LEARNING_DIR)")
+    c.set_defaults(fn=cmd_learn_check)
 
     p = sub.add_parser("new", help="create a STATUS.md from the template")
     p.add_argument("name")

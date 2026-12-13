@@ -336,3 +336,6 @@ to these IDs; agents do not need to read it.
   Start phase 6 with recorded times, checks, review evidence and explicit gaps. Keep it read-only.
 - [x] [WS-09] Validate execution signals against labelled examples (after: WS-08)
   Measure false positives and missed loops on labelled traces. Keep warnings advisory.
+
+### Learn section (LE)
+- [x] [LE-01] 2026-12-13 Load and validate course content

@@ -1,0 +1,7 @@
+# Books, courses, communities and sites. kind: book | course | community | site | standard.
+# Cite one as [[book:id]], [[course:id]]... or list it in topic.yml (resources).
+- id: fluent-python
+  kind: book
+  title: Fluent Python (2nd ed.)
+  authors: Luciano Ramalho
+  what: Chapter 6 covers references, mutability and copies.

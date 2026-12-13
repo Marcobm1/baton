@@ -4,8 +4,8 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
-updated: 2026-12-12
-updated_by: codex
+updated: 2026-12-13
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -44,11 +44,42 @@ links:
 - [ ] [GN-211] (Marco) Live check: an inbox issue, Allow on Telegram, Claude Code in the Docker sandbox, PR left open (after: GN-207)
   With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,
   the PR opens and is not merged. Then stop Docker and allow another issue: the task fails saying it is not ready.
+### Learn section (LE)
+- [ ] [LE-01] Load and validate course content
+  Follow [learning.md](docs/learning.md). A `baton/learning.py` that reads `BATON_LEARNING_DIR` into plain objects (no web code),
+  `baton learn check [dir]`, and the example course in `docs/learning-example/` covering every block type. Tests on the example only.
+  Recommended: claude-code, opus, high
+- [ ] [LE-02] Learn pages: overview, subject, topic and parts (after: LE-01)
+  Navigation entry only when the folder is set. Markdown with raw HTML off, the five callouts, fenced blocks shown as plain code for now.
+  Phone first, both languages, [design.md](docs/design.md). Playwright check at 380 px on the example course.
+  Recommended: claude-code, opus, high
+- [ ] [LE-03] Glossary popovers and library pages (after: LE-02)
+  `[[id]]` opens a popover (tap, click, keyboard; closes with Escape). Library lists with filter, and the topics that cite each entry.
+  Recommended: claude-code, opus, medium
+- [ ] [LE-04] Inline checks, topic quiz and progress (after: LE-02)
+  Graded in the page; answers and part progress in Baton's SQLite, never in the content folder. "Continue" on `/learn`. Soft gates only.
+  Recommended: claude-code, opus, high
+- [ ] [LE-05] Widgets in sandboxed frames (after: LE-02)
+  Exactly the rules in [learning.md](docs/learning.md#security): path stays in the topic folder, no `allow-same-origin`, the CSP header,
+  one accepted message shape. Tests for path escape and for the headers.
+  Recommended: claude-code, opus, high
+- [ ] [LE-06] (Marco) Decide where `python run` code executes (after: LE-05)
+  Options and recommendation in [learning.md](docs/learning.md#open-decision-for-le-06-where-python-run-code-executes).
+- [ ] [LE-07] Runnable Python blocks (after: LE-06)
+  Recommended: claude-code, opus, high
+- [ ] [LE-08] Reading checks and exercises corrected in the chat (after: LE-04)
+  Submit from the page; a read-only agent gets statement, rubric and answer as data and returns the correction, saved with the attempt.
+  The rubric never reaches the browser before a submission. Test that.
+  Recommended: claude-code, opus, high
+- [ ] [LE-09] Review queue with spaced repetition (after: LE-04)
+  Missed questions and their glossary terms come back after 1, 3, 7, 16 and 35 days. `/learn/review` shows what is due.
+  Recommended: claude-code, sonnet, medium
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-13 (Marco): Learn section: content in a private folder outside Baton, Spanish with English terms, NumPy pilot first, open exercises corrected in the chat ([docs](docs/learning.md#decisions-marco-2026-12-13)).
 - 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 - 2026-12-09 (claude-code): GN-202, GN-206: inbox tasks run only with a limited agent (OpenCode, local AI, Claude Code in `auto` mode) and Baton never merges their PR (`Task.untrusted`); the issue picks only a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
@@ -56,12 +87,11 @@ links:
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 - 2026-12-08 (Marco): Confirm leaves the host as option B, with the five recommended answers ([doc](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)).
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
-- 2026-12-07 (Marco): OpenCode works in orchestration like Claude Code and Codex: option (a), as lead, colleague and worker, with its own auth volume; Go's docs say it is built for OpenCode and other coding agents ([docs](docs/opencode-orchestration.md#marcos-decision-gn-131-2026-12-07)).
 
 ## Log
+- 2026-12-13 (claude): Learn section designed with Marco: format and security rules in docs/learning.md, tasks LE-01 to LE-09. No code yet.
 - 2026-12-12 (codex): WS-08 and WS-09. Compare saved task evidence with Git and CI when available. Diagnostics remain advisory. See tests/test_oversight.py.
 - 2026-12-12 (codex): WS-07. Added read-only evidence and quota projections. No agent dispatch or changes to permissions. See tests/test_evidence.py.
 - 2026-12-12 (codex): WS-04 through WS-06, including Spanish mobile checks. See [workspace guide](docs/huo-roadmap.md) and tests/test_workspace_daily.py. No changes to permission modes or owner-only work.
 - 2026-12-12 (codex): WS-01 to WS-03. See [measurements and remaining work](docs/huo-roadmap.md) and scripts/benchmark_workspace.py. GN-204 and owner checks remain open.
 - 2026-12-11 (codex): Updated the Huo workspace and added project disclosure keyboard and live reorder tests. Pending owner review.
-- 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.

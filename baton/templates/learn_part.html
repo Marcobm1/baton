@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% import "_learn.html" as L with context %}
+{#- LE-14: a part, the reading screen (docs/learn-redesign.md, "Reading on a phone" and
+    "Reading on a PC"). In the page, in this order: the text and its stop, the side rail
+    (terms of the part, resources, his notes, "Ask about this part"), the topic outline.
+    On a phone they follow one another and the bottom bar has Previous, the outline and
+    Next; from 900 px the outline sits on the left and the rail under the text; from
+    1200 px the rail sits on the right (learn.css). static/learn.js draws the read line,
+    keeps the position, runs focus mode and sends the notes in the background. -#}
+{% set topic_href = '/learn/' ~ subject.id ~ '/' ~ topic.id %}
+{% set learn_section = 'subjects' %}
+{% set learn_reading = true %}
+{% block refresh %}{% endblock %}
+{% block title %}{{ step.part.title }} · {{ t.learn_nav }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
+<script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
+{% block main %}
+{% set part = step.part %}
+{# Drawn first: the stop lists the sections and the rail the terms the text draws. #}
+{% set article = render.part(part) %}
+{% set unit = progress.unit('part', step.key) %}
+{% set next_url = next_step.url if next_step else '/learn/' ~ subject.id %}
+{% set next_title = next_step.title if next_step else subject.title %}
+<section class="learn learn-reading" data-learn-study="/learn/study-time"
+         data-position-url="{{ topic_href }}/position/{{ part.id }}"
+         {%- if position %} data-position-section="{{ position.section }}" data-position-ratio="{{ position.ratio }}"{% endif %}
+         data-msg-resume-at="{{ t.learn_resume_at }}" data-msg-resume-here="{{ t.learn_resume_here }}"
+         data-msg-resume-go="{{ t.learn_resume_go }}" data-msg-close="{{ t.learn_close }}">
+<div class="learn-read-grid">
+<div class="learn-read-text learn-main">
+  <header class="learn-head" id="learn-part-top">
+    <h1>{{ part.title }}</h1>
+    {% if part.summary %}<p class="learn-lead">{{ part.summary }}</p>{% endif %}
+    <p class="learn-meta">{{ t.learn_part_of|format(step.number, parts_total) }}{% if part.minutes %} · {{ t.learn_minutes|format(part.minutes) }}{% endif %}</p>
+  </header>
+
+  {{ L.missing(missing) }}
+
+  <article class="learn-prose learn-part" data-part="{{ step.key }}">
+    {{ article }}
+  </article>
+
+  {# The stop: can he explain it without looking? Yes marks the part read and goes on;
+     not yet lists the part's sections to read again. #}
+  <section class="learn-stop" id="learn-stop" aria-labelledby="learn-stop-title">
+    <h2 id="learn-stop-title">{{ t.learn_stop_label }}</h2>
+    <p class="learn-stop-ask">{{ t.learn_stop_ask }}</p>
+    {% if part.summary %}<p class="learn-stop-summary">{{ part.summary }}</p>{% endif %}
+    {% if unit and unit.done %}
+    {{ L.mark(topic, unit, 'part', step.key, t.learn_mark_read, t.learn_read_on, t.learn_mark_unread) }}
+    <p class="learn-stop-actions"><a class="btn learn-stop-go" href="{{ next_url }}">{{ t.learn_stop_go|format(next_title) }}</a></p>
+    {% else %}
+    <form class="learn-mark learn-stop-actions" method="post" action="{{ topic_href }}/mark">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="kind" value="part">
+      <input type="hidden" name="item" value="{{ step.key }}">
+      <input type="hidden" name="done" value="1">
+      <input type="hidden" name="go" value="next">
+      <button type="submit">{{ t.learn_stop_yes if next_step and next_step.phase == 'theory' else t.learn_stop_yes_go|format(next_title) }}</button>
+    </form>
+    {% endif %}
+    <details class="learn-stop-back">
+      <summary>{{ t.learn_stop_not_yet }}</summary>
+      <ul>
+        <li><a href="#learn-part-top">{{ t.learn_stop_from_start }}</a></li>
+        {% for id, title in render.sections %}<li><a href="#{{ id }}">{{ title }}</a></li>{% endfor %}
+      </ul>
+    </details>
+  </section>
+
+  <nav class="learn-pager" aria-label="{{ t.learn_pager }}">
+    {% if prev_step %}<a class="learn-pager-prev" href="{{ prev_step.url }}" rel="prev"><span class="learn-pager-dir">← {{ t.learn_prev }}</span><span class="learn-pager-title">{{ prev_step.title }}</span></a>
+    {% else %}<a class="learn-pager-prev" href="{{ topic_href }}"><span class="learn-pager-dir">← {{ t.learn_prev }}</span><span class="learn-pager-title">{{ topic.title }}</span></a>{% endif %}
+    <a class="learn-pager-next" href="{{ next_url }}"{% if next_step %} rel="next"{% endif %}><span class="learn-pager-dir">{{ t.learn_next }} →</span><span class="learn-pager-title">{{ next_title }}</span></a>
+  </nav>
+</div>
+
+<div class="learn-rail">
+  {% set terms = render.used_terms.values()|list %}
+  {% if terms %}
+  <section class="learn-rail-terms" aria-labelledby="learn-terms-title">
+    <h2 id="learn-terms-title">{{ t.learn_terms_part }}</h2>
+    <ul class="learn-pills">
+      {% for term in terms %}<li><a class="learn-ref learn-ref-term learn-pill" href="/learn/library/glossary/{{ term.id }}" data-term="{{ term.id }}">{{ render.term_name(term) }}</a></li>{% endfor %}
+    </ul>
+    {# On a wide screen a term's card opens here (static/learn.js). #}
+    <div class="learn-term-slot" data-learn-term-slot></div>
+  </section>
+  {% endif %}
+  {{ L.resources(resources) }}
+  <section class="learn-notes" id="learn-notes">
+    <form method="post" action="{{ topic_href }}/note/{{ part.id }}" data-learn-notes
+          data-msg-saved="{{ t.learn_notes_saved }}" data-msg-failed="{{ t.learn_notes_failed }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="learn-rail-title" for="learn-notes-text">{{ t.learn_notes }}</label>
+      <textarea id="learn-notes-text" name="text" rows="4" maxlength="{{ max_note }}">{{ note.text if note else '' }}</textarea>
+      <p class="learn-notes-actions"><button type="submit" class="btn ghost small">{{ t.learn_notes_save }}</button>
+        <span class="learn-notes-status" role="status"></span></p>
+    </form>
+  </section>
+  {% if ask_url %}<p class="learn-ask"><a class="btn ghost small" href="{{ ask_url }}">{{ t.learn_ask }}</a></p>{% endif %}
+</div>
+
+{# The topic: its phases, and under Theory one row per part (a filled dot when read). #}
+{% set read = progress.of_kind('part')|selectattr('done')|list|length %}
+{% set seen = ((100 * read / parts_total)|round|int) if parts_total else 0 %}
+<nav class="learn-outline" id="learn-outline" aria-label="{{ t.learn_topic_index }}">
+  <p class="learn-outline-title"><a href="{{ topic_href }}">{{ topic.title }}</a></p>
+  <span class="learn-outline-bar" aria-hidden="true"><span style="width: {{ seen }}%"></span></span>
+  <p class="learn-outline-line">{{ t.learn_seen_pct|format(seen) }}</p>
+  <ol class="learn-outline-phases">
+    {% for phase in phases %}
+    <li class="learn-outline-phase{% if not phase.count %} is-empty{% endif %}"{% if phase.key == 'theory' %} aria-current="step"{% endif %}>
+      {% if phase.url %}<a href="{{ phase.url }}">{{ phase.title }}</a>{% else %}<span>{{ phase.title }}</span>{% endif %}
+      {% if phase.key == 'theory' %}
+      <ol class="learn-outline-parts">
+        {% for item in topic.parts %}
+        {% if item.id is defined %}
+        {% set done = progress.unit('part', item.id) %}
+        <li{% if done and done.done %} class="is-read"{% endif %}><a href="{{ topic_href }}/{{ item.id }}"{% if item.id == part.id %} aria-current="page"{% endif %}><span class="learn-dot" aria-hidden="true"></span><span>{{ item.title }}</span>{% if done and done.done %}<span class="learn-sr"> · {{ t.learn_read }}</span>{% endif %}</a></li>
+        {% else %}
+        <li class="is-planned"><span class="learn-outline-planned"><span class="learn-dot" aria-hidden="true"></span><span>{{ item.title }}</span></span></li>
+        {% endif %}
+        {% endfor %}
+      </ol>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</nav>
+</div>
+
+{# On a phone: Previous, the topic outline and Next, in the bottom bar. #}
+<nav class="learn-readbar" aria-label="{{ t.learn_pager }}">
+  <a href="{{ prev_step.url if prev_step else topic_href }}">← {{ t.learn_prev }}</a>
+  <a href="#learn-outline">{{ t.learn_topic_index }}</a>
+  <a href="{{ next_url }}">{{ t.learn_next }} →</a>
+</nav>
+</section>
+{{ L.term_data(render) }}
+{% endblock %}

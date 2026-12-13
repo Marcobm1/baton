@@ -315,6 +315,25 @@ class ReviewStore:
     def review_term(self, course: Course, term: str, knew: bool) -> Card | None:
         return self._review(course, ("term", "", "", term), knew, None)
 
+    def add_term(self, course: Course, term: str) -> Card | None:
+        """LE-14: "Add to review" on a term's card. ``None`` when the glossary has no such term.
+
+        A term not in the queue (or learned) goes into box 0, due tomorrow, as after a
+        miss. One already waiting keeps its box and its day: asking twice changes nothing."""
+        found = course.library.glossary.get(term)
+        if found is None:
+            return None
+        cards = self.sync(course)
+        key = ("term", "", "", term)
+        card = cards.get(key)
+        if card is not None and not card.learned:
+            return card
+        card = Card(*key, box=0, due=_later(self.today(), INTERVALS[0]), seen=term_print(found),
+                    missed_at=self.clock(), reviewed_at=card.reviewed_at if card else None)
+        with db.connect(self.data_dir) as conn:
+            self._save(conn, card)
+        return card
+
     def card(self, kind: str, subject: str, topic: str, item: str) -> Card | None:
         with db.connect(self.data_dir) as conn:
             row = conn.execute("SELECT * FROM learn_reviews WHERE kind=? AND subject=? AND topic=? AND item=?",

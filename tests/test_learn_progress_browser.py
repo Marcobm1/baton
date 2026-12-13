@@ -84,8 +84,10 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         form.get_by_role("button", name=ES["learn_check_submit"]).click()
         expect(page.locator("#check-what-a-list-stores .learn-verdict")).to_have_text(ES["learn_check_right"])
 
-        # Mark the part as read at its stop.
-        page.locator(".learn-stop").get_by_role("button", name=ES["learn_mark_read"]).click()
+        # "Yes, next part" at the stop marks the part read and goes on (LE-14).
+        page.locator(".learn-stop").get_by_role("button", name=ES["learn_stop_yes"]).click()
+        expect(page.locator("h1")).to_have_text("Copies")      # the proxy follows the redirect itself
+        page.goto(BASE + PART1)
         expect(page.locator(".learn-stop .learn-done")).to_contain_text("Leída el")
 
         # A multi check sent with nothing chosen says so and sends nothing.

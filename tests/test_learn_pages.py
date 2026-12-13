@@ -224,13 +224,14 @@ def test_part_page_header_navigation_and_stop(tmp_path):
     assert "Parte 1 de 2 · 15 min" in body
     assert "<h1>What a list holds</h1>" in body
     assert '<p class="learn-lead">A list does not hold its values.' in body
-    assert '<li class="learn-phase" aria-current="step">' in body
+    # LE-14: the topic outline marks Theory as the current phase (tests/test_learn_reading.py).
+    assert '<li class="learn-outline-phase" aria-current="step">' in body
     stop = body[body.index('class="learn-stop"'):]
-    assert "Fin de la parte 1" in stop and ES["learn_stop_body"] in stop
+    assert ES["learn_stop_label"] in stop and ES["learn_stop_ask"] in stop
     pager = body[body.index('class="learn-pager"'):]
     assert f'href="{TOPIC}"><span class="learn-pager-dir">← Anterior</span>' in pager
     assert f'href="{PART2}" rel="next"' in pager
-    assert f'<a class="back-link" href="{TOPIC}">← Lists: names, objects and copies</a>' in page
+    assert f'<a class="learn-read-back" href="{TOPIC}" aria-label="{ES["learn_back_topic"]}"' in page
     second = main_of(client.get(PART2).text)
     assert f'href="{PART1}" rel="prev"' in second and f'href="{TOPIC}/phase/reading-check" rel="next"' in second
     quiz = main_of(client.get(f"{TOPIC}/phase/quiz").text)
@@ -247,7 +248,7 @@ def test_part_never_refreshes_itself(tmp_path):
 def test_part_content_renders(tmp_path):
     body = main_of(make_client(tmp_path, EXAMPLE, "es").get(PART1).text)
     article = body[body.index('<article class="learn-prose learn-part"'):body.index("</article>")]
-    assert "<h2>The mechanism</h2>" in article                          # ## stays h2 under the page's h1
+    assert '<h2 id="s-the-mechanism">The mechanism</h2>' in article     # ## stays h2 under the page's h1
     assert ('<a class="learn-ref learn-ref-term" href="/learn/library/glossary/reference" '
             'data-term="reference">references</a>') in article
     assert 'href="/learn/library/glossary/mutable" data-term="mutable">mutable</a>' in article
@@ -267,6 +268,8 @@ def test_part_content_renders(tmp_path):
     assert '<figcaption class="learn-widget-title">A list is a row of references</figcaption>' in article
     assert 'sandbox="allow-scripts"' in article
     assert '<pre class="learn-code"><code class="language-python">a = [1, 2, 3]' in article
+    # LE-14: every code block has a head row with its language and Copy.
+    assert article.count('<div class="learn-code-head"><span class="learn-code-lang">python</span>') == 2
 
 
 def test_table_scrolls_in_its_own_box_and_pipes_in_references_work(tmp_path):

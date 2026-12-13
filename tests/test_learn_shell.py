@@ -39,10 +39,12 @@ def test_every_learn_page_has_its_own_header_and_no_huo_navigation(tmp_path, lan
         page = client.get(path).text
         assert '<html lang="%s" class="paper-night' % lang in page, path
         assert '<nav id="side-nav"' not in page and 'class="tab-bar"' not in page and 'class="mobile-top"' not in page
-        top = page[page.index('<header class="learn-top">'):page.index("</header>")]
+        reading = path == PART1          # LE-14: a part has the reading bar (tests/test_learn_reading.py)
+        start = '<header class="learn-top is-reading">' if reading else '<header class="learn-top">'
+        top = page[page.index(start):page.index("</header>")]
         assert f'<a class="learn-to-huo" href="/">{html.escape(t["learn_back_to_app"].replace("{app}", "Huo"))}</a>' in top
         for key in ("learn_home", "learn_subjects", "learn_review", "learn_library"):
-            assert f"<span>{t[key]}</span></a>" in top, (path, key)
+            assert (f"<span>{t[key]}</span></a>" in top) != reading, (path, key)
         for key in ("learn_mode_auto", "learn_mode_paper", "learn_mode_night"):
             assert f'aria-pressed="false">{t[key]}</button>' in top
         # Huo's session pieces stay: the form token, the connection status and its sheet.
@@ -55,7 +57,7 @@ def test_every_learn_page_has_its_own_header_and_no_huo_navigation(tmp_path, lan
 
 def test_the_current_section_is_marked(tmp_path):
     client = make_client(tmp_path)
-    current = {"/learn": ("home", "page"), SUBJECT: ("subjects", "true"), PART1: ("subjects", "true"),
+    current = {"/learn": ("home", "page"), SUBJECT: ("subjects", "true"), TOPIC: ("subjects", "true"),
                "/learn/review": ("review", "page"), "/learn/library/glossary": ("library", "true"),
                "/learn/library/glossary/mutable": ("library", "true")}
     for path, (key, value) in current.items():

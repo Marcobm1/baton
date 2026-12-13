@@ -30,6 +30,14 @@ from ``ctx.learn_clock``; "today" is a day in his time zone (``_zone``).
 LE-12: the overview is built by ``learn_home`` (the continue card, the subject rings)
 and ``learn_time`` (study time this week). ``POST /learn/study-time`` takes the active
 seconds a study page reports, with the ``X-Baton-CSRF`` header like the checks.
+
+LE-14: a part is the reading screen, ``learn_part.html``. His notes on a part and
+where he was inside it are ``learn_reading.ReadingStore``; both POSTs pass
+``ctx.check_post`` like every other write, and both are in the progress export.
+"Yes, next part" at the stop is the mark form with ``go=next``: the part is marked
+read and the reply goes to the next step, which the server works out (never an
+address the form sends). "Add to review" on a term's card is ``POST
+/learn/review/add-term``.
 """
 
 from __future__ import annotations
@@ -50,6 +58,7 @@ from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES,
                            filter_options, kind_entries, library_rows, library_url,
                            neighbours, steps, term_language, term_names, topic_resources, usable,
                            written_parts)
+from ..learn_reading import MAX_NOTE, ReadingStore, valid_position
 from ..learn_progress import (Attempt, ProgressStore, Snapshot, TopicProgress, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html
@@ -134,6 +143,10 @@ def _study_time(ctx: AppContext) -> StudyTime:
     return StudyTime(ctx.settings.data_dir, clock=ctx.learn_clock, zone=_zone(ctx))
 
 
+def _reading(ctx: AppContext) -> ReadingStore:
+    return ReadingStore(ctx.settings.data_dir, clock=ctx.learn_clock)
+
+
 def _submissions(ctx: AppContext) -> Submissions:
     return Submissions(ctx.settings.data_dir)
 
@@ -143,7 +156,8 @@ async def _snapshot(ctx: AppContext) -> Snapshot:
 
 
 def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subject, topic: Topic,
-                view: str, current: str = "", *, snap: Snapshot, graded=None, **extra):
+                view: str, current: str = "", *, snap: Snapshot, graded=None, template: str = "learn_topic.html",
+                **extra):
     t = ctx.t
     all_steps = steps(topic, _phase_titles(t))
     prev_step, next_step = neighbours(all_steps, current) if current else (None, None)
@@ -151,7 +165,7 @@ def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subj
     progress = topic_progress(topic, snap, _phase_titles(t))
     render = extra.pop("render", None) or PartRenderer(course, t, topic=topic, csrf=ctx.csrf_token, graded=graded)
     return ctx.page(
-        request, "learn_topic.html", "learn", course=course, subject=subject, topic=topic, view=view,
+        request, template, "learn", course=course, subject=subject, topic=topic, view=view,
         steps=all_steps, step=step, prev_step=prev_step, next_step=next_step,
         phases=_phases(topic, all_steps, t), current_phase=step.phase if step else "",
         parts_total=len(written_parts(topic)), resources=_resources(course, topic, t),
@@ -233,6 +247,7 @@ async def learn_progress_export(ctx: AppContext = CTX):
     data["submissions"] = [sub.export() for sub in await asyncio.to_thread(_submissions(ctx).all)]
     data.update(await asyncio.to_thread(_reviews(ctx).export))
     data.update(await asyncio.to_thread(_study_time(ctx).export))
+    data.update(await asyncio.to_thread(_reading(ctx).export))
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
@@ -333,6 +348,25 @@ async def learn_review_term(request: Request, ctx: AppContext = CTX):
     knew = str(form.get("knew", "")) == "1"
     await asyncio.to_thread(_reviews(ctx).review_term, course, term, knew)
     return RedirectResponse("/learn/review", status_code=303)
+
+
+@router.post("/learn/review/add-term")
+async def learn_review_add_term(request: Request, ctx: AppContext = CTX):
+    """LE-14: "Add to review" on a term's card: the script sends ``{"term": id}`` with the
+    ``X-Baton-CSRF`` header. The term waits in box 0 until tomorrow, like after a miss."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    course = await _course(ctx)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "The body is not JSON.") from None
+    term = body.get("term") if isinstance(body, dict) else None
+    if not isinstance(term, str):
+        raise HTTPException(400, "term must be a glossary id.")
+    card = await asyncio.to_thread(_reviews(ctx).add_term, course, term)
+    if card is None:
+        raise HTTPException(404, "No such term in the glossary.")
+    return JSONResponse({"term": term, "due": card.due}, headers={"Cache-Control": "no-store"})
 
 
 # --- the library (LE-03) --------------------------------------------------------
@@ -535,7 +569,70 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
         graded[checked] = answer
     # LE-08: "Ask about this part" opens a chat with the part attached (routes/chat.py builds it).
     ask = "/chat?" + urlencode({"agent": "claude-code", "learn": f"{subject.id}/{topic.id}/{part.id}"})
-    return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded, ask_url=ask)
+    # LE-14: his notes on the part and where he was inside it.
+    reading = _reading(ctx)
+    note = await asyncio.to_thread(reading.note, subject.id, topic.id, part.id)
+    position = await asyncio.to_thread(reading.position, subject.id, topic.id, part.id)
+    return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded, ask_url=ask,
+                       template="learn_part.html", note=note, position=position, max_note=MAX_NOTE)
+
+
+def _part_of(course: Course, subject_id: str, topic_id: str, part_id: str) -> Part:
+    _, topic = _topic(course, subject_id, topic_id)
+    part = topic.part(part_id)
+    if part is None:
+        raise HTTPException(404, "No such part.")
+    return part
+
+
+def _wants_json(request: Request) -> bool:
+    return request.headers.get("content-type", "").split(";")[0].strip() == "application/json"
+
+
+@router.post("/learn/{subject_id}/{topic_id}/note/{part_id}")
+async def learn_note(subject_id: str, topic_id: str, part_id: str, request: Request, ctx: AppContext = CTX):
+    """LE-14: his notes on a part. A form without scripts (answered with the part again), or
+    JSON ``{"text": ...}`` with the ``X-Baton-CSRF`` header from the script."""
+    is_json = _wants_json(request)
+    if is_json:
+        ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "The body is not JSON.") from None
+        text = body.get("text") if isinstance(body, dict) else None
+    else:
+        text = (await _form(request, ctx)).get("text", "")
+    if not isinstance(text, str):
+        raise HTTPException(400, "text must be text.")
+    course = await _course(ctx)
+    _part_of(course, subject_id, topic_id, part_id)
+    try:
+        note = await asyncio.to_thread(_reading(ctx).save_note, subject_id, topic_id, part_id, text)
+    except ValueError:
+        raise HTTPException(413, ctx.t["learn_notes_too_long"] % MAX_NOTE) from None
+    if is_json:
+        return JSONResponse({"saved": True, "updated_at": note.updated if note else None},
+                            headers={"Cache-Control": "no-store"})
+    return RedirectResponse(f"/learn/{subject_id}/{topic_id}/{part_id}#learn-notes", status_code=303)
+
+
+@router.post("/learn/{subject_id}/{topic_id}/position/{part_id}")
+async def learn_position(subject_id: str, topic_id: str, part_id: str, request: Request, ctx: AppContext = CTX):
+    """LE-14: where he is inside a part, ``{"section": id, "ratio": 0..1}``, sent by the page
+    while he reads (``static/learn.js``) with the ``X-Baton-CSRF`` header."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "The body is not JSON.") from None
+    found = valid_position(body.get("section"), body.get("ratio")) if isinstance(body, dict) else None
+    if found is None:
+        raise HTTPException(400, "section must be a section id and ratio a number from 0 to 1.")
+    course = await _course(ctx)
+    _part_of(course, subject_id, topic_id, part_id)
+    await asyncio.to_thread(_reading(ctx).save_position, subject_id, topic_id, part_id, *found)
+    return JSONResponse({"saved": True}, headers={"Cache-Control": "no-store"})
 
 
 # --- progress (LE-04) --------------------------------------------------------------------
@@ -612,6 +709,10 @@ async def learn_mark(subject_id: str, topic_id: str, request: Request, ctx: AppC
         raise HTTPException(404, "Nothing to mark with that name.")
     done = str(form.get("done", "1")) != "0"
     await asyncio.to_thread(_store(ctx).set_mark, subject_id, topic_id, kind, item, done)
+    if kind == "part" and done and str(form.get("go", "")) == "next":
+        # LE-14: "Yes, next part" at the stop: on to the next step, or back to the subject after the last.
+        _, following = neighbours(steps(topic, _phase_titles(ctx.t)), item)
+        back = following.url if following else f"/learn/{subject_id}"
     return RedirectResponse(back, status_code=303)
 
 

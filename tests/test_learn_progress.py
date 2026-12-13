@@ -175,7 +175,8 @@ def test_a_part_is_marked_read_at_its_stop_and_can_be_unmarked(tmp_path):
     client = make_client(tmp_path, lang="es")
     stop = main_of(client.get(PART1).text)
     stop = stop[stop.index('class="learn-stop"'):]
-    assert f'action="{TOPIC}/mark"' in stop and f'<button type="submit">{ES["learn_mark_read"]}</button>' in stop
+    # LE-14: the stop's "Yes, next part" is this form with go=next (tests/test_learn_reading.py).
+    assert f'action="{TOPIC}/mark"' in stop and f'<button type="submit">{ES["learn_stop_yes"]}</button>' in stop
     r = mark(client, "part", "01-what-a-list-holds")
     assert r.status_code == 303 and r.headers["location"] == f"{PART1}#learn-stop"
     page = main_of(client.get(PART1).text)

@@ -22,6 +22,13 @@ Each later task replaces exactly one method of ``PartRenderer`` (the seams):
 - ``python_run``  LE-07, runnable code
 
 Until then ``python run`` is ordinary code.
+
+LE-14, reading: every ``h2`` gets an id (``section_id``: ``s-`` and a slug of its
+text, unique on the page) and a part's sections are noted in ``sections``, for the
+stop's "read that section again" list and for the position kept inside a part
+(``learn_reading``). A code block has a header row with its language and a Copy
+button (``static/learn.js`` copies the code; without scripts the button is hidden).
+A check in a part is titled "Question n of m" among the part's checks.
 A check never has its answer or explanation in the page before he answers.
 
 A page sends only the glossary terms it shows (``term_data``), not the whole
@@ -37,6 +44,7 @@ from __future__ import annotations
 
 import datetime
 import re
+import unicodedata
 from typing import Any
 
 from markdown_it import MarkdownIt
@@ -132,6 +140,21 @@ def _build_markdown() -> MarkdownIt:
     def blockquote_close(self, tokens, idx, options, env):
         return "</aside>\n" if tokens[idx].meta and tokens[idx].meta.get("alert") else "</blockquote>\n"
 
+    def heading_open(self, tokens, idx, options, env):
+        token = tokens[idx]
+        if token.tag == "h2" and idx + 1 < len(tokens) and tokens[idx + 1].type == "inline":
+            text = self.renderInlineAsText(tokens[idx + 1].children or [], options, env)
+            token.attrSet("id", renderer(env).section_id(text))
+        return self.renderToken(tokens, idx, options, env)
+
+    def fence(self, tokens, idx, options, env):
+        token = tokens[idx]
+        lang = (token.info or "").strip().split(" ")[0] if token.info else ""
+        return renderer(env).code_block(token.content, lang)
+
+    def code_block(self, tokens, idx, options, env):
+        return renderer(env).code_block(tokens[idx].content, "")
+
     def table_open(self, tokens, idx, options, env):
         # The box scrolls sideways on a phone instead of the whole page.
         return '<div class="learn-table">\n<table>\n'
@@ -151,7 +174,8 @@ def _build_markdown() -> MarkdownIt:
             token.attrSet("rel", "noopener noreferrer")
         return self.renderToken(tokens, idx, options, env)
 
-    for name, rule in (("learn_ref", learn_ref), ("blockquote_open", blockquote_open),
+    for name, rule in (("learn_ref", learn_ref), ("heading_open", heading_open), ("fence", fence),
+                       ("code_block", code_block), ("blockquote_open", blockquote_open),
                        ("blockquote_close", blockquote_close), ("table_open", table_open),
                        ("table_close", table_close), ("image", image), ("link_open", link_open)):
         md.add_render_rule(name, rule)
@@ -176,12 +200,15 @@ class PartRenderer:
         self.csrf = csrf
         self.graded = graded or {}                # question id -> the answer to show graded (no-script reply)
         self.used_terms: dict[str, Term] = {}     # glossary terms drawn so far, for ``term_data``
+        self.sections: list[tuple[str, str]] = []  # LE-14: (id, text) of the h2 of the last part drawn
+        self._ids: set[str] = set()               # section ids given on this page
         self._part: Part | None = None
 
     # whole things ---------------------------------------------------------------
 
     def part(self, part: Part) -> Markup:
         self._part = part
+        self.sections = []
         try:
             return Markup("".join(self.block(block) for block in part.blocks))
         finally:
@@ -207,6 +234,33 @@ class PartRenderer:
 
     def inline(self, text: str) -> Markup:
         return Markup(_MD.renderInline(text, {"learn": self}))
+
+    # LE-14: sections and code blocks ---------------------------------------------
+
+    def section_id(self, text: str) -> str:
+        """The id of an ``h2``: ``s-`` and its text folded to a slug, unique on this page.
+
+        Noted in ``sections`` when a part is being drawn."""
+        folded = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii").lower()
+        slug = re.sub(r"[^a-z0-9]+", "-", folded).strip("-")[:80].strip("-") or "section"
+        found, n = f"s-{slug}", 2
+        while found in self._ids:
+            found, n = f"s-{slug}-{n}", n + 1
+        self._ids.add(found)
+        if self._part is not None:
+            self.sections.append((found, text))
+        return found
+
+    def code_block(self, code: str, lang: str, pre_class: str = "") -> str:
+        """A block of code: a header row with its language and Copy, then the code, which keeps
+        its lines and scrolls sideways inside its own box."""
+        shown = escape(lang)
+        attr = f' class="language-{shown}"' if lang else ""
+        pre = f' class="{pre_class}"' if pre_class else ""
+        return (f'<div class="learn-codeblock">\n<div class="learn-code-head">'
+                f'<span class="learn-code-lang">{shown}</span>'
+                f'<button type="button" class="learn-code-copy" data-learn-copy>{escape(self.t["learn_copy"])}</button>'
+                f'</div>\n<pre{pre}><code{attr}>{escape(code)}</code></pre>\n</div>\n')
 
     # names ----------------------------------------------------------------------
 
@@ -262,9 +316,11 @@ class PartRenderer:
                    for s in term.see if s in glossary]
             terms[term.id] = {"name": name, "other": other, "def": term.definition, "see": see,
                               "url": library_url("", term.id)}
-        return {"lang": [first_lang, second_lang], "terms": terms,
+        # LE-14: the card links to the glossary and can add the term to the review queue.
+        return {"lang": [first_lang, second_lang], "terms": terms, "add": "/learn/review/add-term",
                 "t": {"close": self.t["learn_close"], "related": self.t["learn_related"],
-                      "open": self.t["learn_open_entry"]}}
+                      "open": self.t["learn_see_glossary"], "add": self.t["learn_add_review"],
+                      "added": self.t["learn_added_review"], "failed": self.t["learn_add_review_failed"]}}
 
     def check(self, question: Question) -> str:
         """LE-04: a check in a part, answered and graded in the page.
@@ -275,13 +331,16 @@ class PartRenderer:
         part again, with this check graded); ``static/learn.js`` sends it in the
         background and swaps in the graded block. "Try again" brings the form back."""
         base = f"/learn/{self.topic.subject}/{self.topic.id}" if self.topic else ""
+        title = self.t["learn_check"]
+        checks = [q.id for q in self._part.checks] if self._part else []
+        if question.id in checks:            # LE-14: "Question n of m" among the part's checks
+            title = self.t["learn_quiz_question"] % (checks.index(question.id) + 1, len(checks))
         shown = self.graded.get(question.id)
         if shown is not None:
             again = f"{base}/{self._part.id}#check-{question.id}" if base and self._part else ""
-            return self.question_graded(question, shown.chosen, shown.correct, title=self.t["learn_check"],
-                                        again=again)
+            return self.question_graded(question, shown.chosen, shown.correct, title=title, again=again)
         return self.question_form(question, action=f"{base}/check/{question.id}" if base else "",
-                                  title=self.t["learn_check"], script=True)
+                                  title=title, script=True)
 
     def check_in(self, part: Part, question: Question) -> str:
         """``check`` for a question of ``part`` drawn on its own (the reply to an answer sent by script)."""
@@ -385,7 +444,7 @@ class PartRenderer:
 
     def python_run(self, block: PythonRun) -> str:
         """LE-07 replaces this with runnable code; for now it is ordinary Python code."""
-        return f'<pre class="learn-code"><code class="language-python">{escape(block.code)}</code></pre>\n'
+        return self.code_block(block.code, "python", pre_class="learn-code")
 
 
 # --- library values (LE-03) ------------------------------------------------------

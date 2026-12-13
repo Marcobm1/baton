@@ -119,6 +119,38 @@ _SCHEMA_SQL = (
         created_at REAL NOT NULL,
         last_used REAL NOT NULL
     )""",
+    # LE-04: study progress (learn_progress.py). Keyed by the content's own ids
+    # (subject, topic, part/exercise/question folders and ids), never by file paths.
+    """CREATE TABLE IF NOT EXISTS learn_marks (
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        item TEXT NOT NULL,
+        done_at REAL NOT NULL,
+        PRIMARY KEY(subject, topic, kind, item)
+    )""",
+    """CREATE TABLE IF NOT EXISTS learn_quiz_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        questions TEXT NOT NULL,
+        started_at REAL NOT NULL,
+        finished_at REAL,
+        score INTEGER,
+        total INTEGER
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_attempts_topic ON learn_quiz_attempts(subject, topic, started_at)",
+    """CREATE TABLE IF NOT EXISTS learn_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        question TEXT NOT NULL,
+        chosen TEXT NOT NULL,
+        correct INTEGER NOT NULL,
+        answered_at REAL NOT NULL,
+        attempt INTEGER REFERENCES learn_quiz_attempts(id)
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_answers_question ON learn_answers(subject, topic, question, answered_at)",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

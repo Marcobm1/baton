@@ -16,6 +16,8 @@
   <div>
     <h1>{{ subject.title }}</h1>
     <p>{{ L.status('subject', subject.status) }}</p>
+    {% set totals = subject_totals[subject.id] %}
+    {% if totals[0] %}<p class="learn-subject-progress">{{ L.progress_bar(totals[0], totals[1]) }}</p>{% endif %}
   </div>
 </div>
 

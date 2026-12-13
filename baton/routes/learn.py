@@ -9,22 +9,33 @@ and a rubric is only ever a path on an ``Exercise`` that no template uses.
 The library routes come before the subject routes: FastAPI tries routes in order,
 and ``/learn/{subject_id}`` would otherwise answer ``/learn/library``. The loader
 reports a subject folder named ``library`` or ``review``.
+
+Progress (LE-04) lives in Baton's SQLite through ``learn_progress.ProgressStore``.
+Every request that changes it is a POST that passes ``ctx.check_post`` (the form
+token, or the ``X-Baton-CSRF`` header for the script, and the Origin check), like
+the rest of Baton. Forms work without scripts: each POST answers with a redirect
+(303) to the page that shows the result. Answers are graded here, never in the
+browser.
 """
 
 from __future__ import annotations
 
 import asyncio
+import time
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from markupsafe import Markup, escape
 
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
-                           continue_topic, filter_options, kind_entries, library_rows, library_url,
+                           filter_options, kind_entries, library_rows, library_url,
                            neighbours, steps, term_language, term_names, topic_resources, usable,
                            written_parts)
+from ..learn_progress import (Attempt, ProgressStore, Snapshot, TopicProgress, continue_unit,
+                              course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html
-from ..learning import Course, Entry, Subject, Term, Topic
+from ..learning import Course, Entry, Part, Question, Reference, Subject, Term, Topic
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -84,27 +95,68 @@ def _resources(course: Course, topic: Topic, t: dict[str, str]) -> list[dict]:
     return out
 
 
+def _store(ctx: AppContext) -> ProgressStore:
+    return ProgressStore(ctx.settings.data_dir)
+
+
+async def _snapshot(ctx: AppContext) -> Snapshot:
+    return await asyncio.to_thread(_store(ctx).snapshot)
+
+
 def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subject, topic: Topic,
-                view: str, current: str = "", **extra):
+                view: str, current: str = "", *, snap: Snapshot, graded=None, **extra):
     t = ctx.t
     all_steps = steps(topic, _phase_titles(t))
     prev_step, next_step = neighbours(all_steps, current) if current else (None, None)
     step = next((s for s in all_steps if s.key == current), None)
+    progress = topic_progress(topic, snap, _phase_titles(t))
+    render = extra.pop("render", None) or PartRenderer(course, t, topic=topic, csrf=ctx.csrf_token, graded=graded)
     return ctx.page(
         request, "learn_topic.html", "learn", course=course, subject=subject, topic=topic, view=view,
         steps=all_steps, step=step, prev_step=prev_step, next_step=next_step,
         phases=_phases(topic, all_steps, t), current_phase=step.phase if step else "",
         parts_total=len(written_parts(topic)), resources=_resources(course, topic, t),
-        render=PartRenderer(course, t), **extra)
+        progress=progress, missing=progress.missing_before(current) if current else [],
+        render=render, **extra)
+
+
+def _subject_totals(course: Course, progress: dict) -> dict[str, tuple[int, int]]:
+    """Units done and units in all, per subject."""
+    out: dict[str, tuple[int, int]] = {}
+    for subject in course.subjects:
+        found = [progress[(subject.id, topic.id)] for topic in subject.topics if isinstance(topic, Topic)]
+        out[subject.id] = (sum(p.done for p in found), sum(p.total for p in found))
+    return out
+
+
+def _progress_by_path(progress: dict) -> dict[str, TopicProgress]:
+    """``"subject/topic"`` -> progress, for the templates."""
+    return {f"{subject}/{topic}": p for (subject, topic), p in progress.items()}
 
 
 @router.get("/learn", response_class=HTMLResponse)
 async def learn_home(request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
+    snap = await _snapshot(ctx)
+    progress = course_progress(course, snap, _phase_titles(ctx.t))
+    found = continue_unit(course, snap, progress)
     return ctx.page(
         request, "learn.html", "learn", course=course, usable=usable(course),
         problems=course.problems[:FIRST_PROBLEMS], more=max(0, len(course.problems) - FIRST_PROBLEMS),
-        next_topic=continue_topic(course), library=_library_counts(course))
+        next_topic=found[0] if found else None, next_unit=found[1] if found else None,
+        next_started=bool(found and progress[(found[0].subject, found[0].id)].started),
+        progress=_progress_by_path(progress), subject_totals=_subject_totals(course, progress),
+        library=_library_counts(course))
+
+
+@router.get("/learn/progress.json")
+async def learn_progress_export(ctx: AppContext = CTX):
+    """His progress as JSON, to keep or move (it is his data). Before the subject routes."""
+    await _course(ctx)
+    data = await asyncio.to_thread(_store(ctx).export)
+    name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
+    return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
+                                       "Cache-Control": "no-store"})
 
 
 # --- the library (LE-03) --------------------------------------------------------
@@ -245,15 +297,18 @@ async def learn_library_entry(list_name: str, entry_id: str, request: Request, c
 async def learn_subject(subject_id: str, request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
     subject = _subject(course, subject_id)
+    snap = await _snapshot(ctx)
+    progress = course_progress(course, snap, _phase_titles(ctx.t))
     return ctx.page(request, "learn_subject.html", "learn", course=course, subject=subject,
-                    render=PartRenderer(course, ctx.t))
+                    render=PartRenderer(course, ctx.t), progress=_progress_by_path(progress),
+                    subject_totals=_subject_totals(course, progress))
 
 
 @router.get("/learn/{subject_id}/{topic_id}", response_class=HTMLResponse)
 async def learn_topic(subject_id: str, topic_id: str, request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
     subject, topic = _topic(course, subject_id, topic_id)
-    return _topic_page(request, ctx, course, subject, topic, "topic")
+    return _topic_page(request, ctx, course, subject, topic, "topic", snap=await _snapshot(ctx))
 
 
 @router.get("/learn/{subject_id}/{topic_id}/phase/{phase}", response_class=HTMLResponse)
@@ -264,13 +319,202 @@ async def learn_phase(subject_id: str, topic_id: str, phase: str, request: Reque
                "quiz": bool(topic.quiz)}
     if not present.get(phase):
         raise HTTPException(404, "This topic has no such phase.")
-    return _topic_page(request, ctx, course, subject, topic, phase, phase)
+    extra: dict[str, Any] = {}
+    if phase == "quiz":
+        render = PartRenderer(course, ctx.t, topic=topic, csrf=ctx.csrf_token)
+        extra = await asyncio.to_thread(_quiz_view, ctx, topic, render, request.query_params)
+        extra["render"] = render
+    return _topic_page(request, ctx, course, subject, topic, phase, phase, snap=await _snapshot(ctx), **extra)
 
 
 @router.get("/learn/{subject_id}/{topic_id}/{part_id}", response_class=HTMLResponse)
 async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
     subject, topic = _topic(course, subject_id, topic_id)
-    if topic.part(part_id) is None:
+    part = topic.part(part_id)
+    if part is None:
         raise HTTPException(404, "No such part.")
-    return _topic_page(request, ctx, course, subject, topic, "part", part_id)
+    snap = await _snapshot(ctx)
+    # No-script reply to an answer: this one check is shown graded, from what was stored.
+    graded = {}
+    checked = request.query_params.get("checked", "")
+    answer = snap.last.get((subject.id, topic.id, checked))
+    if answer is not None and any(q.id == checked for q in part.checks):
+        graded[checked] = answer
+    return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded)
+
+
+# --- progress (LE-04) --------------------------------------------------------------------
+
+async def _form(request: Request, ctx: AppContext):
+    """The posted form, after the form token and the Origin check."""
+    form = await request.form()
+    ctx.check_post(request, str(form.get("csrf", "")))
+    return form
+
+
+def _find_check(topic: Topic, question_id: str) -> tuple[Part, Question] | None:
+    for part in written_parts(topic):
+        for question in part.checks:
+            if question.id == question_id:
+                return part, question
+    return None
+
+
+@router.post("/learn/{subject_id}/{topic_id}/check/{question_id}")
+async def learn_check(subject_id: str, topic_id: str, question_id: str, request: Request, ctx: AppContext = CTX):
+    """Grade a check of a part. The script sends JSON and gets the graded block back;
+    a form without scripts gets the part again with this check graded."""
+    is_json = request.headers.get("content-type", "").split(";")[0].strip() == "application/json"
+    if is_json:
+        ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "The body is not JSON.") from None
+        raw = body.get("chosen") if isinstance(body, dict) else None
+    else:
+        raw = (await _form(request, ctx)).getlist("choice")
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    found = _find_check(topic, question_id)
+    if found is None:
+        raise HTTPException(404, "No such check in this topic.")
+    part, question = found
+    part_url = f"/learn/{subject_id}/{topic_id}/{part.id}"
+    try:
+        chosen = parse_choice(question, raw)
+    except ValueError:
+        if is_json:
+            return JSONResponse({"error": ctx.t["learn_check_choose"]}, status_code=400)
+        return RedirectResponse(f"{part_url}#check-{question_id}", status_code=303)
+    correct = grade(question, chosen)
+    answer = await asyncio.to_thread(_store(ctx).record_answer, subject_id, topic_id, question.id, chosen, correct)
+    if not is_json:
+        return RedirectResponse(f"{part_url}?checked={question_id}#check-{question_id}", status_code=303)
+    render = PartRenderer(course, ctx.t, topic=topic, csrf=ctx.csrf_token, graded={question.id: answer})
+    html = render.check_in(part, question)
+    return JSONResponse({"correct": correct, "html": html, "terms": render.term_data()},
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.post("/learn/{subject_id}/{topic_id}/mark")
+async def learn_mark(subject_id: str, topic_id: str, request: Request, ctx: AppContext = CTX):
+    """A part read at its stop, or the reading check or an exercise done (or undone)."""
+    form = await _form(request, ctx)
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    kind, item = str(form.get("kind", "")), str(form.get("item", ""))
+    base = f"/learn/{subject_id}/{topic_id}"
+    if kind == "part" and topic.part(item):
+        back = f"{base}/{item}#learn-stop"
+    elif kind == "reading-check" and item == "reading-check" and topic.reading_check:
+        back = f"{base}/phase/reading-check#{topic.reading_check.id}"
+    elif kind == "exercise" and any(e.id == item for e in topic.exercises):
+        back = f"{base}/phase/exercises#{item}"
+    else:
+        raise HTTPException(404, "Nothing to mark with that name.")
+    done = str(form.get("done", "1")) != "0"
+    await asyncio.to_thread(_store(ctx).set_mark, subject_id, topic_id, kind, item, done)
+    return RedirectResponse(back, status_code=303)
+
+
+# --- the topic quiz (LE-04) ------------------------------------------------------------------
+
+def _quiz_url(topic: Topic, attempt: Attempt | None = None, after: str = "") -> str:
+    url = f"/learn/{topic.subject}/{topic.id}/phase/quiz"
+    if attempt is not None:
+        url += f"?attempt={attempt.id}"
+        if after:
+            url += f"&after={after}"
+    return url
+
+
+@router.post("/learn/{subject_id}/{topic_id}/quiz/start")
+async def learn_quiz_start(subject_id: str, topic_id: str, request: Request, ctx: AppContext = CTX):
+    await _form(request, ctx)
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    if not topic.quiz:
+        raise HTTPException(404, "This topic has no quiz.")
+    attempt = await asyncio.to_thread(_store(ctx).start_quiz, subject_id, topic_id, [q.id for q in topic.quiz])
+    return RedirectResponse(_quiz_url(topic, attempt), status_code=303)
+
+
+@router.post("/learn/{subject_id}/{topic_id}/quiz/answer")
+async def learn_quiz_answer(subject_id: str, topic_id: str, request: Request, ctx: AppContext = CTX):
+    form = await _form(request, ctx)
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    store = _store(ctx)
+    try:
+        attempt_id = int(str(form.get("attempt", "")))
+    except ValueError:
+        raise HTTPException(400, "No attempt.") from None
+    attempt = await asyncio.to_thread(store.attempt, subject_id, topic_id, attempt_id)
+    if attempt is None:
+        raise HTTPException(404, "No such attempt.")
+    questions = {q.id: q for q in topic.quiz}
+    question = questions.get(str(form.get("question", "")))
+    if question is None or question.id not in attempt.questions or attempt.finished:
+        return RedirectResponse(_quiz_url(topic, attempt), status_code=303)
+    try:
+        chosen = parse_choice(question, form.getlist("choice"))
+    except ValueError:
+        return RedirectResponse(_quiz_url(topic, attempt), status_code=303)
+    await asyncio.to_thread(store.answer_quiz, attempt, question.id, chosen, grade(question, chosen), set(questions))
+    return RedirectResponse(_quiz_url(topic, attempt, question.id) + f"#check-{question.id}", status_code=303)
+
+
+def _quiz_view(ctx: AppContext, topic: Topic, render: PartRenderer, query) -> dict:
+    """What the quiz page shows: the start, one question, the answer to the last one, or the score.
+
+    Runs in a thread (it reads the database)."""
+    t = ctx.t
+    store = _store(ctx)
+    questions = {q.id: q for q in topic.quiz}
+    present = set(questions)
+    attempt = None
+    try:
+        wanted = int(query.get("attempt", ""))
+    except ValueError:
+        wanted = None
+    if wanted is not None:
+        attempt = store.attempt(topic.subject, topic.id, wanted)
+    if attempt is None and wanted is None:
+        attempt = store.open_attempt(topic.subject, topic.id)
+    if attempt is None:
+        return {"quiz": {"mode": "start", "count": len(topic.quiz)}}
+    store.settle(attempt, present)
+    asked = [q for q in attempt.questions if q in present]
+    after = query.get("after", "")
+    if after in attempt.answers and after in present:
+        answer = attempt.answers[after]
+        pending = attempt.pending(present)
+        label = t["learn_quiz_next"] if pending else t["learn_quiz_see_score"]
+        follow = (f'<p class="learn-check-actions"><a class="btn" href="{escape(_quiz_url(topic, attempt))}"'
+                  f' data-learn-next>{escape(label)}</a></p>\n')
+        number = asked.index(after) + 1
+        html = render.question_graded(questions[after], answer.chosen, answer.correct,
+                                      title=t["learn_quiz_question"] % (number, len(asked)), after=follow)
+        return {"quiz": {"mode": "answered", "html": Markup(html), "attempt": attempt}}
+    if attempt.finished:
+        misses = []
+        for qid in asked:
+            answer = attempt.answers.get(qid)
+            if answer is None or answer.correct:
+                continue
+            question = questions[qid]
+            part = topic.part(question.part) if question.part else None
+            terms = [Markup(render.reference(Reference("", term))) for term in question.terms
+                     if term in render.course.library.glossary]
+            misses.append({"prompt": render.inline(question.prompt),
+                           "part": {"title": part.title, "url": f"/learn/{topic.subject}/{topic.id}/{part.id}"}
+                           if part else None, "terms": terms})
+        return {"quiz": {"mode": "score", "attempt": attempt, "misses": misses}}
+    pending = attempt.pending(present)
+    qid = pending[0]
+    html = render.question_form(questions[qid], action=f"/learn/{topic.subject}/{topic.id}/quiz/answer",
+                                title=t["learn_quiz_question"] % (asked.index(qid) + 1, len(asked)),
+                                hidden={"attempt": attempt.id, "question": qid})
+    return {"quiz": {"mode": "question", "html": Markup(html), "attempt": attempt}}

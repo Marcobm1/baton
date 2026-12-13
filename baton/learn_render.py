@@ -15,12 +15,13 @@ Each later task replaces exactly one method of ``PartRenderer`` (the seams):
 
 - ``reference``   LE-03 (built): a glossary term is a link to its library entry that
                   ``static/learn.js`` turns into a popover; ``[[kind:id]]`` links to the entry
-- ``check``       LE-04, graded inline questions (the quiz uses it too)
+- ``check``       LE-04 (built): a form graded on the server; the quiz draws its
+                  questions with the same ``question_form`` and ``question_graded``
 - ``widget``      LE-05, the sandboxed frame
 - ``python_run``  LE-07, runnable code
 
-Until then a check shows its prompt and options (never its answer or explanation),
-a widget is a titled placeholder and ``python run`` is ordinary code.
+Until then a widget is a titled placeholder and ``python run`` is ordinary code.
+A check never has its answer or explanation in the page before he answers.
 
 A page sends only the glossary terms it shows (``term_data``), not the whole
 glossary: the renderer notes each term as ``reference`` draws it, and the template
@@ -41,7 +42,9 @@ from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 
 from .learn_pages import library_url, term_language, term_names
-from .learning import REFERENCE, Course, Exercise, Markdown, Part, PythonRun, Question, Reference, Term, Widget
+from .learn_progress import Answer
+from .learning import (REFERENCE, Course, Exercise, Markdown, Part, PythonRun, Question, Reference, Term,
+                       Topic, Widget)
 
 # The five GitHub alerts and what each one means in the content (docs/learning.md).
 ALERTS = ("note", "tip", "important", "warning", "caution")
@@ -163,15 +166,24 @@ class PartRenderer:
 
     ``t`` is the page's UI strings (``i18n.strings``); content is shown as written."""
 
-    def __init__(self, course: Course, t: dict[str, str]):
+    def __init__(self, course: Course, t: dict[str, str], *, topic: Topic | None = None, csrf: str = "",
+                 graded: dict[str, Answer] | None = None):
         self.course = course
         self.t = t
+        self.topic = topic                        # where checks send their answer (LE-04)
+        self.csrf = csrf
+        self.graded = graded or {}                # question id -> the answer to show graded (no-script reply)
         self.used_terms: dict[str, Term] = {}     # glossary terms drawn so far, for ``term_data``
+        self._part: Part | None = None
 
     # whole things ---------------------------------------------------------------
 
     def part(self, part: Part) -> Markup:
-        return Markup("".join(self.block(block) for block in part.blocks))
+        self._part = part
+        try:
+            return Markup("".join(self.block(block) for block in part.blocks))
+        finally:
+            self._part = None
 
     def statement(self, exercise: Exercise) -> Markup:
         """An exercise or reading check: its statement only. The rubric is never read here."""
@@ -253,14 +265,96 @@ class PartRenderer:
                       "open": self.t["learn_open_entry"]}}
 
     def check(self, question: Question) -> str:
-        """LE-04 replaces this with a graded question. Never sends ``answer`` or ``explain``."""
-        options = "".join(f"<li>{self.inline(option)}</li>" for option in question.options)
-        hint = self.t["learn_check_multi"] if question.type == "multi" else self.t["learn_check_single"]
-        return (f'<section class="learn-check" data-question="{escape(question.id)}">\n'
-                f'<p class="learn-check-title">{escape(self.t["learn_check"])}'
-                f' <span class="learn-check-type">{escape(hint)}</span></p>\n'
-                f'<div class="learn-check-prompt">{self.inline(question.prompt)}</div>\n'
-                f'<ol class="learn-check-options">{options}</ol>\n</section>\n')
+        """LE-04: a check in a part, answered and graded in the page.
+
+        Before an answer the page has the prompt and the options only; the answer
+        and the explanation come back from the server once he answers
+        (``routes/learn.py``). The form works without scripts (the reply is the
+        part again, with this check graded); ``static/learn.js`` sends it in the
+        background and swaps in the graded block. "Try again" brings the form back."""
+        base = f"/learn/{self.topic.subject}/{self.topic.id}" if self.topic else ""
+        shown = self.graded.get(question.id)
+        if shown is not None:
+            again = f"{base}/{self._part.id}#check-{question.id}" if base and self._part else ""
+            return self.question_graded(question, shown.chosen, shown.correct, title=self.t["learn_check"],
+                                        again=again)
+        return self.question_form(question, action=f"{base}/check/{question.id}" if base else "",
+                                  title=self.t["learn_check"], script=True)
+
+    def check_in(self, part: Part, question: Question) -> str:
+        """``check`` for a question of ``part`` drawn on its own (the reply to an answer sent by script)."""
+        self._part = part
+        try:
+            return self.check(question)
+        finally:
+            self._part = None
+
+    def _type_hint(self, question: Question) -> str:
+        return self.t["learn_check_multi"] if question.type == "multi" else self.t["learn_check_single"]
+
+    def _head(self, question: Question, title: str) -> str:
+        return (f'<p class="learn-check-title">{escape(title)}'
+                f' <span class="learn-check-type">{escape(self._type_hint(question))}</span></p>\n'
+                f'<div class="learn-check-prompt" id="check-{escape(question.id)}-prompt">{self.inline(question.prompt)}</div>\n')
+
+    def question_form(self, question: Question, *, action: str, title: str, hidden: dict[str, Any] | None = None,
+                      script: bool = False) -> str:
+        """A question to answer: prompt, options as radio buttons or checkboxes, and a submit button.
+
+        Never has ``answer`` or ``explain``. ``hidden`` adds form fields (the quiz's attempt)."""
+        qid = escape(question.id)
+        kind = "checkbox" if question.type == "multi" else "radio"
+        required = " required" if kind == "radio" else ""
+        options = "".join(
+            f'<li><label class="learn-option" for="q-{qid}-{n}">'
+            f'<input type="{kind}" id="q-{qid}-{n}" name="choice" value="{n}"{required}>'
+            f'<span class="learn-option-text">{self.inline(option)}</span></label></li>'
+            for n, option in enumerate(question.options, 1))
+        fields = {"csrf": self.csrf, **(hidden or {})}
+        inputs = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(v)}">' for k, v in fields.items())
+        messages = (f' data-learn-check data-msg-choose="{escape(self.t["learn_check_choose"])}"'
+                    f' data-msg-failed="{escape(self.t["learn_check_failed"])}"') if script else ""
+        return (f'<section class="learn-check" id="check-{qid}" data-question="{qid}">\n'
+                f'<form class="learn-check-form" method="post" action="{escape(action)}"{messages}>{inputs}\n'
+                f'{self._head(question, title)}'
+                f'<fieldset class="learn-check-fieldset" aria-labelledby="check-{qid}-prompt">\n'
+                f'<ol class="learn-check-options">{options}</ol>\n</fieldset>\n'
+                f'<p class="learn-check-actions"><button type="submit">{escape(self.t["learn_check_submit"])}</button>'
+                f'<span class="learn-check-error" role="alert" hidden></span></p>\n'
+                f'</form>\n</section>\n')
+
+    def question_graded(self, question: Question, chosen: list[int], correct: bool, *, title: str,
+                        again: str = "", after: str = "") -> str:
+        """A question after an answer: his options, the right ones, the verdict and the explanation.
+
+        ``again`` is the address of "Try again" (a check); ``after`` is HTML that
+        follows (the quiz's next step). Each mark is a word, not only a colour."""
+        qid = escape(question.id)
+        kind = "checkbox" if question.type == "multi" else "radio"
+        rows = []
+        for n, option in enumerate(question.options, 1):
+            is_answer, is_chosen = n in question.answer, n in chosen
+            classes = " ".join(c for c, on in (("is-answer", is_answer), ("is-chosen", is_chosen),
+                                               ("is-wrong", is_chosen and not is_answer)) if on)
+            tags = ""
+            if is_answer:
+                tags += f'<span class="learn-tag learn-tag-answer">{escape(self.t["learn_check_answer"])}</span>'
+            if is_chosen:
+                tags += f'<span class="learn-tag learn-tag-yours">{escape(self.t["learn_check_yours"])}</span>'
+            rows.append(f'<li class="{classes}"><span class="learn-option">'
+                        f'<input type="{kind}" disabled{" checked" if is_chosen else ""} aria-hidden="true" tabindex="-1">'
+                        f'<span class="learn-option-text">{self.inline(option)}</span>{tags}</span></li>')
+        verdict = self.t["learn_check_right"] if correct else self.t["learn_check_wrong"]
+        state = "is-right" if correct else "is-wrong"
+        again_html = (f'<p class="learn-check-actions"><a class="btn ghost small" href="{escape(again)}"'
+                      f' data-learn-again>{escape(self.t["learn_check_again"])}</a></p>\n') if again else ""
+        return (f'<section class="learn-check is-graded {state}" id="check-{qid}" data-question="{qid}">\n'
+                f'{self._head(question, title)}'
+                f'<ol class="learn-check-options">{"".join(rows)}</ol>\n'
+                f'<div class="learn-check-result">\n'
+                f'<p class="learn-verdict {state}" tabindex="-1">{escape(verdict)}</p>\n'
+                f'<div class="learn-explain">{self.inline(question.explain)}</div>\n</div>\n'
+                f'{again_html}{after}</section>\n')
 
     def widget(self, widget: Widget) -> str:
         """LE-05 replaces this with the sandboxed frame."""

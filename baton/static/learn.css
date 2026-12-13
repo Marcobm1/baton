@@ -75,6 +75,7 @@ p.learn-meta { margin: .25rem 0; }
 .learn-part-list li { counter-increment: part; padding: .2rem 0; }
 .learn-part-list li::before { content: counter(part) ". "; color: var(--muted); font-variant-numeric: tabular-nums; }
 .learn-part-list a { display: inline-block; padding: .15rem 0; }
+.learn-start { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
 .learn-start .btn { min-height: 44px; }
 
 /* The text of a part or statement. */
@@ -160,8 +161,38 @@ a.learn-ref-term:hover, a.learn-ref-term[aria-expanded="true"] { color: var(--ac
 .learn-check-title { margin: 0 0 .35rem !important; font-weight: 650; }
 .learn-check-type { color: var(--muted); font-weight: 400; font-size: var(--fs-md); }
 .learn-check-prompt { margin-bottom: .4rem; }
-.learn-check-options { margin: .3rem 0 0 !important; padding-left: 1.4rem; list-style: upper-alpha; }
-.learn-check-options li { padding: .15rem 0; }
+.learn-check-form { margin: 0; }
+.learn-check-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.learn-check-options { margin: .3rem 0 0 !important; padding: 0; list-style: none; }
+.learn-check-options li { margin: .3rem 0; padding: 0; }
+/* LE-04: each option is a whole-row target, at least 44 px high on a phone. */
+.learn-option { display: flex; align-items: flex-start; flex-wrap: wrap; gap: .55rem; min-height: 44px;
+  padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg);
+  cursor: pointer; line-height: 1.45; }
+.learn-option input { flex: none; width: 1.1rem; height: 1.1rem; margin: .15rem 0 0; accent-color: var(--accent); }
+.learn-option-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+label.learn-option:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+label.learn-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+label.learn-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.learn-check-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .7rem 0 0 !important; }
+.learn-check-error { color: var(--bad); font-size: var(--fs-md); }
+/* After an answer: the right options and his own are named in words; colour only helps. */
+.is-graded .learn-option { cursor: default; }
+.is-graded li.is-answer .learn-option { border-color: color-mix(in srgb, var(--ok) 55%, var(--line));
+  background: color-mix(in srgb, var(--ok) 9%, var(--bg)); }
+.is-graded li.is-wrong .learn-option { border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
+  background: color-mix(in srgb, var(--bad) 8%, var(--bg)); }
+.learn-tag { flex: none; align-self: center; padding: .02rem .45rem; border-radius: 999px; font-size: var(--fs-sm);
+  border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.learn-tag-answer { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.is-wrong .learn-tag-yours { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.learn-check-result { margin-top: .7rem; }
+.learn-verdict { margin: 0 0 .25rem !important; font-weight: 650; }
+.learn-verdict.is-right { color: var(--ok); }
+.learn-verdict.is-wrong { color: var(--bad); }
+.learn-verdict:focus { outline: none; }
+.learn-verdict:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.learn-explain { line-height: 1.6; }
 .learn-widget { margin: 1.4em 0; padding: .75rem 1rem; border: 1px dashed var(--line); border-radius: var(--radius); }
 .learn-widget figcaption { font-weight: 600; font-size: var(--fs-base); }
 .learn-widget-later { margin: .25rem 0 0 !important; color: var(--muted); font-size: var(--fs-md); }
@@ -172,6 +203,38 @@ a.learn-ref-term:hover, a.learn-ref-term[aria-expanded="true"] { color: var(--ac
 .learn-stop h2 { margin: 0 0 .35rem; font-size: var(--fs-lg); }
 .learn-stop p { margin: .3rem 0; }
 .learn-stop-summary { font-weight: 550; }
+
+/* LE-04: marks (read, done), the soft gate and progress. */
+.learn-mark { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; margin: .8rem 0 0; }
+.learn-statement + .learn-mark { margin: -.4rem 0 1.6rem; }
+.learn-done { color: var(--ok); font-weight: 600; font-size: var(--fs-md); }
+.learn-missing { margin: .2rem 0 1rem; padding: .55rem .8rem; border-left: 3px solid var(--warn);
+  background: var(--panel); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: var(--fs-md);
+  color: var(--muted); }
+.learn-missing a { color: var(--ink); }
+.learn-progress { display: inline-flex; align-items: center; gap: .5rem; font-size: var(--fs-sm); color: var(--muted);
+  font-variant-numeric: tabular-nums; vertical-align: middle; }
+.learn-progress-bar { display: inline-block; width: 5.5rem; height: 6px; border-radius: 999px; background: var(--panel-2);
+  border: 1px solid var(--line); overflow: hidden; }
+.learn-progress-bar > span { display: block; height: 100%; background: var(--ok); }
+.learn-subject-progress, .learn-topic-progress { margin: .35rem 0 0; }
+.learn-topic .learn-progress { margin-left: .35rem; }
+.learn-read-tag { color: var(--ok); font-size: var(--fs-sm); }
+.learn-part-list li.is-read > a { color: var(--muted); }
+.learn-export { margin: 1.6rem 0 0; font-size: var(--fs-md); }
+
+/* The topic quiz. */
+.learn-quiz-start { margin: .8rem 0; }
+.learn-score h2 { margin: 0; font-size: var(--fs-xl); }
+.learn-score h3 { margin: 1.2rem 0 .4rem; font-size: var(--fs-lg); }
+.learn-misses { padding-left: 1.3rem; }
+.learn-misses li { margin: .2rem 0 .9rem; }
+.learn-miss-links { margin: .2rem 0 0 !important; font-size: var(--fs-md); }
+.learn-attempts { margin-top: 1.6rem; }
+.learn-attempts h2 { font-size: var(--fs-lg); margin: 0 0 .4rem; }
+.learn-attempts ul { margin: 0; padding: 0; list-style: none; }
+.learn-attempts li { display: flex; gap: .8rem; padding: .35rem 0; border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; }
 
 /* Exercises and the reading check: the statement only. */
 .learn-statement + .learn-statement { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }

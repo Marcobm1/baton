@@ -1,0 +1,54 @@
+{#- LE-04: the topic quiz, one question at a time (included by learn_topic.html).
+    quiz.mode: start | question | answered | score. Every step is a plain form or link,
+    so it works without scripts; answers are graded on the server. -#}
+{% set quiz_base = '/learn/' ~ topic.subject ~ '/' ~ topic.id %}
+{% macro start_form(label) -%}
+<form class="learn-quiz-start" method="post" action="{{ quiz_base }}/quiz/start">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+<div class="learn-prose learn-quiz">
+{% if quiz.mode == 'start' %}
+  <p>{{ t.learn_questions_one if quiz.count == 1 else t.learn_questions_n|format(quiz.count) }}</p>
+  {{ start_form(t.learn_quiz_again if progress.finished_attempts else t.learn_quiz_start) }}
+
+{% elif quiz.mode in ('question', 'answered') %}
+  {{ quiz.html }}
+
+{% elif quiz.mode == 'score' %}
+  <section class="learn-score" aria-labelledby="learn-score-title">
+    <h2 id="learn-score-title">{{ t.learn_quiz_score|format(quiz.attempt.score, quiz.attempt.total) }}</h2>
+    <p class="learn-meta">{{ quiz.attempt.finished_day }}</p>
+    {% if quiz.misses %}
+    <h3>{{ t.learn_quiz_misses }}</h3>
+    <ol class="learn-misses">
+      {% for miss in quiz.misses %}
+      <li>
+        <div class="learn-miss-prompt">{{ miss.prompt }}</div>
+        {% if miss.part %}<p class="learn-miss-links"><a href="{{ miss.part.url }}">{{ t.learn_quiz_review_part|format(miss.part.title) }}</a></p>{% endif %}
+        {% if miss.terms %}<p class="learn-miss-links"><span class="learn-meta">{{ t.learn_quiz_terms }}:</span> {% for term in miss.terms %}{{ term }}{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p>{{ t.learn_quiz_no_misses }}</p>
+    {% endif %}
+    {{ start_form(t.learn_quiz_again) }}
+  </section>
+{% endif %}
+</div>
+
+{% set past = progress.attempts|reverse|list %}
+{% if past and quiz.mode in ('start', 'score') %}
+<section class="learn-attempts" aria-labelledby="learn-attempts-title">
+  <h2 id="learn-attempts-title">{{ t.learn_quiz_history }}</h2>
+  <ul>
+    {% for attempt in past %}
+    <li><a href="{{ quiz_base }}/phase/quiz?attempt={{ attempt.id }}">{{ attempt.started_day }}</a>
+      <span class="learn-meta">{% if attempt.finished %}{{ t.learn_quiz_score|format(attempt.score, attempt.total) }}{% else %}{{ t.learn_quiz_unfinished }}{% endif %}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

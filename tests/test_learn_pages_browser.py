@@ -117,8 +117,10 @@ def test_learn_pages_fit_and_the_parts_work_with_the_keyboard(chromium, served, 
         # The overview: "Learn" is current in the navigation and Continue leads to the topic.
         page.goto(base + "/learn")
         page.screenshot(path=ARTIFACTS / f"learn-home-{width}.png", full_page=True)
+        # LE-04: with nothing studied, Continue ("Empezar") leads to the first part.
         page.locator(".learn-continue").click()
-        page.wait_for_url(base + TOPIC)
+        page.wait_for_url(base + PART1)
+        page.goto(base + TOPIC)
         page.screenshot(path=ARTIFACTS / f"learn-topic-{width}.png", full_page=True)
     finally:
         context.close()

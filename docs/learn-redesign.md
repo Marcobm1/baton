@@ -7,10 +7,14 @@ then asked for the same style on the rest of Huo, which replaces the near-black
 theme of 2026-11-26. His earlier rules stay: no emoji, no uppercase monospace
 labels, no help text for the obvious, phone first.
 
-The mockups are in `docs/learn-redesign/mockups/` (`Papel*.dc.html` and
-`Noche*.dc.html`: home, subject, reading on a phone, reading on a PC). They are
-design sources from a canvas tool and do not run alone: read their markup for
-exact sizes, spacing and colours. Their numbers are sample data.
+The mockups live in Marco's design canvas "Aprender en Huo: rediseño" (four
+artboards per mode: `PapelInicio`, `PapelAsignatura`, `PapelLectura`,
+`PapelEscritorio`, and the same in `Noche`). They are not in this repository, so
+"Screen anatomy" below gives their measures. Night is the same layout with the
+other column of the token table.
+
+On 2026-12-13 Marco also decided DS-01: the Graphite restyle (#344) is dropped in
+favour of Paper and Night.
 
 ## Tokens
 
@@ -115,7 +119,82 @@ notices), not the code, and add no dependency.
 
 ## The rest of Huo
 
-The same tokens and fonts, page by page, keeping each page's layout. Before that
-reaches pages outside Learn, Marco decides what happens to the open pull requests
-that restyle Huo (#344 "Apply Graphite in Huo…", #345): see DS-01 in `STATUS.md`.
-`docs/design.md` is updated by the task that makes the theme global, not before.
+The same tokens and fonts, page by page, keeping each page's layout (DS-02).
+`docs/design.md` is updated by that task, not before. #345 (chat, Home, Inbox,
+task board) is a separate change and is not decided here: if it merges first,
+DS-02 themes what it adds.
+
+## Screen anatomy
+
+Measures from the mockups, in CSS px. Phone artboards are 390 wide.
+
+**Shared.** Page padding 20 (reading: 22). Cards: radius 16 (the "continue" card
+18), padding 16 to 20, 1px line border, no shadow. Gaps: 22 between blocks, 12
+between cards, 6 to 8 inside a card. Primary button: accent fill, on-accent text,
+16px semibold, 14 padding, radius 12, full width on a phone. Secondary button:
+1px outline, same size. Every tap target at least 44 high. Icons are 22px line
+icons, stroke 1.8.
+
+**Header and navigation.** Header: a 26px open-book line icon in accent, the word
+"Aprender" in Lora 24 semibold, and "Volver a Huo" in text-muted 14 at the right.
+Bottom bar on a phone: bar colour, 1px top line, four equal items (icon over an
+11.5px label); the current one in accent and semibold.
+
+**Home, top to bottom.** (1) Continue card on surface-strong: a 13px muted label,
+the part title in Lora 26 semibold, a 14px line "topic · part n of m · about N
+min", four 6px rounded segments for the topic's phases (filled, partly filled,
+empty), a 13px line saying the section he is in, the primary button. (2) Two
+tiles side by side: review of the day on review-tint with review-line border (13px
+label in review colour, the count at 28 semibold, a 13px line), and study time
+this week (13px label, 28 semibold total, seven thin bars 26 high). (3)
+"Asignaturas" at 18 semibold with "Dominio del total" muted at the right, then one
+card per subject: a 56px ring (track 5, accent arc, percentage inside at 14
+semibold), the title at 16 semibold, a 13px muted line, and one 5px segment per
+topic (dashed for planned). Subjects that cannot start yet use surface-off, a
+muted ring with a dash, and no segments.
+
+**Subject.** Back arrow (44 square) and "Asignatura n de m" muted. Title in Lora
+28 semibold. A 112px ring (stroke 9): the seen arc under the accent arc, the
+percentage at 26 semibold and the word "dominio" at 11 below it; beside it a
+legend with a 10px dot each for demonstrated and seen, and "n de m temas con
+contenido". The goal as a 14px paragraph. A card "Qué cuenta como dominio". Then
+"Camino": a vertical line of 30px numbered circles joined by a 2px line. The
+current topic is a surface-strong card with its title at 17 semibold, a 13px
+status line and its four phases as rows (a 26px numbered dot, the name at 15, a
+13px muted detail, and a 5px bar under Theory); a last line in review colour
+when questions are due. Planned topics: dashed circle, title at 15, "Sin contenido
+todavía" at 13. A closing 13px line with the subject's closing rule.
+
+**Reading on a phone.** Top bar on bar colour: back arrow, "topic · part n of m"
+at 14, the "Aa" button in Lora 19; under it a 3px line filled to the share read.
+Title in Lora 32/1.15 semibold, summary 16/1.5 secondary, a 13px muted meta line.
+Section heading in Lora 23 semibold. Body in Lora 18/1.7 in text-reading. A term:
+accent-text with a dotted underline (offset 4). Inline code: mono 15 on
+code-inline, radius 5. Term sheet: surface-strong card with the seen-colour
+border, the Spanish name at 17 semibold, the English name in mono 13 accent-text
+at the right, the definition at 15/1.55, and two text links ("Ver en el glosario",
+"Añadir al repaso" in review colour). Key idea: accent-tint box, radius 14, a 13px
+semibold label in accent-text, the sentence in Lora 18/1.6. Code block: code-block
+ground, 1px line, radius 14, a header row with the language at 13 muted and
+"Copiar", code in mono 14/1.65. Widget: a surface card with its title at 14
+semibold above the frame. Question: surface card, "Pregunta n de m" at 13 muted,
+the prompt at 17/1.5 medium, options as full-width 48px buttons (radius 12, 1.5px
+outline; right answer: accent border on accent-tint; a wrong pick: review-line
+border on review-tint), then the verdict in semibold and the explanation at
+15/1.55 above a 1px line. Stop: review-tint card with review-line border, the
+label "Parada" in review colour at 13 semibold, the question in Lora 18/1.55, the
+primary button "Sí, siguiente parte" and a secondary "Todavía no: releer esa
+sección". Bottom bar: "Anterior", "Índice del tema", "Siguiente" at 14.
+
+**Reading on a PC.** Top bar: "Aprender" in Lora 21 semibold, a 14px muted
+breadcrumb, then "Aa", "Modo concentración" and "Volver a Huo"; the 3px progress
+line under it. Content: max width 1320, padding 36 top and 28 at the sides, three
+columns with a 40 gap that wrap. Left, 230 to 280 wide: the topic title at 16
+semibold, a 5px bar and a 13px "n % demostrado · n % visto" line, then the phases;
+under Theory, one row per part with a 10px dot (filled when read, ring when not)
+and the current part on surface-strong in semibold. Centre, up to 700 wide: title
+in Lora 42/1.12, summary 18, body in Lora 20/1.7, section heading in Lora 27,
+key idea in Lora 21. Right, 230 to 290 wide: "Términos de esta parte" as pills
+(13px, 1px line, fully rounded), the open term card, "Recursos" as links, a
+labelled notes box of four rows, and "Preguntar sobre esta parte" as a secondary
+button.

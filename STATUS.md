@@ -67,7 +67,7 @@ links:
   Recommended: claude-code, sonnet, medium
 
 - [ ] [LE-12] Learn as its own place: Paper and Night tokens, fonts, shell and home
-  Follow [learn-redesign.md](docs/learn-redesign.md) and its mockups. Playwright at 380 and 1280 px, both modes.
+  Follow [learn-redesign.md](docs/learn-redesign.md). Playwright at 380 and 1280 px, both modes.
   Recommended: claude-code, opus, high
 - [ ] [LE-13] Seen and demonstrated progress, and the subject page (after: LE-12)
   The rule in one function, tested. Rings on home and subject; the path of topics.
@@ -78,8 +78,7 @@ links:
 - [ ] [LE-15] Quick search with Ctrl+K and short notices (after: LE-12)
   Recommended: claude-code, opus, medium
 ### Design system (DS)
-- [ ] [DS-01] (Marco) Decide what happens to the open restyle pull requests before the theme reaches the rest of Huo
-  #344 (Graphite) and #345 change the look of pages outside Learn. Paper and Night would replace that look.
+- [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night
 - [ ] [DS-02] Paper and Night on every page of Huo (after: DS-01, LE-12)
   Page by page, layouts kept. Update [design.md](docs/design.md). Contrast test for every token pair.
   Recommended: claude-code, opus, high

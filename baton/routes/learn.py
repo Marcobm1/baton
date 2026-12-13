@@ -4,7 +4,9 @@ The course comes from ``ctx.learning`` (``learn_pages.CourseCache``), already pa
 by ``baton/learning.py``; ``learn_render.PartRenderer`` turns it into HTML. No route
 here reads a file from the content folder, so nothing in it (a rubric above all)
 can be served by naming it in a URL: every page is built from the loaded objects,
-and a rubric is only ever a path on an ``Exercise`` that no template uses.
+and a rubric is only ever a path on an ``Exercise`` that no template uses. The one
+file that is served as it is, a widget (LE-05), goes through
+``learn_widgets.read_widget``: only a ``src`` a part names, inside its topic folder.
 
 The library routes come before the subject routes: FastAPI tries routes in order,
 and ``/learn/{subject_id}`` would otherwise answer ``/learn/library``. The loader
@@ -25,7 +27,7 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from markupsafe import Markup, escape
 
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
@@ -35,6 +37,7 @@ from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES,
 from ..learn_progress import (Attempt, ProgressStore, Snapshot, TopicProgress, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html
+from ..learn_widgets import WIDGET_HEADERS, read_widget
 from ..learning import Course, Entry, Part, Question, Reference, Subject, Term, Topic
 from .deps import CTX, AppContext
 
@@ -325,6 +328,20 @@ async def learn_phase(subject_id: str, topic_id: str, phase: str, request: Reque
         extra = await asyncio.to_thread(_quiz_view, ctx, topic, render, request.query_params)
         extra["render"] = render
     return _topic_page(request, ctx, course, subject, topic, phase, phase, snap=await _snapshot(ctx), **extra)
+
+
+@router.get("/learn/{subject_id}/{topic_id}/widget/{src:path}")
+async def learn_widget(subject_id: str, topic_id: str, src: str, ctx: AppContext = CTX):
+    """LE-05: a widget file, for the page's sandboxed frame (docs/learning.md#security).
+
+    Only a ``src`` one of the topic's parts names, still inside the topic folder
+    when served (``learn_widgets.widget_file``); every refusal is the same 404."""
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    body = await asyncio.to_thread(read_widget, topic, src)
+    if body is None:
+        raise HTTPException(404, "No such widget.")
+    return Response(body, media_type="text/html; charset=utf-8", headers=WIDGET_HEADERS)
 
 
 @router.get("/learn/{subject_id}/{topic_id}/{part_id}", response_class=HTMLResponse)

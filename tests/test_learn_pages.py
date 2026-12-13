@@ -261,10 +261,9 @@ def test_part_content_renders(tmp_path):
     assert '<section class="learn-check" id="check-what-a-list-stores" data-question="what-a-list-stores">' in article
     assert '<span class="learn-option-text">Inside the list, one after the other.</span>' in article
     assert "Each number is an object of its own" not in body
-    # The widget is a titled placeholder; python run is ordinary code.
-    assert "<figcaption>A list is a row of references</figcaption>" in article
-    assert ES["learn_widget_later"] in article
-    assert "<iframe" not in body
+    # The widget is a sandboxed frame (LE-05, tests/test_learn_widgets.py); python run is ordinary code.
+    assert '<figcaption class="learn-widget-title">A list is a row of references</figcaption>' in article
+    assert 'sandbox="allow-scripts"' in article
     assert '<pre class="learn-code"><code class="language-python">a = [1, 2, 3]' in article
 
 

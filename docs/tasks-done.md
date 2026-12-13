@@ -343,3 +343,4 @@ to these IDs; agents do not need to read it.
 - [x] [LE-02] 2026-12-13 Learn pages: overview, subject, topic and parts (after: LE-01)
 - [x] [LE-03] 2026-12-13 Glossary popovers and library pages (after: LE-02)
 - [x] [LE-04] 2026-12-13 Inline checks, topic quiz and progress (after: LE-02)
+- [x] [LE-05] 2026-12-13 Widgets in sandboxed frames (after: LE-02)

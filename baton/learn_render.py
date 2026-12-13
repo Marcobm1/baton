@@ -17,10 +17,11 @@ Each later task replaces exactly one method of ``PartRenderer`` (the seams):
                   ``static/learn.js`` turns into a popover; ``[[kind:id]]`` links to the entry
 - ``check``       LE-04 (built): a form graded on the server; the quiz draws its
                   questions with the same ``question_form`` and ``question_graded``
-- ``widget``      LE-05, the sandboxed frame
+- ``widget``      LE-05 (built): an ``<iframe sandbox="allow-scripts">`` whose
+                  file ``routes/learn.py`` serves through ``learn_widgets``
 - ``python_run``  LE-07, runnable code
 
-Until then a widget is a titled placeholder and ``python run`` is ordinary code.
+Until then ``python run`` is ordinary code.
 A check never has its answer or explanation in the page before he answers.
 
 A page sends only the glossary terms it shows (``term_data``), not the whole
@@ -43,6 +44,7 @@ from markupsafe import Markup, escape
 
 from .learn_pages import library_url, term_language, term_names
 from .learn_progress import Answer
+from .learn_widgets import clamp_height, widget_url
 from .learning import (REFERENCE, Course, Exercise, Markdown, Part, PythonRun, Question, Reference, Term,
                        Topic, Widget)
 
@@ -357,10 +359,29 @@ class PartRenderer:
                 f'{again_html}{after}</section>\n')
 
     def widget(self, widget: Widget) -> str:
-        """LE-05 replaces this with the sandboxed frame."""
-        return (f'<figure class="learn-widget" data-widget="{escape(widget.src)}">\n'
-                f"<figcaption>{escape(widget.title)}</figcaption>\n"
-                f'<p class="learn-widget-later">{escape(self.t["learn_widget_later"])}</p>\n</figure>\n')
+        """LE-05: the widget in a sandboxed frame (docs/learning.md#security).
+
+        ``sandbox="allow-scripts"`` and nothing else: no ``allow-same-origin`` (the
+        frame gets an opaque origin, so it cannot read Huo's cookies or storage, or
+        call its API as him), no forms, popups or top navigation. The file comes
+        with its own CSP (``learn_widgets.WIDGET_HEADERS``) that blocks every request.
+
+        The frame has no ``src`` here: ``static/learn.js`` sets it with
+        ``?theme=light|dark``, the theme the page shows, and resizes the frame when
+        the widget reports its height (``{type: "learn-widget-height", height}``,
+        only from this frame, clamped). Without scripts the ``<noscript>`` frame
+        loads the same file without a theme (the widget follows the system's)."""
+        title = escape(widget.title)
+        caption = f'<figcaption class="learn-widget-title">{title}</figcaption>\n'
+        if self.topic is None:      # a part drawn outside its topic page: nowhere to load it from
+            return f'<figure class="learn-widget">\n{caption}</figure>\n'
+        url = escape(widget_url(self.topic, widget))
+        frame = (f'<iframe class="learn-widget-frame" sandbox="allow-scripts" title="{title}" loading="lazy"'
+                 f' referrerpolicy="no-referrer" height="{clamp_height(widget.height)}"')
+        return (f'<figure class="learn-widget">\n{caption}'
+                f'{frame} data-learn-widget data-src="{url}"></iframe>\n'
+                f'<noscript>{frame} src="{url}"></iframe></noscript>\n'
+                f'</figure>\n')
 
     def python_run(self, block: PythonRun) -> str:
         """LE-07 replaces this with runnable code; for now it is ordinary Python code."""

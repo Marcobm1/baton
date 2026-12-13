@@ -22,8 +22,12 @@ def wants_event_stream(request) -> bool:
     return "text/event-stream" in (request.headers.get("accept") or "").lower()
 
 
-def serve_from(client: TestClient, *, default_type: str = "text/plain"):
-    """A Playwright route handler that answers from `client` and never blocks on a stream."""
+def serve_from(client: TestClient, *, default_type: str = "text/plain", forward: tuple[str, ...] = ()):
+    """A Playwright route handler that answers from `client` and never blocks on a stream.
+
+    Only the status, the body and the content type reach the browser, unless
+    `forward` names more response headers to pass on (such as
+    `Content-Security-Policy`, which the browser must see to enforce it)."""
     def serve(route):
         request = route.request
         if wants_event_stream(request):
@@ -33,6 +37,7 @@ def serve_from(client: TestClient, *, default_type: str = "text/plain"):
             return
         response = client.request(request.method, request.url, content=request.post_data_buffer,
                                   headers=request.headers)
+        headers = {name: response.headers[name] for name in forward if name in response.headers}
         route.fulfill(status=response.status_code, body=response.content,
-                      content_type=response.headers.get("content-type", default_type))
+                      content_type=response.headers.get("content-type", default_type), headers=headers or None)
     return serve

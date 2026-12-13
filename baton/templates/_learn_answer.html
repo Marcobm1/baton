@@ -1,0 +1,62 @@
+{#- LE-08: the attempts under one statement, the form for the next one and "Mark as done".
+    Needs topic, exercise, kind (reading-check | exercise), subs (oldest first), unit (its
+    progress, LE-04) and render. Shows his answer and the agent's correction; never the rubric.
+    The page draws this block again when a correction arrives (learn.js), mark included. -#}
+{% import "_learn.html" as L with context %}
+{% set base = '/learn/' ~ topic.subject ~ '/' ~ topic.id %}
+{% set last = subs[-1] if subs else none %}
+{% set correcting = last is not none and last.state == 'correcting' %}
+<section class="learn-answers" id="answers-{{ exercise.id }}" data-learn-answers="{{ base }}/answers/{{ kind }}/{{ exercise.id }}"{% if correcting %} data-learn-correcting{% endif %}>
+  {% if subs %}
+  <h3 class="learn-answers-title">{{ t.learn_attempts }}</h3>
+  <ol class="learn-attempt-list">
+    {% for sub in subs %}
+    <li class="learn-attempt is-{{ sub.state }}" id="attempt-{{ sub.id }}">
+      <details class="learn-attempt-answer"{% if loop.last %} open{% endif %}>
+        <summary>{{ t.learn_attempt_n|format(sub.attempt, sub.submitted_day) }}</summary>
+        {% if sub.code %}<p class="learn-answer-label">{{ t.learn_answer_code }}</p><pre class="learn-answer-code"><code>{{ sub.code }}</code></pre>{% endif %}
+        {% if sub.output %}<p class="learn-answer-label">{{ t.learn_answer_output }}</p><pre class="learn-answer-code"><code>{{ sub.output }}</code></pre>{% endif %}
+        {% if sub.answer %}{% if sub.code %}<p class="learn-answer-label">{{ t.learn_answer_notes }}</p>{% endif %}<div class="learn-answer-text">{{ sub.answer }}</div>{% endif %}
+      </details>
+      {% if sub.state == 'corrected' %}
+      <div class="learn-correction">
+        <p class="learn-correction-title">{{ t.learn_correction }}</p>
+        <div class="learn-prose">{{ render.markdown(sub.correction) }}</div>
+        <p class="learn-meta">{{ t.learn_corrected_by|format(sub.corrector, sub.corrected_day) }}</p>
+      </div>
+      {% elif sub.state == 'correcting' %}
+      <p class="learn-sub-status" role="status">{{ t.learn_sub_correcting }}</p>
+      {% else %}
+      <form class="learn-sub-status is-waiting" method="post" action="{{ base }}/answer/{{ sub.id }}/correct">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <span>{{ t.learn_sub_waiting }}{% if sub.why %}. {{ t['learn_sub_why_' ~ sub.why] }}{% endif %}</span>
+        <button type="submit" class="btn ghost small">{{ t.learn_sub_send_again }}</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% if not correcting %}
+  {% set fid = 'answer-' ~ exercise.id %}
+  <form class="learn-answer-form" method="post" action="{{ base }}/answer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <input type="hidden" name="item" value="{{ exercise.id }}">
+    <h3 class="learn-answers-title">{{ t.learn_answer_next if subs else t.learn_answer_title }}</h3>
+    {% if exercise.kind == 'code' %}
+    <label for="{{ fid }}-code">{{ t.learn_answer_code }}</label>
+    <textarea id="{{ fid }}-code" name="code" class="is-code" rows="8" maxlength="20000" spellcheck="false" autocapitalize="off" required></textarea>
+    <label for="{{ fid }}-output">{{ t.learn_answer_output }}</label>
+    <textarea id="{{ fid }}-output" name="output" class="is-code" rows="4" maxlength="20000" spellcheck="false" autocapitalize="off"></textarea>
+    <label for="{{ fid }}-text">{{ t.learn_answer_notes }}</label>
+    <textarea id="{{ fid }}-text" name="answer" rows="3" maxlength="20000"></textarea>
+    {% else %}
+    <label for="{{ fid }}-text">{{ t.learn_answer_text }}</label>
+    <textarea id="{{ fid }}-text" name="answer" rows="8" maxlength="20000" required></textarea>
+    {% endif %}
+    <p class="learn-check-actions"><button type="submit">{{ t.learn_answer_send }}</button></p>
+  </form>
+  {% endif %}
+  {{ L.mark(topic, unit, kind, exercise.id, t.learn_mark_done, t.learn_done_on, t.learn_mark_undone) }}
+</section>

@@ -18,6 +18,10 @@ token, or the ``X-Baton-CSRF`` header for the script, and the Origin check), lik
 the rest of Baton. Forms work without scripts: each POST answers with a redirect
 (303) to the page that shows the result. Answers are graded here, never in the
 browser.
+
+Answers to the reading check and the exercises (LE-08) are stored and corrected by
+``learn_correct.Corrector`` (``ctx.learn_corrector``). The rubric is read there, for
+the agent only: no route here returns it, before or after a correction.
 """
 
 from __future__ import annotations
@@ -26,10 +30,13 @@ import asyncio
 import time
 from typing import Any
 
+from urllib.parse import urlencode
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from markupsafe import Markup, escape
 
+from ..learn_correct import MAX_FIELD, Submissions, clean
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
                            filter_options, kind_entries, library_rows, library_url,
                            neighbours, steps, term_language, term_names, topic_resources, usable,
@@ -38,7 +45,7 @@ from ..learn_progress import (Attempt, ProgressStore, Snapshot, TopicProgress, c
                               course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html
 from ..learn_widgets import WIDGET_HEADERS, read_widget
-from ..learning import Course, Entry, Part, Question, Reference, Subject, Term, Topic
+from ..learning import Course, Entry, Exercise, Part, Question, Reference, Subject, Term, Topic
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -102,6 +109,10 @@ def _store(ctx: AppContext) -> ProgressStore:
     return ProgressStore(ctx.settings.data_dir)
 
 
+def _submissions(ctx: AppContext) -> Submissions:
+    return Submissions(ctx.settings.data_dir)
+
+
 async def _snapshot(ctx: AppContext) -> Snapshot:
     return await asyncio.to_thread(_store(ctx).snapshot)
 
@@ -120,7 +131,7 @@ def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subj
         phases=_phases(topic, all_steps, t), current_phase=step.phase if step else "",
         parts_total=len(written_parts(topic)), resources=_resources(course, topic, t),
         progress=progress, missing=progress.missing_before(current) if current else [],
-        render=render, **extra)
+        render=render, answers=extra.pop("answers", {}), ask_url=extra.pop("ask_url", ""), **extra)
 
 
 def _subject_totals(course: Course, progress: dict) -> dict[str, tuple[int, int]]:
@@ -157,6 +168,7 @@ async def learn_progress_export(ctx: AppContext = CTX):
     """His progress as JSON, to keep or move (it is his data). Before the subject routes."""
     await _course(ctx)
     data = await asyncio.to_thread(_store(ctx).export)
+    data["submissions"] = [sub.export() for sub in await asyncio.to_thread(_submissions(ctx).all)]
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
@@ -323,6 +335,8 @@ async def learn_phase(subject_id: str, topic_id: str, phase: str, request: Reque
     if not present.get(phase):
         raise HTTPException(404, "This topic has no such phase.")
     extra: dict[str, Any] = {}
+    if phase in ("reading-check", "exercises"):
+        extra["answers"] = await asyncio.to_thread(_submissions(ctx).of_topic, subject.id, topic.id)
     if phase == "quiz":
         render = PartRenderer(course, ctx.t, topic=topic, csrf=ctx.csrf_token)
         extra = await asyncio.to_thread(_quiz_view, ctx, topic, render, request.query_params)
@@ -358,7 +372,9 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
     answer = snap.last.get((subject.id, topic.id, checked))
     if answer is not None and any(q.id == checked for q in part.checks):
         graded[checked] = answer
-    return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded)
+    # LE-08: "Ask about this part" opens a chat with the part attached (routes/chat.py builds it).
+    ask = "/chat?" + urlencode({"agent": "claude-code", "learn": f"{subject.id}/{topic.id}/{part.id}"})
+    return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded, ask_url=ask)
 
 
 # --- progress (LE-04) --------------------------------------------------------------------
@@ -535,3 +551,79 @@ def _quiz_view(ctx: AppContext, topic: Topic, render: PartRenderer, query) -> di
                                 title=t["learn_quiz_question"] % (asked.index(qid) + 1, len(asked)),
                                 hidden={"attempt": attempt.id, "question": qid})
     return {"quiz": {"mode": "question", "html": Markup(html), "attempt": attempt}}
+
+
+# --- answers corrected by an agent (LE-08) ------------------------------------------------------
+
+def _statement(topic: Topic, kind: str, item: str) -> Exercise:
+    """The reading check or one exercise of ``topic``; 404 for anything else."""
+    if kind == "reading-check" and item == "reading-check" and topic.reading_check:
+        return topic.reading_check
+    if kind == "exercise":
+        found = next((e for e in topic.exercises if e.id == item), None)
+        if found is not None:
+            return found
+    raise HTTPException(404, "No such statement in this topic.")
+
+
+def _statement_page(topic: Topic, kind: str) -> str:
+    phase = "reading-check" if kind == "reading-check" else "exercises"
+    return f"/learn/{topic.subject}/{topic.id}/phase/{phase}"
+
+
+def answers_html(ctx: AppContext, course: Course, topic: Topic, exercise: Exercise, kind: str, subs,
+                 snap: Snapshot) -> str:
+    """The attempts under one statement, the form for the next one and its mark (``_learn_answer.html``)."""
+    render = PartRenderer(course, ctx.t, topic=topic, csrf=ctx.csrf_token)
+    unit = topic_progress(topic, snap, _phase_titles(ctx.t)).unit(kind, exercise.id)
+    return ctx.templates.env.get_template("_learn_answer.html").render(
+        topic=topic, exercise=exercise, kind=kind, subs=subs, unit=unit, render=render)
+
+
+@router.post("/learn/{subject_id}/{topic_id}/answer")
+async def learn_answer(subject_id: str, topic_id: str, request: Request, ctx: AppContext = CTX):
+    """A new attempt at the reading check or an exercise: stored, then sent for correction."""
+    form = await _form(request, ctx)
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    kind, item = str(form.get("kind", "")), str(form.get("item", ""))
+    exercise = _statement(topic, kind, item)
+    fields = {name: clean(str(form.get(name, ""))) for name in ("answer", "code", "output")}
+    if any(len(value) > MAX_FIELD for value in fields.values()):
+        raise HTTPException(413, ctx.t["learn_answer_too_long"] % MAX_FIELD)
+    if exercise.kind != "code":
+        fields["code"] = fields["output"] = ""
+    back = f"{_statement_page(topic, kind)}#answers-{exercise.id}"
+    needed = fields["code"] if exercise.kind == "code" else fields["answer"]
+    if not needed.strip() or ctx.learn_corrector is None:
+        return RedirectResponse(back, status_code=303)
+    await asyncio.to_thread(ctx.learn_corrector.submit, topic, exercise, kind, fields["answer"], fields["code"],
+                            fields["output"], course.language or ctx.settings.lang)
+    return RedirectResponse(back, status_code=303)
+
+
+@router.post("/learn/{subject_id}/{topic_id}/answer/{sub_id}/correct")
+async def learn_answer_again(subject_id: str, topic_id: str, sub_id: int, request: Request, ctx: AppContext = CTX):
+    """Send an attempt that waits for its correction again."""
+    await _form(request, ctx)
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    sub = await asyncio.to_thread(_submissions(ctx).get, sub_id)
+    if sub is None or (sub.subject, sub.topic) != (subject_id, topic_id):
+        raise HTTPException(404, "No such attempt.")
+    exercise = _statement(topic, sub.kind, sub.item)
+    if sub.state == "waiting" and ctx.learn_corrector is not None:
+        await asyncio.to_thread(ctx.learn_corrector.start, topic, exercise, sub, course.language or ctx.settings.lang)
+    return RedirectResponse(f"{_statement_page(topic, sub.kind)}#answers-{exercise.id}", status_code=303)
+
+
+@router.get("/learn/{subject_id}/{topic_id}/answers/{kind}/{item}")
+async def learn_answers(subject_id: str, topic_id: str, kind: str, item: str, ctx: AppContext = CTX):
+    """The attempts under one statement, drawn again: the page asks while one is being corrected."""
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    exercise = _statement(topic, kind, item)
+    subs = await asyncio.to_thread(_submissions(ctx).of_item, subject_id, topic_id, kind, exercise.id)
+    return JSONResponse({"correcting": bool(subs) and subs[-1].state == "correcting",
+                         "html": answers_html(ctx, course, topic, exercise, kind, subs, await _snapshot(ctx))},
+                        headers={"Cache-Control": "no-store"})

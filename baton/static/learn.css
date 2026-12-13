@@ -246,6 +246,37 @@ label.learn-option:has(input:focus-visible) { outline: 2px solid var(--accent); 
 .learn-deliver-title { margin: 1rem 0 .3rem; }
 .learn-deliver { margin: 0; padding-left: 1.2rem; }
 
+/* LE-08: his attempts under a statement, their corrections, and the form for the next one. */
+.learn-answers { margin: 1.2rem 0 .4rem; }
+.learn-answers-title { margin: 0 0 .45rem; font-size: var(--fs-lg); }
+.learn-attempt-list { margin: 0 0 1.2rem; padding: 0; list-style: none; }
+.learn-attempt { margin: 0 0 .8rem; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); min-width: 0; }
+.learn-attempt-answer summary { cursor: pointer; color: var(--muted); font-size: var(--fs-md); min-height: 32px;
+  display: flex; align-items: center; }
+.learn-answer-label { margin: .6rem 0 .2rem; color: var(--muted); font-size: var(--fs-sm); }
+.learn-answer-code { margin: 0; padding: .55rem .7rem; overflow-x: auto; background: var(--bg); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); font-size: var(--fs-md); }
+.learn-answer-code code { background: none; padding: 0; border: 0; border-radius: 0; font-size: 1em; white-space: pre; }
+.learn-answer-text { margin: .5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.learn-correction { margin: .8rem 0 0; padding: .1rem 0 0 .8rem; border-left: 3px solid var(--accent); }
+.learn-correction-title { margin: .2rem 0 .1rem; font-weight: 650; }
+.learn-correction .learn-prose { font-size: var(--fs-base); }
+.learn-correction .learn-meta { margin: .4rem 0 0; font-size: var(--fs-sm); }
+.learn-sub-status { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; margin: .7rem 0 0;
+  color: var(--muted); font-size: var(--fs-md); }
+.learn-sub-status.is-waiting > span { color: var(--warn); }
+.learn-answer-form { display: flex; flex-direction: column; gap: .3rem; margin: 0; }
+.learn-answer-form label { margin-top: .4rem; font-size: var(--fs-md); color: var(--muted); }
+.learn-answer-form textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.5;
+  background: var(--panel); }
+.learn-answer-form textarea.is-code { font-family: var(--mono); tab-size: 4; }
+.learn-answers .learn-mark { margin: .9rem 0 1.6rem; }
+.learn-ask { margin: .6rem 0 0; }
+@media (max-width: 899.98px) {
+  .learn-ask .btn, .learn-answers .btn, .learn-answers button { min-height: 44px; }
+}
+
 /* Previous / next. */
 .learn-pager { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: 1.5rem 0; }
 .learn-pager a { display: flex; flex-direction: column; gap: .1rem; min-height: 44px; padding: .6rem .8rem;

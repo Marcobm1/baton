@@ -25,6 +25,7 @@ from ..chat_continue import ContinueError
 from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
+from ..learn_pages import part_for_chat
 from .. import prompt_links, chat_approvals, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
@@ -263,10 +264,20 @@ async def chat_page(
     folder: str = "",
     approval: str = "",
     prompt: str = "",
+    learn: str = "",
     ctx: AppContext = CTX,
 ):
     # GN-168: a link only fills the composer (cleaned, capped); nothing is sent from here.
     linked_prompt = prompt_links.clean_prompt(prompt)
+    # LE-08: "Ask about this part" names a part; the text and the attached part are built
+    # here from the loaded course, never taken from the address. Still nothing is sent.
+    linked_docs: list[dict] = []
+    if learn and ctx.learning is not None and ctx.learning.enabled:
+        found = part_for_chat(await asyncio.to_thread(ctx.learning.get), learn[:300], ctx.t)
+        if found:
+            linked_prompt = linked_prompt or found[0]
+            linked_docs = [found[1]]
+            folder = folder or "scratch"     # an empty folder: nothing there to change
     # Set by /approvals/... when the question in the inbox was already answered or expired (GN-83).
     approval = approval if approval in (chat_approvals.ANSWERED, chat_approvals.EXPIRED) else ""
     active_thread = await asyncio.to_thread(_load_thread, ctx, thread) if thread else None
@@ -345,7 +356,7 @@ async def chat_page(
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
-        selected_folder=folder, linked_prompt=linked_prompt, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
+        selected_folder=folder, linked_prompt=linked_prompt, linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
         approval=approval, container_confirm=container_confirm,
     )
 

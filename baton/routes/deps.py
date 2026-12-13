@@ -88,6 +88,7 @@ class AppContext:
     guard_watch: Any = None     # GuardWatch (GN-194)
     api_tokens: Any = None      # ApiTokenStore (GN-205)
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
+    learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
     usage_cache: dict = field(default_factory=dict)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0

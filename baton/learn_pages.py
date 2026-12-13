@@ -353,3 +353,39 @@ def filter_options(kind: str, rows: list[Row]) -> dict[str, list[str]]:
             ordered = sorted(values)
         out[name] = ordered
     return out
+
+
+# --- "Ask about this part" (LE-08) -------------------------------------------------------
+
+def part_for_chat(course: Course, path: str, t: dict[str, str]) -> tuple[str, dict[str, str]] | None:
+    """For ``/chat?learn=<subject>/<topic>/<part>``: the composer's text and the part as a
+    document to attach, or ``None`` when the path names no part.
+
+    Built from the loaded course, never from the query. The part goes as written
+    (Markdown, ``[[…]]`` kept), except its checks: they are left out, so the chat
+    never has an answer before he tries it. A widget is a one-line mention."""
+    from .learning import PythonRun, Question, Widget
+
+    pieces = (path or "").strip("/").split("/")
+    if len(pieces) != 3:
+        return None
+    subject = course.subject(pieces[0])
+    topic = subject.topic(pieces[1]) if subject else None
+    part = topic.part(pieces[2]) if topic else None
+    if subject is None or topic is None or part is None:
+        return None
+    lines = [f"# {part.title}", "", f"{subject.title} › {topic.title}"]
+    if part.summary:
+        lines += ["", part.summary]
+    for block in part.blocks:
+        if isinstance(block, Question):
+            text = t["learn_ask_check_left_out"]
+        elif isinstance(block, Widget):
+            text = t["learn_ask_widget"] % block.title
+        elif isinstance(block, PythonRun):
+            text = f"```python\n{block.code.rstrip()}\n```"
+        else:
+            text = block.text.strip("\n")
+        lines += ["", text]
+    doc = {"name": f"{part.id}.md", "kind": "text", "text": "\n".join(lines).strip() + "\n"}
+    return t["learn_ask_prompt"] % (part.title, topic.title), doc

@@ -168,6 +168,20 @@ def _host_models_hidden_from_plain_reports(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_agent_hidden_from_learn_corrections(monkeypatch):
+    # LE-08: an answer to an exercise is corrected by the real Claude Code CLI. No test
+    # may start it: here there is no agent, and running one fails. Tests of the
+    # correction inject a fake ``run`` and ``find`` on ``ctx.learn_corrector``.
+    from baton import learn_correct
+
+    def no_agent(prompt, **kwargs):
+        raise learn_correct.CorrectionUnavailable("no_agent", "no real agent in tests")
+
+    monkeypatch.setattr(learn_correct, "find_agent", lambda: None)
+    monkeypatch.setattr(learn_correct, "run_claude", no_agent)
+
+
+@pytest.fixture(autouse=True)
 def _host_git_config_hidden(monkeypatch, tmp_path_factory):
     # GN-196: the owner's PC sets a global core.hooksPath (agent-guard, GN-191)
     # whose pre-push hook refuses pushes to unapproved remotes, so every test that

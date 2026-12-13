@@ -151,6 +151,27 @@ _SCHEMA_SQL = (
         attempt INTEGER REFERENCES learn_quiz_attempts(id)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_learn_answers_question ON learn_answers(subject, topic, question, answered_at)",
+    # LE-08: answers to the reading check and the exercises, and their corrections
+    # (learn_correct.py). status: waiting | correcting | corrected; reason says why one waits.
+    """CREATE TABLE IF NOT EXISTS learn_submissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        item TEXT NOT NULL,
+        attempt INTEGER NOT NULL,
+        answer TEXT NOT NULL,
+        code TEXT NOT NULL,
+        output TEXT NOT NULL,
+        submitted_at REAL NOT NULL,
+        status TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        started_at REAL,
+        correction TEXT,
+        corrected_at REAL,
+        corrector TEXT NOT NULL DEFAULT ''
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_submissions_item ON learn_submissions(subject, topic, kind, item, attempt)",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

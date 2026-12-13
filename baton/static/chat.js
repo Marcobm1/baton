@@ -1091,6 +1091,8 @@
     text.parentNode.insertBefore(linkNote, text);
     text.dispatchEvent(new Event("input"));
     text.focus();
+    // LE-08: "Ask about this part" also attaches the part, built by the server.
+    if (boot.linked_docs && boot.linked_docs.length) attachments.setDocs(boot.linked_docs);
   }
   composer.sync();
   var modelTimer;

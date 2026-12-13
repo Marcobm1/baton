@@ -9,6 +9,7 @@ Route handlers live in focused `APIRouter` modules under `baton/routes/`:
   - `models.py`   (/models, /models/{id}/{action})
   - `chat.py`     (/chat, /api/agents/*, /api/chat/{model_id})
   - `api.py`      (/api/projects, /api/quotas, /api/models, /healthz)
+  - `learn.py`    (/learn, a subject, a topic and its parts; LE-02)
 """
 
 from __future__ import annotations
@@ -71,6 +72,7 @@ from .orchestration import OrchestrationService, Workspace
 from .workflow_bridge import PolicyExecutionBridge
 from .worktree_cleanup import WorktreeCleanup
 from .keep_awake import KeepAwake
+from .learn_pages import CourseCache
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 # Quota windows orchestration admission must find fresh and above the floor; others: 5 h only.
@@ -418,6 +420,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.globals["needs_you_next"] = lambda exclude_id="": task_card.next_for_you(
         store.maybe_waiting_on_owner(), exclude_id)
     static_v = templates.env.globals["css_v"]
+    # LE-02: the Learn section, only when BATON_LEARNING_DIR is set and its course loads.
+    learning = CourseCache(settings.learning_dir)
+    templates.env.globals["learn_in_nav"] = learning.in_nav
     steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
     ctx = AppContext(
@@ -453,6 +458,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         login_limiter=LoginRateLimiter(),
         sessions=session_generation,
         api_tokens=read_tokens,
+        learning=learning,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),

@@ -340,3 +340,4 @@ to these IDs; agents do not need to read it.
 
 ### Learn section (LE)
 - [x] [LE-01] 2026-12-13 Load and validate course content
+- [x] [LE-02] 2026-12-13 Learn pages: overview, subject, topic and parts (after: LE-01)

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% import "_learn.html" as L with context %}
+{#- One template for a topic and its steps: view is topic | part | reading-check | exercises | quiz. -#}
+{% set topic_href = '/learn/' ~ subject.id ~ '/' ~ topic.id %}
+{% set heading = step.title if step else topic.title %}
+{% block refresh %}{% endblock %}
+{% block title %}{{ heading }} · {{ t.learn_nav }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
+{% block mobile_loc -%}
+  {% if view == 'topic' %}<a class="mobile-loc-parent" href="/learn/{{ subject.id }}">{{ subject.title }}</a>
+  {% else %}<a class="mobile-loc-parent" href="{{ topic_href }}">{{ topic.title }}</a>{% endif %}
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ heading }}</span>
+{%- endblock %}
+{% block main %}
+<section class="learn learn-topic-page">
+<div class="page-head page-head-back">
+  {% if view == 'topic' %}<a class="back-link" href="/learn/{{ subject.id }}">← {{ subject.title }}</a>
+  {% else %}<a class="back-link" href="{{ topic_href }}">← {{ topic.title }}</a>{% endif %}
+</div>
+
+<div class="learn-layout{% if resources %} has-aside{% endif %}">
+<div class="learn-main">
+  <header class="learn-head">
+    {% if view == 'part' %}
+    <p class="learn-meta">{{ t.learn_part_of|format(step.number, parts_total) }}{% if step.part.minutes %} · {{ t.learn_minutes|format(step.part.minutes) }}{% endif %}</p>
+    <h1>{{ step.part.title }}</h1>
+    {% if step.part.summary %}<p class="learn-lead">{{ step.part.summary }}</p>{% endif %}
+    {% elif view == 'topic' %}
+    <h1>{{ topic.title }}</h1>
+    <p>{{ L.status('topic', topic.status) }}</p>
+    {% if topic.summary %}<p class="learn-lead">{{ topic.summary }}</p>{% endif %}
+    {% else %}
+    <h1>{{ heading }}</h1>
+    {% endif %}
+  </header>
+
+  {# The four phases in order; the current one is marked. On the topic page it is the table of contents. #}
+  <nav class="learn-phases{% if view == 'topic' %} is-full{% endif %}" aria-label="{{ t.learn_phases }}">
+    <ol>
+      {% for phase in phases %}
+      <li class="learn-phase{% if not phase.count %} is-empty{% endif %}"{% if phase.key == current_phase %} aria-current="step"{% endif %}>
+        <span class="learn-phase-n" aria-hidden="true">{{ loop.index }}</span>
+        <span class="learn-phase-body">
+          {% if phase.url %}<a href="{{ phase.url }}">{{ phase.title }}</a>{% else %}<span>{{ phase.title }}</span>{% endif %}
+          <span class="learn-meta">
+            {%- if not phase.count %}{{ t.learn_phase_none }}
+            {%- elif phase.key == 'theory' %}{{ L.parts_count(phase.count) }}
+            {%- elif phase.key == 'exercises' %}{{ t.learn_exercises_one if phase.count == 1 else t.learn_exercises_n|format(phase.count) }}
+            {%- elif phase.key == 'quiz' %}{{ t.learn_questions_one if phase.count == 1 else t.learn_questions_n|format(phase.count) }}{% endif -%}
+          </span>
+          {% if view == 'topic' and phase.key == 'theory' and topic.parts %}
+          <ol class="learn-part-list">
+            {% for part in topic.parts %}
+            {% if part.id is defined %}
+            <li><a href="{{ topic_href }}/{{ part.id }}">{{ part.title }}</a>{% if part.minutes %} <span class="learn-meta">{{ t.learn_minutes|format(part.minutes) }}</span>{% endif %}</li>
+            {% else %}
+            <li class="is-planned"><span>{{ part.title }}</span> {{ L.status('topic', 'planned') }}</li>
+            {% endif %}
+            {% endfor %}
+          </ol>
+          {% endif %}
+        </span>
+      </li>
+      {% endfor %}
+    </ol>
+  </nav>
+
+  {% if view == 'topic' %}
+  {% if steps %}<p class="learn-start"><a class="btn" href="{{ steps[0].url }}">{{ t.learn_start }}</a></p>{% endif %}
+
+  {% elif view == 'part' %}
+  <article class="learn-prose learn-part" data-part="{{ step.key }}">
+    {{ render.part(step.part) }}
+  </article>
+  <section class="learn-stop" aria-labelledby="learn-stop-title">
+    <h2 id="learn-stop-title">{{ t.learn_stop_title|format(step.number) }}</h2>
+    <p>{{ t.learn_stop_body }}</p>
+    {% if step.part.summary %}<p class="learn-stop-summary">{{ step.part.summary }}</p>{% endif %}
+  </section>
+
+  {% elif view == 'reading-check' %}
+  {{ L.statement(topic.reading_check, render) }}
+
+  {% elif view == 'exercises' %}
+  {% for exercise in topic.exercises %}{{ L.statement(exercise, render) }}{% endfor %}
+
+  {% elif view == 'quiz' %}
+  <div class="learn-prose learn-quiz">
+    {% for question in topic.quiz %}{{ render.check(question)|safe }}{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if view != 'topic' %}
+  <nav class="learn-pager" aria-label="{{ t.learn_pager }}">
+    {% if prev_step %}<a class="learn-pager-prev" href="{{ prev_step.url }}" rel="prev"><span class="learn-pager-dir">← {{ t.learn_prev }}</span><span class="learn-pager-title">{{ prev_step.title }}</span></a>
+    {% else %}<a class="learn-pager-prev" href="{{ topic_href }}"><span class="learn-pager-dir">← {{ t.learn_prev }}</span><span class="learn-pager-title">{{ topic.title }}</span></a>{% endif %}
+    {% if next_step %}<a class="learn-pager-next" href="{{ next_step.url }}" rel="next"><span class="learn-pager-dir">{{ t.learn_next }} →</span><span class="learn-pager-title">{{ next_step.title }}</span></a>
+    {% else %}<a class="learn-pager-next" href="/learn/{{ subject.id }}"><span class="learn-pager-dir">{{ t.learn_next }} →</span><span class="learn-pager-title">{{ subject.title }}</span></a>{% endif %}
+  </nav>
+  {% endif %}
+</div>
+{{ L.resources(resources) }}
+</div>
+</section>
+{% endblock %}

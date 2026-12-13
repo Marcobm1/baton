@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% import "_learn.html" as L with context %}
+{% import "_macros.html" as m with context %}
+{% block refresh %}{% endblock %}
+{% block title %}{{ t.learn_nav }} · {{ title }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
+{% block main %}
+<section class="learn learn-home">
+<div class="page-head">
+  <h1>{{ course.title or t.learn_nav }}</h1>
+</div>
+
+{% if problems %}
+<div class="learn-problems">
+  {{ m.notice('bad' if not usable else 'warn', t.learn_problems if usable else t.learn_unreadable) }}
+  <ul class="learn-problem-list">
+    {% for problem in problems %}<li><code>{{ problem }}</code></li>{% endfor %}
+    {% if more %}<li>{{ t.learn_problems_more|format(more) }}</li>{% endif %}
+  </ul>
+  <p class="learn-meta">{{ t.learn_problems_cmd }} <code>baton learn check</code></p>
+</div>
+{% endif %}
+
+{% if usable %}
+{% if next_topic %}
+{% set next_subject = course.subject(next_topic.subject) %}
+<a class="learn-continue" href="/learn/{{ next_topic.subject }}/{{ next_topic.id }}">
+  <span class="learn-continue-label">{{ t.learn_continue }}</span>
+  <span class="learn-continue-title">{{ next_topic.title }}</span>
+  <span class="learn-meta">{{ next_subject.title }}</span>
+</a>
+{% endif %}
+
+{% if course.subjects %}
+<h2 class="learn-section-title">{{ t.learn_subjects }}</h2>
+<ol class="learn-subjects">
+  {% for subject in course.subjects %}
+  <li class="learn-subject{% if subject.status == 'planned' %} is-quiet{% endif %}">
+    <div class="learn-subject-head">
+      <a class="learn-subject-link" href="/learn/{{ subject.id }}">{{ subject.title }}</a>
+      {{ L.status('subject', subject.status) }}
+    </div>
+    {% if subject.topics %}{{ L.topic_list(subject) }}{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="muted">{{ t.learn_empty }}</p>
+{% endif %}
+{% endif %}
+</section>
+{% endblock %}

@@ -40,7 +40,9 @@ PAPER_KINDS = ("technical", "policy")
 PAPER_STATUSES = ("read", "reading", "pending")
 
 # [[target]] or [[target|shown text]]; inside a Markdown table the pipe is written \|.
-REFERENCE = re.compile(r"\[\[([^\[\]|\n\\]*)(?:\\?\|([^\[\]\n]*))?\]\]")
+# The shown text is inline Markdown and may hold single brackets, as in
+# [[concatenate|`np.concatenate([x, y])`]]: it ends at the first "]]" (LE-02).
+REFERENCE = re.compile(r"\[\[([^\[\]|\n\\]*)(?:\\?\|((?:[^\]\n]|\](?!\]))*))?\]\]")
 _TARGET = re.compile(r"(?:([a-z0-9-]+):)?([a-z0-9-]+)")
 _BACKTICKS = re.compile(r"`+")
 _BLANK_LINE = re.compile(r"\n[ \t]*\n")

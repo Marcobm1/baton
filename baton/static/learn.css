@@ -1,4 +1,4 @@
-/* Learn section (LE-02, docs/learning.md). Phone first; colours, sizes and corners
+/* Learn section (LE-02, LE-03; docs/learning.md). Phone first; colours, sizes and corners
    come from the tokens in style.css (docs/design.md). Long parts must read well:
    a comfortable line length, tables and code that scroll inside their own box. */
 
@@ -104,9 +104,40 @@ p.learn-meta { margin: .25rem 0; }
 .learn-prose hr { border: 0; border-top: 1px solid var(--line); margin: 2em 0; }
 .learn-prose a { overflow-wrap: anywhere; }
 
-/* [[id]] and [[kind:id]]: marked text until LE-03 makes them interactive. */
-.learn-ref { text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent);
-  text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+/* [[id]] (a glossary term, opens a popover) and [[kind:id]] (a link to the library entry).
+   A term reads as text with a dotted line; an entry as an ordinary link. */
+.learn-ref { text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+a.learn-ref-term { color: inherit; cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 70%, transparent); }
+a.learn-ref-term:hover, a.learn-ref-term[aria-expanded="true"] { color: var(--accent);
+  text-decoration-style: solid; }
+.learn-ref.is-missing { text-decoration: underline wavy color-mix(in srgb, var(--warn) 60%, transparent); }
+
+/* The glossary popover: next to the term on a wide screen, a bottom sheet on a phone. */
+.learn-pop { position: absolute; z-index: 65; width: min(24rem, calc(100vw - 16px)); padding: .75rem .9rem .85rem;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--ink) 22%, transparent); font-size: var(--fs-base); line-height: 1.5; }
+.learn-pop:focus { outline: none; }
+.learn-pop:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.learn-pop-head { display: flex; align-items: flex-start; gap: .5rem; }
+.learn-pop-names { flex: 1; min-width: 0; }
+.learn-pop-title { margin: 0; font-size: var(--fs-lg); font-weight: 650; overflow-wrap: anywhere; }
+.learn-pop-other { margin: .05rem 0 0; color: var(--muted); font-size: var(--fs-md); overflow-wrap: anywhere; }
+.learn-pop .learn-pop-close { flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  margin: -.3rem -.4rem 0 0; background: transparent; color: var(--muted); border: 1px solid transparent;
+  border-radius: var(--radius-sm); }
+.learn-pop .learn-pop-close:hover { background: var(--panel-2); color: var(--ink); }
+.learn-pop-def { margin: .5rem 0 0; }
+.learn-pop-see { margin: .5rem 0 0; font-size: var(--fs-md); }
+.learn-pop-label { color: var(--muted); }
+.learn-pop-more { display: inline-block; margin-top: .55rem; font-size: var(--fs-md); }
+@media (max-width: 899.98px) {
+  .learn-pop.is-sheet { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 70vh;
+    overflow-y: auto; padding: .9rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    border-radius: var(--radius) var(--radius) 0 0; border-bottom: 0; font-size: var(--fs-lg); }
+  .learn-pop.is-sheet .learn-pop-close { width: 44px; height: 44px; }
+  .learn-pop.is-sheet .learn-pop-more, .learn-pop.is-sheet .learn-pop-see a { display: inline-block; padding: .55rem 0; }
+}
 
 /* The five callouts: a left bar and a title; the word says what kind. */
 .learn-callout { margin: 1.2em 0; padding: .65rem .95rem; border: 1px solid var(--line); border-left: 3px solid var(--info);
@@ -167,8 +198,48 @@ p.learn-meta { margin: .25rem 0; }
 .learn-resources a { overflow-wrap: anywhere; }
 .learn-resource-kind, .learn-resource-who { color: var(--muted); font-size: var(--fs-sm); }
 
+/* The library (LE-03): the five lists, the filter, the rows and one entry. */
+.learn-lib-kinds { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+.learn-lib-kinds li { display: flex; align-items: baseline; gap: .35rem; }
+.learn-lib-kinds a { display: inline-block; padding: .35rem 0; font-weight: 550; }
+.learn-lib-tabs { display: flex; gap: .35rem; margin: 0 0 1rem; overflow-x: auto; scrollbar-width: none; }
+.learn-lib-tabs::-webkit-scrollbar { display: none; }
+.learn-lib-tabs a { flex: none; display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; padding: 0 .8rem;
+  border: 1px solid var(--line); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: var(--fs-md);
+  background: var(--panel); }
+.learn-lib-tabs a:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.learn-lib-tabs a[aria-current="page"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.learn-lib-n { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.learn-lib-empty { margin: .5rem 0; }
+.learn-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem; margin: 0 0 .5rem; max-width: 72ch; }
+.learn-filter input[type=search] { flex: 1 1 100%; min-height: 44px; font-size: var(--fs-field); }
+.learn-filter-field { display: flex; flex-direction: column; gap: .2rem; flex: 1 1 9rem; font-size: var(--fs-sm);
+  color: var(--muted); }
+.learn-filter-field select { min-height: 44px; font-size: var(--fs-field); color: var(--ink); }
+.learn-filter .btn { min-height: 44px; }
+.learn-count { margin: .3rem 0 .6rem; }
+.learn-lib-list { list-style: none; margin: 0; padding: 0; max-width: 72ch; }
+.learn-lib-row { padding: .65rem 0; border-top: 1px solid var(--line); }
+.learn-lib-row:first-child { border-top: 0; }
+.learn-lib-title { font-weight: 600; overflow-wrap: anywhere; }
+.learn-lib-other { color: var(--muted); font-size: var(--fs-md); }
+.learn-lib-row p { margin: .2rem 0 0; }
+.learn-lib-def { font-size: var(--fs-base); line-height: 1.5; }
+.learn-entry { max-width: 72ch; }
+.learn-entry + .learn-entry { margin-top: 2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
+.learn-fields { display: grid; gap: .7rem; margin: 0 0 1rem; }
+.learn-fields dt { color: var(--muted); font-size: var(--fs-md); }
+.learn-fields dd { margin: .1rem 0 0; white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; }
+.learn-value-list { margin: .1rem 0 0; padding-left: 1.2rem; white-space: normal; }
+.learn-cited { margin: 0; padding-left: 1.2rem; display: grid; gap: .5rem; }
+.learn-cited a { display: inline-block; padding: .15rem 0; }
+.learn-cited ul { margin: .1rem 0 0; padding-left: 1.1rem; }
+
 @media (min-width: 900px) {
   .learn-table th, .learn-table td { max-width: 26rem; }
+  .learn-filter input[type=search] { flex-basis: 16rem; }
+  .learn-fields > div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 1rem; }
+  .learn-fields dd { margin: 0; }
 }
 @media (min-width: 1100px) {
   .learn-layout.has-aside { grid-template-columns: minmax(0, 72ch) minmax(14rem, 18rem); justify-content: start; gap: 2.2rem; }

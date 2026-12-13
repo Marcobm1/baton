@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "_learn.html" as L with context %}
+{#- LE-03: one list of the library with a text filter and the filters its fields allow.
+    The form works without scripts (GET); static/learn.js filters the same rows as you type. -#}
+{% block refresh %}{% endblock %}
+{% block title %}{{ t['learn_lib_' ~ kind] }} · {{ t.learn_library }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
+<script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/learn">{{ t.learn_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.learn_library }}</span>
+{%- endblock %}
+{% block main %}
+<section class="learn learn-library">
+<div class="page-head page-head-back"><a class="back-link" href="/learn">← {{ t.learn_nav }}</a></div>
+<div class="page-head"><h1>{{ t.learn_library }}</h1></div>
+
+{{ L.library_tabs(tabs, kind) }}
+
+{% if not rows %}
+<p class="learn-meta learn-lib-empty">{{ t['learn_lib_none_' ~ kind] }}</p>
+{% else %}
+<form class="learn-filter" method="get" action="/learn/library/{{ kind }}" role="search" data-learn-filter>
+  <input type="search" name="q" value="{{ filters.text }}" maxlength="200" autocomplete="off" spellcheck="false"
+         aria-label="{{ t.learn_filter }}" placeholder="{{ t.learn_filter }}">
+  {% for select in selects %}
+  <label class="learn-filter-field"><span>{{ select.label }}</span>
+    <select name="{{ select.name }}">
+      <option value="">{{ t.learn_filter_any }}</option>
+      {% for value, label in select.options %}<option value="{{ value }}"{% if value == select.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endfor %}
+  <button class="btn" type="submit" data-learn-filter-submit>{{ t.learn_filter_apply }}</button>
+</form>
+<p class="learn-meta learn-count" role="status" data-learn-count data-text="{{ t.learn_shown }}">{{ t.learn_shown|format(shown_count, rows|length) }}</p>
+
+<ul class="learn-lib-list">
+  {% for row, keep in rows %}
+  <li class="learn-lib-row" data-search="{{ row.search }}"{% for name, value in row.facets.items() %} data-f-{{ name }}="{{ value }}"{% endfor %}{% if not keep %} hidden{% endif %}>
+    {% if row.term %}
+    {% set name, other = names[row.id] %}
+    <a class="learn-lib-title" href="{{ row.url }}" lang="{{ langs[0] }}">{{ name }}</a>{% if other %} <span class="learn-lib-other" lang="{{ langs[1] }}">{{ other }}</span>{% endif %}
+    <p class="learn-lib-def">{{ row.term.definition }}</p>
+    {% else %}
+    <a class="learn-lib-title" href="{{ row.url }}">{{ row.title }}</a>
+    {% if meta[row.id] %}<p class="learn-meta">{{ meta[row.id]|join(' · ') }}</p>{% endif %}
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<p class="learn-meta" data-learn-none{% if shown_count %} hidden{% endif %}>{{ t.learn_no_match }}</p>
+{% endif %}
+</section>
+{% endblock %}

@@ -10,6 +10,11 @@ show old text. Nothing here writes to the folder.
 A topic is studied as one sequence of steps (docs/learning.md): every part, then
 the reading check, the exercises and the quiz. The pages walk it with
 previous/next.
+
+The library (LE-03) has five lists, ``LIBRARY_KINDS``. ``citations`` says which
+topics and parts cite each entry, ``library_rows`` and ``Filters`` build a list page
+and filter it. The filter runs here (a form without scripts) and in
+``static/learn.js`` (as you type) on the same normalised text, ``search_text``.
 """
 
 from __future__ import annotations
@@ -17,11 +22,13 @@ from __future__ import annotations
 import os
 import threading
 import time
-from collections.abc import Callable
+import unicodedata
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
-from .learning import Course, Part, Topic, load_course
+from .learning import PAPER_KINDS, PAPER_STATUSES, Course, Entry, Part, Reference, Term, Topic, load_course
 
 PHASES = ("theory", "reading-check", "exercises", "quiz")
 # Shown when a course could not be read at all, and on top of /learn otherwise.
@@ -140,3 +147,214 @@ def continue_topic(course: Course) -> Topic | None:
 
 def written_parts(topic: Topic) -> list[Part]:
     return [p for p in topic.parts if isinstance(p, Part)]
+
+
+# --- the library (LE-03) --------------------------------------------------------
+
+LIBRARY_KINDS = ("glossary", "papers", "videos", "tools", "resources")
+# The kind a reference names -> the list it lives in; any other kind is a resource.
+_LIST_OF = {"": "glossary", "paper": "papers", "video": "videos", "tool": "tools"}
+
+
+def library_list(ref_kind: str) -> str:
+    return _LIST_OF.get(ref_kind, "resources")
+
+
+def library_url(ref_kind: str, entry_id: str) -> str:
+    """``[[id]]`` -> /learn/library/glossary/id; ``[[book:x]]`` -> /learn/library/resources/x."""
+    return f"/learn/library/{library_list(ref_kind)}/{entry_id}"
+
+
+def kind_entries(course: Course, kind: str) -> list[Entry]:
+    library = course.library
+    return {"papers": library.papers, "videos": library.videos, "tools": library.tools,
+            "resources": library.resources}.get(kind, [])
+
+
+def search_text(*values: Any) -> str:
+    """Lower case without accents, so "atencion" finds "atención" on a phone keyboard.
+
+    ``static/learn.js`` folds the typed text the same way (NFD, drop the marks,
+    lower case) and looks for every word in this text."""
+    words = []
+    for value in values:
+        if isinstance(value, dict):
+            words.append(search_text(*value.values()))
+        elif isinstance(value, (list, tuple)):
+            words.append(search_text(*value))
+        elif value is not None and value != "":
+            words.append(str(value))
+    folded = unicodedata.normalize("NFD", " ".join(words))
+    return " ".join("".join(c for c in folded if not unicodedata.combining(c)).lower().split())
+
+
+def term_names(term: Term, language: str) -> tuple[str, str]:
+    """The name in the course's language first, the other one second ("" when they are the same)."""
+    first, second = (term.es, term.en) if language.lower().startswith("es") else (term.en, term.es)
+    first = first or second or term.id
+    return first, ("" if second.casefold() == first.casefold() else second)
+
+
+def term_language(language: str) -> tuple[str, str]:
+    """The ``lang`` of the first and second name of ``term_names``."""
+    return ("es", "en") if language.lower().startswith("es") else ("en", "es")
+
+
+@dataclass
+class Citation:
+    """A topic (or a subject, for its book) that cites an entry, and where in it."""
+    title: str
+    url: str
+    subject: str = ""                                      # the topic's subject title
+    places: list[tuple[str, str]] = field(default_factory=list)   # (title, url) of parts and phases
+    book_of_subject: bool = False
+
+
+def citations(course: Course, titles: dict[str, str]) -> dict[tuple[str, str], list[Citation]]:
+    """(reference kind, id) -> who cites it, in course order. ``titles`` names the phases (see ``steps``).
+
+    A citation in topic.yml ``resources`` is the topic itself; one in a part, the
+    reading check, the exercises or the quiz terms adds that place under the topic."""
+    found: dict[tuple[str, str], dict[str, Citation]] = {}
+
+    def cite(ref: Reference, who: Citation, place: tuple[str, str] | None = None) -> None:
+        cited = found.setdefault((ref.kind, ref.id), {}).setdefault(who.url, who)
+        if place and place not in cited.places:
+            cited.places.append(place)
+
+    for subject in course.subjects:
+        if subject.book:
+            cite(subject.book, Citation(subject.title, f"/learn/{subject.id}", book_of_subject=True))
+        for topic in subject.topics:
+            if not isinstance(topic, Topic):
+                continue
+            base = topic_url(topic)
+
+            def who(t=topic, s=subject, base=base) -> Citation:
+                return Citation(t.title, base, s.title)
+
+            for ref in topic.resources:
+                cite(ref, who())
+            for part in written_parts(topic):
+                for ref in part.references:
+                    cite(ref, who(), (part.title, f"{base}/{part.id}"))
+            if topic.reading_check:
+                for ref in topic.reading_check.references:
+                    cite(ref, who(), (titles["reading-check"], f"{base}/phase/reading-check"))
+            for exercise in topic.exercises:
+                for ref in exercise.references:
+                    cite(ref, who(), (titles["exercises"], f"{base}/phase/exercises"))
+            for question in topic.quiz:
+                for term in question.terms:
+                    cite(Reference("", term), who(), (titles["quiz"], f"{base}/phase/quiz"))
+    return {key: list(by_url.values()) for key, by_url in found.items()}
+
+
+def topic_resources(course: Course, topic: Topic) -> list[tuple[Reference, Entry]]:
+    """The library entries of a topic: topic.yml ``resources`` first, then what its text cites.
+
+    Glossary terms are not resources (they have their popovers); each entry once."""
+    out: list[tuple[Reference, Entry]] = []
+    seen: set[tuple[str, str]] = set()
+    for ref in topic.references():
+        if not ref.kind or (ref.kind, ref.id) in seen:
+            continue
+        found = course.library.find(ref.kind, ref.id)
+        if isinstance(found, Entry):
+            seen.add((ref.kind, ref.id))
+            out.append((ref, found))
+    return out
+
+
+# Filters a list offers, by the fields its entries have. Papers: the values the format
+# names; resources: their own kinds. A filter with no value in the data is not shown.
+FILTER_FIELDS = {"papers": ("kind", "status", "challenge_day"), "resources": ("kind",)}
+IN_CHALLENGE = "yes"      # challenge_day: any day
+
+
+@dataclass
+class Row:
+    """One line of a library list."""
+    id: str
+    title: str
+    url: str
+    search: str
+    facets: dict[str, str]
+    term: Term | None = None
+    entry: Entry | None = None
+
+
+def _facet(value: Any) -> str:
+    return "" if value is None or isinstance(value, (dict, list)) else str(value)
+
+
+def library_rows(course: Course, kind: str) -> list[Row]:
+    """The rows of one list. The glossary in alphabetical order of the shown name; the rest as written."""
+    if kind == "glossary":
+        rows = []
+        for term in course.library.glossary.values():
+            first, _ = term_names(term, course.language)
+            rows.append(Row(term.id, first, library_url("", term.id), search_text(term.es, term.en, term.id),
+                            {}, term=term))
+        return sorted(rows, key=lambda r: (search_text(r.title), r.id))
+    out = []
+    for entry in kind_entries(course, kind):
+        f = entry.fields
+        facets = {name: _facet(f.get(name)) for name in FILTER_FIELDS.get(kind, ())}
+        if kind == "resources":
+            facets["kind"] = entry.kind
+        search = search_text(entry.title, entry.id, f.get("authors"), f.get("author"), f.get("tags"),
+                             f.get("keywords"))
+        out.append(Row(entry.id, entry.title, library_url(entry.kind, entry.id), search, facets, entry=entry))
+    return out
+
+
+def _day_order(value: str) -> tuple:
+    return (0, int(value), "") if value.isdigit() else (1, 0, value)
+
+
+@dataclass
+class Filters:
+    """What the list's form asks for: the text and one value per field (``""`` is any)."""
+    text: str = ""
+    chosen: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def words(self) -> list[str]:
+        return search_text(self.text).split()
+
+    def keeps(self, row: Row) -> bool:
+        if any(word not in row.search for word in self.words):
+            return False
+        for name, wanted in self.chosen.items():
+            have = row.facets.get(name, "")
+            if not wanted:
+                continue
+            if name == "challenge_day" and wanted == IN_CHALLENGE:
+                if not have:
+                    return False
+            elif have != wanted:
+                return False
+        return True
+
+    def apply(self, rows: Iterable[Row]) -> list[Row]:
+        return [r for r in rows if self.keeps(r)]
+
+
+def filter_options(kind: str, rows: list[Row]) -> dict[str, list[str]]:
+    """Each filter of the list with the values its entries have, in a stable order."""
+    out: dict[str, list[str]] = {}
+    for name in FILTER_FIELDS.get(kind, ()):
+        values = {r.facets.get(name, "") for r in rows} - {""}
+        if not values:
+            continue
+        if kind == "papers" and name == "kind":
+            ordered = [v for v in PAPER_KINDS if v in values] + sorted(values - set(PAPER_KINDS))
+        elif kind == "papers" and name == "status":
+            ordered = [v for v in PAPER_STATUSES if v in values] + sorted(values - set(PAPER_STATUSES))
+        elif name == "challenge_day":
+            ordered = [IN_CHALLENGE] + sorted(values, key=_day_order)
+        else:
+            ordered = sorted(values)
+        out[name] = ordered
+    return out

@@ -393,6 +393,10 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
     active choices with `aria-current="true"` or `aria-pressed`, and return
     focus to their opener on Escape. On `< 960 px`, the closed chat history
     drawer uses `visibility: hidden` so Tab cannot reach off-screen links.
+  - Glossary terms in the Learn pages (`a.learn-ref-term`, LE-03) are links that
+    `learn.js` turns into buttons with `aria-haspopup="dialog"` and `aria-expanded`;
+    Enter or Space opens one popover (a bottom sheet below 900 px), Escape closes it
+    and returns focus to the term ([learning.md](learning.md#built-le-03-2026-12-13)).
   - Keyboard reordering (`↑` / `↓`) in `/tasks` restores focus to the moved
     task across `live.js` swaps.
 - **Not by colour alone:** connection dots (`.conn-dot`) and chat tool dots

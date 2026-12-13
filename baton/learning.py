@@ -38,6 +38,9 @@ GLOSSARY_FILE = "glossary.yml"
 RESOURCES_FILE = "resources.yml"
 PAPER_KINDS = ("technical", "policy")
 PAPER_STATUSES = ("read", "reading", "pending")
+# /learn/library/... and /learn/review are pages of their own; a subject folder with
+# one of these names would be hidden behind them (LE-03).
+RESERVED_SUBJECTS = ("library", "review")
 
 # [[target]] or [[target|shown text]]; inside a Markdown table the pipe is written \|.
 # The shown text is inline Markdown and may hold single brackets, as in
@@ -1026,6 +1029,9 @@ def load_course(root: Path | str) -> Course:
                 reader.problem("course.yml", None, f"subject {subject_id!r} is listed twice")
                 continue
             seen.add(subject_id)
+            if subject_id in RESERVED_SUBJECTS:
+                reader.problem("course.yml", None, f"subject folder {subject_id!r} is a name the Learn pages use; "
+                                                   "rename the folder")
             subject = reader.subject(subject_id, valid)
             if subject:
                 course.subjects.append(subject)

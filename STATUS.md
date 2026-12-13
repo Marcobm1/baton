@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Learn: glossary popovers (only the page's terms are sent) and library pages with filters and "Cited in" ([notes](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-13: Learn pages: overview, subject, topic, parts one at a time with a stop, callouts, phone first ([notes](docs/learning.md#built-le-02-2026-12-13)).
 - 2026-12-13: Self-update unblocked: the hanging browser test fixed, a time limit per test, browser tests in CI (GN-212).
-- 2026-12-13: Learn section: course loader, `baton learn check` and an example course ([format](docs/learning.md#built-le-01-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -48,10 +48,6 @@ links:
   With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,
   the PR opens and is not merged. Then stop Docker and allow another issue: the task fails saying it is not ready.
 ### Learn section (LE)
-- [ ] [LE-03] Glossary popovers and library pages (after: LE-02)
-  `[[id]]` opens a popover (tap, click, keyboard; closes with Escape). Library lists with filter, and the topics that cite each entry.
-  Replace `PartRenderer.reference` only; add the library routes before the subject routes ([LE-02 notes](docs/learning.md#built-le-02-2026-12-13)).
-  Recommended: claude-code, opus, medium
 - [ ] [LE-04] Inline checks, topic quiz and progress (after: LE-02)
   Graded in the page; answers and part progress in Baton's SQLite, never in the content folder. "Continue" on `/learn`. Soft gates only.
   Replace `PartRenderer.check` (the quiz page uses it too) and `learn_pages.continue_topic`.
@@ -86,9 +82,9 @@ links:
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 
 ## Log
+- 2026-12-13 (claude-code): LE-03. `[[id]]` popover/bottom sheet (`static/learn.js`), `[[kind:id]]` links, `/learn/library/...` lists and entries, topic resources include cited entries, reserved subject names. Checked on Marco's course read-only.
 - 2026-12-13 (claude-code): LE-02. `/learn` pages, `learn_render.PartRenderer` with seams for LE-03/04/05/07, nav entry, rubric URL test, Playwright 380/1280. All 32 pages of Marco's course render.
 - 2026-12-13 (claude-code): GN-212. Browser proxy leaves live streams pending, 180 s limit per test, CI `browser` job with Chromium ([testing.md](docs/testing.md#browser-tests-that-hung-the-self-update-gn-212-2026-12-13)).
 - 2026-12-13 (claude-code): LE-01. `baton/learning.py`, `baton learn check`, `docs/learning-example/`, BATON_LEARNING_DIR; open points decided in docs/learning.md. Marco's course passes.
 - 2026-12-13 (claude): Learn section designed with Marco: format and security rules in docs/learning.md, tasks LE-01 to LE-09. No code yet.
 - 2026-12-12 (codex): WS-08 and WS-09. Compare saved task evidence with Git and CI when available. Diagnostics remain advisory. See tests/test_oversight.py.
-- 2026-12-12 (codex): WS-07. Added read-only evidence and quota projections. No agent dispatch or changes to permissions. See tests/test_evidence.py.

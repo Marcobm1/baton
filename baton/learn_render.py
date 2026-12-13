@@ -13,29 +13,41 @@ Markdown renders with markdown-it, CommonMark plus tables, raw HTML **off**
 
 Each later task replaces exactly one method of ``PartRenderer`` (the seams):
 
-- ``reference``   LE-03, glossary popovers and library links
+- ``reference``   LE-03 (built): a glossary term is a link to its library entry that
+                  ``static/learn.js`` turns into a popover; ``[[kind:id]]`` links to the entry
 - ``check``       LE-04, graded inline questions (the quiz uses it too)
 - ``widget``      LE-05, the sandboxed frame
 - ``python_run``  LE-07, runnable code
 
-Until then a reference is plain marked text, a check shows its prompt and options
-(never its answer or explanation), a widget is a titled placeholder and
-``python run`` is ordinary code.
+Until then a check shows its prompt and options (never its answer or explanation),
+a widget is a titled placeholder and ``python run`` is ordinary code.
+
+A page sends only the glossary terms it shows (``term_data``), not the whole
+glossary: the renderer notes each term as ``reference`` draws it, and the template
+writes them as JSON after the content.
+
+``value_html`` draws any library field (LE-03): text escaped, a value that is an
+``http``/``https`` address as a link with ``rel="noopener noreferrer"``, lists and
+mappings as written. Nothing from the content reaches the page unescaped.
 """
 
 from __future__ import annotations
 
+import datetime
 import re
+from typing import Any
 
 from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 
+from .learn_pages import library_url, term_language, term_names
 from .learning import REFERENCE, Course, Exercise, Markdown, Part, PythonRun, Question, Reference, Term, Widget
 
 # The five GitHub alerts and what each one means in the content (docs/learning.md).
 ALERTS = ("note", "tip", "important", "warning", "caution")
 _ALERT_LINE = re.compile(r"\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)", re.I)
 _TARGET = re.compile(r"(?:([a-z0-9-]+):)?([a-z0-9-]+)")
+_WEB_ADDRESS = re.compile(r"https?://[^\s<>\"']+", re.I)
 
 
 # --- markdown-it extensions ----------------------------------------------------
@@ -154,6 +166,7 @@ class PartRenderer:
     def __init__(self, course: Course, t: dict[str, str]):
         self.course = course
         self.t = t
+        self.used_terms: dict[str, Term] = {}     # glossary terms drawn so far, for ``term_data``
 
     # whole things ---------------------------------------------------------------
 
@@ -185,8 +198,7 @@ class PartRenderer:
 
     def term_name(self, term: Term) -> str:
         """A glossary term in the course's language (``language: es`` shows ``es``)."""
-        first, second = (term.es, term.en) if self.course.language.lower().startswith("es") else (term.en, term.es)
-        return first or second or term.id
+        return term_names(term, self.course.language)[0]
 
     def reference_text(self, ref: Reference) -> str:
         """What ``[[...]]`` shows: its own text, else the entry's name, else the id."""
@@ -202,11 +214,43 @@ class PartRenderer:
     # the seams ------------------------------------------------------------------
 
     def reference(self, ref: Reference) -> str:
-        """LE-03 replaces this: a popover for a term, a link for a library entry."""
-        kind = "term" if not ref.kind else "entry"
+        """LE-03: a glossary term opens a popover, a library entry is a link to its page.
+
+        Both are plain links to the entry's library page, so they work without
+        scripts; ``static/learn.js`` makes a term a button that opens the popover
+        from ``term_data``. A target the library does not have (``baton learn
+        check`` reports it) stays marked text."""
         # [[id|text]]: the text is inline Markdown (it may be code); a name from the library is plain.
         shown = self.inline(ref.text) if ref.text else escape(self.reference_text(ref))
-        return f'<span class="learn-ref learn-ref-{kind}" data-ref="{escape(ref.target)}">{shown}</span>'
+        if "<a " in shown:
+            shown = escape(ref.text)       # a link inside a link is not valid HTML: show the text as written
+        found = self.course.library.find(ref.kind, ref.id)
+        kind = "term" if not ref.kind else "entry"
+        if found is None:
+            return f'<span class="learn-ref learn-ref-{kind} is-missing" data-ref="{escape(ref.target)}">{shown}</span>'
+        href = escape(library_url(ref.kind, ref.id))
+        if isinstance(found, Term):
+            self.used_terms.setdefault(found.id, found)
+            return f'<a class="learn-ref learn-ref-term" href="{href}" data-term="{escape(found.id)}">{shown}</a>'
+        return f'<a class="learn-ref learn-ref-entry" href="{href}" data-ref="{escape(ref.target)}">{shown}</a>'
+
+    def term_data(self) -> dict:
+        """What the popovers need, for the terms this page drew only (``|tojson`` in the template).
+
+        Plain text; ``static/learn.js`` puts it in the page with ``textContent``."""
+        language = self.course.language
+        first_lang, second_lang = term_language(language)
+        glossary = self.course.library.glossary
+        terms = {}
+        for term in self.used_terms.values():
+            name, other = term_names(term, language)
+            see = [{"name": term_names(glossary[s], language)[0], "url": library_url("", s)}
+                   for s in term.see if s in glossary]
+            terms[term.id] = {"name": name, "other": other, "def": term.definition, "see": see,
+                              "url": library_url("", term.id)}
+        return {"lang": [first_lang, second_lang], "terms": terms,
+                "t": {"close": self.t["learn_close"], "related": self.t["learn_related"],
+                      "open": self.t["learn_open_entry"]}}
 
     def check(self, question: Question) -> str:
         """LE-04 replaces this with a graded question. Never sends ``answer`` or ``explain``."""
@@ -227,3 +271,62 @@ class PartRenderer:
     def python_run(self, block: PythonRun) -> str:
         """LE-07 replaces this with runnable code; for now it is ordinary Python code."""
         return f'<pre class="learn-code"><code class="language-python">{escape(block.code)}</code></pre>\n'
+
+
+# --- library values (LE-03) ------------------------------------------------------
+
+def web_address(value: Any) -> str:
+    """``value`` when it is one ``http``/``https`` address and nothing else, else ``""``.
+
+    Any other scheme (``javascript:``, ``data:``, ``file:``) is never a link."""
+    if isinstance(value, str) and _WEB_ADDRESS.fullmatch(value.strip()):
+        return value.strip()
+    return ""
+
+
+def _link(url: str, text: str) -> str:
+    return f'<a href="{escape(url)}" rel="noopener noreferrer">{escape(text)}</a>'
+
+
+def _scalar(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (datetime.date, datetime.datetime)):
+        return value.isoformat()
+    return str(value)
+
+
+def _short(value: Any) -> bool:
+    """A list item that reads well inline: short text (not a link), or a short ``{en, es}`` pair."""
+    if isinstance(value, dict):
+        return set(value) == {"en", "es"} and all(_short(v) for v in value.values())
+    return not isinstance(value, (list, tuple)) and not web_address(value) and len(_scalar(value)) <= 60
+
+
+def value_html(value: Any) -> Markup:
+    """A library field as HTML: every piece escaped, web addresses as links.
+
+    A list of short plain values reads as one line ("python, numpy"; keywords
+    "self-attention (autoatención), array"); any other list is a bulleted list. A mapping with ``title`` and ``url`` is a link;
+    ``{en, es}`` (paper keywords) reads "en (es)"; any other mapping "key: value"."""
+    if value is None:
+        return Markup("")
+    if isinstance(value, dict):
+        url = web_address(value.get("url"))
+        if url and isinstance(value.get("title"), str):
+            rest = {k: v for k, v in value.items() if k not in ("title", "url")}
+            more = f" ({value_html(rest)})" if rest else ""
+            return Markup(_link(url, value["title"]) + more)
+        if set(value) == {"en", "es"}:
+            en, es = _scalar(value["en"]), _scalar(value["es"])
+            return Markup(escape(en) if en.casefold() == es.casefold() else f"{escape(en)} ({escape(es)})")
+        return Markup("; ".join(f"{escape(_scalar(k))}: {value_html(v)}" for k, v in value.items()))
+    if isinstance(value, (list, tuple)):
+        if all(_short(v) for v in value):
+            return Markup(", ".join(value_html(v) for v in value))
+        items = "".join(f"<li>{value_html(v)}</li>" for v in value)
+        return Markup(f'<ul class="learn-value-list">{items}</ul>')
+    url = web_address(value)
+    if url:
+        return Markup(_link(url, url))
+    return Markup(escape(_scalar(value)))

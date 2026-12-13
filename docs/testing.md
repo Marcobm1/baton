@@ -52,3 +52,82 @@ origin, child processes: `test_queue.py`, `test_auto_merge.py`,
 `test_status_merge.py`, `test_worktree.py`) or a real browser
 (`test_visual_smoke.py` waits 150 ms per page to catch late script errors).
 They are slow on purpose; the workers run them side by side.
+
+## Browser tests that hung the self-update (GN-212, 2026-12-13)
+
+From 2026-12-12 Huo could not update: `pytest -q` on Marco's PC reached the
+30-minute limit and rolled back (`518dd81`, `79b853c`), while CI stayed green.
+
+**Cause.** Many browser tests serve the page from a FastAPI `TestClient`
+through Playwright's request routing (`page.route("http://testserver/**", serve)`):
+no server to start, no port. `TestClient.request()` returns only when the app
+has *finished* the response. Commit `e35b998` (WS-04 to WS-06, live updates) made `/tasks` open
+`/api/workspace/events`, a live stream (`text/event-stream`) that never ends,
+so the route handler waited forever and the test with it
+(`test_task_search.py::test_desktop_shows_the_chips_in_the_page_and_no_script_needs_no_button`,
+the only one of those tests that did not hide `EventSource` from the page).
+Confirmed by logging every proxied request: 17 finished, `GET /api/workspace/events` never did.
+
+**Fix.** One route handler for all of these tests, `tests/browser_proxy.py`
+(`serve_from(client)`). It leaves a request that asks for `text/event-stream`
+pending and sends everything else to the `TestClient`. Pending is what a quiet
+live server looks like to the page (the stream is "connecting"); answering
+with an error or an empty reply would make the page show a broken connection.
+A test that needs real live events starts uvicorn on port 0 instead
+(`test_live_updates_browser.py`). Hiding `EventSource` with an init script
+still works, but it is one more line each new test must remember.
+
+Alternatives: run every browser test against uvicorn (slower to start, a port
+per test, and the many `TestClient` tests would all change); or call the
+`TestClient` in a thread with a timeout (the stuck call keeps its thread and the
+app's event loop busy until the end of the run).
+
+**The two accessibility failures** (`test_keyboard_walk_menus_dialogs_and_focus_return`,
+both sizes) were the test, not the page: the same commit put "Explore and
+hand off" first in the chat's ⋯ menu, and the menu still focuses its first
+item, as the ARIA menu pattern asks. The test still expected "Convert to task"
+first. It now walks the real order (and Home/End).
+
+## Time limit per test
+
+`pyproject.toml` sets two options that are built into pytest (its
+`faulthandler` plugin; `faulthandler_exit_on_timeout` exists since pytest 9):
+
+```toml
+faulthandler_timeout = 180
+faulthandler_exit_on_timeout = true
+```
+
+When one test (setup, call and teardown) passes 180 seconds, pytest prints
+the stack of every thread, so the log names the line that is stuck, and that
+worker process exits. With xdist the run goes on with a new worker and ends
+red: `worker 'gw3' crashed while running 'tests/test_x.py::test_y'`. A hang
+now costs 3 minutes, not Huo's 30. The slowest test took 26 s with 16 workers
+on Marco's PC, so 180 s leaves room for a busy PC or CI runner.
+
+Why not `pytest-timeout`: on Windows it can only use its `thread` method,
+which does the same thing (dump the stacks, end the process), and it would be
+one more pinned dependency to update. Its `signal` method, which fails only the
+test and keeps the process, needs Unix signals. What we lose: the hung test
+shows as a crashed worker, not as an ordinary failure with an assertion.
+
+`pytest --pdb` cancels the timer when it stops in the debugger. To debug a test
+that is slow on purpose, use `pytest -o faulthandler_timeout=0 ...`.
+`tests/test_gn212_suite_safety.py` checks the setting and that a stuck test is
+really stopped with its stack.
+
+## Browser tests in CI
+
+The `test` job installs no browser, so every Playwright test skips there; Huo's
+update check was the only place they ran. The `browser` job in
+`.github/workflows/ci.yml` (Ubuntu) runs `python -m playwright install
+--with-deps chromium`, which downloads the Chromium build that the pinned
+Playwright expects, and then every test file that mentions Playwright or
+Chromium. It sets `BATON_REQUIRE_BROWSER=1`: `tests/conftest.py` then turns a
+"no Playwright/Chromium" skip into a failure, so the job cannot go green
+without running them. Opt-in checks (`BATON_VISUAL_SMOKE=1`) stay skipped
+there, as on Huo.
+
+To run them like CI on your PC: `BATON_REQUIRE_BROWSER=1 pytest -q tests/test_task_search.py`.
+Never run a bare `pytest -q` in the foreground of an agent's terminal while
+investigating a hang; start it in the background with its output in a file.

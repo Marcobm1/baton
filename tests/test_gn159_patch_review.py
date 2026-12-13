@@ -15,6 +15,7 @@ from baton import pr_patch
 from baton.i18n import strings
 from test_next_step import _app, task
 from test_pr_patch import HEAD, FakeGitHub, _setup
+from browser_proxy import serve_from
 
 # ------------------------------------------------------------------ line numbers
 
@@ -204,10 +205,7 @@ def test_notes_filter_and_follow_up_link_in_a_browser_at_360px(tmp_path, monkeyp
                        "patch": "@@ -0,0 +1 @@\n+def test(): pass"})
     client, _store = _setup(tmp_path, monkeypatch, fake)
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
-                      body=res.content)
+    serve = serve_from(client)
 
     with pw.sync_playwright() as driver:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL")

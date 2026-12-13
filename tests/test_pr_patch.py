@@ -17,6 +17,7 @@ from baton.github import API, Hub
 from baton.i18n import strings
 from baton.task_store import Task, TaskStore
 from baton.web import create_app
+from browser_proxy import serve_from
 
 HEAD = "a" * 40
 BASE = "b" * 40
@@ -256,10 +257,7 @@ def test_patch_view_in_a_browser_at_360px(tmp_path, monkeypatch):
     fake.files[0]["patch"] += "\n" + long_line
     client, _store = _setup(tmp_path, monkeypatch, fake)
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
-                      body=res.content)
+    serve = serve_from(client)
 
     with pw.sync_playwright() as driver:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL")
@@ -312,10 +310,7 @@ def test_viewed_marks_and_sticky_header_in_a_browser_at_360px(tmp_path, monkeypa
     fake.files[0]["patch"] = "@@ -1,80 +1,80 @@\n" + "\n".join(f"+line number {i}" for i in range(80))
     client, _store = _setup(tmp_path, monkeypatch, fake)
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
-                      body=res.content)
+    serve = serve_from(client)
 
     with pw.sync_playwright() as driver:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL")

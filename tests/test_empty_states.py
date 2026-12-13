@@ -16,6 +16,7 @@ from baton.task_store import Task
 from baton.web import create_app
 from test_models import model_item, write_config
 from test_visual_smoke import LOW_CONTRAST_BUTTONS
+from browser_proxy import serve_from
 
 
 def _empty_app(tmp_path: Path, monkeypatch, *, lang: str = "en", chat_scratch: str = ""):
@@ -191,11 +192,7 @@ def test_empty_states_browser_interactions_and_contrast(tmp_path, monkeypatch):
     app = _empty_app(tmp_path, monkeypatch, lang="es")
     client = TestClient(app)
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, content=route.request.post_data,
-                             headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
-                      body=res.content)
+    serve = serve_from(client)
 
     with pw.sync_playwright() as driver:
         channel = os.environ.get("PLAYWRIGHT_CHANNEL")

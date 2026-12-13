@@ -19,6 +19,7 @@ from baton.github import Hub
 from baton.task_store import Task
 from baton.web import create_app
 from test_task_map import MAP_STATUS, _make_project
+from browser_proxy import serve_from
 
 PAGES = ("/", "/p/me/demo", "/p/me/demo?tab=map", "/tasks", "/tasks/new", "/tasks/demo-failed",
          "/quotas", "/models", "/tools", "/machines", "/chat", "/notes", "/ranking", "/townhall")
@@ -69,11 +70,7 @@ def test_every_page_renders_cleanly(tmp_path, monkeypatch):
              finished_at=now - 300),
     ])
 
-    def serve(route):
-        res = client.request(route.request.method, route.request.url, content=route.request.post_data,
-                             headers=route.request.headers)
-        route.fulfill(status=res.status_code, content_type=res.headers.get("content-type", "text/plain"),
-                      body=res.content)
+    serve = serve_from(client)
 
     problems = []
     with pw.sync_playwright() as driver:

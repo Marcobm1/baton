@@ -8,6 +8,7 @@ from baton.config import Settings
 from baton.status import parse
 from baton.web import create_app
 from test_chat_browser import chromium  # noqa: F401
+from browser_proxy import serve_from
 
 
 @pytest.mark.parametrize("width", [320, 1280])
@@ -26,10 +27,7 @@ def test_project_details_follow_the_project(tmp_path, monkeypatch, chromium, wid
     monkeypatch.setattr(github.Hub, "load", load)
     client = TestClient(create_app(Settings(data_dir=tmp_path, lang="es", self_update=False)))
 
-    def serve(route):
-        response = client.get(route.request.url)
-        route.fulfill(status=response.status_code, body=response.content,
-                      content_type=response.headers.get("content-type", "text/plain"))
+    serve = serve_from(client)
 
     browser, expect = chromium
     context = browser.new_context(viewport={"width": width, "height": 800})

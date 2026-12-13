@@ -165,3 +165,53 @@ about 14 minutes on Marco's PC, and after five merges in a day (drafts, task
 cards, notification settings, Docker watch) the update to `cf73234` passed the
 limit and rolled back ("pytest -q timed out"). The limit only stops a hung run;
 GN-122 is the real fix (a faster suite).
+
+A hang no longer reaches this limit: each test has its own 180-second limit
+(GN-212, [testing.md](testing.md#time-limit-per-test)), so a stuck test fails
+the run in about 3 minutes with its stack in the output.
+
+## Why new tasks get 503 during verification, and a proposal (GN-212, 2026-12-13)
+
+**What happens now.** `check()` calls `runner.reserve_update()`, which succeeds
+only when no local task is running or queued and no Town Hall session or
+managed worker is busy. From then until the restart (or the rollback) the
+runner's `_updating` flag is set: `submit_batch()` raises `UpdateInProgress`,
+and the routes for new tasks, project checklist runs, Town Hall sessions and
+workers answer HTTP 503 with "Updating Huo. Retry when validation finishes." The dispatcher also
+starts nothing while the flag is set. On 2026-12-12 and 13 a hung test kept
+that flag up for the full 30 minutes, twice.
+
+**Why it was built that way.** Three reasons, in order of weight:
+
+1. *A validated update ends with a restart.* A task that started during the
+   verification would be killed half way by the graceful shutdown. Reserving
+   an empty queue first means no running work is ever interrupted.
+2. *Code on disk is not the code running.* After `git pull` the checkout holds
+   the new commit while the process still runs the old one (see "Code on disk
+   newer than the running process"); a rollback moves it back. Work started
+   then would mix the two.
+3. *The checkout itself is moving.* A task on Baton's own repository shares the
+   clone the updater pulls and may reset; the git lock keeps single commands
+   safe, but not a whole task that spans the pull, the tests and a rollback.
+
+**Could new tasks simply wait in the queue?** Yes, for local tasks. The
+dispatcher already skips queued tasks while `_updating` is set, and the queue
+is stored in SQLite and survives a restart (`test_web_restart_keeps_queued_tasks`).
+All three reasons are about *starting* work, not about accepting it. Proposal:
+
+- `submit_batch()` saves the tasks as `queued` during an update instead of
+  raising, with a short note ("Starts after Huo's update"); the page and the
+  API answer as for any queued task, not 503.
+- After a rollback, `release_update()` calls `dispatch()` so the waiting tasks
+  start at once; after a restart the new process starts them as it already
+  does for any queued task (they then run on the new code, which is what the
+  owner wanted when the update was validated).
+- Town Hall sessions, managed workers and colleague turns start at once by
+  design, so they keep the 503 (or get their own queue later).
+- Nothing changes for `reserve_update()`: it still waits for an empty queue
+  before the next update, so a busy queue still postpones updates ("busy").
+
+Cost: a task submitted during a verification may start up to the length of the
+run later (about 3 minutes now; at most 30 if something else is slow), and the
+queue counter on the page must say why it waits. Not changed in GN-212: it
+changes how Huo behaves and is the owner's decision (GN-213 in `STATUS.md`).

@@ -68,7 +68,7 @@ def test_a_part_sends_only_the_terms_it_shows(tmp_path):
     assert data["terms"]["mutable"]["other"] == ""                 # same name in both languages: shown once
     assert data["lang"] == ["en", "es"]                            # the example course is in English
     assert data["t"] == {"close": "Cerrar", "related": "Relacionados", "open": "Ver en el glosario",
-                         "add": "Añadir al repaso", "added": "Añadido al repaso",
+                         "add": "Añadir al repaso", "added": "En tu repaso", "notice": "«%s» añadido al repaso",
                          "failed": "No se pudo añadir. Inténtalo de nuevo."}
     assert data["add"] == "/learn/review/add-term"                 # LE-14: "Add to review" on the card
     assert '<script src="/static/learn.js?v=' in page

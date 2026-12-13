@@ -317,10 +317,12 @@ class PartRenderer:
             terms[term.id] = {"name": name, "other": other, "def": term.definition, "see": see,
                               "url": library_url("", term.id)}
         # LE-14: the card links to the glossary and can add the term to the review queue.
+        # LE-15: once added, the card says "In your review" and a short notice says it happened.
         return {"lang": [first_lang, second_lang], "terms": terms, "add": "/learn/review/add-term",
                 "t": {"close": self.t["learn_close"], "related": self.t["learn_related"],
                       "open": self.t["learn_see_glossary"], "add": self.t["learn_add_review"],
-                      "added": self.t["learn_added_review"], "failed": self.t["learn_add_review_failed"]}}
+                      "added": self.t["learn_in_review"], "notice": self.t["learn_notice_added"],
+                      "failed": self.t["learn_add_review_failed"]}}
 
     def check(self, question: Question) -> str:
         """LE-04: a check in a part, answered and graded in the page.

@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Learn quick search with Ctrl+K (search button on a phone) over topics, parts, terms and papers, and short notices for "saved" and "added to review" ([notes](docs/learn-redesign.md#built-le-15-2026-12-13)).
 - 2026-12-13: Paper and Night on every page of Huo: one token file, Poppins and Lora, sentence-case labels, states apart in lightness, Auto/Paper/Night everywhere ([notes](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 - 2026-12-13: Learn shows seen and demonstrated: one rule in `learn_mastery.py`, rings with both arcs, the subject page with its path of topics ([notes](docs/learn-redesign.md#built-le-13-2026-12-13)).
-- 2026-12-13: Learn reading mode on phone and PC: read line, term sheet, the stop, three columns, "Aa" sizes, focus mode, notes, position ([notes](docs/learn-redesign.md#built-le-14-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -66,9 +66,6 @@ links:
   ([why](docs/learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
   Recommended: claude-code, sonnet, medium
 
-- [ ] [LE-15] Quick search with Ctrl+K and short notices (after: LE-12)
-  They replace LE-14's inline "Guardadas" (notes) and "Añadido al repaso" (term card).
-  Recommended: claude-code, opus, medium
 - [ ] [LE-16] The continue card names the section he was in (after: LE-14)
   `learn_home.continue_card`: for a part with a stored position (`learn_reading`), name its section, not the phase.
   Check: a unit test and the `/learn` page test.
@@ -88,9 +85,9 @@ links:
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 
 ## Log
+- 2026-12-13 (claude-code): LE-15. `learn_search.py`, `/learn/search.json` (ETag), `learn-search.js` (hands off to Huo's Ctrl+K search), `LearnNotice`; Playwright 320/380/1280 both modes. Marco's course: 77 KB index, ~1 ms per key, read-only.
 - 2026-12-13 (claude-code): DS-02. Every page in Paper and Night (class on `<html>`, tokens, fonts, radii), states by lightness, accent-text on tints, mode Auto/Paper/Night; offline page and manifest read the token file; Playwright 320/380/1280 both modes. Marco's course: 22 pages fit, read-only.
 - 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.
 - 2026-12-13 (claude-code): LE-14. `learn_part.html`, `learn_reading.py` (notes, positions), add-term, stop with go=next; Playwright 320 to 1280. Marco's course: 15 parts fit, read-only.
 - 2026-12-13 (claude-code): LE-12. Paper and Night tokens and fonts, Learn's own shell, new home, study time per day, contrast tests. Marco's course: 36 pages at 320/380/1280 in both modes, no overflow or contrast miss, read-only.
 - 2026-12-13 (claude): Learn redesign approved by Marco from mockups: docs/learn-redesign.md, tasks LE-12 to LE-15, DS-01 and DS-02. No code.
-- 2026-12-13 (claude-code): CI fix for LE-09: the browser tests tick the "reference" option's radio, not the label's centre, where the term's button sat on Linux at 1280 px.

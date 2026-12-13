@@ -103,7 +103,7 @@
     }
 
     function addButton(id) {
-      if (added[id]) return el("span", "learn-pop-added", t.added || "Added");
+      if (added[id]) return el("span", "learn-pop-added", t.added || "In your review");
       var button = el("button", "learn-pop-add", t.add || "Add to review");
       button.type = "button";
       button.addEventListener("click", function () {
@@ -115,9 +115,10 @@
         }).then(function (response) {
           if (!response.ok) throw new Error("HTTP " + response.status);
           added[id] = true;
-          var done = el("span", "learn-pop-added", t.added || "Added");
-          done.setAttribute("role", "status");
+          // LE-15: the card keeps a quiet state; the short notice (learn-shell.js) says it happened.
+          var done = el("span", "learn-pop-added", t.added || "In your review");
           button.replaceWith(done);
+          if (window.LearnNotice && t.notice) window.LearnNotice.show(t.notice.replace("%s", (terms[id] || {}).name || id));
           if (pop.contains(document.activeElement) || document.activeElement === document.body) pop.focus({preventScroll: true});
         }).catch(function (err) {
           console.warn("Learn: term not added to review", err && err.message);
@@ -744,11 +745,21 @@
     if (notes) {
       var area = notes.querySelector("textarea");
       var status = notes.querySelector(".learn-notes-status");
-      var kept = area.value, wait = null;
-      var sendNotes = function (keepalive) {
+      // LE-15: "Notes saved" is a short notice (learn-shell.js), given when he presses the
+      // button or leaves the field; the quiet save while he pauses typing only marks it as
+      // owed, so a screen reader is not interrupted at every pause. A failure stays here.
+      var kept = area.value, wait = null, owed = false;
+      var saved = function () {
+        owed = false;
+        if (window.LearnNotice) window.LearnNotice.show(notes.getAttribute("data-msg-saved"));
+      };
+      var sendNotes = function (keepalive, tell) {
         clearTimeout(wait);
         var text = area.value;
-        if (text === kept) return Promise.resolve(true);
+        if (text === kept) {
+          if (tell && owed) saved();
+          return Promise.resolve(true);
+        }
         return fetch(notes.action, {
           method: "POST", keepalive: !!keepalive, credentials: "same-origin",
           headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf(), "Accept": "application/json"},
@@ -756,7 +767,8 @@
         }).then(function (response) {
           if (!response.ok) throw new Error("HTTP " + response.status);
           kept = text;
-          if (status) status.textContent = notes.getAttribute("data-msg-saved");
+          if (status) status.textContent = "";
+          if (tell) saved(); else owed = true;
           return true;
         }).catch(function (err) {
           console.warn("Learn: notes not saved", err && err.message);
@@ -766,15 +778,15 @@
       };
       notes.addEventListener("submit", function (event) {
         event.preventDefault();
-        if (area.value === kept && status) status.textContent = notes.getAttribute("data-msg-saved");
-        sendNotes(false);
+        if (area.value === kept) { saved(); return; }
+        sendNotes(false, true);
       });
       area.addEventListener("input", function () {
         if (status) status.textContent = "";
         clearTimeout(wait);
-        wait = setTimeout(function () { sendNotes(false); }, SAVE_AFTER_MS);
+        wait = setTimeout(function () { sendNotes(false, false); }, SAVE_AFTER_MS);
       });
-      area.addEventListener("blur", function () { sendNotes(false); });
+      area.addEventListener("blur", function () { sendNotes(false, true); });
       window.addEventListener("pagehide", function () { sendNotes(true); });
     }
   }

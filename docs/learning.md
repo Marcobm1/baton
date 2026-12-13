@@ -678,6 +678,19 @@ A part is the reading screen of [learn-redesign.md](learn-redesign.md)
   also when the address names a section.
 - **Notes** are plain text, shown escaped in a textarea, never rendered as Markdown.
 
+## Quick search (LE-15, 2026-12-13)
+
+`GET /learn/search.json` is the index the quick search (Ctrl+K) matches in the browser
+(`learn_search.py`, `static/learn-search.js`; the design decisions are in
+[learn-redesign.md](learn-redesign.md#built-le-15-2026-12-13)). It is built from the
+loaded course, never from the files, and holds only what Learn's pages already show:
+the titles of topics and parts with their topic and subject, both names of each glossary
+term (not the definition), and each paper's title, authors and year, with the page
+address of each. No file name, rubric path or answer goes in. It is a read, like any
+page; `Cache-Control: private, no-cache` and an ETag let the browser keep its copy and
+get a 304 while the course is unchanged. Everything it draws goes in with
+`textContent`.
+
 ## Security
 
 The content is written by people and by agents, and a topic can embed HTML. So:
@@ -733,6 +746,8 @@ facts against Pyodide's and NumPy's current documentation before Marco decides.
 - `/learn/library/<kind>` and `/learn/library/<kind>/<id>`: filter and search;
   each entry lists the topics that cite it (built, LE-03).
 - `/learn/review`: what is due today (built, [LE-09](#review-queue-le-09-2026-12-13)).
+- Ctrl+K on any Learn page (the search button on a phone): topics, parts, glossary terms
+  and papers ([LE-15](#quick-search-le-15-2026-12-13)).
 
 Follow [learn-redesign.md](learn-redesign.md) (Paper and Night) and Marco's standing
 rules: no emoji, no uppercase monospace labels, no help text for what is obvious, phone first.

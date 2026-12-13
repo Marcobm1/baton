@@ -90,7 +90,7 @@
   {{ L.resources(resources) }}
   <section class="learn-notes" id="learn-notes">
     <form method="post" action="{{ topic_href }}/note/{{ part.id }}" data-learn-notes
-          data-msg-saved="{{ t.learn_notes_saved }}" data-msg-failed="{{ t.learn_notes_failed }}">
+          data-msg-saved="{{ t.learn_notice_saved }}" data-msg-failed="{{ t.learn_notes_failed }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <label class="learn-rail-title" for="learn-notes-text">{{ t.learn_notes }}</label>
       <textarea id="learn-notes-text" name="text" rows="4" maxlength="{{ max_note }}">{{ note.text if note else '' }}</textarea>

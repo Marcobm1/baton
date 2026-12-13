@@ -166,9 +166,10 @@ def test_reading_a_part(chromium, served, width, scheme):  # noqa: F811
             page.locator(".learn-rail a.learn-pill", has_text="mutable").click()
             expect(page.locator(".learn-pop-title")).to_have_text("mutable")
             page.screenshot(path=ARTIFACTS / f"learn-reading-card-{scheme}.png")
-        # "Add to review": the term waits for tomorrow; the card says so.
+        # "Add to review": the term waits for tomorrow; the card says so (LE-15: and a short notice).
         page.locator(".learn-pop-add").click()
-        expect(page.locator(".learn-pop-added")).to_have_text(ES["learn_added_review"])
+        expect(page.locator(".learn-pop-added")).to_have_text(ES["learn_in_review"])
+        expect(page.locator("[data-learn-notice]")).to_contain_text(ES["learn_notice_added"].split("%s")[1])
         assert ReviewStore(data_dir, zone="Europe/Madrid").card("term", "", "", page.locator(
             "[aria-expanded=true][data-term]").first.get_attribute("data-term")) is not None
         page.keyboard.press("Escape")
@@ -220,7 +221,8 @@ def test_reading_a_part(chromium, served, width, scheme):  # noqa: F811
         # Notes: kept in the background and there again after a reload.
         notes = page.locator("#learn-notes-text")
         notes.fill("Una lista guarda referencias.")
-        expect(page.locator(".learn-notes-status")).to_have_text(ES["learn_notes_saved"], timeout=5000)
+        page.locator(".learn-notes button[type=submit]").click()        # LE-15: the notice says it
+        expect(page.locator("[data-learn-notice]")).to_have_text(ES["learn_notice_saved"], timeout=5000)
         assert ReadingStore(data_dir).note(SUBJECT_ID, TOPIC_ID, PART1_ID).text == "Una lista guarda referencias."
         page.reload()
         expect(page.locator("#learn-notes-text")).to_have_value("Una lista guarda referencias.")

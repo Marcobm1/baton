@@ -315,7 +315,8 @@ def test_add_to_review_puts_the_term_in_box_0_for_tomorrow(tmp_path):
 
 def test_every_reading_string_is_in_both_languages():
     keys = [k for k in EN if k.startswith(("learn_stop", "learn_size", "learn_focus", "learn_notes", "learn_resume",
-                                           "learn_add_review", "learn_added_review"))]
+                                           "learn_add_review", "learn_in_review", "learn_notice",
+                                           "learn_search"))]
     keys += ["learn_copy", "learn_see_glossary", "learn_read_share", "learn_back_topic", "learn_topic_index",
              "learn_where", "learn_terms_part", "learn_topic_line"]
     assert len(keys) > 25

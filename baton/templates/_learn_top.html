@@ -17,6 +17,7 @@
 {%- elif name == 'subjects' %}<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.3 8.5 4.5 8.5-4.5"/>
 {%- elif name == 'review' %}<path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2"/><path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2"/><path d="M17.8 3.4v3.7h-3.7"/><path d="M6.2 20.6v-3.7h3.7"/>
 {%- elif name == 'back' %}<path d="M15 5l-7 7 7 7"/>
+{%- elif name == 'search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>
 {%- elif name == 'close' %}<path d="M6 6l12 12M18 6 6 18"/>
 {%- elif name == 'library' %}<path d="M3.5 9 12 4.2 20.5 9z"/><path d="M6 9.5v9M10 9.5v9M14 9.5v9M18 9.5v9"/><path d="M3.5 19.5h17"/>
 {%- endif %}</svg>
@@ -44,6 +45,10 @@
     {% endif %}
     <div class="learn-top-end">
       {{ conn_status('learn') }}
+      {# LE-15: quick search. Ctrl+K (Cmd+K on a Mac) everywhere; this button on a phone.
+         Hidden until static/learn-search.js runs: without scripts there is nothing to open. #}
+      <button type="button" class="learn-search-button" data-learn-search-open hidden aria-haspopup="dialog"
+              aria-controls="learn-search" aria-label="{{ t.learn_search }}" title="{{ t.learn_search }}">{{ learn_icon('search') }}</button>
       {# The mode: Auto follows the system; Paper and Night are Huo's light and dark choices
          (theme.js keeps them and marks the pressed one; base.html sets it before the first paint). #}
       <div class="learn-aa" data-learn-aa>
@@ -75,3 +80,24 @@
           title="{{ t.learn_focus_leave }}">{{ learn_icon('close') }}</button>
   {% endif %}
 </header>
+{#- LE-15: the quick search over topics, parts, glossary terms and papers (static/learn-search.js,
+    index from GET /learn/search.json), and the one polite live region for short notices
+    ("Notes saved", "Added to review"; static/learn-shell.js). The region is in the page from
+    the start, empty, because a live region added with its text already in it is often not read. -#}
+<dialog class="learn-search" id="learn-search" aria-label="{{ t.learn_search }}"
+        data-index="/learn/search.json" data-loading="{{ t.learn_search_loading }}" data-failed="{{ t.learn_search_failed }}"
+        data-none="{{ t.learn_search_none }}" data-one="{{ t.learn_search_one }}" data-many="{{ t.learn_search_many }}"
+        data-all="{{ t.learn_search_all }}" data-app="{{ t.learn_search_app }}"
+        data-group-topics="{{ t.learn_search_topics }}" data-group-parts="{{ t.learn_search_parts }}"
+        data-group-terms="{{ t.learn_search_terms }}" data-group-papers="{{ t.learn_search_papers }}">
+  <div class="learn-search-head">
+    {{ learn_icon('search') }}
+    <input type="search" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="go"
+           placeholder="{{ t.learn_search_hint }}" aria-label="{{ t.learn_search_hint }}" role="combobox"
+           aria-controls="learn-search-list" aria-expanded="true" aria-autocomplete="list">
+    <button type="button" class="learn-search-close" aria-label="{{ t.learn_search_close }}" title="{{ t.learn_search_close }}">{{ learn_icon('close') }}</button>
+  </div>
+  <p class="learn-search-status" role="status" aria-live="polite" aria-atomic="true"></p>
+  <div class="learn-search-list" id="learn-search-list" role="listbox" aria-label="{{ t.learn_search }}"></div>
+</dialog>
+<div class="learn-notice" data-learn-notice role="status" aria-live="polite" aria-atomic="true"></div>

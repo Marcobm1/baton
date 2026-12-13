@@ -3,18 +3,14 @@
 {#- One template for a topic and its steps: view is topic | part | reading-check | exercises | quiz. -#}
 {% set topic_href = '/learn/' ~ subject.id ~ '/' ~ topic.id %}
 {% set heading = step.title if step else topic.title %}
+{% set learn_section = 'subjects' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ heading }} · {{ t.learn_nav }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
-{% block mobile_loc -%}
-  {% if view == 'topic' %}<a class="mobile-loc-parent" href="/learn/{{ subject.id }}">{{ subject.title }}</a>
-  {% else %}<a class="mobile-loc-parent" href="{{ topic_href }}">{{ topic.title }}</a>{% endif %}
-  <span class="mobile-loc-sep" aria-hidden="true">›</span>
-  <span class="mobile-loc-cur">{{ heading }}</span>
-{%- endblock %}
 {% block main %}
-<section class="learn learn-topic-page">
+{# LE-12: a step of the topic is study time (learn_time.py); the topic's own page is not. #}
+<section class="learn learn-topic-page"{% if view != 'topic' %} data-learn-study="/learn/study-time"{% endif %}>
 <div class="page-head page-head-back">
   {% if view == 'topic' %}<a class="back-link" href="/learn/{{ subject.id }}">← {{ subject.title }}</a>
   {% else %}<a class="back-link" href="{{ topic_href }}">← {{ topic.title }}</a>{% endif %}

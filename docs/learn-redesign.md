@@ -198,3 +198,51 @@ key idea in Lora 21. Right, 230 to 290 wide: "Términos de esta parte" as pills
 (13px, 1px line, fully rounded), the open term card, "Recursos" as links, a
 labelled notes box of four rows, and "Preguntar sobre esta parte" as a secondary
 button.
+
+## Built (LE-12, 2026-12-13)
+
+- **Tokens:** `baton/static/paper-night.css`, every role of the table under its own
+  name, Paper and Night. They act on a page whose `<html>` has the class
+  `paper-night` (only Learn today); DS-02 adds the class to the other pages. Inside
+  that scope Huo's own tokens (`--bg`, `--panel`, `--ink`, `--primary`...) point at
+  these roles, so Huo's buttons, fields and dialogs drawn inside Learn match it.
+  `tests/test_learn_contrast.py` checks the file against the table above and every
+  text and background pair `learn.css` uses at 4.5:1 in both modes; the browser test
+  measures every text on every Learn page (`tests/test_learn_shell_browser.py`).
+- **Fonts:** `baton/static/fonts/`, latin subsets from Google Fonts with every
+  Spanish letter checked; sources, versions and hashes in
+  [dependencies.md](dependencies.md#fonts-for-paper-and-night-le-12-2026-12-13).
+- **Shell:** `templates/_learn_top.html`, home in `learn.html` (data from
+  `learn_home.py`), study time in `learn_time.py` and `static/learn-shell.js`
+  ([how it is measured](learning.md#study-time-le-12-2026-12-13)).
+
+Decided while building, where this document was silent or open:
+
+1. **The mode is Huo's theme choice.** Paper is "light" and Night is "dark" in the
+   same `baton-theme` key, so one choice holds in Learn and, after DS-02, in Huo;
+   nothing is renamed. Until DS-02 a Huo page shows its old light or dark look.
+2. **"Aa" sets only the mode** for now. The three reading sizes belong to the
+   reading screens (LE-14).
+3. **"Asignaturas" goes to the subject cards on Inicio** (`/learn#subjects`): the
+   document has no separate list of subjects. It is the current section on a
+   subject's and a topic's pages. "Biblioteca" opens the glossary.
+4. **On a wide screen the four sections sit in the header**, after "Aprender": the
+   document gives the phone bar and the reading top bar, not the other screens on a PC.
+5. **Continue card:** "the section he is in" is the phase ("Teoría, fase 1 de 4"):
+   the position inside a part is not stored until LE-14. For a step that is not a
+   part, the line under the title is "topic · subject". A phase the topic does not
+   have is a dashed segment.
+6. **The review tile is always there**, at 0 and quiet when nothing is due, so the
+   two tiles stay side by side.
+7. **A subject cannot start yet** when it is `planned` or `blocked`, or has no topic
+   with content. Its 13px line is its status and "n de m temas con contenido".
+8. **The ring until LE-13** is the old number, steps done over steps in the topics
+   with content, in `learn_home.subject_ring`, the one function LE-13 replaces.
+9. **The week** runs Monday to Sunday; the bars scale to the busiest day and today's
+   column has an outline (a shape, not a colour).
+10. **Connection:** nothing shows while connected; the amber notice appears only when
+    Huo cannot be reached. Huo's "needs you" notices are not shown inside Learn.
+11. **Callouts:** "Idea clave" is the key-idea box; the two warnings use the review
+    tint; the side note and the habit are plain cards. The title always says which.
+12. **Home's heading** (the course title) is for screen readers only: the screen
+    starts with the continue card.

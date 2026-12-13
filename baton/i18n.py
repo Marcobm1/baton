@@ -1509,6 +1509,17 @@ STRINGS = {
         "learn_review_show": "Show the answer", "learn_review_knew": "I knew it", "learn_review_missed": "I didn't",
         "learn_review_tomorrow": "It comes back tomorrow.", "learn_review_in_days": "It comes back in %s days.",
         "learn_review_learned": "Learned: it leaves the review queue.",
+        # LE-12: Learn's own shell and the overview (docs/learn-redesign.md).
+        "learn_home": "Home", "learn_sections": "Learn sections", "learn_back_to_app": "Back to {app}",
+        "learn_mode": "Mode", "learn_mode_auto": "Auto", "learn_mode_paper": "Paper", "learn_mode_night": "Night",
+        "learn_home_continue": "Continue where you left off", "learn_home_start": "Start here",
+        "learn_part_n_of": "part %s of %s", "learn_about_minutes": "about %s min",
+        "learn_in_phase": "%s, phase %s of 4", "learn_phase_progress": "%s: %s of %s",
+        "learn_review_today": "Today's review", "learn_time_week": "Study this week", "learn_time_h_min": "%s h %s min",
+        "learn_day_0": "Monday", "learn_day_1": "Tuesday", "learn_day_2": "Wednesday", "learn_day_3": "Thursday",
+        "learn_day_4": "Friday", "learn_day_5": "Saturday", "learn_day_6": "Sunday",
+        "learn_mastery_total": "Mastery of the whole", "learn_topics_content": "%s of %s topics have content",
+        "learn_percent": "%s%%",
     },
     "es": {
         "create_next": "Crear siguiente tarea",
@@ -3008,6 +3019,17 @@ STRINGS = {
         "learn_review_show": "Ver la respuesta", "learn_review_knew": "Lo sabía", "learn_review_missed": "No lo sabía",
         "learn_review_tomorrow": "Vuelve mañana.", "learn_review_in_days": "Vuelve dentro de %s días.",
         "learn_review_learned": "Aprendida: sale de la cola de repaso.",
+        # LE-12: Learn's own shell and the overview (docs/learn-redesign.md).
+        "learn_home": "Inicio", "learn_sections": "Secciones de Aprender", "learn_back_to_app": "Volver a {app}",
+        "learn_mode": "Modo", "learn_mode_auto": "Auto", "learn_mode_paper": "Papel", "learn_mode_night": "Noche",
+        "learn_home_continue": "Sigue donde lo dejaste", "learn_home_start": "Empieza aquí",
+        "learn_part_n_of": "parte %s de %s", "learn_about_minutes": "unos %s min",
+        "learn_in_phase": "%s, fase %s de 4", "learn_phase_progress": "%s: %s de %s",
+        "learn_review_today": "Repaso de hoy", "learn_time_week": "Estudio esta semana", "learn_time_h_min": "%s h %s min",
+        "learn_day_0": "lunes", "learn_day_1": "martes", "learn_day_2": "miércoles", "learn_day_3": "jueves",
+        "learn_day_4": "viernes", "learn_day_5": "sábado", "learn_day_6": "domingo",
+        "learn_mastery_total": "Dominio del total", "learn_topics_content": "%s de %s temas con contenido",
+        "learn_percent": "%s %%",
     },
 }
 

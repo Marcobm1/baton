@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
 updated: 2026-12-13
-updated_by: claude
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Learn is its own place in Paper and Night: own header and sections, Lora/Poppins/IBM Plex Mono served by Huo, new home with continue card, review, study time and subject rings ([notes](docs/learn-redesign.md#built-le-12-2026-12-13)).
 - 2026-12-13: Learn: review queue in Leitner boxes (1, 3, 7, 16, 35 days) for missed questions and their terms, `/learn/review` with term cards, count on `/learn` ([notes](docs/learning.md#review-queue-le-09-2026-12-13)).
 - 2026-12-13: Learn: answers to reading checks and exercises corrected by Claude Code with no tools, saved per attempt; "Ask about this part" opens the chat with the part attached ([notes](docs/learning.md#how-an-answer-is-corrected-le-08-2026-12-13)).
-- 2026-12-13: Learn: widgets in sandboxed frames, served only from their topic folder with a CSP that blocks every request ([notes](docs/learning.md#built-le-05-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -66,19 +66,18 @@ links:
   ([why](docs/learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
   Recommended: claude-code, sonnet, medium
 
-- [ ] [LE-12] Learn as its own place: Paper and Night tokens, fonts, shell and home
-  Follow [learn-redesign.md](docs/learn-redesign.md). Playwright at 380 and 1280 px, both modes.
-  Recommended: claude-code, opus, high
 - [ ] [LE-13] Seen and demonstrated progress, and the subject page (after: LE-12)
-  The rule in one function, tested. Rings on home and subject; the path of topics.
+  The rule in one function, tested: replace `learn_home.subject_ring` (today steps done over steps) and draw the seen
+  arc in the `ring` macro of `_learn.html`. Rings on home and subject; the subject page's path of topics. Check: unit
+  tests of the rule, the contrast tests, Playwright 380/1280 in both modes.
   Recommended: claude-code, opus, high
 - [ ] [LE-14] Reading mode on phone and PC (after: LE-12)
   As in [learn-redesign.md](docs/learn-redesign.md). No horizontal overflow at 320 px on the real content.
+  Add the three reading sizes to the "Aa" panel (`_learn_top.html`; LE-12 built only the mode) and store the position in a part.
   Recommended: claude-code, opus, high
 - [ ] [LE-15] Quick search with Ctrl+K and short notices (after: LE-12)
   Recommended: claude-code, opus, medium
 ### Design system (DS)
-- [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night
 - [ ] [DS-02] Paper and Night on every page of Huo (after: DS-01, LE-12)
   Page by page, layouts kept. Update [design.md](docs/design.md). Contrast test for every token pair.
   Recommended: claude-code, opus, high
@@ -97,9 +96,9 @@ links:
 - 2026-12-08 (Marco): Confirm leaves the host as option B, with the five recommended answers ([doc](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)).
 
 ## Log
+- 2026-12-13 (claude-code): LE-12. Paper and Night tokens and fonts, Learn's own shell, new home, study time per day, contrast tests. Marco's course: 36 pages at 320/380/1280 in both modes, no overflow or contrast miss, read-only.
 - 2026-12-13 (claude): Learn redesign approved by Marco from mockups: docs/learn-redesign.md, tasks LE-12 to LE-15, DS-01 and DS-02. No code.
 - 2026-12-13 (claude-code): CI fix for LE-09: the browser tests tick the "reference" option's radio, not the label's centre, where the term's button sat on Linux at 1280 px.
 - 2026-12-13 (claude-code): LE-09. `learn_review.py`, `learn_reviews` and `learn_review_log` tables, `/learn/review` (questions, then term cards), count on `/learn`, `AppContext.learn_clock`, his time zone; Playwright 380/1280. Marco's course: 132 questions, 73 terms, read-only.
 - 2026-12-13 (claude-code): LE-08. `learn_correct.py`, `learn_submissions` table, answer forms, Claude Code `--tools ""` corrector (prompt on stdin, nonce-fenced data), waiting/resend, polling, "Ask about this part". Marco's course: 4 rubrics, read-only.
 - 2026-12-13 (claude-code): LE-05. `learn_widgets.py`, widget route, `<iframe sandbox="allow-scripts">` with `?theme=`, one message shape clamped, Playwright sandbox/CSP/message tests. Marco's 10 widgets: no errors at 380 px, read-only.
-- 2026-12-13 (claude-code): LE-04. `learn_progress.py`, 3 tables in `db.py`, graded checks (JSON + no-script form), mark read/done, quiz with score and misses, soft gates, `/learn/progress.json`, Playwright 380/1280. Marco's course: 82 checks and 3 quizzes, read-only.

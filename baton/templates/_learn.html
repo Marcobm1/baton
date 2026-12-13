@@ -115,3 +115,31 @@
 </p>
 {% endif %}
 {%- endmacro %}
+
+{# LE-12: a topic's four phases as four segments (filled, partly filled, empty; a phase the
+   topic does not have is dashed). The words are in the label, not only in the fill. #}
+{% macro phase_bar(phases) -%}
+{%- set words = [] %}
+{%- for bar in phases %}{% set _ = words.append(t.learn_phase_progress|format(bar.title, bar.done, bar.total) if bar.total else bar.title ~ ': ' ~ t.learn_phase_none) %}{% endfor %}
+<div class="learn-phase-bar" role="img" aria-label="{{ words|join(' · ') }}">
+  {% for bar in phases %}<span class="learn-phase-seg{% if not bar.total %} is-none{% endif %}"><span style="width: {{ bar.percent }}%"></span></span>{% endfor %}
+</div>
+{%- endmacro %}
+
+{# LE-12: a subject's ring: the share as an arc on a track, the number inside. ``percent``
+   none: the subject cannot start yet (a muted ring and a dash). LE-13 draws the seen arc. #}
+{% macro ring(percent, size=56, stroke=5) -%}
+{%- set r = (size - stroke) / 2 %}{% set c = 2 * 3.14159265 * r %}{% set mid = size / 2 %}
+<span class="learn-ring{% if percent is none %} is-off{% endif %}" style="width: {{ size }}px; height: {{ size }}px">
+  <svg viewBox="0 0 {{ size }} {{ size }}" width="{{ size }}" height="{{ size }}" aria-hidden="true">
+    <circle class="learn-ring-track" cx="{{ mid }}" cy="{{ mid }}" r="{{ r }}" fill="none" stroke-width="{{ stroke }}"/>
+    {%- if percent %}
+    <circle class="learn-ring-arc" cx="{{ mid }}" cy="{{ mid }}" r="{{ r }}" fill="none" stroke-width="{{ stroke }}"
+            stroke-linecap="round" stroke-dasharray="{{ '%.2f'|format(c * percent / 100) }} {{ '%.2f'|format(c) }}"
+            transform="rotate(-90 {{ mid }} {{ mid }})"/>
+    {%- endif %}
+  </svg>
+  {% if percent is none %}<span class="learn-ring-n" aria-hidden="true">–</span>
+  {% else %}<span class="learn-ring-n">{{ t.learn_percent|format(percent) }}</span>{% endif %}
+</span>
+{%- endmacro %}

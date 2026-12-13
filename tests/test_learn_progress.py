@@ -203,15 +203,18 @@ def test_reading_check_and_exercises_are_marked_done(tmp_path):
 def test_continue_is_the_next_unfinished_step_and_progress_shows_per_subject_and_topic(tmp_path):
     client = make_client(tmp_path)
     home = main_of(client.get("/learn").text)
-    assert f'class="learn-continue" href="{PART1}"' in home and EN["learn_start"] in home
-    assert "learn-progress" not in home        # nothing studied: no bars
+    assert f'<a class="learn-continue" href="{PART1}">{EN["learn_start"]}</a>' in home
+    assert '<span class="learn-ring-n">0%</span>' in home        # nothing studied
     mark(client, "part", "01-what-a-list-holds")
     home = main_of(client.get("/learn").text)
-    cont = home[home.index('class="learn-continue"'):]
-    assert cont.startswith(f'class="learn-continue" href="{PART2}"') and EN["learn_continue"] in cont[:300]
-    assert "Copies" in cont[:400]
-    # 2 parts, the reading check, 1 exercise and the quiz: 5 steps.
-    assert home.count(EN["learn_steps_done"] % (1, 5)) == 2       # the subject and its topic
+    card = home[home.index('class="learn-continue-card"'):home.index("</section>")]
+    assert f'<a class="learn-continue" href="{PART2}">{EN["learn_continue"]}</a>' in card
+    assert "Copies" in card and EN["learn_home_continue"] in card
+    assert EN["learn_part_n_of"] % (2, 2) in card
+    # The four phases: theory half read, the rest empty (in words for screen readers).
+    assert EN["learn_phase_progress"] % ("Theory", 1, 2) in card and 'style="width: 50.0%"' in card
+    # 2 parts, the reading check, 1 exercise and the quiz: 5 steps; 1 done is 20 % (until LE-13).
+    assert '<span class="learn-ring-n">20%</span>' in home
     assert EN["learn_steps_done"] % (1, 5) in main_of(client.get(SUBJECT).text)
     topic = main_of(client.get(TOPIC).text)
     assert f'<a class="btn" href="{PART2}">{EN["learn_continue"]}</a>' in topic
@@ -220,6 +223,7 @@ def test_continue_is_the_next_unfinished_step_and_progress_shows_per_subject_and
     mark(client, "exercise", "01-shopping-list")
     home = main_of(client.get("/learn").text)
     assert f'class="learn-continue" href="{TOPIC}/phase/reading-check"' in home
+    assert EN["learn_in_phase"] % ("Reading check", 2) in home
     mark(client, "reading-check", "reading-check")
     assert f'class="learn-continue" href="{TOPIC}/phase/quiz"' in main_of(client.get("/learn").text)
 

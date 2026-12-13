@@ -22,8 +22,14 @@
       if (text) text.textContent = label;
     });
   }
-  // theme-color follows Huo's own choice, not just the system's (GN-147).
+  // theme-color follows Huo's own choice, not just the system's (GN-147). The two
+  // colours come from the page's own light and dark tags (Learn has its own, LE-12).
   var COLORS = { light: "#faf9f5", dark: "#0c0c0d" };
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+    var media = m.getAttribute("media") || "";
+    if (/light/.test(media)) COLORS.light = m.getAttribute("content");
+    else if (/dark/.test(media)) COLORS.dark = m.getAttribute("content");
+  });
   function paintThemeColor(theme) {
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
       if (!m.dataset.media) m.dataset.media = m.getAttribute("media") || "";

@@ -198,6 +198,16 @@ _SCHEMA_SQL = (
         correct INTEGER NOT NULL,
         reviewed_at REAL NOT NULL
     )""",
+    # LE-12: study time (learn_time.py). One row per page view of a part, a phase or the
+    # review: its active seconds (capped) and the day it began in his time zone.
+    """CREATE TABLE IF NOT EXISTS learn_study_time (
+        view TEXT PRIMARY KEY,
+        day TEXT NOT NULL,
+        seconds INTEGER NOT NULL,
+        started_at REAL NOT NULL,
+        updated_at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_study_time_day ON learn_study_time(day)",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

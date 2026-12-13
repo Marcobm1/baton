@@ -346,3 +346,7 @@ to these IDs; agents do not need to read it.
 - [x] [LE-05] 2026-12-13 Widgets in sandboxed frames (after: LE-02)
 - [x] [LE-08] 2026-12-13 Reading checks and exercises corrected in the chat (after: LE-04)
 - [x] [LE-09] 2026-12-13 Review queue with spaced repetition (after: LE-04)
+- [x] [LE-12] 2026-12-13 Learn as its own place: Paper and Night tokens, fonts, shell and home
+
+### Design system (DS)
+- [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night

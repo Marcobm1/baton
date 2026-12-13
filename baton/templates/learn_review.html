@@ -2,17 +2,13 @@
 {% import "_learn.html" as L with context %}
 {#- LE-09: what is due today, one card at a time: questions first, then terms.
     Every step is a plain form or link, so it works without scripts. -#}
+{% set learn_section = 'review' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ t.learn_review }} · {{ t.learn_nav }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
-{% block mobile_loc -%}
-  <a class="mobile-loc-parent" href="/learn">{{ t.learn_nav }}</a>
-  <span class="mobile-loc-sep" aria-hidden="true">›</span>
-  <span class="mobile-loc-cur">{{ t.learn_review }}</span>
-{%- endblock %}
 {% block main %}
-<section class="learn learn-review-page">
+<section class="learn learn-review-page" data-learn-study="/learn/study-time">
 <div class="page-head page-head-back">
   <a class="back-link" href="/learn">← {{ course.title or t.learn_nav }}</a>
 </div>

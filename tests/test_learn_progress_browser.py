@@ -118,11 +118,12 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         assert _fits(page), width
         page.screenshot(path=ARTIFACTS / f"learn-quiz-score-{width}.png", full_page=True)
 
-        # /learn: progress bars and Continue at the next step still open.
+        # /learn: the subject's ring (2 of 5 steps until LE-13) and Continue at the next step still open.
         page.goto(BASE + "/learn")
         expect(page.locator(".learn-continue")).to_have_attribute("href", PART2)
-        expect(page.locator(".learn-continue-label")).to_have_text(ES["learn_continue"])
-        expect(page.locator(".learn-subject .learn-progress").first).to_contain_text("2 de 5 pasos")
+        expect(page.locator(".learn-continue")).to_have_text(ES["learn_continue"])
+        expect(page.locator(".learn-continue-label")).to_have_text(ES["learn_home_continue"])
+        expect(page.locator(".learn-subject .learn-ring-n").first).to_have_text("40 %")
         assert _fits(page), width
         page.screenshot(path=ARTIFACTS / f"learn-progress-{width}.png", full_page=True)
 

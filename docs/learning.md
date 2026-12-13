@@ -615,6 +615,43 @@ Every one of the 132 questions (form and graded) and 73 term cards, the longest 
 fit 380 px with no console error; the queue of 205 cards was computed in 19 ms and `/learn/review` drew in
 at most 82 ms; the folder was unchanged.
 
+## Learn as its own place (LE-12, 2026-12-13)
+
+The look and the screens follow [learn-redesign.md](learn-redesign.md); the decisions
+taken while building it are listed there under [Built](learn-redesign.md#built-le-12-2026-12-13).
+In short: every `/learn` page draws its own header ("Aprender", the four sections,
+"Aa", "Volver a Huo") instead of Huo's sidebar and tab bar (`templates/_learn_top.html`,
+included by `base.html` when the page's `nav` is `learn`). Huo's session, form token,
+connection status and its "Why can't I reach Huo?" sheet stay, because the page is
+still drawn by `base.html`; only the navigation changes.
+
+### Study time (LE-12, 2026-12-13)
+
+"Study time this week" on `/learn` counts **active reading time only**:
+
+- **Where:** a part, the reading check, the exercises, the quiz and the review (the
+  pages marked `data-learn-study`). The overview, a subject, a topic's own page and
+  the library do not count: they are for finding things, not for studying them.
+- **When:** `static/learn-shell.js` adds one second while the page is visible and he
+  did something on it (scroll, key, touch, pointer, typing) in the last 2 minutes.
+  A tab in the background, a locked phone or a page left open while he is away
+  stops counting. Two minutes because a dense paragraph can take that long with no
+  scroll; longer would count a coffee break.
+- **Cap:** 90 minutes per page view (one load of a page). The longest part of his
+  course says 55 minutes, so a slow, real reading still fits; a page forgotten open
+  with the pointer resting on it adds at most that.
+- **How it is stored:** the page sends its view's total (a random id per load) every
+  minute while it counts and when it is hidden or left (`fetch` with `keepalive`,
+  so the last report survives the navigation), with the `X-Baton-CSRF` header. The
+  server (`learn_time.py`, table `learn_study_time`) keeps the highest total it was
+  told per view, never above the cap and never faster than the clock since the view
+  began, so a repeat or a forged number cannot inflate it. A view counts for the
+  day it began, in his time zone; the week is Monday to Sunday.
+- **What it is not:** it does not know whether he understood anything, and time in a
+  widget's frame counts only while it is within 2 minutes of his last input on the
+  page itself (the frame's events do not reach the page). It is in the progress
+  export (`study_time`).
+
 ## Security
 
 The content is written by people and by agents, and a topic can embed HTML. So:
@@ -662,7 +699,8 @@ facts against Pyodide's and NumPy's current documentation before Marco decides.
 
 ## Pages
 
-- `/learn`: subjects with progress, and "continue" (the next unfinished step) (built, LE-04).
+- `/learn`: continue where he left off, today's review, study time this week, and every
+  subject with its ring (built, LE-04; redrawn in [LE-12](learn-redesign.md#built-le-12-2026-12-13)).
 - `/learn/<subject>`: goal, requirements, topics (planned ones are listed, greyed).
 - `/learn/<subject>/<topic>`: the four phases; parts one at a time, with a stop at
   the end of each; resources of the topic at the side (below, on a phone).
@@ -670,8 +708,8 @@ facts against Pyodide's and NumPy's current documentation before Marco decides.
   each entry lists the topics that cite it (built, LE-03).
 - `/learn/review`: what is due today (built, [LE-09](#review-queue-le-09-2026-12-13)).
 
-Follow `docs/design.md`: no emoji, no uppercase monospace labels, no help text for
-what is obvious, near-black dark theme, phone first.
+Follow [learn-redesign.md](learn-redesign.md) (Paper and Night) and Marco's standing
+rules: no emoji, no uppercase monospace labels, no help text for what is obvious, phone first.
 
 ## Later ideas
 

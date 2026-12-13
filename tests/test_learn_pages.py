@@ -88,9 +88,10 @@ def test_learn_entry_in_the_sidebar_and_the_more_sheet(tmp_path, lang, label):
     assert f'href="/learn" title="{label}"' in nav_of(page)
     sheet = page[page.index('id="tab-more-sheet"'):]
     assert 'href="/learn"' in sheet[:sheet.index("</div>")]
+    # LE-12: inside /learn, Learn's own header replaces Huo's navigation.
     learn = client.get("/learn").text
-    assert 'href="/learn" title="%s" aria-label="%s" aria-current="page"' % (label, label) in learn
-    assert f'<span class="mobile-loc-cur">{label}</span>' in learn
+    assert '<nav id="side-nav"' not in learn and 'class="tab-bar"' not in learn
+    assert '<a class="learn-brand" href="/learn">' in learn and f"<span>{label}</span></a>" in learn
 
 
 def test_a_folder_that_does_not_load_has_no_entry_but_the_page_says_why(tmp_path):
@@ -137,18 +138,19 @@ def test_problems_in_one_part_show_the_first_ones_and_the_rest_still_works(tmp_p
 
 def test_overview_lists_subjects_topics_status_and_where_to_continue(tmp_path):
     body = main_of(make_client(tmp_path, EXAMPLE, "es").get("/learn").text)
-    assert "<h1>Example course</h1>" in body
+    assert '<h1 class="learn-sr">Example course</h1>' in body
     # Nothing studied yet: "Start" leads to the first part (LE-04 makes it the next step).
-    cont = body[body.index('class="learn-continue"'):]
-    assert cont.startswith(f'class="learn-continue" href="{PART1}"')
-    assert ES["learn_start"] in cont[:400] and "Lists: names, objects and copies" in cont[:400]
+    card = body[body.index('class="learn-continue-card"'):body.index("</section>")]
+    assert f'<a class="learn-continue" href="{PART1}">{ES["learn_start"]}</a>' in card
+    assert ES["learn_home_start"] in card and "Lists: names, objects and copies" in card
     assert f'<a class="learn-subject-link" href="{SUBJECT}">Python basics</a>' in body
     assert '<a class="learn-subject-link" href="/learn/02-statistics">Statistics for data</a>' in body
     assert f'learn-status-planned">{ES["learn_subject_planned"]}<' in body
     assert f'learn-status-active">{ES["learn_subject_active"]}<' in body
-    # The planned topic is listed, greyed and not a link.
-    planned = re.search(r'<li class="learn-topic is-planned"><span>Mean, median and spread</span>', body)
-    assert planned and 'href="/learn/02-statistics/' not in body
+    # LE-12: the planned subject cannot start: a muted card, a dash, no segments and no topic links.
+    stats = body[body.index('<li class="learn-subject is-off">'):]
+    assert 'class="learn-ring is-off"' in stats and "learn-topic-segs" not in stats
+    assert ES["learn_topics_content"] % (0, 1) in stats and 'href="/learn/02-statistics/' not in body
 
 
 def _continue(course):
@@ -228,7 +230,7 @@ def test_part_page_header_navigation_and_stop(tmp_path):
     pager = body[body.index('class="learn-pager"'):]
     assert f'href="{TOPIC}"><span class="learn-pager-dir">← Anterior</span>' in pager
     assert f'href="{PART2}" rel="next"' in pager
-    assert f'<a class="mobile-loc-parent" href="{TOPIC}">Lists: names, objects and copies</a>' in page
+    assert f'<a class="back-link" href="{TOPIC}">← Lists: names, objects and copies</a>' in page
     second = main_of(client.get(PART2).text)
     assert f'href="{PART1}" rel="prev"' in second and f'href="{TOPIC}/phase/reading-check" rel="next"' in second
     quiz = main_of(client.get(f"{TOPIC}/phase/quiz").text)

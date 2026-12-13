@@ -1,14 +1,10 @@
 {% extends "base.html" %}
 {% import "_learn.html" as L with context %}
+{% set learn_section = 'subjects' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ subject.title }} · {{ t.learn_nav }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
-{% block mobile_loc -%}
-  <a class="mobile-loc-parent" href="/learn">{{ t.learn_nav }}</a>
-  <span class="mobile-loc-sep" aria-hidden="true">›</span>
-  <span class="mobile-loc-cur">{{ subject.title }}</span>
-{%- endblock %}
 {% block main %}
 <section class="learn learn-subject-page">
 <div class="page-head page-head-back"><a class="back-link" href="/learn">← {{ t.learn_nav }}</a></div>

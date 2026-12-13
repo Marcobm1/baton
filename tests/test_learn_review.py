@@ -290,7 +290,8 @@ def test_a_term_whose_names_or_definition_changed_starts_again(tmp_path, course_
 
 def test_learn_shows_the_number_due_once_something_is_in_the_queue(tmp_path):
     client, clock = client_at(tmp_path)
-    assert "learn-review-card" not in client.get("/learn").text
+    home = html.unescape(main_of(client.get("/learn").text))
+    assert 'class="learn-review-card is-quiet" href="/learn/review"' in home and EN["learn_review_none"] in home
     page = main_of(client.get("/learn/review").text)
     assert EN["learn_review_none"] in page and EN["learn_review_how"] in page
     send_check(client, CHECK1, [1])

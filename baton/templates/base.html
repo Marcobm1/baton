@@ -1,13 +1,19 @@
 {% if not live_only -%}
 <!doctype html>
-<html lang="{{ lang }}">
+{# LE-12: Learn is its own place, in Paper and Night (docs/learn-redesign.md). #}
+<html lang="{{ lang }}"{% if nav == 'learn' %} class="paper-night"{% endif %}>
 <head>
   <meta name="huo-csrf" content="{{ csrf }}">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
+  {% if nav == 'learn' %}
+  <meta name="theme-color" content="#F3EEE3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+  {% else %}
   <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0c0c0d" media="(prefers-color-scheme: dark)">
+  {% endif %}
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -32,6 +38,13 @@
   <link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v={{ css_v }}">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v={{ css_v }}">
   <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
+  {% if nav == 'learn' %}
+  {# The two faces every Learn page shows first; the rest load when used. #}
+  <link rel="preload" href="/static/fonts/lora-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/poppins-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/paper-night.css?v={{ css_v }}">
+  <script src="/static/learn-shell.js?v={{ css_v }}" defer></script>
+  {% endif %}
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
   {% if nav in ('projects','tasks','chat') %}<link rel="stylesheet" href="/static/daily.css?v={{ css_v }}">{% endif %}
@@ -133,6 +146,10 @@
 {% set tab_keys = ['projects', 'tasks', 'chat', 'quotas'] %}
 {% set nav_label = namespace(text=title) %}
 {% for key, href, label in sections %}{% if key == nav %}{% set nav_label.text = label %}{% endif %}{% endfor %}
+{% if nav == 'learn' %}
+<div class="learn-shell">
+  {% include "_learn_top.html" %}
+{% else %}
 <div class="shell" data-needs-you="{{ needs_keys|join(' ') }}" data-needs-fmt="{{ t.needs_you_badge }}" data-needs-toast="{{ t.needs_you_toast }}" data-needs-open="{{ t.needs_you_open }}">
   <aside class="sidebar">
     <div class="side-top">
@@ -186,10 +203,12 @@
       </button>
     </div>
   </header>
+{% endif %}
 
   {% if code_stale() %}<a class="stale-code" href="/machines#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
   <main>{% endif %}{% block main %}{% endblock %}{% if not live_only %}</main>
 
+  {% if nav != 'learn' %}
   <nav class="tab-bar" aria-label="{{ t.nav_panel }}">
     {% for key, href, label in sections if key in tab_keys %}
     <a href="{{ href }}" {% if key == 'tasks' %}aria-label="{{ needs_label(key, label) }}" data-needs-label="{{ label }}" {% endif %}{% if nav == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == 'tasks' %}{{ needs_badge('tab-badge') }}{% endif %}</a>
@@ -203,6 +222,7 @@
       </div>
     </details>
   </nav>
+  {% endif %}
 </div>
 {# GN-151: "Why can't I reach Huo?", opened from the connection dot and filled by static/live.js. #}
 <dialog id="conn-sheet" class="conn-sheet" aria-labelledby="conn-sheet-title"

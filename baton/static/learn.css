@@ -173,6 +173,14 @@ p.learn-meta { margin: 4px 0; }
 .learn-ring-arc { stroke: var(--accent); }
 .learn-ring-n { position: relative; font: 600 14px/1 var(--font-ui); color: var(--text); font-variant-numeric: tabular-nums; }
 .learn-ring.is-off .learn-ring-n { color: var(--text-muted); }
+/* LE-13: seen is a lighter arc under the accent arc of demonstrated (lightness, not hue alone). */
+.learn-ring-seen { stroke: var(--seen); }
+.learn-ring.is-big .learn-ring-mid { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.learn-ring.is-big .learn-ring-n { font-size: 26px; }
+.learn-ring-word { font: 500 11px/1 var(--font-ui); color: var(--text-muted); }
+.learn-mastery-bar { position: relative; }
+.learn-mastery-bar > span { position: absolute; left: 0; top: 0; }
+.learn-mastery-bar > span.is-seen { background: var(--seen); }
 .learn-export { margin: 26px 0 0; font-size: 14px; }
 
 @media (min-width: 900px) {
@@ -182,20 +190,77 @@ p.learn-meta { margin: 4px 0; }
   .learn-subjects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* --- topic lists (the subject page; LE-13 redraws it as the path) ------------------------------ */
-.learn-topics, .learn-part-list { list-style: none; margin: 0; padding: 0; }
-.learn-topic { padding: 10px 0; border-top: 1px solid var(--line); }
-.learn-topic:first-child { border-top: 0; }
-.learn-topic-link { display: inline-block; padding: 6px 0; font-weight: 600; font-size: 16px; }
-.learn-topic-summary { margin: 4px 0; color: var(--text-secondary); }
-.is-planned, .is-planned > span:first-child { color: var(--text-muted); }
-.learn-topic.is-planned > span:first-child { border-bottom: 1px dashed var(--outline); }
+/* --- a subject (LE-13): the ring with its legend, the goal, what counts, the path ------------------ */
+.learn-subject-page { max-width: 700px; margin: 0 auto; }
+.learn-subject-top { display: flex; align-items: center; gap: 6px; margin: -6px 0 6px -10px; }
+.learn-back-square { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; color: var(--text); }
+.learn-back-square:hover { background: var(--surface-strong); }
+.learn-subject-n { margin: 0; color: var(--text-muted); font-size: 14px; }
+.learn .learn-subject-h1 { font: 600 28px/1.2 var(--font-reading); margin: 0 0 18px; }
+.learn-mastery { display: flex; align-items: center; gap: 20px; margin: 0 0 22px; }
+.learn-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  font-size: 14px; color: var(--text-secondary); }
+.learn-legend li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.learn-legend-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.learn-legend-dot.is-seen { background: var(--seen); }
+.learn-legend-n { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.learn-legend .learn-legend-topics { color: var(--text-muted); font-size: 13px; }
+.learn-goal { margin: 0 0 8px; font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+.learn-subject-facts { margin: 0 0 8px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
+.learn-counts { margin: 14px 0 22px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.learn-counts h2 { margin: 0 0 6px; font: 600 15px/1.3 var(--font-ui); }
+.learn-counts ul { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 4px;
+  font-size: 13px; line-height: 1.55; color: var(--text-secondary); }
 
-.learn-facts { display: grid; gap: 10px; margin: 0 0 18px; max-width: 700px; padding: 16px 20px;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
-.learn-facts dt { color: var(--text-muted); font-size: 13px; }
-.learn-facts dd { margin: 2px 0 0; color: var(--text); }
-.learn-subject-page .learn-topics { max-width: 700px; }
+/* The path: 30 px numbered circles on a 2 px line. Current: accent fill; complete: tint and
+   accent ring; open: an outline; planned: dashed. They differ in fill or line, not hue alone. */
+.learn-path { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+/* The 2 px line joins each circle to the next one; the circles sit on top of it. */
+.learn-path-item:not(:last-child)::before { content: ""; position: absolute; left: 14px; top: 22px; bottom: -34px; width: 2px;
+  background: var(--line-strong); }
+.learn-path-item { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: start; }
+.learn-path-n { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; margin-top: 7px;
+  background: var(--ground); border: 1.5px solid var(--outline); color: var(--text-secondary);
+  font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.learn-path-item.is-current .learn-path-n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.learn-path-item.is-complete .learn-path-n { background: var(--accent-tint); border: 2px solid var(--accent); color: var(--accent-text); }
+.learn-path-item.is-planned .learn-path-n { border-style: dashed; color: var(--text-muted); }
+.learn-path-item.is-current .learn-path-n { margin-top: 13px; }
+.learn-path-body { min-width: 0; display: flex; flex-direction: column; gap: 0; padding: 0; }
+.learn-path-body p { margin: 0; }
+.learn-path-title { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none;
+  font: 600 16px/1.3 var(--font-ui); overflow-wrap: anywhere; }
+a.learn-path-title:hover { text-decoration: underline; }
+/* Not a link, so no 44 px target: its first line sits level with the circle. */
+.learn-path-item.is-planned .learn-path-title { min-height: 0; padding-top: 12px; font-weight: 500; font-size: 15px;
+  color: var(--text-secondary); }
+.learn-path-line { color: var(--text-muted); font-size: 13px; }
+.learn-path-card { gap: 0; padding: 6px 16px 14px; background: var(--surface-strong); border: 1px solid var(--line); border-radius: 16px; }
+.learn-path-card .learn-path-title { font-size: 17px; }
+.learn-path-phases { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.learn-path-phase { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: start; }
+.learn-path-dot { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 9px; border-radius: 50%;
+  border: 1.5px solid var(--outline); color: var(--text-secondary); font: 600 12px/1 var(--font-ui); }
+.learn-path-phase.is-full .learn-path-dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.learn-path-phase.is-none .learn-path-dot { border-style: dashed; color: var(--text-muted); }
+.learn-path-phase-body { min-width: 0; display: flex; flex-direction: column; }
+.learn-path-phase-body > a, .learn-path-phase-name { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -10px;
+  color: var(--text); font-size: 15px; text-decoration: none; }
+.learn-path-phase-body > a:hover { text-decoration: underline; }
+.learn-path-phase.is-none .learn-path-phase-name { color: var(--text-muted); }
+.learn-path-detail { color: var(--text-muted); font-size: 13px; }
+.learn-path-bar { display: block; height: 5px; margin: 6px 0 2px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.learn-path-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.learn-shell a.learn-path-due { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; color: var(--review);
+  font-size: 13px; font-weight: 600; }
+.learn-path-close { margin: 18px 0 0; color: var(--text-muted); font-size: 13px; }
+@media (max-width: 359.98px) {
+  .learn-mastery { gap: 14px; }
+}
+
+/* A topic's list of parts; something planned is muted. */
+.learn-part-list { list-style: none; margin: 0; padding: 0; }
+.is-planned, .is-planned > span:first-child { color: var(--text-muted); }
 
 /* --- a topic and its steps -------------------------------------------------------------------- */
 .learn-layout { display: grid; gap: 24px; }
@@ -398,8 +463,7 @@ details.learn-stop-back > summary::before { content: none; }
   font-variant-numeric: tabular-nums; vertical-align: middle; }
 .learn-progress-bar { display: inline-block; width: 88px; height: 5px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .learn-progress-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
-.learn-subject-progress, .learn-topic-progress { margin: 6px 0 0; }
-.learn-topic .learn-progress { margin-left: 6px; }
+.learn-topic-progress { margin: 6px 0 0; }
 .learn-read-tag { color: var(--text-muted); font-size: 13px; }
 .learn-part-list li.is-read > a { color: var(--text-secondary); }
 

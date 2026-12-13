@@ -170,16 +170,18 @@ def test_continue_skips_planned_and_done_topics(course_copy):
 def test_subject_page(tmp_path):
     client = make_client(tmp_path, EXAMPLE)
     body = html.unescape(main_of(client.get(SUBJECT).text))
-    assert "<h1>Python basics</h1>" in body
-    assert "Read and write small Python programs" in body
+    assert '<h1 class="learn-subject-h1">Python basics</h1>' in body
+    assert EN["learn_subject_n_of"] % (1, 2) in body
+    assert '<p class="learn-goal">Read and write small Python programs' in body
     assert ('<a class="learn-ref learn-ref-entry" href="/learn/library/resources/fluent-python" '
             'data-ref="book:fluent-python">Fluent Python (2nd ed.)</a>') in body
-    assert "The lists exercise is done and corrected." in body and "2026-12-13" in body
-    assert f'href="{TOPIC}">Lists: names, objects and copies</a>' in body
-    assert "2 parts · 15 min" in body
+    assert f'{EN["learn_closes_when"]}: The lists exercise is done and corrected.' in body
+    assert f'<a class="learn-path-title" href="{TOPIC}">Lists: names, objects and copies</a>' in body
     stats = html.unescape(main_of(client.get("/learn/02-statistics").text))
     assert '<a href="/learn/01-python-basics">Python basics</a>' in stats          # requires
-    assert '<li class="learn-topic is-planned"><span>Mean, median and spread</span>' in stats
+    assert EN["learn_subject_n_of"] % (2, 2) + " · " + EN["learn_subject_planned"] in stats
+    planned = stats[stats.index('<li class="learn-path-item is-planned">'):]
+    assert '<p class="learn-path-title">Mean, median and spread</p>' in planned and EN["learn_no_content"] in planned
     assert client.get("/learn/03-nothing").status_code == 404
 
 

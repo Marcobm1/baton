@@ -838,6 +838,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-13 (baton status compact)
 
 ### Log
+- 2026-12-13 (claude-code): LE-08. `learn_correct.py`, `learn_submissions` table, answer forms, Claude Code `--tools ""` corrector (prompt on stdin, nonce-fenced data), waiting/resend, polling, "Ask about this part". Marco's course: 4 rubrics, read-only.
 - 2026-12-13 (claude-code): LE-05. `learn_widgets.py`, widget route, `<iframe sandbox="allow-scripts">` with `?theme=`, one message shape clamped, Playwright sandbox/CSP/message tests. Marco's 10 widgets: no errors at 380 px, read-only.
 - 2026-12-13 (claude-code): LE-04. `learn_progress.py`, 3 tables in `db.py`, graded checks (JSON + no-script form), mark read/done, quiz with score and misses, soft gates, `/learn/progress.json`, Playwright 380/1280. Marco's course: 82 checks and 3 quizzes, read-only.
 - 2026-12-13 (claude-code): LE-03. `[[id]]` popover/bottom sheet (`static/learn.js`), `[[kind:id]]` links, `/learn/library/...` lists and entries, topic resources include cited entries, reserved subject names. Checked on Marco's course read-only.
@@ -853,6 +854,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-10 (claude-code): GN-210: `owner_actions` in `Status.to_dict`, `/api/needs` in `READ_ONLY_PATHS` and the Machines hint; tests in `tests/test_gn210_api_needs.py`. Renumbered the GN-207 live check to GN-211.
 
 ### Done recently
+- 2026-12-13: Learn: review queue in Leitner boxes (1, 3, 7, 16, 35 days) for missed questions and their terms, `/learn/review` with term cards, count on `/learn` ([notes](docs/learning.md#review-queue-le-09-2026-12-13)).
 - 2026-12-13: Learn: answers to reading checks and exercises corrected by Claude Code with no tools, saved per attempt; "Ask about this part" opens the chat with the part attached ([notes](docs/learning.md#how-an-answer-is-corrected-le-08-2026-12-13)).
 - 2026-12-13: Learn: widgets in sandboxed frames, served only from their topic folder with a CSP that blocks every request ([notes](docs/learning.md#built-le-05-2026-12-13)).
 - 2026-12-13: Learn: checks graded on the server, the topic quiz one question at a time, progress in SQLite, "Continue", JSON export ([notes](docs/learning.md#built-le-04-2026-12-13)).

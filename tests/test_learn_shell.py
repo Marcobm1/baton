@@ -14,6 +14,7 @@ import pytest
 
 from baton import learn_time
 from baton.learn_home import continue_card, subject_ring
+from baton.learn_mastery import course_evidence, course_scores
 from baton.learn_progress import Snapshot, continue_unit, course_progress
 from baton.learn_time import CAP_SECONDS, StudyTime
 from baton.learning import load_course
@@ -120,19 +121,19 @@ def test_fonts_are_served(tmp_path):
 
 # --- the home screen ------------------------------------------------------------------------------
 
-def test_subject_ring_until_le13_is_steps_done_and_a_planned_subject_cannot_start(course_copy):  # noqa: F811
+def test_subject_ring_is_demonstrated_and_a_planned_subject_cannot_start(course_copy):  # noqa: F811
     course = load_course(EXAMPLE)
-    progress = course_progress(course, Snapshot(), TITLES)
+    scores = course_scores(course_evidence(course, Snapshot(), set()))
     python, stats = course.subjects
-    ring = subject_ring(python, progress)
-    assert (ring.percent, ring.startable, ring.with_content, ring.topics) == (0, True, 1, 1)
+    ring = subject_ring(python, scores)
+    assert (ring.percent, ring.seen, ring.startable, ring.with_content, ring.topics) == (0, 0, True, 1, 1)
     assert [(s.title, s.percent, s.planned) for s in ring.segments] == [("Lists: names, objects and copies", 0.0, False)]
-    off = subject_ring(stats, progress)
+    off = subject_ring(stats, scores)
     assert (off.percent, off.startable, off.segments) == (None, False, [])
     # Blocked by hand: it cannot start either, whatever its topics hold.
     edit(course_copy, "subjects/01-python-basics/subject.yml", "status: active", "status: blocked")
     blocked = load_course(course_copy)
-    assert subject_ring(blocked.subjects[0], course_progress(blocked, Snapshot(), TITLES)).percent is None
+    assert subject_ring(blocked.subjects[0], course_scores(course_evidence(blocked, Snapshot(), set()))).percent is None
 
 
 def test_continue_card_says_where_and_how_long():

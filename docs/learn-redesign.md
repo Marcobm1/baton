@@ -236,8 +236,8 @@ Decided while building, where this document was silent or open:
    two tiles stay side by side.
 7. **A subject cannot start yet** when it is `planned` or `blocked`, or has no topic
    with content. Its 13px line is its status and "n de m temas con contenido".
-8. **The ring until LE-13** is the old number, steps done over steps in the topics
-   with content, in `learn_home.subject_ring`, the one function LE-13 replaces.
+8. **The ring until LE-13** was the old number, steps done over steps in the topics
+   with content; LE-13 replaced it with demonstrated and seen (below).
 9. **The week** runs Monday to Sunday; the bars scale to the busiest day and today's
    column has an outline (a shape, not a colour).
 10. **Connection:** nothing shows while connected; the amber notice appears only when
@@ -309,3 +309,55 @@ Decided while building, where this document was silent or open:
 14. **Resources** in the rail are the topic's: a part has no list of its own.
 15. **Motion:** the sheet slides up in 180 ms, a graded question and the offer fade in
     over 160 ms; under `prefers-reduced-motion` no animation or transition runs in Learn.
+
+## Built (LE-13, 2026-12-13)
+
+- **The rule:** `baton/learn_mastery.py`. `topic_score` and `subject_score` are pure
+  functions over counts (`TopicEvidence`); `topic_evidence` gathers the counts from the
+  stored rows. Home's rings and topic segments (`learn_home.subject_ring`), the subject
+  page and the reading outline all call it, so one number shows everywhere.
+  `COUNT_PLANNED_TOPICS = True` is the one switch for Marco's open question: set it to
+  `False` and a subject is the mean over its topics with content only (the "what counts"
+  card follows it).
+- **Subject page:** `templates/learn_subject.html`, data from `learn_home.subject_path`
+  and `current_topic`; styles under "a subject (LE-13)" in `static/learn.css`.
+- **Checked** with `tests/test_learn_mastery.py` (the rule and the pages) and, in Chromium
+  at 320, 380 and 1280 px in both modes, `tests/test_learn_mastery_browser.py`. Marco's
+  course (home, the 6 subject pages, 3 parts) fits at 320, 380 and 1280 px in Paper and Night with no
+  text under 4.5:1 (read-only, progress in a temporary folder, on 2026-12-13).
+
+Decided while building, where this document was silent or open:
+
+1. **"Right" is the latest answer** to a check question: a right answer missed later no
+   longer counts, as a miss sends it to review. Reviews (LE-09) are not answers here.
+2. **"Corrected" is any correction that came back**, whatever it says: the verdict
+   (Produced, Partial, Missing) is free text from the corrector, not data Baton can trust.
+   "Mark as done" by hand without a correction is not demonstrated. An exercise counts
+   by the share of exercises with a correction.
+3. **The quiz** counts all 20 points when its best finished attempt reached 80 %, compared
+   in whole numbers (79 of 100 is not 80 %); an open attempt does not count.
+4. **Theory with no check question** has nothing to demonstrate, so it is a missing phase
+   and its 40 points go to the others. A topic with nothing to demonstrate at all is 0.
+5. **Seen** is parts read over written parts in a topic; a planned part is not counted,
+   a topic with no written part is 0 seen. Only planned topics follow the switch.
+6. **Shown numbers are rounded down**, so "100 %" appears only when everything is done.
+7. **Both rings draw the seen arc** under the accent arc, home's 56 px ones too (the
+   "two numbers, one ring" rule); each ring's accessible name says both numbers. The
+   outline's 5 px bar draws seen under demonstrated the same way.
+8. **The current topic** on the path is the one of this subject studied last with a step
+   still open, else its first open topic (as "Continue", inside one subject); a subject
+   with every topic finished has no current card. Topics marked `planned` or `done` in the
+   content are never current.
+9. **Circles on the path:** current is an accent fill, finished (100 % demonstrated) a tint
+   with an accent ring, open an outline, planned dashed: fill and line differ, not only hue.
+   A phase dot is filled when all its points are demonstrated, dashed when the topic lacks it.
+10. **The phase rows** say what is missing: theory "n of m read · n of m questions right" with
+    the 5 px bar of parts read; the reading check corrected, waiting or not sent; exercises
+    "n of m corrected"; the quiz's best and "counts from 80 %".
+11. **"Due for review"** is a line on any topic with questions due today, not only the
+    current one (terms have no topic, so they are not counted there).
+12. **Kept from the old subject page:** "Requires" and the book, as one muted line under the
+    goal, and the status after "Subject n of m" when it is not active. The start date and
+    each topic's parts and minutes left the page: the design does not have them.
+13. **A subject that cannot start** still shows its real numbers on its own page (usually 0);
+    on home it keeps LE-12's dash.

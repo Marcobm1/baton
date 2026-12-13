@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% import "_learn.html" as L with context %}
+{#- LE-13: a subject (docs/learn-redesign.md, "Subject"): the 112 px ring with seen under
+    demonstrated and both numbers in its name, the legend, the goal, what counts as mastery,
+    and the path of topics with the four phases of the current one. Nothing is locked: every
+    topic with content is a link, and the numbers say what is missing. -#}
 {% set learn_section = 'subjects' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ subject.title }} · {{ t.learn_nav }}{% endblock %}
@@ -7,34 +11,84 @@
 <script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
 {% block main %}
 <section class="learn learn-subject-page">
-<div class="page-head page-head-back"><a class="back-link" href="/learn">← {{ t.learn_nav }}</a></div>
-<div class="page-head">
-  <div>
-    <h1>{{ subject.title }}</h1>
-    <p>{{ L.status('subject', subject.status) }}</p>
-    {% set totals = subject_totals[subject.id] %}
-    {% if totals[0] %}<p class="learn-subject-progress">{{ L.progress_bar(totals[0], totals[1]) }}</p>{% endif %}
-  </div>
+<div class="learn-subject-top">
+  <a class="learn-back-square" href="/learn" aria-label="{{ t.learn_back_home }}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <p class="learn-subject-n">{{ t.learn_subject_n_of|format(number, course.subjects|length) }}{% if subject.status and subject.status != 'active' %} · {{ t['learn_subject_' ~ subject.status] }}{% endif %}</p>
+</div>
+<h1 class="learn-subject-h1">{{ subject.title }}</h1>
+
+<div class="learn-mastery">
+  {{ L.ring(demonstrated, seen, size=112, stroke=9, caption=t.learn_mastery_word) }}
+  <ul class="learn-legend">
+    <li><span class="learn-legend-dot" aria-hidden="true"></span><span>{{ t.learn_legend_demonstrated }}</span> <span class="learn-legend-n">{{ t.learn_percent|format(demonstrated) }}</span></li>
+    <li><span class="learn-legend-dot is-seen" aria-hidden="true"></span><span>{{ t.learn_legend_seen }}</span> <span class="learn-legend-n">{{ t.learn_percent|format(seen) }}</span></li>
+    {% if numbers.topics %}<li class="learn-legend-topics">{{ t.learn_topics_content|format(numbers.with_content, numbers.topics) }}</li>{% endif %}
+  </ul>
 </div>
 
-<dl class="learn-facts">
-  <div><dt>{{ t.learn_goal }}</dt><dd>{{ subject.goal }}</dd></div>
-  {% if subject.requires %}
-  <div><dt>{{ t.learn_requires }}</dt><dd>
-    {% for other_id in subject.requires %}{% set other = course.subject(other_id) %}
-    <a href="/learn/{{ other_id }}">{{ other.title if other else other_id }}</a>{% if not loop.last %}, {% endif %}
-    {% endfor %}
-  </dd></div>
-  {% endif %}
-  {% if subject.book %}<div><dt>{{ t.learn_book }}</dt><dd>{{ render.reference(subject.book)|safe }}</dd></div>{% endif %}
-  {% if subject.started %}<div><dt>{{ t.learn_started }}</dt><dd>{{ subject.started }}</dd></div>{% endif %}
-  {% if subject.closes_when %}<div><dt>{{ t.learn_closes_when }}</dt><dd>{{ subject.closes_when }}</dd></div>{% endif %}
-</dl>
-
-{% if subject.topics %}
-<h2 class="learn-section-title">{{ t.learn_topics }}</h2>
-{{ L.topic_list(subject, detailed=true) }}
+<p class="learn-goal">{{ subject.goal }}</p>
+{% if subject.requires or subject.book %}
+<p class="learn-subject-facts">
+  {%- if subject.requires %}{{ t.learn_requires }}:
+  {% for other_id in subject.requires %}{% set other = course.subject(other_id) %}<a href="/learn/{{ other_id }}">{{ other.title if other else other_id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+  {%- if subject.requires and subject.book %} · {% endif %}
+  {%- if subject.book %}{{ t.learn_book }}: {{ render.reference(subject.book)|safe }}{% endif -%}
+</p>
 {% endif %}
+
+<section class="learn-counts" aria-labelledby="learn-counts-title">
+  <h2 id="learn-counts-title">{{ t.learn_what_counts }}</h2>
+  <ul>
+    <li>{{ t.learn_counts_demonstrated }}</li>
+    <li>{{ t.learn_counts_missing }} {{ t.learn_what_counts_planned if count_planned else t.learn_what_counts_written }}</li>
+    <li>{{ t.learn_counts_seen }}</li>
+  </ul>
+</section>
+
+{% if path %}
+<h2 class="learn-section-title">{{ t.learn_path }}</h2>
+<ol class="learn-path">
+  {% for item in path %}
+  <li class="learn-path-item{% if item.planned %} is-planned{% elif item.current %} is-current{% elif item.complete %} is-complete{% endif %}"{% if item.current %} aria-current="step"{% endif %}>
+    <span class="learn-path-n" aria-hidden="true">{{ loop.index }}</span>
+    {% if item.planned %}
+    <div class="learn-path-body">
+      <p class="learn-path-title">{{ item.title }}</p>
+      <p class="learn-path-line">{{ t.learn_no_content }}</p>
+    </div>
+    {% else %}
+    {% set e = item.evidence %}
+    <div class="learn-path-body{% if item.current %} learn-path-card{% endif %}">
+      <a class="learn-path-title" href="{{ item.url }}">{{ item.title }}</a>
+      <p class="learn-path-line">{{ t.learn_topic_line|format(item.demonstrated, item.seen) }}</p>
+      {% if item.phases %}
+      <ol class="learn-path-phases">
+        {% for ph in item.phases %}
+        <li class="learn-path-phase{% if not ph.url %} is-none{% elif ph.share == 1 %} is-full{% endif %}">
+          <span class="learn-path-dot" aria-hidden="true">{{ loop.index }}</span>
+          <span class="learn-path-phase-body">
+            {% if ph.url %}<a href="{{ ph.url }}">{{ ph.title }}</a>{% else %}<span class="learn-path-phase-name">{{ ph.title }}</span>{% endif %}
+            <span class="learn-path-detail">
+              {%- if not ph.url %}{{ t.learn_phase_none }}
+              {%- elif ph.key == 'theory' %}{{ t.learn_read_n|format(e.parts_read, e.parts) }}{% if e.checks %} · {{ t.learn_checks_right|format(e.checks_right, e.checks) }}{% endif %}
+              {%- elif ph.key == 'reading-check' %}{{ t.learn_rc_corrected if e.reading_check_corrected else (t.learn_rc_waiting if item.sent['reading-check'] else t.learn_rc_not_sent) }}
+              {%- elif ph.key == 'exercises' %}{{ t.learn_corrected_n|format(e.exercises_corrected, e.exercises) }}
+              {%- elif ph.key == 'quiz' %}{% if e.quiz_best %}{{ t.learn_quiz_best|format(e.quiz_best[0], e.quiz_best[1]) }}{% else %}{{ t.learn_quiz_not_taken }}{% endif %} · {{ t.learn_quiz_counts }}{% endif -%}
+            </span>
+            {% if ph.key == 'theory' and ph.url %}<span class="learn-path-bar" aria-hidden="true"><span style="width: {{ ((100 * e.parts_read / e.parts) if e.parts else 0)|round(1) }}%"></span></span>{% endif %}
+          </span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% endif %}
+      {% if item.due %}<a class="learn-path-due" href="/learn/review">{{ t.learn_due_one if item.due == 1 else t.learn_due_n|format(item.due) }}</a>{% endif %}
+    </div>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% if subject.closes_when %}<p class="learn-path-close">{{ t.learn_closes_when }}: {{ subject.closes_when }}</p>{% endif %}
 {{ L.term_data(render) }}
 </section>
 {% endblock %}

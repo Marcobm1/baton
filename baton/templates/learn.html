@@ -62,7 +62,7 @@
   </section>
 </div>
 
-{# (3) Every subject as a card with its ring (learn_home.subject_ring; LE-13 changes the number). #}
+{# (3) Every subject as a card with its ring: demonstrated over seen (learn_home.subject_ring, LE-13). #}
 {% if course.subjects %}
 <div class="learn-subjects-head" id="subjects">
   <h2>{{ t.learn_subjects }}</h2>
@@ -72,7 +72,7 @@
   {% for subject in course.subjects %}
   {% set ring = rings[subject.id] %}
   <li class="learn-subject{% if not ring.startable %} is-off{% endif %}">
-    {{ L.ring(ring.percent) }}
+    {{ L.ring(ring.percent, ring.seen) }}
     <div class="learn-subject-body">
       <a class="learn-subject-link" href="/learn/{{ subject.id }}">{{ subject.title }}</a>
       <p class="learn-subject-line">{{ L.status('subject', subject.status) }}

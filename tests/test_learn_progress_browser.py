@@ -120,7 +120,8 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         assert _fits(page), width
         page.screenshot(path=ARTIFACTS / f"learn-quiz-score-{width}.png", full_page=True)
 
-        # /learn: the subject's ring (2 of 5 steps until LE-13) and Continue at the next step still open.
+        # /learn: the subject's ring (LE-13: both checks right are theory's 40 points; the quiz at
+        # 1 of 2 is under 80 %) and Continue at the next step still open.
         page.goto(BASE + "/learn")
         expect(page.locator(".learn-continue")).to_have_attribute("href", PART2)
         expect(page.locator(".learn-continue")).to_have_text(ES["learn_continue"])

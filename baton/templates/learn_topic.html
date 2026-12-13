@@ -27,6 +27,7 @@
     <p class="learn-meta">{{ t.learn_part_of|format(step.number, parts_total) }}{% if step.part.minutes %} · {{ t.learn_minutes|format(step.part.minutes) }}{% endif %}</p>
     <h1>{{ step.part.title }}</h1>
     {% if step.part.summary %}<p class="learn-lead">{{ step.part.summary }}</p>{% endif %}
+    {% if ask_url %}<p class="learn-ask"><a class="btn ghost small" href="{{ ask_url }}">{{ t.learn_ask }}</a></p>{% endif %}
     {% elif view == 'topic' %}
     <h1>{{ topic.title }}</h1>
     <p>{{ L.status('topic', topic.status) }}</p>
@@ -94,11 +95,11 @@
 
   {% elif view == 'reading-check' %}
   {{ L.statement(topic.reading_check, render) }}
-  {{ L.mark(topic, progress.unit('reading-check', 'reading-check'), 'reading-check', 'reading-check', t.learn_mark_done, t.learn_done_on, t.learn_mark_undone) }}
+  {% with exercise=topic.reading_check, kind='reading-check', subs=answers.get('reading-check/reading-check', []), unit=progress.unit('reading-check', 'reading-check') %}{% include "_learn_answer.html" %}{% endwith %}
 
   {% elif view == 'exercises' %}
   {% for exercise in topic.exercises %}{{ L.statement(exercise, render) }}
-  {{ L.mark(topic, progress.unit('exercise', exercise.id), 'exercise', exercise.id, t.learn_mark_done, t.learn_done_on, t.learn_mark_undone) }}{% endfor %}
+  {% with kind='exercise', subs=answers.get('exercise/' ~ exercise.id, []), unit=progress.unit('exercise', exercise.id) %}{% include "_learn_answer.html" %}{% endwith %}{% endfor %}
 
   {% elif view == 'quiz' %}
   {% include "_learn_quiz.html" %}

@@ -26,6 +26,12 @@
 // page accepts one shape, {type: "learn-widget-height", height}, only from one of
 // its own widget frames, and clamps the number. The frame gets ?theme=light|dark,
 // the theme the page shows; a change of theme loads it again in the new one.
+//
+// Answers (LE-08). Sending an answer is a plain form; the server stores it and
+// starts the correction. While an attempt is being corrected its block asks the
+// server every few seconds and, once the correction is there (or it waits again),
+// is drawn again from the HTML the server renders. Without scripts, reloading the
+// page shows the same.
 (function () {
   "use strict";
 
@@ -396,8 +402,37 @@
     });
   }
 
+  // --- answers being corrected (LE-08) ------------------------------------------------
+
+  var ANSWER_POLL_MS = 5000;
+  var ANSWER_POLL_FOR_MS = 15 * 60 * 1000;
+
+  function setupAnswers() {
+    var started = Date.now();
+    function watch(block) {
+      var url = block.getAttribute("data-learn-answers");
+      function tick() {
+        if (!document.body.contains(block) || Date.now() - started > ANSWER_POLL_FOR_MS) return;
+        if (document.hidden) { setTimeout(tick, ANSWER_POLL_MS); return; }
+        fetch(url, {headers: {"Accept": "application/json"}, credentials: "same-origin", cache: "no-store"})
+          .then(function (response) { return response.ok ? response.json() : null; })
+          .then(function (data) {
+            if (!data || data.correcting || typeof data.html !== "string") { setTimeout(tick, ANSWER_POLL_MS); return; }
+            var holder = document.createElement("div");
+            holder.innerHTML = data.html;       // rendered and escaped by the server, like a graded check
+            var fresh = holder.querySelector("section.learn-answers");
+            if (fresh) block.replaceWith(fresh);
+          })
+          .catch(function () { setTimeout(tick, ANSWER_POLL_MS); });
+      }
+      setTimeout(tick, ANSWER_POLL_MS);
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("section.learn-answers[data-learn-correcting]"), watch);
+  }
+
   setupTerms();
   setupChecks();
   setupFilter();
   setupWidgets();
+  setupAnswers();
 })();

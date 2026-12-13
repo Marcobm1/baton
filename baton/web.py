@@ -72,6 +72,7 @@ from .orchestration import OrchestrationService, Workspace
 from .workflow_bridge import PolicyExecutionBridge
 from .worktree_cleanup import WorktreeCleanup
 from .keep_awake import KeepAwake
+from .learn_correct import Corrector
 from .learn_pages import CourseCache
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
@@ -422,6 +423,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     static_v = templates.env.globals["css_v"]
     # LE-02: the Learn section, only when BATON_LEARNING_DIR is set and its course loads.
     learning = CourseCache(settings.learning_dir)
+    # LE-08: answers corrected by Claude Code with the reviews' model and effort, no tools.
+    learn_corrector = Corrector(
+        settings.data_dir, model=settings.review_claude_model, effort=settings.review_claude_effort,
+        quota_left=lambda: chat_quota_left("claude-code", settings.review_claude_model))
     templates.env.globals["learn_in_nav"] = learning.in_nav
     steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
@@ -459,6 +464,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         sessions=session_generation,
         api_tokens=read_tokens,
         learning=learning,
+        learn_corrector=learn_corrector,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),

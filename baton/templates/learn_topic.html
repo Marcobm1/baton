@@ -5,7 +5,8 @@
 {% set heading = step.title if step else topic.title %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ heading }} · {{ t.learn_nav }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
+<script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
 {% block mobile_loc -%}
   {% if view == 'topic' %}<a class="mobile-loc-parent" href="/learn/{{ subject.id }}">{{ subject.title }}</a>
   {% else %}<a class="mobile-loc-parent" href="{{ topic_href }}">{{ topic.title }}</a>{% endif %}
@@ -102,5 +103,6 @@
 </div>
 {{ L.resources(resources) }}
 </div>
+{{ L.term_data(render) }}
 </section>
 {% endblock %}

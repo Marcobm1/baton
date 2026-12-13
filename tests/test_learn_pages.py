@@ -160,7 +160,8 @@ def test_subject_page(tmp_path):
     body = html.unescape(main_of(client.get(SUBJECT).text))
     assert "<h1>Python basics</h1>" in body
     assert "Read and write small Python programs" in body
-    assert 'data-ref="book:fluent-python">Fluent Python (2nd ed.)</span>' in body
+    assert ('<a class="learn-ref learn-ref-entry" href="/learn/library/resources/fluent-python" '
+            'data-ref="book:fluent-python">Fluent Python (2nd ed.)</a>') in body
     assert "The lists exercise is done and corrected." in body and "2026-12-13" in body
     assert f'href="{TOPIC}">Lists: names, objects and copies</a>' in body
     assert "2 parts · 15 min" in body
@@ -235,10 +236,11 @@ def test_part_content_renders(tmp_path):
     body = main_of(make_client(tmp_path, EXAMPLE, "es").get(PART1).text)
     article = body[body.index('<article class="learn-prose learn-part"'):body.index("</article>")]
     assert "<h2>The mechanism</h2>" in article                          # ## stays h2 under the page's h1
-    assert '<span class="learn-ref learn-ref-term" data-ref="reference">references</span>' in article
-    assert '<span class="learn-ref learn-ref-term" data-ref="mutable">mutable</span>' in article
-    assert ('<span class="learn-ref learn-ref-entry" data-ref="video:names-and-values">'
-            "Facts and myths about Python names and values</span>") in article
+    assert ('<a class="learn-ref learn-ref-term" href="/learn/library/glossary/reference" '
+            'data-term="reference">references</a>') in article
+    assert 'href="/learn/library/glossary/mutable" data-term="mutable">mutable</a>' in article
+    assert ('<a class="learn-ref learn-ref-entry" href="/learn/library/videos/names-and-values" '
+            'data-ref="video:names-and-values">Facts and myths about Python names and values</a>') in article
     # [[...]] in code is code.
     assert "grid = [[0, 0]]      # a list holding one list" in article
     assert "<code>grid = [[0, 0]]</code>" in article
@@ -259,7 +261,8 @@ def test_part_content_renders(tmp_path):
 def test_table_scrolls_in_its_own_box_and_pipes_in_references_work(tmp_path):
     body = main_of(make_client(tmp_path).get(PART2).text)
     assert '<div class="learn-table">\n<table>' in body
-    assert '<td>a <span class="learn-ref learn-ref-term" data-ref="shallow-copy">shallow copy</span>' in body
+    assert ('<td>a <a class="learn-ref learn-ref-term" href="/learn/library/glossary/shallow-copy" '
+            'data-term="shallow-copy">shallow copy</a>') in body
 
 
 def test_quiz_and_statements_show_no_answers(tmp_path):
@@ -275,16 +278,18 @@ def test_quiz_and_statements_show_no_answers(tmp_path):
     assert "<h2>Shopping list</h2>" in exercises
     assert "Code · File: <code>shopping.py</code>" in exercises
     assert "<li>The script</li><li>Its output</li>" in exercises
-    assert 'data-ref="reference">reference</span>' in exercises
+    assert 'data-term="reference">reference</a>' in exercises
 
 
 def test_resources_come_after_the_content(tmp_path):
     body = main_of(make_client(tmp_path, EXAMPLE, "es").get(PART1).text)
     aside = body[body.index('<aside class="learn-resources"'):]
     assert body.index("</article>") < body.index('<aside class="learn-resources"')
-    assert ('<span class="learn-resource-kind">Herramienta</span>\n      <a href="https://docs.python.org/3/tutorial/'
-            'datastructures.html" rel="noopener noreferrer">Python tutorial, data structures</a>') in aside
-    assert '<span class="learn-resource-kind">Libro</span>\n      <span>Fluent Python (2nd ed.)</span>' in aside
+    # LE-03: each resource links to its library page (which has the web address and who cites it).
+    assert ('<span class="learn-resource-kind">Herramienta</span>\n      '
+            '<a href="/learn/library/tools/python-docs">Python tutorial, data structures</a>') in aside
+    assert ('<span class="learn-resource-kind">Libro</span>\n      '
+            '<a href="/learn/library/resources/fluent-python">Fluent Python (2nd ed.)</a>') in aside
 
 
 # --- raw HTML is off ------------------------------------------------------------------
@@ -370,11 +375,13 @@ def test_the_five_callouts_and_their_meanings():
 def test_references_in_text_tables_and_labels():
     render = _renderer()
     out = render.markdown("See [[mutable]], [[shallow-copy\\|copies]] and [[concatenate|`np.concatenate([x, y])`]].")
-    assert 'data-ref="mutable">mutable</span>' in out
-    assert 'data-ref="shallow-copy">copies</span>' in out
-    assert 'data-ref="concatenate"><code>np.concatenate([x, y])</code></span>' in out
+    assert 'data-term="mutable">mutable</a>' in out
+    assert 'data-term="shallow-copy">copies</a>' in out
+    # Not in the example's glossary: marked text, not a link (baton learn check reports it).
+    assert ('<span class="learn-ref learn-ref-term is-missing" data-ref="concatenate">'
+            '<code>np.concatenate([x, y])</code></span>') in out
     table = render.markdown("| a |\n|---|\n| [[shallow-copy\\|shallow]] `arr[[0]]` |")
-    assert 'data-ref="shallow-copy">shallow</span> <code>arr[[0]]</code>' in table
+    assert 'data-term="shallow-copy">shallow</a> <code>arr[[0]]</code>' in table
 
 
 def test_glossary_names_follow_the_course_language():

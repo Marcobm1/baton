@@ -6,8 +6,9 @@ losing detail. Subjects hold topics; papers, videos, tools and the glossary live
 a library and also show inside the topics that use them. It must grow over time.
 
 Status: the loader and `baton learn check` are built (LE-01, see [Built](#built-le-01-2026-12-13)),
-and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)).
-Tasks LE-03 to LE-09 in `STATUS.md` build the rest.
+and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)) and the glossary
+popovers and library pages (LE-03, see [Built](#built-le-03-2026-12-13)).
+Tasks LE-04 to LE-09 in `STATUS.md` build the rest.
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -226,6 +227,71 @@ course, the order of a topic's steps), `baton/learn_render.py` (HTML), templates
   subject routes (FastAPI tries routes in order), or a subject folder named
   `library` would hide them.
 
+## Built (LE-03, 2026-12-13)
+
+Glossary popovers and the library: `PartRenderer.reference` (the LE-03 seam),
+`learn_pages` (library lists, filters, who cites what), `routes/learn.py` (the library
+routes, before the subject routes), `templates/learn_library.html`, `learn_entry.html`
+and `static/learn.js`.
+
+| Address | What it shows |
+|---|---|
+| `/learn/library` | Goes to the glossary |
+| `/learn/library/<kind>` | `glossary`, `papers`, `videos`, `tools`, `resources`: the five lists as tabs with counts, a text filter, and the filters the entries' fields allow |
+| `/learn/library/<kind>/<id>` | One entry: every field it has, then "Cited in" (topics and the parts or phases inside them, and the subject whose `book` it is) |
+
+- **A term is a link first.** `[[id]]` renders as a link to `/learn/library/glossary/<id>`,
+  so it works without scripts and a middle-click opens the entry. `learn.js` gives it
+  `role="button"`, `aria-haspopup="dialog"` and `aria-expanded`, and a click, Enter or
+  Space opens the popover: the name in the course's language, the other name (left out
+  when both are the same, as with "mutable"), the definition, the related terms (`see`,
+  links to their entries) and "Open in the library". Escape, Android Back (`BatonBack`),
+  a tap elsewhere or the focus leaving it close it; Escape gives the focus back to the
+  term. One popover at a time: a second term replaces the first. Below 900 px it is a
+  bottom sheet with a 44 px close button, and the page scrolls so the sheet never hides
+  the term. Alternative not taken: a `<button>` in the text (no page to fall back on
+  without scripts, and no way to open the entry in a new tab).
+- **Only the page's terms travel.** The renderer notes each term as it draws it; after
+  the content the template writes them as `<script type="application/json" id="learn-terms">`
+  with Jinja's `tojson` (which escapes `<`, `>` and `&`, so a definition cannot close the
+  tag). Marco's largest part sends 24 of his 242 terms, about 9 KB. The script puts every
+  text in with `textContent`. Alternatives not taken: the whole glossary in every page
+  (66 KB of JSON for his 242 terms, growing with every term), or a request per tap (a wait on a slow phone link).
+- **`[[kind:id]]`** links to `/learn/library/<list>/<id>`: `paper` to papers, `video` to
+  videos, `tool` to tools, any other kind (`book`, `course`...) to resources. A target the
+  library does not have stays marked text (`is-missing`); `baton learn check` reports it.
+- **Filters**: the text filter looks in names (glossary: Spanish, English and the id; the
+  definition is not searched, it matched too much) or in title, id, authors, tags and
+  keywords. Every word must appear, case and accents ignored ("atencion" finds
+  "atención"). Papers add kind, status and challenge day ("Any day", then each day in
+  number order); resources add their kind. A filter shows only when some entry has a
+  value for it. The form is a plain GET, so it works without scripts and the address
+  keeps the filter; `learn.js` filters the same rows as you type, on the same folded text
+  (`learn_pages.search_text`), and updates the address.
+- **Fields**: in the order written. Known ones have a label in both languages; unknown ones
+  are rows with the field name as written. Papers' kind and status and resource kinds are
+  translated where Baton knows the word; others show as written. `value_html` escapes
+  every piece; a value that is one `http`/`https` address (the `url` field or any other,
+  like `pdf`) is a link with `rel="noopener noreferrer"`; `javascript:`, `data:` and
+  anything else stay text. A list of short values reads as one line ("python, numpy";
+  keywords as "self-attention (autoatención)"), longer ones as a list; `{title, url}`
+  items are links.
+- **Topic resources**: the side box lists topic.yml `resources` first, then every library
+  entry the parts, reading check and exercises cite, each once, each a link to its entry
+  page (which has the web address). Glossary terms are not listed there.
+- **Reserved names**: a subject folder named `library` or `review` is a problem in
+  `baton learn check`, because those pages would hide it.
+- Two resources of different kinds may share an id (`book:x` and `course:x`); their page
+  shows both.
+
+What Marco's course showed that the example did not (checked read-only on 2026-12-13):
+paper fields the format does not name (`challenge_day`, `published`, `daily_test`,
+`noted_on`, `why`, `venue`, `cited_for`...), a `topics` text field on 73 entries (his
+note of where the old export used it, shown as a plain row next to Baton's own "Cited
+in"), list fields of `{title, url}` (`docs`) and of bare addresses (`links`), 13 resource
+kinds, a `source` field on 200 glossary terms, and that most entries are not cited yet
+(145 of 242 terms, 12 of 133 papers).
+
 ## Security
 
 The content is written by people and by agents, and a topic can embed HTML. So:
@@ -272,7 +338,7 @@ facts against Pyodide's and NumPy's current documentation before Marco decides.
 - `/learn/<subject>/<topic>`: the four phases; parts one at a time, with a stop at
   the end of each; resources of the topic at the side (below, on a phone).
 - `/learn/library/<kind>` and `/learn/library/<kind>/<id>`: filter and search;
-  each entry lists the topics that cite it.
+  each entry lists the topics that cite it (built, LE-03).
 - `/learn/review`: what is due today (see LE-08).
 
 Follow `docs/design.md`: no emoji, no uppercase monospace labels, no help text for

@@ -2,7 +2,8 @@
 {% import "_learn.html" as L with context %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ subject.title }} · {{ t.learn_nav }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
+<script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
 {% block mobile_loc -%}
   <a class="mobile-loc-parent" href="/learn">{{ t.learn_nav }}</a>
   <span class="mobile-loc-sep" aria-hidden="true">›</span>
@@ -36,5 +37,6 @@
 <h2 class="learn-section-title">{{ t.learn_topics }}</h2>
 {{ L.topic_list(subject, detailed=true) }}
 {% endif %}
+{{ L.term_data(render) }}
 </section>
 {% endblock %}

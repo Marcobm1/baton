@@ -29,7 +29,8 @@
 </ol>
 {%- endmacro %}
 
-{# The library entries topic.yml lists. After the content on a phone, beside it on a wide screen. #}
+{# The topic's library entries (topic.yml resources, then what its text cites), each a link
+   to its library page. After the content on a phone, beside it on a wide screen. #}
 {% macro resources(items) -%}
 {% if items %}
 <aside class="learn-resources" aria-labelledby="learn-resources-title">
@@ -37,8 +38,8 @@
   <ul>
     {% for item in items %}
     <li>
-      <span class="learn-resource-kind">{{ t['learn_kind_' ~ item.kind] if ('learn_kind_' ~ item.kind) in t else item.kind }}</span>
-      {% if item.url %}<a href="{{ item.url }}" rel="noopener noreferrer">{{ item.title }}</a>{% else %}<span>{{ item.title }}</span>{% endif %}
+      <span class="learn-resource-kind">{{ item.kind }}</span>
+      <a href="{{ item.url }}">{{ item.title }}</a>
       {% if item.who %}<span class="learn-resource-who">{{ item.who }}</span>{% endif %}
     </li>
     {% endfor %}
@@ -58,4 +59,20 @@
   <ul class="learn-deliver">{% for item in exercise.deliver %}<li>{{ item }}</li>{% endfor %}</ul>
   {% endif %}
 </article>
+{%- endmacro %}
+
+
+{# The five lists of the library, with how many entries each has. #}
+{% macro library_tabs(tabs, current='') -%}
+<nav class="learn-lib-tabs" aria-label="{{ t.learn_library }}">
+  {% for tab in tabs %}
+  <a href="{{ tab.url }}"{% if tab.kind == current %} aria-current="page"{% endif %}>{{ t['learn_lib_' ~ tab.kind] }} <span class="learn-lib-n">{{ tab.count }}</span></a>
+  {% endfor %}
+</nav>
+{%- endmacro %}
+
+{# The glossary terms this page shows, for the popovers in static/learn.js. Call it after the content. #}
+{% macro term_data(render) -%}
+{% set data = render.term_data() %}
+{% if data.terms %}<script type="application/json" id="learn-terms">{{ data|tojson }}</script>{% endif %}
 {%- endmacro %}

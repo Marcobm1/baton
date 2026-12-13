@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{#- LE-03: one library entry, every field it has (unknown ones as plain rows), and who cites it. -#}
+{% set list_title = t['learn_lib_' ~ kind] %}
+{% block refresh %}{% endblock %}
+{% block title %}{{ items[0].title }} · {{ t.learn_library }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/learn/library/{{ kind }}">{{ list_title }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ items[0].title }}</span>
+{%- endblock %}
+{% block main %}
+<section class="learn learn-entry-page">
+<div class="page-head page-head-back"><a class="back-link" href="/learn/library/{{ kind }}">← {{ list_title }}</a></div>
+
+{% for item in items %}
+<article class="learn-entry">
+  <header class="learn-head">
+    <p class="learn-meta">{{ item.kind or list_title }}</p>
+    <h1{% if kind == 'glossary' %} lang="{{ langs[0] }}"{% endif %}>{{ item.title }}</h1>
+    {% if item.other %}<p class="learn-lead" lang="{{ langs[1] }}">{{ item.other }}</p>{% endif %}
+  </header>
+
+  <dl class="learn-fields">
+    {% for row in item.rows %}
+    <div><dt>{{ row.label }}</dt><dd{% if row.lang %} lang="{{ row.lang }}"{% endif %}>{{ row.html }}</dd></div>
+    {% endfor %}
+  </dl>
+
+  <h2 class="learn-section-title">{{ t.learn_cited_by }}</h2>
+  {% if item.cited %}
+  <ul class="learn-cited">
+    {% for who in item.cited %}
+    <li>
+      <a href="{{ who.url }}">{{ who.title }}</a>
+      <span class="learn-meta">{{ t.learn_cited_book if who.book_of_subject else who.subject }}</span>
+      {% if who.places %}
+      <ul>{% for title, url in who.places %}<li><a href="{{ url }}">{{ title }}</a></li>{% endfor %}</ul>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="learn-meta">{{ t.learn_cited_none }}</p>
+  {% endif %}
+</article>
+{% endfor %}
+</section>
+{% endblock %}

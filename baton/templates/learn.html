@@ -3,7 +3,8 @@
 {% import "_macros.html" as m with context %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ t.learn_nav }} · {{ title }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
+<script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
 {% block main %}
 <section class="learn learn-home">
 <div class="page-head">
@@ -47,6 +48,13 @@
 {% else %}
 <p class="muted">{{ t.learn_empty }}</p>
 {% endif %}
+
+<h2 class="learn-section-title">{{ t.learn_library }}</h2>
+<ul class="learn-lib-kinds">
+  {% for item in library %}
+  <li><a href="{{ item.url }}">{{ t['learn_lib_' ~ item.kind] }}</a> <span class="learn-meta">{{ item.count }}</span></li>
+  {% endfor %}
+</ul>
 {% endif %}
 </section>
 {% endblock %}

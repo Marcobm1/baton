@@ -80,9 +80,9 @@ links:
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 
 ## Log
+- 2026-12-13 (claude-code): CI fix for LE-09: the browser tests tick the "reference" option's radio, not the label's centre, where the term's button sat on Linux at 1280 px.
 - 2026-12-13 (claude-code): LE-09. `learn_review.py`, `learn_reviews` and `learn_review_log` tables, `/learn/review` (questions, then term cards), count on `/learn`, `AppContext.learn_clock`, his time zone; Playwright 380/1280. Marco's course: 132 questions, 73 terms, read-only.
 - 2026-12-13 (claude-code): LE-08. `learn_correct.py`, `learn_submissions` table, answer forms, Claude Code `--tools ""` corrector (prompt on stdin, nonce-fenced data), waiting/resend, polling, "Ask about this part". Marco's course: 4 rubrics, read-only.
 - 2026-12-13 (claude-code): LE-05. `learn_widgets.py`, widget route, `<iframe sandbox="allow-scripts">` with `?theme=`, one message shape clamped, Playwright sandbox/CSP/message tests. Marco's 10 widgets: no errors at 380 px, read-only.
 - 2026-12-13 (claude-code): LE-04. `learn_progress.py`, 3 tables in `db.py`, graded checks (JSON + no-script form), mark read/done, quiz with score and misses, soft gates, `/learn/progress.json`, Playwright 380/1280. Marco's course: 82 checks and 3 quizzes, read-only.
 - 2026-12-13 (claude-code): LE-03. `[[id]]` popover/bottom sheet (`static/learn.js`), `[[kind:id]]` links, `/learn/library/...` lists and entries, topic resources include cited entries, reserved subject names. Checked on Marco's course read-only.
-- 2026-12-13 (claude-code): LE-02. `/learn` pages, `learn_render.PartRenderer` with seams for LE-03/04/05/07, nav entry, rubric URL test, Playwright 380/1280. All 32 pages of Marco's course render.

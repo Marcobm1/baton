@@ -75,7 +75,9 @@ def test_review_a_question_then_a_term_card(chromium, served, width):  # noqa: F
         if phone:
             heights = question.locator("label.learn-option").evaluate_all("els => els.map(e => e.offsetHeight)")
             assert min(heights) >= 44, heights
-        question.locator("label.learn-option").nth(1).click()
+        # The radio itself, not the label's centre: this option names "reference", and on a wide screen
+        # the term's button can sit at the centre, where a click opens its popover instead.
+        question.get_by_role("radio").nth(1).check()
         question.get_by_role("button", name=ES["learn_check_submit"]).click()
         graded = page.locator("#check-what-a-list-stores.is-graded")
         expect(graded.locator(".learn-verdict")).to_have_text(ES["learn_check_right"])

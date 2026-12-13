@@ -838,6 +838,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-13 (baton status compact)
 
 ### Log
+- 2026-12-13 (claude-code): LE-02. `/learn` pages, `learn_render.PartRenderer` with seams for LE-03/04/05/07, nav entry, rubric URL test, Playwright 380/1280. All 32 pages of Marco's course render.
 - 2026-12-13 (claude-code): LE-01. `baton/learning.py`, `baton learn check`, `docs/learning-example/`, BATON_LEARNING_DIR; open points decided in docs/learning.md. Marco's course passes.
 - 2026-12-13 (claude-code): GN-212. Browser proxy leaves live streams pending, 180 s limit per test, CI `browser` job with Chromium ([testing.md](docs/testing.md#browser-tests-that-hung-the-self-update-gn-212-2026-12-13)).
 - 2026-12-13 (claude): Learn section designed with Marco: format and security rules in docs/learning.md, tasks LE-01 to LE-09. No code yet.

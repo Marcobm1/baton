@@ -80,7 +80,7 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         expect(form).to_be_visible()
         assert form.locator("input:checked").count() == 0
         assert "Each number is an object of its own" not in page.content()
-        form.locator("label.learn-option").nth(1).click()
+        form.get_by_role("radio").nth(1).check()      # not the label's centre: the "reference" term can sit there
         form.get_by_role("button", name=ES["learn_check_submit"]).click()
         expect(page.locator("#check-what-a-list-stores .learn-verdict")).to_have_text(ES["learn_check_right"])
 

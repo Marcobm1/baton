@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
 updated: 2026-12-13
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -66,10 +66,29 @@ links:
   ([why](docs/learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
   Recommended: claude-code, sonnet, medium
 
+- [ ] [LE-12] Learn as its own place: Paper and Night tokens, fonts, shell and home
+  Follow [learn-redesign.md](docs/learn-redesign.md) and its mockups. Playwright at 380 and 1280 px, both modes.
+  Recommended: claude-code, opus, high
+- [ ] [LE-13] Seen and demonstrated progress, and the subject page (after: LE-12)
+  The rule in one function, tested. Rings on home and subject; the path of topics.
+  Recommended: claude-code, opus, high
+- [ ] [LE-14] Reading mode on phone and PC (after: LE-12)
+  As in [learn-redesign.md](docs/learn-redesign.md). No horizontal overflow at 320 px on the real content.
+  Recommended: claude-code, opus, high
+- [ ] [LE-15] Quick search with Ctrl+K and short notices (after: LE-12)
+  Recommended: claude-code, opus, medium
+### Design system (DS)
+- [ ] [DS-01] (Marco) Decide what happens to the open restyle pull requests before the theme reaches the rest of Huo
+  #344 (Graphite) and #345 change the look of pages outside Learn. Paper and Night would replace that look.
+- [ ] [DS-02] Paper and Night on every page of Huo (after: DS-01, LE-12)
+  Page by page, layouts kept. Update [design.md](docs/design.md). Contrast test for every token pair.
+  Recommended: claude-code, opus, high
+
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 - 2026-12-13 (Marco): Learn section: content in a private folder outside Baton, Spanish with English terms, NumPy pilot first, open exercises corrected in the chat ([docs](docs/learning.md#decisions-marco-2026-12-13)).
 - 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 - 2026-12-09 (claude-code): GN-202, GN-206: inbox tasks run only with a limited agent (OpenCode, local AI, Claude Code in `auto` mode) and Baton never merges their PR (`Task.untrusted`); the issue picks only a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
@@ -77,12 +96,11 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 - 2026-12-08 (claude-code): GN-178: Confirm never falls back to this computer by itself: not ready is a 403 with the steps; work folders and sessions saved on the host become "On this computer" ([doc](docs/confirm-on-host.md#built-gn-178-2026-12-08)).
 - 2026-12-08 (Marco): Confirm leaves the host as option B, with the five recommended answers ([doc](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)).
-- 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 
 ## Log
+- 2026-12-13 (claude): Learn redesign approved by Marco from mockups: docs/learn-redesign.md, tasks LE-12 to LE-15, DS-01 and DS-02. No code.
 - 2026-12-13 (claude-code): CI fix for LE-09: the browser tests tick the "reference" option's radio, not the label's centre, where the term's button sat on Linux at 1280 px.
 - 2026-12-13 (claude-code): LE-09. `learn_review.py`, `learn_reviews` and `learn_review_log` tables, `/learn/review` (questions, then term cards), count on `/learn`, `AppContext.learn_clock`, his time zone; Playwright 380/1280. Marco's course: 132 questions, 73 terms, read-only.
 - 2026-12-13 (claude-code): LE-08. `learn_correct.py`, `learn_submissions` table, answer forms, Claude Code `--tools ""` corrector (prompt on stdin, nonce-fenced data), waiting/resend, polling, "Ask about this part". Marco's course: 4 rubrics, read-only.
 - 2026-12-13 (claude-code): LE-05. `learn_widgets.py`, widget route, `<iframe sandbox="allow-scripts">` with `?theme=`, one message shape clamped, Playwright sandbox/CSP/message tests. Marco's 10 widgets: no errors at 380 px, read-only.
 - 2026-12-13 (claude-code): LE-04. `learn_progress.py`, 3 tables in `db.py`, graded checks (JSON + no-script form), mark read/done, quiz with score and misses, soft gates, `/learn/progress.json`, Playwright 380/1280. Marco's course: 82 checks and 3 quizzes, read-only.
-- 2026-12-13 (claude-code): LE-03. `[[id]]` popover/bottom sheet (`static/learn.js`), `[[kind:id]]` links, `/learn/library/...` lists and entries, topic resources include cited entries, reserved subject names. Checked on Marco's course read-only.

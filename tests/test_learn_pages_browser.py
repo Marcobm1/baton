@@ -104,15 +104,16 @@ def test_learn_pages_fit_and_the_parts_work_with_the_keyboard(chromium, served, 
             assert layout["prose"] <= 80 * layout["font"] * 0.6, layout
         page.screenshot(path=ARTIFACTS / f"learn-part1-{width}.png")
 
-        # Keyboard only: Tab to "Next", Enter; then Tab to "Previous", Enter.
-        _tab_to(page, ".learn-pager-next")
+        # Keyboard only: Tab to "Next", Enter; then Tab to "Previous", Enter. On a phone they
+        # are in the bottom bar (LE-14), on a wide screen at the end of the text.
+        _tab_to(page, ".learn-readbar a:last-child" if phone else ".learn-pager-next")
         page.keyboard.press("Enter")
         page.wait_for_url(base + PART2)
         expect(page.locator("h1")).to_have_text("Copies")
-        _tab_to(page, ".learn-pager-prev")
+        _tab_to(page, ".learn-readbar a:first-child" if phone else ".learn-pager-prev")
         page.keyboard.press("Enter")
         page.wait_for_url(base + PART1)
-        expect(page.locator(".learn-stop h2")).to_have_text("Fin de la parte 1")
+        expect(page.locator(".learn-stop h2")).to_have_text("Parada")
 
         # The overview: "Learn" is current in the navigation and Continue leads to the topic.
         page.goto(base + "/learn")

@@ -101,9 +101,10 @@ def test_glossary_popover_by_keyboard_and_pointer(chromium, served, width):  # n
             assert box["close"] >= 44, box
             assert box["termBottom"] <= box["top"], box          # the sheet never hides the term it explains
         else:
-            # Next to the term, inside the window.
+            # LE-14: on a wide reading screen the card opens in the side rail, beside the text.
             assert box["width"] <= 24 * 16 + 1 and box["left"] >= 0 and box["right"] <= box["vw"], box
-            assert box["top"] >= box["termBottom"] or box["bottom"] <= box["termTop"], box
+            assert page.evaluate("document.getElementById('learn-pop').parentElement.matches('[data-learn-term-slot]')")
+            assert box["left"] >= page.locator(".learn-part").bounding_box()["x"] + 600, box
         ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=ARTIFACTS / f"learn-popover-{width}.png")
 

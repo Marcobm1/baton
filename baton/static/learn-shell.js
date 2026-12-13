@@ -6,6 +6,12 @@
 // paint. Here the panel only opens and closes: Escape, a tap outside and Android Back
 // (BatonBack) close it and give the focus back to "Aa".
 //
+// LE-14: the panel also has the three reading sizes (data-reading-size s, m, l). The
+// choice is kept in localStorage "baton-learn-size" (nothing kept for m, the default)
+// and set on <html> as data-reading-size; base.html applies it before the first paint
+// and learn.css turns it into the size of the reading text. A size keeps the panel
+// open, so he sees the text change; a mode or focus mode closes it.
+//
 // Study time (learn_time.py). On a study page (a part, the reading check, the exercises,
 // the quiz, the review: [data-learn-study]) a second counts while the page is visible
 // and he did something on it in the last IDLE seconds, up to CAP per page view. The page
@@ -38,7 +44,30 @@
     button.addEventListener("click", function () { if (panel.hidden) open(); else close(true); });
     panel.addEventListener("click", function (ev) {
       if (ev.target.closest("[data-theme-choice]")) close(true);
+      else if (ev.target.closest("[data-learn-focus]")) close(false);     // learn.js moves the focus
     });
+
+    var sizes = Array.prototype.slice.call(panel.querySelectorAll("[data-reading-size]"));
+    var root = document.documentElement;
+    function markSize() {
+      var now = root.dataset.readingSize || "m";
+      sizes.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-reading-size") === now ? "true" : "false"); });
+    }
+    sizes.forEach(function (b) {
+      b.addEventListener("click", function () {
+        var size = b.getAttribute("data-reading-size");
+        if (size === "m") delete root.dataset.readingSize;
+        else root.dataset.readingSize = size;
+        try {
+          if (size === "m") localStorage.removeItem("baton-learn-size");
+          else localStorage.setItem("baton-learn-size", size);
+        } catch (err) {
+          console.warn("Learn: reading size not kept", err && err.name);
+        }
+        markSize();
+      });
+    });
+    markSize();
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape" && !panel.hidden) { ev.preventDefault(); close(true); }
     });

@@ -652,6 +652,31 @@ still drawn by `base.html`; only the navigation changes.
   page itself (the frame's events do not reach the page). It is in the progress
   export (`study_time`).
 
+## Reading a part (LE-14, 2026-12-13)
+
+A part is the reading screen of [learn-redesign.md](learn-redesign.md)
+(`templates/learn_part.html`); what was decided while building it is listed there under
+[Built (LE-14)](learn-redesign.md#built-le-14-2026-12-13). What it stores and sends:
+
+| Address | What it does |
+|---|---|
+| `POST .../<topic>/mark` with `go=next` | "Yes, next part" at the stop: the part is marked read and the 303 goes to the next step the server works out (the subject after the last); any other `go` changes nothing |
+| `POST .../<topic>/note/<part>` | His notes on the part: a form (`csrf`, `text`; 303 back to `#learn-notes`) or JSON `{"text": ...}` with `X-Baton-CSRF`. Empty deletes them; more than 20,000 characters is a 413 |
+| `POST .../<topic>/position/<part>` | Where he is: JSON `{"section": "s-..." or "", "ratio": 0..1}` with `X-Baton-CSRF` |
+| `POST /learn/review/add-term` | "Add to review" on a term's card: JSON `{"term": id}` with `X-Baton-CSRF`. Box 0, due tomorrow; a term already waiting keeps its day |
+
+- **Stored with his progress** (`learn_reading.py`, tables `learn_notes` and
+  `learn_positions`), keyed by subject, topic and part ids like every other row, and in
+  the export as `notes` and `positions`. Every write passes `ctx.check_post` (the form
+  token or the header, and the Origin check).
+- **The position** is the section at the top of his screen (the `h2` id the renderer
+  gives, `s-` and a slug) and how far into that section, so an edit above it does not
+  move it. The page sends it only after his own scrolling (a scroll within a second of a
+  wheel, touch, key or pointer), so a link to a section, or opening a part and leaving
+  it, never overwrites it. Coming back, the page offers "Volver ahí"; it never jumps,
+  also when the address names a section.
+- **Notes** are plain text, shown escaped in a textarea, never rendered as Markdown.
+
 ## Security
 
 The content is written by people and by agents, and a topic can embed HTML. So:

@@ -23,13 +23,18 @@
   {# Runs before the first paint, so saved theme and sidebar rail never flash. #}
   <script>
     (function () {
-      var d = document.documentElement, theme = "auto", side = "";
+      var d = document.documentElement, theme = "auto", side = "", size = "", focus = "";
       d.classList.add("js");
       try {
         theme = localStorage.getItem("baton-theme") || "auto";
         side = localStorage.getItem("baton-sidebar") || "";
+        {% if nav == 'learn' %}size = localStorage.getItem("baton-learn-size") || "";
+        focus = sessionStorage.getItem("baton-learn-focus") || "";{% endif %}
       } catch (e) {}
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
+      {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}
+      if (size === "s" || size === "l") d.dataset.readingSize = size;
+      if (focus === "1") d.classList.add("learn-focus");
       if (!side) side = "{% if nav == 'chat' %}collapsed{% else %}expanded{% endif %}";
       if (side === "collapsed" || side === "expanded") d.dataset.sidebar = side;
     })();

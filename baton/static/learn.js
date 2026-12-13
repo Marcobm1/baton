@@ -32,10 +32,25 @@
 // server every few seconds and, once the correction is there (or it waits again),
 // is drawn again from the HTML the server renders. Without scripts, reloading the
 // page shows the same.
+//
+// Reading (LE-14, docs/learn-redesign.md). On a phone a term opens as a bottom sheet
+// that keeps the focus (Tab goes round it; Escape, a tap outside and Android Back close
+// it and give the focus back to the term); on a wide reading screen its card opens in
+// the side rail, else next to the term. The card links to the glossary and adds the
+// term to the review queue. Code blocks copy their code. On a part: the 3 px read line
+// follows the scroll; the position inside the part is sent while he reads (only after
+// his own scrolling) and, when he comes back, offered, never jumped to; focus mode
+// leaves only the text and the line; his notes are sent in the background.
 (function () {
   "use strict";
 
   var PHONE = window.matchMedia("(max-width: 899.98px)");
+  var RAIL = window.matchMedia("(min-width: 1200px)");     // LE-14: the reading screen's side rail is beside the text
+
+  function csrf() {
+    var meta = document.querySelector('meta[name="huo-csrf"]');
+    return meta ? meta.getAttribute("content") : "";
+  }
 
   function fold(text) {
     return String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -56,6 +71,10 @@
     var terms = data.terms || {};
     var t = data.t || {};
     var langs = data.lang || ["", ""];
+    var addUrl = data.add || "";
+    var added = {};                      // terms added to review while this page is open
+    // LE-14: on a wide reading screen the card opens in the side rail, under the terms.
+    var slot = document.querySelector("[data-learn-term-slot]");
 
     var pop = document.createElement("div");
     pop.className = "learn-pop";
@@ -67,6 +86,7 @@
     document.body.appendChild(pop);
 
     var opener = null;
+    var shown = "";
     var back = window.BatonBack ? window.BatonBack.follow(function () { close(true); }) : function () {};
 
     function el(tag, className, text) {
@@ -76,7 +96,39 @@
       return node;
     }
 
-    function fill(term) {
+    function mode() {
+      if (PHONE.matches) return "sheet";
+      if (slot && RAIL.matches && slot.getClientRects().length) return "docked";
+      return "pop";
+    }
+
+    function addButton(id) {
+      if (added[id]) return el("span", "learn-pop-added", t.added || "Added");
+      var button = el("button", "learn-pop-add", t.add || "Add to review");
+      button.type = "button";
+      button.addEventListener("click", function () {
+        button.disabled = true;
+        fetch(addUrl, {
+          method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf(), "Accept": "application/json" },
+          body: JSON.stringify({ term: id })
+        }).then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          added[id] = true;
+          var done = el("span", "learn-pop-added", t.added || "Added");
+          done.setAttribute("role", "status");
+          button.replaceWith(done);
+          if (pop.contains(document.activeElement) || document.activeElement === document.body) pop.focus({preventScroll: true});
+        }).catch(function (err) {
+          console.warn("Learn: term not added to review", err && err.message);
+          button.disabled = false;
+          button.textContent = t.failed || "Try again";
+        });
+      });
+      return button;
+    }
+
+    function fill(term, id) {
       pop.textContent = "";
       var head = el("div", "learn-pop-head");
       var names = el("div", "learn-pop-names");
@@ -110,14 +162,17 @@
         });
         pop.appendChild(related);
       }
-      var more = el("a", "learn-pop-more", t.open || "Open in the library");
+      var links = el("p", "learn-pop-links");
+      var more = el("a", "learn-pop-more", t.open || "See in the glossary");
       more.href = term.url;
-      pop.appendChild(more);
+      links.appendChild(more);
+      if (addUrl) links.appendChild(addButton(id));
+      pop.appendChild(links);
     }
 
     function place(term) {
       pop.style.left = pop.style.top = "";
-      if (PHONE.matches) return;               // the bottom sheet is placed by learn.css
+      if (shown !== "pop") return;             // the sheet is placed by learn.css, the docked card by the rail
       var r = term.getBoundingClientRect();
       var w = pop.offsetWidth, h = pop.offsetHeight, gap = 6, edge = 8;
       var left = Math.min(Math.max(edge, r.left), window.innerWidth - w - edge);
@@ -127,16 +182,29 @@
       pop.style.top = Math.round(top + window.scrollY) + "px";
     }
 
+    // Where the card is drawn: a sheet on a phone (modal: the focus stays in it), in the
+    // rail on a wide reading screen, else next to the term.
+    function present(term) {
+      shown = mode();
+      var home = shown === "docked" ? slot : document.body;
+      if (pop.parentNode !== home) home.appendChild(pop);
+      pop.classList.toggle("is-sheet", shown === "sheet");
+      pop.classList.toggle("is-docked", shown === "docked");
+      if (shown === "sheet") pop.setAttribute("aria-modal", "true");
+      else pop.removeAttribute("aria-modal");
+      place(term);
+    }
+
     function open(term) {
-      var entry = terms[term.getAttribute("data-term")];
+      var id = term.getAttribute("data-term");
+      var entry = terms[id];
       if (!entry) return false;
       if (opener && opener !== term) opener.setAttribute("aria-expanded", "false");
       opener = term;
-      fill(entry);
+      fill(entry, id);
       pop.hidden = false;
-      pop.classList.toggle("is-sheet", PHONE.matches);
-      place(term);
-      if (PHONE.matches) {
+      present(term);
+      if (shown === "sheet") {
         // The sheet must not hide the term it explains: scroll it up above the sheet.
         var covered = term.getBoundingClientRect().bottom - (window.innerHeight - pop.offsetHeight) + 12;
         if (covered > 0) window.scrollBy(0, covered);
@@ -155,7 +223,7 @@
       opener = null;
       if (was) {
         was.setAttribute("aria-expanded", "false");
-        if (returnFocus) was.focus({preventScroll: PHONE.matches});
+        if (returnFocus) was.focus({preventScroll: shown !== "pop"});
       }
     }
 
@@ -170,9 +238,10 @@
       Object.keys(more.terms || {}).forEach(function (id) { terms[id] = more.terms[id]; });
       if (more.t && !t.close) t = more.t;
       if (more.lang && !langs[0]) langs = more.lang;
+      if (more.add && !addUrl) addUrl = more.add;
     }
 
-    window.LearnTerms = { add: add, bind: bind };
+    window.LearnTerms = { add: add, bind: bind, close: close, isOpen: function () { return !pop.hidden; } };
 
     function bindTerm(term) {
       if (term.hasAttribute("aria-haspopup")) return;         // already a button
@@ -205,20 +274,45 @@
         close(true);
       }
     });
-    // A tap or click anywhere else closes it; so does the focus leaving it by Tab.
+    // The sheet keeps the focus: Tab and Shift+Tab go round its own controls.
+    pop.addEventListener("keydown", function (event) {
+      if (event.key !== "Tab" || shown !== "sheet") return;
+      var items = Array.prototype.filter.call(pop.querySelectorAll("a[href], button:not([disabled])"),
+                                              function (node) { return node.getClientRects().length; });
+      if (!items.length) { event.preventDefault(); return; }
+      var first = items[0], last = items[items.length - 1], now = document.activeElement;
+      if (event.shiftKey && (now === first || now === pop)) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && now === last) { event.preventDefault(); first.focus(); }
+    });
+    // A tap or click anywhere else closes it (the sheet gives the focus back to its term);
+    // so does the focus leaving the popover or the rail card by Tab.
     document.addEventListener("pointerdown", function (event) {
       if (pop.hidden || pop.contains(event.target) || (opener && opener.contains(event.target))) return;
-      close(false);
+      var was = opener, sheet = shown === "sheet";
+      close(sheet);
+      if (!sheet || !was) return;
+      // The tap's own click comes after this and moves the focus to what was tapped (the
+      // page itself, for plain text): give it back to the term, unless the tap opened
+      // something else or landed on a control.
+      var refocus = function () {
+        var now = document.activeElement;
+        var control = "a[href], button, input, select, textarea, summary, iframe, [contenteditable]";
+        if (pop.hidden && (!now || !now.matches(control))) was.focus({preventScroll: true});
+      };
+      document.addEventListener("click", function once() {
+        document.removeEventListener("click", once, true);
+        setTimeout(refocus, 0);
+      }, true);
     });
     pop.addEventListener("focusout", function (event) {
       var next = event.relatedTarget;
       if (!next || pop.contains(next) || next === opener) return;
+      if (shown === "sheet") { pop.focus({preventScroll: true}); return; }
       close(false);
     });
     window.addEventListener("resize", function () {
       if (pop.hidden || !opener) return;
-      pop.classList.toggle("is-sheet", PHONE.matches);
-      place(opener);
+      present(opener);
     });
   }
 
@@ -430,9 +524,266 @@
     Array.prototype.forEach.call(document.querySelectorAll("section.learn-answers[data-learn-correcting]"), watch);
   }
 
+  // --- code blocks (LE-14): Copy -----------------------------------------------------
+
+  function setupCopy() {
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest("[data-learn-copy]") : null;
+      if (!button) return;
+      var box = button.closest(".learn-codeblock");
+      var code = box ? box.querySelector("pre code") : null;
+      if (!code) return;
+      if (window.BatonNotify) window.BatonNotify.copyAndTell(code.textContent);
+      else if (navigator.clipboard) navigator.clipboard.writeText(code.textContent).catch(function (err) {
+        console.warn("Learn: code not copied", err && err.name);
+      });
+    });
+  }
+
+  // --- the reading screen (LE-14) ------------------------------------------------------
+
+  var SAVE_AFTER_MS = 1500;     // quiet time after scrolling before the position is sent
+  var INPUT_MS = 1000;          // a scroll this soon after his own input is his (not the browser's)
+
+  function setupReading() {
+    var root = document.querySelector(".learn-reading");
+    var article = root && root.querySelector(".learn-part");
+    if (!article) return;
+    var stop = root.querySelector(".learn-stop");
+    var top = document.querySelector(".learn-top");
+    var line = document.querySelector(".learn-readline");
+    var fill = line ? line.querySelector("span") : null;
+    var heads = Array.prototype.slice.call(article.querySelectorAll("h2[id]"));
+    var html = document.documentElement;
+
+    function docTop(node) { return node.getBoundingClientRect().top + window.scrollY; }
+    function barBottom() { return top ? Math.max(0, top.getBoundingClientRect().bottom) : 0; }
+
+    // The read line: how much of the part (the text and its stop) has come into view.
+    var drawing = false;
+    function draw() {
+      drawing = false;
+      if (!fill) return;
+      var start = docTop(article);
+      var end = stop ? docTop(stop) + stop.offsetHeight : start + article.offsetHeight;
+      var share = (window.scrollY + window.innerHeight - start) / Math.max(1, end - start);
+      share = Math.max(0, Math.min(1, share));
+      fill.style.width = (share * 100).toFixed(1) + "%";
+      line.setAttribute("aria-valuenow", String(Math.round(share * 100)));
+    }
+    function schedule() {
+      if (drawing) return;
+      drawing = true;
+      window.requestAnimationFrame(draw);
+    }
+    window.addEventListener("scroll", schedule, {passive: true});
+    window.addEventListener("resize", schedule);
+    draw();
+
+    // Where he is: the section at the top of the screen ("" before the first) and how far into it.
+    function span(head) {
+      var from = head ? docTop(head) : docTop(article);
+      var next = head ? heads[heads.indexOf(head) + 1] : heads[0];
+      var to = next ? docTop(next) : docTop(article) + article.offsetHeight;
+      return [from, Math.max(1, to - from)];
+    }
+    function where() {
+      var y = window.scrollY + barBottom() + 8;
+      var current = null;
+      for (var i = 0; i < heads.length && docTop(heads[i]) <= y; i++) current = heads[i];
+      var range = span(current);
+      var ratio = Math.max(0, Math.min(1, (y - range[0]) / range[1]));
+      return {section: current ? current.id : "", ratio: Math.round(ratio * 10000) / 10000};
+    }
+    function spot(at) {
+      var head = at.section ? document.getElementById(at.section) : null;
+      if (at.section && (!head || heads.indexOf(head) < 0)) return null;     // the section left the part
+      var range = span(head);
+      return Math.max(0, range[0] + at.ratio * range[1] - barBottom() - 8);
+    }
+
+    // Keep it: only scrolls that follow his own input count, so a link to a section, or
+    // opening the page and leaving it, never overwrites where he was.
+    var url = root.getAttribute("data-position-url");
+    var lastInput = 0, moved = false, timer = null, sent = "";
+    ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"].forEach(function (name) {
+      window.addEventListener(name, function () { lastInput = Date.now(); }, {passive: true, capture: true});
+    });
+    function save(keepalive) {
+      if (!moved || !url) return;
+      var at = where();
+      var key = at.section + ":" + at.ratio;
+      if (key === sent) return;
+      sent = key;
+      try {
+        fetch(url, {
+          method: "POST", keepalive: !!keepalive, credentials: "same-origin",
+          headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf()},
+          body: JSON.stringify(at)
+        }).catch(function (err) {
+          sent = "";
+          console.warn("Learn: position not saved", err && err.name);
+        });
+      } catch (err) {
+        console.warn("Learn: position not saved", err && err.name);
+      }
+    }
+    window.addEventListener("scroll", function () {
+      if (Date.now() - lastInput > INPUT_MS) return;
+      moved = true;
+      clearTimeout(timer);
+      timer = setTimeout(save, SAVE_AFTER_MS);
+    }, {passive: true});
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") save(true); });
+    window.addEventListener("pagehide", function () { save(true); });
+
+    // Offer to go back to where he was; never jump by itself.
+    function offer() {
+      if (!root.hasAttribute("data-position-section")) return;
+      var at = {section: root.getAttribute("data-position-section") || "",
+                ratio: Number(root.getAttribute("data-position-ratio")) || 0};
+      if (!at.section && at.ratio < 0.02) return;
+      var y = spot(at);
+      if (y === null || Math.abs(y - window.scrollY) < window.innerHeight / 2) return;
+      var head = at.section ? document.getElementById(at.section) : null;
+      var box = document.createElement("div");
+      box.className = "learn-resume";
+      box.setAttribute("role", "status");
+      var text = document.createElement("p");
+      text.textContent = head ? (root.getAttribute("data-msg-resume-at") || "%s").replace("%s", head.textContent)
+                              : root.getAttribute("data-msg-resume-here");
+      var go = document.createElement("button");
+      go.type = "button";
+      go.className = "btn small";
+      go.textContent = root.getAttribute("data-msg-resume-go");
+      var shut = document.createElement("button");
+      shut.type = "button";
+      shut.className = "learn-resume-close";
+      shut.setAttribute("aria-label", root.getAttribute("data-msg-close") || "Close");
+      if (window.HuoIcon) shut.appendChild(window.HuoIcon.el("x"));
+      else shut.textContent = "×";
+      box.appendChild(text);
+      box.appendChild(go);
+      box.appendChild(shut);
+      root.appendChild(box);
+      var startY = window.scrollY;
+      function done() {
+        window.removeEventListener("scroll", far);
+        box.remove();
+      }
+      function far() {
+        if (moved && Math.abs(window.scrollY - startY) > window.innerHeight) done();
+      }
+      go.addEventListener("click", function () {
+        var target = spot(at);
+        done();
+        if (target === null) return;
+        window.scrollTo(0, target);
+        var landing = head || article;
+        if (!landing.hasAttribute("tabindex")) landing.setAttribute("tabindex", "-1");
+        landing.focus({preventScroll: true});
+      });
+      shut.addEventListener("click", done);
+      window.addEventListener("scroll", far, {passive: true});
+    }
+    // After the browser's own jump to a #section and after the fonts set the lengths.
+    function whenSettled(run) {
+      var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+      var loaded = document.readyState === "complete" ? Promise.resolve()
+        : new Promise(function (resolve) { window.addEventListener("load", resolve, {once: true}); });
+      Promise.all([fonts, loaded]).then(function () { window.requestAnimationFrame(run); });
+    }
+    whenSettled(function () { draw(); offer(); });
+
+    // Focus mode: only the text and the read line. The buttons toggle it; Escape, the
+    // small exit button and Android Back leave it. Kept for this tab (sessionStorage),
+    // so the next part opens the same way; base.html sets it before the first paint.
+    var toggles = Array.prototype.slice.call(document.querySelectorAll("[data-learn-focus]"));
+    var exit = document.querySelector("[data-learn-focus-exit]");
+    var backSync = window.BatonBack ? window.BatonBack.follow(function () { setFocus(false, true); }) : function () {};
+    function focused() { return html.classList.contains("learn-focus"); }
+    function setFocus(on, fromBack) {
+      var at = where();
+      html.classList.toggle("learn-focus", on);
+      try {
+        if (on) sessionStorage.setItem("baton-learn-focus", "1");
+        else sessionStorage.removeItem("baton-learn-focus");
+      } catch (err) {
+        console.warn("Learn: focus mode not kept", err && err.name);
+      }
+      toggles.forEach(function (b) { b.setAttribute("aria-pressed", on ? "true" : "false"); });
+      if (!fromBack) backSync(on);
+      var y = spot(at);                       // the columns changed: stay on the same line
+      if (y !== null) window.scrollTo(0, y);
+      draw();
+      if (on && exit) exit.focus({preventScroll: true});
+      if (!on) {
+        var visible = toggles.filter(function (b) { return b.getClientRects().length; })[0]
+          || document.querySelector(".learn-aa-button");
+        if (visible) visible.focus({preventScroll: true});
+      }
+    }
+    toggles.forEach(function (b) {
+      b.addEventListener("click", function () { setFocus(!focused()); });
+    });
+    if (exit) exit.addEventListener("click", function () { setFocus(false); });
+    document.addEventListener("keydown", function (event) {
+      if (event.key !== "Escape" || event.defaultPrevented || !focused()) return;
+      if (window.LearnTerms && window.LearnTerms.isOpen()) return;
+      event.preventDefault();
+      setFocus(false);
+    });
+    if (focused()) {
+      toggles.forEach(function (b) { b.setAttribute("aria-pressed", "true"); });
+      backSync(true);
+    }
+
+    // His notes: sent in the background a moment after he stops typing, when he leaves,
+    // and with the button (the form also works without scripts).
+    var notes = root.querySelector("form[data-learn-notes]");
+    if (notes) {
+      var area = notes.querySelector("textarea");
+      var status = notes.querySelector(".learn-notes-status");
+      var kept = area.value, wait = null;
+      var sendNotes = function (keepalive) {
+        clearTimeout(wait);
+        var text = area.value;
+        if (text === kept) return Promise.resolve(true);
+        return fetch(notes.action, {
+          method: "POST", keepalive: !!keepalive, credentials: "same-origin",
+          headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf(), "Accept": "application/json"},
+          body: JSON.stringify({text: text})
+        }).then(function (response) {
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          kept = text;
+          if (status) status.textContent = notes.getAttribute("data-msg-saved");
+          return true;
+        }).catch(function (err) {
+          console.warn("Learn: notes not saved", err && err.message);
+          if (status) status.textContent = notes.getAttribute("data-msg-failed");
+          return false;
+        });
+      };
+      notes.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if (area.value === kept && status) status.textContent = notes.getAttribute("data-msg-saved");
+        sendNotes(false);
+      });
+      area.addEventListener("input", function () {
+        if (status) status.textContent = "";
+        clearTimeout(wait);
+        wait = setTimeout(function () { sendNotes(false); }, SAVE_AFTER_MS);
+      });
+      area.addEventListener("blur", function () { sendNotes(false); });
+      window.addEventListener("pagehide", function () { sendNotes(true); });
+    }
+  }
+
   setupTerms();
   setupChecks();
   setupFilter();
   setupWidgets();
   setupAnswers();
+  setupCopy();
+  setupReading();
 })();

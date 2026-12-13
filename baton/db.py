@@ -208,6 +208,25 @@ _SCHEMA_SQL = (
         updated_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_learn_study_time_day ON learn_study_time(day)",
+    # LE-14: reading (learn_reading.py). His notes on a part, and where he was inside it:
+    # the id of the section at the top of the screen ('' before the first) and how far into it.
+    """CREATE TABLE IF NOT EXISTS learn_notes (
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        part TEXT NOT NULL,
+        text TEXT NOT NULL,
+        updated_at REAL NOT NULL,
+        PRIMARY KEY(subject, topic, part)
+    )""",
+    """CREATE TABLE IF NOT EXISTS learn_positions (
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        part TEXT NOT NULL,
+        section TEXT NOT NULL,
+        ratio REAL NOT NULL,
+        updated_at REAL NOT NULL,
+        PRIMARY KEY(subject, topic, part)
+    )""",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

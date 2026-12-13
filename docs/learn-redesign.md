@@ -246,3 +246,66 @@ Decided while building, where this document was silent or open:
     tint; the side note and the habit are plain cards. The title always says which.
 12. **Home's heading** (the course title) is for screen readers only: the screen
     starts with the continue card.
+
+## Built (LE-14, 2026-12-13)
+
+- **Reading screen:** `templates/learn_part.html` (a part only; the reading check, the
+  exercises and the quiz keep the topic page). The bar is the reading variant of
+  `_learn_top.html`; styles at the end of `static/learn.css`; behaviour in
+  `static/learn.js` (term card, Copy, read line, position, focus mode, notes) and
+  `static/learn-shell.js` ("Aa" sizes). Notes and positions: `learn_reading.py`
+  ([what is stored and sent](learning.md#reading-a-part-le-14-2026-12-13)).
+- **Checked** with `tests/test_learn_reading.py` and, in Chromium at 320, 380, 1000 and
+  1280 px in both modes, `tests/test_learn_reading_browser.py`. Marco's course (15
+  parts, the longest with 17 code blocks, a table and a widget) fits at 320, 380 and
+  1280 px in Paper and Night with no text under 4.5:1 and every widget still
+  `sandbox="allow-scripts"` (read-only, on 2026-12-13).
+
+Decided while building, where this document was silent or open:
+
+1. **Columns:** three only from 1200 px, where 230 + 700 + 290 and two 40 px gaps fit.
+   From 900 to 1200 px the outline stays on the left and the rail goes under the text
+   (the right column is the one that wraps first); below 900 px everything follows the
+   text. In the page the text comes first, then the rail, then the outline, so a screen
+   reader and the keyboard reach the text first; on a PC the outline is drawn left.
+2. **The phone bar** has the back arrow (to the topic), "topic · part n of m" and "Aa"
+   only. Focus mode is in "Aa" on a phone and a button in the bar on a PC. On a part the
+   phone's bottom bar is "Anterior / Índice del tema / Siguiente" instead of the four
+   sections; on a PC the previous and next cards stay at the end of the text.
+3. **The read line** is the share of the part, its text and its stop, that has come into
+   view: it reaches 100 % when the stop's end is on screen.
+4. **Reading sizes:** 16, 18 or 20 px on a phone and 18, 20 or 22 px on a PC (18 and 20
+   are the document's sizes); the key idea follows, headings do not. In "Aa" on every
+   Learn page, because statements use the same reading text. Kept in
+   `localStorage["baton-learn-size"]`.
+5. **Focus mode** is kept for the tab (`sessionStorage`), so the next part opens the same
+   way, and set before the first paint. A phone has no Escape, so a small close button
+   in the top corner (and Android Back) leaves it too; it is the one thing besides the
+   text and the line.
+6. **The stop:** the label "Parada", the question "Antes de seguir: ¿puedes explicarlo
+   sin mirar?" in Lora, the part's summary under it. The button says "Sí, siguiente
+   parte" when the next step is a part and "Sí, seguir: <step>" otherwise (the reading
+   check, or the subject after the last step). Once read: the date, "Marcar como no
+   leída" and a link "Seguir: <step>". "Todavía no" opens the part's `##` sections and
+   "Desde el principio"; a part with no sections offers only that.
+7. **Sections** are the `h2` headings (Markdown `#` and `##`), with ids `s-<slug>`,
+   unique on the page.
+8. **The position is stored by Baton, not the browser**, so the phone and the PC share
+   it. It is always offered, never jumped to, also when the address has no `#section`;
+   the offer goes away when he scrolls a screen away or closes it.
+9. **The outline's line** says only "n % visto" (parts marked read over written parts)
+   with its 5 px bar: "demostrado" is LE-13's rule and is added there.
+10. **Questions in a part** are titled "Pregunta n de m" among the part's checks (they
+    were "Comprueba").
+11. **The term card** keeps "Relacionados" from LE-03 and ends with "Ver en el
+    glosario" and "Añadir al repaso" (box 0, due tomorrow, like a miss; asking twice
+    changes nothing). On a phone it is a sheet that keeps the focus (`aria-modal`); a
+    tap outside gives the focus back to the term. From 1200 px it opens in the rail,
+    under the pills; between 900 and 1200 px next to the term.
+12. **Pills are 44 px high:** the tap-target rule wins over a slimmer pill.
+13. **Notes** save themselves 1.5 s after he stops typing, when the field loses the
+    focus and when he leaves, and with "Guardar notas" (the form works without
+    scripts). The word "Guardadas" next to the button stands in for LE-15's notices.
+14. **Resources** in the rail are the topic's: a part has no list of its own.
+15. **Motion:** the sheet slides up in 180 ms, a graded question and the offer fade in
+    over 160 ms; under `prefers-reduced-motion` no animation or transition runs in Learn.

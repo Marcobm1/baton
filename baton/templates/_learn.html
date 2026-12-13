@@ -1,0 +1,61 @@
+{# LE-02: pieces shared by the Learn pages (docs/learning.md). Content is shown as written. #}
+
+{% macro status(kind, value) -%}
+{%- if value %}<span class="learn-status learn-status-{{ value }}">{{ t['learn_' ~ kind ~ '_' ~ value] }}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro parts_count(n) -%}
+{{ t.learn_parts_one if n == 1 else t.learn_parts_n|format(n) }}
+{%- endmacro %}
+
+{# Topics of a subject: written ones are links, planned ones are greyed text. #}
+{% macro topic_list(subject, detailed=false) -%}
+<ol class="learn-topics">
+  {% for topic in subject.topics %}
+  {% if topic.id is defined %}
+  <li class="learn-topic">
+    <a class="learn-topic-link" href="/learn/{{ subject.id }}/{{ topic.id }}">{{ topic.title }}</a>
+    {{ status('topic', topic.status) }}
+    {% if detailed %}
+    {% if topic.summary %}<p class="learn-topic-summary">{{ topic.summary }}</p>{% endif %}
+    {% set written = topic.parts|selectattr('id', 'defined')|list %}
+    <p class="learn-meta">{{ parts_count(written|length) }}{% set mins = written|map(attribute='minutes')|select|sum %}{% if mins %} · {{ t.learn_minutes|format(mins) }}{% endif %}</p>
+    {% endif %}
+  </li>
+  {% else %}
+  <li class="learn-topic is-planned"><span>{{ topic.title }}</span> {{ status('topic', 'planned') }}</li>
+  {% endif %}
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
+{# The library entries topic.yml lists. After the content on a phone, beside it on a wide screen. #}
+{% macro resources(items) -%}
+{% if items %}
+<aside class="learn-resources" aria-labelledby="learn-resources-title">
+  <h2 id="learn-resources-title">{{ t.learn_resources }}</h2>
+  <ul>
+    {% for item in items %}
+    <li>
+      <span class="learn-resource-kind">{{ t['learn_kind_' ~ item.kind] if ('learn_kind_' ~ item.kind) in t else item.kind }}</span>
+      {% if item.url %}<a href="{{ item.url }}" rel="noopener noreferrer">{{ item.title }}</a>{% else %}<span>{{ item.title }}</span>{% endif %}
+      {% if item.who %}<span class="learn-resource-who">{{ item.who }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</aside>
+{% endif %}
+{%- endmacro %}
+
+{# An exercise or the reading check: its statement only, never the rubric. #}
+{% macro statement(exercise, render, heading='h2') -%}
+<article class="learn-statement" id="{{ exercise.id }}">
+  <{{ heading }}>{{ exercise.title }}</{{ heading }}>
+  <p class="learn-meta">{{ t['learn_exercise_' ~ exercise.kind] }}{% if exercise.deliver_file %} · {{ t.learn_file }}: <code>{{ exercise.deliver_file }}</code>{% endif %}</p>
+  <div class="learn-prose">{{ render.statement(exercise) }}</div>
+  {% if exercise.deliver %}
+  <h3 class="learn-deliver-title">{{ t.learn_deliver }}</h3>
+  <ul class="learn-deliver">{% for item in exercise.deliver %}<li>{{ item }}</li>{% endfor %}</ul>
+  {% endif %}
+</article>
+{%- endmacro %}

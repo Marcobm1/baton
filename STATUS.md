@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Learn pages: overview, subject, topic, parts one at a time with a stop, callouts, phone first ([notes](docs/learning.md#built-le-02-2026-12-13)).
 - 2026-12-13: Self-update unblocked: the hanging browser test fixed, a time limit per test, browser tests in CI (GN-212).
 - 2026-12-13: Learn section: course loader, `baton learn check` and an example course ([format](docs/learning.md#built-le-01-2026-12-13)).
-- 2026-12-12: Task timelines, scope checks, weekly trends and an on-demand execution health page ([guide](docs/huo-roadmap.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -48,20 +48,17 @@ links:
   With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,
   the PR opens and is not merged. Then stop Docker and allow another issue: the task fails saying it is not ready.
 ### Learn section (LE)
-- [ ] [LE-02] Learn pages: overview, subject, topic and parts (after: LE-01)
-  Navigation entry only when the folder is set. Markdown with raw HTML off, the five callouts, fenced blocks shown as plain code for now.
-  Read with `learning.load_course` (Built section of learning.md): render each `Markdown` block, never the rubric paths.
-  Phone first, both languages, [design.md](docs/design.md). Playwright check at 380 px on the example course.
-  Recommended: claude-code, opus, high
 - [ ] [LE-03] Glossary popovers and library pages (after: LE-02)
   `[[id]]` opens a popover (tap, click, keyboard; closes with Escape). Library lists with filter, and the topics that cite each entry.
+  Replace `PartRenderer.reference` only; add the library routes before the subject routes ([LE-02 notes](docs/learning.md#built-le-02-2026-12-13)).
   Recommended: claude-code, opus, medium
 - [ ] [LE-04] Inline checks, topic quiz and progress (after: LE-02)
   Graded in the page; answers and part progress in Baton's SQLite, never in the content folder. "Continue" on `/learn`. Soft gates only.
+  Replace `PartRenderer.check` (the quiz page uses it too) and `learn_pages.continue_topic`.
   Recommended: claude-code, opus, high
 - [ ] [LE-05] Widgets in sandboxed frames (after: LE-02)
   Exactly the rules in [learning.md](docs/learning.md#security): path stays in the topic folder, no `allow-same-origin`, the CSP header,
-  one accepted message shape. Tests for path escape and for the headers.
+  one accepted message shape. Tests for path escape and for the headers. Replace `PartRenderer.widget`.
   Recommended: claude-code, opus, high
 - [ ] [LE-06] (Marco) Decide where `python run` code executes (after: LE-05)
   Options and recommendation in [learning.md](docs/learning.md#open-decision-for-le-06-where-python-run-code-executes).
@@ -89,9 +86,9 @@ links:
 - 2026-12-07 (Marco): build the merge-reliability layers in [merge-reliability.md](docs/merge-reliability.md) (GN-170 to GN-176).
 
 ## Log
+- 2026-12-13 (claude-code): LE-02. `/learn` pages, `learn_render.PartRenderer` with seams for LE-03/04/05/07, nav entry, rubric URL test, Playwright 380/1280. All 32 pages of Marco's course render.
 - 2026-12-13 (claude-code): GN-212. Browser proxy leaves live streams pending, 180 s limit per test, CI `browser` job with Chromium ([testing.md](docs/testing.md#browser-tests-that-hung-the-self-update-gn-212-2026-12-13)).
 - 2026-12-13 (claude-code): LE-01. `baton/learning.py`, `baton learn check`, `docs/learning-example/`, BATON_LEARNING_DIR; open points decided in docs/learning.md. Marco's course passes.
 - 2026-12-13 (claude): Learn section designed with Marco: format and security rules in docs/learning.md, tasks LE-01 to LE-09. No code yet.
 - 2026-12-12 (codex): WS-08 and WS-09. Compare saved task evidence with Git and CI when available. Diagnostics remain advisory. See tests/test_oversight.py.
 - 2026-12-12 (codex): WS-07. Added read-only evidence and quota projections. No agent dispatch or changes to permissions. See tests/test_evidence.py.
-- 2026-12-12 (codex): WS-04 through WS-06, including Spanish mobile checks. See [workspace guide](docs/huo-roadmap.md) and tests/test_workspace_daily.py. No changes to permission modes or owner-only work.

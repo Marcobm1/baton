@@ -65,6 +65,7 @@
 {%- elif name == 'machines' %}<rect x="3.5" y="4" width="17" height="6.5" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.5"/><circle cx="7" cy="7.25" r=".9" fill="currentColor" stroke="none"/><circle cx="7" cy="16.75" r=".9" fill="currentColor" stroke="none"/><path d="M11 7.25h6M11 16.75h6"/>
 {%- elif name == 'chat' %}<path d="M4 5h16v10.5H10l-4.5 3.8v-3.8H4z"/><path d="M8 9.5h8M8 12.5h5"/>
 {%- elif name == 'ranking' %}<path d="M5 20V11M12 20V5M19 20v-6"/><path d="M3 20h18"/>
+{%- elif name == 'learn' %}<path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2z"/><path d="M12 6.5v13"/>
 {%- elif name == 'townhall' %}<path d="M3 10l9-6 9 6"/><path d="M5 10v8M10 10v8M14 10v8M19 10v8"/><path d="M3 18h18M2 21h20"/>
 {%- elif name == 'sidebar' %}<rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M9.5 4v16"/>
 {%- elif name == 'logout' %}<path d="M9 20H5.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2H9"/><path d="M15.5 16.5L20 12l-4.5-4.5"/><path d="M20 12H9"/>
@@ -126,6 +127,8 @@
                    ('chat', '/chat', t.chat_nav), ('townhall', '/townhall', t.townhall_nav),
                    ('quotas', '/quotas', t.quotas), ('models', '/models', t.models_nav),
                    ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking)] %}
+{# LE-02: "Learn" after the work pages, only when BATON_LEARNING_DIR is set and loads. #}
+{% if learn_in_nav is defined and learn_in_nav() %}{% set sections = sections[:4] + [('learn', '/learn', t.learn_nav)] + sections[4:] %}{% endif %}
 {% set system_keys = ['quotas', 'models', 'machines', 'ranking'] %}
 {% set tab_keys = ['projects', 'tasks', 'chat', 'quotas'] %}
 {% set nav_label = namespace(text=title) %}

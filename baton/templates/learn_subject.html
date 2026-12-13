@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "_learn.html" as L with context %}
+{% block refresh %}{% endblock %}
+{% block title %}{{ subject.title }} · {{ t.learn_nav }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/learn">{{ t.learn_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ subject.title }}</span>
+{%- endblock %}
+{% block main %}
+<section class="learn learn-subject-page">
+<div class="page-head page-head-back"><a class="back-link" href="/learn">← {{ t.learn_nav }}</a></div>
+<div class="page-head">
+  <div>
+    <h1>{{ subject.title }}</h1>
+    <p>{{ L.status('subject', subject.status) }}</p>
+  </div>
+</div>
+
+<dl class="learn-facts">
+  <div><dt>{{ t.learn_goal }}</dt><dd>{{ subject.goal }}</dd></div>
+  {% if subject.requires %}
+  <div><dt>{{ t.learn_requires }}</dt><dd>
+    {% for other_id in subject.requires %}{% set other = course.subject(other_id) %}
+    <a href="/learn/{{ other_id }}">{{ other.title if other else other_id }}</a>{% if not loop.last %}, {% endif %}
+    {% endfor %}
+  </dd></div>
+  {% endif %}
+  {% if subject.book %}<div><dt>{{ t.learn_book }}</dt><dd>{{ render.reference(subject.book)|safe }}</dd></div>{% endif %}
+  {% if subject.started %}<div><dt>{{ t.learn_started }}</dt><dd>{{ subject.started }}</dd></div>{% endif %}
+  {% if subject.closes_when %}<div><dt>{{ t.learn_closes_when }}</dt><dd>{{ subject.closes_when }}</dd></div>{% endif %}
+</dl>
+
+{% if subject.topics %}
+<h2 class="learn-section-title">{{ t.learn_topics }}</h2>
+{{ L.topic_list(subject, detailed=true) }}
+{% endif %}
+</section>
+{% endblock %}

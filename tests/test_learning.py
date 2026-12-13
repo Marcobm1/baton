@@ -111,6 +111,19 @@ def test_find_references_rules():
     assert bad and bad[0][0] == 3
 
 
+def test_shown_text_may_hold_single_brackets():
+    # LE-02: found in the real content; before, the loader skipped it in silence.
+    refs, bad = find_references("[[concatenate|`np.concatenate([x, y], axis=k)`]] and [[x|a]] [[y]]")
+    assert [(r.id, r.text) for r in refs] == [
+        ("concatenate", "`np.concatenate([x, y], axis=k)`"), ("x", "a"), ("y", "")]
+    assert not bad
+
+
+def test_a_bracketed_reference_is_checked_like_any_other(course):
+    edit(course, PART2, "When you need", "[[nothing-here|`a[0]` and `b[1]`]] When you need")
+    assert any("nothing-here" in m for m in messages(course))
+
+
 def test_rubrics_are_attached_and_never_renderable():
     topic = load_course(EXAMPLE).subjects[0].topics[0]
     assert topic.exercises[0].rubric.name == "01-shopping-list.rubric.md"

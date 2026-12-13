@@ -49,14 +49,14 @@ def test_theme_switch_on_every_page(tmp_path, monkeypatch, lang):
 def test_colours_live_only_in_the_token_blocks():
     rest = CSS[CSS.index(":root {\n  --sans"):]          # everything after the tokens
     assert not HEX.findall(rest) and "rgb(" not in rest
-    for name in ("quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css"):
+    for name in ("quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css", "learn.css"):
         assert not HEX.findall((STATIC / name).read_text(encoding="utf-8")), name
 
 
 def test_type_and_radius_use_the_tokens():
     # Sizes and corners come from the scale in style.css (docs/design.md), not from
     # one-off numbers. `em`, `%`, `inherit`, 0 and 999px (a pill) are shapes, not steps.
-    names = ("style.css", "quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css")
+    names = ("style.css", "quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css", "learn.css")
     for name in names:
         css = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
         for value in re.findall(r"font-size:\s*([^;}]+)", css):
@@ -108,7 +108,7 @@ def test_no_important_on_bare_element_selectors():
     # `button { color: x !important }` beats every class on every button, so a
     # chip that sets its own text colour turns invisible. That happened in the
     # dark theme of /chat (suggestion chips, the attach button, Sign out).
-    for name in ("style.css", "quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css"):
+    for name in ("style.css", "quotas.css", "models.css", "machines.css", "chat.css", "townhall.css", "task-map.css", "learn.css"):
         for selectors, body in _rules((STATIC / name).read_text(encoding="utf-8")):
             if "!important" not in body or selectors.lstrip().startswith("@"):
                 continue

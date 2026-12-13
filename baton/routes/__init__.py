@@ -5,8 +5,8 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from . import (
-    api, auth, chat, machines, models, notes, orchestration, projects, quotas, ranking, tasks, tools, townhall,
-    workers, workspace,
+    api, auth, chat, learn, machines, models, notes, orchestration, projects, quotas, ranking, tasks, tools,
+    townhall, workers, workspace,
 )
 from .deps import AppContext
 
@@ -24,6 +24,7 @@ ROUTERS = (
     notes.router,
     orchestration.router,
     townhall.router,
+    learn.router,
     api.router,
     workspace.router,
 )

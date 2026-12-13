@@ -34,8 +34,8 @@ took the style, not its name or logo.
 
 Sizes and corners are tokens too, next to the colours in `static/style.css`.
 `tests/test_design.py` fails on a raw `rem`/`px` in any `font-size` or
-`border-radius` of the seven stylesheets (`em`, `%`, `inherit`, `0` and `999px`
-pills are fine).
+`border-radius` of the eight stylesheets (`learn.css` joined in LE-02); `em`, `%`, `inherit`, `0` and
+`999px` pills are fine.
 
 | Token | Value | Use |
 |---|---|---|

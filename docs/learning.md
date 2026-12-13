@@ -5,8 +5,9 @@ here from a Claude project, re-edited to be more visual and interactive without
 losing detail. Subjects hold topics; papers, videos, tools and the glossary live in
 a library and also show inside the topics that use them. It must grow over time.
 
-Status: the loader and `baton learn check` are built (LE-01, see [Built](#built-le-01-2026-12-13)).
-Tasks LE-02 to LE-09 in `STATUS.md` build the rest.
+Status: the loader and `baton learn check` are built (LE-01, see [Built](#built-le-01-2026-12-13)),
+and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)).
+Tasks LE-03 to LE-09 in `STATUS.md` build the rest.
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -166,6 +167,64 @@ What the format left open, decided here:
   own files). Papers' `kind` and `status`, when present, take the listed values.
 - Files are read as UTF-8 (a BOM is accepted). Nothing in the folder is written, and
   no program runs in it (a test checks both).
+
+## Built (LE-02, 2026-12-13)
+
+The reading pages: `baton/routes/learn.py` (routes), `baton/learn_pages.py` (which
+course, the order of a topic's steps), `baton/learn_render.py` (HTML), templates
+`learn*.html` and `static/learn.css`.
+
+| Address | What it shows |
+|---|---|
+| `/learn` | Subjects with their topics and status, and "Continue": for now the first topic whose status is not `planned` (LE-04 adds progress) |
+| `/learn/<subject>` | Goal, requirements, book, start date, when it closes, topics (planned ones greyed, not links) |
+| `/learn/<subject>/<topic>` | The four phases as a numbered list (theory with its parts, reading check, exercises, quiz) and Start |
+| `/learn/<subject>/<topic>/<part>` | One part, "Part 1 of 4 · 35 min", the summary, the text, the stop, previous/next |
+| `/learn/<subject>/<topic>/phase/reading-check`, `.../exercises`, `.../quiz` | The phases after the theory |
+
+- **Navigation**: "Learn"/"Aprender" sits after Town Hall in the sidebar and in the
+  phone's "More" sheet, only when `BATON_LEARNING_DIR` is set and the course loads
+  (before the first read, when `course.yml` exists; after it, when `course.yml` was
+  read). A folder that is set but does not load hides the entry, and `/learn` still
+  answers: it says the folder could not be read and lists the first five problems
+  and `baton learn check`. Problems in one file leave the rest readable: `/learn`
+  lists the first five on top. Unset, every `/learn` address is a 404.
+- **Phases at their own address** (`.../phase/quiz`): a part is one path segment and a
+  phase two, so a part named `quiz.md` can never hide the quiz.
+- **Cache**: reading the real course takes about 0.4 s, so `CourseCache` keeps it and
+  reads again only when a file's name, size or time changed, looked at most every
+  2 s. Marco can edit a part and reload the page.
+- **Rendering**: markdown-it, CommonMark plus tables, raw HTML off. `#` in a part
+  becomes `h2` (the page's `h1` is the part title); `##` and below keep their level.
+  Tables sit in a box that scrolls sideways; code blocks scroll instead of wrapping.
+  Baton has no syntax highlighting, so code is plain. An image is shown as a link to
+  it, never loaded (no request to another site while studying). Links to other sites
+  get `rel="noopener noreferrer"`. The pages do not reload themselves every 5 minutes
+  like the others, so a long read never jumps.
+- **Callouts**: the five GitHub alerts become a box with a title that says its
+  meaning: IMPORTANT "Key idea", WARNING "Where it breaks", CAUTION "Common confusion",
+  TIP "Habit", NOTE "Side note". The `[!KIND]` must stand alone on the quote's first
+  line, as on GitHub.
+- **Seams**: `PartRenderer` has one method per later task. LE-03 replaces
+  `reference` (today a marked `<span data-ref="kind:id">` with the shown text, else
+  the term's name in the course's `language`, else the entry's title), LE-04 replaces
+  `check` (today the prompt and options; the answer and the explanation are never in
+  the page), LE-05 replaces `widget` (today a titled placeholder) and LE-07
+  replaces `python_run` (today ordinary code). The quiz page uses `check` too.
+  `tests/test_learn_pages.py::test_each_later_task_replaces_one_method` holds them.
+- **Statements**: the reading check and the exercises show title, kind, `file`,
+  the statement and `deliver`. No route reads a file of the content folder: every
+  page is built from the loaded objects, and a rubric is only a path on `Exercise`
+  that no template uses. A test requests rubrics by every URL shape it could take.
+- **Reference text with brackets**: the real content has
+  `[[concatenate|`np.concatenate([x, y], axis=k)`]]`. LE-01's pattern did not allow
+  `[` or `]` in the shown text, so the loader skipped it in silence and the page showed
+  the raw syntax. The shown text now runs to the first `]]` (single brackets allowed),
+  in `learning.REFERENCE`, which both the loader and the renderer use; the shown text
+  renders as inline Markdown.
+- **For LE-03**: register `/learn/library/...` and `/learn/review` before the
+  subject routes (FastAPI tries routes in order), or a subject folder named
+  `library` would hide them.
 
 ## Security
 

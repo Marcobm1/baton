@@ -4,17 +4,17 @@
 off, with the topic's four phases as a bar; today's review and this week's study
 time (``learn_time``); then every subject as a card with its ring.
 
-``subject_ring`` is the one place that decides a subject's number. Until LE-13 it
-is the number /learn showed before (steps done over steps in all, over the topics
-with content); LE-13 replaces that function with "demonstrated" and "seen".
+LE-13: a subject's ring and the subject page's path of topics take their numbers
+from ``learn_mastery`` (seen and demonstrated), never from steps done.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .learn_mastery import SubjectScore, TopicEvidence, TopicScore, shown, subject_score
 from .learn_pages import PHASES, written_parts
-from .learn_progress import TopicProgress, Unit
+from .learn_progress import SKIPPED_STATUSES, Snapshot, TopicProgress, Unit
 from .learning import Subject, Topic
 
 # A unit's kind -> the phase it belongs to.
@@ -77,7 +77,7 @@ def continue_card(subject: Subject, topic: Topic, unit: Unit, progress: TopicPro
 
 @dataclass
 class Segment:
-    """One topic of a subject card: how much of it is done; a planned topic has no content yet."""
+    """One topic of a subject card: its demonstrated share; a planned topic has no content yet."""
     title: str
     percent: float
     planned: bool
@@ -85,32 +85,97 @@ class Segment:
 
 @dataclass
 class SubjectRing:
-    percent: int | None            # None: the subject cannot start yet (a dash, no number)
+    percent: int | None            # demonstrated, shown; None: the subject cannot start yet (a dash, no number)
+    seen: int                      # seen, shown
     startable: bool
     with_content: int              # topics with content ...
     topics: int                    # ... of all its topics, planned ones too
     segments: list[Segment]
 
 
-def subject_ring(subject: Subject, progress: dict[tuple[str, str], TopicProgress]) -> SubjectRing:
-    """The ring and the topic segments of a subject card.
+Scores = dict[tuple[str, str], TopicScore]
 
-    The number, until LE-13: steps done over steps in all, over the topics with
-    content (``learn_progress``). A subject that is planned or blocked, or has no
-    topic with content, cannot start yet: no number and no segments."""
-    written = [t for t in subject.topics if isinstance(t, Topic)]
-    found = [progress[(subject.id, t.id)] for t in written if (subject.id, t.id) in progress]
-    done, total = sum(p.done for p in found), sum(p.total for p in found)
-    startable = subject.status not in NOT_STARTABLE and bool(written)
+
+def subject_numbers(subject: Subject, scores: Scores) -> SubjectScore:
+    """The subject's two numbers (``learn_mastery.subject_score``) over its topics in order."""
+    return subject_score(scores.get((subject.id, t.id)) if isinstance(t, Topic) else None for t in subject.topics)
+
+
+def subject_ring(subject: Subject, scores: Scores) -> SubjectRing:
+    """The ring and the topic segments of a subject card (LE-13: demonstrated over seen).
+
+    A subject that is planned or blocked, or has no topic with content, cannot start
+    yet: no number and no segments (LE-12)."""
+    numbers = subject_numbers(subject, scores)
+    startable = subject.status not in NOT_STARTABLE and numbers.with_content > 0
     if not startable:
-        return SubjectRing(None, False, len(written), len(subject.topics), [])
+        return SubjectRing(None, 0, False, numbers.with_content, numbers.topics, [])
     segments = []
     for topic in subject.topics:
-        if isinstance(topic, Topic):
-            p = progress.get((subject.id, topic.id))
-            share = round(100 * p.done / p.total, 1) if p and p.total else 0.0
-            segments.append(Segment(topic.title, share, False))
-        else:
-            segments.append(Segment(topic.title, 0.0, True))
-    percent = round(100 * done / total) if total else 0
-    return SubjectRing(percent, True, len(written), len(subject.topics), segments)
+        score = scores.get((subject.id, topic.id)) if isinstance(topic, Topic) else None
+        segments.append(Segment(topic.title, round(score.demonstrated, 1) if score else 0.0, score is None))
+    return SubjectRing(shown(numbers.demonstrated), shown(numbers.seen), True, numbers.with_content,
+                       numbers.topics, segments)
+
+
+# --- the subject page (LE-13) ---------------------------------------------------------------
+
+@dataclass
+class PhaseRow:
+    """One of the current topic's four phases, with what he did in it."""
+    key: str
+    title: str
+    url: str                       # "" when the topic lacks it
+    share: float | None            # 0..1 of its points earned; None: the topic lacks it
+
+
+@dataclass
+class PathTopic:
+    title: str
+    url: str = ""                  # "" for a planned topic
+    planned: bool = False
+    demonstrated: int = 0
+    seen: int = 0
+    complete: bool = False         # every point of it demonstrated
+    current: bool = False
+    due: int = 0                   # its questions due for review today
+    evidence: TopicEvidence | None = None
+    sent: dict[str, int] | None = None   # "reading-check" / "exercises" -> statements sent, corrected or not
+    phases: list[PhaseRow] | None = None  # the current topic only
+
+
+def current_topic(subject: Subject, snap: Snapshot, progress: dict[tuple[str, str], TopicProgress]) -> Topic | None:
+    """The topic the path opens: the one of this subject studied last that still has a step
+    open, else its first open topic (as ``learn_progress.continue_unit``, inside one subject)."""
+    open_topics = [progress[(subject.id, t.id)] for t in subject.topics
+                   if isinstance(t, Topic) and (subject.id, t.id) in progress]
+    open_topics = [p for p in open_topics if p.topic.status not in SKIPPED_STATUSES and p.next is not None]
+    if not open_topics:
+        return None
+    latest = max(open_topics, key=lambda p: snap.activity.get((subject.id, p.topic.id), 0.0))
+    return (latest if snap.activity.get((subject.id, latest.topic.id)) else open_topics[0]).topic
+
+
+def subject_path(subject: Subject, scores: Scores, evidence: dict[tuple[str, str], TopicEvidence],
+                 current: Topic | None, due: dict[tuple[str, str], int], sent: set[tuple[str, str, str, str]],
+                 phase_urls: dict[str, str], titles: dict[str, str]) -> list[PathTopic]:
+    """The path of topics, in order. ``phase_urls`` are the current topic's phase addresses
+    ("" for a phase it lacks); ``sent`` the statements with any attempt sent."""
+    out = []
+    for topic in subject.topics:
+        if not isinstance(topic, Topic):
+            out.append(PathTopic(topic.title, planned=True))
+            continue
+        key = (subject.id, topic.id)
+        score, found = scores[key], evidence[key]
+        item = PathTopic(topic.title, f"/learn/{subject.id}/{topic.id}", demonstrated=shown(score.demonstrated),
+                         seen=shown(score.seen), complete=shown(score.demonstrated) == 100,
+                         current=current is not None and topic.id == current.id, due=due.get(key, 0),
+                         evidence=found)
+        if item.current:
+            item.sent = {
+                "reading-check": int((subject.id, topic.id, "reading-check", "reading-check") in sent),
+                "exercises": sum(1 for x in topic.exercises if (subject.id, topic.id, "exercise", x.id) in sent)}
+            item.phases = [PhaseRow(p, titles[p], phase_urls.get(p, ""), score.shares[p]) for p in PHASES]
+        out.append(item)
+    return out

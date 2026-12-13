@@ -348,6 +348,7 @@ to these IDs; agents do not need to read it.
 - [x] [LE-09] 2026-12-13 Review queue with spaced repetition (after: LE-04)
 - [x] [LE-12] 2026-12-13 Learn as its own place: Paper and Night tokens, fonts, shell and home
 - [x] [LE-14] 2026-12-13 Reading mode on phone and PC
+- [x] [LE-13] 2026-12-13 Seen and demonstrated progress, and the subject page (after: LE-12)
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night

@@ -31,6 +31,10 @@ LE-12: the overview is built by ``learn_home`` (the continue card, the subject r
 and ``learn_time`` (study time this week). ``POST /learn/study-time`` takes the active
 seconds a study page reports, with the ``X-Baton-CSRF`` header like the checks.
 
+LE-13: every ring and progress line (home, the subject page, the reading outline)
+takes its numbers from ``learn_mastery``: demonstrated (checks right, the reading
+check and the exercises corrected, the quiz at 80 %) and seen (parts read).
+
 LE-14: a part is the reading screen, ``learn_part.html``. His notes on a part and
 where he was inside it are ``learn_reading.ReadingStore``; both POSTs pass
 ``ctx.check_post`` like every other write, and both are in the progress export.
@@ -53,13 +57,15 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from markupsafe import Markup, escape
 
 from ..learn_correct import MAX_FIELD, Submissions, clean
-from ..learn_home import continue_card, subject_ring
+from ..learn_home import continue_card, current_topic, subject_numbers, subject_path, subject_ring
+from ..learn_mastery import (COUNT_PLANNED_TOPICS, corrected_keys, course_evidence, course_scores, shown,
+                             topic_evidence, topic_score)
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
                            filter_options, kind_entries, library_rows, library_url,
                            neighbours, steps, term_language, term_names, topic_resources, usable,
                            written_parts)
 from ..learn_reading import MAX_NOTE, ReadingStore, valid_position
-from ..learn_progress import (Attempt, ProgressStore, Snapshot, TopicProgress, continue_unit,
+from ..learn_progress import (Attempt, ProgressStore, Snapshot, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html
 from ..learn_review import INTERVALS, Card, Found, ReviewStore
@@ -155,6 +161,17 @@ async def _snapshot(ctx: AppContext) -> Snapshot:
     return await asyncio.to_thread(_store(ctx).snapshot)
 
 
+async def _sent_and_corrected(ctx: AppContext, subject: str = "", topic: str = "") -> tuple[set, set]:
+    """``(subject, topic, kind, item)`` of the statements with an attempt sent, and of those corrected."""
+    store = _submissions(ctx)
+    if topic:
+        found = await asyncio.to_thread(store.of_topic, subject, topic)
+        subs = [sub for attempts in found.values() for sub in attempts]
+    else:
+        subs = await asyncio.to_thread(store.all)
+    return {(s.subject, s.topic, s.kind, s.item) for s in subs}, corrected_keys(subs)
+
+
 def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subject, topic: Topic,
                 view: str, current: str = "", *, snap: Snapshot, graded=None, template: str = "learn_topic.html",
                 **extra):
@@ -171,20 +188,6 @@ def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subj
         parts_total=len(written_parts(topic)), resources=_resources(course, topic, t),
         progress=progress, missing=progress.missing_before(current) if current else [],
         render=render, answers=extra.pop("answers", {}), ask_url=extra.pop("ask_url", ""), **extra)
-
-
-def _subject_totals(course: Course, progress: dict) -> dict[str, tuple[int, int]]:
-    """Units done and units in all, per subject."""
-    out: dict[str, tuple[int, int]] = {}
-    for subject in course.subjects:
-        found = [progress[(subject.id, topic.id)] for topic in subject.topics if isinstance(topic, Topic)]
-        out[subject.id] = (sum(p.done for p in found), sum(p.total for p in found))
-    return out
-
-
-def _progress_by_path(progress: dict) -> dict[str, TopicProgress]:
-    """``"subject/topic"`` -> progress, for the templates."""
-    return {f"{subject}/{topic}": p for (subject, topic), p in progress.items()}
 
 
 def _week_view(t: dict[str, str], week) -> dict:
@@ -213,11 +216,13 @@ async def learn_home(request: Request, ctx: AppContext = CTX):
                              titles)
     queue = await asyncio.to_thread(_reviews(ctx).queue, course)
     week = await asyncio.to_thread(_study_time(ctx).week)
+    _, corrected = await _sent_and_corrected(ctx)
+    scores = course_scores(course_evidence(course, snap, corrected))
     return ctx.page(
         request, "learn.html", "learn", course=course, usable=usable(course), queue=queue,
         problems=course.problems[:FIRST_PROBLEMS], more=max(0, len(course.problems) - FIRST_PROBLEMS),
         card=card, week=_week_view(ctx.t, week),
-        rings={subject.id: subject_ring(subject, progress) for subject in course.subjects})
+        rings={subject.id: subject_ring(subject, scores) for subject in course.subjects})
 
 
 @router.post("/learn/study-time")
@@ -505,13 +510,31 @@ async def learn_library_entry(list_name: str, entry_id: str, request: Request, c
 
 @router.get("/learn/{subject_id}", response_class=HTMLResponse)
 async def learn_subject(subject_id: str, request: Request, ctx: AppContext = CTX):
+    """LE-13: the subject page (docs/learn-redesign.md, "Subject"): the ring with both numbers,
+    the goal, what counts, and the path of topics with the four phases of the current one."""
     course = await _course(ctx)
     subject = _subject(course, subject_id)
     snap = await _snapshot(ctx)
-    progress = course_progress(course, snap, _phase_titles(ctx.t))
+    titles = _phase_titles(ctx.t)
+    progress = course_progress(course, snap, titles)
+    sent, corrected = await _sent_and_corrected(ctx)
+    evidence = course_evidence(course, snap, corrected)
+    scores = course_scores(evidence)
+    numbers = subject_numbers(subject, scores)
+    current = current_topic(subject, snap, progress)
+    phase_urls = {}
+    if current is not None:
+        phase_urls = {p["key"]: p["url"] for p in _phases(current, steps(current, titles), ctx.t)}
+    queue = await asyncio.to_thread(_reviews(ctx).queue, course)
+    due: dict[tuple[str, str], int] = {}
+    for item in queue.questions:
+        key = (item.card.subject, item.card.topic)
+        due[key] = due.get(key, 0) + 1
     return ctx.page(request, "learn_subject.html", "learn", course=course, subject=subject,
-                    render=PartRenderer(course, ctx.t), progress=_progress_by_path(progress),
-                    subject_totals=_subject_totals(course, progress))
+                    render=PartRenderer(course, ctx.t), number=course.subjects.index(subject) + 1,
+                    numbers=numbers, demonstrated=shown(numbers.demonstrated), seen=shown(numbers.seen),
+                    count_planned=COUNT_PLANNED_TOPICS,
+                    path=subject_path(subject, scores, evidence, current, due, sent, phase_urls, titles))
 
 
 @router.get("/learn/{subject_id}/{topic_id}", response_class=HTMLResponse)
@@ -573,8 +596,12 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
     reading = _reading(ctx)
     note = await asyncio.to_thread(reading.note, subject.id, topic.id, part.id)
     position = await asyncio.to_thread(reading.position, subject.id, topic.id, part.id)
+    # LE-13: the outline's two numbers, from the same rule as every ring.
+    _, corrected = await _sent_and_corrected(ctx, subject.id, topic.id)
+    score = topic_score(topic_evidence(topic, snap, corrected))
     return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded, ask_url=ask,
-                       template="learn_part.html", note=note, position=position, max_note=MAX_NOTE)
+                       template="learn_part.html", note=note, position=position, max_note=MAX_NOTE,
+                       demonstrated=shown(score.demonstrated), seen=shown(score.seen))
 
 
 def _part_of(course: Course, subject_id: str, topic_id: str, part_id: str) -> Part:

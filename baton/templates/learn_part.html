@@ -101,13 +101,12 @@
   {% if ask_url %}<p class="learn-ask"><a class="btn ghost small" href="{{ ask_url }}">{{ t.learn_ask }}</a></p>{% endif %}
 </div>
 
-{# The topic: its phases, and under Theory one row per part (a filled dot when read). #}
-{% set read = progress.of_kind('part')|selectattr('done')|list|length %}
-{% set seen = ((100 * read / parts_total)|round|int) if parts_total else 0 %}
+{# The topic: its two numbers (learn_mastery, LE-13), its phases, and under Theory one row per
+   part (a filled dot when read). #}
 <nav class="learn-outline" id="learn-outline" aria-label="{{ t.learn_topic_index }}">
   <p class="learn-outline-title"><a href="{{ topic_href }}">{{ topic.title }}</a></p>
-  <span class="learn-outline-bar" aria-hidden="true"><span style="width: {{ seen }}%"></span></span>
-  <p class="learn-outline-line">{{ t.learn_seen_pct|format(seen) }}</p>
+  {{ L.mastery_bar(demonstrated, seen) }}
+  <p class="learn-outline-line">{{ t.learn_topic_line|format(demonstrated, seen) }}</p>
   <ol class="learn-outline-phases">
     {% for phase in phases %}
     <li class="learn-outline-phase{% if not phase.count %} is-empty{% endif %}"{% if phase.key == 'theory' %} aria-current="step"{% endif %}>

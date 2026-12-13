@@ -8,29 +8,6 @@
 {{ t.learn_parts_one if n == 1 else t.learn_parts_n|format(n) }}
 {%- endmacro %}
 
-{# Topics of a subject: written ones are links, planned ones are greyed text. #}
-{% macro topic_list(subject, detailed=false) -%}
-<ol class="learn-topics">
-  {% for topic in subject.topics %}
-  {% if topic.id is defined %}
-  <li class="learn-topic">
-    <a class="learn-topic-link" href="/learn/{{ subject.id }}/{{ topic.id }}">{{ topic.title }}</a>
-    {{ status('topic', topic.status) }}
-    {% set done = progress[subject.id ~ '/' ~ topic.id] if progress is defined else none %}
-    {% if done and done.started %}{{ progress_bar(done.done, done.total) }}{% endif %}
-    {% if detailed %}
-    {% if topic.summary %}<p class="learn-topic-summary">{{ topic.summary }}</p>{% endif %}
-    {% set written = topic.parts|selectattr('id', 'defined')|list %}
-    <p class="learn-meta">{{ parts_count(written|length) }}{% set mins = written|map(attribute='minutes')|select|sum %}{% if mins %} · {{ t.learn_minutes|format(mins) }}{% endif %}</p>
-    {% endif %}
-  </li>
-  {% else %}
-  <li class="learn-topic is-planned"><span>{{ topic.title }}</span> {{ status('topic', 'planned') }}</li>
-  {% endif %}
-  {% endfor %}
-</ol>
-{%- endmacro %}
-
 {# The topic's library entries (topic.yml resources, then what its text cites), each a link
    to its library page. After the content on a phone, beside it on a wide screen. #}
 {% macro resources(items) -%}
@@ -126,20 +103,29 @@
 </div>
 {%- endmacro %}
 
-{# LE-12: a subject's ring: the share as an arc on a track, the number inside. ``percent``
-   none: the subject cannot start yet (a muted ring and a dash). LE-13 draws the seen arc. #}
-{% macro ring(percent, size=56, stroke=5) -%}
+{# LE-12, LE-13: a ring with two numbers (learn_mastery): the seen arc under the accent arc of
+   demonstrated, the demonstrated number inside, and both in the accessible name. ``percent``
+   none: the subject cannot start yet (a muted ring and a dash). ``caption``: the word under
+   the number on the subject page's big ring. #}
+{% macro ring(percent, seen=0, size=56, stroke=5, caption='') -%}
 {%- set r = (size - stroke) / 2 %}{% set c = 2 * 3.14159265 * r %}{% set mid = size / 2 %}
-<span class="learn-ring{% if percent is none %} is-off{% endif %}" style="width: {{ size }}px; height: {{ size }}px">
+<span class="learn-ring{% if percent is none %} is-off{% endif %}{% if caption %} is-big{% endif %}" style="width: {{ size }}px; height: {{ size }}px"
+      {%- if percent is not none %} role="img" aria-label="{{ t.learn_ring_label|format(percent, seen) }}"{% endif %}>
   <svg viewBox="0 0 {{ size }} {{ size }}" width="{{ size }}" height="{{ size }}" aria-hidden="true">
     <circle class="learn-ring-track" cx="{{ mid }}" cy="{{ mid }}" r="{{ r }}" fill="none" stroke-width="{{ stroke }}"/>
-    {%- if percent %}
-    <circle class="learn-ring-arc" cx="{{ mid }}" cy="{{ mid }}" r="{{ r }}" fill="none" stroke-width="{{ stroke }}"
-            stroke-linecap="round" stroke-dasharray="{{ '%.2f'|format(c * percent / 100) }} {{ '%.2f'|format(c) }}"
+    {%- for value, name in [(seen if percent is not none else 0, 'seen'), (percent, 'arc')] %}{% if value %}
+    <circle class="learn-ring-{{ name }}" cx="{{ mid }}" cy="{{ mid }}" r="{{ r }}" fill="none" stroke-width="{{ stroke }}"
+            stroke-linecap="round" stroke-dasharray="{{ '%.2f'|format(c * value / 100) }} {{ '%.2f'|format(c) }}"
             transform="rotate(-90 {{ mid }} {{ mid }})"/>
-    {%- endif %}
+    {%- endif %}{% endfor %}
   </svg>
   {% if percent is none %}<span class="learn-ring-n" aria-hidden="true">–</span>
+  {% elif caption %}<span class="learn-ring-mid"><span class="learn-ring-n">{{ t.learn_percent|format(percent) }}</span><span class="learn-ring-word">{{ caption }}</span></span>
   {% else %}<span class="learn-ring-n">{{ t.learn_percent|format(percent) }}</span>{% endif %}
 </span>
+{%- endmacro %}
+
+{# LE-13: a thin bar with the seen share under the demonstrated one, as the ring draws them. #}
+{% macro mastery_bar(demonstrated, seen, cls='learn-outline-bar') -%}
+<span class="{{ cls }} learn-mastery-bar" aria-hidden="true"><span class="is-seen" style="width: {{ seen }}%"></span><span style="width: {{ demonstrated }}%"></span></span>
 {%- endmacro %}

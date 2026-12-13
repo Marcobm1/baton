@@ -214,9 +214,9 @@ def test_continue_is_the_next_unfinished_step_and_progress_shows_per_subject_and
     assert EN["learn_part_n_of"] % (2, 2) in card
     # The four phases: theory half read, the rest empty (in words for screen readers).
     assert EN["learn_phase_progress"] % ("Theory", 1, 2) in card and 'style="width: 50.0%"' in card
-    # 2 parts, the reading check, 1 exercise and the quiz: 5 steps; 1 done is 20 % (until LE-13).
-    assert '<span class="learn-ring-n">20%</span>' in home
-    assert EN["learn_steps_done"] % (1, 5) in main_of(client.get(SUBJECT).text)
+    # LE-13: a part read is seen, not demonstrated: the ring stays at 0 with half the parts seen.
+    assert '<span class="learn-ring-n">0%</span>' in home and EN["learn_ring_label"] % (0, 50) in home
+    assert EN["learn_topic_line"] % (0, 50) in main_of(client.get(SUBJECT).text)
     topic = main_of(client.get(TOPIC).text)
     assert f'<a class="btn" href="{PART2}">{EN["learn_continue"]}</a>' in topic
     # Reading in another order: continue takes the first step still open.

@@ -152,8 +152,9 @@ def test_the_outline_has_the_phases_and_a_dot_per_part(tmp_path):
     outline = page[page.index('<nav class="learn-outline"'):]
     outline = outline[:outline.index("</nav>")]
     assert f'aria-label="{ES["learn_topic_index"]}"' in outline
-    assert f'<p class="learn-outline-line">{ES["learn_seen_pct"] % 50}</p>' in outline
-    assert '<span style="width: 50%"></span>' in outline
+    # LE-13: both numbers from learn_mastery: one part of two read, nothing demonstrated yet.
+    assert f'<p class="learn-outline-line">{ES["learn_topic_line"] % (0, 50)}</p>' in outline
+    assert '<span class="is-seen" style="width: 50%"></span><span style="width: 0%"></span>' in outline
     assert re.findall(r'<li class="learn-outline-phase[^"]*"', outline) == ['<li class="learn-outline-phase"'] * 4
     assert '<li class="learn-outline-phase" aria-current="step">' in outline      # Theory
     assert f'<a href="{PART1}" aria-current="page"><span class="learn-dot" aria-hidden="true"></span>' in outline
@@ -316,7 +317,7 @@ def test_every_reading_string_is_in_both_languages():
     keys = [k for k in EN if k.startswith(("learn_stop", "learn_size", "learn_focus", "learn_notes", "learn_resume",
                                            "learn_add_review", "learn_added_review"))]
     keys += ["learn_copy", "learn_see_glossary", "learn_read_share", "learn_back_topic", "learn_topic_index",
-             "learn_where", "learn_terms_part", "learn_seen_pct"]
+             "learn_where", "learn_terms_part", "learn_topic_line"]
     assert len(keys) > 25
     for key in keys:
         assert EN.get(key) and ES.get(key) and EN[key] != ES[key], key

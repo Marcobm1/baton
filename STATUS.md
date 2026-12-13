@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-13: Learn shows seen and demonstrated: one rule in `learn_mastery.py`, rings with both arcs, the subject page with its path of topics ([notes](docs/learn-redesign.md#built-le-13-2026-12-13)).
 - 2026-12-13: Learn reading mode on phone and PC: read line, term sheet, the stop, three columns, "Aa" sizes, focus mode, notes, position ([notes](docs/learn-redesign.md#built-le-14-2026-12-13)).
 - 2026-12-13: Learn is its own place in Paper and Night: own header and sections, Lora/Poppins/IBM Plex Mono served by Huo, new home with continue card, review, study time and subject rings ([notes](docs/learn-redesign.md#built-le-12-2026-12-13)).
-- 2026-12-13: Learn: review queue in Leitner boxes (1, 3, 7, 16, 35 days) for missed questions and their terms, `/learn/review` with term cards, count on `/learn` ([notes](docs/learning.md#review-queue-le-09-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -66,12 +66,6 @@ links:
   ([why](docs/learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
   Recommended: claude-code, sonnet, medium
 
-- [ ] [LE-13] Seen and demonstrated progress, and the subject page (after: LE-12)
-  The rule in one function, tested: replace `learn_home.subject_ring` (today steps done over steps) and draw the seen
-  arc in the `ring` macro of `_learn.html`. Rings on home and subject; the subject page's path of topics; add
-  "n % demostrado" to the reading outline's line in `learn_part.html` (LE-14 shows only "visto"). Check: unit
-  tests of the rule, the contrast tests, Playwright 380/1280 in both modes.
-  Recommended: claude-code, opus, high
 - [ ] [LE-15] Quick search with Ctrl+K and short notices (after: LE-12)
   They replace LE-14's inline "Guardadas" (notes) and "Añadido al repaso" (term card).
   Recommended: claude-code, opus, medium
@@ -98,9 +92,9 @@ links:
 - 2026-12-08 (Marco): Confirm leaves the host as option B, with the five recommended answers ([doc](docs/confirm-on-host.md#marcos-answers-gn-144-2026-12-08)).
 
 ## Log
+- 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.
 - 2026-12-13 (claude-code): LE-14. `learn_part.html`, `learn_reading.py` (notes, positions), add-term, stop with go=next; Playwright 320 to 1280. Marco's course: 15 parts fit, read-only.
 - 2026-12-13 (claude-code): LE-12. Paper and Night tokens and fonts, Learn's own shell, new home, study time per day, contrast tests. Marco's course: 36 pages at 320/380/1280 in both modes, no overflow or contrast miss, read-only.
 - 2026-12-13 (claude): Learn redesign approved by Marco from mockups: docs/learn-redesign.md, tasks LE-12 to LE-15, DS-01 and DS-02. No code.
 - 2026-12-13 (claude-code): CI fix for LE-09: the browser tests tick the "reference" option's radio, not the label's centre, where the term's button sat on Linux at 1280 px.
 - 2026-12-13 (claude-code): LE-09. `learn_review.py`, `learn_reviews` and `learn_review_log` tables, `/learn/review` (questions, then term cards), count on `/learn`, `AppContext.learn_clock`, his time zone; Playwright 380/1280. Marco's course: 132 questions, 73 terms, read-only.
-- 2026-12-13 (claude-code): LE-08. `learn_correct.py`, `learn_submissions` table, answer forms, Claude Code `--tools ""` corrector (prompt on stdin, nonce-fenced data), waiting/resend, polling, "Ask about this part". Marco's course: 4 rubrics, read-only.

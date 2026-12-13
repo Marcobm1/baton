@@ -334,9 +334,10 @@ Checks graded in the page, the topic quiz and study progress: `baton/learn_progr
 - **Progress.** A topic is a list of units in study order: each written part, the reading
   check, each exercise, the quiz. A part is done when marked read at its stop; the reading
   check and each exercise when marked done (a button under the statement; LE-08 will add the
-  chat correction); the quiz when one attempt was finished. `/learn` and the subject page show
-  "n of m steps" per subject and per started topic (a thin bar plus the words); the topic page
-  shows parts read, exercises done, the best quiz score and Start or Continue.
+  chat correction); the quiz when one attempt was finished. The topic page shows parts read,
+  exercises done, the best quiz score and Start or Continue. Since LE-13 the rings of `/learn`,
+  the subject page and the reading outline show seen and demonstrated instead of steps done
+  ([the rule](learn-redesign.md#built-le-13-2026-12-13)); steps still drive "Continue".
 - **Continue** is the next unit not done in the topic touched last (any mark, answer or
   attempt), else in the first topic, in course order, that is not done. Topics whose status
   is `planned` or `done` are skipped (`done` means finished before Baton); the subject's

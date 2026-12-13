@@ -1,0 +1,24 @@
+# Topic test. answer is 1-based; part links a miss back to the part to review.
+questions:
+  - id: alias-append
+    part: 01-what-a-list-holds
+    terms: [reference, mutable]
+    type: single
+    prompt: "`b = a`, then `b.append(1)`. What happens to `a`?"
+    options:
+      - Nothing; `b` is a copy.
+      - It gets the 1 too, because both names refer to the same list.
+      - Python raises an error.
+    answer: 2
+    explain: Assignment never copies. `a` and `b` are two names for one list.
+
+  - id: shallow-nested
+    part: 02-copies
+    terms: [shallow-copy]
+    type: single
+    prompt: "`b = a.copy()` where `a = [[1], [2]]`. Then `b[0].append(9)`. What is `a`?"
+    options:
+      - "`[[1], [2]]`"
+      - "`[[1, 9], [2]]`"
+    answer: 2
+    explain: The copy is shallow, so `a[0]` and `b[0]` are the same inner list.

@@ -1,0 +1,20 @@
+# One entry per term. The key is the id used in the text: [[id]] or [[id|shown text]].
+# es: Spanish name, en: English name, def: one or two sentences, see: related ids.
+reference:
+  es: referencia
+  en: reference
+  def: What a name or a list slot holds in Python, the address of an object rather than the object itself.
+  see: [mutable]
+
+mutable:
+  es: mutable
+  en: mutable
+  def: An object that can change after it is created, like a list. Every name for it sees the change.
+  see: [reference, shallow-copy]
+
+shallow-copy:
+  es: copia superficial
+  en: shallow copy
+  def: A new container holding the same references as the old one. Nested objects are shared, not copied.
+  see: [mutable]
+  note: copy.deepcopy copies the nested objects too.

@@ -1,0 +1,7 @@
+# Videos. Cite one as [[video:id]] or list it in topic.yml (resources).
+- id: names-and-values
+  title: Facts and myths about Python names and values
+  url: https://www.youtube.com/watch?v=_AEJHKGk9ns
+  author: Ned Batchelder
+  minutes: 25
+  what: Names, references and mutability, with diagrams.

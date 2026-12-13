@@ -38,6 +38,13 @@ def configured_data_dir() -> Path:
     return Path(os.environ.get("BATON_DATA_DIR") or Path.home() / ".baton")
 
 
+def configured_learning_dir() -> str:
+    """BATON_LEARNING_DIR (env or .env) without building the whole Settings, which
+    would also ask the GitHub CLI for a token. Empty = the Learn section is off."""
+    _load_dotenv(Path(os.environ.get("BATON_ENV_FILE", ".env")), only="BATON_LEARNING_DIR")
+    return os.environ.get("BATON_LEARNING_DIR", "").strip().strip('"')
+
+
 def _csv(name: str) -> list[str]:
     return [x.strip() for x in os.environ.get(name, "").split(",") if x.strip()]
 
@@ -126,6 +133,8 @@ class Settings:
     chat_scratch: str = ""
     # Folders outside any repository where agents may work (BATON_WORK_FOLDERS), as (name, path).
     work_folders: list[tuple[str, str]] = field(default_factory=list)
+    # Learn section (LE-01): course folder Baton only reads. Empty = no Learn section.
+    learning_dir: str = ""
     # Windows Task Scheduler name restarted after native self-updates.
     scheduled_task: str = "Baton"
     claude_home: Path = Path.home() / ".claude"
@@ -230,6 +239,7 @@ class Settings:
             owner_tag=normalize_owner_tag(os.environ.get("BATON_OWNER_TAG", "")),
             chat_scratch=os.environ.get("BATON_CHAT_SCRATCH", "").strip(),
             work_folders=parse_work_folders(os.environ.get("BATON_WORK_FOLDERS", "")),
+            learning_dir=os.environ.get("BATON_LEARNING_DIR", "").strip().strip('"'),
             scheduled_task=os.environ.get("BATON_SCHEDULED_TASK", "Baton").strip() or "Baton",
             claude_home=Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"),
             opencode_db=Path(os.environ.get("BATON_OPENCODE_DB")

@@ -1,0 +1,6 @@
+title: Example course
+language: en
+# Order shown in Baton. Each entry is a folder in subjects/.
+subjects:
+  - 01-python-basics
+  - 02-statistics

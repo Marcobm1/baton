@@ -1,0 +1,17 @@
+title: "Lists: names, objects and copies"
+summary: >-
+  What a Python list holds, why two names can see the same change, and how to
+  copy a list when you need your own.
+status: active
+parts:
+  - 01-what-a-list-holds.md
+  - 02-copies.md
+reading_check: reading-check.md
+exercises:
+  - exercises/01-shopping-list.md
+quiz: quiz.yml
+resources:
+  - tool:python-docs
+  - video:names-and-values
+  - paper:numpy-array-programming
+  - book:fluent-python

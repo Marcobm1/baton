@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A list is a row of references</title>
+<style>
+  body { font: 15px system-ui, sans-serif; margin: 12px; color: #1c1c1c; background: #fff; }
+  @media (prefers-color-scheme: dark) { body { color: #ececec; background: #0d0d0d; } }
+  .row { display: flex; gap: 8px; margin-bottom: 16px; }
+  button { min-width: 64px; min-height: 44px; font: inherit; border: 1px solid #888; background: none; color: inherit; }
+  button[aria-pressed="true"] { border-width: 3px; }
+  #out { min-height: 1.5em; }
+</style>
+</head>
+<body>
+<!-- Self-contained: no network, no storage. It only tells the page its height. -->
+<div class="row" role="group" aria-label="The list">
+  <button type="button" data-value="10" aria-pressed="false">slot 0</button>
+  <button type="button" data-value="20" aria-pressed="false">slot 1</button>
+  <button type="button" data-value="30" aria-pressed="false">slot 2</button>
+</div>
+<p id="out" aria-live="polite">Pick a slot.</p>
+<script>
+  const out = document.getElementById("out");
+  for (const button of document.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      for (const other of document.querySelectorAll("button")) other.setAttribute("aria-pressed", "false");
+      button.setAttribute("aria-pressed", "true");
+      out.textContent = button.textContent + " holds a reference to the int object " + button.dataset.value + ".";
+    });
+  }
+  const tell = () => parent.postMessage({type: "learn-widget-height", height: document.body.scrollHeight}, "*");
+  addEventListener("load", tell);
+  addEventListener("resize", tell);
+</script>
+</body>
+</html>

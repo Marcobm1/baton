@@ -1,0 +1,6 @@
+# Libraries and tools. Cite one as [[tool:id]] or list it in topic.yml (resources).
+- id: python-docs
+  title: Python tutorial, data structures
+  url: https://docs.python.org/3/tutorial/datastructures.html
+  what: Every list method, with examples.
+  checked: 2026-12        # not a known field: kept and shown as a plain row

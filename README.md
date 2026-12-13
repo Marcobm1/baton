@@ -557,6 +557,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_DATA_DIR` | `~/.baton` | Quota readings, tasks, logs and task worktrees. |
 | `BATON_LOCAL_ROOT` | — | Folder that contains your clones (for local tasks). |
 | `BATON_LOCAL_PATHS` | — | `owner/repo=path;...` when a clone isn't found automatically. |
+| `BATON_LEARNING_DIR` | — | Course folder for the Learn section ([docs/learning.md](docs/learning.md)); Baton only reads it. Check it with `baton learn check`. Empty = no Learn section. |
 | `BATON_CHAT_SCRATCH` | — | Optional scratch folder offered by the Agents chat next to your clones (empty = clones only). |
 | `BATON_SANDBOX_IMAGE` | `baton-opencode-sandbox:latest` | Docker image for isolated Agents chat ("All permissions" mode with local models). |
 | `BATON_SEARCH_URL` | — | Optional SearXNG-compatible JSON search URL for the local chat harness (see `docker/searxng/docker-compose.yml`). |

@@ -676,6 +676,9 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
   overflow-wrap: anywhere; font-size: var(--fs-sm); background: var(--panel-2); border-radius: var(--radius-sm); }
 /* Mark a Next item as done (already done, or no longer needed). */
 .inline-form { display: inline-flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin: 0; }
+/* GN-226: an agent's queue held by its usage limit (Tasks). */
+.quota-hold-actions { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; margin-top: .35rem; }
+.quota-hold-line { margin: .2rem 0 0; overflow-wrap: anywhere; }
 .next-up-actions, .row-actions { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }
 .row-actions .inline-form .btn { opacity: .8; }
 .pending-item { margin: .6rem 0 .9rem; padding: .7rem .85rem; border-radius: var(--radius-sm);

@@ -96,6 +96,7 @@ to these IDs; agents do not need to read it.
 - [x] [GN-209] 2026-12-10 Read-only API: GET /api/tasks for the Telegram assistant, and a "— Telegram" inbox signature
 - [x] [GN-210] 2026-12-10 Read-only API: owner actions in /api/projects and GET /api/needs for the Telegram assistant
 - [x] [GN-212] 2026-12-13 Self-update hangs: a browser test never returns and CI skips browser tests
+- [x] [GN-226] 2026-12-14 Pause the queue when an agent runs out of quota
 
 ### Interface (UI)
 - [x] [GN-07] 2026-11-26 UX-1: Global UI decluttering and layout fixes

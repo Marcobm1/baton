@@ -8,6 +8,7 @@ import re
 from .agents import cached_opencode_models
 from .task_models import closest_opencode_go_model
 from .task_store import Task
+from .usage_limits import ERROR_LINE_RE, LIMIT_RE, is_limit_text
 
 
 def _format_tool_step(step: dict) -> str:
@@ -148,17 +149,10 @@ def format_task_log(agent: str, log: str) -> str:
     return log
 
 
-# What a CLI says when the account's usage limit stops it. Claude: "You've hit your
-# weekly limit"; Codex: "You've hit your usage limit…", "Quota exceeded…", "…429 Too
-# Many Requests"; OpenCode: the provider's "Rate limit exceeded" / 429.
-_QUOTA_RE = re.compile(r"rate.limit|usage.limit|hit your (?:session |weekly )?limit|"
-                       r"quota.{0,30}(?:exceed|exhaust)|out of (?:usage|credits)|"
-                       r"insufficient_quota|too many requests", re.I)
-# GN-111: Codex and OpenCode only count as stopped by a limit when one of the last
-# lines is an error the CLI printed ("ERROR: …", "Error: …", "AI_APICallError: …",
-# a JSON error event), not when the agent's own answer talks about rate limits.
-_ERROR_LINE_RE = re.compile(r"(?:^|[\s\[\]()>|■│])(?:[A-Za-z_]*Error|ERROR|error)\b\s*[:\]]"
-                            r"|stream error|\"type\"\s*:\s*\"(?:error|turn\.failed)\"")
+# What a CLI says when the account's usage limit stops it: kept in one place,
+# `usage_limits.py` (GN-226), with the real lines it was checked against.
+_QUOTA_RE = LIMIT_RE
+_ERROR_LINE_RE = ERROR_LINE_RE
 
 
 def _claude_failure(reason: str) -> str:
@@ -179,7 +173,7 @@ def _claude_failure(reason: str) -> str:
 def is_quota_error(text: str) -> bool:
     """Whether a CLI's error text says the account's usage limit stopped it (GN-116 uses it
     for a chat turn's error; a task run still goes through `_limit_failure`)."""
-    return bool(_QUOTA_RE.search(text or ""))
+    return is_limit_text(text)
 
 
 _OPENCODE_GO_RE = re.compile(
@@ -243,7 +237,10 @@ def task_report(task: Task, log: str) -> dict:
     lines = _agent_lines(output, task.agent)
 
     failure = reason = suggestion = ""
-    if task.status == "failed" and (not finish or int(finish[1])):
+    if task.status == "failed" and task.limit_stop:
+        # GN-226: the runner already read the limit line when the run stopped.
+        failure, reason = "quota", str(task.limit_stop.get("line") or "")
+    elif task.status == "failed" and (not finish or int(finish[1])):
         is_oc = task.agent == "opencode" or task.model.startswith("opencode/")
         failure, reason = _opencode_failure(lines, is_oc)
         if failure == "opencode_go":

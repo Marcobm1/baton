@@ -28,7 +28,7 @@
 {% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
 <article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}
          data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}">
-  <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% endif %}</h2>
+  <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t.fail_limit_stop|lower if task.limit_stop and task.status == 'failed' else t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% endif %}</h2>
   <p class="c-meta small">{{ task.repo|repo_label }} · {{ agents.get(task.agent, task.agent) }}
     {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
     {% if task.diff_stat %} · <span class="diff-chip"><span class="diff-ins">+{{ task.diff_stat.insertions }}</span> <span class="diff-del">-{{ task.diff_stat.deletions }}</span> · {{ task.diff_stat.files }} {{ t.files_changed }}</span>{% endif %}</p>
@@ -54,6 +54,13 @@
       <button type="button" class="btn ghost small" data-step-keep hidden>{{ t.merge_now_keep }}</button>
       <span class="small two-step-hint" data-step-hint role="status"
             data-text="{{ t.merge_now_hint.format(number=next_step.number, sha=next_step.short_sha, base=task.base or t.next_base_branch) }}"></span>
+    </form>
+    {% elif next_step.kind == 'limit_retry' %}
+    {# GN-226: one click queues the same task again with the same agent, in its place;
+       it waits for the agent's reset with the rest of that agent's queue. #}
+    <form method="post" action="/tasks/{{ task.id|urlencode }}/retry" class="limit-retry-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn next-step-primary">{{ next_step.label }}</button>
     </form>
     {% elif next_step.href %}<a class="btn next-step-primary" href="{{ next_step.href }}">{{ next_step.label }}{% if next_step.kind == 'merge' %} ↗{% endif %}</a>
     {% else %}<span class="next-step-done">{{ icon('check') }} {{ next_step.label }}</span>{% endif %}
@@ -171,7 +178,8 @@
     <p id="task-progress">{{ report.progress|truncate(240) if report.progress else t.no_progress }}</p>
   {% elif task.status == 'queued' %}
     {% if task.message %}<p>{{ task.message|stored }}</p>{% elif queue %}
-    {% if queue.start_after %}<p class="queue-info start-after"><strong>{{ t.queue_start_at|format(queue.start_after|when) }}</strong> · {{ t.queue_start_note }}</p>
+    {% if queue.held %}<p class="queue-info quota-held"><strong>{% if queue.held.resume_text %}{{ t.queue_held_until|format(queue.held.label, queue.held.resume_text) }}{% else %}{{ t.queue_held_room|format(queue.held.label) }}{% endif %}</strong> · <a href="/tasks">{{ t.hold_see_tasks }}</a></p>
+    {% elif queue.start_after %}<p class="queue-info start-after"><strong>{{ t.queue_start_at|format(queue.start_after|when) }}</strong> · {{ t.queue_start_note }}</p>
     {% else %}<p class="queue-info"><span class="pill prio-{{ task.priority }}">{{ t.priority }} · {{ t['prio_' ~ task.priority] }}</span>
       <strong>{{ t.queue_pos|format(queue.position|ordinal) }}</strong> · {{ t.waiting_for }}
       {% if queue.waiting_for %}<a href="/tasks/{{ queue.waiting_for.id }}">{{ queue.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(queue.running, queue.max) }}{% endif %}</p>{% endif %}
@@ -189,7 +197,7 @@
     <p class="muted">{{ t.cloud_after }}</p>
   {% else %}
     {% if report.failure or task.message or task.status != 'done' %}
-    <p><strong>{{ t.result }}</strong> · {% if report.failure == 'quota' %}{{ t.failure_quota|format(agents.get(task.agent, task.agent)) }}{% elif report.failure %}{{ t['failure_' ~ report.failure] }}{% else %}{{ task.message|stored or t['st_' ~ task.status] }}{% endif %}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
+    <p><strong>{{ t.result }}</strong> · {% if task.limit_stop %}{{ t.failure_limit_stop|format(agents.get(task.agent, task.agent)) }}{% elif report.failure == 'quota' %}{{ t.failure_quota|format(agents.get(task.agent, task.agent)) }}{% elif report.failure %}{{ t['failure_' ~ report.failure] }}{% else %}{{ task.message|stored or t['st_' ~ task.status] }}{% endif %}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
     {% endif %}
     {% if report.reason %}<p>{{ t.oc_cli_reason if task.agent == 'opencode' else (t.codex_cli_reason if task.agent == 'codex' else t.cli_reason) }} · {{ report.reason }}</p>{% endif %}
     {% if not task.summary and report.summary %}<p><strong>{{ t.agent_summary }}</strong> · {{ report.summary|truncate(240) }}</p>{% endif %}

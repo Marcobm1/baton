@@ -350,6 +350,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         notifier.notify_task(task)
 
     runner.on_finished = task_finished
+    # GN-226: a usage-limit hold reads the Quotas windows and the owner's time zone.
+    runner.quota_windows = lambda: quotas.all_windows(settings.data_dir, settings.codex_home)
+    runner.user_zone = lambda: notifier.preferences.quiet_zone
     runner.on_flaky = notifier.notify_flaky   # GN-173
     runner.map_guard.alert = notifier.notify_map_guard   # GN-174
     runner.left_open.alert = notifier.notify_left_open_wait   # GN-175
@@ -506,7 +509,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Once a minute. Each step runs on its own: a failed usage refresh must
         # not skip the scheduler or the Town Hall schedules, and it is logged.
         steps.run("map tasks", _dispatch_map_tasks)
-        steps.run("tasks run again at reset", runner.dispatch_due)
+        steps.run("tasks run again at reset and usage-limit holds", runner.dispatch_due)
         steps.run("left-open pull requests", runner.left_open.tick)
         steps.run("token usage", ctx.refresh_usage)
         steps.run("machines and alerts", _machines_and_alerts)

@@ -137,6 +137,13 @@ class Task:
     # GN-202: the task came from outside (a GitHub issue in the task inbox). Its PR is
     # always left open for the owner: never merged by Baton, whatever BATON_AUTO_MERGE says.
     untrusted: bool = False
+    # GN-226: set when the run ended because its agent hit its usage limit ("stopped by
+    # quota", not a plain failure; status stays "failed"). {"agent", "line", "at" (when it
+    # stopped), "resets_at" (or None), "source" ("cli" | "quotas" | ""), and later
+    # "released" (unix time the hold ended), "released_by" ("time" | "quotas" | "owner"),
+    # "retry" (the id of its one-click retry)}. While not released, the queue holds that
+    # agent's queued tasks (`Runner.holds`).
+    limit_stop: dict = field(default_factory=dict)
 
     @property
     def finished(self) -> bool:
@@ -161,6 +168,15 @@ def _slug(text: str) -> str:
 
 def new_id(title: str) -> str:
     return dt.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + _slug(title)
+
+
+def _json_dict(raw: str | None) -> dict:
+    try:
+        value = json.loads(raw) if raw else {}
+    except ValueError:
+        logging.getLogger(__name__).warning("A task's saved usage-limit stop is not valid JSON")
+        return {}
+    return value if isinstance(value, dict) else {}
 
 
 def _task_from_row(row: sqlite3.Row) -> Task:
@@ -224,6 +240,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         fix_of=(row["fix_of"] if "fix_of" in row.keys() else "") or "",
         start_after=row["start_after"] if "start_after" in row.keys() else None,
         untrusted=bool(row["untrusted"]) if "untrusted" in row.keys() else False,
+        limit_stop=_json_dict(row["limit_stop"] if "limit_stop" in row.keys() else ""),
     )
 
 
@@ -231,8 +248,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -273,7 +290,8 @@ ON CONFLICT(id) DO UPDATE SET
     start_from = excluded.start_from,
     fix_of = excluded.fix_of,
     start_after = excluded.start_after,
-    untrusted = excluded.untrusted"""
+    untrusted = excluded.untrusted,
+    limit_stop = excluded.limit_stop"""
 
 
 class TaskStore:
@@ -385,6 +403,13 @@ class TaskStore:
             rows = conn.execute("SELECT * FROM tasks ORDER BY created_at DESC").fetchall()
         return [_task_from_row(r) for r in rows]
 
+    def limit_stops(self) -> list[Task]:
+        """GN-226: runs stopped by a usage limit (the queue holds are read from them)."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute("SELECT * FROM tasks WHERE limit_stop != '' AND status = 'failed'").fetchall()
+        return [_task_from_row(r) for r in rows]
+
     def get(self, task_id: str) -> Task | None:
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
@@ -479,6 +504,7 @@ class TaskStore:
             task.status_project_id, task.status_task_id, json.dumps(task.predecessor_runs),
             task.chat_thread_id, task.policy_key, task.queue_rank, task.start_from, task.fix_of,
             task.start_after, 1 if task.untrusted else 0,
+            json.dumps(task.limit_stop) if task.limit_stop else "",
         )
         conn.execute(_UPSERT_SQL, params)
         try:

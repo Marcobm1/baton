@@ -15,7 +15,8 @@ Only the agent chats (Claude Code, Codex, Gemini, OpenCode) have it: a local mod
 ## How a limit is recognised
 
 `AgentChat._emit_error` marks an `error` event with `limit: true` when its text matches
-`task_report.is_quota_error`, the same pattern the task page uses ("usage limit", "hit your weekly
+`task_report.is_quota_error` (since GN-226 the patterns live in `baton/usage_limits.py`, shared
+with the queue hold: [task-queue.md](task-queue.md#usage-limit-hold-gn-226)), the same pattern the task page uses ("usage limit", "hit your weekly
 limit", "quota exceeded", "429 Too Many Requests"...). It is a guess from words, so a turn that
 fails for another reason keeps its plain red line. **Not verified against every CLI's real wording**:
 the pattern is shared with GN-111, so a wording fix there fixes both.
@@ -113,3 +114,9 @@ the routes against the fake ACP agent: `hit the limit <unix time>`), and the opt
   the line); the minute tick (`Runner.dispatch_due`) starts it once due. A bad, past or far
   time is ignored on both the form and the POST.
 - Tests: `tests/test_gn161_quota_run_at.py`.
+
+## Tasks: the queue waits for the reset (GN-226, 2026-12-14)
+
+A local task stopped by its agent's usage limit is saved as *stopped by quota*, keeps its
+worktree, and holds that agent's queued tasks until the reset (other agents go on). See
+[task-queue.md](task-queue.md#usage-limit-hold-gn-226).

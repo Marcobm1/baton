@@ -90,6 +90,7 @@ class AppContext:
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
     learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
     learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox
+    learn_order: Any = None      # learn_order.OptionOrder (LE-18): options shown shuffled, stable
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
     # tests replace it to move time.
     learn_clock: Callable[[], float] = time.time

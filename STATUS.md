@@ -4,8 +4,8 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
-updated: 2026-12-13
-updated_by: claude
+updated: 2026-12-14
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-14: Learn shows the options of checks and topic tests shuffled, in a stable order per install; answers are still stored by YAML index ([notes](docs/learning.md#shuffled-options-le-18-2026-12-14)).
 - 2026-12-13: Learn runs `python run` blocks in a Docker container with no network; the page names a block, never sends code ([notes](docs/learning.md#runnable-python-blocks-le-07-2026-12-13)).
 - 2026-12-13: Learn quick search with Ctrl+K (search button on a phone) over topics, parts, terms and papers, and short notices for "saved" and "added to review" ([notes](docs/learn-redesign.md#built-le-15-2026-12-13)).
-- 2026-12-13: Paper and Night on every page of Huo: one token file, Poppins and Lora, sentence-case labels, states apart in lightness, Auto/Paper/Night everywhere ([notes](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -70,7 +70,6 @@ links:
   Optional `terms` on a check block, validated like quiz `terms`, so a missed check brings its terms to review
   ([why](docs/learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
   Recommended: claude-code, sonnet, medium
-
 - [ ] [LE-16] The continue card names the section he was in (after: LE-14)
   `learn_home.continue_card`: for a part with a stored position (`learn_reading`), name its section, not the phase.
   Check: a unit test and the `/learn` page test.
@@ -90,9 +89,9 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 
 ## Log
+- 2026-12-14 (claude-code): LE-18. `learn_order.py` (HMAC order, salt in `meta`), the page sends places and the server maps them to YAML indices; `shuffle` key, warnings in `baton learn check`, positional explanations shown with the option text. His course: 36 warnings, read-only.
 - 2026-12-13 (claude): GN-226 added at Marco's request after a usage limit burned the whole queue. No code.
 - 2026-12-13 (claude-code): LE-07 CI fix (Windows): `requirements-run.txt` is read with line endings normalised, so a CRLF checkout keeps the same sha; regression test.
 - 2026-12-13 (claude-code): LE-06 ticked (option A); LE-07: `learn_run.py`, Run and build routes, `baton learn build-runner`, fake-sandbox tests. Pyodide wasm32 and NumPy's default integer checked; his course read-only (54 blocks).
 - 2026-12-13 (claude-code): LE-15. `learn_search.py`, `/learn/search.json` (ETag), `learn-search.js` (hands off to Huo's Ctrl+K search), `LearnNotice`; Playwright 320/380/1280 both modes. Marco's course: 77 KB index, ~1 ms per key, read-only.
 - 2026-12-13 (claude-code): DS-02. Every page in Paper and Night (class on `<html>`, tokens, fonts, radii), states by lightness, accent-text on tints, mode Auto/Paper/Night; offline page and manifest read the token file; Playwright 320/380/1280 both modes. Marco's course: 22 pages fit, read-only.
-- 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.

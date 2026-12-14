@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from baton import github, web
 from baton.config import Settings
 from browser_proxy import serve_from
+from learn_places import place_in, places
 from test_chat_browser import ARTIFACTS, chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
 from test_learn_pages import ES, EXAMPLE, TOPIC
 from test_learn_review import Clock, at
@@ -37,7 +38,7 @@ def served(tmp_path, monkeypatch):
     client.app.state.ctx.learn_clock = clock
     # A miss on 1 December, sent as the page's script would.
     csrf = re.search(r'<meta name="huo-csrf" content="([^"]+)"', client.get("/learn").text).group(1)
-    assert client.post(f"{TOPIC}/check/what-a-list-stores", json={"chosen": [1]},
+    assert client.post(f"{TOPIC}/check/what-a-list-stores", json={"chosen": places(client, "what-a-list-stores", [1])},
                        headers={"X-Baton-CSRF": csrf}).json()["correct"] is False
     clock.set(2)
     return serve_from(client)
@@ -48,7 +49,7 @@ def _fits(page) -> bool:
 
 
 @pytest.mark.parametrize("width", [380, 1280])
-def test_review_a_question_then_a_term_card(chromium, served, width):  # noqa: F811
+def test_review_a_question_then_a_term_card(chromium, served, width, tmp_path):  # noqa: F811
     browser, expect = chromium
     phone = width < 900
     context = browser.new_context(viewport={"width": width, "height": 820}, is_mobile=phone, has_touch=phone,
@@ -77,7 +78,8 @@ def test_review_a_question_then_a_term_card(chromium, served, width):  # noqa: F
             assert min(heights) >= 44, heights
         # The radio itself, not the label's centre: this option names "reference", and on a wide screen
         # the term's button can sit at the centre, where a click opens its popover instead.
-        question.get_by_role("radio").nth(1).check()
+        right = place_in(tmp_path / "data", tmp_path / "course", "what-a-list-stores", 2)    # LE-18: drawn shuffled
+        question.locator(f'input[name="choice"][value="{right}"]').check()
         question.get_by_role("button", name=ES["learn_check_submit"]).click()
         graded = page.locator("#check-what-a-list-stores.is-graded")
         expect(graded.locator(".learn-verdict")).to_have_text(ES["learn_check_right"])

@@ -10,8 +10,9 @@ and so are the reading pages (LE-02, see [Built](#built-le-02-2026-12-13)), the 
 popovers and library pages (LE-03, see [Built](#built-le-03-2026-12-13)), checks, the
 topic quiz and progress (LE-04, see [Built](#built-le-04-2026-12-13)), widgets (LE-05),
 answers corrected by an agent (LE-08, see [How an answer is corrected](#how-an-answer-is-corrected-le-08-2026-12-13)),
-the review queue (LE-09, see [Review queue](#review-queue-le-09-2026-12-13)) and runnable
-`python run` blocks (LE-06 decided, LE-07 built, see [Runnable Python blocks](#runnable-python-blocks-le-07-2026-12-13)).
+the review queue (LE-09, see [Review queue](#review-queue-le-09-2026-12-13)), runnable
+`python run` blocks (LE-06 decided, LE-07 built, see [Runnable Python blocks](#runnable-python-blocks-le-07-2026-12-13))
+and options shown shuffled (LE-18, see [Shuffled options](#shuffled-options-le-18-2026-12-14)).
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -100,7 +101,10 @@ readable without Baton:
 `quiz.yml` is a mapping with one field, `questions`, the list. Quiz questions add
 `part` (file name without `.md`) and `terms` (glossary ids) so a miss links back to
 what to review. `prompt`, `options` and `explain` are inline
-Markdown.
+Markdown. Optional `shuffle` (`true` or `false`): the options are shown in a shuffled
+order unless it is `false`; use `false` for options that only make sense as written
+("all of the above", "both A and B", ranges in order). See
+[Shuffled options](#shuffled-options-le-18-2026-12-14).
 
 **An exercise** is Markdown with front matter `title`, `kind` (`code`, `explain`),
 optional `file` and `deliver` (list). `reading-check.md` has the same shape.
@@ -122,6 +126,9 @@ no code change.
 `baton learn check [dir]` validates all of it: YAML, ids, files named by
 `topic.yml`, every `[[…]]` target, `answer` in range, a widget's `src` inside the
 topic folder. It prints one line per problem and exits non-zero, like `baton check`.
+It also prints warnings (`file:line: warning: ...`), which never change the exit status:
+options that seem to depend on their order without a `shuffle` key, and an `explain`
+that names an option by its position ("option 2") while the options are shuffled (LE-18).
 
 ## Built (LE-01, 2026-12-13)
 
@@ -306,7 +313,7 @@ Checks graded in the page, the topic quiz and study progress: `baton/learn_progr
 
 | Address | What it does |
 |---|---|
-| `POST .../<topic>/check/<question>` | Grades a check of a part. JSON (`{"chosen": [2]}`, header `X-Baton-CSRF`) answers with the graded block; a form answers with a 303 to the part, `?checked=<id>`, that one check graded |
+| `POST .../<topic>/check/<question>` | Grades a check of a part. JSON (`{"chosen": [2]}`: places as drawn, [LE-18](#shuffled-options-le-18-2026-12-14); header `X-Baton-CSRF`) answers with the graded block; a form answers with a 303 to the part, `?checked=<id>`, that one check graded |
 | `POST .../<topic>/mark` | `kind` = `part`, `reading-check` or `exercise`, `item`, `done` = 1 or 0: a part read at its stop, a statement done, or undone |
 | `POST .../<topic>/quiz/start`, `.../quiz/answer` | A new attempt; one answer of it (`attempt`, `question`, `choice`) |
 | `.../phase/quiz?attempt=<n>[&after=<id>]` | The attempt's next question, the answer to `after`, or its score when finished |
@@ -617,6 +624,54 @@ Spanish and English name (`buffer`, `transformer`): the card then asks only for 
 Every one of the 132 questions (form and graded) and 73 term cards, the longest Spanish name 50 characters,
 fit 380 px with no console error; the queue of 205 cards was computed in 19 ms and `/learn/review` drew in
 at most 82 ms; the folder was unchanged.
+
+## Shuffled options (LE-18, 2026-12-14)
+
+Found on 2026-12-14 in a review of Marco's course: 69 % of the right answers were option 2,
+so the tests could be passed by position. The content is being rebalanced (RV-02 in
+`Marcobm1/aprendizaje`), but the engine no longer depends on it: `baton/learn_order.py`
+shows the options of every `single` and `multi` question shuffled, in the part, the quiz
+and the review queue.
+
+- **Stable.** The same question shows the same order on every load and on every page.
+  Each option's place is `HMAC-SHA256(salt, "subject/topic/question/n")` and the options
+  are sorted by it. Example: `what-a-list-stores` has three options; on one install they
+  may be drawn as 3, 1, 2 (YAML numbers), every time.
+- **Nothing the page can choose.** `salt` is 32 random bytes made the first time it is
+  needed and kept in the `meta` table of Baton's database (`learn_option_salt`). It is
+  never in the content folder, never in a page, and not in the progress export. Another
+  install has another salt and so another order. A key from the question id alone would
+  be predictable by anyone with the content; a key the page sends could be chosen.
+- **What the page sends** is the place he saw, not the YAML index: `value="1"` is the
+  option drawn first. An index in the page would give away the written order, and with it,
+  in a course like his, where the answer probably is. The server maps the places back with
+  the same order (`routes/learn.py`, `_chosen`), then grades. So `learn_answers`, the
+  review log, the review queue (LE-09) and `progress.json` keep YAML indices, and answers
+  stored before LE-18 read as before: the graded block draws them on the right options,
+  wherever those are now. The answer and the explanation still reach the page only after
+  he answers, through the same POSTs with the same CSRF and Origin checks; without
+  scripts the form works as before.
+- **Editing the content.** The key is the option's number, not its text: fixing a typo keeps
+  the order; adding or removing an option moves the ones after it, as it moves their YAML
+  index. A page left open while the options change sends places of the old order (as it
+  sent old indices before).
+- **`shuffle: false`** keeps the written order for that question. `baton learn check` warns
+  when options look order-dependent ("all of the above", "ninguna de las anteriores",
+  "both A and B", "1 y 2", ranges such as "less than 10" / "10-100") and the question has
+  no `shuffle` key; `shuffle: true` says they are fine shuffled and silences it. It is a
+  guess, so a warning, not a problem.
+- **Explanations.** An `explain` that names an option by its place is wrong once the options
+  move. When the place is clear ("la segunda opción", "option 2", "opción (c)", "the last
+  answer"), the graded block shows that option's text there instead: "La segunda opción
+  acierta" reads "La opción «`b = a.copy()`» acierta" (`PartRenderer.explain_text`; the stored
+  text and the content are untouched). When it is not clear, it is only warned about, never
+  rewritten: a plural ("las opciones 1 y 2"), a number past the last option, or a sentence
+  that starts with an ordinal and leaves the noun out ("La tercera confunde…": usually an
+  option, but "la primera fila" is not). `baton learn check` warns in both cases (unless
+  `shuffle: false`): naming the option by its text reads better than the rewrite.
+  On his course (2026-12-14, read-only): 407 questions, 36 warnings, all about explanations:
+  23 rewritten in the page, 13 only warned ("La tercera…"); no options flagged as needing
+  their order. Fixing them belongs to RV-02 in `Marcobm1/aprendizaje`.
 
 ## Learn as its own place (LE-12, 2026-12-13)
 

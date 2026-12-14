@@ -873,3 +873,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-12: Task timelines, scope checks, weekly trends and an on-demand execution health page ([guide](docs/huo-roadmap.md)).
 - 2026-12-12: Permission-aware agent comparisons and chronological validation in Ranking and New task ([guide](docs/huo-roadmap.md)).
 - 2026-12-12: Shared change events, activity, focus, optional alert sync, chat review, drafts and queue preview ([guide](docs/huo-roadmap.md)).
+
+## Archived from STATUS.md on 2026-12-14 (baton status compact)
+
+### Done recently
+- 2026-12-13: Paper and Night on every page of Huo: one token file, Poppins and Lora, sentence-case labels, states apart in lightness, Auto/Paper/Night everywhere ([notes](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
+
+### Log
+- 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.

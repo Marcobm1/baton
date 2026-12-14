@@ -354,6 +354,7 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, medium
 - [x] [LE-06] 2026-12-13 (Marco) Decide where `python run` code executes: option A, Docker sandbox on this PC ([why](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
 - [x] [LE-07] 2026-12-13 Runnable Python blocks, in the Docker sandbox ([design](docs/learning.md#runnable-python-blocks-le-07-2026-12-13))
+- [x] [LE-18] 2026-12-14 Shuffle the options of checks and topic tests in Learn
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night

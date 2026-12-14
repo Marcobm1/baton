@@ -17,6 +17,7 @@ from baton import db
 from baton.learn_review import INTERVALS, LEARNED, ReviewStore, question_terms, questions
 from baton.learning import load_course
 from baton.notify_preferences import NotificationPreferences
+from learn_places import places
 from test_learn_pages import EN, ES, EXAMPLE, PART1, TOPIC, TOPIC_DIR, course_copy, edit, main_of, make_client  # noqa: F401
 from test_learn_progress import CHECK1, CHECK2, EXPLAIN1, quiz_post, send_check, store, token
 
@@ -74,7 +75,7 @@ def card(client, item: str, kind: str = "question"):
 def review(client, question: str, choice: str):
     return client.post("/learn/review/question", follow_redirects=False,
                        data={"csrf": token(client), "subject": SUBJECT_ID, "topic": TOPIC_ID, "question": question,
-                             "choice": choice})
+                             "choice": places(client, question, choice)})
 
 
 def review_term(client, term: str, knew: bool):

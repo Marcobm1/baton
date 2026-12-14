@@ -17,6 +17,7 @@ import pytest
 from baton import db
 from baton.learn_progress import ProgressStore, grade, parse_choice
 from baton.learning import load_course
+from learn_places import places
 from test_learn_pages import EN, ES, EXAMPLE, PART1, PART2, SUBJECT, TOPIC, TOPIC_DIR, course_copy, edit, main_of, make_client  # noqa: F401
 
 CHECK1 = "what-a-list-stores"      # single, answer 2, in part 1
@@ -31,8 +32,9 @@ def token(client) -> str:
 
 
 def send_check(client, qid: str, chosen, csrf: str | None = None, **headers):
+    """Answer a check with ``chosen`` YAML indices, sent as the places the page drew them at (LE-18)."""
     csrf = token(client) if csrf is None else csrf
-    return client.post(f"{TOPIC}/check/{qid}", json={"chosen": chosen},
+    return client.post(f"{TOPIC}/check/{qid}", json={"chosen": places(client, qid, chosen)},
                        headers={"X-Baton-CSRF": csrf, **headers})
 
 
@@ -112,14 +114,15 @@ def test_bad_answers_are_refused_and_nothing_is_stored(tmp_path):
 
 def test_without_scripts_the_form_answers_with_the_part_and_the_graded_check(tmp_path):
     client = make_client(tmp_path)
-    r = client.post(f"{TOPIC}/check/{CHECK1}", data={"csrf": token(client), "choice": "1"}, follow_redirects=False)
+    r = client.post(f"{TOPIC}/check/{CHECK1}", data={"csrf": token(client), "choice": places(client, CHECK1, "1")},
+                    follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"{PART1}?checked={CHECK1}#check-{CHECK1}"
     page = main_of(client.get(r.headers["location"]).text)
     assert EXPLAIN1 in page and EN["learn_check_wrong"] in page
     # Try again: the plain part has the form again and no explanation.
     assert EXPLAIN1 not in client.get(PART1).text
     # The multi check sends several fields with the same name.
-    r = client.post(f"{TOPIC}/check/{CHECK2}", data={"csrf": token(client), "choice": ["2", "3"]},
+    r = client.post(f"{TOPIC}/check/{CHECK2}", data={"csrf": token(client), "choice": places(client, CHECK2, ["2", "3"])},
                     follow_redirects=False)
     assert EN["learn_check_right"] in client.get(r.headers["location"]).text
     # Nothing chosen: back to the form, nothing stored.
@@ -249,6 +252,9 @@ def test_soft_gates_say_what_is_missing_and_never_block(tmp_path):
 # --- the topic quiz ------------------------------------------------------------------------------
 
 def quiz_post(client, path: str, **fields):
+    """A quiz POST; ``choice`` is in YAML indices and goes as the places the page drew them at (LE-18)."""
+    if "choice" in fields and "question" in fields:
+        fields["choice"] = places(client, fields["question"], fields["choice"])
     return client.post(f"{TOPIC}/quiz/{path}", data={"csrf": token(client), **fields}, follow_redirects=False)
 
 

@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from baton import github, web
 from baton.config import Settings
 from browser_proxy import serve_from
+from learn_places import place_in
 from test_chat_browser import ARTIFACTS, chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
 from test_learn_pages import ES, EXAMPLE, PART1, PART2, TOPIC
 
@@ -39,8 +40,14 @@ def _fits(page) -> bool:
 
 
 @pytest.mark.parametrize("width", [380, 1280])
-def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
+def test_checks_marks_quiz_and_continue(chromium, served, width, tmp_path):  # noqa: F811
     browser, expect = chromium
+
+    def option(question: str, yaml_index: int) -> str:
+        """LE-18: the input of the option written ``yaml_index``-th, wherever it is drawn."""
+        place = place_in(tmp_path / "data", tmp_path / "course", question, yaml_index)
+        return f'input[name="choice"][value="{place}"]'
+
     phone = width < 900
     context = browser.new_context(viewport={"width": width, "height": 820}, is_mobile=phone, has_touch=phone,
                                   color_scheme="dark", reduced_motion="reduce")
@@ -56,7 +63,7 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         if phone:
             heights = check.locator("label.learn-option").evaluate_all("els => els.map(e => e.offsetHeight)")
             assert min(heights) >= 44, heights
-        check.locator("label.learn-option").nth(0).click()
+        check.locator(option("what-a-list-stores", 1)).check()        # a wrong one
         check.get_by_role("button", name=ES["learn_check_submit"]).click()
         graded = page.locator("#check-what-a-list-stores.is-graded")
         expect(graded.locator(".learn-verdict")).to_have_text(ES["learn_check_wrong"])
@@ -80,7 +87,7 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         expect(form).to_be_visible()
         assert form.locator("input:checked").count() == 0
         assert "Each number is an object of its own" not in page.content()
-        form.get_by_role("radio").nth(1).check()      # not the label's centre: the "reference" term can sit there
+        form.locator(option("what-a-list-stores", 2)).check()   # not the label's centre: the "reference" term can sit there
         form.get_by_role("button", name=ES["learn_check_submit"]).click()
         expect(page.locator("#check-what-a-list-stores .learn-verdict")).to_have_text(ES["learn_check_right"])
 
@@ -95,8 +102,8 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         multi = page.locator("#check-which-are-copies")
         multi.get_by_role("button", name=ES["learn_check_submit"]).click()
         expect(multi.locator(".learn-check-error")).to_have_text(ES["learn_check_choose"])
-        multi.locator("label.learn-option").nth(1).click()
-        multi.locator("label.learn-option").nth(2).click()
+        multi.locator(option("which-are-copies", 2)).check()
+        multi.locator(option("which-are-copies", 3)).check()
         multi.get_by_role("button", name=ES["learn_check_submit"]).click()
         expect(page.locator("#check-which-are-copies .learn-verdict")).to_have_text(ES["learn_check_right"])
 
@@ -106,13 +113,13 @@ def test_checks_marks_quiz_and_continue(chromium, served, width):  # noqa: F811
         page.get_by_role("button", name=ES["learn_quiz_start"]).click()
         expect(page.locator(".learn-check-title")).to_contain_text("Pregunta 1 de 2")
         assert page.locator(".learn-quiz .learn-check").count() == 1
-        page.locator("label.learn-option").nth(0).click()
+        page.locator(option("alias-append", 1)).check()
         page.get_by_role("button", name=ES["learn_check_submit"]).click()
         expect(page.locator(".learn-verdict")).to_have_text(ES["learn_check_wrong"])
         assert _fits(page), width
         page.get_by_role("link", name=ES["learn_quiz_next"]).click()
         expect(page.locator(".learn-check-title")).to_contain_text("Pregunta 2 de 2")
-        page.locator("label.learn-option").nth(1).click()
+        page.locator(option("shallow-nested", 2)).check()
         page.get_by_role("button", name=ES["learn_check_submit"]).click()
         page.get_by_role("link", name=ES["learn_quiz_see_score"]).click()
         expect(page.locator(".learn-score h2")).to_have_text(ES["learn_quiz_score"] % (1, 2))

@@ -30,6 +30,14 @@ button (``static/learn.js`` copies the code; without scripts the button is hidde
 A check in a part is titled "Question n of m" among the part's checks.
 A check never has its answer or explanation in the page before he answers.
 
+LE-18: ``question_form`` and ``question_graded`` draw the options in the order
+``learn_order.OptionOrder`` gives (shuffled, stable, unless ``shuffle: false``). An
+option's ``value`` is the place it is drawn at, never its YAML index; the route maps it
+back with the same order. Without an ``order`` (or a topic) the options keep the YAML
+order, which only drawing outside a topic page does. An ``explain`` that names an option
+by its place ("la segunda opción") would be wrong once shuffled, so ``explain_text``
+puts that option's text there ("la opción «...»"); ``baton learn check`` warns about it.
+
 A page sends only the glossary terms it shows (``term_data``), not the whole
 glossary: the renderer notes each term as ``reference`` draws it, and the template
 writes them as JSON after the content.
@@ -51,11 +59,12 @@ from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 
 from .learn_pages import library_url, term_language, term_names
+from .learn_order import OptionOrder
 from .learn_progress import Answer
 from .learn_run import Limits, RunResult, code_hash, run_blocks
 from .learn_widgets import clamp_height, widget_url
 from .learning import (REFERENCE, Course, Exercise, Markdown, Part, PythonRun, Question, Reference, Term,
-                       Topic, Widget)
+                       Topic, Widget, option_mentions)
 
 # The five GitHub alerts and what each one means in the content (docs/learning.md).
 ALERTS = ("note", "tip", "important", "warning", "caution")
@@ -194,12 +203,13 @@ class PartRenderer:
     ``t`` is the page's UI strings (``i18n.strings``); content is shown as written."""
 
     def __init__(self, course: Course, t: dict[str, str], *, topic: Topic | None = None, csrf: str = "",
-                 graded: dict[str, Answer] | None = None):
+                 graded: dict[str, Answer] | None = None, order: OptionOrder | None = None):
         self.course = course
         self.t = t
         self.topic = topic                        # where checks send their answer (LE-04)
         self.csrf = csrf
         self.graded = graded or {}                # question id -> the answer to show graded (no-script reply)
+        self.order = order                        # LE-18: the shown order of a question's options
         self.used_terms: dict[str, Term] = {}     # glossary terms drawn so far, for ``term_data``
         self.sections: list[tuple[str, str]] = []  # LE-14: (id, text) of the h2 of the last part drawn
         self._ids: set[str] = set()               # section ids given on this page
@@ -353,6 +363,31 @@ class PartRenderer:
         finally:
             self._part = None
 
+    def shown_order(self, question: Question) -> list[int]:
+        """LE-18: the YAML indices of ``question``'s options in the order this page draws them."""
+        if self.order is None or self.topic is None:
+            return list(range(1, len(question.options) + 1))
+        return self.order.order(self.topic.subject, self.topic.id, question)
+
+    def explain_text(self, question: Question) -> str:
+        """LE-18: ``explain`` with each option named by its place ("the second option", "opción 2")
+        given by its text instead, when the options are drawn shuffled. Source Markdown, for ``inline``."""
+        text = question.explain
+        if not question.shuffle or self.order is None or self.topic is None:
+            return text
+        out, last = [], 0
+        for mention in option_mentions(text, len(question.options)):
+            if mention.index is None:
+                continue
+            word = "opción" if mention.spanish else "option"
+            if text[mention.start].isupper():
+                word = word.capitalize()
+            option = question.options[mention.index - 1].strip()
+            quoted = f"«{option}»" if mention.spanish else f"“{option}”"
+            out.append(f"{text[last:mention.start]}{word} {quoted}")
+            last = mention.end
+        return "".join(out) + text[last:]
+
     def _type_hint(self, question: Question) -> str:
         return self.t["learn_check_multi"] if question.type == "multi" else self.t["learn_check_single"]
 
@@ -365,15 +400,17 @@ class PartRenderer:
                       script: bool = False) -> str:
         """A question to answer: prompt, options as radio buttons or checkboxes, and a submit button.
 
-        Never has ``answer`` or ``explain``. ``hidden`` adds form fields (the quiz's attempt)."""
+        Never has ``answer`` or ``explain``. ``hidden`` adds form fields (the quiz's attempt).
+        LE-18: each option's ``value`` and ``id`` carry the place it is drawn at (1, 2...),
+        never its YAML index, which would tell the written order."""
         qid = escape(question.id)
         kind = "checkbox" if question.type == "multi" else "radio"
         required = " required" if kind == "radio" else ""
         options = "".join(
             f'<li><label class="learn-option" for="q-{qid}-{n}">'
             f'<input type="{kind}" id="q-{qid}-{n}" name="choice" value="{n}"{required}>'
-            f'<span class="learn-option-text">{self.inline(option)}</span></label></li>'
-            for n, option in enumerate(question.options, 1))
+            f'<span class="learn-option-text">{self.inline(question.options[index - 1])}</span></label></li>'
+            for n, index in enumerate(self.shown_order(question), 1))
         fields = {"csrf": self.csrf, **(hidden or {})}
         inputs = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(v)}">' for k, v in fields.items())
         messages = (f' data-learn-check data-msg-choose="{escape(self.t["learn_check_choose"])}"'
@@ -392,11 +429,14 @@ class PartRenderer:
         """A question after an answer: his options, the right ones, the verdict and the explanation.
 
         ``again`` is the address of "Try again" (a check); ``after`` is HTML that
-        follows (the quiz's next step). Each mark is a word, not only a colour."""
+        follows (the quiz's next step). Each mark is a word, not only a colour. ``chosen``
+        and the answer are YAML indices (as stored); the rows follow the same shown order
+        as the form (LE-18)."""
         qid = escape(question.id)
         kind = "checkbox" if question.type == "multi" else "radio"
         rows = []
-        for n, option in enumerate(question.options, 1):
+        for n in self.shown_order(question):
+            option = question.options[n - 1]
             is_answer, is_chosen = n in question.answer, n in chosen
             classes = " ".join(c for c, on in (("is-answer", is_answer), ("is-chosen", is_chosen),
                                                ("is-wrong", is_chosen and not is_answer)) if on)
@@ -417,7 +457,7 @@ class PartRenderer:
                 f'<ol class="learn-check-options">{"".join(rows)}</ol>\n'
                 f'<div class="learn-check-result">\n'
                 f'<p class="learn-verdict {state}" tabindex="-1">{escape(verdict)}</p>\n'
-                f'<div class="learn-explain">{self.inline(question.explain)}</div>\n</div>\n'
+                f'<div class="learn-explain">{self.inline(self.explain_text(question))}</div>\n</div>\n'
                 f'{again_html}{after}</section>\n')
 
     def widget(self, widget: Widget) -> str:

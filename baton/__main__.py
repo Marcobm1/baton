@@ -188,12 +188,18 @@ def cmd_learn_check(args) -> int:
         problems.append(f"{REQUIREMENTS_FILE}: {exc}")
     for problem in problems:
         print(problem)
+    # LE-18: warnings (options that seem to need their order, an explanation naming an
+    # option by position) are printed but never fail the check.
+    for warning in course.warnings:
+        where = f"{warning.file}:{warning.line}" if warning.line else warning.file
+        print(f"{where}: warning: {warning.message}")
+    warned = f", {len(course.warnings)} warning(s)" if course.warnings else ""
     if problems:
-        print(f"{folder}: {len(problems)} problem(s)", file=sys.stderr)
+        print(f"{folder}: {len(problems)} problem(s){warned}", file=sys.stderr)
         return 1
     topics = list(course.topics())
     parts = sum(1 for t in topics for p in t.parts if isinstance(p, Part))
-    print(f"{folder}: ok ({len(course.subjects)} subjects, {len(topics)} topics, {parts} parts)")
+    print(f"{folder}: ok ({len(course.subjects)} subjects, {len(topics)} topics, {parts} parts{warned})")
     return 0
 
 

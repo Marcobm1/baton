@@ -49,6 +49,12 @@ its code) and never carries code; ``learn_run`` reads it from disk and refuses a
 does not match. It passes ``ctx.check_post`` like every write. Building the image is its
 own POST, only when he presses the button.
 
+LE-18: the options of a question are drawn shuffled (``learn_order.OptionOrder``,
+``ctx.learn_order``) and an option is sent as the place he saw it at. ``_chosen`` is the
+one way back: it checks those places (``parse_choice``) and maps them to YAML indices,
+which is what is graded and stored. Every renderer that draws a question gets the same
+order (``_renderer``).
+
 LE-15: ``GET /learn/search.json`` is the quick search's index (``learn_search``): topics,
 parts, both names of each glossary term and the papers, from the loaded course only.
 """
@@ -68,6 +74,7 @@ from markupsafe import Markup, escape
 
 from ..learn_correct import MAX_FIELD, Submissions, clean
 from ..learn_home import continue_card, current_topic, subject_numbers, subject_path, subject_ring
+from ..learn_order import OptionOrder
 from ..learn_mastery import (COUNT_PLANNED_TOPICS, corrected_keys, course_evidence, course_scores, shown,
                              topic_evidence, topic_score)
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
@@ -169,6 +176,24 @@ def _submissions(ctx: AppContext) -> Submissions:
     return Submissions(ctx.settings.data_dir)
 
 
+def _order(ctx: AppContext) -> OptionOrder:
+    """LE-18: this install's option order (made here if the app was built without one)."""
+    if ctx.learn_order is None:
+        ctx.learn_order = OptionOrder(ctx.settings.data_dir)
+    return ctx.learn_order
+
+
+def _renderer(ctx: AppContext, course: Course, **kwargs) -> PartRenderer:
+    """A renderer for a page that may draw questions: the page's strings, token and option order."""
+    return PartRenderer(course, ctx.t, csrf=ctx.csrf_token, order=_order(ctx), **kwargs)
+
+
+def _chosen(ctx: AppContext, topic: Topic, question: Question, raw: Any) -> list[int]:
+    """LE-18: the places he picked (as the page drew them) as sorted YAML indices; ``ValueError``
+    when they are not valid places for this question."""
+    return _order(ctx).original(topic.subject, topic.id, question, parse_choice(question, raw))
+
+
 async def _snapshot(ctx: AppContext) -> Snapshot:
     return await asyncio.to_thread(_store(ctx).snapshot)
 
@@ -192,7 +217,7 @@ def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subj
     prev_step, next_step = neighbours(all_steps, current) if current else (None, None)
     step = next((s for s in all_steps if s.key == current), None)
     progress = topic_progress(topic, snap, _phase_titles(t))
-    render = extra.pop("render", None) or PartRenderer(course, t, topic=topic, csrf=ctx.csrf_token, graded=graded)
+    render = extra.pop("render", None) or _renderer(ctx, course, topic=topic, graded=graded)
     return ctx.page(
         request, template, "learn", course=course, subject=subject, topic=topic, view=view,
         steps=all_steps, step=step, prev_step=prev_step, next_step=next_step,
@@ -317,7 +342,7 @@ def _review_view(ctx: AppContext, course: Course, after: str) -> dict:
     t = ctx.t
     reviews = _reviews(ctx)
     queue = reviews.queue(course)
-    render = PartRenderer(course, t, csrf=ctx.csrf_token)
+    render = _renderer(ctx, course)
     view: dict[str, Any] = {"queue": queue, "render": render, "graded": None, "question": None, "term": None}
     key = tuple(after.split("/"))
     found = all_questions(course).get(key) if len(key) == 3 else None
@@ -359,7 +384,7 @@ async def learn_review_question(request: Request, ctx: AppContext = CTX):
         raise HTTPException(404, "No such question.")
     question = found.question
     try:
-        chosen = parse_choice(question, form.getlist("choice"))
+        chosen = _chosen(ctx, found.topic, question, form.getlist("choice"))
     except ValueError:
         return RedirectResponse("/learn/review", status_code=303)
     card = await asyncio.to_thread(_reviews(ctx).review_question, course, subject_id, topic_id, question_id,
@@ -584,7 +609,7 @@ async def learn_phase(subject_id: str, topic_id: str, phase: str, request: Reque
     if phase in ("reading-check", "exercises"):
         extra["answers"] = await asyncio.to_thread(_submissions(ctx).of_topic, subject.id, topic.id)
     if phase == "quiz":
-        render = PartRenderer(course, ctx.t, topic=topic, csrf=ctx.csrf_token)
+        render = _renderer(ctx, course, topic=topic)
         extra = await asyncio.to_thread(_quiz_view, ctx, topic, render, request.query_params)
         extra["render"] = render
     return _topic_page(request, ctx, course, subject, topic, phase, phase, snap=await _snapshot(ctx), **extra)
@@ -806,7 +831,7 @@ async def learn_check(subject_id: str, topic_id: str, question_id: str, request:
     part, question = found
     part_url = f"/learn/{subject_id}/{topic_id}/{part.id}"
     try:
-        chosen = parse_choice(question, raw)
+        chosen = _chosen(ctx, topic, question, raw)
     except ValueError:
         if is_json:
             return JSONResponse({"error": ctx.t["learn_check_choose"]}, status_code=400)
@@ -817,7 +842,7 @@ async def learn_check(subject_id: str, topic_id: str, question_id: str, request:
         await asyncio.to_thread(_reviews(ctx).sync, course)
     if not is_json:
         return RedirectResponse(f"{part_url}?checked={question_id}#check-{question_id}", status_code=303)
-    render = PartRenderer(course, ctx.t, topic=topic, csrf=ctx.csrf_token, graded={question.id: answer})
+    render = _renderer(ctx, course, topic=topic, graded={question.id: answer})
     html = render.check_in(part, question)
     return JSONResponse({"correct": correct, "html": html, "terms": render.term_data()},
                         headers={"Cache-Control": "no-store"})
@@ -888,7 +913,7 @@ async def learn_quiz_answer(subject_id: str, topic_id: str, request: Request, ct
     if question is None or question.id not in attempt.questions or attempt.finished:
         return RedirectResponse(_quiz_url(topic, attempt), status_code=303)
     try:
-        chosen = parse_choice(question, form.getlist("choice"))
+        chosen = _chosen(ctx, topic, question, form.getlist("choice"))
     except ValueError:
         return RedirectResponse(_quiz_url(topic, attempt), status_code=303)
     correct = grade(question, chosen)

@@ -7,7 +7,9 @@ folder and it never runs git (or any other program) in it.
 ``load_course(root)`` always returns a ``Course``: what could be read is there and
 everything wrong is in ``Course.problems``, one ``Problem`` per mistake with the
 file and line, so ``baton learn check`` can print them all at once instead of
-stopping at the first.
+stopping at the first. ``Course.warnings`` (LE-18) are things that work but are
+probably not what the author meant (options that depend on their order, an
+explanation that names an option by its position); they never fail the check.
 
 A part keeps its Markdown as source text, cut at the three fenced blocks Baton
 understands (``check``, ``widget``, ``python run``). The renderer (LE-02, markdown-it
@@ -56,11 +58,115 @@ _TOPIC_KEYS = {"title", "summary", "status", "parts", "reading_check", "exercise
 _PLANNED_KEYS = {"title", "planned"}
 _PART_KEYS = {"title", "summary", "minutes"}
 _EXERCISE_KEYS = {"title", "kind", "file", "deliver"}
-_CHECK_KEYS = {"id", "type", "prompt", "options", "answer", "explain"}
+_CHECK_KEYS = {"id", "type", "prompt", "options", "answer", "explain", "shuffle"}
 _QUESTION_KEYS = _CHECK_KEYS | {"part", "terms"}
 _QUIZ_KEYS = {"questions"}
 _WIDGET_KEYS = {"src", "title", "height"}
 _GLOSSARY_KEYS = {"es", "en", "def", "see", "note"}
+
+# LE-18: options are shown shuffled. These look like options that only make sense in
+# the written order: one that points at the others ("all of the above", "todas las
+# anteriores", "both A and B", "1 y 2"), or ordered ranges ("less than 10", "10-100").
+# A guess, so only a warning: ``shuffle: true`` or ``shuffle: false`` silences it.
+_POINTS_AT_OTHERS = re.compile(
+    r"\b(?:all|none|both|neither|any)\s+of\s+(?:the\s+)?(?:above|previous|preceding|others|these|those)\b"
+    r"|\b(?:todas|todos|ninguna|ninguno|ambas|ambos|cualquiera|las\s+dos|los\s+dos)\s+(?:de\s+)?(?:las\s+|los\s+)?"
+    r"(?:anteriores|de\s+arriba|dem[aá]s|otras|otros)\b"
+    r"|\b(?:options?|answers?|choices?|opci[oó]n|opciones|respuestas?|alternativas)\s+\(?[a-h1-9]\)?"
+    r"\s+(?:and|or|&|y|o|e|u)\s+\(?[a-h1-9]\)?(?!\w)",
+    re.I)
+# An option that is only other options' names: "Both A and B", "A y B", "ambas, 1 y 2".
+# Bare numbers ("3 y 2") are left alone: in his course they are answers (two counts).
+_CONJ = r"\s+(?:and|or|&|y|o|e|u)\s+"
+_ONLY_NAMES = re.compile(
+    r"\s*(?:both\s+|ambas\s+|ambos\s+)?(?:las\s+|la\s+)?\(?[a-h]\)?(?:\s*,\s*\(?[a-h]\)?)*"
+    rf"{_CONJ}(?:la\s+)?\(?[a-h]\)?\s*\.?\s*"
+    r"|\s*(?:both|ambas|ambos|las|las\s+opciones|options)[\s,]+\(?[1-9]\)?(?:\s*,\s*\(?[1-9]\)?)*"
+    rf"{_CONJ}(?:la\s+)?\(?[1-9]\)?\s*\.?\s*", re.I)
+# Ordered ranges: the option starts with one ("less than 10", "10-100", "entre 2 y 4").
+_RANGE = re.compile(
+    r"^\s*(?:less|fewer|more|greater|under|over|below|above|at\s+(?:least|most)|up\s+to|between"
+    r"|menos|m[aá]s|hasta|al\s+menos|como\s+(?:mucho|m[ií]nimo|m[aá]ximo)|entre|por\s+(?:debajo|encima))\b"
+    r"|^\s*[<>≤≥]|^\s*[\d.,]+\s*(?:-|–|—|\.\.|to\s|a\s)\s*[\d.,]+", re.I)
+# An explanation that names an option by where it is ("option 2", "la opción b",
+# "the second answer"): once the options are shuffled that place is no longer his.
+_ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6,
+             "primera": 1, "segunda": 2, "tercera": 3, "cuarta": 4, "quinta": 5, "sexta": 6}
+_LAST = ("last", "última", "ultima")
+_ORDINALS_EN = r"first|second|third|fourth|fifth|sixth|last"
+_ORDINALS_ES = r"primera|segunda|tercera|cuarta|quinta|sexta|[uú]ltima"
+_NAMES_POSITION = re.compile(
+    r"\b(?P<noun>options?|choices?|answers?|opci[oó]n|opciones|respuestas?|alternativas?)\s+(?:n\.?\s*[ºo°]?\s*)?"
+    r"(?:\(?(?P<num>\d+)\)?(?![\w`])|\((?P<let1>[a-h])\)|(?-i:(?P<let2>[A-H]))(?![\w`])"
+    r"|(?P<let3>[a-h])(?=\s*(?:[.,;:]|$)))"
+    rf"|\b(?P<ord1>{_ORDINALS_EN})\s+(?P<noun1>option|choice|answer)\b"
+    rf"|\b(?P<ord2>{_ORDINALS_ES})\s+(?P<noun2>opci[oó]n|respuesta|alternativa)\b"
+    rf"|\b(?P<noun3>opci[oó]n|respuesta|alternativa)\s+(?P<ord3>{_ORDINALS_ES})\b",
+    re.I)
+
+
+@dataclass
+class Mention:
+    """Where a text names an option by its position (LE-18)."""
+    start: int
+    end: int
+    text: str
+    index: int | None          # the YAML index it names (1-based), or None when it cannot be told
+    spanish: bool
+
+
+def option_mentions(text: str, count: int) -> list[Mention]:
+    """Every place ``text`` names one of ``count`` options by its position, outside code spans.
+
+    "la segunda opción" is option 2, "the last answer" option ``count``, "opción (c)" option 3.
+    A plural ("las opciones 1 y 2") or a number past ``count`` has no ``index``."""
+    out = []
+    for m in _NAMES_POSITION.finditer(text):
+        if text.count("`", 0, m.start()) % 2:          # inside `code`
+            continue
+        g = m.groupdict()
+        noun = (g["noun"] or g["noun1"] or g["noun2"] or g["noun3"]).lower()
+        letter = g["let1"] or g["let2"] or g["let3"]
+        word = (g["ord1"] or g["ord2"] or g["ord3"] or "").lower()
+        if g["num"]:
+            index = int(g["num"])
+        elif letter:
+            index = ord(letter.lower()) - ord("a") + 1
+        else:
+            index = count if word in _LAST else _ORDINALS[word]
+        plural = noun in ("options", "choices", "answers", "opciones", "respuestas", "alternativas")
+        out.append(Mention(m.start(), m.end(), m.group(0),
+                           index if not plural and 1 <= index <= count else None,
+                           noun.startswith(("opci", "respuesta", "alternativa"))))
+    return out
+
+
+def order_dependent(options: list[str]) -> bool:
+    """True when the options look as if they only make sense in the written order (LE-18)."""
+    if any(_POINTS_AT_OTHERS.search(option) or _ONLY_NAMES.fullmatch(option) for option in options):
+        return True
+    return (all(re.search(r"\d", option) for option in options)
+            and sum(1 for option in options if _RANGE.search(option)) >= 2)
+
+
+# "La tercera lee `::2`...": an ordinal that stands for "the third option" with the noun
+# left out. Only at the start of a sentence, where it almost always is an option ("la
+# primera fila" inside a sentence is not); it cannot be told which option for sure, so
+# it is only ever warned about, never rewritten.
+_BARE_ORDINAL = re.compile(
+    rf"(?:^|[.;:!?]\s+)((?:La|The)\s+(?:{_ORDINALS_ES}|{_ORDINALS_EN}))\b"
+    r"(?!\s+(?:opci[oó]n|respuesta|alternativa|option|choice|answer)\b)")
+
+
+def bare_ordinals(text: str) -> list[str]:
+    """Sentences of ``text`` that start with an ordinal standing for an option ("La tercera ...")."""
+    return [m.group(1) for m in _BARE_ORDINAL.finditer(text) if not text.count("`", 0, m.start(1)) % 2]
+
+
+def names_position(text: str) -> str:
+    """The first words in ``text`` that name an option by its position ("option 2"), or ``""`` (LE-18)."""
+    found = option_mentions(text, 0)
+    return found[0].text if found else ""
 
 
 # --- what a course is made of -------------------------------------------------
@@ -109,6 +215,7 @@ class Question:
     line: int
     part: str = ""             # quiz only: part id (file name without .md)
     terms: list[str] = field(default_factory=list)   # quiz only: glossary ids
+    shuffle: bool = True       # LE-18: shown in a shuffled order unless ``shuffle: false``
 
 
 @dataclass
@@ -263,6 +370,7 @@ class Course:
     subjects: list[Subject] = field(default_factory=list)
     library: Library = field(default_factory=Library)
     problems: list[Problem] = field(default_factory=list)
+    warnings: list[Problem] = field(default_factory=list)   # LE-18: never fail ``baton learn check``
 
     def subject(self, subject_id: str) -> Subject | None:
         return next((s for s in self.subjects if s.id == subject_id), None)
@@ -394,6 +502,7 @@ class _Reader:
     def __init__(self, root: Path):
         self.root = root
         self.problems: list[Problem] = []
+        self.warnings: list[Problem] = []
         self.references: list[Reference] = []
         self._md = MarkdownIt("commonmark").enable("table")
 
@@ -407,6 +516,9 @@ class _Reader:
 
     def problem(self, file: str, line: int | None, message: str) -> None:
         self.problems.append(Problem(file, line, message))
+
+    def warn(self, file: str, line: int | None, message: str) -> None:
+        self.warnings.append(Problem(file, line, message))
 
     def read_text(self, path: Path, file: str) -> str | None:
         try:
@@ -563,6 +675,9 @@ class _Reader:
             self.problem(file, line, f"{what}: every option must be text (put quotes around numbers)")
             options = []
         answer = self.answer(data.get("answer"), qtype, len(options), file, line, what)
+        shuffle = data.get("shuffle")
+        if shuffle is not None and not isinstance(shuffle, bool):
+            self.problem(file, line, f"{what}: 'shuffle' must be true or false (found {shuffle!r})")
         part, terms = "", []
         if quiz:
             part = data.get("part") or ""
@@ -576,7 +691,29 @@ class _Reader:
         if len(self.problems) > count:
             return None
         self.inline_refs([prompt, explain, *options], file, line)
-        return Question(qid, qtype, prompt, options, answer, explain, line, part, terms)
+        self.order_warnings(qid, options, explain, shuffle, file, line, what)
+        return Question(qid, qtype, prompt, options, answer, explain, line, part, terms, shuffle is not False)
+
+    def order_warnings(self, qid: str, options: list[str], explain: str, shuffle: bool | None, file: str,
+                       line: int, what: str) -> None:
+        """LE-18: options shown shuffled that seem to need their order, and an explanation
+        that names an option by its place. Warnings, not problems: both are guesses."""
+        if shuffle is None and order_dependent(options):
+            self.warn(file, line, f"{what} {qid!r}: the options seem to depend on their order (\"all of the "
+                                  "above\", \"both A and B\", ranges); add 'shuffle: false' to keep them as "
+                                  "written, or 'shuffle: true' if they do not")
+        if shuffle is False:
+            return
+        mentions = option_mentions(explain, len(options))
+        unclear = [m.text for m in mentions if m.index is None] + bare_ordinals(explain)
+        if unclear:
+            self.warn(file, line, f"{what} {qid!r}: 'explain' names an option by its position ({unclear[0]!r}), "
+                                  "but the options are shown shuffled and the page cannot tell which one it is; "
+                                  "name the option by its text, or add 'shuffle: false'")
+        elif mentions:
+            self.warn(file, line, f"{what} {qid!r}: 'explain' names an option by its position "
+                                  f"({mentions[0].text!r}); the options are shown shuffled, so the page shows "
+                                  "that option's text there instead. Better: name the option by its text")
 
     def answer(self, value: Any, qtype: str, options: int, file: str, line: int, what: str) -> list[int]:
         def number(v: Any) -> bool:
@@ -1042,6 +1179,7 @@ def load_course(root: Path | str) -> Course:
             quoted = f"[[{ref.target}]]: " if ref.file.endswith(".md") else ""
             reader.problem(ref.file, ref.line, f"{quoted}no {what} {ref.target!r} in the library")
     course.problems = sorted(reader.problems, key=lambda p: (p.file, p.line or 0))
+    course.warnings = sorted(reader.warnings, key=lambda p: (p.file, p.line or 0))
     return course
 
 

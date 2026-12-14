@@ -5,6 +5,9 @@ one, from what the page already knows (the task, its log report, the PR's live
 state, the quota windows), and says why in a short muted line:
 
   merged                          -> a "done" label, no button
+  stopped by a usage limit (GN-226) -> "Retry with <agent>" (a form: the same task, queued
+                                     again in its place, waiting for the agent's reset)
+                                     or, once retried, a link to the retry
   failed, usage limit             -> "Run again with <agent>" for the other available
                                      agents, ranked by quota left, and when the
                                      agent that failed resets
@@ -157,20 +160,24 @@ def _pct(left: float) -> str:
 
 
 def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
-           available: dict[str, str] | None = None, windows: list[dict] | None = None) -> dict | None:
+           available: dict[str, str] | None = None, windows: list[dict] | None = None,
+           hold: dict | None = None) -> dict | None:
     """The page's primary next step, or None.
 
     Returns {"kind", "label", "href", "reason", "others"}: `href` is "" for the
     merged label and for "merge_now" (a form, which also carries "number", "sha"
     and "short_sha"); `others` are secondary alternatives ({"label", "href", "note"}),
     only for a usage limit. `available` and `windows` are only needed (and only
-    read by the route) when the run stopped on a usage limit."""
+    read by the route) when the run stopped on a usage limit; `hold` is the agent's
+    queue hold (`Runner.holds`) while this run's stop still holds it (GN-226)."""
     name = AGENTS.get(task.agent, task.agent)
     state = (pr_state or {}).get("state", "")
     if task.merged or state == "merged":
         return {"kind": "merged", "label": t["next_merged"], "href": "", "reason": t["next_merged_reason"],
                 "others": []}
     if task.status == "failed":
+        if task.limit_stop:
+            return _limit_stop_step(task, name, available or {}, windows or [], t, hold)
         if report.get("failure") == "quota":
             return _quota_step(task, name, available or {}, windows or [], t)
         kind = failure_kind(task.message)
@@ -205,6 +212,30 @@ def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
             reason += " " + t["next_merge_draft"]
         return {"kind": "merge", "label": t["next_merge"], "href": task.pr_url, "reason": reason, "others": []}
     return None
+
+
+def _limit_stop_step(task: Task, name: str, available: dict[str, str], windows: list[dict], t: dict,
+                     hold: dict | None) -> dict:
+    """GN-226: a run stopped by its agent's usage limit. One click queues it again with the
+    same agent; another agent stays a choice of the owner's (an editable follow-up)."""
+    retry = task.limit_stop.get("retry")
+    if retry:
+        return {"kind": "limit_retried", "label": t["next_limit_retried"], "href": f"/tasks/{retry}",
+                "reason": t["next_limit_retried_reason"].format(agent=name), "others": []}
+    if hold and hold.get("resume_at"):
+        reason = t["next_limit_until"].format(agent=name, time=clock_text(hold["resume_at"]),
+                                              wait=short_duration(hold["in_s"] or 0))
+    elif hold:
+        reason = t["next_limit_room"].format(agent=name)
+    else:
+        reason = t["next_limit_released"].format(agent=name)
+    others = [{"label": t["next_run_with"].format(agent=AGENTS[a["agent"]]),
+               "href": followup_href(task.id, "retry", a["agent"]),
+               "note": t["next_quota_left"].format(pct=_pct(a["left"])) if a["left"] is not None
+               else t["next_quota_unknown"]}
+              for a in rank_agents(task.agent, available, windows)]
+    return {"kind": "limit_retry", "label": t["next_limit_retry"].format(agent=name), "href": "",
+            "reason": reason, "others": others}
 
 
 def _quota_step(task: Task, name: str, available: dict[str, str], windows: list[dict], t: dict) -> dict:

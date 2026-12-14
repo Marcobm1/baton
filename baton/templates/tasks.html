@@ -65,7 +65,7 @@
         {%- else -%}
           <strong class="st-word">{{ t['st_' ~ x.status]|capitalize }}</strong>
           {%- if l2.kind == 'step' %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text{% if l2.stale %} stale-text{% endif %}"{% if l2.stale %} title="{{ t.stale_help }}"{% endif %}>{{ l2.text or t.no_step }}</span>
-          {%- elif l2.kind == 'queue' and x.id in queue %}{% set q = queue[x.id] %}<span class="task-sep" aria-hidden="true"> · </span><span data-live-ignore class="task-line2-text queue-info">{% if q.start_after %}{{ t.queue_start_at|format(q.start_after|when) }}{% else %}{{ q.position|ordinal }} · {{ t.waiting_for }} {% if q.waiting_for %}<a href="/tasks/{{ q.waiting_for.id }}">{{ q.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(q.running, q.max) }}{% endif %}{% endif %}</span>
+          {%- elif l2.kind == 'queue' and x.id in queue %}{% set q = queue[x.id] %}<span class="task-sep" aria-hidden="true"> · </span><span data-live-ignore class="task-line2-text queue-info">{% if q.held %}{% if q.held.resume_text %}{{ t.queue_held_until|format(q.held.label, q.held.resume_text) }}{% else %}{{ t.queue_held_room|format(q.held.label) }}{% endif %}{% elif q.start_after %}{{ t.queue_start_at|format(q.start_after|when) }}{% else %}{{ q.position|ordinal }} · {{ t.waiting_for }} {% if q.waiting_for %}<a href="/tasks/{{ q.waiting_for.id }}">{{ q.waiting_for.title }}</a>{% else %}{{ t.waiting_slot|format(q.running, q.max) }}{% endif %}{% endif %}</span>
           {%- elif l2.kind == 'text' %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text">{{ l2.text|stored }}</span>
           {%- endif %}
         {%- endif -%}
@@ -82,6 +82,32 @@
     </div>
   </li>
 {% endmacro %}
+{# GN-226: an agent out of quota holds its own queued tasks (other agents go on): say why,
+   until when, and offer the retry of the stopped run and "Resume now". #}
+{% for h in holds.values() %}
+<div class="notice notice-warn quota-hold" role="status" data-quota-hold="{{ h.agent }}">
+  <div class="notice-body">
+    <p class="notice-text"><strong>{{ t.hold_title|format(h.label) }}</strong> ·
+      {% if h.resume_text %}{{ t.hold_until|format(h.resume_text, h.in_s|short_dur) }}{% else %}{{ t.hold_room }}{% endif %}
+      · {{ t.hold_waiting|format(h.waiting) }}</p>
+    {% if h.line %}<p class="small muted quota-hold-line">{{ h.line }}</p>{% endif %}
+    <div class="quota-hold-actions">
+      {% for id in h.to_retry[:3] %}
+      <form method="post" action="/tasks/{{ id|urlencode }}/retry" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="btn small">{{ t.hold_retry }}</button>
+        <a class="small" href="/tasks/{{ id }}">{{ t.hold_stopped_link }}</a>
+      </form>
+      {% endfor %}
+      <form method="post" action="/tasks/queue/resume" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="agent" value="{{ h.agent }}">
+        <button type="submit" class="btn ghost small" title="{{ t.hold_resume_help }}">{{ t.hold_resume }}</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
 {% if active %}
 <section><h3>{{ t.right_now }} <small class="muted">({{ active|length }})</small></h3>
 {% if queue %}

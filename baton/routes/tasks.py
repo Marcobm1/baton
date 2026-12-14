@@ -83,6 +83,7 @@ async def tasks_page(
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
         history=page, cards=cards,
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), any_running=bool(active),
+        holds=await asyncio.to_thread(ctx.runner.holds),
     )
 
 
@@ -415,7 +416,11 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         available, windows = await asyncio.gather(
             asyncio.to_thread(ctx.runner.agents_available),
             asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home))
-    next_action = next_step.decide(task, report, pr_state, ctx.t, available=available, windows=windows)
+    hold = None
+    if task.limit_stop and not task.limit_stop.get("released"):
+        hold = (await asyncio.to_thread(ctx.runner.holds)).get(task.limit_stop.get("agent") or task.agent)
+    next_action = next_step.decide(task, report, pr_state, ctx.t, available=available, windows=windows,
+                                   hold=hold)
     if pending and next_action and next_action["kind"] == "merged":
         next_action = None   # merged, but its map item is still open: ticking it is the next step
     now = time.time()   # one clock for the "running 6m" text and data-now (GN-110)
@@ -653,6 +658,34 @@ async def task_cancel(request: Request, task_id: str, csrf: str = Form(""),
     if not await asyncio.to_thread(ctx.runner.cancel, task_id):
         raise HTTPException(409, "This task is not queued or running on this computer, or is already finishing.")
     return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
+
+
+@router.post("/tasks/{task_id}/retry")
+async def task_retry_limit(request: Request, task_id: str, csrf: str = Form(""), ctx: AppContext = CTX):
+    """GN-226: one click on a run stopped by a usage limit queues it again, same agent."""
+    ctx.check_post(request, csrf)
+    if not ctx.store.get(task_id):
+        raise HTTPException(404, "Unknown task")
+    try:
+        new = await asyncio.to_thread(ctx.runner.retry_limit_stop, task_id)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except UpdateInProgress as exc:
+        raise HTTPException(503, ctx.t["update_testing"]) from exc
+    if new is None:
+        raise HTTPException(409, "Only a run stopped by a usage limit, not retried yet, can be retried here.")
+    return RedirectResponse(f"/tasks/{quote(new.id)}", status_code=303)
+
+
+@router.post("/tasks/queue/resume")
+async def queue_resume(request: Request, csrf: str = Form(""), agent: str = Form(""), ctx: AppContext = CTX):
+    """GN-226: "Resume now": end an agent's usage-limit hold before its reset time."""
+    ctx.check_post(request, csrf)
+    if agent not in AGENTS:
+        raise HTTPException(400, "Unknown agent")
+    if not await asyncio.to_thread(ctx.runner.resume, agent):
+        raise HTTPException(409, "This agent's queue is not on hold.")
+    return RedirectResponse("/tasks", status_code=303)
 
 
 @router.post("/tasks/{task_id}/merge")

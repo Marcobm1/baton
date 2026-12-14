@@ -877,7 +877,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-14 (baton status compact)
 
 ### Done recently
+- 2026-12-13: Learn quick search with Ctrl+K (search button on a phone) over topics, parts, terms and papers, and short notices for "saved" and "added to review" ([notes](docs/learn-redesign.md#built-le-15-2026-12-13)).
 - 2026-12-13: Paper and Night on every page of Huo: one token file, Poppins and Lora, sentence-case labels, states apart in lightness, Auto/Paper/Night everywhere ([notes](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 
 ### Log
+- 2026-12-13 (claude-code): DS-02. Every page in Paper and Night (class on `<html>`, tokens, fonts, radii), states by lightness, accent-text on tints, mode Auto/Paper/Night; offline page and manifest read the token file; Playwright 320/380/1280 both modes. Marco's course: 22 pages fit, read-only.
 - 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.

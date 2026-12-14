@@ -30,6 +30,7 @@ Modularized responsibilities:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil as shutil  # re-exported for tests patching runner.shutil.which
 import re
@@ -69,13 +70,14 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import attempt_workspace, fix_round, folder_changes, inbox_sandbox, preflight
+from . import attempt_workspace, fix_round, folder_changes, inbox_sandbox, preflight, quota_hold, usage_limits
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
 from .flaky import FlakyLog
 from .left_open import LeftOpenWatch
 from .map_guard import MapGuard
+from .notify_preferences import DEFAULT_ZONE
 from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .sandbox import CONTAINER_WORKSPACE
@@ -86,6 +88,7 @@ from .review_merge import (
 )
 from .status import archived_tasks, uses_archive
 from .task_map import execution_items, execution_order
+from .task_report import format_gemini_log
 from .task_queue import StaleQueue, move_tasks, ordered_queue, queue_version
 from .task_models import catalog
 from .task_store import (
@@ -119,7 +122,14 @@ from .worktree import (
 )
 
 
+_logger = logging.getLogger(__name__)
+_RELEASED_BY = {"time": "reset time reached", "quotas": "the quota readings show room",
+                "owner": "resumed by the owner"}
 _COMMIT_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+class LimitStopped(RuntimeError):
+    """GN-226: the agent's run ended on its account's usage limit (`Task.limit_stop` is set)."""
+
 
 class LocalRepos(_BaseLocalRepos):
     """LocalRepos wired to runner._remote_repo so legacy test patches keep working."""
@@ -199,6 +209,14 @@ class Runner:
         # route from the same gateway as Town Hall's (one gateway sweeps old routes).
         self._own_egress: EgressGateway | None = None
         self.inbox_sandbox = inbox_sandbox.InboxSandbox(store.dir, gateway=self._egress_gateway)
+        # GN-226: a run stopped by a usage limit holds its agent's queue. web.py sets
+        # where the readings come from (`quotas.all_windows`) and the owner's time zone.
+        self.quota_windows: Callable[[], list[dict]] | None = None
+        self.user_zone: Callable[[], str] = lambda: DEFAULT_ZONE
+        self._outputs: dict[str, str] = {}          # the tail of each task's last agent run
+        # Agent -> (task id, start time) of the one task that goes first after a hold ends;
+        # ("", time) until it starts. Memory only: a restart simply starts without it.
+        self._probes: dict[str, tuple[str, float]] = {}
 
     def _egress_gateway(self) -> EgressGateway:
         bridge_gateway = getattr(self.policy_bridge, "egress_gateway", None)
@@ -336,10 +354,13 @@ class Runner:
             busy = {t.repo.casefold() for t in self._active.values()}
             records = {t.id: t for t in self.store.all()}
             now = time.time()
+            held = quota_hold.holds(records.values())      # GN-226: agents out of quota
             for task in ordered_queue(records[c.id] for c in candidates if c.id in records):
                 if task.status_task_id:
                     parents = [records.get(run) for run in task.predecessor_runs]
-                    failed = next((p for p in parents if p and p.status in ("failed", "cancelled")), None)
+                    # A run stopped by a usage limit is not a failure of the chain: it waits for its retry.
+                    failed = next((p for p in parents if p and p.status in ("failed", "cancelled")
+                                   and not p.limit_stop), None)
                     if failed:
                         task.status, task.finished_at = "cancelled", time.time()
                         task.message = f"Chain stopped because {failed.status_task_id} was {failed.status}."
@@ -353,6 +374,9 @@ class Runner:
                         self.store.save(task)
                         continue
                     reason = items if isinstance(items, str) else self._map_wait(task, items)
+                    if not reason and any(p and p.limit_stop and p.status == "failed" for p in parents):
+                        reason = ("Waiting for a predecessor run that stopped on its agent's usage limit: "
+                                  "retry it, or cancel this task.")
                     if not reason and any(p is None or not p.finished for p in parents):
                         reason = "Waiting for predecessor runs to finish."
                     if not reason and any(p.pr_url and not p.merged for p in parents):
@@ -365,11 +389,22 @@ class Runner:
                     task.message = ""
                 if task.start_after and task.start_after > now:
                     continue               # GN-161: waits for its time; the rest of the queue goes on
+                if task.agent in held:
+                    continue               # GN-226: its agent is out of quota; other agents go on
                 if self._updating or self._overheated or len(self._active) >= self.max_parallel:
                     continue
                 repo_key = task.repo.casefold()
                 if repo_key in busy:       # one task at a time per repository
                     continue
+                probe = self._probes.get(task.agent)
+                if probe is not None:
+                    # GN-226: after a hold, one task of that agent goes first for a while.
+                    if probe[0] in self._active and now - probe[1] < quota_hold.PROBE_S:
+                        continue
+                    if probe[0]:
+                        self._probes.pop(task.agent, None)
+                    else:
+                        self._probes[task.agent] = (task.id, now)
                 if task.agent == "local" and not task.model:
                     task.model = self.local_model
                 task.status, task.started_at = "running", time.time()
@@ -385,13 +420,152 @@ class Runner:
                 self.on_finished(task)
 
     def dispatch_due(self) -> bool:
-        """GN-161: start tasks whose "run again at reset" time has come (the minute tick).
-        True when one was due. Saved in SQLite, so a restart keeps the wait."""
+        """The minute tick. GN-161: start tasks whose "run again at reset" time has come.
+        GN-226: end the usage-limit holds that are due and let the queue go on.
+        True when something was due. Both are saved in SQLite, so a restart keeps the wait."""
         now = time.time()
-        if not any(t.start_after and t.start_after <= now for t in self.queued()):
+        released = self.release_holds(now)
+        with self._lock:
+            # A task that went first after a hold: the others start once its two minutes are up.
+            probing = any(pid in self._active for pid, _ in self._probes.values())
+        if not released and not probing and not any(t.start_after and t.start_after <= now
+                                                    for t in self.queued()):
             return False
         self.dispatch()
         return True
+
+    # ------------------------------------------------------- usage-limit holds (GN-226)
+    def _windows(self) -> list[dict]:
+        if self.quota_windows is None:
+            return []
+        try:
+            return list(self.quota_windows())
+        except Exception as exc:
+            _logger.warning("Could not read the quota windows for a usage-limit hold (%s)", type(exc).__name__)
+            return []
+
+    def _zone(self) -> str:
+        try:
+            return self.user_zone() or DEFAULT_ZONE
+        except Exception as exc:
+            _logger.warning("Could not read the owner's time zone (%s)", type(exc).__name__)
+            return DEFAULT_ZONE
+
+    def holds(self) -> dict[str, dict]:
+        """Agent -> its usage-limit hold, for Tasks (see `quota_hold.holds`)."""
+        now = time.time()
+        held = quota_hold.holds(self.store.limit_stops())
+        if not held:
+            return {}
+        waiting: dict[str, int] = {}
+        for task in self.queued():
+            waiting[task.agent] = waiting.get(task.agent, 0) + 1
+        return {agent: quota_hold.view(hold, waiting.get(agent, 0), now) for agent, hold in held.items()}
+
+    def release_holds(self, now: float | None = None) -> list[str]:
+        """End the holds that are due (reset time passed, or the readings show room)."""
+        now = time.time() if now is None else now
+        held = quota_hold.holds(self.store.limit_stops())
+        if not held:
+            return []
+        windows = self._windows() if any(h["until"] is None for h in held.values()) else None
+        released = []
+        for agent, hold in held.items():
+            by = quota_hold.due(hold, windows, now)
+            if by and self._release(agent, by, now):
+                released.append(agent)
+        return released
+
+    def resume(self, agent: str) -> bool:
+        """The owner's "Resume now": end `agent`'s hold at once. False if it had none."""
+        if not self._release(agent, "owner", time.time()):
+            return False
+        self.dispatch()
+        return True
+
+    def _release(self, agent: str, by: str, now: float) -> bool:
+        with self._lock:
+            stops = [t for t in self.store.limit_stops()
+                     if quota_hold.active(t) and (t.limit_stop.get("agent") or t.agent) == agent]
+            for task in stops:
+                quota_hold.release(task, by, now)
+            if stops:
+                self.store.save_many(stops)
+                self._probes[agent] = ("", now)
+        for task in stops:
+            self._log(task, f"== The usage-limit hold on {AGENTS.get(agent, agent)}'s queue ended "
+                            f"({_RELEASED_BY.get(by, by)})")
+        return bool(stops)
+
+    def retry_limit_stop(self, task_id: str) -> Task | None:
+        """One click on a run stopped by a usage limit: the same task, same agent, queued
+        again in the original's place. It continues from the run's kept worktree (as
+        "Continue from the branch", GN-153) and waits for the hold like the rest of that
+        agent's queue. None when the task cannot be retried (or already was)."""
+        with self._lock:
+            if self._updating:
+                raise UpdateInProgress
+            old = self.store.get(task_id)
+            if (not old or old.where != "local" or old.status != "failed" or not old.limit_stop
+                    or old.limit_stop.get("retry") or old.policy_key):
+                return None
+            records = self.store.all()
+            if old.status_task_id and any(
+                    t.status in ("queued", "running") and t.status_project_id == old.status_project_id
+                    and t.status_task_id == old.status_task_id for t in records):
+                raise ValueError(f"{old.status_task_id} is already queued or running.")
+            folder = is_folder_task(old)
+            new_task_id = new_id(old.title) + ("-" + os.urandom(6).hex() if old.status_task_id else "")
+            carried = not folder and is_task_branch(old.branch)
+            details = old.details
+            if carried:
+                details = (details + "\n\n" if details else "") + (
+                    "(Baton: an earlier run of this task stopped on the agent's usage limit. What it had "
+                    "already done is in this worktree, uncommitted: check it and continue from there.)")
+            queue = [t for t in ordered_queue(records) if t.priority == old.priority]
+            rank = min((t.queue_rank for t in queue if t.queue_rank is not None), default=0) - 1
+            new = Task(id=new_task_id, repo=old.repo, title=old.title, details=details, agent=old.agent,
+                       where="local", created_at=time.time(), status="queued",
+                       branch="" if folder else f"baton/{new_task_id}", base=old.base,
+                       model=old.model, effort=old.effort, priority=old.priority, queue_rank=rank,
+                       status_project_id=old.status_project_id, status_task_id=old.status_task_id,
+                       predecessor_runs=list(old.predecessor_runs), chat_thread_id=old.chat_thread_id,
+                       start_from=INTERRUPTED_PREFIX + old.id if carried else "",
+                       fix_of=old.fix_of, untrusted=old.untrusted)
+            old.limit_stop = {**old.limit_stop, "retry": new.id}
+            # Its dependents in a chain now wait for the retry instead of the stopped run.
+            moved = []
+            for t in records:
+                if t.status == "queued" and old.id in t.predecessor_runs:
+                    t.predecessor_runs = [new.id if r == old.id else r for r in t.predecessor_runs]
+                    moved.append(t)
+            self.store.save_many([new, old, *moved])
+        self._log(old, f"== Retried as task {new.id}")
+        self.dispatch()
+        return new
+
+    def _raise_if_limit(self, task: Task) -> None:
+        """GN-226: after a run that exited with an error, raise LimitStopped (with
+        `task.limit_stop` set) when the agent said its usage limit stopped it."""
+        output = self._outputs.get(task.id, "")
+        line = usage_limits.detect(task.agent, output)
+        if not line and task.agent == "gemini":
+            line = usage_limits.detect(task.agent, format_gemini_log(output))
+        if not line:
+            return
+        now = time.time()
+        stop = quota_hold.stop_record(task.agent, line, now=now, zone=self._zone(), windows=self._windows())
+        with self._lock:
+            records = self.store.all()
+            stop["first"] = task.agent not in quota_hold.holds(records)
+            stop["waiting"] = sum(1 for t in records if t.where == "local" and t.status == "queued"
+                                  and t.agent == task.agent)
+            task.limit_stop = stop
+        name = AGENTS.get(task.agent, task.agent)
+        until = (f"until {time.strftime('%H:%M', time.localtime(stop['resets_at'] + quota_hold.MARGIN_S))}"
+                 if stop["resets_at"] else "until the Quotas page shows room again")
+        raise LimitStopped(f"Stopped by {name}'s usage limit ({line[:200]}). The worktree is kept; "
+                           f"{name}'s queued tasks wait {until}. Retry it from this page.")
 
     def _map_wait(self, task, items):
         try:
@@ -470,8 +644,15 @@ class Runner:
         ahead: dict[str, Task] = {}
         count: dict[str, int] = {}
         now = time.time()
+        held = quota_hold.holds(self.store.limit_stops())
         for task in ordered_queue(tasks):
             key = task.repo.casefold()
+            if task.agent in held:
+                # GN-226: its agent is out of quota; it starts after the hold, in this order.
+                hold = quota_hold.view(held[task.agent], 0, now)
+                info[task.id] = {"position": 0, "waiting_for": None, "running": slots,
+                                 "max": self.max_parallel, "held": hold}
+                continue
             if task.start_after and task.start_after > now:
                 # GN-161: waits for its time and holds nobody back (no place in the line).
                 info[task.id] = {"position": 0, "waiting_for": None, "running": slots,
@@ -861,6 +1042,7 @@ class Runner:
         # agy's JSON lines: the whole run, so the first (`init`) and the
         # last (`result`, with the full answer) lines are both complete.
         output = self._read_output(log_path, start, 16 * 2**20 if task.agent == "gemini" else 65536)
+        self._outputs[task.id] = output[-65536:]       # GN-226: read if the run ends on an error
         if task.agent == "gemini":
             model, result = agy_events(output)
             if model and not task.model:
@@ -1014,6 +1196,10 @@ class Runner:
         step(f"Agent finished (exit code {proc.returncode})")
         files, changed, changes = record()
         if proc.returncode != 0:
+            try:
+                self._raise_if_limit(task)
+            except LimitStopped as exc:
+                raise LimitStopped(f"{exc} {files}") from None
             raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log. {files}")
         task.status = "done" if changed else "no-changes"
         task.message = f"Done in the folder itself: no branch or pull request. {files}"
@@ -1365,6 +1551,7 @@ class Runner:
                 self._log(task, f"== Collected {len(task.artifacts)} image artifact(s)")
             step(f"Agent finished (exit code {proc.returncode})")
             if proc.returncode != 0:
+                self._raise_if_limit(task)
                 raise RuntimeError(f"The agent stopped with exit code {proc.returncode}; see the log.")
 
             if task.policy_key and self.policy_bridge is not None and staged is not None:
@@ -1501,6 +1688,11 @@ class Runner:
         except subprocess.TimeoutExpired:
             task.status = "failed"
             task.message = f"The agent took longer than {self.timeout // 60} minutes and was stopped."
+        except LimitStopped as exc:
+            # GN-226: stopped by quota, not a plain failure: its worktree stays for the retry.
+            task.status = "failed"
+            task.message = str(exc)[:700]
+            self._log(task, f"!! {task.message}")
         except Exception as exc:  # report every failure on the page
             task.status = "failed"
             task.message = str(exc)[:500]
@@ -1511,8 +1703,10 @@ class Runner:
                     attempt_workspace.discard(staged)
                 except (OSError, attempt_workspace.StagingError) as exc:
                     self._log(task, f"!! The attempt workspace was not removed ({type(exc).__name__})")
-            if task.finished and wt is not None and repo_dir is not None:
+            if task.finished and wt is not None and repo_dir is not None and not task.limit_stop:
                 self._cleanup_worktree(task, repo_dir, wt)
+            elif task.limit_stop and wt is not None:
+                self._log(task, "== Worktree kept for the retry after the usage limit")
             task.finished_at = time.time()
             self.store.save(task)
             if fix is not None:
@@ -1523,6 +1717,7 @@ class Runner:
                 except Exception as exc:
                     self._log(task, f"!! Could not reconcile policy attempt ({type(exc).__name__})")
             with self._lock:
+                self._outputs.pop(task.id, None)
                 self._cancelled.discard(task.id)
                 self._cancel_events.pop(task.id, None)
                 self._thermal_stops.discard(task.id)

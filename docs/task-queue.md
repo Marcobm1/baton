@@ -28,6 +28,8 @@ task when its repository already had one running.
    in **its repository's queue** ("queued, 2nd") and what it waits for: the
    queued task just ahead of it, otherwise the task running in that repository,
    otherwise "a free slot" (when only the global limit holds it back).
+9. **Usage limits (GN-226):** a run stopped by its agent's usage limit holds that agent's
+   queued tasks until the reset; other agents go on ([below](#usage-limit-hold-gn-226)).
 
 ## Why these choices
 
@@ -111,3 +113,76 @@ Automatic refresh pauses during dragging.
 actions and stale submissions. Set `BATON_VISUAL_SMOKE=1` to run
 `tests/test_queue_edits_browser.py` for the grip, whole-row drag with a mouse and
 with a touch hold, refused places and the priority hint.
+
+<a id="usage-limit-hold-gn-226"></a>
+
+## Hold an agent's queue on its usage limit (GN-226, 2026-12-14)
+
+What happened twice on 2026-12-13 (15:27 and 20:40): Claude Code hit its 5-hour limit
+("You've hit your 5-hour limit · resets 9:10pm (Europe/Madrid)") in the running task, which
+failed with exit code 1; the queue then started each queued Claude task, and each failed
+within seconds for the same reason. The old pattern did not even recognise the line:
+it knew "hit your session limit" and "hit your weekly limit", not "5-hour".
+
+### What happens now
+
+1. **Detection** (`baton/usage_limits.py`, the one place for these patterns, also used by
+   the task page and the chat's usage-limit card). Only after the agent exits with an error,
+   and only in the last 8 lines it printed:
+   - Claude Code: its own sentence ("You've hit your … limit", "Claude AI usage limit reached|<time>").
+   - Codex and OpenCode: a CLI error line ("ERROR: …", "AI_APICallError: …", a JSON error
+     event) that names a limit ("usage limit", "quota exceeded", "rate limit", "429 Too Many Requests").
+   - Gemini: "RESOURCE_EXHAUSTED", "exhausted your capacity", "quota will reset", or an error
+     line as above. OpenCode Go's "insufficient balance" is money, not a window: no hold.
+   The Claude and Codex lines in the tests are real (task logs of 2026-12-02 and 2026-12-13);
+   Gemini and OpenCode had not hit a limit on this PC yet, so theirs follow the documented wording.
+2. **Stopped by quota, not failed.** The run keeps status `failed` (so every page and count
+   still works), with `Task.limit_stop` (SQLite column, JSON): the line, when it stopped, the
+   reset time and where it came from. Tasks shows "Stopped by quota"; its **worktree is kept**
+   (Baton skips the clean-up) so the retry continues from it; Telegram gets one line for the
+   first stop of a hold ("Claude Code out of quota · 6 queued tasks wait until 21:10").
+3. **The hold.** While a stop is not released, `Runner.dispatch` starts no queued task of that
+   agent. Other agents' tasks keep running (the slot and repository rules are unchanged), and
+   **no task is ever moved to another agent**: "Run again with Codex" stays a link the owner
+   chooses on the task page. The hold is read from the stopped tasks, so a restart keeps it.
+4. **The reset time.** From the line itself, in the zone it names ("(Europe/Madrid)") or else
+   the owner's zone (Settings › Notifications, the quiet-hours zone): "resets 9:10pm",
+   "resets Dec 18, 9am", "try again at 11:30 AM", "try again at Dec 3rd, 2026 11:30 AM",
+   "reset after 2h13m5s", or a unix time. A clock already past today is tomorrow; a time
+   in the past or more than 8 days away is ignored. With no time in the line, the Quotas
+   readings may give one (the window the line names, else the provider's next reset).
+5. **Resuming** (the minute tick, `Runner.dispatch_due`):
+   - with a time: at that time plus 30 s;
+   - without one: when the Quotas readings show room: a window read after the stop that is
+     not used up, or whose reset time has passed since the stop, and none still used up;
+   - or **Resume now** on Tasks (the owner).
+   After a hold ends, **one task of that agent goes first** for two minutes (a limit stops a
+   run within seconds); if the limit is still there only that one stops and the hold begins again.
+6. **One-click retry.** "Retry with Claude Code after the reset" on the task page, or
+   "Retry the stopped task" on the Tasks notice (`POST /tasks/{id}/retry`, CSRF as every form):
+   the same task, agent, model and effort, queued again **in the original's place**
+   (first of its priority), starting from the stopped run's branch and kept files like
+   "Continue from the branch" (GN-153). It waits for the hold with the rest of the queue.
+   Tasks queued after it in a chain now wait for the retry; while a stopped run is not
+   retried, they wait instead of being cancelled as "chain stopped".
+
+### What Tasks shows
+
+A notice per held agent above "Right now": "Claude Code hit its usage limit: its queue is
+waiting · resumes at 21:10 (in 2h 03m) · 6 queued tasks wait; other agents keep running",
+the CLI's line, the retry button and **Resume now**. Each held row says "Claude Code is out
+of quota · resumes at 21:10" instead of its place in the line; the task page of a held task
+says the same.
+
+### What we give up
+
+- It is a guess from words: a CLI that changes its wording is missed (the task fails as
+  before) until the pattern is updated; the tests pin each wording we know.
+- Without a time and without Quotas readings for that provider (Gemini without its file,
+  OpenCode without the Go key), the hold lasts until **Resume now**: holding too long only
+  delays work, while starting too soon throws it away.
+- One hold per agent, not per model or provider: an OpenCode task on a local model waits
+  behind an OpenCode Go limit too.
+- The "goes first" probe is in memory: after a restart the whole queue may start at once.
+
+Tests: `tests/test_gn226_quota_hold.py`.

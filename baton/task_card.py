@@ -258,7 +258,7 @@ def card(task, now: float, t: dict, log_mtime: float | None = None,
         out["line2"] = {"kind": "turn"}
         out["needs_key"] = needs_owner_key(task)
     elif task.status == "failed":
-        kind = failure_kind(task.message)
+        kind = "limit_stop" if getattr(task, "limit_stop", None) else failure_kind(task.message)
         out["line2"] = {"kind": "failed", "word": t["fail_" + kind] if kind else t["st_failed"].capitalize(),
                         "text": "" if kind else (task.message or "")}
     elif task.status == "queued" and task.where == "local":

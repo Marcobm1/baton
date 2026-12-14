@@ -27,6 +27,7 @@ from typing import Any, Callable
 import httpx
 
 from . import chat_questions, db, prompt_links
+from .agents import AGENTS as AGENT_NAMES
 from .config import DEFAULT_TITLE
 from .fix_round import TITLE_PREFIX, fix_failed
 from .notify_preferences import META_KEY, NotificationPreferences
@@ -496,6 +497,14 @@ class Notifier:
                 title, body = self.format_fix_failed(task)
                 self.send_async(title, body, severity="bad")
             return
+        stop = getattr(task, "limit_stop", None) or {}
+        if status == "failed" and stop:
+            # GN-226: one line when an agent's usage limit starts holding its queue; a second
+            # run stopped by the same hold says nothing more (Tasks shows it).
+            if stop.get("first") and self.preferences.allows_task("failed", str(getattr(task, "repo", "") or "")):
+                title, body = self.format_limit_stop(task)
+                self.send_async(title, body, severity="bad")
+            return
         chain_stopped = status == "cancelled" and getattr(task, "message", "").startswith("Chain stopped because ")
         if status not in ("done", "failed") and not chain_stopped:
             return
@@ -524,6 +533,28 @@ class Notifier:
                  if self.plain_on else None)
         self.send_async(title, body, severity="bad" if status == "failed" else "info", photo=photo,
                         telegram_html=report, telegram_html_fn=plain)
+
+    def format_limit_stop(self, task: Any) -> tuple[str, str]:
+        """GN-226: an agent hit its usage limit; its queue waits (until when, if known)."""
+        es = self.lang == "es"
+        stop = getattr(task, "limit_stop", None) or {}
+        agent = AGENT_NAMES.get(str(stop.get("agent") or getattr(task, "agent", "")), str(getattr(task, "agent", "")))
+        waiting = int(stop.get("waiting") or 0)
+        at = stop.get("resets_at")
+        clock = time.strftime("%H:%M", time.localtime(float(at) + 30)) if isinstance(at, (int, float)) else ""
+        title_text = str(getattr(task, "title", "") or "")[:80]
+        title = (f"⏸ {self.app_name} · {agent} sin cuota" if es else f"⏸ {self.app_name} · {agent} out of quota")
+        if es:
+            when = f"hasta las {clock}" if clock else "hasta que la página Cuotas muestre margen"
+            line = (f"{agent} alcanzó su límite de uso en «{title_text}» (se conserva su worktree). "
+                    f"{waiting} tareas suyas en cola esperan {when}; los demás agentes siguen. "
+                    "Reinténtala con un clic en su página.")
+        else:
+            when = f"until {clock}" if clock else "until the Quotas page shows room again"
+            line = (f"{agent} hit its usage limit in «{title_text}» (its worktree is kept). "
+                    f"{waiting} of its queued tasks wait {when}; other agents keep going. "
+                    "Retry it with one click on its page.")
+        return title, f"{line}\n{self.task_url(task)}"
 
     def format_interrupted(self, tasks: list[Any]) -> tuple[str, str]:
         """GN-153: one line for every task a restart cut, instead of one failure each."""

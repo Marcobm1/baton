@@ -70,7 +70,8 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import attempt_workspace, fix_round, folder_changes, inbox_sandbox, preflight, quota_hold, usage_limits
+from . import (attempt_workspace, fix_round, folder_changes, inbox_sandbox, preflight, quota_hold, subagents,
+               usage_limits)
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
@@ -88,7 +89,7 @@ from .review_merge import (
 )
 from .status import archived_tasks, uses_archive
 from .task_map import execution_items, execution_order
-from .task_report import format_gemini_log
+from .task_report import format_gemini_log, format_task_log
 from .task_queue import StaleQueue, move_tasks, ordered_queue, queue_version
 from .task_models import catalog
 from .task_store import (
@@ -217,6 +218,11 @@ class Runner:
         # Agent -> (task id, start time) of the one task that goes first after a hold ends;
         # ("", time) until it starts. Memory only: a restart simply starts without it.
         self._probes: dict[str, tuple[str, float]] = {}
+        # GN-228: a notice when a task's agent opens subagents (web.py sends it through
+        # notify.py) and the owner's threshold for the second one (Settings > Notifications).
+        self.on_subagents: Callable[[Task, dict], None] | None = None
+        self.subagent_threshold: Callable[[], int] = lambda: subagents.DEFAULT_THRESHOLD
+        self.subagent_poll = 1.0                    # seconds between looks at the log
 
     def _egress_gateway(self) -> EgressGateway:
         bridge_gateway = getattr(self.policy_bridge, "egress_gateway", None)
@@ -548,6 +554,8 @@ class Runner:
         """GN-226: after a run that exited with an error, raise LimitStopped (with
         `task.limit_stop` set) when the agent said its usage limit stopped it."""
         output = self._outputs.get(task.id, "")
+        if task.agent == "claude-code":
+            output = format_task_log(task.agent, output)      # its stream-json (GN-228) as text
         line = usage_limits.detect(task.agent, output)
         if not line and task.agent == "gemini":
             line = usage_limits.detect(task.agent, format_gemini_log(output))
@@ -915,6 +923,8 @@ class Runner:
         # `untrusted` makes build_agent_cmd give Claude Code its restricted `auto` mode.
         inner = build_agent_cmd(task, Path(CONTAINER_WORKSPACE), prompt_fn=lambda _t: stdin_text,
                                 local_provider=self.local_provider, claude_bin=lambda: "claude")
+        if task.agent == "claude-code":
+            inner = subagents.claude_stream_cmd(inner)      # GN-228: its subagents show in the stream
         if "--dangerously-skip-permissions" in inner:
             raise RuntimeError("An inbox task never runs with full permissions.")
         self._check_cancelled(task)
@@ -980,6 +990,8 @@ class Runner:
                 # Built before taking the lock: the prompt lists the models, which may
                 # run `opencode models` / `agy models` when their cache has expired.
                 cmd = self._agent_cmd(task, cwd)
+                if task.agent == "claude-code":
+                    cmd = subagents.claude_stream_cmd(cmd)   # GN-228: its subagents show in the stream
             finally:
                 self._prompt_overrides.pop(task.id, None)
             # A work folder is the owner's own: nothing of Baton's is created in it.
@@ -1015,6 +1027,13 @@ class Runner:
                         self.policy_bridge.stop_container_fn(name)
                     kill_tree(proc)
                 follower = LogFollower(log_path, start, turn_counter, at_cap).start()
+            watch = sub_follower = None
+            if not managed and subagents.detects(task.agent):
+                # GN-228: a notice only; it never stops or changes the run.
+                watch = subagents.Watch(task, save=self.store.save, notify=self._subagent_notice,
+                                        threshold=self.subagent_threshold)
+                sub_follower = LogFollower(log_path, start, watch, lambda: None, interval=self.subagent_poll,
+                                           on_read=watch.update, name="subagents").start()
             try:
                 proc.communicate(input=stdin_text, timeout=run_timeout)
             except subprocess.TimeoutExpired:
@@ -1027,6 +1046,12 @@ class Runner:
             finally:
                 if follower is not None:
                     follower.finish()
+                if sub_follower is not None:
+                    try:
+                        sub_follower.finish()
+                        watch.finish()
+                    except Exception as exc:
+                        _logger.warning("Could not finish the subagent count (%s)", type(exc).__name__)
                 with self._lock:
                     self._procs.pop(task.id, None)
                     self._containers.pop(task.id, None)
@@ -1041,7 +1066,8 @@ class Runner:
         # Only the end of this agent run can contain its final report.
         # agy's JSON lines: the whole run, so the first (`init`) and the
         # last (`result`, with the full answer) lines are both complete.
-        output = self._read_output(log_path, start, 16 * 2**20 if task.agent == "gemini" else 65536)
+        output = self._read_output(log_path, start,
+                                   16 * 2**20 if task.agent in ("gemini", "claude-code") else 65536)
         self._outputs[task.id] = output[-65536:]       # GN-226: read if the run ends on an error
         if task.agent == "gemini":
             model, result = agy_events(output)
@@ -1058,8 +1084,16 @@ class Runner:
             if turn_counter.over_cap:
                 raise RuntimeError(turn_counter.cap_message())
         else:
-            task.summary = extract_summary(output)
+            # Claude Code's stream-json (GN-228) is read as text; other agents' output is text.
+            task.summary = extract_summary(format_task_log(task.agent, output))
         return proc
+
+    def _subagent_notice(self, task: Task, kind: str, record: dict) -> None:
+        """GN-228: hand a subagent notice to notify.py, with the agent's quota readings."""
+        if self.on_subagents is None:
+            return
+        info = {**record, "kind": kind, "quota": subagents.quota_reading(task.agent, self._windows())}
+        self.on_subagents(task, info)
 
     # ------------------------------------------------------------- preflight
     def _preflight(self, task: Task, repo_dir: Path, wt: Path, step) -> None:

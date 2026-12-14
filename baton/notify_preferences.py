@@ -11,6 +11,7 @@ TASK_MODES = ("all", "failures", "off")
 DEFAULT_ZONE = "Europe/Madrid"
 _CLOCK = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 _REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
+SUBAGENT_THRESHOLD = 3      # `subagents.DEFAULT_THRESHOLD`; this module stays free of Baton imports
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,8 @@ class NotificationPreferences:
     muted_repos: str = ""
     chats: bool = True          # one line when a long chat turn, a goal or the usage limit ends (GN-158)
     muted_until: str = ""       # timed mutes, one "owner/repo <unix seconds>" per line (GN-158)
+    # GN-228: a second subagent notice when a task runs more than this many at once.
+    subagent_threshold: int = SUBAGENT_THRESHOLD
 
     def __post_init__(self) -> None:
         if self.task_mode not in TASK_MODES:
@@ -44,6 +47,9 @@ class NotificationPreferences:
             raise ValueError("ntf_invalid_mode")
         if not isinstance(self.quiet_enabled, bool) or not isinstance(self.quiet_failures, bool):
             raise ValueError("ntf_invalid_hours")
+        if (isinstance(self.subagent_threshold, bool) or not isinstance(self.subagent_threshold, int)
+                or not 1 <= self.subagent_threshold <= 50):
+            raise ValueError("ntf_invalid_threshold")
 
     def allows_task(self, status: str, repo: str) -> bool:
         selected = self.task_mode == "all" or (self.task_mode == "failures" and status == "failed")

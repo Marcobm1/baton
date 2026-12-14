@@ -144,6 +144,10 @@ class Task:
     # "retry" (the id of its one-click retry)}. While not released, the queue holds that
     # agent's queued tasks (`Runner.holds`).
     limit_stop: dict = field(default_factory=dict)
+    # GN-228: the subagents its agent opened while it ran (`subagents.py`): {"opened",
+    # "running", "peak", "models" (model -> how many opened), "notices" (Telegram notices
+    # sent: 0, 1 or 2)}; {} when it opened none or its agent's output does not show them.
+    subagents: dict = field(default_factory=dict)
 
     @property
     def finished(self) -> bool:
@@ -241,6 +245,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         start_after=row["start_after"] if "start_after" in row.keys() else None,
         untrusted=bool(row["untrusted"]) if "untrusted" in row.keys() else False,
         limit_stop=_json_dict(row["limit_stop"] if "limit_stop" in row.keys() else ""),
+        subagents=_json_dict(row["subagents"] if "subagents" in row.keys() else ""),
     )
 
 
@@ -248,8 +253,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -291,7 +296,8 @@ ON CONFLICT(id) DO UPDATE SET
     fix_of = excluded.fix_of,
     start_after = excluded.start_after,
     untrusted = excluded.untrusted,
-    limit_stop = excluded.limit_stop"""
+    limit_stop = excluded.limit_stop,
+    subagents = excluded.subagents"""
 
 
 class TaskStore:
@@ -505,6 +511,7 @@ class TaskStore:
             task.chat_thread_id, task.policy_key, task.queue_rank, task.start_from, task.fix_of,
             task.start_after, 1 if task.untrusted else 0,
             json.dumps(task.limit_stop) if task.limit_stop else "",
+            json.dumps(task.subagents) if task.subagents else "",
         )
         conn.execute(_UPSERT_SQL, params)
         try:

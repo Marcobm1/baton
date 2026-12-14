@@ -31,7 +31,9 @@
   <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t.fail_limit_stop|lower if task.limit_stop and task.status == 'failed' else t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% endif %}</h2>
   <p class="c-meta small">{{ task.repo|repo_label }} · {{ agents.get(task.agent, task.agent) }}
     {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
-    {% if task.diff_stat %} · <span class="diff-chip"><span class="diff-ins">+{{ task.diff_stat.insertions }}</span> <span class="diff-del">-{{ task.diff_stat.deletions }}</span> · {{ task.diff_stat.files }} {{ t.files_changed }}</span>{% endif %}</p>
+    {% if task.diff_stat %} · <span class="diff-chip"><span class="diff-ins">+{{ task.diff_stat.insertions }}</span> <span class="diff-del">-{{ task.diff_stat.deletions }}</span> · {{ task.diff_stat.files }} {{ t.files_changed }}</span>{% endif %}
+    {# GN-228: the subagents its agent opened (subagents.py), kept after the task ends. #}
+    {% if task.subagents and task.subagents.opened %} · <span class="subagents-chip" data-subagents>{{ t.td_subagents }}: {{ t.td_subagents_text.format(opened=task.subagents.opened, peak=task.subagents.peak or 0) }}{% if task.status == 'running' and task.subagents.running %} · {{ t.td_subagents_running.format(running=task.subagents.running) }}{% endif %}</span>{% endif %}</p>
 
   {% if merge_result %}
   {# GN-160: what "Merge now" did; on a refusal, a plain link reloads the page without ?merge=. #}

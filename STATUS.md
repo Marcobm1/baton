@@ -14,9 +14,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-14: A task whose agent opens subagents sends one Telegram notice (count, models, 5-hour and weekly quota) and at most one more past a threshold; the task page shows how many and the peak ([notes](docs/subagent-notices.md)).
 - 2026-12-14: An agent that hits its usage limit holds only its own queue until the reset (from its message, else Quotas); the cut run is "stopped by quota", keeps its worktree and has a one-click retry ([notes](docs/task-queue.md#usage-limit-hold-gn-226)).
 - 2026-12-14: Learn shows the options of checks and topic tests shuffled, in a stable order per install; answers are still stored by YAML index ([notes](docs/learning.md#shuffled-options-le-18-2026-12-14)).
-- 2026-12-13: Learn runs `python run` blocks in a Docker container with no network; the page names a block, never sends code ([notes](docs/learning.md#runnable-python-blocks-le-07-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,9 +31,6 @@ links:
   As GN-106, with Claude Code: the reviewer's verdict comes from OpenCode. Then Town Hall HU-17 can use OpenCode as its reviewer.
 
 ### Tasks, agents and providers (AG)
-- [ ] [GN-227] (Marco) Live check: the next real usage limit holds the queue (after: GN-226)
-  When an agent next hits its limit with tasks queued: Tasks shows the notice with the reset time, its queued tasks wait while
-  other agents run, one Telegram line arrives, and the queue resumes by itself after the reset. Then press the retry.
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   With Docker up and writes locked, run a read-only objective with a Codex worker and a Codex reviewer; the task log
   should end with `== Turns counted by Baton: N of cap` and the review should carry Codex's last message.
@@ -77,6 +74,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 - 2026-12-13 (Marco, Claude's recommendation): LE-06: `python run` blocks run on this PC in a Docker container with no network, named by position and hash, never sent as code; not ready means Copy ([docs](docs/learning.md#runnable-python-blocks-le-07-2026-12-13)).
 - 2026-12-13 (claude-code, Marco's DS-02): Paper and Night are Huo's only theme; every colour lives in `static/paper-night.css`, a test fails on any other ([docs](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
@@ -84,12 +82,11 @@ links:
 - 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 - 2026-12-09 (claude-code): GN-202, GN-206: inbox tasks run only with a limited agent (OpenCode, local AI, Claude Code in `auto` mode) and Baton never merges their PR (`Task.untrusted`); the issue picks only a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
-- 2026-12-09 (Marco, Claude's recommendation): Confirm's container leaves the open network (GN-144) for the HU-10 egress route plus GitHub and package registries; open web only by a per-chat switch, off by default (GN-193, [docs](docs/agent-guard.md#decisions)).
 
 ## Log
+- 2026-12-14 (claude-code): GN-228. `subagents.py` (one place; Claude Code from stream-json, TODOs for Codex and Gemini), Claude task runs print stream-json read as text by `format_claude_log`, `Task.subagents`, two notices at most, threshold setting, task page line; GN-227 ticked.
 - 2026-12-14 (claude-code): GN-226. `usage_limits.py` (one place for the patterns; the old one missed Claude's "5-hour" line), `quota_hold.py`, `Task.limit_stop`, hold in `Runner.dispatch`, resume in the minute tick, retry and Resume now routes, Tasks notice, one Telegram line; 40 tests.
 - 2026-12-14 (claude-code): LE-18. `learn_order.py` (HMAC order, salt in `meta`), the page sends places and the server maps them to YAML indices; `shuffle` key, warnings in `baton learn check`, positional explanations shown with the option text. His course: 36 warnings, read-only.
 - 2026-12-13 (claude): GN-226 added at Marco's request after a usage limit burned the whole queue. No code.
 - 2026-12-13 (claude-code): LE-07 CI fix (Windows): `requirements-run.txt` is read with line endings normalised, so a CRLF checkout keeps the same sha; regression test.
 - 2026-12-13 (claude-code): LE-06 ticked (option A); LE-07: `learn_run.py`, Run and build routes, `baton learn build-runner`, fake-sandbox tests. Pyodide wasm32 and NumPy's default integer checked; his course read-only (54 blocks).
-- 2026-12-13 (claude-code): LE-15. `learn_search.py`, `/learn/search.json` (ETag), `learn-search.js` (hands off to Huo's Ctrl+K search), `LearnNotice`; Playwright 320/380/1280 both modes. Marco's course: 77 KB index, ~1 ms per key, read-only.

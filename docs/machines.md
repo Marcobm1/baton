@@ -156,6 +156,10 @@ setting and keeps local branches. [Orca policy at `17768dba`](https://github.com
   - **Task completion toggle:** `BATON_NOTIFY_TASKS=1` (default) notifies on
     `done` (merged or open PR) and `failed` tasks via `runner.on_finished`,
     skipping `cancelled` tasks.
+  - **One-line notices** that need a look, sent under "Failures only" too: a flaky
+    test (GN-173), a broken task map (GN-174), the queue waiting on a PR left open
+    (GN-175), an agent out of quota holding its queue (GN-226), and a task that opens
+    subagents, with a second one past the threshold (GN-228, [docs](subagent-notices.md)).
 - **Security:** all `BATON_*` notification variables are stripped from every
   agent subprocess by `agent_env()`, and bot tokens / webhook URLs are always
   masked before returning or logging any HTTP error.
@@ -228,6 +232,10 @@ Telegram report style. The native form works without JavaScript.
   23:00 and midnight are quiet, and 07:30 is audible. An enabled window needs
   distinct start and end times. `zoneinfo` uses IANA time-zone data, with the
   pinned `tzdata` package supplying it on Windows.
+- **Subagents** (GN-228): a task whose agent opens subagents sends one notice with how
+  many run, their models and the agent's 5-hour and weekly quota, and at most one more
+  when more than this many run at once (default 3, 1–50). It is sent under "Failures
+  only" too, never for a muted repository. See [subagent-notices.md](subagent-notices.md).
 - Quiet hours use Telegram's `disable_notification` at delivery time for text,
   photos and the plain-text retry of an HTML report. Approval requests stay
   audible. Failures and critical alerts stay audible by default and have a

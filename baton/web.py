@@ -354,6 +354,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.quota_windows = lambda: quotas.all_windows(settings.data_dir, settings.codex_home)
     runner.user_zone = lambda: notifier.preferences.quiet_zone
     runner.on_flaky = notifier.notify_flaky   # GN-173
+    # GN-228: a notice when a task opens subagents; the threshold for the second one.
+    runner.on_subagents = notifier.notify_subagents
+    runner.subagent_threshold = lambda: notifier.preferences.subagent_threshold
     runner.map_guard.alert = notifier.notify_map_guard   # GN-174
     runner.left_open.alert = notifier.notify_left_open_wait   # GN-175
 

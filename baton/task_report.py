@@ -142,10 +142,98 @@ def format_gemini_log(log: str) -> str:
     return "\n".join(out)
 
 
+_CLAUDE_TYPES = frozenset({"system", "assistant", "user", "result", "rate_limit_event", "stream_event"})
+
+
+def _claude_event(raw: str) -> dict | None:
+    stripped = raw.strip()
+    if not stripped.startswith("{") or '"type"' not in stripped:
+        return None
+    try:
+        ev = json.loads(stripped)
+    except ValueError:
+        return None
+    return ev if isinstance(ev, dict) and ev.get("type") in _CLAUDE_TYPES else None
+
+
+def _claude_tool_line(block: dict) -> str:
+    args = block.get("input") if isinstance(block.get("input"), dict) else {}
+    detail = ""
+    for key in ("command", "file_path", "path", "pattern", "url", "query", "description"):
+        val = args.get(key)
+        if isinstance(val, str) and val.strip():
+            detail = " ".join(val.split())[:140]
+            break
+    name = str(block.get("name") or "tool")
+    return f"[tool] {name}: {detail}" if detail else f"[tool] {name}"
+
+
+def format_claude_log(log: str) -> str:
+    """GN-228: Claude Code task runs print `--output-format stream-json --verbose`; turn
+    those lines into a readable transcript of the main agent.
+
+    Its text and one line per tool step are kept, a subagent shows as one line when it
+    starts and one when it ends (its own messages are left out), and each `result` gives
+    its text when it is not the text just shown, then `[result] …`. Any line that is not
+    one of Claude's JSON events (Baton's `==` / `!!` lines, an older plain-text run, a
+    review by another agent) is kept as it is."""
+    if '"type"' not in log:
+        return log                       # an older plain-text run: nothing to turn
+    out: list[str] = []
+    last_text = ""
+    started: dict[str, str] = {}
+    for raw in log.splitlines():
+        ev = _claude_event(raw)
+        if ev is None:
+            out.append(raw)
+            continue
+        kind = ev.get("type")
+        if kind == "system":
+            sub = ev.get("subtype")
+            if sub == "init" and ev.get("model"):
+                out.append(f"[init] {ev['model']}")
+            elif sub == "task_started" and (ev.get("task_type") == "local_agent" or ev.get("subagent_type")):
+                what = " ".join(str(ev.get("description") or "").split())[:120]
+                started[str(ev.get("task_id") or "")] = what
+                out.append(f"[subagent] started: {what} ({ev.get('subagent_type') or 'agent'})")
+            elif sub == "task_notification" and str(ev.get("task_id") or "") in started:
+                out.append(f"[subagent] {ev.get('status') or 'ended'}: {started[str(ev.get('task_id'))]}")
+        elif kind == "assistant" and not ev.get("parent_tool_use_id"):
+            for block in (ev.get("message") or {}).get("content") or []:
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") == "text" and str(block.get("text") or "").strip():
+                    last_text = str(block["text"]).strip("\n")
+                    out.append(last_text)
+                elif block.get("type") == "tool_use":
+                    out.append(_claude_tool_line(block))
+        elif kind == "result":
+            text = str(ev.get("result") or "").strip("\n")
+            if text and text != last_text:
+                out.append(text)
+                last_text = text
+            status = "error" if ev.get("is_error") else str(ev.get("subtype") or "done")
+            turns = ev.get("num_turns")
+            out.append(f"[result] {status}" + (f" · turns {turns}" if isinstance(turns, int) and turns else ""))
+    return "\n".join(out)
+
+
+def claude_result_text(log: str) -> str:
+    """The text of the last non-empty `result` event of a Claude Code stream ("" if none)."""
+    text = ""
+    for raw in log.splitlines():
+        ev = _claude_event(raw)
+        if ev is not None and ev.get("type") == "result" and str(ev.get("result") or "").strip():
+            text = str(ev["result"]).strip()
+    return text
+
+
 def format_task_log(agent: str, log: str) -> str:
-    """Format a task log for human display (readable stream-json for Gemini)."""
+    """Format a task log for human display (readable stream-json for Gemini and Claude Code)."""
     if agent == "gemini" and log:
         return format_gemini_log(log)
+    if agent == "claude-code" and log:
+        return format_claude_log(log)
     return log
 
 
@@ -208,8 +296,8 @@ def _limit_failure(output: str) -> tuple[str, str]:
 
 
 def _agent_lines(output: str, agent: str) -> list[str]:
-    if agent == "gemini":
-        output = format_gemini_log(output)
+    if agent in ("gemini", "claude-code"):
+        output = format_task_log(agent, output)
     lines = [line.strip() for line in output.splitlines() if line.strip()]
     if agent not in ("codex", "local") or "user" not in lines:
         return lines
@@ -271,8 +359,10 @@ def task_report(task: Task, log: str) -> dict:
         if final_turn:
             summary = summary or final_turn[0]
     elif task.agent == "claude-code" and lines and task.status in ("done", "no-changes"):
-        # Older Claude -p runs printed the final answer directly.
-        summary = summary or lines[0]
+        # Older Claude -p runs printed the final answer directly; stream-json runs (GN-228)
+        # give it in their last `result`.
+        final = claude_result_text(output)
+        summary = summary or (final.splitlines()[0] if final else lines[0])
     if not checks:
         checks = next((line for line in reversed(lines)
                        if re.search(r"\b\d+ (?:passed|failed|tests? passed|pruebas superadas)\b", line)), "")

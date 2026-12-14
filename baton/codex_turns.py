@@ -116,19 +116,23 @@ class LogFollower:
     The worker's output goes straight to the task log (stdout and stderr
     together); this thread reads that file from `start` as it grows and calls
     `on_cap()` once, from this thread, when the counter crosses its cap.
+    `on_read()`, when given, runs after every look at the file (GN-228's subagent
+    watch decides its notices there); `counter` only needs a `feed(line) -> bool`.
     """
 
     def __init__(self, path: Path, start: int, counter: CodexTurnCounter,
-                 on_cap: Callable[[], None], *, interval: float = 0.1) -> None:
+                 on_cap: Callable[[], None], *, interval: float = 0.1,
+                 on_read: Callable[[], None] | None = None, name: str = "codex-turns") -> None:
         self._path = Path(path)
         self._pos = start
         self._rest = b""
         self._counter = counter
         self._on_cap = on_cap
+        self._on_read = on_read
         self._interval = interval
         self._done = threading.Event()
         self._fired = False
-        self._thread = threading.Thread(target=self._loop, name="codex-turns", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name=name, daemon=True)
 
     def start(self) -> LogFollower:
         self._thread.start()
@@ -162,6 +166,11 @@ class LogFollower:
                     self._on_cap()
                 except Exception as exc:
                     log.warning("Stopping a Codex run at its turn cap failed: %s", type(exc).__name__)
+        if self._on_read is not None:
+            try:
+                self._on_read()
+            except Exception as exc:
+                log.warning("Following the agent log failed: %s", type(exc).__name__)
 
 
 @dataclass(frozen=True)

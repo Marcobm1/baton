@@ -378,6 +378,11 @@
           </label>
           <p class="muted small" id="ntf-repos-hint">{{ t.ntf_muted_repos_hint }}</p>
           <label class="ntf-check small"><input type="checkbox" name="chats"{% if prefs.chats %} checked{% endif %}> {{ t.ntf_chats }}</label>
+          <label class="ntf-field small" for="ntf-subagents">
+            {{ t.ntf_subagent_threshold }}
+            <input type="number" id="ntf-subagents" name="subagent_threshold" min="1" max="50" step="1" value="{{ prefs.subagent_threshold }}" required aria-describedby="ntf-subagents-hint">
+          </label>
+          <p class="muted small" id="ntf-subagents-hint">{{ t.ntf_subagent_hint }}</p>
           <fieldset>
             <legend class="small">{{ t.ntf_quiet_hours }}</legend>
             <label class="ntf-check small"><input type="checkbox" name="quiet_enabled"{% if prefs.quiet_enabled %} checked{% endif %}> {{ t.ntf_quiet_enable }}</label>

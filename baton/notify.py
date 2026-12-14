@@ -556,6 +556,64 @@ class Notifier:
                     "Retry it with one click on its page.")
         return title, f"{line}\n{self.task_url(task)}"
 
+    def format_subagents(self, task: Any, info: dict[str, Any]) -> tuple[str, str]:
+        """GN-228: a running task's agent opened subagents (kind "first"), or now runs more
+        at once than the owner's threshold (kind "threshold"). A notice only."""
+        es = self.lang == "es"
+        agent = AGENT_NAMES.get(str(getattr(task, "agent", "")), str(getattr(task, "agent", "")))
+        title_text = str(getattr(task, "title", "") or "")[:80]
+        repo = str(getattr(task, "repo", "") or "")
+        running = int(info.get("running") or 0)
+        counts: dict[str, int] = {}
+        for model in info.get("running_models") or []:
+            counts[model] = counts.get(model, 0) + 1
+        unknown = "modelo desconocido" if es else "model unknown"
+        models = ", ".join(f"{n} × {m or unknown}" for m, n in sorted(counts.items(), key=lambda kv: (not kv[0], kv[0])))
+        threshold = int(info.get("threshold") or 0)
+        if info.get("kind") == "threshold":
+            title = f"{self.app_name} · Más subagentes a la vez" if es else f"{self.app_name} · More subagents at once"
+            what = (f"«{title_text}» ({repo}) tiene ahora {running} subagentes a la vez (más de {threshold})"
+                    if es else f"“{title_text}” ({repo}) now runs {running} subagents at once (over {threshold})")
+        else:
+            title = f"{self.app_name} · Subagentes en una tarea" if es else f"{self.app_name} · Subagents in a task"
+            opened = int(info.get("opened") or running)
+            what = (f"«{title_text}» ({repo}) ha abierto {opened} subagente{'s' if opened != 1 else ''}; "
+                    f"{running} en marcha ahora" if es else
+                    f"“{title_text}” ({repo}) opened {opened} subagent{'s' if opened != 1 else ''}; "
+                    f"{running} running now")
+        if models:
+            what += f" ({models})"
+        line = f"{what}. {self._quota_text(agent, info.get('quota') or {})} "
+        line += "Es solo un aviso: la tarea sigue." if es else "A notice only: the task goes on."
+        return title, f"{line}\n{self.task_url(task)}"
+
+    def _quota_text(self, agent: str, quota: dict[str, Any]) -> str:
+        """The agent's 5-hour and weekly windows as the Quotas page last read them."""
+        es = self.lang == "es"
+        parts = []
+        for kind, label in (("5h", "5 h"), ("week", "semana" if es else "week")):
+            view = quota.get(kind)
+            if not view:
+                parts.append(f"{label} sin lectura" if es else f"{label} not read")
+                continue
+            text = f"{label} {view.get('used', 0):.0f} % usado" if es else f"{label} {view.get('used', 0):.0f}% used"
+            age = float(view.get("age_s") or 0)
+            if age > 1800:
+                text += f" (leído hace {age / 3600:.0f} h)" if es else f" (read {age / 3600:.0f} h ago)"
+            parts.append(text)
+        return (f"Cuota de {agent}: {', '.join(parts)}." if es else f"{agent} quota: {', '.join(parts)}.")
+
+    def notify_subagents(self, task: Any, info: dict[str, Any]) -> None:
+        """Hook for `Runner.on_subagents` (GN-228): at most two per task, decided by
+        `subagents.Watch`. Sent like the other notices that need a look (also under
+        "failures only"), never for a muted repo, silently in quiet hours."""
+        if not self.configured or not self.notify_tasks:
+            return
+        if not self.preferences.allows_task("failed", str(getattr(task, "repo", "") or "")):
+            return
+        title, body = self.format_subagents(task, info)
+        self.send_async(title, body, severity="warn")
+
     def format_interrupted(self, tasks: list[Any]) -> tuple[str, str]:
         """GN-153: one line for every task a restart cut, instead of one failure each."""
         es = self.lang == "es"

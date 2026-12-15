@@ -370,7 +370,7 @@
 .team-progress button { display:flex; align-items:center; gap:.4rem; padding:.15rem; background:none; border:none; color:var(--muted); font-size:.87rem; }
 .team-progress b { display:grid; place-items:center; width:1.6rem; height:1.6rem; border-radius:50%; background:var(--bg); border:1px solid var(--line); }
 .team-progress [aria-current] { color:var(--ink); font-weight:600; }
-.team-progress [aria-current] b { background:var(--ink); color:var(--panel); }
+.team-progress [aria-current] b { background:var(--accent); color:var(--on-accent); }
 .team-buttons { margin-top:1.25rem; }
 .team-buttons .primary { margin-left:auto; }
 .team-modes button { align-content:start; line-height:1.5; }

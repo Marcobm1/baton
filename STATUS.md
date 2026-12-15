@@ -4,11 +4,12 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
-updated: 2026-12-14
-updated_by: claude-code
+updated: 2026-12-15
+updated_by: chatgpt
 open_source: true
 tags: [tooling, ai-agents]
 links:
+  Team roadmap: docs/team-roadmap.md
   Hub repo: https://github.com/Marcobm1/proyectos
   Future ideas: docs/ideas.md
 ---
@@ -69,6 +70,93 @@ links:
   `learn_home.continue_card`: for a part with a stored position (`learn_reading`), name its section, not the phase.
   Check: a unit test and the `/learn` page test.
   Recommended: claude-code, sonnet, medium
+### Team collaboration (TC)
+- [x] [TC-01] 2026-12-15 Reconcile active objectives beyond the history limit
+- [x] [TC-02] 2026-12-15 Serialize live refreshes and keep the latest state
+- [ ] [TC-03] Show partial council results and retry synthesis (after: TC-02)
+  Requires townhall DV-02 on main. Verify docs/team-roadmap.md (TC-03).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-04] Restore checkpointed sessions after restart (after: TC-03)
+  Requires townhall DV-03 on main. Verify docs/team-roadmap.md (TC-04).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-05] Publish terminal events only after saving (after: TC-02)
+  Scope and tests in docs/team-roadmap.md (TC-05).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-06] Measure load and paginate team histories (after: TC-01)
+  Scope and tests in docs/team-roadmap.md (TC-06).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-07] Avoid full replay on idle streams (after: TC-02, TC-06)
+  Requires townhall DV-05 on main. Verify docs/team-roadmap.md (TC-07).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-08] Append transcript updates incrementally (after: TC-02)
+  Scope and tests in docs/team-roadmap.md (TC-08).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-09] Refresh lightweight status and model data (after: TC-06)
+  Scope and tests in docs/team-roadmap.md (TC-09).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-10] Separate Team, Town Hall and Orchestrator navigation (after: TC-06)
+  Scope and tests in docs/team-roadmap.md (TC-10).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-11] Build the three-step council composer (after: TC-10)
+  Scope and tests in docs/team-roadmap.md (TC-11).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-12] Show provider cards and team selection reasons (after: TC-11, TC-09)
+  Scope and tests in docs/team-roadmap.md (TC-12).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-13] Render live debates as conversations (after: TC-08, TC-10)
+  Scope and tests in docs/team-roadmap.md (TC-13).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-14] Explain debate and synthesis time limits (after: TC-11)
+  Scope and tests in docs/team-roadmap.md (TC-14).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-15] Add a live objective dashboard (after: TC-10, TC-02)
+  Scope and tests in docs/team-roadmap.md (TC-15).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-16] Make the dependency graph inspectable (after: TC-15)
+  Scope and tests in docs/team-roadmap.md (TC-16).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-17] Add searchable decision and execution history (after: TC-10)
+  Scope and tests in docs/team-roadmap.md (TC-17).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-18] Verify mobile and accessible team flows (after: TC-12, TC-13, TC-14, TC-16, TC-17)
+  Scope and tests in docs/team-roadmap.md (TC-18).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-19] Offer eight modes and reusable teams (after: TC-12)
+  Requires townhall DV-06 through DV-07 on main. Verify docs/team-roadmap.md (TC-19).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-20] Let owners contribute during debates (after: TC-13, TC-14)
+  Requires townhall DV-08 on main. Verify docs/team-roadmap.md (TC-20).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-21] Trace conclusions to participant turns (after: TC-03, TC-17, TC-20)
+  Requires townhall DV-09 on main. Verify docs/team-roadmap.md (TC-21).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-22] Turn selected actions into reviewed drafts (after: TC-21, TC-19)
+  Scope and tests in docs/team-roadmap.md (TC-22).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-23] Draft objectives from plain language (after: TC-15)
+  Scope and tests in docs/team-roadmap.md (TC-23).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-24] Check execution readiness before planning (after: TC-23)
+  Scope and tests in docs/team-roadmap.md (TC-24).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-25] Present mandate profiles and scope (after: TC-24)
+  Scope and tests in docs/team-roadmap.md (TC-25).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-26] Edit and compare objective plans (after: TC-16, TC-25)
+  Requires townhall DV-10 on main. Verify docs/team-roadmap.md (TC-26).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-27] Explain failures and safe recovery options (after: TC-26)
+  Requires townhall DV-11 on main. Verify docs/team-roadmap.md (TC-27).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-28] Generate criterion-level delivery reports (after: TC-26)
+  Scope and tests in docs/team-roadmap.md (TC-28).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-29] Connect council, simulation and candidate review (after: TC-22, TC-27, TC-28)
+  Requires townhall DV-12 through DV-15 on main. Verify docs/team-roadmap.md (TC-29).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [TC-30] Show team outcomes and opt-in learning notes (after: TC-28, TC-18)
+  Requires townhall DV-16 on main. Verify docs/team-roadmap.md (TC-30).
+  Recommended: codex, gpt-6.2-sol, high
 
 ## Blockers
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
@@ -84,9 +172,9 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 
 ## Log
+- 2026-12-15 (chatgpt): TC-01 and TC-02 cover older objectives and overlapping updates. Pinned Town Hall DV-01. Added TC-01 to TC-30 ([plan](docs/team-roadmap.md)).
 - 2026-12-14 (claude-code): GN-228. `subagents.py` (one place; Claude Code from stream-json, TODOs for Codex and Gemini), Claude task runs print stream-json read as text by `format_claude_log`, `Task.subagents`, two notices at most, threshold setting, task page line; GN-227 ticked.
 - 2026-12-14 (claude-code): GN-226. `usage_limits.py` (one place for the patterns; the old one missed Claude's "5-hour" line), `quota_hold.py`, `Task.limit_stop`, hold in `Runner.dispatch`, resume in the minute tick, retry and Resume now routes, Tasks notice, one Telegram line; 40 tests.
 - 2026-12-14 (claude-code): LE-18. `learn_order.py` (HMAC order, salt in `meta`), the page sends places and the server maps them to YAML indices; `shuffle` key, warnings in `baton learn check`, positional explanations shown with the option text. His course: 36 warnings, read-only.
 - 2026-12-13 (claude): GN-226 added at Marco's request after a usage limit burned the whole queue. No code.
 - 2026-12-13 (claude-code): LE-07 CI fix (Windows): `requirements-run.txt` is read with line endings normalised, so a CRLF checkout keeps the same sha; regression test.
-- 2026-12-13 (claude-code): LE-06 ticked (option A); LE-07: `learn_run.py`, Run and build routes, `baton learn build-runner`, fake-sandbox tests. Pyodide wasm32 and NumPy's default integer checked; his course read-only (54 blocks).

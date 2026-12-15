@@ -308,6 +308,7 @@ class OrchestrationService:
         self._locks: dict[str, threading.RLock] = {}
         self._locks_guard = threading.Lock()
         self._planning: dict[str, float] = {}
+        self._idle_sequences: dict[str, int] = {}
         with closing(self._connect()) as conn, conn:
             conn.execute(_META_SQL)
 
@@ -946,12 +947,26 @@ class OrchestrationService:
 
     def tick(self) -> None:
         """Safety net once a minute: reconcile every objective that is still running."""
-        for row in self.list_objectives(limit=200):
-            if row["state"] in {s.value for s in RUNNING_STATES}:
-                try:
-                    self.advance(row["id"])
-                except Exception as exc:
-                    log.warning("Advancing objective %s failed: %s", row["id"], type(exc).__name__)
+        # The history page can be capped, but reconciliation cannot. Skip replay
+        # only for non-running journals whose append-only sequence has not moved.
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """SELECT o.objective_id,
+                          (SELECT MAX(e.sequence) FROM workflow_events e
+                           WHERE e.objective_id = o.objective_id) AS seq
+                   FROM huo_objectives o"""
+            ).fetchall()
+        for objective_id, seq in rows:
+            if seq is None or self._idle_sequences.get(objective_id) == seq:
+                continue
+            try:
+                view = self.load(objective_id)
+                if view.state in RUNNING_STATES:
+                    self.advance(objective_id)
+                else:
+                    self._idle_sequences[objective_id] = view.sequence
+            except Exception as exc:
+                log.warning("Advancing objective %s failed: %s", objective_id, type(exc).__name__)
 
     # ------------------------------------------------------------------- reading
     def list_objectives(self, limit: int = 30) -> list[dict[str, Any]]:

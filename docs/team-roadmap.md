@@ -1,0 +1,139 @@
+# Team collaboration roadmap · Huo
+
+Approved 2026-12-15. Track completion in [STATUS.md](../STATUS.md). The [companion roadmap](https://github.com/Marcobm1/townhall/blob/main/docs/team-roadmap.md) covers DV library tasks.
+
+Town Hall owns read-only deliberation and workflow contracts. Huo owns presentation, authorization, the queue and execution. For cross-repository work verify the named DV dependency on main, pin its tested commit in Huo and check compatibility before enabling the feature. Never infer approval from a debate. Keep writes gated through HU-05 and HU-17. Use offline fixtures, preserve Stop and independent review, and do not launch live agents for these checks.
+
+Record reproducible before/after timings. Initial targets on representative hardware are warm p95 under 300 ms for the module and 1,000-session list, 1 s for visible updates and 20 ms for idle checks. Require zero lost committed turns or duplicate effects on reconnect. Keep old data readable and allow rollback without erasing history.
+
+## 0 · Reliability
+
+### TC-01 · Reconcile active objectives beyond the history limit
+
+Test 201 objectives with active work at both ends. Include paused and stopping states and isolate per-objective failures.
+
+### TC-02 · Serialize live refreshes and keep the latest state
+
+Delay overlapping responses and simulate end during refresh. Check monotonic sequence, retained edits and a final refresh.
+
+### TC-03 · Show partial council results and retry synthesis
+
+Integrate Town Hall DV-02 when available. Label fallback drafts, preserve dissent and test retry without replaying the debate.
+
+### TC-04 · Restore checkpointed sessions after restart
+
+Integrate DV-03, offer explicit recovery from the last safe round and prove no committed turn is lost or duplicated after restart.
+
+### TC-05 · Publish terminal events only after saving
+
+Hold terminal notifications until storage commits. Test delayed and failed saves, cancelled sessions and recovery without showing false success.
+
+## 1 · Performance
+
+### TC-06 · Measure load and paginate team histories
+
+Measure warm p95 with 1,000 sessions. Query only the visible page and test reachability beyond eight objectives and thirty debates.
+
+### TC-07 · Avoid full replay on idle streams
+
+Integrate DV-05, share compatible updates and verify multiple tabs, last-event resume, terminal delivery and idle query counts.
+
+### TC-08 · Append transcript updates incrementally
+
+Render only new turns, preserve selection and scroll position, show unread counts and test long conversations with hidden tabs.
+
+### TC-09 · Refresh lightweight status and model data
+
+Skip schedules in status polling, cache provider availability with age and show errors. Test offline recovery and stale quota handling.
+
+## 2 · User experience
+
+### TC-10 · Separate Team, Town Hall and Orchestrator navigation
+
+Add overview and deep links with redirects from previous anchors. Preserve drafts and verify keyboard navigation in both languages.
+
+### TC-11 · Build the three-step council composer
+
+Collect question, scoped context and desired output, then mode and team. Test manual setup, demo, back navigation and validation.
+
+### TC-12 · Show provider cards and team selection reasons
+
+Show eligibility, role, model, quota age, effort and observed timing. Verify unavailable models cannot be selected automatically.
+
+### TC-13 · Render live debates as conversations
+
+Show speaker, phase, round progress, Markdown and technical events separately. Check escaping, filters, copy and compact mode.
+
+### TC-14 · Explain debate and synthesis time limits
+
+Show reserved synthesis time, debate deadline and total bound for manual and scheduled runs. Verify with a fake clock.
+
+### TC-15 · Add a live objective dashboard
+
+Show active agents, budgets, progress, next decision and timeline from real events. Test paused, stopping and disconnected states.
+
+### TC-16 · Make the dependency graph inspectable
+
+Provide graph and list views with attempts, dependencies, blockers and evidence. Test narrow screens and long labels.
+
+### TC-17 · Add searchable decision and execution history
+
+Filter by project, agent, date and result. Test pagination, missing records and links from decisions to tasks.
+
+### TC-18 · Verify mobile and accessible team flows
+
+Test at 390 and 1440 px, keyboard, reduced motion, focus retention and ES/EN. Record timings and screenshots.
+
+## 3 · Deliberation
+
+### TC-19 · Offer eight modes and reusable teams
+
+Integrate DV-06 and DV-07 alongside Council and Open floor. Save roles and templates. Test model substitutions and unavailable providers.
+
+### TC-20 · Let owners contribute during debates
+
+Connect DV-08 to directed questions, new context, removal, extra rounds and early synthesis. Test stale input and budget refusal.
+
+### TC-21 · Trace conclusions to participant turns
+
+Connect DV-09 to stance tables, evidence, dissent and stall warnings. Test missing votes, unsupported claims and superseded decisions.
+
+### TC-22 · Turn selected actions into reviewed drafts
+
+Preview task, batch, map, objective and decision drafts. Support linked follow-ups and Markdown, JSON and PDF exports. Test cancellation and deduplication.
+
+## 4 · Orchestration
+
+### TC-23 · Draft objectives from plain language
+
+Prepare editable scope, constraints, deliverables and criteria. Retain manual entry. Test ambiguity and zero dispatch before confirmation.
+
+### TC-24 · Check execution readiness before planning
+
+Show workspace, sandbox, independent reviewer, provider eligibility, quota age, permissions and registered checks. Test blocked combinations.
+
+### TC-25 · Present mandate profiles and scope
+
+Explain read-only, supervised, controlled and custom limits. Test that presets cannot broaden host policy and always require valid consent.
+
+### TC-26 · Edit and compare objective plans
+
+Integrate DV-10. Edit tasks, owners and edges and compare scope, cost and retained work. Test cycle rejection and stale approvals.
+
+### TC-27 · Explain failures and safe recovery options
+
+Integrate DV-11. Show retry or escalation reason, bound loops and preserve uncertain results. Verify Stop preempts recovery.
+
+### TC-28 · Generate criterion-level delivery reports
+
+Link evidence, tests, files, reviewers, usage and unresolved risks to criteria and PRs. Verify missing evidence stays pending.
+
+## 5 · Collaboration
+
+### TC-29 · Connect council, simulation and candidate review
+
+Integrate DV-12 to DV-15 after pilot gates. Test no-dispatch simulation, scoped referrals, separate workspaces, approval and independent final audit.
+
+### TC-30 · Show team outcomes and opt-in learning notes
+
+Integrate DV-16, show sample sizes and create editable Learn drafts explaining alternatives and exercises. Test privacy and explicit export.

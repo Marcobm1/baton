@@ -784,3 +784,107 @@ def test_repository_objective_creation_skips_hardlink_scan(tmp_path, monkeypatch
     )
     oid = create(client, ctx, workspace=REPO)
     assert ctx.orchestration.load(oid).state == WorkflowState.NEW
+
+
+def test_tick_reconciles_old_work_and_skips_unchanged_idle_journals(tmp_path, monkeypatch):
+    from contextlib import closing
+    from dataclasses import asdict
+
+    from townhall.workflow import Criterion, Objective
+    from townhall.workflow_store import EventKind
+
+    from baton.orchestration import OrchestrationService
+
+    svc = OrchestrationService(tmp_path, None, workspaces=lambda: [], lead_adapters=lambda: {})
+    with closing(svc._connect()) as conn, conn:
+        conn.executemany(
+            """INSERT INTO huo_objectives
+               (objective_id, workspace_kind, workspace_key, workspace_label, created_at)
+               VALUES (?, 'repository', 'test', 'test', ?)""",
+            [(str(i), f"2026-01-01T00:{i // 60:02}:{i % 60:02}") for i in range(201)],
+        )
+    for i in range(201):
+        obj = Objective(str(i), OWNER_ID, "Review", (Criterion("ok", "Reviewed"),))
+        svc.journal.append(str(i), EventKind.OBJECTIVE_REGISTERED, asdict(obj),
+                           event_id=f"new-{i}", actor_id=OWNER_ID, expected_sequence=0)
+    original_load = svc.load
+    loaded, advanced = [], []
+    states = {"0": WorkflowState.ACTIVE, "1": WorkflowState.PAUSED, "200": WorkflowState.STOPPING}
+
+    def load(oid):
+        loaded.append(oid)
+        if oid == "2":
+            raise ValueError("one broken journal")
+        view = original_load(oid)
+        view.state = states.get(oid, WorkflowState.NEW)
+        return view
+
+    monkeypatch.setattr(svc, "load", load)
+    monkeypatch.setattr(svc, "advance", advanced.append)
+    svc.tick()
+    assert sorted(advanced) == ["0", "1", "200"]
+    loaded.clear()
+    advanced.clear()
+    states["3"] = WorkflowState.ACTIVE
+    svc.journal.append("3", EventKind.NOTE, {"message": "changed"}, event_id="changed",
+                       actor_id=OWNER_ID, expected_sequence=1)
+    svc.tick()
+    assert sorted(loaded) == ["0", "1", "2", "200", "3"]
+    assert sorted(advanced) == ["0", "1", "200", "3"]
+
+
+def test_live_refresh_coalesces_events_during_fetch_and_keeps_edits():
+    import shutil
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is required for the live refresh regression test")
+    script = Path(__file__).resolve().parents[1] / "baton/static/orchestration.js"
+    subprocess.run([node, "-e", """
+const assert = require("node:assert/strict");
+const timers = [], requests = [], handlers = {};
+const stale = {hidden:true};
+function fragment(seq, phase = "active") {
+  return { dataset:{seq:String(seq), phase}, replaceWith(other) {
+    assert.equal(this, current);
+    current = other;
+  }};
+}
+let current = fragment(1);
+const body = {querySelector:s=>s===".orch-live-body"?current:null, querySelectorAll:()=>[]};
+const live = {dataset:{},querySelector:s=>s==="[data-orch-body]"?body:s==="[data-orch-stale]"?stale:null};
+global.document = {
+  getElementById:s=>s==="orch-live"?live:null,
+  querySelectorAll:s=>s==="form"?[{addEventListener:(k,h)=>handlers[k]=h}]:[],
+  importNode:x=>x
+};
+global.window = {addEventListener(){}, location:{reload(){assert.fail("draft lost")}}};
+global.EventSource = class {addEventListener(k,h){handlers[k]=h} close(){}};
+global.DOMParser = class {parseFromString(x){return {querySelector:()=>x}}};
+global.setTimeout = cb=>timers.push(cb);
+global.fetch = ()=>new Promise(resolve=>requests.push(x=>resolve({ok:true,text:async()=>x})));
+require(process.argv[1]);
+(async()=>{
+  handlers.input();
+  handlers.journal();
+  const first = timers.shift()();
+  handlers.journal();
+  handlers.end();
+  assert.equal(timers.length,0);
+  requests.shift()(fragment(2));
+  await first;
+  assert.equal(current.dataset.seq,"2");
+  assert.equal(timers.length,1);
+  const last = timers.shift()();
+  requests.shift()(fragment(3,"completed"));
+  await last;
+  assert.equal(current.dataset.seq,"3");
+  assert.equal(stale.hidden,false);
+  handlers.journal();
+  const late = timers.shift()();
+  requests.shift()(fragment(1));
+  await late;
+  assert.equal(current.dataset.seq,"3");
+  assert.equal(timers.length,0);
+})().catch(err=>{console.error(err); process.exitCode=1});
+""", str(script)], check=True, timeout=10)

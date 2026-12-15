@@ -885,3 +885,16 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-13 (claude-code): LE-15. `learn_search.py`, `/learn/search.json` (ETag), `learn-search.js` (hands off to Huo's Ctrl+K search), `LearnNotice`; Playwright 320/380/1280 both modes. Marco's course: 77 KB index, ~1 ms per key, read-only.
 - 2026-12-13 (claude-code): DS-02. Every page in Paper and Night (class on `<html>`, tokens, fonts, radii), states by lightness, accent-text on tints, mode Auto/Paper/Night; offline page and manifest read the token file; Playwright 320/380/1280 both modes. Marco's course: 22 pages fit, read-only.
 - 2026-12-13 (claude-code): LE-13. `learn_mastery.py` (the rule, `COUNT_PLANNED_TOPICS`), rings with the seen arc, subject page and path, outline numbers; Playwright 320 to 1280. Marco's course: home, 6 subjects, 3 parts fit, read-only.
+
+## Archived log · 2026-12-15
+
+- 2026-12-13 (claude-code): LE-06 ticked (option A); LE-07: `learn_run.py`, Run and build routes, `baton learn build-runner`, fake-sandbox tests. Pyodide wasm32 and NumPy's default integer checked; his course read-only (54 blocks).
+- 2026-12-14 (claude-code): GN-226. `usage_limits.py` (one place for the patterns; the old one missed Claude's "5-hour" line), `quota_hold.py`, `Task.limit_stop`, hold in `Runner.dispatch`, resume in the minute tick, retry and Resume now routes, Tasks notice, one Telegram line; 40 tests.
+- 2026-12-14 (claude-code): LE-18. `learn_order.py` (HMAC order, salt in `meta`), the page sends places and the server maps them to YAML indices; `shuffle` key, warnings in `baton learn check`, positional explanations shown with the option text. His course: 36 warnings, read-only.
+- 2026-12-13 (claude): GN-226 added at Marco's request after a usage limit burned the whole queue. No code.
+- 2026-12-13 (claude-code): LE-07 CI fix (Windows): `requirements-run.txt` is read with line endings normalised, so a CRLF checkout keeps the same sha; regression test.
+
+## Archived milestones · 2026-12-15
+
+- 2026-12-14: An agent that hits its usage limit holds only its own queue until the reset (from its message, else Quotas); the cut run is "stopped by quota", keeps its worktree and has a one-click retry ([notes](task-queue.md#usage-limit-hold-gn-226)).
+- 2026-12-14: Learn shows the options of checks and topic tests shuffled, in a stable order per install; answers are still stored by YAML index ([notes](learning.md#shuffled-options-le-18-2026-12-14)).

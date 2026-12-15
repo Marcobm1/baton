@@ -76,14 +76,11 @@
 
   async function refresh() {
     const before = current();
-    let res;
-    try {
-      res = await fetch(live.dataset.liveUrl, { credentials: "same-origin", cache: "no-store" });
-    } catch (_) { return; }
-    if (!res.ok) return;
+    const res = await fetch(live.dataset.liveUrl, { credentials: "same-origin", cache: "no-store" });
+    if (!res.ok) throw new Error("Live refresh failed");
     const doc = new DOMParser().parseFromString(await res.text(), "text/html");
     const next = doc.querySelector(".orch-live-body");
-    if (!next || !before) return;
+    if (!next || !before || Number(next.dataset.seq) < Number(before.dataset.seq)) return;
     if (next.dataset.seq === before.dataset.seq && next.dataset.phase === before.dataset.phase) return;
     if (next.dataset.phase !== before.dataset.phase) {
       if (!dirty) { window.location.reload(); return; }
@@ -103,9 +100,24 @@
   }
 
   let timer = null;
+  let refreshing = false;
+  let pending = false;
   function schedule() {
-    if (timer) return;
-    timer = setTimeout(() => { timer = null; refresh(); }, 250);
+    // Events during a fetch (including end) need one trailing refresh.
+    if (refreshing) { pending = true; return; }
+    if (timer !== null) return;
+    timer = setTimeout(async () => {
+      timer = null;
+      refreshing = true;
+      try {
+        await refresh();
+      } catch (_) {
+        if (stale) stale.hidden = false;
+      } finally {
+        refreshing = false;
+        if (pending) { pending = false; schedule(); }
+      }
+    }, 250);
   }
 
   let source = null;

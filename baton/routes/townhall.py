@@ -351,6 +351,9 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         raise HTTPException(404, "Town Hall session not found.")
     folder_key = _folder_key_for_workspace(ctx, rec.workspace)
     repo_key = folder_key if "/" in folder_key else ""
+    recovery = None
+    if rec.status == "interrupted" and (not rec.workspace or folder_key):
+        recovery = await asyncio.to_thread(ctx.townhall.recovery.read, rec)
     transcript_turns = [
         t for t in rec.turns
         if t.phase != "vote_guest" and not (t.phase == "synthesis" and rec.conclusion is not None)
@@ -361,17 +364,40 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         "reconnecting": ctx.t["th_live_reconnecting"],
         "thinking": ctx.t["th_live_thinking"],
         "storage_error": ctx.t["th_storage_error"],
+        "restored": ctx.t["th_restored"],
+        "unread": ctx.t["th_unread"],
+        "result": ctx.t["th_show_result"],
     }
     return ctx.page(
         request,
         "townhall_detail.html",
         "townhall",
         session=rec,
+        recovery=recovery,
         transcript_turns=transcript_turns,
         folder_key=folder_key,
         repo_key=repo_key,
         live_i18n=live_i18n,
     )
+
+
+@router.post("/townhall/{session_id}/resume")
+async def townhall_resume(
+    request: Request, session_id: str, csrf: str = Form(""), approved: str = Form(""),
+    interrupted_at: float = Form(...), ctx: AppContext = CTX,
+):
+    ctx.check_post(request, csrf)
+    if approved != "1":
+        raise HTTPException(400, ctx.t["th_resume_approve"])
+    allowed = {str(f["path"].resolve()) for f in _debate_folders(ctx) if f["path"].is_dir()}
+    try:
+        await asyncio.to_thread(ctx.townhall.resume_session, session_id, interrupted_at,
+                                approved=True, workspaces=allowed)
+    except UpdateInProgress as exc:
+        raise HTTPException(503, ctx.t["update_testing"]) from exc
+    except ValueError as exc:
+        raise HTTPException(409, ctx.t["th_resume_stale"]) from exc
+    return RedirectResponse(f"/townhall/{session_id}", status_code=303)
 
 
 @router.post("/townhall/{session_id}/retry-synthesis")

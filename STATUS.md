@@ -60,9 +60,7 @@ links:
 - [x] [TC-01] 2026-12-15 Reconcile active objectives beyond the history limit
 - [x] [TC-02] 2026-12-15 Serialize live refreshes and keep the latest state
 - [x] [TC-03] 2026-12-15 Retry partial synthesis
-- [ ] [TC-04] Recover after restart (after: TC-03)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [TC-04] 2026-12-15 Recover after restart
 - [x] [TC-05] 2026-12-15 Save before notifying
 - [ ] [TC-06] Paginate and time history (after: TC-01)
   [Plan](docs/team-roadmap.md)
@@ -70,9 +68,7 @@ links:
 - [ ] [TC-07] Share idle streams (after: TC-02, TC-06)
   [Plan](docs/team-roadmap.md)
   Recommended: codex, gpt-6.2-sol, high
-- [ ] [TC-08] Append turns in place (after: TC-02)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [TC-08] 2026-12-15 Append turns in place
 - [ ] [TC-09] Refresh status and models (after: TC-06)
   [Plan](docs/team-roadmap.md)
   Recommended: codex, gpt-6.2-sol, high
@@ -154,6 +150,7 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 
 ## Log
+- 2026-12-15 (chatgpt): TC-04 and TC-08 added approved recovery and incremental live transcripts ([details](docs/team-roadmap.md#session-recovery)). Pinned Town Hall #46.
 - 2026-12-15 (chatgpt): TC-03 and TC-05 added partial result warnings, approved moderator retries and durable terminal events. Pinned Town Hall DV-02/03 ([notes](docs/team-roadmap.md#session-recovery)).
 - 2026-12-15 (chatgpt): TC-01 and TC-02 cover older objectives and overlapping updates. Pinned Town Hall DV-01. TC-01 to TC-30 added. Moved task details to docs/task-notes.md ([plan](docs/team-roadmap.md)).
 - 2026-12-14 (claude-code): GN-228. `subagents.py` (one place; Claude Code from stream-json, TODOs for Codex and Gemini), Claude task runs print stream-json read as text by `format_claude_log`, `Task.subagents`, two notices at most, threshold setting, task page line; GN-227 ticked.

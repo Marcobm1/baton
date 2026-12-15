@@ -1,0 +1,61 @@
+"""TC-08: actual frontend with a deterministic event source, no network."""
+
+from pathlib import Path
+
+from test_chat_browser import chromium as chromium
+
+
+def test_live_transcript_preserves_reader_and_batches_hidden_tab(chromium):
+    browser, expect = chromium
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.set_content("""
+          <div id="th-live-status"></div>
+          <button id="th-unread" hidden></button>
+          <div id="th-live-log" style="height:80px;overflow:auto;white-space:pre-wrap" data-events-url="/events"></div>
+          <section id="th-transcript"></section>
+          <script type="application/json" id="th-live-i18n">{"unread":"More","result":"Result"}</script>
+        """)
+        page.evaluate("""() => {
+          window.EventSource = class { constructor(){ window.source=this; } close(){} };
+          window.hiddenTab=false;
+          Object.defineProperty(document,"hidden",{get:()=>window.hiddenTab});
+          let seq=0;
+          window.emit=(type,payload)=>source.onmessage({lastEventId:String(++seq),data:JSON.stringify({type,payload})});
+          window.turn=i=>{
+            const p={phase:"open_floor",round_num:i,participant_id:"p",participant_name:"P",model:"m",
+                     content:"<b>safe</b> "+i,ok:true};
+            emit("turn_saved",p);
+            emit("turn_completed",p);
+          };
+        }""")
+        page.add_script_tag(path=str(Path(__file__).parents[1] / "baton/static/townhall.js"))
+        page.evaluate("""() => {
+          for(let i=1;i<=200;i++) turn(i);
+          const box=document.getElementById("th-live-log");
+          box.scrollTop=0;
+          window.first=box.firstChild;
+          const range=new Range();
+          range.selectNodeContents(first);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          window.selected=getSelection().toString();
+          turn(200);
+          window.hiddenTab=true;
+          for(let i=201;i<=300;i++) turn(i);
+        }""")
+        expect(page.locator(".th-turn")).to_have_count(200)
+        page.evaluate('() => {window.hiddenTab=false;document.dispatchEvent(new Event("visibilitychange"))}')
+        expect(page.locator(".th-turn")).to_have_count(300)
+        expect(page.locator(".th-turn b")).to_have_count(0)
+        expect(page.locator("#th-unread")).to_be_visible()
+        assert page.evaluate("""() => {
+          const box=document.getElementById("th-live-log");
+          return box.scrollTop===0 && box.firstChild===first && selected.length>0 &&
+                 getSelection().toString()===selected;
+        }""")
+        page.evaluate('() => emit("session_completed",{})')
+        expect(page.locator("#th-unread")).to_have_text("Result")
+        expect(page.locator(".th-turn")).to_have_count(300)
+    finally:
+        page.close()

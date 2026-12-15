@@ -15,6 +15,7 @@ import contextlib
 import itertools
 import logging
 import math
+import sqlite3
 import threading
 import time
 import uuid
@@ -36,10 +37,12 @@ from townhall import (
     SessionRecord,
     TownHallEngine,
     TownHallStore,
+    TurnResult,
 )
 from townhall.scheduler import is_schedule_due
 
 from .task_store import UpdateInProgress
+from .townhall_recovery import RecoveryStore
 
 # Order in which sessions finished. time.time() moves in ~15 ms steps on Windows, so
 # sessions that end together share a timestamp; this counter keeps their real order.
@@ -292,6 +295,21 @@ def townhall_task_draft(
     }
 
 
+class LiveTownHallStore(TownHallStore):
+    """Stream committed debate replies only. Votes and synthesis use their own views."""
+
+    def __init__(self, path: Path, active_for: Callable[[str], ActiveTownHall | None]):
+        super().__init__(path)
+        self.active_for = active_for
+
+    def checkpoint_turn(self, sid: str, turn: TurnResult) -> None:
+        super().checkpoint_turn(sid, turn)
+        if turn.phase in ("independent", "debate", "open_floor"):
+            active = self.active_for(sid)
+            if active is not None:
+                active.push(SessionEvent("turn_saved", sid, time.time(), turn.to_dict()))
+
+
 class TownHallService:
     """Per-app Town Hall manager owned by `AppContext` (no global singletons)."""
 
@@ -306,7 +324,8 @@ class TownHallService:
         find_agy: Callable[[], str | None] | None = None,
         find_opencode: Callable[[], str | None] | None = None,
     ):
-        self.store = TownHallStore(Path(data_dir) / "townhall.sqlite3")
+        self.store = LiveTownHallStore(Path(data_dir) / "townhall.sqlite3", self.get_active)
+        self.recovery = RecoveryStore(self.store.db_path)
         self._on_finished = on_finished
         self._custom_adapter = adapter
         self._find_claude = find_claude
@@ -395,6 +414,22 @@ class TownHallService:
             if i < extra or now - at > KEEP_FINISHED_SECONDS:
                 del self._active[sid]
 
+    def resume_session(self, sid: str, interrupted_at: float, *, approved: bool, workspaces: set[str]) -> str:
+        """Continue under the same ID. Only the server supplies admissible workspace paths."""
+        if approved is not True:
+            raise ValueError("Approval required")
+        with self._sched_lock:
+            old = self.store.get(sid)
+            plan = self.recovery.read(old) if old else None
+            if not plan or old.finished_at != interrupted_at:
+                raise ValueError("Stale checkpoint")
+            if plan.resolved_workspace and plan.resolved_workspace not in workspaces:
+                raise ValueError("Workspace no longer available")
+            if plan.schedule_id and self._schedule_running(plan.schedule_id):
+                raise ValueError("Schedule already running")
+            return self._launch(plan.config, demo=plan.demo, schedule_name=plan.schedule_name,
+                                schedule_id=plan.schedule_id, prior=old)
+
     def start_session(
         self,
         config: SessionConfig,
@@ -404,7 +439,11 @@ class TownHallService:
         schedule_id: str = "",
     ) -> str:
         """Start a session in its own thread; raises UpdateInProgress during a self-update."""
-        sid = uuid.uuid4().hex[:12]
+        return self._launch(config, demo=demo, schedule_name=schedule_name, schedule_id=schedule_id)
+
+    def _launch(self, config: SessionConfig, *, demo: bool, schedule_name: str,
+                schedule_id: str, prior: SessionRecord | None = None) -> str:
+        sid = prior.id if prior else uuid.uuid4().hex[:12]
         active = ActiveTownHall(session_id=sid, topic=config.topic.strip(), mode=config.mode,
                                 schedule_id=schedule_id)
         stub = SessionRecord(
@@ -425,9 +464,20 @@ class TownHallService:
                 raise UpdateInProgress
             with self._lock:
                 self._prune()
+                if sid in self._active and not self._active[sid].done:
+                    raise ValueError("Already running")
                 self._active[sid] = active
         try:
-            self.store.save(stub)
+            if prior is None:
+                self.store.save(stub)
+                try:
+                    self.recovery.remember(sid, config, demo, schedule_name, schedule_id)
+                except (OSError, ValueError, RuntimeError, sqlite3.Error):
+                    self.store.save(replace(stub, status="failed", finished_at=time.time()))
+                    raise
+            else:
+                self.recovery.claim(sid, prior.finished_at)
+                stub = replace(prior, status="running", finished_at=0, error="")
         except BaseException:
             with self._lock:
                 self._active.pop(sid, None)
@@ -446,7 +496,10 @@ class TownHallService:
 
             try:
                 engine = TownHallEngine(adapter, on_event=forward, checkpoints=self.store)
-                result = engine.run(config, session_id=sid, cancel_event=active.cancel_event)
+                if prior is None:
+                    result = engine.run(config, session_id=sid, cancel_event=active.cancel_event)
+                else:
+                    result = engine.resume(config, stub, approved=True, cancel_event=active.cancel_event)
                 self.store.save(result)
                 rec = result
                 if terminal is not None:
@@ -480,7 +533,15 @@ class TownHallService:
                 except Exception as exc:
                     _log.warning("Town Hall finished-session hook failed (%s)", type(exc).__name__)
 
-        threading.Thread(target=_worker, name=f"huo-townhall-{sid}", daemon=True).start()
+        try:
+            threading.Thread(target=_worker, name=f"huo-townhall-{sid}", daemon=True).start()
+        except RuntimeError:
+            try:
+                self.store.save(prior or replace(stub, status="failed", finished_at=time.time()))
+            finally:
+                with self._lock:
+                    self._active.pop(sid, None)
+            raise
         return sid
 
     def retry_synthesis(self, sid: str, expected_turns: int, *, approved: bool) -> None:

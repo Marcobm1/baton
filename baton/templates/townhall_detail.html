@@ -39,7 +39,21 @@
 </div>
 
 {% if session.status == 'interrupted' %}
-<p class="warn" role="status">{{ t.th_interrupted_note }}</p>
+<section class="th-card">
+  <p class="warn" role="status">{{ t.th_interrupted_note }}</p>
+  {% if recovery %}
+  <p>{{ t.th_resume_saved }} · {{ session.turns|length }} · {{ t.th_mode_demo if recovery.demo else t.th_resume_real }}</p>
+  <p>{{ t.th_resume_scope }} {{ recovery.config.max_duration_seconds|int }} s + {{ recovery.config.turn_timeout_seconds|int }} s</p>
+  <form class="th-form" method="post" action="/townhall/{{ session.id }}/resume">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="interrupted_at" value="{{ session.finished_at }}">
+    <label class="th-check"><input type="checkbox" name="approved" value="1" required> {{ t.th_resume_approve }}</label>
+    <button class="btn primary" type="submit">{{ t.th_resume }}</button>
+  </form>
+  {% else %}
+  <p class="muted">{{ t.th_resume_unavailable }}</p>
+  {% endif %}
+</section>
 {% endif %}
 
 {% if session.status == 'running' %}
@@ -48,7 +62,8 @@
     <h2>{{ t.th_live }}</h2>
     <span id="th-live-status" class="th-pill is-running">{{ t.th_live_connecting }}</span>
   </div>
-  <div id="th-live-log" class="th-live"
+  <button type="button" class="btn ghost small" hidden id="th-unread"></button>
+  <div id="th-live-log" class="th-live" tabindex="0"
        data-events-url="/api/townhall/{{ session.id }}/events"
        data-status-url="/api/townhall/{{ session.id }}">{{ t.th_live_connecting }}</div>
 </section>
@@ -118,17 +133,17 @@
 </section>
 {% endif %}
 
-<section class="th-card">
+<section class="th-card" id="th-transcript">
   <h2>{{ t.th_transcript }}</h2>
   {% if transcript_turns %}
     {% for tr in transcript_turns %}
-    <details class="th-turn" open>
+    <details class="th-turn" open data-turn='{{ [tr.phase, tr.round_num, tr.participant_id, tr.model] | tojson }}'>
       <summary>[{{ tr.phase }} · #{{ tr.round_num }}] {{ tr.participant_name }} <span class="muted small">({{ tr.model }})</span></summary>
       <pre class="th-turn-body">{% if tr.error %}Error: {{ tr.error }}{% else %}{{ tr.content }}{% endif %}</pre>
     </details>
     {% endfor %}
   {% else %}
-  <p class="muted">{{ t.th_no_turns }}</p>
+  <p class="muted" id="th-empty-transcript">{{ t.th_no_turns }}</p>
   {% endif %}
 </section>
 {% endblock %}

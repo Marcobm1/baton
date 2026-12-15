@@ -361,7 +361,78 @@
   try { L = JSON.parse((liveI18nEl && liveI18nEl.textContent) || "{}"); } catch (_e) {}
 
   var es = null;
-  var lines = [];
+  var transcript = document.getElementById("th-transcript");
+  var seen = new Set();
+  if (transcript) transcript.querySelectorAll("[data-turn]").forEach(function (item) {
+    seen.add(JSON.stringify(JSON.parse(item.dataset.turn)));
+  });
+  var jump = document.getElementById("th-unread");
+  var unread = 0;
+  var hasLines = false;
+  var queued = [];
+
+  function reading() {
+    var selection = window.getSelection();
+    return (selection && !selection.isCollapsed) ||
+      box.scrollHeight - box.clientHeight - box.scrollTop > 12 ||
+      (transcript && transcript.getBoundingClientRect().top < 0);
+  }
+
+  function acknowledge() {
+    unread = 0;
+    if (jump) jump.hidden = true;
+  }
+  if (jump) jump.addEventListener("click", function () {
+    if (finished) { window.location.reload(); return; }
+    box.scrollTop = box.scrollHeight;
+    acknowledge();
+  });
+  box.addEventListener("scroll", function () {
+    if (!finished && !reading()) acknowledge();
+  });
+
+  function appendTurn(p) {
+    var key = JSON.stringify([p.phase, p.round_num, p.participant_id, p.model]);
+    if (!transcript || seen.has(key)) return;
+    seen.add(key);
+    var empty = document.getElementById("th-empty-transcript");
+    if (empty) empty.remove();
+    var details = document.createElement("details");
+    details.className = "th-turn";
+    details.open = true;
+    details.dataset.turn = key;
+    var heading = document.createElement("summary");
+    heading.textContent = "[" + p.phase + " · #" + p.round_num + "] " + p.participant_name + " (" + p.model + ")";
+    var content = document.createElement("pre");
+    content.className = "th-turn-body";
+    content.textContent = p.error ? "Error: " + p.error : p.content;
+    details.append(heading, content);
+    transcript.appendChild(details);
+  }
+
+  function flush() {
+    if (document.hidden || !queued.length) return;
+    var hold = reading();
+    var lines = [];
+    queued.forEach(function (item) {
+      if (typeof item === "string") lines.push(item);
+      else appendTurn(item);
+    });
+    queued = [];
+    if (!lines.length) return;
+    if (!hasLines) box.replaceChildren();
+    box.appendChild(document.createTextNode((hasLines ? "\n" : "") + lines.join("\n")));
+    hasLines = true;
+    if (!hold) {
+      box.scrollTop = box.scrollHeight;
+      if (!finished) acknowledge();
+    } else if (jump && !finished) {
+      unread += lines.length;
+      jump.textContent = L.unread + " (" + unread + ")";
+      jump.hidden = false;
+    }
+  }
+  document.addEventListener("visibilitychange", flush);
   var lastSeq = 0;
   var reconnectDelay = 1000;
   var reconnectTimer = null;
@@ -412,6 +483,7 @@
     if (ev.type === "guest_fallback") {
       return "-> Guest fallback: " + (p.failed_model || "?") + " failed -> switched to " + (p.fallback_model || "?");
     }
+    if (ev.type === "turn_restored") return L.restored + " · " + p.participant_name;
     if (ev.type === "turn_started") {
       return null;
     }
@@ -435,7 +507,13 @@
     if (reconnectTimer) { window.clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (tickTimer) { window.clearInterval(tickTimer); tickTimer = null; }
     if (es) { es.close(); es = null; }
-    window.location.reload();
+    if (jump && (document.hidden || reading() || unread)) {
+      jump.textContent = L.result;
+      jump.hidden = false;
+      setStatus(L.result, "is-ended");
+    } else {
+      window.location.reload();
+    }
   }
 
   function checkSessionDone(onStillRunning) {
@@ -472,7 +550,8 @@
     es.onmessage = function (e) {
       if (e.lastEventId) {
         var parsedId = parseInt(e.lastEventId, 10);
-        if (!isNaN(parsedId) && parsedId > lastSeq) lastSeq = parsedId;
+        if (!isNaN(parsedId) && parsedId <= lastSeq) return;
+        if (!isNaN(parsedId)) lastSeq = parsedId;
       }
       var ev;
       try {
@@ -504,12 +583,13 @@
         setStatus(L.storage_error || "Storage error", "is-failed");
         return;
       }
-      var line = formatEvent(ev);
-      if (line !== null) {
-        lines.push(line);
-        box.textContent = lines.join("\n");
-        box.scrollTop = box.scrollHeight;
+      if (ev.type === "turn_saved") {
+        queued.push(p);
+      } else {
+        var line = formatEvent(ev);
+        if (line !== null) queued.push(line);
       }
+      flush();
       if (ev.type === "session_completed" || ev.type === "session_cancelled" || ev.type === "session_failed" ||
           ev.type === "session_interrupted") {
         finishAndReload();

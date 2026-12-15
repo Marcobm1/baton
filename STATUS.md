@@ -62,16 +62,10 @@ links:
 - [x] [TC-03] 2026-12-15 Retry partial synthesis
 - [x] [TC-04] 2026-12-15 Recover after restart
 - [x] [TC-05] 2026-12-15 Save before notifying
-- [ ] [TC-06] Paginate and time history (after: TC-01)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
-- [ ] [TC-07] Share idle streams (after: TC-02, TC-06)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [TC-06] 2026-12-15 Paginate and time history
+- [x] [TC-07] 2026-12-15 Share idle streams
 - [x] [TC-08] 2026-12-15 Append turns in place
-- [ ] [TC-09] Refresh status and models (after: TC-06)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [TC-09] 2026-12-15 Refresh status and models
 - [ ] [TC-10] Separate team navigation (after: TC-06)
   [Plan](docs/team-roadmap.md)
   Recommended: codex, gpt-6.2-sol, high
@@ -150,6 +144,7 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 
 ## Log
+- 2026-12-15 (chatgpt): TC-06/07/09 added paged histories, shared polling and lighter status updates. Pinned Town Hall #47 ([measurements](docs/team-roadmap.md#history-measurements)).
 - 2026-12-15 (chatgpt): TC-04 and TC-08 added approved recovery and incremental live transcripts ([details](docs/team-roadmap.md#session-recovery)). Pinned Town Hall #46.
 - 2026-12-15 (chatgpt): TC-03 and TC-05 added partial result warnings, approved moderator retries and durable terminal events. Pinned Town Hall DV-02/03 ([notes](docs/team-roadmap.md#session-recovery)).
 - 2026-12-15 (chatgpt): TC-01 and TC-02 cover older objectives and overlapping updates. Pinned Town Hall DV-01. TC-01 to TC-30 added. Moved task details to docs/task-notes.md ([plan](docs/team-roadmap.md)).

@@ -235,6 +235,7 @@ def format_provider_quotas(views: list[dict[str, Any]]) -> dict[str, dict[str, A
             parts.append(f"{_WINDOW_LABELS[kind]} {int(round(left))}%")
         out[family] = {
             "summary": " · ".join(parts),
+            "age_s": max((w["age_s"] for w in windows.values()), default=0),
             "min_left": round(min_left, 1) if min_left is not None else None,
             "exhausted": min_left is not None and min_left <= 5.0,
         }

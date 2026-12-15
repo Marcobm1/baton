@@ -322,31 +322,55 @@
   }
 
   // ------------------------------------- 1b. Status of running sessions in the list
-  // The page no longer reloads itself while a session runs (that wiped a
-  // half-written form), so ask for the list and repaint only the status.
-  var listTimer = null;
-  function refreshRunning() {
-    if (!document.querySelector("[data-th-session] .th-pill.is-running")) {
-      window.clearInterval(listTimer);
-      return;
+  var listTimer, listPending = false, lastSync = "";
+  var syncLine = document.getElementById("th-list-sync");
+  var runningSelector = "[data-th-session] .th-pill.is-running";
+  function scheduleList() {
+    window.clearTimeout(listTimer);
+    if (!document.hidden && !listPending && document.querySelector(runningSelector)) {
+      listTimer = window.setTimeout(refreshRunning, 10000);
     }
-    fetch("/api/townhall", { credentials: "same-origin", cache: "no-store" })
-      .then(function (resp) { return resp.ok ? resp.json() : null; })
-      .then(function (data) {
-        var status = {};
-        ((data && data.sessions) || []).forEach(function (s) { status[s.id] = String(s.status || ""); });
-        document.querySelectorAll("[data-th-session]").forEach(function (item) {
-          var now = status[item.getAttribute("data-th-session")];
-          var pill = item.querySelector(".th-pill");
-          if (!pill || !/^[a-z_]+$/.test(now || "") || pill.classList.contains("is-" + now)) return;
-          pill.textContent = (T.statuses && T.statuses[now]) || now;
-          pill.className = "th-pill is-" + now;
-        });
-      })
-      .catch(function () {});
   }
-  if (typeof fetch !== "undefined" && document.querySelector("[data-th-session] .th-pill.is-running")) {
-    listTimer = window.setInterval(refreshRunning, 10000);
+  async function refreshRunning() {
+    if (document.hidden || listPending) return;
+    var pills = Array.from(document.querySelectorAll(runningSelector));
+    if (!pills.length) return;
+    var ids = pills.map(function (pill) { return pill.closest("[data-th-session]").dataset.thSession; });
+    listPending = true;
+    var controller = new AbortController();
+    var timeout = window.setTimeout(function () { controller.abort(); }, 15000);
+    try {
+      var resp = await fetch("/api/townhall/status?ids=" + encodeURIComponent(ids.join(",")), {
+        credentials: "same-origin", cache: "no-store", signal: controller.signal
+      });
+      if (!resp.ok) throw new Error("Status unavailable");
+      var statuses = (await resp.json()).statuses;
+      var missing = false;
+      pills.forEach(function (pill, i) {
+        var now = statuses[ids[i]];
+        if (!/^[a-z_]+$/.test(now || "")) { missing = true; return; }
+        if (pill.classList.contains("is-" + now)) return;
+        pill.textContent = (T.statuses && T.statuses[now]) || now;
+        pill.className = "th-pill is-" + now;
+      });
+      if (missing) throw new Error("Incomplete status update");
+      lastSync = T.status_updated + " " + new Date().toLocaleTimeString();
+      if (syncLine) syncLine.textContent = lastSync;
+    } catch (_err) {
+      if (syncLine) syncLine.textContent = [T.status_error, lastSync].join(" ").trim();
+    } finally {
+      if (syncLine) syncLine.hidden = false;
+      window.clearTimeout(timeout);
+      listPending = false;
+      scheduleList();
+    }
+  }
+  if (typeof fetch !== "undefined" && document.querySelector(runningSelector)) {
+    scheduleList();
+    document.addEventListener("visibilitychange", function () {
+      window.clearTimeout(listTimer);
+      if (!document.hidden) refreshRunning();
+    });
   }
 
   // --------------------------------------------------- 2. Live SSE viewer

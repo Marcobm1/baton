@@ -147,3 +147,16 @@ Each turn is checkpointed. Completion, cancellation and failure notifications fo
 Approval grants a fresh debate time window and synthesis timeout. Already committed turns, including guest votes and failures, are reused under the original ID. An in-flight call without a committed reply can be repeated. Remaining turns may see newer workspace contents. A saved synthesis needs no new call.
 
 TC-08 streams committed debate replies, excluding votes and synthesis. The viewer de-duplicates against the initial HTML, appends plain text, defers hidden-tab rendering and offers a result button when the reader is viewing earlier events or selecting text.
+
+## History measurements
+
+Local synthetic run on 2026-12-15 against Huo acc6bdd2 with Town Hall 035b2ee4 and the TC-06/07/09 branch with Town Hall 19402c31. Use the test app with local model stubs, no quota windows and a temporary SQLite store. Insert 1,000 running sessions (numeric IDs 0–999 in start order) and 30 registered objectives with 299 extra notes on one. Warm each operation five times, then time 40 sequential TestClient requests with perf_counter. The p95 is the 38th sorted sample. These exclude network and browser rendering.
+
+| Operation | Median before → after (ms) | p95 before → after (ms) |
+| --- | ---: | ---: |
+| GET /townhall | 19.529 → 13.212 | 23.061 → 20.839 |
+| Refresh two visible running sessions | 5.901 → 4.573 | 9.355 → 5.561 |
+
+The UI now reads six sessions and eight objectives plus one lookahead each. The refresh comparison measures different payloads for the same UI need. The original full list with schedules returned 7,929 bytes. GET /api/townhall/status?ids=999,998 returned 46 bytes. The full API remains available. Results depend on local storage and scheduling.
+
+For 300 events, median idle journal polling fell from 2.241 to 0.098 ms over 50 warm samples. Loading a one-event projection rose from 0.118 to 0.155 ms. Same-cursor tabs can share a read within 100 ms per process. Model discovery is cached for 30 seconds for display, while quota readings refresh independently.

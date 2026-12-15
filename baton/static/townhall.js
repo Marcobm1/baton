@@ -27,13 +27,13 @@
       return o;
     }
 
-    function familyOptionLabel(f, demoOn) {
+    function familyOptionLabel(f, demoOn, compact) {
       var q = f.quota && f.quota.summary ? f.quota.summary : "";
-      if (q) {
+      if (q && !compact && !demoOn) {
         var low = f.quota.exhausted ? " · " + (T.quota_low || "low") : "";
         return f.label + " (" + q + low + ")";
       }
-      if (!f.available && !demoOn && !(f.models && f.models.length)) {
+      if (!demoOn && (!f.available || !f.models.length)) {
         return f.label + " (" + (T.not_installed || "not installed") + ")";
       }
       return f.label;
@@ -68,8 +68,8 @@
         sel.appendChild(opt("", T.choose_family || "Choose family…", { selected: !cur }));
         families.forEach(function (f) {
           var list = modelsFor(f, demoOn);
-          var disabled = !demoOn && !f.available && !list.length;
-          sel.appendChild(opt(f.id, familyOptionLabel(f, demoOn), {
+          var disabled = !demoOn && (!f.available || !list.length);
+          sel.appendChild(opt(f.id, familyOptionLabel(f, demoOn, form.hasAttribute("data-th-form")), {
             disabled: disabled,
             selected: cur === f.id && !disabled,
           }));
@@ -100,6 +100,70 @@
         });
       }
 
+      var suggest = form.querySelector("[data-th-suggest]");
+      function suggestions() {
+        var rows = Array.from(slotsBox.querySelectorAll("[data-th-slot]"));
+        var used = rows.map(function (row) { return row.querySelector("[data-th-family]").value; });
+        var options = families.filter(function (f) {
+          return f.available && f.models.length && !used.includes(f.id) &&
+            f.quota.min_left > 5 && !f.quota.stale;
+        }).sort(function (a,b) { return b.quota.min_left - a.quota.min_left; });
+        var incomplete = false;
+        rows.forEach(function (row) {
+          var family = row.querySelector("[data-th-family]");
+          if (family.value) return;
+          var best = options.shift();
+          if (!best) { incomplete = true; return; }
+          family.value = best.id;
+          populateModelSelect(row.querySelector("[data-th-model]"), best.id, best.models[0].id);
+          row.dataset.suggested = "1";
+        });
+        syncModerator();
+        suggest.nextElementSibling.textContent = incomplete ? T.team.unfilled : T.team.hint;
+      }
+      if (suggest) suggest.onclick = suggestions;
+      function describeSlots() {
+        if (!form.hasAttribute("data-th-form")) return;
+        var copy = T.team;
+        if (suggest) {
+          suggest.parentElement.hidden = isDemo();
+          suggest.disabled = Array.from(slotsBox.querySelectorAll("[data-th-family]")).every(function (f) {
+            return !!f.value;
+          });
+          suggest.nextElementSibling.textContent = copy.hint;
+        }
+        slotsBox.querySelectorAll("[data-th-slot]").forEach(function (slot, index) {
+          var family = famById[slot.querySelector("[data-th-family]").value];
+          var selected = slot.querySelector("[data-th-model]").value;
+          var model = modelsFor(family, isDemo()).find(function (entry) { return entry.id === selected; });
+          var info = slot.querySelector(".team-info");
+          if (!info) {
+            info = document.createElement("div");
+            info.className = "team-info";
+            slot.appendChild(info);
+          }
+          info.replaceChildren();
+          function line(tag, text) {
+            var node = document.createElement(tag);
+            node.textContent = text;
+            info.appendChild(node);
+          }
+          line("strong", String(index) === modSel.value ? T.moderator : copy.role);
+          if (!family) return;
+          line("span", isDemo() ? copy.demo : copy.ready);
+          if (!isDemo()) line("small", slot.dataset.suggested ? copy.reason : copy.manual);
+          if (isDemo()) return;
+          line("small", (family.quota.summary || copy.unknown) + (family.quota.exhausted ? " · " + T.quota_low : ""));
+          if (!model) return;
+          var effort = copy.effort + " · " + copy.default;
+          if (model.efforts && model.efforts.length) effort += " · " + copy.levels + " · " + model.efforts.join(", ");
+          line("small", effort);
+          var seconds = T.timings[selected];
+          line("small", seconds == null ? copy.none : copy.timing + " · " + seconds + " s");
+        });
+      }
+      if (modSel) modSel.addEventListener("change", describeSlots);
+
       function syncModerator() {
         if (!modSel) return;
         var prev = modSel.value;
@@ -129,6 +193,7 @@
         } else if (modSel.selectedIndex < 0 && modSel.options.length) {
           modSel.selectedIndex = 0;
         }
+        describeSlots();
       }
 
       function syncControls() {
@@ -150,12 +215,14 @@
         var rmBtn = slot.querySelector("[data-th-remove]");
         if (famSel) {
           famSel.addEventListener("change", function () {
+            delete slot.dataset.suggested;
             populateModelSelect(modelSel, famSel.value, "");
             syncModerator();
           });
         }
         if (modelSel) {
           modelSel.addEventListener("change", function () {
+            delete slot.dataset.suggested;
             syncModerator();
           });
         }
@@ -233,6 +300,7 @@
           slotsBox.querySelectorAll("[data-th-slot]").forEach(function (slot) {
             var famSel = slot.querySelector("[data-th-family]");
             var modelSel = slot.querySelector("[data-th-model]");
+            delete slot.dataset.suggested;
             var prevFam = famSel.value;
             var prevMod = modelSel.value;
             populateFamilySelect(famSel, prevFam);
@@ -247,6 +315,106 @@
   }
 
   // ------------------------------------- 1a. Empty-state next-step actions (GN-87)
+  // Switch views in place so unsent form state survives navigation.
+  var nav = document.querySelector(".team-nav");
+  if (nav) {
+    var council = document.getElementById("council");
+    var orchestration = document.getElementById("orchestrations");
+    var composer = council.querySelector("[data-th-form]");
+    var steps = Array.from(composer.querySelectorAll("[data-step]"));
+    var progress = council.querySelector(".team-progress");
+    var previous = composer.querySelector("[data-prev]");
+    var next = composer.querySelector("[data-next]");
+    var submit = composer.querySelector("[type=submit]");
+    var mode = composer.querySelector("#th-mode");
+    var question = composer.querySelector("#th-topic");
+    var modes = composer.querySelector(".team-modes");
+    var current = 0;
+    progress.hidden = modes.hidden = false;
+    mode.parentElement.hidden = true;
+    function paintModes() {
+      modes.querySelectorAll("button").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(mode.value === button.dataset.mode));
+      });
+    }
+    modes.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-mode]");
+      if (button) { mode.value = button.dataset.mode; paintModes(); }
+    });
+    paintModes();
+    function showStep(index, focus) {
+      if (index > current && !question.value.trim()) {
+        question.value = "";
+        question.reportValidity();
+        question.focus();
+        return;
+      }
+      current = index;
+      steps.forEach(function (step, i) {
+        step.hidden = i !== index;
+        var button = progress.children[i];
+        if (i === index) button.setAttribute("aria-current", "step");
+        else button.removeAttribute("aria-current");
+      });
+      previous.hidden = index === 0;
+      next.hidden = index === 2;
+      submit.hidden = index !== 2;
+      composer.querySelector(".team-recap").textContent =
+        modes.querySelector('[aria-pressed="true"] strong').textContent + " · " + question.value;
+      if (focus) progress.children[index].focus();
+    }
+    showStep(0, false);
+    Array.from(progress.children).forEach(function (button, index) {
+      button.addEventListener("click", function () { showStep(index, true); });
+    });
+    previous.onclick = function () { showStep(current - 1, true); };
+    next.onclick = function () { showStep(current + 1, true); };
+    composer.addEventListener("invalid", function (event) {
+      var step = event.target.closest("[data-step]");
+      if (step && step.hidden && event.target === composer.querySelector(":invalid")) {
+        showStep(Number(step.dataset.step), false);
+      }
+    }, true);
+    composer.addEventListener("keydown", function (event) {
+      if (current < 2 && event.key === "Enter" && event.target.tagName === "INPUT") {
+        event.preventDefault();
+        next.click();
+      }
+    });
+    composer.addEventListener("submit", function (event) {
+      if (current !== 2) { event.preventDefault(); showStep(current + 1, true); }
+    });
+    council.querySelectorAll("[data-th-try-demo],[data-th-focus-topic]").forEach(function (button) {
+      button.addEventListener("click", function () { showStep(0, false); });
+    });
+    function routeTeam(initial) {
+      var hash = location.hash;
+      var target = document.getElementById(hash.slice(1));
+      var orch = orchestration && (hash === "#orchestrator" || orchestration.contains(target) ||
+        (initial && document.querySelector("[data-orch-create-error]")));
+      var selected = orch ? "orchestrator" : hash === "#team" ? "team" : "council";
+      document.getElementById("team").hidden = selected !== "team";
+      council.hidden = document.getElementById("team-schedules").hidden = selected !== "council";
+      if (orchestration) orchestration.hidden = !orch;
+      nav.querySelectorAll("a").forEach(function (link) {
+        if (link.hash === "#" + selected) link.setAttribute("aria-current", "page");
+        else link.removeAttribute("aria-current");
+      });
+      if (hash === "#th-topic") showStep(0, false);
+      if (target && target.closest("[data-step]")) {
+        showStep(Number(target.closest("[data-step]").dataset.step), false);
+      }
+      if (target && target.closest("details")) target.closest("details").open = true;
+      if (target && !target.hidden && !["#team","#council","#orchestrations"].includes(hash)) {
+        target.scrollIntoView({block:"start"});
+      } else if (hash && !document.querySelector("[data-orch-create-error]")) {
+        nav.scrollIntoView({block:"nearest"});
+      }
+    }
+    window.addEventListener("hashchange", function () { routeTeam(false); });
+    routeTeam(true);
+  }
+
   function scrollBehavior() {
     return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
   }

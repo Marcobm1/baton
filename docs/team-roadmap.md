@@ -160,3 +160,9 @@ Local synthetic run on 2026-12-15 against Huo acc6bdd2 with Town Hall 035b2ee4 a
 The UI now reads six sessions and eight objectives plus one lookahead each. The refresh comparison measures different payloads for the same UI need. The original full list with schedules returned 7,929 bytes. GET /api/townhall/status?ids=999,998 returned 46 bytes. The full API remains available. Results depend on local storage and scheduling.
 
 For 300 events, median idle journal polling fell from 2.241 to 0.098 ms over 50 warm samples. Loading a one-event projection rose from 0.118 to 0.155 ms. Same-cursor tabs can share a read within 100 ms per process. Model discovery is cached for 30 seconds for display, while quota readings refresh independently.
+
+## Team composer
+
+Open /townhall#team for an overview, /townhall#council for the composer (also the default), or /townhall#orchestrator for objectives. Existing history, schedule and #orchestrations links still work. Switching views keeps the forms mounted. Text draft recovery uses the existing local draft policy. Desired output is appended to the question when submitted.
+
+Suggestions run only on request, fill empty slots and never start a session. They use distinct installed providers with models and fresh remaining quota above 5%, sorted by remaining percentage. The first listed model is a starting point, not a quality ranking. Manual choices remain editable. Effort levels are catalog capabilities. Timing shows the latest successful positive duration by model ID among the most recent 100 turns. Historical turns may include demos.

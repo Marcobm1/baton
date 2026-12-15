@@ -57,24 +57,6 @@ links:
   [Checks](docs/task-notes.md#le-16)
   Recommended: claude-code, sonnet, medium
 ### Team collaboration (TC)
-- [x] [TC-01] 2026-12-15 Reconcile active objectives beyond the history limit
-- [x] [TC-02] 2026-12-15 Serialize live refreshes and keep the latest state
-- [x] [TC-03] 2026-12-15 Retry partial synthesis
-- [x] [TC-04] 2026-12-15 Recover after restart
-- [x] [TC-05] 2026-12-15 Save before notifying
-- [x] [TC-06] 2026-12-15 Paginate and time history
-- [x] [TC-07] 2026-12-15 Share idle streams
-- [x] [TC-08] 2026-12-15 Append turns in place
-- [x] [TC-09] 2026-12-15 Refresh status and models
-- [ ] [TC-10] Separate team navigation (after: TC-06)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
-- [ ] [TC-11] Build council wizard (after: TC-10)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
-- [ ] [TC-12] Explain team selection (after: TC-11, TC-09)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
 - [ ] [TC-13] Show live conversation (after: TC-08, TC-10)
   [Plan](docs/team-roadmap.md)
   Recommended: codex, gpt-6.2-sol, high
@@ -144,6 +126,7 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 
 ## Log
+- 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 - 2026-12-15 (chatgpt): TC-06/07/09 added paged histories, shared polling and lighter status updates. Pinned Town Hall #47 ([measurements](docs/team-roadmap.md#history-measurements)).
 - 2026-12-15 (chatgpt): TC-04 and TC-08 added approved recovery and incremental live transcripts ([details](docs/team-roadmap.md#session-recovery)). Pinned Town Hall #46.
 - 2026-12-15 (chatgpt): TC-03 and TC-05 added partial result warnings, approved moderator retries and durable terminal events. Pinned Town Hall DV-02/03 ([notes](docs/team-roadmap.md#session-recovery)).

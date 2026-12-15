@@ -56,11 +56,29 @@
 <script src="/static/townhall.js?v={{ css_v }}" defer></script>
 {% endif %}
 
+{% if session.partial %}
+<section class="th-card">
+  <h2>{{ t.th_partial }}</h2>
+  {% if session.missing_participant_ids %}
+  <p>{{ t.th_missing }} · {% for p in session.participants if p.id in session.missing_participant_ids %}{{ p.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+  {% if session.synthesis_failed %}
+  <p role="status">{{ t.th_fallback }} {% if session.conclusion %}{{ session.conclusion.moderator_name }}{% endif %}</p>
+  <form class="th-form" method="post" action="/townhall/{{ session.id }}/retry-synthesis">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="expected_turns" value="{{ session.turns|length }}">
+    <label class="th-check"><input type="checkbox" name="approved" value="1" required> {{ t.th_retry_approve }}</label>
+    <button class="btn primary" type="submit">{{ t.th_retry }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if session.conclusion %}
 {% set c = session.conclusion %}
 <section class="th-card">
   <h2>{{ t.th_conclusion }}</h2>
-  <p>{{ c.conclusion }}</p>
+  {% if session.synthesis_failed %}<pre class="th-turn-body">{{ c.conclusion }}</pre>{% else %}<p>{{ c.conclusion }}</p>{% endif %}
 
   <h3>{{ t.th_summary }}</h3>
   <p class="muted">{{ c.summary }}</p>

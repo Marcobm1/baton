@@ -119,3 +119,117 @@ def test_the_app_marks_cut_sessions_and_refuses_new_ones_during_an_update(tmp_pa
     assert [s["id"] for s in ctx.townhall.store.list_sessions()] == ["cut123"]
     ctx.runner.release_update()
 
+
+
+@pytest.mark.parametrize("failure", ["none", "terminal", "persistent"])
+def test_publish_only_after_durable_terminal_save(tmp_path, monkeypatch, failure):
+    import threading
+
+    waiting, release = threading.Event(), threading.Event()
+    notices = []
+    svc = TownHallService(tmp_path, adapter=CallableAdapter(lambda req: "valid"),
+                          on_finished=lambda rec, name: notices.append(rec.status))
+    save = svc.store.save
+
+    def delayed(record):
+        if record.status == "completed":
+            waiting.set()
+            assert release.wait(10)
+            if failure != "none":
+                raise OSError("disk full")
+        if record.status == "failed" and failure == "persistent":
+            raise OSError("disk full")
+        save(record)
+
+    monkeypatch.setattr(svc.store, "save", delayed)
+    sid = svc.start_session(_config())
+    try:
+        assert waiting.wait(10)
+        live = svc.get_active(sid)
+        assert not live.done and svc.active_count() == 1
+        assert svc.store.get(sid).status == "running"
+        assert not notices and not any(e["type"] == "session_completed" for e in live.events)
+    finally:
+        release.set()
+    _wait(lambda: live.done)
+    final = svc.store.get(sid)
+    assert final.turns
+    if failure == "persistent":
+        assert live.events[-1]["type"] == "storage_error"
+        assert final.status == "running" and not notices
+        assert TownHallService(tmp_path).recover_interrupted() == [sid]
+        assert svc.store.get(sid).turns == final.turns
+    else:
+        expected = "completed" if failure == "none" else "failed"
+        _wait(lambda: notices)
+        assert notices == [expected]
+        assert final.status == expected and live.events[-1]["type"] == "session_" + expected
+        assert sum(e["type"] in ("session_failed", "session_completed") for e in live.events) == 1
+
+
+def test_partial_draft_and_retry_only_with_fresh_consent(tmp_path, monkeypatch):
+    from baton.townhall_bridge import townhall_task_draft
+
+    app = _make_app(tmp_path, monkeypatch)
+    svc = app.state.ctx.townhall
+    client = TestClient(app, follow_redirects=False)
+    calls = []
+
+    def respond(req):
+        calls.append(req.phase)
+        if req.phase == "synthesis" and calls.count("synthesis") == 1:
+            raise RuntimeError("offline")
+        return "position " + req.participant.id if req.phase != "synthesis" else "Final answer"
+
+    svc._custom_adapter = CallableAdapter(respond)
+    sid = svc.start_session(_config())
+    _wait(lambda: svc.get_active(sid).done)
+    old = svc.store.get(sid)
+    assert old.partial and old.synthesis_failed
+    draft = townhall_task_draft(old, lang="es")["details"]
+    assert "Resultado parcial" in draft and "Conclusión del consejo" not in draft
+    for p in old.participants:
+        assert "position " + p.id in draft
+    url = f"/townhall/{sid}"
+    page = client.get(url).text
+    assert "Resultado parcial" in page and "Reintentar solo la síntesis" in page
+    retry = url + "/retry-synthesis"
+    form = {"csrf": app.state.ctx.csrf_token, "expected_turns": len(old.turns)}
+    before = len(calls)
+    assert client.post(retry, data=form).status_code == 400
+    form["approved"] = "1"
+    assert client.post(retry, data={**form, "csrf": "bad"}).status_code == 403
+    assert client.post(retry, data=form).status_code == 303
+    assert client.post(retry, data=form).status_code == 409
+    assert calls[before:] == ["synthesis"]
+    final = svc.store.get(sid)
+    assert not final.partial and final.turns[:-1] == old.turns
+    assert "Final answer" in client.get(url).text
+
+
+def test_cancel_is_visible_only_after_commit(tmp_path, monkeypatch):
+    import threading
+
+    waiting, release = threading.Event(), threading.Event()
+    svc = TownHallService(tmp_path, adapter=CallableAdapter(_Slow()))
+    save = svc.store.save
+
+    def delayed(record):
+        if record.status == "cancelled":
+            waiting.set()
+            assert release.wait(10)
+        save(record)
+
+    monkeypatch.setattr(svc.store, "save", delayed)
+    sid = svc.start_session(_config())
+    live = svc.get_active(sid)
+    try:
+        assert svc.cancel_session(sid)
+        assert waiting.wait(10)
+        assert not live.done and svc.store.get(sid).status == "running"
+        assert not any(e["type"] == "session_cancelled" for e in live.events)
+    finally:
+        release.set()
+    _wait(lambda: live.done)
+    assert svc.store.get(sid).status == "cancelled"
+    assert live.events[-1]["type"] == "session_cancelled"

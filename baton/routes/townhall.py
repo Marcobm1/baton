@@ -360,6 +360,7 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         "connected": ctx.t["th_live_connected"],
         "reconnecting": ctx.t["th_live_reconnecting"],
         "thinking": ctx.t["th_live_thinking"],
+        "storage_error": ctx.t["th_storage_error"],
     }
     return ctx.page(
         request,
@@ -371,6 +372,23 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         repo_key=repo_key,
         live_i18n=live_i18n,
     )
+
+
+@router.post("/townhall/{session_id}/retry-synthesis")
+async def townhall_retry_synthesis(
+    request: Request, session_id: str, csrf: str = Form(""), approved: str = Form(""),
+    expected_turns: int = Form(...), ctx: AppContext = CTX,
+):
+    ctx.check_post(request, csrf)
+    if approved != "1":
+        raise HTTPException(400, ctx.t["th_retry_approve"])
+    try:
+        await asyncio.to_thread(ctx.townhall.retry_synthesis, session_id, expected_turns, approved=True)
+    except UpdateInProgress as exc:
+        raise HTTPException(503, ctx.t["update_testing"]) from exc
+    except ValueError as exc:
+        raise HTTPException(409, ctx.t["th_retry_stale"]) from exc
+    return RedirectResponse(f"/townhall/{session_id}", status_code=303)
 
 
 @router.post("/townhall/{session_id}/cancel")

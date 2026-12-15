@@ -252,12 +252,21 @@ def townhall_task_draft(
         if es else
         f"Topic deliberated in Town Hall ({record.id}):\n{record.topic}"
     ]
+    if record.partial:
+        parts.append("Resultado parcial" if es else "Partial result")
+        if record.missing_participant_ids:
+            parts.append(("Sin intervención válida: " if es else "No valid turn: ")
+                         + ", ".join(record.missing_participant_ids))
     if record.conclusion:
         c = record.conclusion
-        parts.append(
-            (f"Conclusión del consejo ({c.moderator_name}):\n{c.conclusion}"
-             if es else f"Council conclusion ({c.moderator_name}):\n{c.conclusion}")
-        )
+        if record.synthesis_failed:
+            parts.append(("Síntesis fallida. Últimas posturas:\n" if es else "Synthesis failed. Latest positions:\n")
+                         + c.conclusion)
+        else:
+            parts.append(
+                (f"Conclusión del consejo ({c.moderator_name}):\n{c.conclusion}"
+                 if es else f"Council conclusion ({c.moderator_name}):\n{c.conclusion}")
+            )
         if c.summary and c.summary != c.conclusion:
             parts.append((f"Resumen:\n{c.summary}" if es else f"Summary:\n{c.summary}"))
         if c.agreements:
@@ -306,6 +315,7 @@ class TownHallService:
         self._find_opencode = find_opencode
         self._lock = threading.Lock()
         self._active: dict[str, ActiveTownHall] = {}
+        self._retrying: dict[str, threading.Event] = {}
         self._sched_lock = threading.Lock()
         # Gate shared with the task queue (`Runner.queue_admission`); see bind_updates().
         self._admission: Callable[[], Any] = lambda: contextlib.nullcontext(True)
@@ -367,7 +377,7 @@ class TownHallService:
 
     def active_count(self) -> int:
         with self._lock:
-            return sum(1 for r in self._active.values() if not r.done)
+            return len(self._retrying) + sum(1 for r in self._active.values() if not r.done)
 
     def _prune(self, now: float | None = None) -> None:
         """Drop finished sessions from memory (call with `_lock` held). Running ones stay.
@@ -425,16 +435,36 @@ class TownHallService:
 
         def _worker() -> None:
             rec: SessionRecord | None = None
+            terminal = None
+
+            def forward(event: SessionEvent) -> None:
+                nonlocal terminal
+                if event.type in ("session_completed", "session_cancelled", "session_failed"):
+                    terminal = event
+                else:
+                    active.push(event)
+
             try:
-                engine = TownHallEngine(adapter, on_event=active.push)
-                rec = engine.run(config, session_id=sid, cancel_event=active.cancel_event)
-                self.store.save(rec)
+                engine = TownHallEngine(adapter, on_event=forward, checkpoints=self.store)
+                result = engine.run(config, session_id=sid, cancel_event=active.cancel_event)
+                self.store.save(result)
+                rec = result
+                if terminal is not None:
+                    active.push(terminal)
             except Exception as exc:
-                stub.status = "failed"
-                stub.error = str(exc) or exc.__class__.__name__
-                stub.finished_at = time.time()
-                self.store.save(stub)
-                rec = stub
+                _log.warning("Town Hall session failed (%s)", type(exc).__name__)
+                try:
+                    failed = self.store.get(sid) or stub
+                    failed.status = "failed"
+                    failed.error = str(exc) or exc.__class__.__name__
+                    failed.finished_at = time.time()
+                    self.store.save(failed)
+                except Exception as storage_error:
+                    _log.warning("Town Hall could not persist failure (%s)", type(storage_error).__name__)
+                    active.push(SessionEvent("storage_error", sid, time.time()))
+                else:
+                    rec = failed
+                    active.push(SessionEvent("session_failed", sid, time.time(), {"status": "failed"}))
             finally:
                 active.mark_done()
                 with self._lock:
@@ -452,6 +482,37 @@ class TownHallService:
 
         threading.Thread(target=_worker, name=f"huo-townhall-{sid}", daemon=True).start()
         return sid
+
+    def retry_synthesis(self, sid: str, expected_turns: int, *, approved: bool) -> None:
+        """Reserve one moderator call. Leave the persisted fallback visible until commit."""
+        if approved is not True:
+            raise ValueError("Approval required")
+        cancel = threading.Event()
+        with self._admission() as allowed:
+            if not allowed:
+                raise UpdateInProgress
+            with self._lock:
+                active = self._active.get(sid)
+                if sid in self._retrying or (active and not active.done):
+                    raise ValueError("Busy")
+                self._retrying[sid] = cancel
+        try:
+            old = self.store.get(sid)
+            if old is None or len(old.turns) != expected_turns:
+                raise ValueError("Stale session")
+            engine = TownHallEngine(self._resolve_adapter())
+            result = engine.retry_synthesis(old, approved=True, cancel_event=cancel)
+            if cancel.is_set() or self.store.get(sid) != old:
+                raise ValueError("Session changed")
+            self.store.save(result)
+        finally:
+            with self._lock:
+                self._retrying.pop(sid, None)
+            if self.on_session_end is not None:
+                try:
+                    self.on_session_end()
+                except Exception as exc:
+                    _log.warning("Town Hall retry-end hook failed (%s)", type(exc).__name__)
 
     def cancel_session(self, session_id: str) -> bool:
         active = self.get_active(session_id)
@@ -509,6 +570,8 @@ class TownHallService:
 
     def stop_all(self) -> None:
         with self._lock:
+            for cancel in self._retrying.values():
+                cancel.set()
             for active in self._active.values():
                 active.cancel_event.set()
                 active.mark_done()

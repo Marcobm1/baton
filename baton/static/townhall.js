@@ -497,6 +497,13 @@
         renderActiveStatus();
       }
 
+      if (ev.type === "storage_error") {
+        finished = true;
+        window.clearInterval(tickTimer);
+        es.close();
+        setStatus(L.storage_error || "Storage error", "is-failed");
+        return;
+      }
       var line = formatEvent(ev);
       if (line !== null) {
         lines.push(line);

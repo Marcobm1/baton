@@ -137,3 +137,9 @@ Integrate DV-12 to DV-15 after pilot gates. Test no-dispatch simulation, scoped 
 ### TC-30 · Show team outcomes and opt-in learning notes
 
 Integrate DV-16, show sample sizes and create editable Learn drafts explaining alternatives and exercises. Test privacy and explicit export.
+
+## Session recovery
+
+A completed session can contain a fallback or missing voices. The detail page and task draft flag partial output. Retrying calls only the original moderator with the existing transcript in an empty workspace. The form requires explicit approval and the current turn count. Huo rejects stale or overlapping submissions and keeps the original transcript until the new copy commits.
+
+Each turn is checkpointed. Completion, cancellation and failure notifications follow the final database commit. If even the failure record cannot be saved, the live client shows a storage error. Repair storage before restarting. Startup marks the unfinished record interrupted and preserves committed turns. Resuming the remaining rounds belongs to TC-04.

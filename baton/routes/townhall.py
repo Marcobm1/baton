@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+from contextlib import closing
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -113,6 +114,19 @@ def _filter_guest_pool(pool: Iterable[str], exclude_models: Iterable[str]) -> li
     return out
 
 
+def _recent_turn_times(store) -> dict[str, float]:
+    """Bound the read to 100 turns. Older stores do not distinguish demos."""
+    with closing(store._connect()) as db:
+        rows = db.execute(
+            "SELECT model, duration_seconds, error FROM turns ORDER BY id DESC LIMIT 100"
+        ).fetchall()
+    result = {}
+    for model, seconds, error in rows:
+        if seconds > 0 and not error:
+            result.setdefault(model, round(seconds, 2))
+    return result
+
+
 async def _catalog(ctx: AppContext, *, cached: bool):
     entry = ctx.townhall_catalog
     if cached and entry and time.monotonic() - entry[0] < CATALOG_TTL:
@@ -154,9 +168,10 @@ async def _load_model_choices(ctx: AppContext, *, cached: bool = False) -> dict[
     quota_map = format_provider_quotas(quota_views)
 
     for item in quota_map.values():
+        item["stale"] = item["age_s"] > DEFAULT_QUOTA_MAX_AGE
         minutes = int(item["age_s"] // 60)
         if item["summary"]:
-            label = ctx.t["th_stale_quota"] if item["age_s"] > DEFAULT_QUOTA_MAX_AGE else ctx.t["th_quota_age"]
+            label = ctx.t["th_stale_quota"] if item["stale"] else ctx.t["th_quota_age"]
             item["summary"] += " · " + label % minutes
 
     families: list[dict[str, Any]] = []
@@ -167,7 +182,8 @@ async def _load_model_choices(ctx: AppContext, *, cached: bool = False) -> dict[
         else:
             cat = catalogs.get(fid, {})
             models = [
-                {"id": mid, "label": readable_model_name(mid, meta.get("label", ""))}
+                {"id": mid, "label": readable_model_name(mid, meta.get("label", "")),
+                 "efforts": meta.get("efforts", [])}
                 for mid, meta in cat.items()
             ]
         families.append({
@@ -267,15 +283,19 @@ async def render_townhall(
     folders = _debate_folders(ctx)
     orch = ctx.orchestration
     # One extra row detects a next page without counting the entire history.
-    choices, sessions, schedules, objectives, orch_workspaces = await asyncio.gather(
+    choices, sessions, schedules, objectives, orch_workspaces, timings = await asyncio.gather(
         _load_model_choices(ctx, cached=True),
         asyncio.to_thread(ctx.townhall.store.list_sessions, limit=SESSION_PAGE + 1, offset=(sp - 1) * SESSION_PAGE),
         asyncio.to_thread(ctx.townhall.store.list_schedules),
         asyncio.to_thread(orch.list_objectives, OBJECTIVE_PAGE + 1, (op - 1) * OBJECTIVE_PAGE)
         if orch else asyncio.sleep(0, result=[]),
         asyncio.to_thread(orch.workspaces) if orch else asyncio.sleep(0, result=[]),
+        asyncio.to_thread(_recent_turn_times, ctx.townhall.store),
     )
     picker_i18n = {
+        "team": {key[5:]: value for key, value in ctx.t.items() if key.startswith("team_")},
+        "moderator": ctx.t["th_moderator"],
+        "timings": timings,
         "choose_family": ctx.t["th_choose_family"],
         "choose_model": ctx.t["th_choose_model"],
         "choose_family_first": ctx.t["th_choose_family_first"],
@@ -331,6 +351,7 @@ async def townhall_create(
     request: Request,
     csrf: str = Form(""),
     topic: str = Form(""),
+    desired_output: str = Form("", max_length=500),
     folder: str = Form(""),
     mode: str = Form("council"),
     rounds: int = Form(1),
@@ -351,6 +372,8 @@ async def townhall_create(
     topic_clean = topic.strip()
     if not topic_clean:
         raise HTTPException(400, "Topic is required.")
+    if desired_output.strip():
+        topic_clean += "\n\n" + desired_output.strip()
     _, ws_path = _resolve_folder(ctx, folder)
     use_demo = demo_mode == "1"
 

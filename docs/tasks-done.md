@@ -362,3 +362,17 @@ to these IDs; agents do not need to read it.
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night
 - [x] [DS-02] 2026-12-13 Paper and Night on every page of Huo
+
+### Team collaboration (TC)
+- [x] [TC-01] 2026-12-15 Reconcile active objectives beyond the history limit
+- [x] [TC-02] 2026-12-15 Serialize live refreshes and keep the latest state
+- [x] [TC-03] 2026-12-15 Retry partial synthesis
+- [x] [TC-04] 2026-12-15 Recover after restart
+- [x] [TC-05] 2026-12-15 Save before notifying
+- [x] [TC-06] 2026-12-15 Paginate and time history
+- [x] [TC-07] 2026-12-15 Share idle streams
+- [x] [TC-08] 2026-12-15 Append turns in place
+- [x] [TC-09] 2026-12-15 Refresh status and models
+- [x] [TC-10] 2026-12-15 Separate team navigation
+- [x] [TC-11] 2026-12-15 Build council wizard
+- [x] [TC-12] 2026-12-15 Explain team selection

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -14,6 +15,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from townhall import Participant, SessionConfig, render_markdown
 
 from .. import quotas
+from ..workflow_bridge import DEFAULT_QUOTA_MAX_AGE
 from ..task_store import UpdateInProgress
 from ..task_models import opencode_groups, readable_model_name
 from ..townhall_bridge import (
@@ -36,6 +38,10 @@ from ..townhall_bridge import (
 from .deps import CTX, AppContext
 
 router = APIRouter()
+_log = logging.getLogger(__name__)
+CATALOG_TTL = 30
+SESSION_PAGE = 6
+OBJECTIVE_PAGE = 8
 
 _DEMO_MODELS: dict[str, list[dict[str, str]]] = {
     "claude-code": [
@@ -107,20 +113,51 @@ def _filter_guest_pool(pool: Iterable[str], exclude_models: Iterable[str]) -> li
     return out
 
 
-async def _load_model_choices(ctx: AppContext) -> dict[str, Any]:
+async def _catalog(ctx: AppContext, *, cached: bool):
+    entry = ctx.townhall_catalog
+    if cached and entry and time.monotonic() - entry[0] < CATALOG_TTL:
+        return entry
     available = await asyncio.to_thread(ctx.runner.agents_available)
     cli_agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
-    oc_list, quota_views, *cats = await asyncio.gather(
+    oc_list, *cats = await asyncio.gather(
         asyncio.to_thread(ctx.opencode_models_fn) if not available.get("opencode") else asyncio.sleep(0, result=[]),
-        asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home),
         *(asyncio.to_thread(ctx.catalog_fn, a) for a in cli_agents),
     )
-    catalogs = dict(zip(cli_agents, cats, strict=True))
+    entry = (time.monotonic(), available, oc_list, dict(zip(cli_agents, cats, strict=True)))
+    ctx.townhall_catalog = entry
+    return entry
+
+
+async def _load_model_choices(ctx: AppContext, *, cached: bool = False) -> dict[str, Any]:
+    # Only the display catalog is cached. Quotas always come from the latest local readings.
+    catalog, quota_views = await asyncio.gather(
+        _catalog(ctx, cached=cached),
+        asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home),
+        return_exceptions=True,
+    )
+    errors = []
+    if isinstance(catalog, Exception):
+        if not cached:
+            raise catalog
+        _log.warning("Town Hall catalog unavailable (%s)", type(catalog).__name__)
+        errors.append(ctx.t["th_catalog_error"])
+        catalog = (time.monotonic(), dict.fromkeys(VALID_PROVIDERS, "missing"), [], {})
+    if isinstance(quota_views, Exception):
+        _log.warning("Town Hall quota readings unavailable (%s)", type(quota_views).__name__)
+        errors.append(ctx.t["th_quota_error"])
+        quota_views = []
+    loaded, available, oc_list, catalogs = catalog
     excluded = ctx.settings.townhall_guest_exclude
     go_models = _filter_guest_pool([m for m in oc_list if m.startswith("opencode-go/")], excluded)
     guest_all = _filter_guest_pool(oc_list, excluded)
     guest_pool = go_models or guest_all or _filter_guest_pool(DEFAULT_GUEST_POOL, excluded)
     quota_map = format_provider_quotas(quota_views)
+
+    for item in quota_map.values():
+        minutes = int(item["age_s"] // 60)
+        if item["summary"]:
+            label = ctx.t["th_stale_quota"] if item["age_s"] > DEFAULT_QUOTA_MAX_AGE else ctx.t["th_quota_age"]
+            item["summary"] += " · " + label % minutes
 
     families: list[dict[str, Any]] = []
     for fid in VALID_PROVIDERS:
@@ -144,6 +181,8 @@ async def _load_model_choices(ctx: AppContext) -> dict[str, Any]:
 
     return {
         "available": available,
+        "catalog_age": int(time.monotonic() - loaded),
+        "errors": errors,
         "catalogs": catalogs,
         "families": families,
         "quotas": quota_map,
@@ -218,13 +257,24 @@ async def render_townhall(
     orch_error: str = "",
     orch_form: dict[str, str] | None = None,
 ) -> HTMLResponse:
-    choices = await _load_model_choices(ctx)
+    def page_number(key: str) -> int:
+        value = request.query_params.get(key, "1")
+        if not value.isascii() or not value.isdecimal() or len(value) > 7 or int(value) < 1:
+            raise HTTPException(400, "Invalid page")
+        return int(value)
+
+    sp, op = page_number("sp"), page_number("op")
     folders = _debate_folders(ctx)
-    sessions = await asyncio.to_thread(ctx.townhall.store.list_sessions, limit=30)
-    schedules = await asyncio.to_thread(ctx.townhall.store.list_schedules)
     orch = ctx.orchestration
-    objectives = await asyncio.to_thread(orch.list_objectives, 30) if orch else []
-    orch_workspaces = await asyncio.to_thread(orch.workspaces) if orch else []
+    # One extra row detects a next page without counting the entire history.
+    choices, sessions, schedules, objectives, orch_workspaces = await asyncio.gather(
+        _load_model_choices(ctx, cached=True),
+        asyncio.to_thread(ctx.townhall.store.list_sessions, limit=SESSION_PAGE + 1, offset=(sp - 1) * SESSION_PAGE),
+        asyncio.to_thread(ctx.townhall.store.list_schedules),
+        asyncio.to_thread(orch.list_objectives, OBJECTIVE_PAGE + 1, (op - 1) * OBJECTIVE_PAGE)
+        if orch else asyncio.sleep(0, result=[]),
+        asyncio.to_thread(orch.workspaces) if orch else asyncio.sleep(0, result=[]),
+    )
     picker_i18n = {
         "choose_family": ctx.t["th_choose_family"],
         "choose_model": ctx.t["th_choose_model"],
@@ -236,6 +286,9 @@ async def render_townhall(
         "add_model": ctx.t["th_add_model"],
         "moderator_pick": ctx.t["th_moderator_pick"],
         "slot_label": ctx.t["th_slot_label"],
+        "statuses": {st: ctx.t["th_st_" + st] for st in ("completed", "failed", "cancelled", "interrupted", "running")},
+        "status_error": ctx.t["th_status_error"],
+        "status_updated": ctx.t["th_status_updated"],
     }
     return ctx.page(
         request,
@@ -243,7 +296,9 @@ async def render_townhall(
         "townhall",
         status_code=status_code,
         folders=folders,
-        sessions=sessions,
+        sessions=sessions[:SESSION_PAGE],
+        sp=sp, op=op, more_sessions=len(sessions) > SESSION_PAGE, more_objectives=len(objectives) > OBJECTIVE_PAGE,
+        catalog_age=choices["catalog_age"], choice_errors=choices["errors"],
         schedules=schedules,
         available=choices["available"],
         catalogs=choices["catalogs"],
@@ -258,7 +313,7 @@ async def render_townhall(
         go_count=len(choices["go_models"]),
         oc_count=len(choices["oc_models"]),
         active_count=ctx.townhall.active_count(),
-        objectives=objectives,
+        objectives=objectives[:OBJECTIVE_PAGE],
         orch_workspaces=orch_workspaces,
         orch_enabled=orch is not None,
         orch_error=orch_error,
@@ -533,6 +588,15 @@ async def api_townhall_list(ctx: AppContext = CTX):
     sessions = await asyncio.to_thread(ctx.townhall.store.list_sessions, limit=50)
     schedules = [s.to_dict() for s in await asyncio.to_thread(ctx.townhall.store.list_schedules)]
     return JSONResponse({"sessions": sessions, "schedules": schedules})
+
+
+@router.get("/api/townhall/status")
+async def api_townhall_status(ids: str, ctx: AppContext = CTX):
+    keys = list(dict.fromkeys(ids.split(",")))
+    if len(keys) > 50 or any(not key or len(key) > 128 for key in keys):
+        raise HTTPException(400, "Invalid session IDs")
+    statuses = await asyncio.to_thread(ctx.townhall.store.session_statuses, keys)
+    return JSONResponse({"statuses": statuses}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/townhall/{session_id}")

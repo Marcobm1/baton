@@ -32,7 +32,9 @@ import re
 import sqlite3
 import threading
 import time
+from collections import OrderedDict
 from collections.abc import Callable, Iterable
+from concurrent.futures import Future
 from contextlib import closing
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -309,8 +311,11 @@ class OrchestrationService:
         self._locks_guard = threading.Lock()
         self._planning: dict[str, float] = {}
         self._idle_sequences: dict[str, int] = {}
+        self._polls: OrderedDict[tuple[str, int], tuple[float, Future]] = OrderedDict()
+        self._poll_lock = threading.Lock()
         with closing(self._connect()) as conn, conn:
             conn.execute(_META_SQL)
+            conn.execute("CREATE INDEX IF NOT EXISTS huo_objectives_page ON huo_objectives(created_at DESC, objective_id DESC)")
 
     # ------------------------------------------------------------------ plumbing
     @staticmethod
@@ -969,10 +974,12 @@ class OrchestrationService:
                 log.warning("Advancing objective %s failed: %s", objective_id, type(exc).__name__)
 
     # ------------------------------------------------------------------- reading
-    def list_objectives(self, limit: int = 30) -> list[dict[str, Any]]:
+    def list_objectives(self, limit: int = 30, offset: int = 0) -> list[dict[str, Any]]:
         with closing(self._connect()) as conn:
             rows = conn.execute(
-                "SELECT * FROM huo_objectives ORDER BY created_at DESC LIMIT ?", (limit,),
+                """SELECT objective_id, workspace_label, created_at FROM huo_objectives o
+                   WHERE EXISTS (SELECT 1 FROM workflow_events e WHERE e.objective_id=o.objective_id)
+                   ORDER BY created_at DESC, objective_id DESC LIMIT ? OFFSET ?""", (limit, offset),
             ).fetchall()
         out = []
         for row in rows:
@@ -989,14 +996,50 @@ class OrchestrationService:
             })
         return out
 
-    def events(self, objective_id: str, after: int = 0) -> list[dict[str, Any]]:
+    @staticmethod
+    def _public_events(events) -> list[dict[str, Any]]:
         return [
-            {
-                "seq": ev.sequence, "at": ev.timestamp, "kind": ev.kind.value,
-                "actor": ev.actor_id, "reason": ev.reason,
-            }
-            for ev in self.journal.events(objective_id, after=max(0, after))
+            {"seq": ev.sequence, "at": ev.timestamp, "kind": ev.kind.value,
+             "actor": ev.actor_id, "reason": ev.reason}
+            for ev in events
         ]
+
+    def events(self, objective_id: str, after: int = 0) -> list[dict[str, Any]]:
+        return self._public_events(self.journal.events(objective_id, after=max(0, after)))
+
+    def stream_poll(self, objective_id: str, after: int):
+        """Share one read across tabs at the same cursor. Never cache approval decisions."""
+        key = (objective_id, after)
+        with self._poll_lock:
+            instant = time.monotonic()
+            entry = self._polls.get(key)
+            shared = entry is not None and (not entry[1].done() or instant - entry[0] < 0.1)
+            if shared:
+                future = entry[1]
+            else:
+                future = Future()
+                self._polls[key] = (instant, future)
+                self._polls.move_to_end(key)
+                if len(self._polls) > 128:
+                    self._polls.popitem(last=False)
+        if shared:
+            return future.result()
+        try:
+            update = self.journal.poll(objective_id, after=after)
+            if update is None:
+                raise OrchestrationError("Unknown objective.")
+            result = (self._public_events(update.events), update.state.value)
+        except BaseException as exc:
+            with self._poll_lock:
+                self._polls.pop(key, None)
+            future.set_exception(exc)
+            raise
+        future.set_result(result)
+        if len(result[0]) > 64:
+            with self._poll_lock:
+                if self._polls.get(key, (None, None))[1] is future:
+                    self._polls.pop(key)
+        return result
 
     def snapshot(self, objective_id: str) -> dict[str, Any]:
         """Everything the page shows, as plain JSON-safe data."""

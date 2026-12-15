@@ -59,3 +59,40 @@ def test_live_transcript_preserves_reader_and_batches_hidden_tab(chromium):
         expect(page.locator(".th-turn")).to_have_count(300)
     finally:
         page.close()
+
+
+def test_status_recovers_after_offline_without_refreshing_hidden_tabs(chromium):
+    browser, expect = chromium
+    page = browser.new_page()
+    try:
+        page.set_content("""
+          <script type="application/json" id="th-families-data">[]</script>
+          <script type="application/json" id="th-picker-i18n">
+            {"statuses":{"completed":"Done"},"status_error":"Offline","status_updated":"Updated"}
+          </script>
+          <div data-th-session="abc"><span class="th-pill is-running">Running</span></div>
+          <p id="th-list-sync" hidden></p>
+        """)
+        page.evaluate("""() => {
+          window.calls=[];
+          window.fetch=async url=>{
+            calls.push(url);
+            if(calls.length===1) throw Error("offline");
+            return {ok:true,json:async()=>({statuses:{abc:"completed"}})};
+          };
+          window.setTimeout=(fn,ms)=>{if(ms===10000)window.refresh=fn;};
+          window.hiddenTab=false;
+          Object.defineProperty(document,"hidden",{get:()=>window.hiddenTab});
+        }""")
+        page.add_script_tag(path=str(Path(__file__).parents[1] / "baton/static/townhall.js"))
+        page.evaluate("() => refresh()")
+        expect(page.locator("#th-list-sync")).to_have_text("Offline")
+        expect(page.locator(".th-pill")).to_have_text("Running")
+        page.evaluate("() => {window.hiddenTab=true;return refresh()}")
+        assert page.evaluate("calls") == ["/api/townhall/status?ids=abc"]
+        page.evaluate('() => {window.hiddenTab=false;document.dispatchEvent(new Event("visibilitychange"))}')
+        expect(page.locator(".th-pill.is-completed")).to_have_text("Done")
+        expect(page.locator("#th-list-sync")).to_contain_text("Updated")
+        assert page.evaluate("calls.length") == 2
+    finally:
+        page.close()

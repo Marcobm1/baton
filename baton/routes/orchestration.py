@@ -164,32 +164,35 @@ async def api_orchestration_events(objective_id: str, request: Request, after: i
     """Journal events as Server-Sent Events. `id:` is the journal sequence, so a
     reconnect (`Last-Event-ID`, or `?after=`) resumes exactly where it stopped."""
     svc = _svc(ctx)
-    await _snapshot(ctx, objective_id)   # 404 for an unknown objective
     cursor = max(0, int(after))
     raw_last = (request.headers.get("last-event-id") or "").strip()
     if raw_last.isdigit():
         cursor = max(cursor, int(raw_last))
 
+    try:
+        initial = await asyncio.to_thread(svc.stream_poll, objective_id, cursor)
+    except OrchestrationError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
     async def stream():
         nonlocal cursor
+        batch, state = initial
         last_sent = time.monotonic()
         while True:
             if await request.is_disconnected():
                 return
-            batch = await asyncio.to_thread(svc.events, objective_id, cursor)
             for ev in batch:
                 cursor = ev["seq"]
                 yield f"id: {ev['seq']}\nevent: journal\ndata: {json.dumps(ev, ensure_ascii=False)}\n\n"
                 last_sent = time.monotonic()
-            view = await asyncio.to_thread(svc.load, objective_id)
-            planning = svc.is_planning(objective_id)
-            if view.state.value in ("completed", "failed", "cancelled") and not planning and not batch:
-                yield f"event: end\ndata: {json.dumps({'state': view.state.value})}\n\n"
+            if state in ("completed", "failed", "cancelled") and not svc.is_planning(objective_id):
+                yield f"event: end\ndata: {json.dumps({'state': state})}\n\n"
                 return
             if time.monotonic() - last_sent >= SSE_KEEPALIVE:
                 yield ": keepalive\n\n"
                 last_sent = time.monotonic()
             await asyncio.sleep(SSE_POLL)
+            batch, state = await asyncio.to_thread(svc.stream_poll, objective_id, cursor)
 
     return StreamingResponse(
         stream(), media_type="text/event-stream",

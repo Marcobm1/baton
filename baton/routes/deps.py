@@ -82,6 +82,7 @@ class AppContext:
     find_codex_fn: Callable[[], str | None] = lambda: None
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
+    townhall_catalog: tuple | None = None
     orchestration: Any = None   # OrchestrationService (HU-03)
     keep_awake: Any = None      # KeepAwake (GN-153)
     sessions: Any = None        # SessionGeneration (GN-154)

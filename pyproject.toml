@@ -20,7 +20,7 @@ dependencies = [
   "psutil==7.2.2",
   "tzdata==2026.6",
   "pypdf==7.2.0",
-  "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@035b2ee4de6930fc1a1e09f5d4338de64992447a",
+  "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@19402c310e52fd97f20cd4a12b50765882723331",
 ]
 
 [project.optional-dependencies]

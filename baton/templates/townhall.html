@@ -56,11 +56,23 @@
       </li>
 {% endmacro %}
 
+{% macro history_nav(page, more, key, anchor, label) %}
+{% if page > 1 or more %}
+<nav class="th-actions" aria-label="{{ label }}">
+  {% if page > 1 %}<a class="btn ghost small" href="?sp={{ page - 1 if key == 'sp' else sp }}&amp;op={{ page - 1 if key == 'op' else op }}#{{ anchor }}">← {{ t.th_newer_page }}</a>{% endif %}
+  <span class="muted small">{{ t.th_page_number }} {{ page }}</span>
+  {% if more %}<a class="btn ghost small" href="?sp={{ page + 1 if key == 'sp' else sp }}&amp;op={{ page + 1 if key == 'op' else op }}#{{ anchor }}">{{ t.th_older_page }} →</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
 {# The form you use every time and the latest sessions share the first screen;
    rarely changed options and scheduling are folded. #}
 <div class="th-grid">
   <section class="th-card">
     <h2>{{ t.th_new }}</h2>
+    {% for error in choice_errors %}<p role="alert" class="warn">{{ error }}</p>{% endfor %}
+    {% if not choice_errors %}<p class="muted small">{{ t.th_catalog_age % catalog_age }}</p>{% endif %}
     <form class="th-form" method="post" action="/townhall" data-th-form data-draft="townhall-new">
       <input type="hidden" name="csrf" value="{{ csrf }}">
 
@@ -134,20 +146,13 @@
     </form>
   </section>
 
-  <section class="th-card">
+  <section class="th-card" id="th-history">
     <h2>{{ t.th_history }}</h2>
+    <p id="th-list-sync" class="muted small" role="status" hidden></p>
     {% if sessions %}
     <ul class="th-list">
-      {% for s in sessions[:6] %}{{ session_item(s) }}{% endfor %}
+      {% for s in sessions %}{{ session_item(s) }}{% endfor %}
     </ul>
-    {% if sessions|length > 6 %}
-    <details class="th-older">
-      <summary>{{ t.th_older % (sessions|length - 6) }}</summary>
-      <ul class="th-list">
-        {% for s in sessions[6:] %}{{ session_item(s) }}{% endfor %}
-      </ul>
-    </details>
-    {% endif %}
     {% else %}
     <div class="empty-state is-compact" data-empty-state="townhall">
       <span class="empty-icon" aria-hidden="true">{{ icon('townhall') }}</span>
@@ -159,6 +164,7 @@
       </div>
     </div>
     {% endif %}
+    {{ history_nav(sp, more_sessions, 'sp', 'th-history', t.th_history) }}
   </section>
 </div>
 
@@ -169,7 +175,7 @@
   <p class="muted small">{{ t.or_sub }}</p>
   {% if objectives %}
   <ul class="th-list">
-    {% for ob in objectives[:8] %}
+    {% for ob in objectives %}
     <li class="th-item">
       <div>
         <a href="/townhall/orchestrations/{{ ob.id }}"><strong class="orch-list-goal">{{ ob.goal[:160] }}</strong></a>
@@ -180,6 +186,7 @@
     {% endfor %}
   </ul>
   {% endif %}
+  {{ history_nav(op, more_objectives, 'op', 'orchestrations', t.or_title) }}
   <details class="th-sched-new"{% if not objectives or orch_error %} open{% endif %}>
     <summary>{{ t.or_new }}</summary>
     {% if orch_error %}<div class="orch-flash" role="alert" data-orch-create-error>{{ orch_error }}</div>{% endif %}

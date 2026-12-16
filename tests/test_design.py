@@ -36,7 +36,12 @@ def test_theme_switch_on_every_page(tmp_path, monkeypatch, lang):
         assert "/static/paper-night.css?v=" in head and "/static/fonts/poppins-400-latin.woff2" in head, path
         # The saved theme is applied by an inline script before the stylesheet loads.
         assert head.index('localStorage.getItem("baton-theme")') < head.index("/static/style.css"), path
-        assert "data-theme-choice=" not in page and page.count("data-theme-cycle") == 2, path
+        assert "data-theme-choice=" not in page
+        if path == "/chat":
+            assert page.count("data-theme-cycle") == 1
+            assert 'class="sidebar"' not in page and 'class="mobile-top"' not in page
+            continue
+        assert page.count("data-theme-cycle") == 2, path
         assert 'class="tab-bar"' in page and 'class="sidebar"' in page, path
     assert client.get("/static/theme.js").status_code == 200
 
@@ -267,7 +272,7 @@ def test_ui2_chat_full_height_layout_header_and_branch_badges(tmp_path, monkeypa
     assert '<body class="page-projects">' in home_html
 
     # Both Local and Agent views on /chat render the full-height UI-2 shell, slim topbar,
-    # ⋯ overflow menu, centred conversation column, bottom composer dock, and mobile drawer/tab bar.
+    # ⋯ overflow menu, centred conversation column, bottom composer dock, and mobile drawer.
     for path in ("/chat", "/chat?agent=gemini"):
         html = client.get(path).text
         assert '<body class="page-chat">' in html, path
@@ -282,7 +287,7 @@ def test_ui2_chat_full_height_layout_header_and_branch_badges(tmp_path, monkeypa
         assert "data-chat-scroll" in html and 'class="chat-column"' in html, path
         assert "data-chat-dock" in html and 'class="chat-dock-inner"' in html, path
         assert 'class="chat-sidebar"' in html and "data-sidebar-toggle" in html, path
-        assert 'class="tab-bar"' in html, path
+        assert 'class="tab-bar"' not in html and 'class="chat-home" href="/"' in html, path
         assert 'data-branch="ui-2-branch"' in html, path
 
     chat_css = (STATIC / "chat.css").read_text(encoding="utf-8")
@@ -575,6 +580,9 @@ def test_mobile_top_shows_section_title_on_every_section(tmp_path, monkeypatch, 
     monkeypatch.setattr(github.Hub, "load", no_projects)
     client = TestClient(create_app(Settings(data_dir=tmp_path, lang=lang, self_update=False)))
     for path, label in expected.items():
+        if path == "/chat":
+            assert 'class="chat-topbar-title"' in client.get(path).text
+            continue
         bar = _mobile_top(client.get(path).text)
         assert f'<span class="mobile-loc-cur">{label}</span>' in bar, (path, bar)
         assert 'class="brand-name"' not in bar, path

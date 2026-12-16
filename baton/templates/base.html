@@ -153,6 +153,7 @@
   {% include "_learn_top.html" %}
 {% else %}
 <div class="shell" data-needs-you="{{ needs_keys|join(' ') }}" data-needs-fmt="{{ t.needs_you_badge }}" data-needs-toast="{{ t.needs_you_toast }}" data-needs-open="{{ t.needs_you_open }}">
+  {% if not standalone_chat %}
   <aside class="sidebar">
     <div class="side-top">
       <a class="brand" href="/" title="{{ title }}">
@@ -205,12 +206,13 @@
       </button>
     </div>
   </header>
+  {% endif %}
 {% endif %}
 
   {% if code_stale() %}<a class="stale-code" href="/machines#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
   <main>{% endif %}{% block main %}{% endblock %}{% if not live_only %}</main>
 
-  {% if nav != 'learn' %}
+  {% if nav != 'learn' and not standalone_chat %}
   <nav class="tab-bar" aria-label="{{ t.nav_panel }}">
     {% for key, href, label in sections if key in tab_keys %}
     <a href="{{ href }}" {% if key == 'tasks' %}aria-label="{{ needs_label(key, label) }}" data-needs-label="{{ label }}" {% endif %}{% if nav == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == 'tasks' %}{{ needs_badge('tab-badge') }}{% endif %}</a>

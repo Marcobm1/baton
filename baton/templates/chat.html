@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set standalone_chat = true %}
 {% block title %}{{ t.chat_nav }} · {{ title }}{% endblock %}
 {# No automatic reload here: it would wipe a conversation in progress. #}
 {% block refresh %}{% endblock %}
@@ -23,10 +24,25 @@
 {% set suggestions = [t.chat_sug_arch, t.chat_sug_diff, t.chat_sug_plan] if is_agent else [t.chat_sug_explain, t.chat_sug_review, t.chat_sug_ideas] %}
 <div class="chat-shell" data-chat-shell>
   <aside id="chat-sidebar" class="chat-sidebar" aria-label="{{ t.chat_history }}">
+    <div class="chat-tools">
+      <a class="chat-home" href="/" title="{{ t.projects }}">
+        <img src="/static/huo-icon.svg?v={{ css_v }}" width="24" height="24" alt="">
+        {{ title }}
+      </a>
+      <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}">{{ icon('search') }}</button>
+      {{ conn_status('sidebar') }}
+      <button type="button" class="theme-cycle" data-theme-cycle
+              data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
+              data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
+              aria-label="{{ t.theme }}" title="{{ t.theme }}">
+        <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
+      </button>
+    </div>
     <div class="chat-sidebar-head">
       <button type="button" class="btn ghost small chat-new-wide" data-sidebar-new>{{ icon('plus') }} {{ t.chat_new }}</button>
       <input type="search" class="thread-search" data-thread-search placeholder="{{ t.chat_search }}" aria-label="{{ t.chat_search }}">
     </div>
+    <h2 class="chat-recents">{{ t.chat_history }}</h2>
     <div class="thread-list" data-thread-list>
       {% if not threads %}
       <div class="thread-empty">
@@ -43,7 +59,9 @@
              {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}" data-confirm-setup="{{ oc.confirm_setup if oc.confirm_setup is defined else (oc.sandbox_setup or '') }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
-          <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('menu') }}</button>
+          <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
+          {{ conn_status('mobile') }}
+          <a class="chat-exit" href="/" aria-label="{{ t.projects }}" title="{{ t.projects }}">{{ icon('projects') }}</a>
           <h2 class="chat-topbar-title" data-chat-title>{{ active_thread.title if active_thread and active_thread.title else t.chat_new }}</h2>
           <div class="chat-topbar-meta">
             <span class="chat-meta-chip" data-chat-folder-badge hidden></span>
@@ -214,7 +232,7 @@
               <p class="empty-body">{{ empty_text }}</p>
               <div class="chat-suggests">
                 {% for sug in suggestions %}
-                <button type="button" class="suggest-chip" data-suggest="{{ sug }}">{{ sug }} {{ icon('right') }}</button>
+                <button type="button" class="suggest-chip" data-suggest="{{ sug }}"><span>{{ sug }}</span> {{ icon('right') }}</button>
                 {% endfor %}
               </div>
             </div>

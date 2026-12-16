@@ -902,6 +902,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-16 (baton status compact)
 
 ### Log
+- 2026-12-15 (chatgpt): TC-04 and TC-08 added approved recovery and incremental live transcripts ([details](docs/team-roadmap.md#session-recovery)). Pinned Town Hall #46.
 - 2026-12-15 (chatgpt): TC-03 and TC-05 added partial result warnings, approved moderator retries and durable terminal events. Pinned Town Hall DV-02/03 ([notes](docs/team-roadmap.md#session-recovery)).
 - 2026-12-15 (chatgpt): TC-01 and TC-02 cover older objectives and overlapping updates. Pinned Town Hall DV-01. TC-01 to TC-30 added. Moved task details to docs/task-notes.md ([plan](docs/team-roadmap.md)).
 - 2026-12-14 (claude-code): GN-228. `subagents.py` (one place; Claude Code from stream-json, TODOs for Codex and Gemini), Claude task runs print stream-json read as text by `format_claude_log`, `Task.subagents`, two notices at most, threshold setting, task page line; GN-227 ticked.

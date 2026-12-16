@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
 updated: 2026-12-16
-updated_by: antigravity
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -128,9 +128,9 @@ links:
 - 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 
 ## Log
+- 2026-12-16 (codex): Chat owns its viewport, with a foldable history column and a centred start screen.
 - 2026-12-16 (claude): Form tokens survive restarts (a self-update made open pages' saves fail with 403, silently in the chat); the plan's Clear button restores the plan and says so when the save fails.
 - 2026-12-16 (claude): Local chat plan fixed (sent to the model each turn, `update_plan` with `[]` clears it, Clear button); tools cut off by Stop saved as failed; replace_messages keeps each message's time; local AI folder with full access and an internet switch.
 - 2026-12-16 (antigravity): Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 - 2026-12-15 (chatgpt): TC-06/07/09 added paged histories, shared polling and lighter status updates. Pinned Town Hall #47 ([measurements](docs/team-roadmap.md#history-measurements)).
-- 2026-12-15 (chatgpt): TC-04 and TC-08 added approved recovery and incremental live transcripts ([details](docs/team-roadmap.md#session-recovery)). Pinned Town Hall #46.

@@ -318,13 +318,22 @@
     var lastThreads = [];
     var opener = null;
 
+    // Desktop history is a column. Only the mobile overlay owns a Back entry.
+    var wide = window.matchMedia("(min-width: 960px)");
+    function syncHistory() {
+      var visible = wide.matches ? !shell.classList.contains("history-folded") : shell.classList.contains("sidebar-open");
+      toggleBtns.forEach(function (b) { b.setAttribute("aria-expanded", String(visible)); });
+    }
+
     // GN-152: Android Back closes the drawer (static/back.js).
     var backSync = window.BatonBack ? window.BatonBack.follow(function () { setOpen(false, true); }) : function () {};
+    wide.addEventListener("change", function () { setOpen(false, false); });
+    syncHistory();
     function setOpen(on, restoreFocus) {
       var open = !!on;
       shell.classList.toggle("sidebar-open", open);
       backSync(open);
-      toggleBtns.forEach(function (b) { b.setAttribute("aria-expanded", String(open)); });
+      syncHistory();
       if (open) {
         if (sidebarEl) void sidebarEl.offsetWidth;
         var first = newBtn || searchEl || (sidebarEl && sidebarEl.querySelector("a[href], button:not(:disabled), input"));
@@ -339,6 +348,11 @@
     }
     toggleBtns.forEach(function (b) {
       b.addEventListener("click", function () {
+        if (wide.matches) {
+          shell.classList.toggle("history-folded");
+          syncHistory();
+          return;
+        }
         var opening = !shell.classList.contains("sidebar-open");
         if (opening) opener = b;
         setOpen(opening, !opening);
@@ -1627,8 +1641,6 @@
   var touchQuery = window.matchMedia ? window.matchMedia("(pointer: coarse), (hover: none)") : null;
   function isTouch() { return !!(touchQuery && touchQuery.matches); }
 
-  // Also keeps the phone tab bar out of the way while typing (html.composer-focus, style.css),
-  // so the header and the composer both fit above the keyboard.
   function bindComposerKeys(textarea, onSend) {
     if (!textarea) return;
     function hint() { textarea.setAttribute("enterkeyhint", isTouch() ? "enter" : "send"); }
@@ -1639,16 +1651,6 @@
       if (isTouch() && !e.ctrlKey && !e.metaKey) return;   // a new line
       e.preventDefault();
       onSend();
-    });
-    // Focusing the field hides the tab bar; it stays hidden while focus is anywhere in the dock
-    // (chips, their menu). The bar must neither come back when a chip takes focus from the
-    // field nor go away when a chip is tapped first: either moves the chip under the finger
-    // between touch start and click.
-    var root = document.documentElement;
-    var dock = textarea.closest("[data-chat-dock]") || textarea.form || textarea;
-    textarea.addEventListener("focus", function () { root.classList.add("composer-focus"); });
-    dock.addEventListener("focusout", function (e) {
-      if (!e.relatedTarget || !dock.contains(e.relatedTarget)) root.classList.remove("composer-focus");
     });
     // Tapping send must not blur the field, so the keyboard stays up after every message.
     var form = textarea.form;

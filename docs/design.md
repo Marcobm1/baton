@@ -540,3 +540,16 @@ The task history keeps search visible. Desktop filters open on demand and stay
 visible for filtered results. Mobile filters still open above the search bar.
 The chat start screen groups prompt suggestions and keeps permission controls
 in the composer. The shared accent follows the green in Huo's existing mark.
+
+## Standalone chat
+
+Like Learn, Chat has one navigation surface. The conversation list replaces
+the dashboard sidebar and phone tabs. The Huo mark opens Projects, and a
+Projects shortcut stays in the header when the history is out of view.
+Desktop folding affects only this page. On smaller screens the drawer keeps
+its Escape and Android Back behaviour. Only the mobile overlay owns a Back
+entry, so resizing cannot trap the user in an invisible drawer.
+
+Keep one composer for both states to preserve focus, drafts and attachments.
+On a new thread, extra space below it groups the prompts and editor. As soon
+as the welcome state disappears the transcript fills that space.

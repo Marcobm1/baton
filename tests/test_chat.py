@@ -43,7 +43,7 @@ def csrf_of(page: str) -> str:
 
 def test_page_without_models(client):
     page = client.get("/chat").text
-    assert 'href="/chat" aria-current="page"' in page and "models.json" in page
+    assert 'class="chat-home" href="/"' in page and "models.json" in page
     assert 'http-equiv="refresh"' not in page        # would wipe a conversation
 
 

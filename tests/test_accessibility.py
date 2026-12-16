@@ -194,8 +194,8 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 pw.expect(drawer_btn).to_have_attribute("aria-expanded", "false")
                 pw.expect(drawer_btn).to_be_focused()
             else:
-                # Desktop rail toggle on /chat stays independent from the chat history drawer.
-                rail_btn = page.locator(".sidebar [data-sidebar-toggle]")
+                # Folding desktop history never opens a mobile drawer.
+                rail_btn = page.locator(".chat .sidebar-toggle")
                 before = rail_btn.get_attribute("aria-expanded")
                 rail_btn.focus()
                 page.keyboard.press("Enter")

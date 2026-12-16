@@ -557,6 +557,9 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-plan-fold[open] .cc-plan-line::after { transform: rotate(-135deg); }
 .cc-plan-list { list-style: none; margin: 0; padding: .1rem .8rem .6rem; max-height: 14rem; overflow-y: auto;
   border-top: 1px solid var(--line); }
+.cc-plan-clear { display: block; margin: 0 .8rem .55rem auto; padding: .2rem .4rem; background: transparent; border: 0;
+  border-radius: 6px; color: var(--muted); font: inherit; font-size: var(--fs-sm, .85rem); cursor: pointer; }
+.cc-plan-clear:hover, .cc-plan-clear:focus-visible { color: var(--ink); background: var(--panel-2); }
 .cc-plan-item { display: flex; align-items: flex-start; gap: .55rem; padding: .28rem 0; color: var(--ink); }
 .cc-plan-mark { flex-shrink: 0; width: .82rem; height: .82rem; margin-top: .22rem; border-radius: 50%;
   border: 1.5px solid var(--muted); position: relative; }

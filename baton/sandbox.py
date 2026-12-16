@@ -742,6 +742,7 @@ def sandbox_check_docker_command(
     extra_env: dict[str, str] | None = None,
     docker_bin: str | None = None,
     read_only: bool = True,
+    network: str = "none",
 ) -> list[str]:
     """`docker run` argv for one owner-defined named check (GN-129).
 
@@ -755,9 +756,14 @@ def sandbox_check_docker_command(
     `run_command` (GN-181) uses this same container, so a command may change the
     chosen folder but nothing else and reach no network. On Linux it then runs as
     the host user, so `--cap-drop=ALL` can still write and files keep their owner.
+
+    `network="bridge"` is only for the local AI's own folder when the owner turned
+    its internet on (Docker's default network); everything else keeps `none`.
     """
     if not cmd:
         raise ValueError("A named check needs a command.")
+    if network not in ("none", "bridge"):
+        raise ValueError(f"Unsupported network for a check container: {network!r}")
     hardlinks = find_hardlinks(folder)
     if hardlinks:
         raise ValueError(f"Refusing sandbox mount with hardlinks in workspace: {', '.join(hardlinks)}")
@@ -766,7 +772,7 @@ def sandbox_check_docker_command(
     args = [
         exe, "run", "--rm", "-i", "--init",
         "--name", container_name,
-        "--network=none",
+        f"--network={network}",
         "--cap-drop=ALL",
         "--security-opt=no-new-privileges:true",
         f"--pids-limit={pids_limit}",

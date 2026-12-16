@@ -423,6 +423,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "kbd_hint": t["chat_kbd_hint"], "lang": lang,
         "agent_labels": dict(AGENTS),     # GN-166: the links between a chat and the one that carries it on
         "plan": t["ag_plan"], "plan_of": t["ag_plan_of"], "plan_done": t["ag_plan_done"],
+        "plan_clear": t["plan_clear"],
         "doc_reading": t["doc_reading"], "doc_cut": t["doc_cut"], "doc_pages": t["doc_pages"],
         "doc_of_context": t["doc_of_context"], "doc_tokens": t["doc_tokens"], "doc_err_broken": t["doc_err_broken"],
         "doc_too_much": t["doc_too_much"], "remove": t["tm_unlink"],
@@ -504,6 +505,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "lh_help_tools": t["lh_help_tools"], "lh_help_safety": t["lh_help_safety"],
             "lh_warn": t["lh_warn"], "lh_warn_folder": t["lh_warn_folder"],
             "lh_warn_abliterated": t["lh_warn_abliterated"],
+            # The local AI's own folder and its internet switch.
+            **{key: t[key] for key in ("lh_warn_local_ai", "lh_web", "lh_web_off", "lh_web_on")},
             "lh_running_tools": t["lh_running_tools"], "lh_waiting_perm": t["lh_waiting_perm"],
             "lh_rounds": t["lh_rounds"],
             "lbl_mode": t["lh_mode"], "lbl_preset": t["chat_preset"],
@@ -1471,6 +1474,7 @@ async def chat_harness_api(request: Request, model_id: str, ctx: AppContext = CT
     folder_key = str(body.get("folder") or "").strip()
     workspace: Path | None = None
     folder_label = ""
+    full_access = False
     if folder_key:
         folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
         folder = folders.get(folder_key)
@@ -1481,6 +1485,8 @@ async def chat_harness_api(request: Request, model_id: str, ctx: AppContext = CT
             path.mkdir(parents=True, exist_ok=True)
         workspace = Path(os.path.realpath(path))
         folder_label = folder["label"]
+        # Only the local AI's own folder, from the server's list: never the page's say-so.
+        full_access = folder.get("kind") == "local-ai"
 
     try:
         run = ctx.local_harness.create(
@@ -1489,6 +1495,10 @@ async def chat_harness_api(request: Request, model_id: str, ctx: AppContext = CT
             abliterated=abliterated,
             workspace=workspace,
             folder_label=folder_label,
+            # The plan the page shows, so the model can keep it true (it starts each turn without it).
+            plan=normalize_plan(body.get("plan")),
+            full_access=full_access,
+            open_web=full_access and body.get("open_web") is True,
         )
     except ToolError as exc:
         raise HTTPException(429, str(exc)) from exc

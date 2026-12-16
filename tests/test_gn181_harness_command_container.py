@@ -34,8 +34,8 @@ class FakeSandbox(CommandSandbox):
     def missing(self) -> list[dict[str, str]]:
         return list(self.steps)
 
-    def argv(self, folder: Path, command: str, container_name: str) -> list[str]:
-        real = super().argv(folder, command, container_name)
+    def argv(self, folder: Path, command: str, container_name: str, *, open_web: bool = False) -> list[str]:
+        real = super().argv(folder, command, container_name, open_web=open_web)
         self.argvs.append(real)
         return [sys.executable, str(FAKE_DOCKER), *real[1:]]
 

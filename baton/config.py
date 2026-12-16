@@ -133,6 +133,9 @@ class Settings:
     chat_scratch: str = ""
     # Folders outside any repository where agents may work (BATON_WORK_FOLDERS), as (name, path).
     work_folders: list[tuple[str, str]] = field(default_factory=list)
+    # The local AI's own folder (BATON_LOCAL_AI_FOLDER): there a local model's
+    # write_file and run_command run without asking. Empty = no such folder.
+    local_ai_folder: str = ""
     # Learn section (LE-01): course folder Baton only reads. Empty = no Learn section.
     learning_dir: str = ""
     # Windows Task Scheduler name restarted after native self-updates.
@@ -239,6 +242,7 @@ class Settings:
             owner_tag=normalize_owner_tag(os.environ.get("BATON_OWNER_TAG", "")),
             chat_scratch=os.environ.get("BATON_CHAT_SCRATCH", "").strip(),
             work_folders=parse_work_folders(os.environ.get("BATON_WORK_FOLDERS", "")),
+            local_ai_folder=os.environ.get("BATON_LOCAL_AI_FOLDER", "").strip().strip('"'),
             learning_dir=os.environ.get("BATON_LEARNING_DIR", "").strip().strip('"'),
             scheduled_task=os.environ.get("BATON_SCHEDULED_TASK", "Baton").strip() or "Baton",
             claude_home=Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"),

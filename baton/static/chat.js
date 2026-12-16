@@ -23,6 +23,8 @@
   var harnessRadios = root.querySelectorAll("[data-harness-mode]");
   var harnessFolderWrap = root.querySelector("[data-harness-folder-wrap]");
   var harnessFolderSel = root.querySelector("[data-harness-folder]");
+  // The local AI's own folder: its commands may get internet, per conversation (off by default).
+  var harnessWebSel = root.querySelector("[data-harness-web]");
   var harnessWarn = root.querySelector("[data-harness-warn]");
   var messages = [], threadId = "", busy = null, activeRunId = "", lastUsedTokens = 0;
 
@@ -170,7 +172,15 @@
     var key = notesFolder();
     if (key !== notesFor) { notesFor = key; notes.refresh(key); }
   }
-  var planView = BC.createPlanView(root.querySelector("[data-plan]"), T);
+  // The owner can clear a plan that no longer applies; the model is told the plan at each turn.
+  var planView = BC.createPlanView(root.querySelector("[data-plan]"), T, {
+    onClear: function () { if (busy) return; planView.set([]); persistThread(); }
+  });
+  function localAiOn() {
+    var opt = harnessOn() && harnessFolderSel && harnessFolderSel.options[harnessFolderSel.selectedIndex];
+    return !!(opt && opt.value && opt.hasAttribute("data-local-ai"));
+  }
+  function webOn() { return localAiOn() && !!(harnessWebSel && harnessWebSel.value === "on"); }
 
   var header = BC.initHeader({
     root: root,
@@ -240,9 +250,9 @@
     }
     var folderOpt = harnessFolderSel && harnessFolderSel.options[harnessFolderSel.selectedIndex];
     var hasFolder = !!(harnessFolderSel && harnessFolderSel.value);
-    var msg = hasFolder
-      ? (T.lh_warn_folder || "").replace("{folder}", folderOpt ? folderOpt.textContent : harnessFolderSel.value)
-      : (T.lh_warn || "");
+    var folderText = folderOpt ? folderOpt.textContent : (harnessFolderSel ? harnessFolderSel.value : "");
+    var msg = !hasFolder ? (T.lh_warn || "")
+      : (localAiOn() && T.lh_warn_local_ai ? T.lh_warn_local_ai : (T.lh_warn_folder || "")).replace("{folder}", folderText);
     var o = option();
     var ablit = !!(o && o.dataset.abliterated === "1");
     if (ablit && T.lh_warn_abliterated) msg += " " + T.lh_warn_abliterated;
@@ -366,6 +376,7 @@
     });
     sidebar.setActive(threadId);
     planView.set(th.plan);
+    if (harnessWebSel) harnessWebSel.value = "";   // internet in commands is turned on per conversation
     renderAll();
     showState();
     syncHarnessUi();
@@ -385,6 +396,7 @@
     header.setThread("", "");
     messages = [];
     planView.set([]);
+    if (harnessWebSel) harnessWebSel.value = "";   // a new conversation's commands start offline
     sidebar.setActive("");
     renderAll();
     updateContextMeter();
@@ -595,6 +607,7 @@
     modelSel.disabled = on;
     harnessRadios.forEach(function (r) { r.disabled = on; });
     if (harnessFolderSel) harnessFolderSel.disabled = on;
+    if (harnessWebSel) harnessWebSel.disabled = on;
     showState();
   }
 
@@ -667,6 +680,8 @@
           messages: buildPayloadMessages(),
           reasoning_effort: effortSel.value,
           folder: harnessFolderSel ? harnessFolderSel.value : "",
+          plan: planView.get(),     // a turn starts without it on the server: the model keeps it true
+          open_web: webOn(),        // only counts in the local AI's own folder (checked by the server)
           trace: !!m.trace
         })
       });
@@ -783,6 +798,13 @@
     } catch (e) {
       if (e.name === "AbortError") { m.meta = T.stopped; lastOutcome = "stopped"; }
       else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; }
+      // A tool cut off by Stop or an error never finishes: do not save it as still running.
+      (m.tools || []).forEach(function (t) {
+        if (t && (t.status === "in_progress" || t.status === "pending")) {
+          t.status = "failed";
+          t.output = (t.output ? t.output + "\n" : "") + (lastOutcome === "stopped" ? T.stopped : T.error);
+        }
+      });
     } finally {
       done = true;
       toolsView.clear();
@@ -996,6 +1018,7 @@
         }
       },
       { id: "folder", title: T.lbl_folder, select: harnessFolderSel, label: function () { return shortFolder(harnessFolderSel); }, isHidden: function () { return !harnessOn() || !harnessFolderSel; }, isLocked: function () { return !!busy; } },
+      { id: "web", title: T.lh_web, select: harnessWebSel, label: function () { return selectedLabel(harnessWebSel); }, tone: function () { return webOn() ? "warn" : ""; }, isHidden: function () { return !harnessWebSel || !localAiOn(); }, isLocked: function () { return !!busy; } },
       {
         id: "notes", title: T.notes, label: function () { return notes.label(); }, tone: function () { return notes.tone(); },
         renderPopover: function (body, close) { notes.renderPopover(body, close); }
@@ -1055,6 +1078,10 @@
       composer.sync();
       try { localStorage.setItem("baton-chat-harness-folder", harnessFolderSel.value); } catch (e) {}
     });
+  }
+  if (harnessWebSel) {
+    // Not remembered: each conversation starts without internet in its commands.
+    harnessWebSel.addEventListener("change", function () { composer.sync(); });
   }
   if (presetSel) {
     presetSel.addEventListener("change", function () {

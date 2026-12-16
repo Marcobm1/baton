@@ -309,12 +309,19 @@ class ChatHistory:
             ).fetchone()
             if row is None:
                 return None
+            # The page saves the whole list after every turn: a message that is still the
+            # same, at the same place, keeps the time it was first saved.
+            old = conn.execute(
+                "SELECT role, content, created_at FROM chat_messages WHERE thread_id = ? ORDER BY id",
+                (thread_id,),
+            ).fetchall()
             conn.execute("DELETE FROM chat_messages WHERE thread_id = ?", (thread_id,))
-            for role, content, reasoning, meta, tools_json in cleaned:
+            for i, (role, content, reasoning, meta, tools_json) in enumerate(cleaned):
+                kept = old[i] if i < len(old) and old[i]["role"] == role and old[i]["content"] == content else None
                 conn.execute(
                     """INSERT INTO chat_messages (thread_id, role, content, reasoning, meta, created_at, tools)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (thread_id, role, content, reasoning, meta, now, tools_json),
+                    (thread_id, role, content, reasoning, meta, kept["created_at"] if kept else now, tools_json),
                 )
             title = row["title"]
             if not title:

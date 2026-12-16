@@ -38,6 +38,9 @@ from ..worktree_cleanup import WorktreeCleanup
 
 _log = logging.getLogger(__name__)
 
+# The browser's key for the local AI's own folder (BATON_LOCAL_AI_FOLDER).
+LOCAL_AI_KEY = "local-ai"
+
 
 @dataclass
 class AppContext:
@@ -327,6 +330,13 @@ class AppContext:
             if path.is_dir()
         ]
         out.extend(self.work_folders())
+        if self.settings.local_ai_folder:
+            # The local AI's own folder: a local model writes and runs commands
+            # there without asking (the chat harness checks the kind).
+            local_ai = Path(self.settings.local_ai_folder).expanduser()
+            if local_ai.is_dir():
+                out.append({"key": LOCAL_AI_KEY, "label": f"{self.t['lh_local_ai']} ({local_ai})",
+                            "path": local_ai, "branch": _git_branch(local_ai), "kind": "local-ai"})
         if self.settings.chat_scratch:
             scratch = Path(self.settings.chat_scratch)
             out.append({

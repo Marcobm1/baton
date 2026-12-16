@@ -2574,9 +2574,11 @@
   // ("2 of 5 · running the tests"), the whole checklist when opened. It only
   // shows what the agent reported; nothing here runs anything.
   // `opts.itemAction(entry, li)` may add a control to each item (CH-07: send it to a worker).
+  // `opts.onClear()` adds a button that lets the owner clear a plan that no longer applies.
   function createPlanView(box, T, opts) {
     var entries = [];
     var itemAction = opts && opts.itemAction;
+    var onClear = opts && opts.onClear;
     function render() {
       if (!box) return;
       var open = !!(box.firstChild && box.firstChild.open);
@@ -2606,6 +2608,12 @@
         list.appendChild(item);
       });
       fold.appendChild(list);
+      if (onClear) {
+        var clear = el("button", "cc-plan-clear", T.plan_clear || "Clear the plan");
+        clear.type = "button";
+        clear.addEventListener("click", function () { onClear(); });
+        fold.appendChild(clear);
+      }
       box.appendChild(fold);
     }
     return {

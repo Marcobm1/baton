@@ -19,7 +19,6 @@ import contextlib
 import hashlib
 import logging
 import re
-import secrets
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -39,7 +38,16 @@ from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
 from .guard_watch import GuardWatch, default_roots
 from .background import Steps, secret_values
-from .auth import COOKIE_NAME, LoginRateLimiter, SessionGeneration, safe_next_path, verify_session_token
+from .auth import (
+    COOKIE_NAME,
+    CSRF_TOKEN_FILE,
+    LOGIN_CSRF_TOKEN_FILE,
+    LoginRateLimiter,
+    SessionGeneration,
+    safe_next_path,
+    stable_token,
+    verify_session_token,
+)
 from .chat_history import ChatHistory
 from .config import Settings, work_folder_slug
 from .github import Hub
@@ -388,10 +396,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
 
     templates = Jinja2Templates(directory=HERE / "templates")
     # Anti-CSRF: a random value that only pages served by Baton know. A form
-    # posted from any other website can't include it, so it is rejected.
-    csrf_token = secrets.token_urlsafe(32)
+    # posted from any other website can't include it, so it is rejected. Kept in
+    # the data folder so a restart (every self-update) does not break open pages.
+    csrf_token = stable_token(settings.data_dir, CSRF_TOKEN_FILE)
     # Separate token for /login so an unauthenticated page never exposes csrf_token.
-    login_csrf = secrets.token_urlsafe(32)
+    login_csrf = stable_token(settings.data_dir, LOGIN_CSRF_TOKEN_FILE)
     access_key = settings.access_key
     auth_enabled = bool(access_key)
     # GN-154: "Sign out every other device" on /machines bumps this number.

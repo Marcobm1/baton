@@ -8,7 +8,6 @@ back to the model at each turn, and the model (or the owner) can clear it.
 from __future__ import annotations
 
 import json
-import os
 import time
 from pathlib import Path
 

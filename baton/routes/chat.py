@@ -289,21 +289,30 @@ async def chat_page(
     if not model and active_thread and active_thread["agent"] == "local" and active_thread["model"]:
         model = active_thread["model"]
 
-    threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
-    view =await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
-    ids = [m["id"] for m in view["models"]]
-    running = [m["id"] for m in view["models"] if m["status"] in ("running", "external")]
-    selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
+    is_agent = agent in ("opencode", "gemini", "claude-code", "codex")
+    view: dict = {"models": [], "groups": [], "config": {"path": ""}}
+    selected = ""
+    local_folders: list = []
     oc: dict = {"available": False, "groups": [], "folders": [], "sandbox_ready": False, "sessions": [], "model_labels": {}}
-    if agent == "opencode" and ctx.find_opencode_fn():
-        oc_list, folders, setup, confirm_setup = await asyncio.gather(
+    if not is_agent:
+        threads, view, local_folders = await asyncio.gather(
+            asyncio.to_thread(_list_threads, ctx, limit=60),
+            asyncio.to_thread(ctx.models.overview, ctx.settings.lang),
+            asyncio.to_thread(ctx.chat_folders),
+        )
+        ids = [m["id"] for m in view["models"]]
+        running = [m["id"] for m in view["models"] if m["status"] in ("running", "external")]
+        selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
+    elif agent == "opencode" and ctx.find_opencode_fn():
+        threads, oc_list, folders, setup, confirm_setup, active_families = await asyncio.gather(
+            asyncio.to_thread(_list_threads, ctx, limit=60),
             asyncio.to_thread(ctx.opencode_models_fn),
             asyncio.to_thread(ctx.chat_folders),
             asyncio.to_thread(ctx.agent_chats.sandbox_setup),
             # Confirm in the container with a cloud model also needs the sign-in (GN-179).
             asyncio.to_thread(ctx.agent_chats.confirm_setup, "opencode"),
+            asyncio.to_thread(ctx.models.active_families),
         )
-        active_families = {m["family_key"] for m in view["models"] if m["uses_gpu"]}
         oc_groups = opencode_groups(oc_list, ctx.t, active_families=active_families)
         oc = {"available": True, "groups": oc_groups,
               "model_labels": {m: readable_model_name(m) for g in oc_groups for m in g["models"]},
@@ -312,7 +321,8 @@ async def chat_page(
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
         if finder():
-            cat, folders, sessions, setup = await asyncio.gather(
+            threads, cat, folders, sessions, setup = await asyncio.gather(
+                asyncio.to_thread(_list_threads, ctx, limit=60),
                 asyncio.to_thread(ctx.catalog_fn, agent),
                 asyncio.to_thread(ctx.chat_folders),
                 asyncio.to_thread(ctx.agent_chats.sessions, agent),
@@ -329,8 +339,10 @@ async def chat_page(
                 "sandbox_setup": setup_text(ctx.t, setup),
                 "sessions": sessions,
             }
-    local_folders = await asyncio.to_thread(ctx.chat_folders) if agent == "local" else []
-    is_agent = agent in ("opencode", "gemini", "claude-code", "codex")
+        else:
+            threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
+    else:
+        threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
     container_confirm = agent in CONTAINER_CONFIRM_AGENTS   # GN-180: "On this computer" is a third mode
     can_chat = bool(
         oc["available"] and oc["folders"] and (agent == "opencode" or oc["groups"])
@@ -341,7 +353,7 @@ async def chat_page(
             local_folders if agent == "local"
             else (oc["folders"] if oc["available"] else await asyncio.to_thread(ctx.chat_folders))
         )
-        if agent != "local" and view["models"]:
+        if agent != "local" and ctx.models.has_configured():
             alt_agents.append({"id": "local", "label": ctx.t["ag_local"]})
         if has_folders:
             for ag_id, label_key, finder in (

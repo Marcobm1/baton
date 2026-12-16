@@ -40,17 +40,48 @@ def usable(course: Course) -> bool:
     return bool(course.title or course.subjects)
 
 
-def _signature(root: Path) -> tuple:
-    """Names, sizes and modification times of every file, skipping hidden folders (.git)."""
-    found = []
-    for folder, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-        for name in sorted(files):
-            try:
-                info = os.stat(os.path.join(folder, name))
-            except OSError:  # silent: a file removed while walking; the next check sees it gone
+_COURSE_ROOT_FILES = ("course.yml", "requirements-run.txt")
+_COURSE_DIRS = ("library", "subjects")
+
+
+def _scan_dir(folder: Path, found: list[tuple[str, str, int, int]]) -> None:
+    """Recursively collect (folder, name, size, mtime_ns) via os.scandir, skipping hidden entries."""
+    try:
+        entries = sorted(os.scandir(folder), key=lambda e: e.name)
+    except OSError:  # silent: folder removed or unreadable while scanning; next check sees it
+        return
+    folder_str = str(folder)
+    subdirs: list[Path] = []
+    for entry in entries:
+        if entry.name.startswith("."):
+            continue
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                subdirs.append(Path(entry.path))
                 continue
-            found.append((folder, name, info.st_size, info.st_mtime_ns))
+            info = entry.stat(follow_symlinks=True)
+        except OSError:  # silent: a file removed while walking; the next check sees it gone
+            continue
+        found.append((folder_str, entry.name, info.st_size, info.st_mtime_ns))
+    for sub in subdirs:
+        _scan_dir(sub, found)
+
+
+def _signature(root: Path) -> tuple:
+    """Names, sizes and modification times of course inputs (course.yml, library/, subjects/)."""
+    found: list[tuple[str, str, int, int]] = []
+    root_str = str(root)
+    for name in _COURSE_ROOT_FILES:
+        path = root / name
+        try:
+            info = os.stat(path)
+        except OSError:  # silent: optional file (e.g. requirements-run.txt) may not exist
+            continue
+        found.append((root_str, name, info.st_size, info.st_mtime_ns))
+    for sub in _COURSE_DIRS:
+        sub_path = root / sub
+        if sub_path.is_dir():
+            _scan_dir(sub_path, found)
     return tuple(found)
 
 
@@ -93,7 +124,10 @@ class CourseCache:
             root = Path(self.folder)
             signature = _signature(root) if root.is_dir() else None
             if self._course is None or signature != self._signature:
-                self._course = self._loader(self.folder)
+                if self._loader is load_course:
+                    self._course = load_course(self.folder, check_warnings=False)
+                else:
+                    self._course = self._loader(self.folder)
                 self._signature = signature
             self._checked = now
             return self._course
@@ -210,6 +244,10 @@ def citations(course: Course, titles: dict[str, str]) -> dict[tuple[str, str], l
 
     A citation in topic.yml ``resources`` is the topic itself; one in a part, the
     reading check, the exercises or the quiz terms adds that place under the topic."""
+    cache_key = ("citations", titles.get("reading-check", ""), titles.get("exercises", ""), titles.get("quiz", ""))
+    cached = course._derived.get(cache_key)
+    if cached is not None:
+        return cached
     found: dict[tuple[str, str], dict[str, Citation]] = {}
 
     def cite(ref: Reference, who: Citation, place: tuple[str, str] | None = None) -> None:
@@ -242,13 +280,19 @@ def citations(course: Course, titles: dict[str, str]) -> dict[tuple[str, str], l
             for question in topic.quiz:
                 for term in question.terms:
                     cite(Reference("", term), who(), (titles["quiz"], f"{base}/phase/quiz"))
-    return {key: list(by_url.values()) for key, by_url in found.items()}
+    result = {key: list(by_url.values()) for key, by_url in found.items()}
+    course._derived[cache_key] = result
+    return result
 
 
 def topic_resources(course: Course, topic: Topic) -> list[tuple[Reference, Entry]]:
     """The library entries of a topic: topic.yml ``resources`` first, then what its text cites.
 
     Glossary terms are not resources (they have their popovers); each entry once."""
+    cache_key = ("topic_resources", topic.subject, topic.id)
+    cached = course._derived.get(cache_key)
+    if cached is not None:
+        return cached
     out: list[tuple[Reference, Entry]] = []
     seen: set[tuple[str, str]] = set()
     for ref in topic.references():
@@ -258,6 +302,7 @@ def topic_resources(course: Course, topic: Topic) -> list[tuple[Reference, Entry
         if isinstance(found, Entry):
             seen.add((ref.kind, ref.id))
             out.append((ref, found))
+    course._derived[cache_key] = out
     return out
 
 
@@ -285,22 +330,28 @@ def _facet(value: Any) -> str:
 
 def library_rows(course: Course, kind: str) -> list[Row]:
     """The rows of one list. The glossary in alphabetical order of the shown name; the rest as written."""
+    cache_key = ("library_rows", kind, course.language)
+    cached = course._derived.get(cache_key)
+    if cached is not None:
+        return cached
     if kind == "glossary":
         rows = []
         for term in course.library.glossary.values():
             first, _ = term_names(term, course.language)
             rows.append(Row(term.id, first, library_url("", term.id), search_text(term.es, term.en, term.id),
                             {}, term=term))
-        return sorted(rows, key=lambda r: (search_text(r.title), r.id))
-    out = []
-    for entry in kind_entries(course, kind):
-        f = entry.fields
-        facets = {name: _facet(f.get(name)) for name in FILTER_FIELDS.get(kind, ())}
-        if kind == "resources":
-            facets["kind"] = entry.kind
-        search = search_text(entry.title, entry.id, f.get("authors"), f.get("author"), f.get("tags"),
-                             f.get("keywords"))
-        out.append(Row(entry.id, entry.title, library_url(entry.kind, entry.id), search, facets, entry=entry))
+        out = sorted(rows, key=lambda r: (search_text(r.title), r.id))
+    else:
+        out = []
+        for entry in kind_entries(course, kind):
+            f = entry.fields
+            facets = {name: _facet(f.get(name)) for name in FILTER_FIELDS.get(kind, ())}
+            if kind == "resources":
+                facets["kind"] = entry.kind
+            search = search_text(entry.title, entry.id, f.get("authors"), f.get("author"), f.get("tags"),
+                                 f.get("keywords"))
+            out.append(Row(entry.id, entry.title, library_url(entry.kind, entry.id), search, facets, entry=entry))
+    course._derived[cache_key] = out
     return out
 
 
@@ -313,13 +364,20 @@ class Filters:
     """What the list's form asks for: the text and one value per field (``""`` is any)."""
     text: str = ""
     chosen: dict[str, str] = field(default_factory=dict)
+    _words_cache: tuple[str, list[str]] | None = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def words(self) -> list[str]:
-        return search_text(self.text).split()
+        cached = self._words_cache
+        if cached is not None and cached[0] == self.text:
+            return cached[1]
+        words = search_text(self.text).split()
+        self._words_cache = (self.text, words)
+        return words
 
     def keeps(self, row: Row) -> bool:
-        if any(word not in row.search for word in self.words):
+        words = self.words
+        if words and any(word not in row.search for word in words):
             return False
         for name, wanted in self.chosen.items():
             have = row.facets.get(name, "")

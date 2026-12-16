@@ -42,12 +42,20 @@ def _directory_size(path: Path) -> int:
     return total
 
 
+PREVIEW_TTL = 60.0
+
+
 class WorktreeCleanup:
     def __init__(self, store: TaskStore, repos: LocalRepos, work_folders: list[Path]):
         self.store = store
         self.repos = repos
         self.work_folders = work_folders
         self._lock = threading.Lock()
+        self._preview_cache: tuple[float, int, str, tuple[int, int | None]] | None = None
+
+    def invalidate_preview(self) -> None:
+        with self._lock:
+            self._preview_cache = None
 
     def preferences(self) -> tuple[bool, int]:
         value = db.meta_value(self.store.dir, PREFERENCES_KEY)
@@ -68,8 +76,15 @@ class WorktreeCleanup:
             raise ValueError("Invalid worktree retention")
         with self._lock:
             db.set_meta_value(self.store.dir, PREFERENCES_KEY, json.dumps([enabled, days]))
+            self._preview_cache = None
 
     def preview(self, days: int) -> tuple[int, int | None]:
+        rev = db.meta_value(self.store.dir, "workspace_tasks", "")
+        now = time.monotonic()
+        with self._lock:
+            cached = self._preview_cache
+            if cached is not None and now - cached[0] < PREVIEW_TTL and cached[1] == days and cached[2] == rev:
+                return cached[3]
         size = 0
         size_known = True
 
@@ -85,7 +100,10 @@ class WorktreeCleanup:
             self.store, self.repos, apply=False, finished_before=time.time() - days * DAY_SECONDS,
             work_folders=self.work_folders, on_candidate=measure,
         ))
-        return count, size if size_known else None
+        result = (count, size if size_known else None)
+        with self._lock:
+            self._preview_cache = (time.monotonic(), days, rev, result)
+        return result
 
     def _clean(self, days: int, now: float, source: str) -> int:
         count = 0
@@ -103,6 +121,7 @@ class WorktreeCleanup:
     def clean_now(self) -> int:
         with self._lock:
             _, days = self.preferences()
+            self._preview_cache = None
             return self._clean(days, time.time(), "manual")
 
     def tick(self, *, now: float | None = None) -> None:
@@ -120,4 +139,5 @@ class WorktreeCleanup:
                     (LAST_RUN_KEY, today),
                 ).rowcount
             if claimed:
+                self._preview_cache = None
                 self._clean(days, now, "daily")

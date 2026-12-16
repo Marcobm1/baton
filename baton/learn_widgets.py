@@ -77,6 +77,18 @@ def widget_file(topic: Topic, src: str) -> Path | None:
     return path
 
 
+def widget_stat(topic: Topic, src: str) -> tuple[Path, str] | None:
+    """Return (real path, ETag) for a servable widget, or None."""
+    path = widget_file(topic, src)
+    if path is None:
+        return None
+    try:
+        st = path.stat()
+    except OSError:     # silent: removed or locked between the check and the stat
+        return None
+    return path, f'W/"{st.st_mtime_ns:x}-{st.st_size:x}"'
+
+
 def read_widget(topic: Topic, src: str) -> bytes | None:
     """The widget's bytes as written, or None (the route answers 404)."""
     path = widget_file(topic, src)

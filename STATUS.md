@@ -4,8 +4,8 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
-updated: 2026-12-15
-updated_by: chatgpt
+updated: 2026-12-16
+updated_by: antigravity
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -16,6 +16,7 @@ links:
 ---
 
 ## Done recently
+- 2026-12-16: Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
 - 2026-12-14: A task whose agent opens subagents sends one Telegram notice (count, models, 5-hour and weekly quota) and at most one more past a threshold; the task page shows how many and the peak ([notes](docs/subagent-notices.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
@@ -126,9 +127,9 @@ links:
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).
 
 ## Log
+- 2026-12-16 (antigravity): Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 - 2026-12-15 (chatgpt): TC-06/07/09 added paged histories, shared polling and lighter status updates. Pinned Town Hall #47 ([measurements](docs/team-roadmap.md#history-measurements)).
 - 2026-12-15 (chatgpt): TC-04 and TC-08 added approved recovery and incremental live transcripts ([details](docs/team-roadmap.md#session-recovery)). Pinned Town Hall #46.
 - 2026-12-15 (chatgpt): TC-03 and TC-05 added partial result warnings, approved moderator retries and durable terminal events. Pinned Town Hall DV-02/03 ([notes](docs/team-roadmap.md#session-recovery)).
 - 2026-12-15 (chatgpt): TC-01 and TC-02 cover older objectives and overlapping updates. Pinned Town Hall DV-01. TC-01 to TC-30 added. Moved task details to docs/task-notes.md ([plan](docs/team-roadmap.md)).
-- 2026-12-14 (claude-code): GN-228. `subagents.py` (one place; Claude Code from stream-json, TODOs for Codex and Gemini), Claude task runs print stream-json read as text by `format_claude_log`, `Task.subagents`, two notices at most, threshold setting, task page line; GN-227 ticked.

@@ -256,6 +256,35 @@ class ProgressStore:
                 touch(found.subject, found.topic, found.finished_at or found.started_at)
         return snap
 
+    def topic_snapshot(self, subject: str, topic: str) -> Snapshot:
+        """Stored rows for one topic (avoids scanning every topic on part/topic pages)."""
+        snap = Snapshot()
+
+        def touch(at: float | None) -> None:
+            if at and at > snap.activity.get((subject, topic), 0.0):
+                snap.activity[(subject, topic)] = at
+
+        with db.connect(self.data_dir) as conn:
+            for row in conn.execute("SELECT kind, item, done_at FROM learn_marks WHERE subject=? AND topic=?",
+                                    (subject, topic)):
+                snap.marks[(subject, topic, row["kind"], row["item"])] = row["done_at"]
+                touch(row["done_at"])
+            for row in conn.execute(
+                "SELECT question, chosen, correct, answered_at, attempt FROM learn_answers "
+                "WHERE subject=? AND topic=? ORDER BY answered_at, id",
+                (subject, topic),
+            ):
+                snap.last[(subject, topic, row["question"])] = _answer(row)
+                touch(row["answered_at"])
+            for row in conn.execute(
+                "SELECT * FROM learn_quiz_attempts WHERE subject=? AND topic=? ORDER BY started_at, id",
+                (subject, topic),
+            ):
+                found = _attempt(row)
+                snap.attempts.setdefault((subject, topic), []).append(found)
+                touch(found.finished_at or found.started_at)
+        return snap
+
     def export(self) -> dict:
         """Every stored row as plain JSON, with readable times. Ids that left the content stay in."""
         with db.connect(self.data_dir) as conn:

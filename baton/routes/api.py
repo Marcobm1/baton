@@ -68,14 +68,15 @@ async def api_projects(refresh: int = 0, ctx: AppContext = CTX):
 
 @router.get("/api/quotas")
 async def api_quotas(ctx: AppContext = CTX):
-    await asyncio.to_thread(ctx.refresh_go)
-    return JSONResponse({"windows": quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)})
+    ctx.refresh_go()
+    windows = await asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home)
+    return JSONResponse({"windows": windows})
 
 
 @router.get("/api/tasks")
 async def api_tasks(ctx: AppContext = CTX):
     """Where the tasks stand, for read-only helpers such as the Telegram assistant (GN-209)."""
-    tasks = await asyncio.to_thread(ctx.runner.store.all)
+    tasks = await asyncio.to_thread(ctx.runner.store.api_overview, FINISHED_SHOWN)
     return JSONResponse(tasks_overview(tasks, ctx.runner.queue_info(tasks)))
 
 

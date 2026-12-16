@@ -915,7 +915,7 @@
       return;
     }
     streaming = true;
-    if (event.detail === "pulse" || event.detail === "marks" || (event.detail === "approvals" && !document.getElementById("projects-live"))) return;
+    if (event.detail === "connected" || event.detail === "pulse" || event.detail === "marks" || (event.detail === "approvals" && !document.getElementById("projects-live"))) return;
     if (inflight) changeQueued = true;
     else schedule(100);
   });

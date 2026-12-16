@@ -179,6 +179,29 @@ class Submissions:
             rows = conn.execute("SELECT * FROM learn_submissions ORDER BY submitted_at, id").fetchall()
         return [_submission(r) for r in rows]
 
+    def status_keys(self, subject: str = "", topic: str = "") -> tuple[set[tuple[str, str, str, str]], set[tuple[str, str, str, str]]]:
+        """Return (sent_keys, corrected_keys) without fetching answer/code/output/correction blobs."""
+        where: list[str] = []
+        args: list[str] = []
+        if subject:
+            where.append("subject=?")
+            args.append(subject)
+        if topic:
+            where.append("topic=?")
+            args.append(topic)
+        sql = "SELECT subject, topic, kind, item, status FROM learn_submissions"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sent: set[tuple[str, str, str, str]] = set()
+        corrected: set[tuple[str, str, str, str]] = set()
+        with db.connect(self.data_dir) as conn:
+            for row in conn.execute(sql, args):
+                key = (row["subject"], row["topic"], row["kind"], row["item"])
+                sent.add(key)
+                if row["status"] == "corrected":
+                    corrected.add(key)
+        return sent, corrected
+
     def waiting(self, sub_id: int, reason: str) -> None:
         with db.connect(self.data_dir) as conn:
             conn.execute("UPDATE learn_submissions SET status='waiting', reason=? WHERE id=? AND status!='corrected'",

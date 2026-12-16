@@ -55,8 +55,10 @@
   <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" defer></script>
   {# GN-152: Android Back closes the overlay Huo drew (BatonBack, CloseWatcher). #}
   <script src="/static/back.js?v={{ css_v }}" defer></script>
+  {% if nav != 'learn' %}
   {# Keeps typed text in forms and chat composers (GN-107, docs/drafts.md). #}
   <script src="/static/drafts.js?v={{ css_v }}" data-restored="{{ t.draft_restored }}" data-discard="{{ t.draft_discard }}" defer></script>
+  {% endif %}
   {# GN-151: a tap says it was heard (2 px bar, submit buttons wait, "Still waiting for Huo…"). #}
   <script src="/static/pending.js?v={{ css_v }}" data-waiting="{{ t.nav_waiting }}" data-retry="{{ t.live_retry }}" data-stopped="{{ t.nav_stopped }}" defer></script>
   {# Updates the page parts marked data-live in place (GN-81, docs/live-updates.md). #}
@@ -66,7 +68,7 @@
    The badges show this count without scripts; static/needs-you.js leaves out what was seen. #}
 <body{% if nav %} class="page-{{ nav }}"{% endif %}>
 {% endif %}
-{% set needs_keys = needs_you_keys() if needs_you_keys is defined and (not live_only or nav == 'tasks') else [] %}
+{% set needs_keys = needs_you_keys() if needs_you_keys is defined and nav != 'learn' and (not live_only or nav == 'tasks') else [] %}
 {% macro icon(name) -%}
 <svg class="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
      stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -251,6 +253,7 @@
     <button type="button" class="btn ghost" data-why-close>{{ t.conn_why_close }}</button>
   </div>
 </dialog>
+{% if nav != 'learn' %}
 {# GN-155: the one "Later" menu, opened by any [data-snooze-open] button (static/needs-you.js).
    Outside every live part and every list, so a swap never closes it and a list's
    overflow never clips it. Per device, like the seen state. #}
@@ -264,9 +267,11 @@
   <button type="button" role="menuitem" data-snooze-for="change">{{ t.snooze_change }}</button>
   <button type="button" role="menuitem" data-snooze-for="dismiss">{{ t.snooze_dismiss }}</button>
 </div>
+{% endif %}
 <script src="/static/theme.js?v={{ css_v }}" defer></script>
-
+{% if nav != 'learn' %}
 <script src="/static/needs-you.js?v={{ css_v }}" defer></script>
+{% endif %}
 <dialog id="workspace-jump" aria-label="{{ t.jump }}" data-error="{{ t.jump_error }}"
         data-project="{{ t.projects }}" data-task="{{ t.tasks_nav }}" data-history="{{ t.search_tasks }}"
         data-new="{{ t.task_button }}" data-wait="{{ t.jump_wait }}">

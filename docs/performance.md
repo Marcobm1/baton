@@ -53,3 +53,73 @@ caching since the 2026-11-29 review): the 19 files the pages load weigh 318 KB,
 - `/machines` still runs `nvidia-smi` once per poll (~47 ms): that is the live
   GPU reading the page shows.
 - `/` depends on GitHub (cached `BATON_CACHE_SECONDS`); not measurable offline.
+
+---
+
+# Full-app performance pass (2026-12-16)
+
+End-to-end profiling and optimization pass across every slow section of Huo: Learn, SQLite/Tasks, Quotas/Usage, Machines/Docker/Chat, GitHub Hub, middleware/static assets, and browser live-reload.
+
+## Main bottlenecks found
+
+1. **Learn course loading & page rendering (`learning.py`, `learn_pages.py`, `learn_render.py`, `learn_review.py`, `routes/learn.py`)**
+   - `yaml.SafeLoader` (pure Python) parsed ~90 YAML files and front matter on every cold course load, plus double file reads and quadratic line-number lookups; `Library.find()` did linear scans; `PartRenderer` re-rendered static Markdown/widgets/math on every request; `CourseCache._signature()` walked unrelated files (e.g. `STATUS.md`, `reviews/`).
+   - `base.html` ran `needs_you_keys()` (SQLite query) and loaded `drafts.js` + `needs-you.js` even on Learn pages where the badge is hidden.
+2. **SQLite full-table scans & redundant reads (`db.py`, `task_store.py`, `routes/tasks.py`, `routes/projects.py`, `runner.py`)**
+   - Missing composite indexes on `tasks`, `chat_messages`, `learn_answers`, and `learn_review_log`.
+   - `store.all()` loaded and JSON-decoded every task row on `/p/{pid}?tab=map`, `/tasks/new`, `/api/tasks`, and queue checks; `maybe_waiting_on_owner()` ran `SELECT *` twice per `/tasks/{id}` page; `GET /tasks/{id}` re-read and re-parsed multi-megabyte log files on every open.
+   - `GET /api/workspace/marks` executed a write `DELETE` on every poll; `Ranking.record_task()` opened a write transaction even for already-indexed tasks.
+3. **Log scanning, Docker probes & machine polling (`quotas.py`, `usage.py`, `sandbox.py`, `machines.py`, `models.py`, `worktree_cleanup.py`, `routes/chat.py`, `routes/machines.py`)**
+   - `quotas.codex_windows()` read entire multi-megabyte session `.jsonl` files from start to end on every `/quotas` and `/api/quotas` hit instead of tail-reading from EOF.
+   - `usage.collect()` decoded every non-matching line of ~60 MiB of Claude/Codex JSONL logs in Python on every run (causing GIL contention with concurrent requests).
+   - `/chat?agent=claude-code` and `/chat?agent=opencode` spawned `docker` subprocesses and `LocalModels.overview()` (`nvidia-smi` + `psutil`) on every page load even when viewing a non-local agent.
+   - `/machines` and `/api/machines` walked every old worktree on every 5 s poll and ran nested `db.connect()` calls inside `AlertEngine.evaluate()`.
+4. **GitHub Hub, middleware & browser startup (`github.py`, `web.py`, `static/workspace-events.js`, `static/live.js`, `static/learn.js`)**
+   - `Hub.load()` re-fetched `/contents/` and `STATUS.md` for every repo on TTL expiry even when GitHub's `pushed_at` and `default_branch` had not changed.
+   - Two `@app.middleware("http")` (`BaseHTTPMiddleware`) layers wrapped every response; `GZipMiddleware` ran at default level 9; self-hosted fonts lacked `immutable` caching.
+   - The browser SSE client fired an immediate refetch storm on initial `"connected"` right after SSR HTML had already rendered fresh data.
+
+## Key changes & cache-invalidation rules
+
+- **Learn:** switched to PyYAML `CSafeLoader` (with `SafeLoader` fallback), single-read YAML + O(1) lazy `Library._index`, block-only `MarkdownIt` in `_Reader`, regex `find_references()`, scoped `os.scandir` course signature, derived per-course caches (`Course._derived`) for rendered static part blocks/sections/citations/review-card metadata (keeping per-request CSRF and interactive check state dynamic), slim `Submissions.status_keys()`, single-topic `ProgressStore.topic_snapshot()`, parallel `asyncio.gather` DB reads, `ETag`/`304 Not Modified` on widgets, and skipping unused `needs_you` SQLite/JS on Learn pages.
+- **SQLite & Tasks:** added 8 additive indexes in `_migrate_schema`; cached resolved DB path; replaced `store.all()` with targeted queries (`for_repo`, `for_project`, `active_local`, `recent`, `api_overview`); narrowed `maybe_waiting_on_owner()` to 9 non-JSON columns and memoized it per HTTP request via `request.state`; tail-read `log_tail()` from EOF in 64 KiB chunks; added a bounded (64-entry) `stat`-keyed log-view cache for `/tasks/{id}`; removed write-on-GET in `/api/workspace/marks` and added a read-only fast-path in `Ranking.record_task()`.
+- **Quotas, Usage & System Probes (stdlib-only preserved in `quotas.py`, `statusline.py`, `usage.py`):** EOF expanding-chunk tail-reading + `(path, mtime_ns, size)` cache in `quotas.codex_windows()`; C-speed binary jump-scanning (`bytes.find` / bytes regex) + `(path, mtime_ns, size)` per-file cache in `usage.py`; non-blocking background SWR `refresh_go()`; TTL cache (20 s hit / 5 s miss, keyed by executable and `subprocess.run` identity for test isolation) in `sandbox.py`; 4 s TTL on local machine refresh; 60 s revision-keyed cache on `WorktreeCleanup.preview()`; direct `.git/config` origin parsing in `LocalRepos`; lightweight `LocalModels.has_configured()` / `active_families()` and hoisted single-scan TCP listener lookup; skipped `models.overview()` on non-local `/chat` tabs; reused caller's SQLite connection in `AlertEngine.evaluate()`.
+- **Hub, Middleware & Frontend:** `Hub.load(force=False)` caches per-repo `(default_branch, pushed_at)` and skips `/contents/` + `STATUS.md` fetches for unchanged repos (`force=True` and `invalidate()` still refetch everything); parallelized `s.repos` and subproject listings; combined `X-Huo` + static `Cache-Control` (with `immutable` on `/static/fonts/`) into one pure-ASGI middleware and set `GZipMiddleware(compresslevel=5)`; fixed initial SSE `"connected"` vs reconnect `"ready"` so `/` and `/tasks` skip redundant startup refetches; pre-indexed DOM attributes and debounced `history.replaceState` in `learn.js`.
+
+## Before / after (reproducible local benchmark, median ms)
+
+Measured in-process on the same machine against `main` (`788837f`) vs this branch with identical synthetic fixtures (74-part real Learn course, 30 MiB Codex + 30 MiB Claude JSONL logs, 5.5 MiB task log, 8 worktrees / 2,400 files, 120 ms simulated `nvidia-smi` / Docker CLI, 12 repos at 35 ms RTT):
+
+| Benchmark | Before (ms) | After (ms) | Speedup | Change |
+|---|---:|---:|---:|---:|
+| `learn.load_course` (cold, 74 parts) | 4581.76 | 914.56 | 5.01× | −80.0% |
+| `learn.CourseCache._signature` | 4.54 | 3.75 | 1.21× | −17.4% |
+| `app.create_app` | 421.52 | 400.30 | 1.05× | −5.0% |
+| `GET /learn` | 53.71 | 23.22 | 2.31× | −56.8% |
+| `GET /learn/<subject>` | 49.16 | 23.97 | 2.05× | −51.2% |
+| `GET /learn/<subject>/<topic>` | 15.73 | 10.09 | 1.56× | −35.9% |
+| `GET /learn/<subject>/<topic>/<part>` | 34.78 | 17.86 | 1.95× | −48.6% |
+| `GET /learn/library/papers` | 29.91 | 15.52 | 1.93× | −48.1% |
+| `GET /learn/library/glossary` | 43.52 | 25.40 | 1.71× | −41.6% |
+| `GET /learn/library/glossary/<term>` | 15.73 | 5.37 | 2.93× | −65.9% |
+| `GET /learn/review` | 44.42 | 11.18 | 3.97× | −74.8% |
+| `GET /learn/search.json` | 19.49 | 12.59 | 1.55× | −35.4% |
+| `GET /learn/.../widget/cadena.html` (fresh 200; repeat now `304`) | 6.63 | 6.87 | 0.97× | +3.6% |
+| `GET /` (projects) | 22.78 | 21.03 | 1.08× | −7.7% |
+| `GET /p/Marcobm1/baton?tab=map` | 100.68 | 31.76 | 3.17× | −68.5% |
+| `GET /tasks` | 24.82 | 23.24 | 1.07× | −6.4% |
+| `GET /tasks/<id>` (5.5 MiB log) | 154.50 | 23.99 | 6.44× | −84.5% |
+| `GET /ranking` | 31.89 | 29.46 | 1.08× | −7.6% |
+| `GET /ranking/evidence` | 42.07 | 26.00 | 1.62× | −38.2% |
+| `GET /quotas` (30 MiB codex logs) | 32.28 | 11.62 | 2.78× | −64.0% |
+| `GET /api/quotas` (30 MiB codex logs) | 20.32 | 4.01 | 5.07× | −80.3% |
+| `GET /tasks/new` | 58.42 | 22.67 | 2.58× | −61.2% |
+| `GET /machines` (warm, 2,400 wt files + GPU) | 198.86 | 26.50 | 7.50× | −86.7% |
+| `GET /api/machines` (5 s poll) | 135.47 | 12.86 | 10.53× | −90.5% |
+| `GET /chat?agent=claude-code` (repeat) | 506.49 | 25.94 | 19.53× | −94.9% |
+| `GET /chat?agent=opencode` (repeat) | 507.16 | 25.13 | 20.18× | −95.0% |
+| `usage.collect` (60 MiB logs, repeat) | 238.71 | 0.65 | 367.25× | −99.7% |
+| `workspace.revisions` ×20 ticks | 25.96 | 23.15 | 1.12× | −10.8% |
+| `hub.load` (cold, 12 repos @ 35 ms RTT) | 282.11 | 262.45 | 1.07× | −7.0% (29→29 HTTP) |
+| `hub.load` (TTL refresh, 10 unchanged / 2 changed) | 273.04 | 183.06 | 1.49× | −33.0% (29→7 HTTP) |
+

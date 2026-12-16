@@ -23,9 +23,9 @@ Standard library only.
 from __future__ import annotations
 
 import datetime as dt
-import glob
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -75,15 +75,130 @@ def _iso(value: str) -> float | None:
         return None
 
 
-def _recent_files(pattern: str, since: float) -> list[str]:
-    out = []
-    for f in glob.glob(pattern, recursive=True):
+_claude_cache: dict[tuple[str, int, int], tuple[list[tuple[str | None, str | None, float, str, int, int, int]], list[tuple[float, str, int, int, int]]]] = {}
+_codex_cache: dict[tuple[str, int, int], list[tuple[float, str, str, int, int, int]]] = {}
+_USAGE_CACHE_MAX = 512
+_INMEM_SCAN_LIMIT = 32 * 1024 * 1024
+_CODEX_LINE_RE = re.compile(rb'"(?:token_count|turn_context|session_meta)"')
+
+
+def _iter_matching_lines(path: str, size: int, needle: bytes | re.Pattern[bytes],
+                         required: bytes | None = None):
+    """Yield lines (as UTF-8 str) from a JSONL file that match `needle`.
+
+    Scans raw bytes in C (`bytes.find` / bytes regex) so non-matching lines are never
+    UTF-8 decoded or iterated in Python bytecode; falls back to streaming for >32 MiB files.
+    """
+    try:
+        fh = open(path, "rb")
+    except OSError:
+        return
+    with fh:
+        if size <= _INMEM_SCAN_LIMIT:
+            raw = fh.read()
+            if required is not None and required not in raw:
+                return
+            pos = 0
+            n = len(raw)
+            if isinstance(needle, bytes):
+                while pos < n:
+                    idx = raw.find(needle, pos)
+                    if idx < 0:
+                        break
+                    start = raw.rfind(b"\n", 0, idx) + 1
+                    end = raw.find(b"\n", idx)
+                    if end < 0:
+                        end = n
+                    yield raw[start:end].decode("utf-8", errors="replace")
+                    pos = end + 1
+            else:
+                while pos < n:
+                    m = needle.search(raw, pos)
+                    if m is None:
+                        break
+                    idx = m.start()
+                    start = raw.rfind(b"\n", 0, idx) + 1
+                    end = raw.find(b"\n", idx)
+                    if end < 0:
+                        end = n
+                    yield raw[start:end].decode("utf-8", errors="replace")
+                    pos = end + 1
+            return
+        if isinstance(needle, bytes):
+            for raw_line in fh:
+                if needle in raw_line:
+                    yield raw_line.decode("utf-8", errors="replace")
+        else:
+            for raw_line in fh:
+                if needle.search(raw_line):
+                    yield raw_line.decode("utf-8", errors="replace")
+
+
+def _recent_jsonl(root: Path, since: float) -> list[tuple[str, int, int]]:
+    """Return [(path_str, mtime_ns, size)] for *.jsonl files modified at or after `since`."""
+    if not root.is_dir():
+        return []
+    since_ns = int(since * 1_000_000_000)
+    out: list[tuple[str, int, int]] = []
+    stack = [str(root)]
+    while stack:
+        cur = stack.pop()
         try:
-            if os.path.getmtime(f) >= since:
-                out.append(f)
+            with os.scandir(cur) as it:
+                for entry in it:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.name.endswith(".jsonl"):
+                            st = entry.stat(follow_symlinks=True)
+                            if st.st_mtime_ns >= since_ns:
+                                out.append((entry.path, st.st_mtime_ns, st.st_size))
+                    except OSError:
+                        continue
         except OSError:
             continue
     return out
+
+
+def _parse_claude_file(path: str, mtime_ns: int, size: int):
+    key = (path, mtime_ns, size)
+    cached = _claude_cache.get(key)
+    if cached is not None:
+        return cached
+    keyed: dict[tuple[str | None, str | None], tuple[float, str, int, int, int]] = {}
+    unkeyed: list[tuple[float, str, int, int, int]] = []
+    for line in _iter_matching_lines(path, size, b'"usage"'):
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        msg = ev.get("message")
+        if not isinstance(msg, dict) or not isinstance(msg.get("usage"), dict):
+            continue
+        ts = _iso(ev.get("timestamp", ""))
+        model = str(msg.get("model") or "")
+        if ts is None or model.startswith("<"):
+            continue
+        u = msg["usage"]
+        fresh = int(u.get("input_tokens") or 0)
+        cache = int(u.get("cache_read_input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0)
+        output = int(u.get("output_tokens") or 0)
+        msg_id, req_id = msg.get("id"), ev.get("requestId")
+        if msg_id is None and req_id is None:
+            unkeyed.append((ts, model, fresh, cache, output))
+            continue
+        k = (msg_id, req_id)
+        prev = keyed.get(k)
+        if prev is None:
+            keyed[k] = (ts, model, fresh, cache, output)
+        else:
+            _, p_model, p_fresh, p_cache, p_out = prev
+            keyed[k] = (ts, model or p_model, max(p_fresh, fresh), max(p_cache, cache), max(p_out, output))
+    result = ([(k[0], k[1], *v) for k, v in keyed.items()], unkeyed)
+    if len(_claude_cache) >= _USAGE_CACHE_MAX:
+        _claude_cache.pop(next(iter(_claude_cache)))
+    _claude_cache[key] = result
+    return result
 
 
 def read_claude_code(claude_home: Path, since: float, usage: Usage) -> None:
@@ -91,96 +206,81 @@ def read_claude_code(claude_home: Path, since: float, usage: Usage) -> None:
     # where early lines hold partial output_tokens and later lines hold the final
     # totals. Keep the max token counts per key; never deduplicate (None, None).
     by_key: dict[tuple[str | None, str | None], tuple[str, dt.date, Tokens]] = {}
-    for f in _recent_files(str(claude_home / "projects" / "**" / "*.jsonl"), since):
-        try:
-            fh = open(f, encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        with fh:
-            for line in fh:
-                if '"usage"' not in line:
-                    continue
-                try:
-                    ev = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                msg = ev.get("message")
-                if not isinstance(msg, dict) or not isinstance(msg.get("usage"), dict):
-                    continue
-                ts = _iso(ev.get("timestamp", ""))
-                model = str(msg.get("model") or "")
-                if ts is None or ts < since or model.startswith("<"):
-                    continue
-                u = msg["usage"]
-                tok = Tokens(
-                    fresh=int(u.get("input_tokens") or 0),
-                    cache=int(u.get("cache_read_input_tokens") or 0)
-                    + int(u.get("cache_creation_input_tokens") or 0),
-                    output=int(u.get("output_tokens") or 0),
+    for f, mtime_ns, size in _recent_jsonl(claude_home / "projects", since):
+        keyed, unkeyed = _parse_claude_file(f, mtime_ns, size)
+        for ts, model, fresh, cache, output in unkeyed:
+            if ts >= since:
+                usage.add("claude-code", model, _day(ts), Tokens(fresh=fresh, cache=cache, output=output))
+        for msg_id, req_id, ts, model, fresh, cache, output in keyed:
+            if ts < since:
+                continue
+            k = (msg_id, req_id)
+            prev = by_key.get(k)
+            if prev is None:
+                by_key[k] = (model, _day(ts), Tokens(fresh=fresh, cache=cache, output=output))
+            else:
+                p_model, _, p_tok = prev
+                by_key[k] = (
+                    model or p_model,
+                    _day(ts),
+                    Tokens(
+                        fresh=max(p_tok.fresh, fresh),
+                        cache=max(p_tok.cache, cache),
+                        output=max(p_tok.output, output),
+                    ),
                 )
-                msg_id, req_id = msg.get("id"), ev.get("requestId")
-                if msg_id is None and req_id is None:
-                    usage.add("claude-code", model, _day(ts), tok)
-                    continue
-                key = (msg_id, req_id)
-                prev = by_key.get(key)
-                if prev is None:
-                    by_key[key] = (model, _day(ts), tok)
-                else:
-                    p_model, p_day, p_tok = prev
-                    by_key[key] = (
-                        model or p_model,
-                        _day(ts),
-                        Tokens(
-                            fresh=max(p_tok.fresh, tok.fresh),
-                            cache=max(p_tok.cache, tok.cache),
-                            output=max(p_tok.output, tok.output),
-                        ),
-                    )
     for model, day, tok in by_key.values():
         usage.add("claude-code", model, day, tok)
 
 
-def read_codex(codex_home: Path, since: float, usage: Usage) -> None:
-    for f in _recent_files(str(codex_home / "sessions" / "**" / "*.jsonl"), since):
-        model, provider = "", ""
-        prev = {"input": 0, "cached": 0, "output": 0}
+def _parse_codex_file(path: str, mtime_ns: int, size: int) -> list[tuple[float, str, str, int, int, int]]:
+    key = (path, mtime_ns, size)
+    cached = _codex_cache.get(key)
+    if cached is not None:
+        return cached
+    entries: list[tuple[float, str, str, int, int, int]] = []
+    model, provider = "", ""
+    prev = {"input": 0, "cached": 0, "output": 0}
+    for line in _iter_matching_lines(path, size, _CODEX_LINE_RE, required=b'"token_count"'):
         try:
-            fh = open(f, encoding="utf-8", errors="replace")
-        except OSError:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
             continue
-        with fh:
-            for line in fh:
-                if not any(k in line for k in ('"token_count"', '"turn_context"', '"session_meta"')):
-                    continue
-                try:
-                    ev = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                p = ev.get("payload") or {}
-                if ev.get("type") == "session_meta":
-                    provider = str(p.get("model_provider") or provider)
-                    continue
-                if ev.get("type") == "turn_context":
-                    model = str(p.get("model") or model)
-                    continue
-                total = ((p.get("info") or {}).get("total_token_usage")) if p.get("type") == "token_count" else None
-                if not isinstance(total, dict):
-                    continue
-                now = {"input": int(total.get("input_tokens") or 0),
-                       "cached": int(total.get("cached_input_tokens") or 0),
-                       "output": int(total.get("output_tokens") or 0)}
-                # Totals are cumulative per session: count only what grew.
-                d = {k: now[k] - prev[k] for k in now}
-                if any(v < 0 for v in d.values()):
-                    d = now
-                prev = now
-                ts = _iso(ev.get("timestamp", ""))
-                if ts is None or ts < since or not any(d.values()):
-                    continue
-                app = "local" if provider.lower() in LOCAL_PROVIDERS else "codex"
-                usage.add(app, model, _day(ts), Tokens(
-                    fresh=max(0, d["input"] - d["cached"]), cache=d["cached"], output=d["output"]))
+        p = ev.get("payload") or {}
+        ev_type = ev.get("type")
+        if ev_type == "session_meta":
+            provider = str(p.get("model_provider") or provider)
+            continue
+        if ev_type == "turn_context":
+            model = str(p.get("model") or model)
+            continue
+        total = ((p.get("info") or {}).get("total_token_usage")) if p.get("type") == "token_count" else None
+        if not isinstance(total, dict):
+            continue
+        now = {"input": int(total.get("input_tokens") or 0),
+               "cached": int(total.get("cached_input_tokens") or 0),
+               "output": int(total.get("output_tokens") or 0)}
+        # Totals are cumulative per session: count only what grew.
+        d = {k: now[k] - prev[k] for k in now}
+        if any(v < 0 for v in d.values()):
+            d = now
+        prev = now
+        ts = _iso(ev.get("timestamp", ""))
+        if ts is None or not any(d.values()):
+            continue
+        app = "local" if provider.lower() in LOCAL_PROVIDERS else "codex"
+        entries.append((ts, app, model, max(0, d["input"] - d["cached"]), d["cached"], d["output"]))
+    if len(_codex_cache) >= _USAGE_CACHE_MAX:
+        _codex_cache.pop(next(iter(_codex_cache)))
+    _codex_cache[key] = entries
+    return entries
+
+
+def read_codex(codex_home: Path, since: float, usage: Usage) -> None:
+    for f, mtime_ns, size in _recent_jsonl(codex_home / "sessions", since):
+        for ts, app, model, fresh, cache, output in _parse_codex_file(f, mtime_ns, size):
+            if ts >= since:
+                usage.add(app, model, _day(ts), Tokens(fresh=fresh, cache=cache, output=output))
 
 
 def read_opencode(db: Path, since: float, usage: Usage) -> None:

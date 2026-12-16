@@ -24,6 +24,30 @@ def _remote_repo(url: str) -> str:
     return m.group(1).lower() if m else ""
 
 
+def _origin_url_from_git_config(repo_dir: Path) -> str:
+    """Read `[remote "origin"]` url directly from `.git/config` when present."""
+    cfg = repo_dir / ".git" / "config"
+    if not cfg.is_file():
+        return ""
+    try:
+        in_origin = False
+        with cfg.open(encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith(("#", ";")):
+                    continue
+                if line.startswith("["):
+                    in_origin = line.lower() == '[remote "origin"]'
+                    continue
+                if in_origin and "=" in line:
+                    k, v = line.split("=", 1)
+                    if k.strip().lower() == "url":
+                        return v.strip()
+    except OSError:
+        return ""
+    return ""
+
+
 class LocalRepos:
     """Maps owner/name -> the folder of its clone on this computer."""
 
@@ -45,12 +69,14 @@ class LocalRepos:
             for d in self.root.iterdir():
                 if not (d / ".git").exists():
                     continue
-                try:
-                    url = subprocess.run(["git", "-C", str(d), "remote", "get-url", "origin"],
-                                         capture_output=True, text=True, timeout=10,
-                                         **_NO_WINDOW).stdout
-                except (OSError, subprocess.SubprocessError):
-                    continue
+                url = _origin_url_from_git_config(d)
+                if not url:
+                    try:
+                        url = subprocess.run(["git", "-C", str(d), "remote", "get-url", "origin"],
+                                             capture_output=True, text=True, timeout=10,
+                                             **_NO_WINDOW).stdout
+                    except (OSError, subprocess.SubprocessError):
+                        continue
                 repo = self._parse_remote(url)
                 if repo:
                     found.setdefault(repo, []).append(d)

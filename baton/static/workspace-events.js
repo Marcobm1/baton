@@ -4,16 +4,19 @@
   if (!window.EventSource || !document.querySelector("#tasks-live, #projects-live")) return;
   const shared = window.BroadcastChannel && navigator.locks;
   const channel = shared ? new BroadcastChannel("huo-workspace-v1") : null;
-  let abort, release, lastPulse = 0, healthy = false;
+  let abort, release, lastPulse = 0, healthy = false, everHealthy = false;
   function receive(name) {
     if (document.hidden || !["ready", "tasks", "marks", "approvals", "pulse", "down"].includes(name)) return;
     if (name !== "down") lastPulse = Date.now();
     const previous = healthy;
     healthy = name !== "down";
     if (name === "pulse" && previous) return;
-    document.dispatchEvent(new CustomEvent("huo:change", {
-      detail: healthy && !previous ? "ready" : name
-    }));
+    let detail = name;
+    if (healthy && !previous) {
+      detail = everHealthy ? "ready" : "connected";
+      everHealthy = true;
+    }
+    document.dispatchEvent(new CustomEvent("huo:change", {detail}));
   }
   function announce(name) {
     receive(name);

@@ -349,6 +349,8 @@ class Library:
     videos: list[Entry] = field(default_factory=list)
     tools: list[Entry] = field(default_factory=list)
     resources: list[Entry] = field(default_factory=list)
+    _index_sig: tuple[int, int, int, int] = field(default=(-1, -1, -1, -1), init=False, repr=False, compare=False)
+    _index: dict[tuple[str, str], Entry] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def entries(self) -> Iterator[Entry]:
         yield from self.papers
@@ -359,7 +361,14 @@ class Library:
     def find(self, kind: str, entry_id: str) -> Entry | Term | None:
         if not kind:
             return self.glossary.get(entry_id)
-        return next((e for e in self.entries() if e.kind == kind and e.id == entry_id), None)
+        sig = (len(self.papers), len(self.videos), len(self.tools), len(self.resources))
+        if sig != self._index_sig:
+            idx: dict[tuple[str, str], Entry] = {}
+            for e in self.entries():
+                idx.setdefault((e.kind, e.id), e)
+            self._index = idx
+            self._index_sig = sig
+        return self._index.get((kind, entry_id))
 
 
 @dataclass
@@ -371,6 +380,7 @@ class Course:
     library: Library = field(default_factory=Library)
     problems: list[Problem] = field(default_factory=list)
     warnings: list[Problem] = field(default_factory=list)   # LE-18: never fail ``baton learn check``
+    _derived: dict[Any, Any] = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def subject(self, subject_id: str) -> Subject | None:
         return next((s for s in self.subjects if s.id == subject_id), None)
@@ -410,8 +420,11 @@ def is_rubric(name: str) -> bool:
 
 # --- YAML ---------------------------------------------------------------------
 
-class _Loader(yaml.SafeLoader):
-    """SafeLoader that refuses a key written twice (PyYAML keeps the last one in silence)."""
+_BASE_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+class _Loader(_BASE_YAML_LOADER):
+    """SafeLoader (C-accelerated when available) that refuses a key written twice."""
 
 
 def _mapping_without_duplicates(loader: _Loader, node: yaml.MappingNode) -> dict:
@@ -442,40 +455,48 @@ def _yaml_error(exc: yaml.YAMLError, first_line: int) -> tuple[int, str]:
 
 # --- the reader ---------------------------------------------------------------
 
+_REF_SCAN = re.compile(r"\\.|`+|\[\[", re.S)
+
+
 def find_references(text: str, first_line: int = 1, file: str = "") -> tuple[list[Reference], list[tuple[int, str]]]:
     """``[[...]]`` in Markdown source, skipping code spans; and the malformed ones.
 
     Fenced and indented code must be blanked out by the caller (``_scan_markdown``
     does it): ``arr[[0, 2]]`` in a code block is NumPy, not a reference."""
+    if "[[" not in text:
+        return [], []
     refs: list[Reference] = []
     bad: list[tuple[int, str]] = []
-    i, n = 0, len(text)
-    while i < n:
-        ch = text[i]
-        if ch == "\\":
-            i += 2
+    n = len(text)
+    skip_until = 0
+    last_pos = 0
+    line = first_line
+    for tok in _REF_SCAN.finditer(text):
+        pos = tok.start()
+        if pos < skip_until:
             continue
-        if ch == "`":
-            run = _BACKTICKS.match(text, i).group()
-            blank = _BLANK_LINE.search(text, i)
+        val = tok.group()
+        if val[0] == "\\":
+            skip_until = pos + 2
+            continue
+        if val[0] == "`":
+            blank = _BLANK_LINE.search(text, pos)
             end = blank.start() if blank else n
-            close = next((m for m in _BACKTICKS.finditer(text, i + len(run), end) if m.group() == run), None)
-            i = close.end() if close else i + len(run)
+            close = next((m for m in _BACKTICKS.finditer(text, pos + len(val), end) if m.group() == val), None)
+            skip_until = close.end() if close else pos + len(val)
             continue
-        if text.startswith("[[", i):
-            m = REFERENCE.match(text, i)
-            if m:
-                line = first_line + text.count("\n", 0, i)
-                target = _TARGET.fullmatch(m.group(1).strip())
-                if target:
-                    refs.append(Reference(target.group(1) or "", target.group(2), (m.group(2) or "").strip(),
-                                          file, line))
-                else:
-                    bad.append((line, f"[[{m.group(1)}]] is not a reference: use [[id]] or [[kind:id]] "
-                                      "with lower-case letters, digits and dashes"))
-                i = m.end()
-                continue
-        i += 1
+        m = REFERENCE.match(text, pos)
+        if m:
+            line += text.count("\n", last_pos, pos)
+            last_pos = pos
+            target = _TARGET.fullmatch(m.group(1).strip())
+            if target:
+                refs.append(Reference(target.group(1) or "", target.group(2), (m.group(2) or "").strip(),
+                                      file, line))
+            else:
+                bad.append((line, f"[[{m.group(1)}]] is not a reference: use [[id]] or [[kind:id]] "
+                                  "with lower-case letters, digits and dashes"))
+            skip_until = m.end()
     return refs, bad
 
 
@@ -499,12 +520,15 @@ def _special_fence(tok) -> str:
 
 
 class _Reader:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, *, check_warnings: bool = True):
         self.root = root
+        self.check_warnings = check_warnings
         self.problems: list[Problem] = []
         self.warnings: list[Problem] = []
         self.references: list[Reference] = []
+        # Block parsing only: _Reader only inspects top-level fences and indented code blocks.
         self._md = MarkdownIt("commonmark").enable("table")
+        self._md.core.ruler.disable(["inline"])
 
     # helpers ----------------------------------------------------------------
 
@@ -538,12 +562,17 @@ class _Reader:
             return False, None
 
     def yaml_file(self, path: Path, file: str, *, missing_ok: bool = False) -> tuple[bool, Any]:
+        ok, data, _ = self._yaml_file_with_text(path, file, missing_ok=missing_ok)
+        return ok, data
+
+    def _yaml_file_with_text(self, path: Path, file: str, *, missing_ok: bool = False) -> tuple[bool, Any, str]:
         if missing_ok and not path.exists():
-            return True, None
+            return True, None, ""
         text = self.read_text(path, file)
         if text is None:
-            return False, None
-        return self.load_yaml(text, file)
+            return False, None, ""
+        ok, data = self.load_yaml(text, file)
+        return ok, data, text
 
     def mapping(self, data: Any, file: str, line: int | None, what: str, keys: set[str] | None) -> dict | None:
         if data is None:
@@ -691,7 +720,8 @@ class _Reader:
         if len(self.problems) > count:
             return None
         self.inline_refs([prompt, explain, *options], file, line)
-        self.order_warnings(qid, options, explain, shuffle, file, line, what)
+        if self.check_warnings:
+            self.order_warnings(qid, options, explain, shuffle, file, line, what)
         return Question(qid, qtype, prompt, options, answer, explain, line, part, terms, shuffle is not False)
 
     def order_warnings(self, qid: str, options: list[str], explain: str, shuffle: bool | None, file: str,
@@ -886,7 +916,7 @@ class _Reader:
         if not path.is_file():
             self.problem(file, None, f"quiz {name!r}: file not found")
             return []
-        ok, data = self.yaml_file(path, quiz_file)
+        ok, data, text = self._yaml_file_with_text(path, quiz_file)
         data = self.mapping(data, quiz_file, None, "quiz.yml", _QUIZ_KEYS) if ok else None
         if data is None:
             return []
@@ -894,11 +924,13 @@ class _Reader:
         if not isinstance(raw, list):
             self.problem(quiz_file, None, "'questions' must be a list")
             return []
-        text = self.read_text(path, quiz_file) or ""
+        id_lines = _id_lines(text)
         out = []
         for item in raw:
             qid = item.get("id") if isinstance(item, dict) else None
-            line = _line_of_id(text, qid)
+            line = id_lines.get(qid) if isinstance(qid, str) else None
+            if line is None and isinstance(qid, str):
+                line = _line_of_id(text, qid)
             question = self.question(item, quiz_file, line or 1, quiz=True)
             if question:
                 out.append(question)
@@ -1041,15 +1073,17 @@ class _Reader:
     def glossary(self, library: Library) -> None:
         file = f"library/{GLOSSARY_FILE}"
         path = self.root / "library" / GLOSSARY_FILE
-        ok, data = self.yaml_file(path, file, missing_ok=True)
+        ok, data, text = self._yaml_file_with_text(path, file, missing_ok=True)
         if not ok or data is None:
             return
         if not isinstance(data, dict):
             self.problem(file, None, "the glossary must be a mapping: id -> {es, en, def}")
             return
-        text = self.read_text(path, file) or ""
+        key_lines = _key_lines(text)
         for term_id, raw in data.items():
-            line = _line_of(text, f"{term_id}:", start=True)
+            line = key_lines.get(term_id) if isinstance(term_id, str) else None
+            if line is None:
+                line = _line_of(text, f"{term_id}:", start=True)
             if not self.check_id(term_id, file, line, "glossary id"):
                 continue
             entry = self.mapping(raw, file, line, f"glossary term {term_id!r}", None)
@@ -1070,18 +1104,20 @@ class _Reader:
         """One list file; ``kind`` None means resources.yml, where each entry says its kind."""
         file = f"library/{name}"
         path = self.root / "library" / name
-        ok, data = self.yaml_file(path, file, missing_ok=True)
+        ok, data, text = self._yaml_file_with_text(path, file, missing_ok=True)
         if not ok or data is None:
             return []
         if not isinstance(data, list):
             self.problem(file, None, "must be a list of entries (- id: ...)")
             return []
-        text = self.read_text(path, file) or ""
+        id_lines = _id_lines(text)
         out: list[Entry] = []
         seen: set[tuple[str, str]] = set()
         for raw in data:
             eid = raw.get("id") if isinstance(raw, dict) else None
-            line = _line_of_id(text, eid)
+            line = id_lines.get(eid) if isinstance(eid, str) else None
+            if line is None and isinstance(eid, str):
+                line = _line_of_id(text, eid)
             entry = self.mapping(raw, file, line, "library entry", None)
             if entry is None:
                 continue
@@ -1123,6 +1159,31 @@ class _Reader:
         return library
 
 
+_ID_LINE_RE = re.compile(r"^\s*(?:-\s+)?id:\s*['\"]?([^'\"#\r\n]+?)['\"]?\s*(?:#.*)?$")
+
+
+def _id_lines(text: str) -> dict[str, int]:
+    """Single-pass map of ``id: value`` -> first 1-based line number."""
+    out: dict[str, int] = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        if "id:" in line:
+            m = _ID_LINE_RE.match(line)
+            if m:
+                out.setdefault(m.group(1).strip(), n)
+    return out
+
+
+def _key_lines(text: str) -> dict[str, int]:
+    """Single-pass map of top-level ``key:`` -> first 1-based line number."""
+    out: dict[str, int] = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        if line and not line[0].isspace():
+            key, sep, _ = line.partition(":")
+            if sep:
+                out.setdefault(key, n)
+    return out
+
+
 def _line_of_id(text: str, value: Any) -> int | None:
     """The line of ``id: value`` in a YAML list, for the problem messages."""
     if not isinstance(value, str):
@@ -1141,10 +1202,10 @@ def _line_of(text: str, needle: str, *, start: bool = False) -> int | None:
 
 # --- entry points -------------------------------------------------------------
 
-def load_course(root: Path | str) -> Course:
+def load_course(root: Path | str, *, check_warnings: bool = True) -> Course:
     """Read a course folder. Never raises for bad content: see ``Course.problems``."""
     root = Path(root)
-    reader = _Reader(root)
+    reader = _Reader(root, check_warnings=check_warnings)
     course = Course(root)
     if not root.is_dir():
         reader.problem(root.as_posix(), None, "not a folder")

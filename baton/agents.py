@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 from pathlib import Path
 from typing import Callable
@@ -95,26 +96,32 @@ def find_opencode() -> str | None:
 
 
 _models_cache: tuple[float, list[str]] | None = None
+_models_lock = threading.Lock()
 
 
 def opencode_models() -> list[str]:
     """Models OpenCode can use right now (`opencode models`), cached 10 minutes."""
     global _models_cache
-    if _models_cache and time.time() - _models_cache[0] < 600:
-        return _models_cache[1]
-    exe = find_opencode()
-    models: list[str] = []
-    if exe:
-        try:
-            r = subprocess.run([exe, "models"], capture_output=True, text=True, encoding="utf-8",
-                               errors="replace", timeout=60, stdin=subprocess.DEVNULL,
-                               env=agent_env(), **_NO_WINDOW)
-            models = [ln.strip() for ln in r.stdout.splitlines()
-                      if re.fullmatch(r"[\w.\-]+/[\w.:\-/]+", ln.strip())]
-        except (OSError, subprocess.SubprocessError):
-            models = []
-    _models_cache = (time.time(), models)
-    return models
+    cached = _models_cache
+    if cached and time.time() - cached[0] < 600:
+        return cached[1]
+    with _models_lock:
+        cached = _models_cache
+        if cached and time.time() - cached[0] < 600:
+            return cached[1]
+        exe = find_opencode()
+        models: list[str] = []
+        if exe:
+            try:
+                r = subprocess.run([exe, "models"], capture_output=True, text=True, encoding="utf-8",
+                                   errors="replace", timeout=60, stdin=subprocess.DEVNULL,
+                                   env=agent_env(), **_NO_WINDOW)
+                models = [ln.strip() for ln in r.stdout.splitlines()
+                          if re.fullmatch(r"[\w.\-]+/[\w.:\-/]+", ln.strip())]
+            except (OSError, subprocess.SubprocessError):
+                models = []
+        _models_cache = (time.time(), models)
+        return models
 
 
 def cached_opencode_models() -> list[str]:

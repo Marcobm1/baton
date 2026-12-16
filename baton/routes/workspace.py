@@ -59,7 +59,6 @@ async def mark(request: Request, changes: list[Mark], ctx: AppContext = CTX):
 def marks(ctx: AppContext = CTX):
     now = int(time.time() * 1000)
     with db.connect(ctx.store.dir) as conn:
-        conn.execute("DELETE FROM workspace_marks WHERE changed_ms < ?", (now - RETENTION_MS,))
         rows = conn.execute("""SELECT * FROM workspace_marks WHERE changed_ms >= ?
             ORDER BY changed_ms DESC LIMIT 2000""", (now - RETENTION_MS,))
         return JSONResponse({row["key"]: dict(row) for row in rows}, headers=PRIVATE)

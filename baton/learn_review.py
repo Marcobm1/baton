@@ -83,6 +83,9 @@ def _parts(topic: Topic) -> list[Part]:
 
 def questions(course: Course) -> dict[tuple[str, str, str], Found]:
     """Every check and quiz question of the course, by (subject, topic, question id)."""
+    cached = course._derived.get("review_questions")
+    if cached is not None:
+        return cached
     out: dict[tuple[str, str, str], Found] = {}
     order = 0
     for topic in course.topics():
@@ -94,6 +97,7 @@ def questions(course: Course) -> dict[tuple[str, str, str], Found]:
             part = topic.part(question.part) if question.part else None
             out.setdefault((topic.subject, topic.id, question.id), Found(topic, question, part, True, order))
             order += 1
+    course._derived["review_questions"] = out
     return out
 
 
@@ -106,6 +110,33 @@ def question_terms(course: Course, question: Question) -> list[str]:
     for text in (question.prompt, *question.options, question.explain):
         found += [ref.id for ref in find_references(text)[0] if not ref.kind]
     return [term for term in dict.fromkeys(found) if term in glossary]
+
+
+def _cached_question_print(course: Course, key: tuple[str, str, str], question: Question) -> str:
+    prints = course._derived.setdefault("review_q_prints", {})
+    digest = prints.get(key)
+    if digest is None:
+        digest = question_print(question)
+        prints[key] = digest
+    return digest
+
+
+def _cached_question_terms(course: Course, key: tuple[str, str, str], question: Question) -> list[str]:
+    cache = course._derived.setdefault("review_q_terms", {})
+    terms = cache.get(key)
+    if terms is None:
+        terms = question_terms(course, question)
+        cache[key] = terms
+    return terms
+
+
+def _cached_term_print(course: Course, term_id: str, term: Term) -> str:
+    prints = course._derived.setdefault("review_t_prints", {})
+    digest = prints.get(term_id)
+    if digest is None:
+        digest = term_print(term)
+        prints[term_id] = digest
+    return digest
 
 
 # --- what is stored -------------------------------------------------------------------
@@ -200,13 +231,20 @@ class ReviewStore:
 
     def _missed(self, conn, cards: dict, course: Course, found: Found, at: float) -> None:
         """A question missed at ``at``: it and the terms it names go back to box 0, due the next day."""
-        due = _later(today(at, self.zone), INTERVALS[0])
         topic, question = found.topic, found.question
-        changed = [self._miss(cards, ("question", topic.subject, topic.id, question.id), question_print(question),
-                              at, due)]
+        q_id_key = (topic.subject, topic.id, question.id)
+        q_key = ("question", topic.subject, topic.id, question.id)
+        q_card = cards.get(q_key)
+        terms = _cached_question_terms(course, q_id_key, question)
+        # Fast path: if the question and every referenced term already recorded this miss or a newer one, skip.
+        if (q_card is not None and q_card.missed_at >= at
+                and all((c := cards.get(("term", "", "", term))) is not None and c.missed_at >= at for term in terms)):
+            return
+        due = _later(today(at, self.zone), INTERVALS[0])
+        changed = [self._miss(cards, q_key, _cached_question_print(course, q_id_key, question), at, due)]
         glossary = course.library.glossary
-        changed += [self._miss(cards, ("term", "", "", term), term_print(glossary[term]), at, due)
-                    for term in question_terms(course, question)]
+        changed += [self._miss(cards, ("term", "", "", term), _cached_term_print(course, term, glossary[term]), at, due)
+                    for term in terms]
         for card in filter(None, changed):
             self._save(conn, card)
 
@@ -228,27 +266,31 @@ class ReviewStore:
                 if where is not None:
                     self._missed(conn, cards, course, where, row["at"])
             for card in list(cards.values()):
-                now_print = self._print(card, found, glossary)
+                now_print = self._print(course, card, found, glossary)
                 if now_print and now_print != card.seen:
                     card.box, card.due, card.seen = 0, start, now_print
                     self._save(conn, card)
         return cards
 
     @staticmethod
-    def _print(card: Card, found: dict, glossary: dict) -> str:
+    def _print(course: Course, card: Card, found: dict, glossary: dict) -> str:
         """The card's fingerprint in the content now; "" when the content no longer has it."""
         if card.kind == "question":
-            where = found.get((card.subject, card.topic, card.item))
-            return question_print(where.question) if where else ""
+            q_key = (card.subject, card.topic, card.item)
+            where = found.get(q_key)
+            return _cached_question_print(course, q_key, where.question) if where else ""
         term = glossary.get(card.item)
-        return term_print(term) if term else ""
+        return _cached_term_print(course, card.item, term) if term else ""
 
     def queue(self, course: Course) -> Queue:
         """Sync, then what is due today: questions first, then terms."""
         cards = self.sync(course)
         found = questions(course)
         glossary = course.library.glossary
-        order = {term: n for n, term in enumerate(glossary)}
+        order = course._derived.get("review_term_order")
+        if order is None:
+            order = {term: n for n, term in enumerate(glossary)}
+            course._derived["review_term_order"] = order
         start = self.today().isoformat()
         due_questions, due_terms, later = [], [], []
         for card in cards.values():
@@ -291,7 +333,7 @@ class ReviewStore:
             return None
         at = self.clock()
         found = questions(course)
-        now_print = self._print(card, found, course.library.glossary)
+        now_print = self._print(course, card, found, course.library.glossary)
         if not now_print:
             return None
         with db.connect(self.data_dir) as conn:

@@ -310,8 +310,6 @@ class DockerSandbox:
         exe = self._exe()
         if not exe:
             return "no-docker"
-        if not docker_running():
-            return "docker-stopped"
         try:
             r = subprocess.run([exe, "image", "inspect", "--format", "{{json .Config.Labels}}", self.image],
                                capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL, **_NO_WINDOW)
@@ -319,7 +317,8 @@ class DockerSandbox:
             _log.warning("Learn run: could not inspect the image (%s)", type(exc).__name__)
             return "docker-stopped"
         if r.returncode != 0:
-            return "no-image"
+            # Distinguish missing image from a stopped daemon without paying two subprocesses when ready.
+            return "no-image" if docker_running() else "docker-stopped"
         try:
             labels = json.loads(r.stdout.strip() or "null") or {}
         except ValueError:
@@ -449,6 +448,7 @@ class LearnRunner:
         self.clock = clock
         self._busy = threading.Lock()
         self._lock = threading.Lock()
+        self._probe_lock = threading.Lock()
         self._runs: deque[float] = deque()
         self._cache: dict[str, tuple[float, str]] = {}
         self._building = False
@@ -481,9 +481,16 @@ class LearnRunner:
         if cached and now - cached[0] < self.status_ttl:
             state = cached[1]
         else:
-            state = self.sandbox.state(sha)
-            with self._lock:
-                self._cache = {sha: (now, state)}
+            with self._probe_lock:
+                now = self.clock()
+                with self._lock:
+                    cached = self._cache.get(sha)
+                if cached and now - cached[0] < self.status_ttl:
+                    state = cached[1]
+                else:
+                    state = self.sandbox.state(sha)
+                    with self._lock:
+                        self._cache = {sha: (now, state)}
         return Status(state, build_failed=self._build_failed and state != READY)
 
     def _count(self) -> None:

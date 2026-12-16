@@ -75,7 +75,7 @@ from markupsafe import Markup, escape
 from ..learn_correct import MAX_FIELD, Submissions, clean
 from ..learn_home import continue_card, current_topic, subject_numbers, subject_path, subject_ring
 from ..learn_order import OptionOrder
-from ..learn_mastery import (COUNT_PLANNED_TOPICS, corrected_keys, course_evidence, course_scores, shown,
+from ..learn_mastery import (COUNT_PLANNED_TOPICS, course_evidence, course_scores, shown,
                              topic_evidence, topic_score)
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
                            filter_options, kind_entries, library_rows, library_url,
@@ -90,17 +90,22 @@ from ..learn_run import Refused, Status, block_ref, state_key
 from ..learn_review import questions as all_questions
 from ..learn_search import SearchIndex
 from ..learn_time import StudyTime, minutes
-from ..learn_widgets import WIDGET_HEADERS, read_widget
+from ..learn_widgets import WIDGET_HEADERS, widget_stat
 from ..learning import Course, Entry, Exercise, Part, Question, Reference, Subject, Term, Topic
 from .deps import CTX, AppContext
 
 router = APIRouter()
 
 
-async def _course(ctx: AppContext) -> Course:
+def _require_learn(ctx: AppContext):
     cache = ctx.learning
     if cache is None or not cache.enabled:
         raise HTTPException(404, "The Learn section is off: BATON_LEARNING_DIR is not set.")
+    return cache
+
+
+async def _course(ctx: AppContext) -> Course:
+    cache = _require_learn(ctx)
     return await asyncio.to_thread(cache.get)
 
 
@@ -198,15 +203,13 @@ async def _snapshot(ctx: AppContext) -> Snapshot:
     return await asyncio.to_thread(_store(ctx).snapshot)
 
 
+async def _topic_snapshot(ctx: AppContext, subject: str, topic: str) -> Snapshot:
+    return await asyncio.to_thread(_store(ctx).topic_snapshot, subject, topic)
+
+
 async def _sent_and_corrected(ctx: AppContext, subject: str = "", topic: str = "") -> tuple[set, set]:
     """``(subject, topic, kind, item)`` of the statements with an attempt sent, and of those corrected."""
-    store = _submissions(ctx)
-    if topic:
-        found = await asyncio.to_thread(store.of_topic, subject, topic)
-        subs = [sub for attempts in found.values() for sub in attempts]
-    else:
-        subs = await asyncio.to_thread(store.all)
-    return {(s.subject, s.topic, s.kind, s.item) for s in subs}, corrected_keys(subs)
+    return await asyncio.to_thread(_submissions(ctx).status_keys, subject, topic)
 
 
 def _topic_page(request: Request, ctx: AppContext, course: Course, subject: Subject, topic: Topic,
@@ -242,7 +245,12 @@ def _week_view(t: dict[str, str], week) -> dict:
 @router.get("/learn", response_class=HTMLResponse)
 async def learn_home(request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
-    snap = await _snapshot(ctx)
+    snap, queue, week, (_, corrected) = await asyncio.gather(
+        _snapshot(ctx),
+        asyncio.to_thread(_reviews(ctx).queue, course),
+        asyncio.to_thread(_study_time(ctx).week),
+        _sent_and_corrected(ctx),
+    )
     titles = _phase_titles(ctx.t)
     progress = course_progress(course, snap, titles)
     found = continue_unit(course, snap, progress)
@@ -251,9 +259,6 @@ async def learn_home(request: Request, ctx: AppContext = CTX):
         topic, unit = found
         card = continue_card(_subject(course, topic.subject), topic, unit, progress[(topic.subject, topic.id)],
                              titles)
-    queue = await asyncio.to_thread(_reviews(ctx).queue, course)
-    week = await asyncio.to_thread(_study_time(ctx).week)
-    _, corrected = await _sent_and_corrected(ctx)
     scores = course_scores(course_evidence(course, snap, corrected))
     return ctx.page(
         request, "learn.html", "learn", course=course, usable=usable(course), queue=queue,
@@ -266,7 +271,7 @@ async def learn_home(request: Request, ctx: AppContext = CTX):
 async def learn_study_time(request: Request, ctx: AppContext = CTX):
     """LE-12: the active seconds a study page counted so far (``static/learn-shell.js``)."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
-    await _course(ctx)
+    _require_learn(ctx)
     try:
         body = await request.json()
     except ValueError:
@@ -284,12 +289,18 @@ async def learn_study_time(request: Request, ctx: AppContext = CTX):
 @router.get("/learn/progress.json")
 async def learn_progress_export(ctx: AppContext = CTX):
     """His progress as JSON, to keep or move (it is his data). Before the subject routes."""
-    await _course(ctx)
-    data = await asyncio.to_thread(_store(ctx).export)
-    data["submissions"] = [sub.export() for sub in await asyncio.to_thread(_submissions(ctx).all)]
-    data.update(await asyncio.to_thread(_reviews(ctx).export))
-    data.update(await asyncio.to_thread(_study_time(ctx).export))
-    data.update(await asyncio.to_thread(_reading(ctx).export))
+    _require_learn(ctx)
+    data, subs, reviews, study, reading = await asyncio.gather(
+        asyncio.to_thread(_store(ctx).export),
+        asyncio.to_thread(_submissions(ctx).all),
+        asyncio.to_thread(_reviews(ctx).export),
+        asyncio.to_thread(_study_time(ctx).export),
+        asyncio.to_thread(_reading(ctx).export),
+    )
+    data["submissions"] = [sub.export() for sub in subs]
+    data.update(reviews)
+    data.update(study)
+    data.update(reading)
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
@@ -460,7 +471,7 @@ def _option_label(t: dict[str, str], kind: str, name: str, value: str) -> str:
 
 @router.get("/learn/library", response_class=HTMLResponse)
 async def learn_library_home(ctx: AppContext = CTX):
-    await _course(ctx)
+    _require_learn(ctx)
     return RedirectResponse("/learn/library/glossary", status_code=307)
 
 
@@ -473,7 +484,8 @@ async def learn_library(list_name: str, request: Request, ctx: AppContext = CTX)
     options = filter_options(kind, rows)
     query = request.query_params
     filters = Filters(query.get("q", "")[:200], {name: query.get(name, "") for name in options})
-    shown = filters.apply(rows)
+    kept_rows = [(row, filters.keeps(row)) for row in rows]
+    shown_count = sum(1 for _, kept in kept_rows if kept)
     selects = [{"name": name, "label": t.get(f"learn_filter_{name}", name), "value": filters.chosen.get(name, ""),
                 "options": [(value, _option_label(t, kind, name, value)) for value in values]}
                for name, values in options.items()]
@@ -482,7 +494,7 @@ async def learn_library(list_name: str, request: Request, ctx: AppContext = CTX)
     names = {row.id: term_names(row.term, language) for row in rows if row.term is not None}
     return ctx.page(
         request, "learn_library.html", "learn", course=course, kind=kind, tabs=_library_counts(course),
-        rows=[(row, filters.keeps(row)) for row in rows], shown_count=len(shown), filters=filters, selects=selects,
+        rows=kept_rows, shown_count=shown_count, filters=filters, selects=selects,
         meta=meta, names=names, langs=term_language(language), filter_fields=FILTER_FIELDS.get(kind, ()))
 
 
@@ -567,22 +579,26 @@ async def learn_subject(subject_id: str, request: Request, ctx: AppContext = CTX
     the goal, what counts, and the path of topics with the four phases of the current one."""
     course = await _course(ctx)
     subject = _subject(course, subject_id)
-    snap = await _snapshot(ctx)
+    snap, (sent, corrected), queue = await asyncio.gather(
+        _snapshot(ctx),
+        _sent_and_corrected(ctx, subject.id),
+        asyncio.to_thread(_reviews(ctx).queue, course),
+    )
     titles = _phase_titles(ctx.t)
-    progress = course_progress(course, snap, titles)
-    sent, corrected = await _sent_and_corrected(ctx)
-    evidence = course_evidence(course, snap, corrected)
-    scores = course_scores(evidence)
+    topics = [t for t in subject.topics if isinstance(t, Topic)]
+    progress = {(t.subject, t.id): topic_progress(t, snap, titles) for t in topics}
+    evidence = {(t.subject, t.id): topic_evidence(t, snap, corrected) for t in topics}
+    scores = {key: topic_score(ev) for key, ev in evidence.items()}
     numbers = subject_numbers(subject, scores)
     current = current_topic(subject, snap, progress)
     phase_urls = {}
     if current is not None:
         phase_urls = {p["key"]: p["url"] for p in _phases(current, steps(current, titles), ctx.t)}
-    queue = await asyncio.to_thread(_reviews(ctx).queue, course)
     due: dict[tuple[str, str], int] = {}
     for item in queue.questions:
-        key = (item.card.subject, item.card.topic)
-        due[key] = due.get(key, 0) + 1
+        if item.card.subject == subject.id:
+            key = (item.card.subject, item.card.topic)
+            due[key] = due.get(key, 0) + 1
     return ctx.page(request, "learn_subject.html", "learn", course=course, subject=subject,
                     render=PartRenderer(course, ctx.t), number=course.subjects.index(subject) + 1,
                     numbers=numbers, demonstrated=shown(numbers.demonstrated), seen=shown(numbers.seen),
@@ -594,7 +610,8 @@ async def learn_subject(subject_id: str, request: Request, ctx: AppContext = CTX
 async def learn_topic(subject_id: str, topic_id: str, request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
     subject, topic = _topic(course, subject_id, topic_id)
-    return _topic_page(request, ctx, course, subject, topic, "topic", snap=await _snapshot(ctx))
+    return _topic_page(request, ctx, course, subject, topic, "topic",
+                       snap=await _topic_snapshot(ctx, subject.id, topic.id))
 
 
 @router.get("/learn/{subject_id}/{topic_id}/phase/{phase}", response_class=HTMLResponse)
@@ -607,26 +624,43 @@ async def learn_phase(subject_id: str, topic_id: str, phase: str, request: Reque
         raise HTTPException(404, "This topic has no such phase.")
     extra: dict[str, Any] = {}
     if phase in ("reading-check", "exercises"):
-        extra["answers"] = await asyncio.to_thread(_submissions(ctx).of_topic, subject.id, topic.id)
-    if phase == "quiz":
+        snap, answers = await asyncio.gather(
+            _topic_snapshot(ctx, subject.id, topic.id),
+            asyncio.to_thread(_submissions(ctx).of_topic, subject.id, topic.id),
+        )
+        extra["answers"] = answers
+    elif phase == "quiz":
         render = _renderer(ctx, course, topic=topic)
-        extra = await asyncio.to_thread(_quiz_view, ctx, topic, render, request.query_params)
+        snap, extra = await asyncio.gather(
+            _topic_snapshot(ctx, subject.id, topic.id),
+            asyncio.to_thread(_quiz_view, ctx, topic, render, request.query_params),
+        )
         extra["render"] = render
-    return _topic_page(request, ctx, course, subject, topic, phase, phase, snap=await _snapshot(ctx), **extra)
+    else:
+        snap = await _topic_snapshot(ctx, subject.id, topic.id)
+    return _topic_page(request, ctx, course, subject, topic, phase, phase, snap=snap, **extra)
 
 
 @router.get("/learn/{subject_id}/{topic_id}/widget/{src:path}")
-async def learn_widget(subject_id: str, topic_id: str, src: str, ctx: AppContext = CTX):
+async def learn_widget(subject_id: str, topic_id: str, src: str, request: Request, ctx: AppContext = CTX):
     """LE-05: a widget file, for the page's sandboxed frame (docs/learning.md#security).
 
     Only a ``src`` one of the topic's parts names, still inside the topic folder
     when served (``learn_widgets.widget_file``); every refusal is the same 404."""
     course = await _course(ctx)
     _, topic = _topic(course, subject_id, topic_id)
-    body = await asyncio.to_thread(read_widget, topic, src)
-    if body is None:
+    info = await asyncio.to_thread(widget_stat, topic, src)
+    if info is None:
         raise HTTPException(404, "No such widget.")
-    return Response(body, media_type="text/html; charset=utf-8", headers=WIDGET_HEADERS)
+    path, etag = info
+    headers = {**WIDGET_HEADERS, "ETag": etag}
+    if etag in [tag.strip() for tag in request.headers.get("if-none-match", "").split(",")]:
+        return Response(status_code=304, headers=headers)
+    try:
+        body = await asyncio.to_thread(path.read_bytes)
+    except OSError:
+        raise HTTPException(404, "No such widget.") from None
+    return Response(body, media_type="text/html; charset=utf-8", headers=headers)
 
 
 # --- runnable blocks (LE-07) -------------------------------------------------------------
@@ -713,7 +747,13 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
     part = topic.part(part_id)
     if part is None:
         raise HTTPException(404, "No such part.")
-    snap = await _snapshot(ctx)
+    reading = _reading(ctx)
+    snap, note, position, (_, corrected) = await asyncio.gather(
+        _topic_snapshot(ctx, subject.id, topic.id),
+        asyncio.to_thread(reading.note, subject.id, topic.id, part.id),
+        asyncio.to_thread(reading.position, subject.id, topic.id, part.id),
+        _sent_and_corrected(ctx, subject.id, topic.id),
+    )
     # No-script reply to an answer: this one check is shown graded, from what was stored.
     graded = {}
     checked = request.query_params.get("checked", "")
@@ -722,12 +762,7 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
         graded[checked] = answer
     # LE-08: "Ask about this part" opens a chat with the part attached (routes/chat.py builds it).
     ask = "/chat?" + urlencode({"agent": "claude-code", "learn": f"{subject.id}/{topic.id}/{part.id}"})
-    # LE-14: his notes on the part and where he was inside it.
-    reading = _reading(ctx)
-    note = await asyncio.to_thread(reading.note, subject.id, topic.id, part.id)
-    position = await asyncio.to_thread(reading.position, subject.id, topic.id, part.id)
     # LE-13: the outline's two numbers, from the same rule as every ring.
-    _, corrected = await _sent_and_corrected(ctx, subject.id, topic.id)
     score = topic_score(topic_evidence(topic, snap, corrected))
     return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded, ask_url=ask,
                        template="learn_part.html", note=note, position=position, max_note=MAX_NOTE,

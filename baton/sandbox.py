@@ -165,6 +165,34 @@ def is_local_opencode_model(model: str) -> bool:
     return provider.startswith("local-") and "/" in (model or "")
 
 
+_docker_probe_lock = threading.Lock()
+_docker_probe_cache: dict[tuple[str, str, str, int], tuple[float, bool]] = {}
+_DOCKER_OK_TTL = 20.0
+_DOCKER_MISS_TTL = 5.0
+
+
+def clear_docker_probe_cache() -> None:
+    """Drop cached Docker availability results (e.g. after building an image or signing in)."""
+    with _docker_probe_lock:
+        _docker_probe_cache.clear()
+
+
+def _cached_docker_probe(kind: str, arg: str, exe: str, fn) -> bool:
+    key = (kind, arg, exe, id(subprocess.run))
+    now = time.monotonic()
+    with _docker_probe_lock:
+        hit = _docker_probe_cache.get(key)
+        if hit is not None and now < hit[0]:
+            return hit[1]
+    result = bool(fn())
+    ttl = _DOCKER_OK_TTL if result else _DOCKER_MISS_TTL
+    with _docker_probe_lock:
+        if len(_docker_probe_cache) > 64:
+            _docker_probe_cache.clear()
+        _docker_probe_cache[key] = (time.monotonic() + ttl, result)
+    return result
+
+
 def find_docker() -> str | None:
     return shutil.which("docker")
 
@@ -176,15 +204,19 @@ def docker_available(image: str = DEFAULT_SANDBOX_IMAGE) -> bool:
     exe = find_docker()
     if not exe:
         return False
-    try:
-        r = subprocess.run(
-            [exe, "image", "inspect", image],
-            capture_output=True, text=True, timeout=10,
-            stdin=subprocess.DEVNULL, **_NO_WINDOW,
-        )
-        return r.returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+
+    def _probe() -> bool:
+        try:
+            r = subprocess.run(
+                [exe, "image", "inspect", image],
+                capture_output=True, text=True, timeout=10,
+                stdin=subprocess.DEVNULL, **_NO_WINDOW,
+            )
+            return r.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    return _cached_docker_probe("image", image, exe, _probe)
 
 
 def docker_volume_exists(volume: str) -> bool:
@@ -194,15 +226,19 @@ def docker_volume_exists(volume: str) -> bool:
     exe = find_docker()
     if not exe:
         return False
-    try:
-        r = subprocess.run(
-            [exe, "volume", "inspect", volume],
-            capture_output=True, text=True, timeout=10,
-            stdin=subprocess.DEVNULL, **_NO_WINDOW,
-        )
-        return r.returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+
+    def _probe() -> bool:
+        try:
+            r = subprocess.run(
+                [exe, "volume", "inspect", volume],
+                capture_output=True, text=True, timeout=10,
+                stdin=subprocess.DEVNULL, **_NO_WINDOW,
+            )
+            return r.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    return _cached_docker_probe("volume", volume, exe, _probe)
 
 
 def docker_running() -> bool:
@@ -210,15 +246,19 @@ def docker_running() -> bool:
     exe = find_docker()
     if not exe:
         return False
-    try:
-        r = subprocess.run(
-            [exe, "version", "--format", "{{.Server.Version}}"],
-            capture_output=True, text=True, timeout=10,
-            stdin=subprocess.DEVNULL, **_NO_WINDOW,
-        )
-        return r.returncode == 0 and bool(r.stdout.strip())
-    except (OSError, subprocess.SubprocessError):
-        return False
+
+    def _probe() -> bool:
+        try:
+            r = subprocess.run(
+                [exe, "version", "--format", "{{.Server.Version}}"],
+                capture_output=True, text=True, timeout=10,
+                stdin=subprocess.DEVNULL, **_NO_WINDOW,
+            )
+            return r.returncode == 0 and bool(r.stdout.strip())
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    return _cached_docker_probe("running", "", exe, _probe)
 
 
 def sandbox_setup(agent: str, image: str, *, signin: bool | None = None) -> list[dict[str, str]]:

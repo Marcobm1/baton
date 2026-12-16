@@ -219,18 +219,20 @@ async def task_new(
         merged_run = await asyncio.to_thread(ctx.runner.merged_map_run, status_project_id, status_task_id)
     repos = sorted({p.repo for p in projects})
     local = {r: bool(ctx.runner.repos.get(r)) for r in repos}
-    available = await asyncio.to_thread(ctx.runner.agents_available)
+    available, history = await asyncio.gather(
+        asyncio.to_thread(ctx.runner.agents_available),
+        asyncio.to_thread(ctx.store.recent, 100),
+    )
     agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
-    oc_list, *choices = await asyncio.gather(
+    oc_list, windows, *choices = await asyncio.gather(
         asyncio.to_thread(ctx.opencode_models_fn) if not available["opencode"] else asyncio.sleep(0, result=[]),
+        asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home),
         *(asyncio.to_thread(ctx.catalog_fn, a) for a in agents),
     )
     catalogs = dict(zip(agents, choices, strict=True))
     # GN-161: what each agent has left, read from the CLIs' own numbers (never a credential).
-    windows = await asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home)
     quota_line = next_step.quota_lines(available, windows, ctx.t)
     start_after = valid_start_after(at) if original else None
-    history = ctx.store.all()
     initial = task_defaults.initial_choice(
         {"agent": agent, "model": model, "effort": effort}, history,
         available, catalogs, oc_list,
@@ -354,9 +356,33 @@ def open_map_item(project, item_id: str, repo: str) -> bool:
                 and (item.repo or project.repo).casefold() == repo.casefold())
 
 
+_LOG_VIEW_CACHE: dict[tuple, tuple[int, list[str], dict]] = {}
+_LOG_VIEW_MAX = 64
+
+
+def _load_log_and_report(ctx: AppContext, task: Task) -> tuple[int, list[str], dict, float | None]:
+    stat = ctx.store.log_stat(task.id)
+    mtime = stat.st_mtime if stat else None
+    key = (
+        str(ctx.store.dir), task.id, task.status, task.agent, task.model,
+        tuple(task.steps), bool(task.limit_stop),
+        (stat.st_ino, stat.st_size, stat.st_mtime_ns) if stat else None,
+    )
+    cached = _LOG_VIEW_CACHE.get(key)
+    if cached is not None:
+        return cached[0], cached[1], cached[2], mtime
+    log = ctx.store.read_log(task.id) if stat else ""
+    log_start, log_lines = _log_window(task.agent, log)
+    report = task_report(task, log)
+    if len(_LOG_VIEW_CACHE) >= _LOG_VIEW_MAX:
+        _LOG_VIEW_CACHE.pop(next(iter(_LOG_VIEW_CACHE)))
+    _LOG_VIEW_CACHE[key] = (log_start, log_lines, report)
+    return log_start, log_lines, report, mtime
+
+
 @router.get("/tasks/{task_id}", response_class=HTMLResponse)
 async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
-    task = ctx.store.get(task_id)
+    task = await asyncio.to_thread(ctx.store.get, task_id)
     if not task:
         raise HTTPException(404, "Unknown task")
     report_error = False
@@ -366,7 +392,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             for comment in comments:
                 task.summary = extract_summary(comment)
                 if task.summary:
-                    ctx.store.save(task)
+                    await asyncio.to_thread(ctx.store.save, task)
                     break
         except (GitHubError, httpx.RequestError):
             report_error = True
@@ -380,14 +406,18 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             ctx.hub.invalidate_pulls(pr_ref[0])
             if pr_state["state"] == "merged":
                 task.merged = True
-                ctx.store.save(task)
+                await asyncio.to_thread(ctx.store.save, task)
     # GN-84: the PR's files load on demand, at the head commit this page shows.
     pr_files_url = ""
     if pr_ref and ctx.settings.github_token:
         pr_files_url = f"/tasks/{quote(task.id, safe='')}/pr-files"
         if pr_state and valid_sha(pr_state.get("head_sha")):
             pr_files_url += f"?sha={pr_state['head_sha']}"
-    log = ctx.store.read_log(task.id)
+    (log_start, log_lines, report, log_mtime), ranking_job, queue_all = await asyncio.gather(
+        asyncio.to_thread(_load_log_and_report, ctx, task),
+        asyncio.to_thread(ctx.store.record_task, task),
+        asyncio.to_thread(ctx.runner.queue_info),
+    )
     # A finished task whose item is still unchecked in STATUS.md (typical
     # after "no changes": it was already done) can be ticked from here.
     pending = None
@@ -407,8 +437,6 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             if item:
                 pending = {"project": project, "item": item}
                 break
-    log_start, log_lines = _log_window(task.agent, log)
-    report = task_report(task, log)
     # GN-111: one primary next step. Quota windows and agent availability are only
     # read for a run stopped by a usage limit (reading Codex's logs is not free).
     available = windows = None
@@ -438,9 +466,9 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         trace=oversight.trace(task, structured, pr_state) if task.finished else None, decisions=decisions,
         log="\n".join(log_lines), log_start=log_start, log_lines=log_lines,
         can_cancel=ctx.runner.can_cancel(task.id),
-        report_error=report_error, ranking_job=ctx.store.record_task(task),
-        queue=ctx.runner.queue_info().get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
-        timing=task_card.timing(task, now, ctx.store.log_mtime(task.id)), now=now,
+        report_error=report_error, ranking_job=ranking_job,
+        queue=queue_all.get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
+        timing=task_card.timing(task, now, log_mtime), now=now,
         stale_after=task_card.STALE_AFTER, merge_result=_merge_result(ctx, request, task),
     )
 
@@ -508,7 +536,8 @@ async def recent_tasks(repo: str = "", ctx: AppContext = CTX):
 
     Read only. Fetched when the owner opens the list or changes the repository, so
     the form page never carries every repository's task text."""
-    items = task_defaults.recent_for_repo(ctx.store.all(), repo) if repo else []
+    items = (task_defaults.recent_for_repo(await asyncio.to_thread(ctx.store.for_repo, repo, limit=40), repo)
+             if repo else [])
     return JSONResponse({"tasks": items}, headers={"Cache-Control": "no-store"})
 
 
@@ -518,7 +547,7 @@ async def needs_you(ctx: AppContext = CTX):
 
     Read only and small: the badge's keys plus each item's title and link. The page polls
     it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
-    items = task_card.next_for_you(ctx.store.maybe_waiting_on_owner(), limit=50)
+    items = task_card.next_for_you(await asyncio.to_thread(ctx.store.maybe_waiting_on_owner), limit=50)
     return JSONResponse({"keys": [x["key"] for x in items], "items": items},
                         headers={"Cache-Control": "no-store"})
 

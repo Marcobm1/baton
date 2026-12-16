@@ -81,3 +81,31 @@ def test_a_long_list_scrolls_by_itself(chromium, server, width, height):
         page.wait_for_function("document.querySelector('.thread-list').scrollTop > 0")
     finally:
         context.close()
+
+
+def test_chat_owns_the_viewport_and_history_collapses(chromium, server):
+    browser, expect = chromium
+    base, _ = server
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    try:
+        assert page.goto(f"{base}/chat?agent=codex").ok
+        toggle = page.locator("[data-sidebar-toggle]")
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(page.locator(".sidebar, .tab-bar, .mobile-top")).to_have_count(0)
+        toggle.click()
+        expect(page.locator("#chat-sidebar")).to_be_hidden()
+        expect(page.locator(".chat-exit")).to_be_visible()
+        expect(page.locator("button[data-new]")).to_be_visible()
+        assert page.locator(".chat-pane").bounding_box()["width"] == 1280
+        page.set_viewport_size({"width": 390, "height": 700})
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        toggle.click()
+        expect(page.locator("[data-sidebar-new]")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(toggle).to_be_focused()
+        page.set_viewport_size({"width": 1280, "height": 800})
+        toggle.click()
+        expect(page.locator("#chat-sidebar")).to_be_visible()
+        expect(page.locator("[data-form]")).to_be_in_viewport(ratio=1)
+    finally:
+        page.close()

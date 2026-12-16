@@ -46,6 +46,8 @@ def queue_server(tmp_path, monkeypatch):
         return [], []
     monkeypatch.setattr(github.Hub, "load", no_projects)
     monkeypatch.setattr(models, "_is_llama_server", lambda proc: True)
+    # This fixture supplies the running state. It needs no host TCP inventory.
+    monkeypatch.setattr(models, "_listener", lambda p: models.psutil.Process() if p == port else None)
     write_config(tmp_path, [model_item(tmp_path, "qwen", port=port)])
     app = web.create_app(Settings(data_dir=tmp_path, lang="es", self_update=False))
     ctx = app.state.ctx

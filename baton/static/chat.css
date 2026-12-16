@@ -1,25 +1,39 @@
-/* Chat page (UI-2): full-height desktop shell, flush history column, slim header,
-   centred ~760 px conversation, bottom-anchored composer, mobile drawer preserved.
-   All colours come strictly from CSS custom properties in style.css. */
-
-/* Full-height viewport shell on /chat only (leaves other pages untouched). */
-body.page-chat .shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden; }
-body.page-chat .mobile-top { flex: none; }
+/* Chat owns the viewport. Only the transcript and history scroll. */
+body.page-chat .shell { display: flex; flex-direction: column; height: 100vh; height: 100dvh;
+                       min-height: 0; overflow: hidden; }
 body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
-                      padding: 0 0 calc(var(--tab-h) + env(safe-area-inset-bottom));
+                      padding: 0 0 env(safe-area-inset-bottom);
                       display: flex; flex-direction: column; overflow: hidden; }
+.chat-tools, .chat-home, .chat-exit { display: flex; align-items: center; gap: .55rem; }
+.chat-home { margin-right: auto; font-size: 1.15rem; font-weight: 650; color: var(--ink); text-decoration: none; }
+.chat-tools .theme-cycle, .chat-tools .jump-trigger { width: 2rem; height: 2rem; padding: 0; justify-content: center; }
+.chat-exit { justify-content: center; width: 2rem; height: 2rem; color: var(--muted); border-radius: var(--radius-sm); }
+.chat-exit:hover { color: var(--ink); background: var(--panel-2); }
+.chat-tools .conn-sidebar { width: auto; margin: 0; padding: 0; }
+.chat-tools .conn-copy, .chat-tools .conn-retry { display: none; }
+.chat-topbar .conn-mobile[data-state="connected"] { display: none; }
+.chat-recents { font-size: var(--fs-md); font-weight: 600; color: var(--muted); margin: .65rem .45rem 0; }
+.chat-sidebar .chat-new-wide { justify-content: flex-start; background: var(--panel); min-height: 2.45rem; }
+.chat-sidebar .thread-search { background: transparent; padding: .55rem .65rem; }
+.chat-sidebar .thread-item { padding: .55rem .5rem; }
+.chat-sidebar .thread-title { font-weight: 500; }
+.chat-sidebar .thread-item.is-active { border-color: transparent; }
+.chat .chat-topbar { border: 0; }
+.chat .chat-log { gap: 1.4rem; }
+.chat .chat-input.composer { border-radius: 1.25rem; padding: .85rem; box-shadow: 0 4px 18px color-mix(in srgb, var(--ink) 6%, transparent); }
+.chat .chat-input.composer textarea { font-size: 1rem; line-height: 1.55; }
+.chat .chat-empty { max-width: 46rem; padding: 1rem 0; }
+.chat .chat-empty .empty-title { font-size: clamp(1.6rem, 3vw, 2.25rem); font-weight: 550; }
+.chat .chat-suggests { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; border: 0; background: transparent; }
+.chat .chat-suggests .suggest-chip { border: 1px solid var(--line); border-radius: 1rem; padding: .5rem .85rem; }
 
-/* Typing on a phone (GN-108): the tab bar steps aside while the composer has focus, so the
-   header and the composer both fit above the keyboard (the viewport meta resizes the page
-   to the space left, interactive-widget=resizes-content). Set by BatonChat.bindComposerKeys. */
-@media (max-width: 899px) {
-  html.composer-focus .tab-bar { display: none; }
-  html.composer-focus body.page-chat main { padding-bottom: env(safe-area-inset-bottom); }
-}
-
-@media (min-width: 900px) {
-  body.page-chat .shell { display: grid; height: 100vh; height: 100dvh; overflow: hidden; }
-  body.page-chat main { padding: 0; height: 100vh; height: 100dvh; }
+/* Use spare height below the dock only on a fresh chat. Keep short screens
+   and expanded editors free to use the whole viewport. */
+@media (min-height: 640px) and (min-width: 720px) {
+  .chat:has(.chat-empty:not([hidden])):not(:has(.attach-bar:not([hidden]), .cc-plan:not([hidden]), .cc-queue:not([hidden]))) .chat-dock {
+    padding-bottom: clamp(1rem, 30dvh - 5rem, 18rem);
+  }
+  .chat-empty:not([hidden]) { margin-bottom: 0; }
 }
 
 /* One row as tall as the screen: without it the row grew to the conversation list,
@@ -63,15 +77,30 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .thread-actions .thread-act.danger:hover { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--bad); filter: none; }
 
 @media (min-width: 960px) {
-  .chat-shell { grid-template-columns: 260px minmax(0, 1fr); align-items: stretch; }
+  .chat-shell { grid-template-columns: clamp(264px, 22vw, 320px) minmax(0, 1fr); align-items: stretch; }
   .chat-sidebar { position: static; top: auto; height: 100%; min-height: 0; width: auto; visibility: visible;
                   transform: none; border: 0; border-right: 1px solid var(--line); border-radius: 0;
                   z-index: 1; box-shadow: none; background: var(--sidebar); }
-  .chat-sidebar-backdrop, .sidebar-toggle { display: none; }
+  .chat-sidebar-backdrop, .chat-shell:not(.history-folded) .chat-exit { display: none; }
+  .chat-shell.history-folded { grid-template-columns: minmax(0, 1fr); }
+  .history-folded .chat-sidebar { display: none; }
+  .history-folded .chat-new-icon { display: inline-flex; }
 }
 
 .chat { flex: 1; min-height: 0; height: 100%; width: 100%; max-width: none; margin: 0;
         display: flex; flex-direction: column; gap: 0; position: relative; overflow: hidden; }
+
+@media (hover: hover) and (min-width: 960px) {
+  .thread-item { position: relative; }
+  .thread-item .thread-meta { padding-right: 5.25rem; }
+  .thread-item .thread-actions { position: absolute; right: .4rem; bottom: .4rem; }
+  .thread-item:not(:hover):not(:focus-within) .thread-actions { opacity: 0; }
+}
+@media (max-width: 959px) {
+  .chat-exit { width: 44px; height: 44px; flex: none; }
+  .chat-tools .theme-cycle, .chat-tools .jump-trigger { width: 44px; height: 44px; }
+  .chat .chat-suggests .suggest-chip { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+}
 
 /* Slim conversation topbar (title, folder, branch, overflow menu). */
 .chat-topbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem;

@@ -1,8 +1,8 @@
 """Opt-in rendered check of GN-108 (BATON_VISUAL_SMOKE=1): typing in a chat on a phone.
 
 On a touch screen Enter adds a line and only the send button sends; with a keyboard Enter
-sends and Shift+Enter adds a line. While the composer has focus the phone tab bar steps
-aside, so the header and the composer fit above the keyboard.
+sends and Shift+Enter adds a line. The dedicated chat header and composer
+stay visible without the global tab bar.
 """
 import os
 
@@ -37,7 +37,7 @@ def test_phone_enter_adds_a_line_and_send_button_sends(chromium, chat_server, th
         assert page.goto(url).ok
         composer, send = page.locator("[data-text]"), page.locator("[data-send]")
         expect(composer).to_have_attribute("enterkeyhint", "enter")
-        expect(page.locator(".tab-bar")).to_be_visible()          # not typing: the tab bar is there
+        expect(page.locator(".tab-bar")).to_have_count(0)
 
         composer.click()
         composer.fill("first line")
@@ -46,9 +46,9 @@ def test_phone_enter_adds_a_line_and_send_button_sends(chromium, chat_server, th
         expect(composer).to_have_value("first line\nsecond line")
         expect(page.locator(".msg-user")).to_have_count(0)        # Enter did not send
 
-        # Typing: the tab bar steps aside; header and composer both stay on screen.
+        # Typing: header and composer both stay on screen.
         expect(page.locator(".tab-bar")).to_be_hidden()
-        expect(page.locator(".mobile-top")).to_be_in_viewport(ratio=1)
+        expect(page.locator(".chat-topbar")).to_be_in_viewport(ratio=1)
         expect(composer).to_be_in_viewport(ratio=1)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         ARTIFACTS.mkdir(exist_ok=True)
@@ -62,8 +62,8 @@ def test_phone_enter_adds_a_line_and_send_button_sends(chromium, chat_server, th
         assert page.evaluate("document.activeElement === document.querySelector('[data-text]')")
         expect(page.locator(".tab-bar")).to_be_hidden()
 
-        page.locator(".mobile-loc").click()                       # leaving the field brings the tab bar back
-        expect(page.locator(".tab-bar")).to_be_visible()
+        page.locator(".chat-topbar-title").click()
+        expect(page.locator(".chat-exit")).to_be_in_viewport(ratio=1)
     finally:
         context.close()
 

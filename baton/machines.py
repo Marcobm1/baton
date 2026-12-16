@@ -358,10 +358,19 @@ class MachineStore:
             self._insert_sample(conn, machine_id, ts, metrics)
         return metrics
 
+    LOCAL_REFRESH_TTL = 4.0
+
     def refresh_local(self, *, now: float | None = None, force_sample: bool = False) -> dict[str, Any]:
         """Collect fresh local host metrics and persist a sample every ~30 s."""
         ts = time.time() if now is None else float(now)
         with self._lock:
+            if (
+                now is None
+                and not force_sample
+                and self._local_metrics is not None
+                and ts - self._local_seen < self.LOCAL_REFRESH_TTL
+            ):
+                return self._local_metrics
             prev = self._prev_net
         metrics, next_net = collect_host_metrics(prev, now=ts)
         with self._lock:
@@ -398,8 +407,9 @@ class MachineStore:
         """Return `[local_machine, *remote_machines]` with live online/offline status."""
         ts = time.time() if now is None else float(now)
         if refresh_local or self._local_metrics is None:
-            local_m = self.refresh_local(now=ts)
-            local_seen = ts
+            local_m = self.refresh_local(now=now)
+            with self._lock:
+                local_seen = self._local_seen or ts
         else:
             with self._lock:
                 local_m = self._local_metrics or {}

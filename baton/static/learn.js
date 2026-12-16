@@ -398,24 +398,36 @@
   function setupFilter() {
     var form = document.querySelector("[data-learn-filter]");
     if (!form) return;
-    var rows = Array.prototype.slice.call(document.querySelectorAll(".learn-lib-row"));
+    var rawRows = Array.prototype.slice.call(document.querySelectorAll(".learn-lib-row"));
     var count = document.querySelector("[data-learn-count]");
     var none = document.querySelector("[data-learn-none]");
     var input = form.querySelector('input[name="q"]');
     var selects = Array.prototype.slice.call(form.querySelectorAll("select"));
     var submit = form.querySelector("[data-learn-filter-submit]");
     if (submit) submit.hidden = true;
+    var selectNames = selects.map(function (s) { return s.name; });
+    var rows = rawRows.map(function (row) {
+      var facets = {};
+      for (var j = 0; j < selectNames.length; j++) {
+        facets[selectNames[j]] = row.getAttribute("data-f-" + selectNames[j]) || "";
+      }
+      return { el: row, search: row.getAttribute("data-search") || "", facets: facets };
+    });
+    var countText = count ? (count.getAttribute("data-text") || "%s / %s") : "";
+    var action = form.getAttribute("action") || "";
+    var lastUrl = location.pathname + location.search;
 
-    function keeps(row, words) {
-      var haystack = row.getAttribute("data-search") || "";
+    function keeps(item, words) {
+      var haystack = item.search;
       for (var i = 0; i < words.length; i++) {
         if (haystack.indexOf(words[i]) < 0) return false;
       }
       for (var j = 0; j < selects.length; j++) {
         var wanted = selects[j].value;
         if (!wanted) continue;
-        var have = row.getAttribute("data-f-" + selects[j].name) || "";
-        if (selects[j].name === "challenge_day" && wanted === "yes") {
+        var name = selectNames[j];
+        var have = item.facets[name];
+        if (name === "challenge_day" && wanted === "yes") {
           if (!have) return false;
         } else if (have !== wanted) {
           return false;
@@ -427,22 +439,24 @@
     function apply() {
       var words = fold(input.value).split(/\s+/).filter(Boolean);
       var shown = 0;
-      rows.forEach(function (row) {
-        var keep = keeps(row, words);
-        row.hidden = !keep;
+      for (var i = 0; i < rows.length; i++) {
+        var item = rows[i];
+        var keep = keeps(item, words);
+        if (item.el.hidden === keep) item.el.hidden = !keep;
         if (keep) shown += 1;
-      });
-      if (count) {
-        var text = count.getAttribute("data-text") || "%s / %s";
-        count.textContent = text.replace("%s", shown).replace("%s", rows.length);
       }
+      if (count) count.textContent = countText.replace("%s", shown).replace("%s", rows.length);
       if (none) none.hidden = shown > 0;
       // The address keeps the filter, so Back and a reload show the same list.
       var params = new URLSearchParams();
       if (input.value.trim()) params.set("q", input.value.trim());
       selects.forEach(function (select) { if (select.value) params.set(select.name, select.value); });
       var query = params.toString();
-      history.replaceState(history.state, "", form.getAttribute("action") + (query ? "?" + query : ""));
+      var nextUrl = action + (query ? "?" + query : "");
+      if (nextUrl !== lastUrl) {
+        lastUrl = nextUrl;
+        history.replaceState(history.state, "", nextUrl);
+      }
     }
 
     input.addEventListener("input", apply);

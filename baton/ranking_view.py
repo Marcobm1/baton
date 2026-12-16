@@ -60,9 +60,12 @@ def model_label(model: str) -> dict:
 def leaderboard(models: list[dict], jobs: list[dict], view: str) -> list[dict]:
     """Models ranked by the chosen score, with counts that show how much each
     average rests on: real reviews, estimates and your own scores."""
+    by_model: dict[str, list[dict]] = {}
+    for j in jobs:
+        by_model.setdefault(j["model"], []).append(j)
     rows = []
     for model in models:
-        entries = [j for j in jobs if j["model"] == model["model"]]
+        entries = by_model.get(model["model"], ())
         real = sum(1 for j in entries if j["agent"] is not None and not j.get("estimate"))
         estimated = sum(1 for j in entries if j["agent"] is not None and j.get("estimate"))
         human = sum(1 for j in entries if j["human"] is not None)
@@ -91,15 +94,27 @@ def job_list(jobs: list[dict], tab: str, model: str | None) -> list[dict]:
         jobs = [j for j in jobs if j["model"] == model]
     if tab == "pending":
         jobs = [j for j in jobs if j["human"] is None and j["outcome"] in ("done", "no-changes", "failed")]
-    return [{**j, **{"label": model_label(j["model"])}} for j in jobs]
+    labels: dict[str, dict] = {}
+    out = []
+    for j in jobs:
+        m = j["model"]
+        lbl = labels.get(m)
+        if lbl is None:
+            lbl = model_label(m)
+            labels[m] = lbl
+        out.append({**j, "label": lbl})
+    return out
 
 
 def without_estimates(models: list[dict], jobs: list[dict]) -> tuple[list[dict], list[dict]]:
     """The same overview counting only reviewed agent scores (no estimates)."""
     jobs = [{**j, "agent": None, "estimate": None} if j.get("estimate") else j for j in jobs]
+    by_model: dict[str, list[dict]] = {}
+    for j in jobs:
+        by_model.setdefault(j["model"], []).append(j)
     out = []
     for model in models:
-        entries = [j for j in jobs if j["model"] == model["model"]]
+        entries = by_model.get(model["model"], ())
         row = dict(model)
         for role in ("agent", "human"):
             scores = [j[role] for j in entries if j[role] is not None]

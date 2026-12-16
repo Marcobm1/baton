@@ -35,7 +35,7 @@ def owner_snooze_key(pid: str, titles: list[str]) -> str:
 
 
 def _active_tasks_for(repo: str, ctx: AppContext):
-    tasks = [task for task in ctx.store.all() if task.repo.casefold() == repo.casefold()]
+    tasks = ctx.store.for_repo(repo)
     active = sorted(
         (task for task in tasks if task.status in ("running", "queued")),
         key=lambda task: (task.status == "queued", queue_key(task)),
@@ -54,7 +54,7 @@ def _map_payload(p, ctx: AppContext, check_merges: bool = True) -> dict:
     active = ctx.store.map_activity(p.id, p.repo)
     running = task_map.match_running_tasks(parsed.tasks, active)
     unchecked = {item.id for item in parsed.tasks if not item.owner and not item.done}
-    history = ctx.store.all()
+    history = ctx.store.for_project(p.id)
     latest = ctx.store.latest_map_runs(history, p.id)
     merged = []
     unchecked_merges = False  # an open PR that may have been merged by hand
@@ -189,16 +189,20 @@ async def project(request: Request, pid: str, tab: Literal["next", "map", "done"
     for p in projects:
         if p.id == pid:
             content = p.status.sections
-            tasks, active = _active_tasks_for(p.repo, ctx)
-            finished = finished_items(content, tasks)
             # No GitHub calls on the first paint: the page asks for merge checks afterwards.
-            map_data = await asyncio.to_thread(_map_payload, p, ctx, False) if tab == "map" else None
+            (tasks, active), map_data, queue, pulls = await asyncio.gather(
+                asyncio.to_thread(_active_tasks_for, p.repo, ctx),
+                asyncio.to_thread(_map_payload, p, ctx, False) if tab == "map" else asyncio.sleep(0, result=None),
+                asyncio.to_thread(ctx.runner.queue_info),
+                ctx.hub.open_pulls(p.repo),
+            )
+            finished = finished_items(content, tasks)
             return ctx.page(
                 request, "project.html", "projects", p=p, content=content, tab=tab,
                 upcoming=content.upcoming, checked=sum(item.checked for item in content.checklist),
                 finished=finished, done_page=ranking_view.paginate(finished, page_number, 10),
                 notes=len(content.blockers) + len(content.decisions) + len(content.log),
-                active=active, queue=ctx.runner.queue_info(), pulls=await ctx.hub.open_pulls(p.repo),
+                active=active, queue=queue, pulls=pulls,
                 summary_headline=summary_headline, map_data=map_data,
             )
     raise HTTPException(404, "Unknown project")
@@ -229,7 +233,7 @@ async def map_chain(request: Request, pid: str, target: str, sha: str, confirm: 
         order = task_map.execution_order(items, target)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
-    history = ctx.store.all()
+    history = await asyncio.to_thread(ctx.store.for_project, pid)
     latest = ctx.store.latest_map_runs(history, pid)
     active = {t.status_task_id: t for t in history if t.status_project_id == pid and t.status in ("queued", "running")}
     destinations = {p.repo.casefold(): p for p in projects}

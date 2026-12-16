@@ -128,6 +128,9 @@ def _no_second_h1(state) -> None:
             token.tag = "h2"
 
 
+_URL_SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:", re.I)
+
+
 def _build_markdown() -> MarkdownIt:
     md = MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False}).enable("table")
     md.inline.ruler.before("link", "learn_ref", _references_rule)
@@ -180,7 +183,7 @@ def _build_markdown() -> MarkdownIt:
 
     def link_open(self, tokens, idx, options, env):
         token = tokens[idx]
-        if re.match(r"[a-z][a-z0-9+.-]*:", token.attrGet("href") or "", re.I):
+        if _URL_SCHEME.match(token.attrGet("href") or ""):
             token.attrSet("rel", "noopener noreferrer")
         return self.renderToken(tokens, idx, options, env)
 
@@ -217,16 +220,55 @@ class PartRenderer:
 
     # whole things ---------------------------------------------------------------
 
+    def _lang_key(self) -> tuple[str, ...]:
+        t = self.t
+        return (t.get("learn_copy", ""), t.get("learn_alert_note", ""), t.get("learn_run_button", ""))
+
     def part(self, part: Part) -> Markup:
         self._part = part
         self.sections = []
         try:
+            # Static blocks (Markdown, Widget, PythonRun) depend only on the loaded course and
+            # UI language; Question checks remain per-request (csrf, graded state, option order).
+            if type(self) is PartRenderer and not self._ids:
+                topic_key = (self.topic.subject, self.topic.id) if self.topic is not None else None
+                cache_key = ("part_static", part.file, topic_key, self._lang_key())
+                cached = self.course._derived.get(cache_key)
+                if cached is None:
+                    probe = PartRenderer(self.course, self.t, topic=self.topic)
+                    probe._part = part
+                    slots: list[str | None] = [
+                        None if isinstance(block, Question) else probe.block(block)
+                        for block in part.blocks
+                    ]
+                    cached = (slots, tuple(probe.sections), frozenset(probe._ids), dict(probe.used_terms))
+                    self.course._derived[cache_key] = cached
+                slots, sections, ids, terms = cached
+                self.sections = list(sections)
+                self._ids.update(ids)
+                self.used_terms.update(terms)
+                return Markup("".join(
+                    self.check(block) if slot is None else slot
+                    for slot, block in zip(slots, part.blocks, strict=True)
+                ))
             return Markup("".join(self.block(block) for block in part.blocks))
         finally:
             self._part = None
 
     def statement(self, exercise: Exercise) -> Markup:
         """An exercise or reading check: its statement only. The rubric is never read here."""
+        if type(self) is PartRenderer and not self._ids:
+            cache_key = ("statement_static", exercise.file, self._lang_key())
+            cached = self.course._derived.get(cache_key)
+            if cached is None:
+                probe = PartRenderer(self.course, self.t, topic=self.topic)
+                html = probe.markdown(exercise.body)
+                cached = (html, frozenset(probe._ids), dict(probe.used_terms))
+                self.course._derived[cache_key] = cached
+            html, ids, terms = cached
+            self._ids.update(ids)
+            self.used_terms.update(terms)
+            return html
         return self.markdown(exercise.body)
 
     def block(self, block) -> str:

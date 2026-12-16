@@ -337,6 +337,18 @@ def _metrics(port: int) -> dict[str, float]:
     return parse_metrics(r.text) if r.status_code == 200 else {}
 
 
+def _listeners_map() -> dict[int, int]:
+    """Map listening TCP port -> pid in a single psutil.net_connections scan."""
+    found: dict[int, int] = {}
+    try:
+        for c in psutil.net_connections(kind="tcp"):
+            if c.status == psutil.CONN_LISTEN and c.laddr and c.pid and c.laddr.port not in found:
+                found[c.laddr.port] = c.pid
+    except (psutil.Error, OSError):
+        pass
+    return found
+
+
 def _listener(port: int) -> psutil.Process | None:
     """The process listening on 127.0.0.1/0.0.0.0:port, if any."""
     try:
@@ -346,6 +358,9 @@ def _listener(port: int) -> psutil.Process | None:
     except (psutil.Error, OSError):
         pass
     return None
+
+
+_DEFAULT_LISTENER = _listener
 
 
 def _is_llama_server(proc: psutil.Process) -> bool:
@@ -580,6 +595,8 @@ class LocalModels:
 
     def _rows(self, cfg: Config, state: dict) -> list[dict]:
         rows = []
+        port_pids: dict[int, int] | None = None
+        use_batch_listeners = _listener is _DEFAULT_LISTENER
         for idx, m in enumerate(cfg.models):
             entry = state.setdefault(m.id, {})
             proc = self._proc(entry) if entry.get("pid") else None
@@ -592,7 +609,18 @@ class LocalModels:
                 entry["crashed"] = True
             if entry.get("crashed") and proc is None:
                 crashed = _tail(self.log_path(m.id))
-            other = None if proc else _listener(m.port)
+            if proc:
+                other = None
+            elif use_batch_listeners:
+                if port_pids is None:
+                    port_pids = _listeners_map()
+                pid = port_pids.get(m.port)
+                try:
+                    other = psutil.Process(pid) if pid else None
+                except psutil.Error:
+                    other = None
+            else:
+                other = _listener(m.port)
             health = _health(m.port) if proc or other else None
             if proc:
                 status = "running" if health == "ok" else "loading"
@@ -658,6 +686,17 @@ class LocalModels:
             rows = self._rows(cfg, state)
             self._save(state)
         return rows
+
+    def has_configured(self) -> bool:
+        """Whether at least one local model is configured, without probing processes or GPU."""
+        return bool(load_config(self.data_dir).models)
+
+    def active_families(self) -> set[str]:
+        """Family keys of local models currently using the GPU, without calling nvidia-smi."""
+        cfg = load_config(self.data_dir)
+        if not cfg.models:
+            return set()
+        return {r["family_key"] for r in self._current_rows(cfg) if r["uses_gpu"]}
 
     def uses_gpu(self) -> bool:
         """Whether a model of this app is on the GPU, without asking nvidia-smi.

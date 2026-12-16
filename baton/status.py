@@ -174,7 +174,7 @@ def parse(text: str, fallback_name: str = "", *, owner_tag: str = DEFAULT_OWNER_
     else:
         body = text[match.end():]
         try:
-            loaded = yaml.safe_load(match.group(1)) or {}
+            loaded = yaml.load(match.group(1), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader)) or {}
             if isinstance(loaded, dict):
                 meta = loaded
             else:

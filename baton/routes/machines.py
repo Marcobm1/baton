@@ -85,7 +85,6 @@ def _evaluate(ctx: AppContext, cards: list[dict]) -> None:
     ctx.alerts.evaluate(
         cards,
         local_gpu_busy=local_gpu_busy(ctx.models, ctx.settings.lang),
-        recent_samples_fn=lambda mid: ctx.machines.recent_samples(mid, hours=24.0, limit=120),
     )
 
 
@@ -115,7 +114,13 @@ async def _render_machines(
     status_code: int = 200,
 ):
     cleanup = ctx.worktree_cleanup
-    enabled, days = await asyncio.to_thread(cleanup.preferences)
+    (enabled, days), flaky, snoozes, guard, tokens = await asyncio.gather(
+        asyncio.to_thread(cleanup.preferences),
+        asyncio.to_thread(_flaky, ctx),
+        asyncio.to_thread(ctx.alerts.active_snoozes),
+        asyncio.to_thread(ctx.guard_watch.summary) if ctx.guard_watch else asyncio.sleep(0, result=None),
+        asyncio.to_thread(ctx.api_tokens.list) if ctx.api_tokens else asyncio.sleep(0, result=[]),
+    )
     count, size = await asyncio.to_thread(cleanup.preview, days)
     errors = ctx.background_steps.error_report()
     return ctx.page(
@@ -125,20 +130,20 @@ async def _render_machines(
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
         updater=ctx.updater,
-        flaky=await asyncio.to_thread(_flaky, ctx),
+        flaky=flaky,
         cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
         cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
         background_errors=errors,
-        snoozes=await asyncio.to_thread(ctx.alerts.active_snoozes),
+        snoozes=snoozes,
         snooze_choices=alert_snooze.CHOICES,
         unsnoozable_kinds=sorted(UNSNOOZABLE_KINDS),
-        guard=await asyncio.to_thread(ctx.guard_watch.summary) if ctx.guard_watch else None,
+        guard=guard,
         investigate_href=investigate_href(errors, ctx.t, _baton_repo(ctx)),
         keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
         auth_enabled=ctx.auth_enabled,
         signed_out_notice=ctx.t["so_done"] if request.query_params.get("signedout") == "1" else "",
-        api_tokens=await asyncio.to_thread(ctx.api_tokens.list) if ctx.api_tokens else [],
+        api_tokens=tokens,
         api_token_created=api_token_created, api_token_error=api_token_error,
         api_token_revoked=request.query_params.get("token") == "revoked",
         created=created, error=error,
@@ -159,8 +164,10 @@ def inspection(request: Request, ctx: AppContext = CTX):
 async def machines_page(request: Request, ctx: AppContext = CTX, cleaned: int | None = None):
     cards = await asyncio.to_thread(ctx.machines.list_machines)
     await asyncio.to_thread(_evaluate, ctx, cards)
-    active = await asyncio.to_thread(ctx.alerts.active_alerts)
-    recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
+    active, recent = await asyncio.gather(
+        asyncio.to_thread(ctx.alerts.active_alerts),
+        asyncio.to_thread(ctx.alerts.recent_alerts),
+    )
     saved = {"saved": "ntf_style_saved", "plain": "ntf_plain_saved", "preferences": "ntf_preferences_saved"}.get(
         request.query_params.get("notify", ""),
     )
@@ -509,16 +516,20 @@ async def alerts_ack_all(
 async def machines_api(ctx: AppContext = CTX):
     cards = await asyncio.to_thread(ctx.machines.list_machines)
     await asyncio.to_thread(_evaluate, ctx, cards)
-    active = await asyncio.to_thread(ctx.alerts.active_alerts)
-    unacked = await asyncio.to_thread(ctx.alerts.active_count)
+    active, unacked = await asyncio.gather(
+        asyncio.to_thread(ctx.alerts.active_alerts),
+        asyncio.to_thread(ctx.alerts.active_count),
+    )
     return JSONResponse({"machines": cards, "alerts": active, "unacked": unacked})
 
 
 @router.get("/api/alerts")
 async def alerts_api(ctx: AppContext = CTX):
-    active = await asyncio.to_thread(ctx.alerts.active_alerts)
-    recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    unacked = await asyncio.to_thread(ctx.alerts.active_count)
+    active, recent, unacked = await asyncio.gather(
+        asyncio.to_thread(ctx.alerts.active_alerts),
+        asyncio.to_thread(ctx.alerts.recent_alerts),
+        asyncio.to_thread(ctx.alerts.active_count),
+    )
     return JSONResponse({"active": active, "recent": recent, "unacked": unacked})
 
 

@@ -82,6 +82,17 @@ ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 ADMISSION_WINDOWS = {"opencode": ("5h", "week", "month")}
 # How often the GPU temperature is checked; read on every round so a test can shorten it.
 THERMAL_CHECK_SECONDS = 5
+_STATIC_V: str | None = None
+
+
+def _static_version() -> str:
+    """Hash static CSS/JS/icons once per process for cache-busting query strings."""
+    global _STATIC_V
+    if _STATIC_V is None:
+        _STATIC_V = hashlib.sha256(b"".join(
+            f.read_bytes() for f in sorted((HERE / "static").glob("*")) if f.suffix in (".css", ".js", ".svg", ".png")
+        )).hexdigest()[:10]
+    return _STATIC_V
 
 HERE = Path(__file__).parent
 _md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
@@ -396,9 +407,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         theme_colors=pwa.theme_colours(),
         # Changes whenever any stylesheet, script or icon changes, so browsers (and
         # phones, which cache hard) never keep an old copy after an update.
-        css_v=hashlib.sha256(b"".join(
-            f.read_bytes() for f in sorted((HERE / "static").glob("*")) if f.suffix in (".css", ".js", ".svg", ".png")
-        )).hexdigest()[:10],
+        css_v=_static_version(),
     )
     templates.env.filters["md"] = _render_md
     templates.env.filters["repo_md"] = _render_repo_md
@@ -424,12 +433,26 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
-    # GN-112: the "Needs you" badge on Tasks (sidebar and phone tab bar) on every page.
-    templates.env.globals["needs_you_keys"] = lambda: task_card.needs_owner_keys(store.maybe_waiting_on_owner())
+    # GN-112 / GN-155: "Needs you" badge + "Next for you" share one DB read per request.
+    from jinja2 import pass_context
+
+    def _waiting_for(ctx) -> list:
+        req = ctx.get("request")
+        state = getattr(req, "state", None)
+        if state is not None:
+            cached = getattr(state, "_needs_you_waiting", None)
+            if cached is not None:
+                return cached
+        waiting = store.maybe_waiting_on_owner()
+        if state is not None:
+            state._needs_you_waiting = waiting
+        return waiting
+
+    templates.env.globals["needs_you_keys"] = pass_context(
+        lambda ctx: task_card.needs_owner_keys(_waiting_for(ctx)))
     templates.env.globals["needs_owner_key"] = task_card.needs_owner_key
-    # GN-155: "Next for you: … →" on a task page, oldest wait first.
-    templates.env.globals["needs_you_next"] = lambda exclude_id="": task_card.next_for_you(
-        store.maybe_waiting_on_owner(), exclude_id)
+    templates.env.globals["needs_you_next"] = pass_context(
+        lambda ctx, exclude_id="": task_card.next_for_you(_waiting_for(ctx), exclude_id))
     static_v = templates.env.globals["css_v"]
     # LE-02: the Learn section, only when BATON_LEARNING_DIR is set and its course loads.
     learning = CourseCache(settings.learning_dir)
@@ -619,27 +642,43 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.state.local_harness = local_harness
     app.state.task_inbox = task_inbox
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
-    # Text responses travel compressed (CSS and JS shrink ~4x); Starlette leaves
-    # server-sent events alone, so live streams are not buffered.
-    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    # Text responses travel compressed (CSS and JS shrink ~4x); compresslevel=5 cuts CPU
+    # ~3x vs level 9 with <2% size difference. Starlette leaves SSE streams uncompressed.
+    app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
-    @app.middleware("http")
-    async def cache_static(request: Request, call_next):
-        response = await call_next(request)
-        if request.url.path.startswith("/static/") and response.status_code == 200:
-            # A URL carrying the current version never changes content, so the
-            # browser may keep it for good; anything else revalidates (ETag).
-            current = request.query_params.get("v") == static_v
-            response.headers["Cache-Control"] = (
-                "public, max-age=31536000, immutable" if current else "no-cache")
-        return response
+    _version_q = f"v={static_v}".encode("ascii")
 
-    @app.middleware("http")
-    async def mark_huo(request: Request, call_next):
-        # GN-118: the offline page tells Huo's own answers from a proxy's gateway error.
-        response = await call_next(request)
-        response.headers["X-Huo"] = "1"
-        return response
+    class _StaticCacheAndMarkerMiddleware:
+        """Pure-ASGI middleware: adds X-Huo: 1 (GN-118) and immutable Cache-Control on
+        versioned static assets and self-hosted fonts without BaseHTTPMiddleware overhead."""
+
+        def __init__(self, asgi_app):
+            self.app = asgi_app
+
+        async def __call__(self, scope, receive, send):
+            if scope["type"] != "http":
+                await self.app(scope, receive, send)
+                return
+            path = scope.get("path", "")
+            is_static = path.startswith("/static/")
+            is_font = path.startswith("/static/fonts/")
+            qs = scope.get("query_string", b"")
+            is_versioned = is_font or (_version_q in qs.split(b"&") if is_static and qs else False)
+
+            async def _send(message):
+                if message["type"] == "http.response.start":
+                    headers = list(message.get("headers") or [])
+                    headers.append((b"x-huo", b"1"))
+                    if is_static and message.get("status") == 200:
+                        cc = b"public, max-age=31536000, immutable" if is_versioned else b"no-cache"
+                        headers = [h for h in headers if h[0].lower() != b"cache-control"]
+                        headers.append((b"cache-control", cc))
+                    message = {**message, "headers": headers}
+                await send(message)
+
+            await self.app(scope, receive, _send)
+
+    app.add_middleware(_StaticCacheAndMarkerMiddleware)
 
     @app.middleware("http")
     async def require_auth(request: Request, call_next):

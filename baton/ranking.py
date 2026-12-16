@@ -111,6 +111,9 @@ class Ranking:
         if conn is not None:
             return self._record_task_on(conn, task, outcome)
         with self.database() as db:
+            existing = db.execute("SELECT job FROM task_jobs WHERE task_id=?", (task.id,)).fetchone()
+            if existing:
+                return existing["job"]
             db.execute("BEGIN IMMEDIATE")
             return self._record_task_on(db, task, outcome)
 

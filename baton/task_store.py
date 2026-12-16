@@ -409,6 +409,68 @@ class TaskStore:
             rows = conn.execute("SELECT * FROM tasks ORDER BY created_at DESC").fetchall()
         return [_task_from_row(r) for r in rows]
 
+    def for_repo(self, repo: str, *, limit: int | None = None) -> list[Task]:
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            sql = "SELECT * FROM tasks WHERE repo = ? COLLATE NOCASE ORDER BY created_at DESC"
+            args: tuple = (repo,)
+            if limit is not None:
+                sql += " LIMIT ?"
+                args = (repo, int(limit))
+            rows = conn.execute(sql, args).fetchall()
+        return [_task_from_row(r) for r in rows]
+
+    def for_project(self, pid: str, *, task_id: str = "") -> list[Task]:
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            if task_id:
+                rows = conn.execute(
+                    "SELECT * FROM tasks WHERE status_project_id = ? AND status_task_id = ? "
+                    "ORDER BY created_at DESC",
+                    (pid, task_id),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM tasks WHERE status_project_id = ? ORDER BY created_at DESC",
+                    (pid,),
+                ).fetchall()
+        return [_task_from_row(r) for r in rows]
+
+    def active_local(self) -> list[Task]:
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute(
+                "SELECT * FROM tasks WHERE where_kind = 'local' AND status IN ('queued', 'running') "
+                "ORDER BY created_at DESC"
+            ).fetchall()
+        return [_task_from_row(r) for r in rows]
+
+    def recent(self, limit: int = 100) -> list[Task]:
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute(
+                "SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?", (int(limit),)
+            ).fetchall()
+        return [_task_from_row(r) for r in rows]
+
+    def api_overview(self, finished_limit: int = 10) -> list[Task]:
+        """Active tasks plus the latest N finished tasks (for GET /api/tasks)."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute("""
+                SELECT * FROM tasks WHERE status IN ('queued', 'running', 'sent')
+                UNION
+                SELECT * FROM (
+                    SELECT * FROM tasks
+                    WHERE status IN ('done', 'no-changes', 'failed', 'cancelled')
+                       OR (status = 'sent' AND summary != '')
+                    ORDER BY COALESCE(finished_at, created_at) DESC
+                    LIMIT ?
+                )
+                ORDER BY created_at DESC
+            """, (int(finished_limit),)).fetchall()
+        return [_task_from_row(r) for r in rows]
+
     def limit_stops(self) -> list[Task]:
         """GN-226: runs stopped by a usage limit (the queue holds are read from them)."""
         with db_connect(self.dir) as conn:
@@ -457,10 +519,27 @@ class TaskStore:
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
             rows = conn.execute(
-                "SELECT * FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0) "
+                "SELECT id, repo, title, status, pr_url, merged, message, created_at, finished_at "
+                "FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0) "
                 "OR (status = 'queued' AND message LIKE 'Waiting at an owner checkpoint%') "
                 "ORDER BY created_at DESC").fetchall()
-        return [_task_from_row(r) for r in rows]
+        return [
+            Task(
+                id=r["id"],
+                repo=r["repo"] or "",
+                title=r["title"] or "",
+                details="",
+                agent="",
+                where="",
+                created_at=r["created_at"] or 0.0,
+                status=r["status"] or "queued",
+                pr_url=r["pr_url"] or "",
+                message=r["message"] or "",
+                finished_at=r["finished_at"],
+                merged=bool(r["merged"]),
+            )
+            for r in rows
+        ]
 
     def for_thread(self, thread_id: str) -> list[Task]:
         """The workers a chat conversation launched (CH-07), oldest first."""
@@ -536,7 +615,7 @@ class TaskStore:
 
     def read_log(self, task_id: str) -> str:
         try:
-            return self.log_path(task_id).read_text(encoding="utf-8", errors="replace")
+            return (self.logs / f"{task_id}.log").read_text(encoding="utf-8", errors="replace")
         except OSError:
             return ""
 
@@ -552,4 +631,27 @@ class TaskStore:
             return None
 
     def log_tail(self, task_id: str, lines: int = 200) -> str:
-        return "\n".join(self.read_log(task_id).splitlines()[-lines:])
+        if lines <= 0:
+            return ""
+        path = self.logs / f"{task_id}.log"
+        try:
+            with path.open("rb") as f:
+                f.seek(0, os.SEEK_END)
+                size = f.tell()
+                if size == 0:
+                    return ""
+                chunk_size = 65536
+                pos = size
+                chunks: list[bytes] = []
+                nl_count = 0
+                while pos > 0 and nl_count <= lines:
+                    read_len = min(chunk_size, pos)
+                    pos -= read_len
+                    f.seek(pos)
+                    data = f.read(read_len)
+                    chunks.append(data)
+                    nl_count += data.count(b"\n")
+                raw = b"".join(reversed(chunks)).decode("utf-8", errors="replace")
+        except OSError:
+            return ""
+        return "\n".join(raw.splitlines()[-lines:])

@@ -103,6 +103,8 @@ class AppContext:
     task_sse_poll: float = 1.0
     task_sse_keepalive: float = 15.0
     go_state: dict = field(default_factory=lambda: {"at": 0.0, "msg": ""})
+    _go_lock: threading.Lock = field(default_factory=threading.Lock)
+    _go_refreshing: bool = False
     gemini_state: dict = field(default_factory=lambda: {"at": 0.0, "msg": ""})
     _gemini_lock: threading.Lock = field(default_factory=threading.Lock)
     _gemini_refreshing: bool = False
@@ -218,11 +220,28 @@ class AppContext:
         return {"days": 7, "apps": []}
 
     def refresh_go(self) -> str:
-        # OpenCode Go's usage endpoint costs nothing: ask at most every 5 minutes.
-        if self.settings.opencode_go_key and time.time() - self.go_state["at"] > 300:
-            ok, msg = quotas.fetch_opencode_go(self.settings.opencode_go_key, self.settings.data_dir)
-            self.go_state.update(at=time.time(), msg="" if ok else msg)
-        return self.go_state["msg"]
+        # OpenCode Go's usage endpoint costs nothing: ask at most every 5 minutes in the background.
+        with self._go_lock:
+            msg = self.go_state["msg"]
+            if not self.settings.opencode_go_key or time.time() - self.go_state["at"] <= 300 or self._go_refreshing:
+                return msg
+            self._go_refreshing = True
+
+        def _worker() -> None:
+            try:
+                ok, err = quotas.fetch_opencode_go(self.settings.opencode_go_key, self.settings.data_dir)
+                with self._go_lock:
+                    self.go_state.update(at=time.time(), msg="" if ok else err)
+            except Exception as exc:
+                _log.warning("OpenCode Go quota refresh failed (%s)", type(exc).__name__)
+                with self._go_lock:
+                    self.go_state.update(at=time.time(), msg=f"no answer ({type(exc).__name__})")
+            finally:
+                with self._go_lock:
+                    self._go_refreshing = False
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return msg
 
     def refresh_gemini(self) -> str:
         # `agy -p /usage` asks no model (0 tokens): at most every 5 minutes.

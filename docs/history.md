@@ -898,3 +898,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 
 - 2026-12-14: An agent that hits its usage limit holds only its own queue until the reset (from its message, else Quotas); the cut run is "stopped by quota", keeps its worktree and has a one-click retry ([notes](task-queue.md#usage-limit-hold-gn-226)).
 - 2026-12-14: Learn shows the options of checks and topic tests shuffled, in a stable order per install; answers are still stored by YAML index ([notes](learning.md#shuffled-options-le-18-2026-12-14)).
+
+## Archived from STATUS.md on 2026-12-16 (baton status compact)
+
+### Log
+- 2026-12-14 (claude-code): GN-228. `subagents.py` (one place; Claude Code from stream-json, TODOs for Codex and Gemini), Claude task runs print stream-json read as text by `format_claude_log`, `Task.subagents`, two notices at most, threshold setting, task page line; GN-227 ticked.

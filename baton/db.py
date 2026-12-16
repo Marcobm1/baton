@@ -570,6 +570,20 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "failed" not in thread_cols:
         # The agent's last turn ended with an error and nobody has written since (GN-114).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN failed INTEGER NOT NULL DEFAULT 0")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status_created ON tasks(status, created_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_policy_key ON tasks(policy_key) WHERE policy_key != ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_chat_thread ON tasks(chat_thread_id, created_at) "
+                 "WHERE chat_thread_id != ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status_project ON tasks(status_project_id, created_at DESC) "
+                 "WHERE status_project_id != ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_chat_messages_thread_role "
+                 "ON chat_messages(thread_id, role, created_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_learn_answers_attempt "
+                 "ON learn_answers(attempt, answered_at, id) WHERE attempt IS NOT NULL")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_learn_answers_misses "
+                 "ON learn_answers(subject, topic, question, answered_at) WHERE correct = 0")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_learn_review_log_card "
+                 "ON learn_review_log(kind, subject, topic, item, reviewed_at DESC, id DESC)")
 
 
 def managed_thread_objective(data_dir: Path, thread_id: str) -> str | None:
@@ -683,15 +697,28 @@ def _ensure_initialized(data_dir: Path, path: Path) -> None:
             _initialized[path] = new_key
 
 
+_resolved_paths: dict[str, Path] = {}
+
+
+def _resolved_db_path(data_dir: Path | str) -> Path:
+    key = str(data_dir)
+    path = _resolved_paths.get(key)
+    if path is None:
+        path = (Path(data_dir) / DB_NAME).resolve()
+        if len(_resolved_paths) < 256:
+            _resolved_paths[key] = path
+    return path
+
+
 @contextmanager
 def connect(data_dir: Path):
     """Open a WAL-mode connection to `<data_dir>/baton.sqlite3` inside a transaction."""
     data_dir = Path(data_dir)
-    path = db_path(data_dir).resolve()
+    path = _resolved_db_path(data_dir)
     _ensure_initialized(data_dir, path)
+    # sqlite3.connect(timeout=...) already sets SQLite's busy_timeout at the C level.
     with closing(sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000.0)) as conn, conn:
         conn.row_factory = sqlite3.Row
-        conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         conn.execute("PRAGMA foreign_keys = ON")
         yield conn
 

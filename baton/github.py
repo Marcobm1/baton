@@ -165,6 +165,7 @@ class Hub:
         self.settings = settings
         STALE_DAYS[0] = max(1, settings.stale_days)
         self._cache: tuple[float, list[Project], list[str]] | None = None
+        self._repo_meta: dict[str, tuple[str, str, list[Project]]] = {}
         self._lock = asyncio.Lock()
         self._pulls: dict[str, tuple[float, list[dict]]] = {}
         self._pull_locks: dict[str, asyncio.Lock] = {}
@@ -422,12 +423,15 @@ class Hub:
     async def _list_repos(self, client: httpx.AsyncClient) -> list[dict[str, Any]]:
         s = self.settings
         if s.repos:
-            out = []
-            for full in s.repos:
-                r = await self._get(client, f"/repos/{full}")
-                if r.status_code == 200:
-                    out.append(r.json())
-            return out
+            sem = asyncio.Semaphore(8)
+
+            async def _one(full: str) -> dict[str, Any] | None:
+                async with sem:
+                    r = await self._get(client, f"/repos/{full}")
+                    return r.json() if r.status_code == 200 else None
+
+            fetched = await asyncio.gather(*(_one(full) for full in s.repos))
+            return [item for item in fetched if item is not None]
 
         owner = s.owner
         me = ""
@@ -481,32 +485,34 @@ class Hub:
                     if item["type"] == "dir":
                         found.append((f"{full}/{item['name']}", f"projects/{item['name']}/STATUS.md"))
 
-        projects = []
-        for pid, path in found:
+        async def _load_one(pid: str, path: str) -> Project | None:
             text = await self._raw(client, full, path, branch)
             if text is None:
-                continue
+                return None
             archive = ""
             if status_mod.uses_archive(text):
                 archive = await self._raw(client, full, status_mod.archive_path(path), branch) or ""
             fallback = repo["name"] if path == "STATUS.md" else path.split("/")[1]
             folder = path.rsplit("/", 1)[0] if "/" in path else ""
             html = repo["html_url"] + (f"/tree/{branch}/{folder}" if folder else "")
-            projects.append(
-                Project(
-                    id=pid,
-                    repo=full,
-                    path=path,
-                    branch=branch,
-                    private=bool(repo.get("private")),
-                    html_url=html,
-                    pushed_at=_parse_time(repo.get("pushed_at")),
-                    status=status_mod.parse(
-                        text, fallback_name=fallback, owner_tag=self.settings.owner_tag, archive=archive
-                    ),
-                )
+            return Project(
+                id=pid,
+                repo=full,
+                path=path,
+                branch=branch,
+                private=bool(repo.get("private")),
+                html_url=html,
+                pushed_at=_parse_time(repo.get("pushed_at")),
+                status=status_mod.parse(
+                    text, fallback_name=fallback, owner_tag=self.settings.owner_tag, archive=archive
+                ),
             )
-        return projects
+
+        if len(found) <= 1:
+            loaded = [await _load_one(pid, path) for pid, path in found]
+        else:
+            loaded = list(await asyncio.gather(*(_load_one(pid, path) for pid, path in found)))
+        return [p for p in loaded if p is not None]
 
     @staticmethod
     def _stamp_frontmatter(head: str, today: str, by: str = "human") -> str:
@@ -995,6 +1001,7 @@ class Hub:
     def invalidate(self) -> None:
         """Forget the cached projects, e.g. after a task merged a STATUS.md change."""
         self._cache = None
+        self._repo_meta.clear()
 
     async def load(self, force: bool = False) -> tuple[list[Project], list[str]]:
         """Return (projects, errors). Cached for settings.cache_seconds."""
@@ -1002,6 +1009,8 @@ class Hub:
             now = time.monotonic()
             if not force and self._cache and now - self._cache[0] < self.settings.cache_seconds:
                 return self._cache[1], self._cache[2]
+            if force:
+                self._repo_meta.clear()
             errors: list[str] = []
             projects: list[Project] = []
             try:
@@ -1015,21 +1024,48 @@ class Hub:
                         and r["name"].lower() not in self.settings.exclude
                     ]
                     sem = asyncio.Semaphore(8)
+                    to_fetch: list[dict[str, Any]] = []
+                    reused: list[Project] = []
+                    seen_names: set[str] = set()
+                    for r in repos:
+                        full = r["full_name"]
+                        seen_names.add(full)
+                        branch = r.get("default_branch") or "main"
+                        pushed = str(r.get("pushed_at") or "")
+                        cached_repo = self._repo_meta.get(full)
+                        if (
+                            not force
+                            and pushed
+                            and cached_repo is not None
+                            and cached_repo[0] == branch
+                            and cached_repo[1] == pushed
+                        ):
+                            reused.extend(cached_repo[2])
+                        else:
+                            to_fetch.append(r)
 
                     async def _fetch(repo_item: dict[str, Any]) -> list[Project]:
                         async with sem:
                             return await self._projects_in(client, repo_item)
 
                     results = await asyncio.gather(
-                        *(_fetch(r) for r in repos), return_exceptions=True
+                        *(_fetch(r) for r in to_fetch), return_exceptions=True
                     )
-                    for repo, res in zip(repos, results, strict=True):
+                    projects.extend(reused)
+                    for repo, res in zip(to_fetch, results, strict=True):
+                        full = repo["full_name"]
                         if isinstance(res, Exception):
-                            errors.append(f"{repo['full_name']}: {res}")
+                            errors.append(f"{full}: {res}")
                             if self._cache:
-                                projects.extend(p for p in self._cache[1] if p.repo == repo["full_name"])
+                                projects.extend(p for p in self._cache[1] if p.repo == full)
                         else:
+                            branch = repo.get("default_branch") or "main"
+                            pushed = str(repo.get("pushed_at") or "")
+                            if pushed:
+                                self._repo_meta[full] = (branch, pushed, list(res))
                             projects.extend(res)
+                    for stale in [k for k in self._repo_meta if k not in seen_names]:
+                        self._repo_meta.pop(stale, None)
             except (GitHubError, httpx.HTTPError) as exc:
                 errors.append(str(exc) or exc.__class__.__name__)
                 if self._cache:

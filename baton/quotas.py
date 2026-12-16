@@ -17,6 +17,7 @@ The newest reading of each window wins.
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -92,45 +93,114 @@ def _iso_to_ts(value: str) -> float:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
 
 
+_codex_file_cache: dict[tuple[str, int, int], tuple[Window, ...]] = {}
+_CODEX_CACHE_MAX = 128
+
+
+def _scan_jsonl_with_mtime(folder: Path) -> list[tuple[int, int, str]]:
+    """Collect (mtime_ns, size, path_str) for *.jsonl under folder via os.scandir."""
+    out: list[tuple[int, int, str]] = []
+    stack = [str(folder)]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.name.endswith(".jsonl"):
+                            st = entry.stat(follow_symlinks=True)
+                            out.append((st.st_mtime_ns, st.st_size, entry.path))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    out.sort(key=lambda item: item[0], reverse=True)
+    return out
+
+
+def _parse_codex_rate_limits_from_lines(lines: list[str], mtime_s: float) -> dict[str, Window]:
+    best: dict[str, Window] = {}
+    for line in reversed(lines):
+        if '"rate_limits"' not in line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        rl = (ev.get("payload") or {}).get("rate_limits") or {}
+        if rl.get("limit_id") not in (None, "codex"):
+            continue
+        try:
+            seen = _iso_to_ts(ev.get("timestamp", ""))
+        except ValueError:
+            seen = mtime_s
+        for key in ("primary", "secondary"):
+            w = rl.get(key)
+            if not isinstance(w, dict) or w.get("used_percent") is None:
+                continue
+            mins = int(w.get("window_minutes") or 0)
+            kind = "5h" if mins and mins <= FIVE_HOURS else "week"
+            if kind not in best or best[kind].seen_at < seen:
+                best[kind] = Window(
+                    "codex", kind, float(w["used_percent"]),
+                    float(w["resets_at"]) if w.get("resets_at") else None,
+                    seen, "codex-logs", str(rl.get("plan_type") or ""),
+                )
+        if len(best) == 2:
+            break
+    return best
+
+
+def _codex_windows_in_file(path_str: str, mtime_ns: int, size: int) -> tuple[Window, ...]:
+    cache_key = (path_str, mtime_ns, size)
+    cached = _codex_file_cache.get(cache_key)
+    if cached is not None:
+        return cached
+    if size == 0:
+        found: tuple[Window, ...] = ()
+    else:
+        mtime_s = mtime_ns / 1_000_000_000.0
+        best: dict[str, Window] = {}
+        try:
+            with open(path_str, "rb") as fh:
+                # Read from EOF in expanding chunks: rate_limits usually sits near the tail.
+                chunk = 65536
+                while True:
+                    read_size = min(size, chunk)
+                    fh.seek(size - read_size)
+                    raw = fh.read(read_size)
+                    if b'"rate_limits"' in raw:
+                        text = raw.decode("utf-8", errors="replace")
+                        lines = text.splitlines()
+                        if read_size < size and lines:
+                            lines = lines[1:]  # drop partial first line
+                        best = _parse_codex_rate_limits_from_lines(lines, mtime_s)
+                        if len(best) == 2:
+                            break
+                    if read_size >= size:
+                        break
+                    chunk *= 4
+        except OSError:
+            best = {}
+        found = tuple(best.values())
+    if len(_codex_file_cache) >= _CODEX_CACHE_MAX:
+        _codex_file_cache.pop(next(iter(_codex_file_cache)))
+    _codex_file_cache[cache_key] = found
+    return found
+
+
 def codex_windows(codex_home: Path, max_files: int = 40) -> list[Window]:
     sessions = codex_home / "sessions"
     if not sessions.is_dir():
         return []
-    files = sorted(sessions.rglob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    files = _scan_jsonl_with_mtime(sessions)
     best: dict[str, Window] = {}
-    for f in files[:max_files]:
-        try:
-            lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
-        except OSError:
-            continue
-        for line in reversed(lines):
-            if '"rate_limits"' not in line:
-                continue
-            try:
-                ev = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            rl = (ev.get("payload") or {}).get("rate_limits") or {}
-            if rl.get("limit_id") not in (None, "codex"):
-                continue
-            try:
-                seen = _iso_to_ts(ev.get("timestamp", ""))
-            except ValueError:
-                seen = f.stat().st_mtime
-            for key in ("primary", "secondary"):
-                w = rl.get(key)
-                if not isinstance(w, dict) or w.get("used_percent") is None:
-                    continue
-                mins = int(w.get("window_minutes") or 0)
-                kind = "5h" if mins and mins <= FIVE_HOURS else "week"
-                if kind not in best or best[kind].seen_at < seen:
-                    best[kind] = Window(
-                        "codex", kind, float(w["used_percent"]),
-                        float(w["resets_at"]) if w.get("resets_at") else None,
-                        seen, "codex-logs", str(rl.get("plan_type") or ""),
-                    )
-            if len(best) == 2:
-                break
+    for mtime_ns, size, path_str in files[:max_files]:
+        for w in _codex_windows_in_file(path_str, mtime_ns, size):
+            if w.kind not in best or best[w.kind].seen_at < w.seen_at:
+                best[w.kind] = w
         if len(best) == 2:
             break
     return list(best.values())

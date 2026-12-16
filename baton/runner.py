@@ -255,7 +255,7 @@ class Runner:
     # ----------------------------------------------------------------- queue
     def queued(self) -> list[Task]:
         """Local tasks waiting to start, in the order they will start."""
-        return ordered_queue(self.store.all())
+        return ordered_queue(self.store.active_local())
 
     def add_update_guard(self, busy: Callable[[], bool]) -> None:
         """Make updates and restarts also wait while `busy()` is true (GN-91).
@@ -268,9 +268,9 @@ class Runner:
 
     def reserve_update(self) -> bool:
         with self._lock:
-            if self._updating or self._active or any(
-                t.where == "local" and t.status in ("running", "queued") for t in self.store.all()
-            ) or any(busy() for busy in self._update_guards):
+            if self._updating or self._active or self.store.active_local() or any(
+                busy() for busy in self._update_guards
+            ):
                 return False
             self._updating = True
             return True
@@ -327,7 +327,7 @@ class Runner:
     def merged_map_run(self, pid: str, item: str) -> Task | None:
         """The newest run of map task `item` whose PR merged (GN-80): launching it again would
         redo merged work. The newest run is checked on GitHub first (it may have been merged by hand)."""
-        runs = [t for t in self.store.all() if t.status_project_id == pid and t.status_task_id == item]
+        runs = self.store.for_project(pid, task_id=item)
         if runs:
             self.refresh_map_merge(runs[0])
             runs[0] = self.store.get(runs[0].id) or runs[0]
@@ -645,7 +645,10 @@ class Runner:
         """For each queued task: its place in its repository's queue (1 = next)
         and what it waits for: the queued task just ahead of it, else the task
         running in that repository, else (None) a free slot on this computer."""
-        tasks = self.store.all() if tasks is None else tasks
+        tasks = self.store.active_local() if tasks is None else tasks
+        queued = ordered_queue(tasks)
+        if not queued:
+            return {}
         running = {t.repo.casefold(): t for t in tasks if t.where == "local" and t.status == "running"}
         slots = sum(1 for t in tasks if t.where == "local" and t.status == "running")
         info: dict[str, dict] = {}
@@ -653,7 +656,7 @@ class Runner:
         count: dict[str, int] = {}
         now = time.time()
         held = quota_hold.holds(self.store.limit_stops())
-        for task in ordered_queue(tasks):
+        for task in queued:
             key = task.repo.casefold()
             if task.agent in held:
                 # GN-226: its agent is out of quota; it starts after the hold, in this order.

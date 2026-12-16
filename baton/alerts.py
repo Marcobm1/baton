@@ -402,14 +402,24 @@ class AlertEngine:
                 threshold_mbps = th.net_spike_mbps
                 if recent_samples_fn is not None:
                     samples = recent_samples_fn(mid)
-                    rates = [
-                        ((s.get("net_rx_bps") or 0.0) + (s.get("net_tx_bps") or 0.0)) / MIB
-                        for s in samples
-                        if s.get("net_rx_bps") is not None or s.get("net_tx_bps") is not None
+                else:
+                    cutoff = ts - 24.0 * 3600.0
+                    samples = [
+                        {"net_rx_bps": r[0], "net_tx_bps": r[1]}
+                        for r in conn.execute(
+                            "SELECT net_rx_bps, net_tx_bps FROM machine_samples "
+                            "WHERE machine_id = ? AND ts >= ? ORDER BY ts DESC LIMIT 120",
+                            (mid, cutoff),
+                        )
                     ]
-                    if len(rates) >= 10:
-                        med = statistics.median(rates)
-                        threshold_mbps = max(th.net_spike_mbps, med * th.net_baseline_mult)
+                rates = [
+                    ((s.get("net_rx_bps") or 0.0) + (s.get("net_tx_bps") or 0.0)) / MIB
+                    for s in samples
+                    if s.get("net_rx_bps") is not None or s.get("net_tx_bps") is not None
+                ]
+                if len(rates) >= 10:
+                    med = statistics.median(rates)
+                    threshold_mbps = max(th.net_spike_mbps, med * th.net_baseline_mult)
                 ev = self._eval_hysteresis(
                     conn, machine_id=mid, machine_name=mname, kind="net_unusual",
                     value=total_mbps,

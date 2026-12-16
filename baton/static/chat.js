@@ -173,8 +173,17 @@
     if (key !== notesFor) { notesFor = key; notes.refresh(key); }
   }
   // The owner can clear a plan that no longer applies; the model is told the plan at each turn.
+  // If the save fails (it used to fail silently after a restart), the plan comes back and the page says so.
   var planView = BC.createPlanView(root.querySelector("[data-plan]"), T, {
-    onClear: function () { if (busy) return; planView.set([]); persistThread(); }
+    onClear: function () {
+      if (busy) { setStatus(T.plan_clear_busy); return; }
+      var before = planView.get();
+      planView.set([]);
+      persistThread(true).catch(function () {
+        planView.set(before);
+        setStatus(T.plan_clear_failed);
+      });
+    }
   });
   function localAiOn() {
     var opt = harnessOn() && harnessFolderSel && harnessFolderSel.options[harnessFolderSel.selectedIndex];
@@ -307,7 +316,8 @@
     });
   }
 
-  function persistThread() {
+  // `strict`: the caller handles a failed save (the plan's Clear button); otherwise it is ignored.
+  function persistThread(strict) {
     if (!messages.length) return Promise.resolve();
     var payload = {
       replace: messages.map(function (m) {
@@ -318,12 +328,12 @@
       plan: planView.get()
     };
     if (threadId) {
-      return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/messages", "POST", payload)
+      var saved = api("/api/chat-threads/" + encodeURIComponent(threadId) + "/messages", "POST", payload)
         .then(function (updated) {
           header.setThread(threadId, updated && updated.title ? updated.title : undefined);
           sidebar.refresh(threadId);
-        })
-        .catch(function () {});
+        });
+      return strict ? saved : saved.catch(function () {});
     }
     return api("/api/chat-threads", "POST", {
       agent: "local", model: modelSel.value, effort: effortSel.value

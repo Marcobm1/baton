@@ -21,9 +21,11 @@ edit, no restart). The device that pressed the button gets a fresh cookie.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import logging
+import os
 import secrets
 import threading
 import time
@@ -35,6 +37,9 @@ SESSION_MAX_AGE = 30 * 24 * 3600  # 30 days; survives restarts until the key rot
 LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW_SECONDS = 60.0
 GENERATION_KEY = "session_generation"   # the `meta` row that holds the current generation
+# Files in the data folder that keep the form tokens across restarts (`stable_token`).
+CSRF_TOKEN_FILE = "csrf-token"
+LOGIN_CSRF_TOKEN_FILE = "login-csrf-token"
 
 _log = logging.getLogger(__name__)
 
@@ -130,6 +135,37 @@ class SessionGeneration:
                 db.set_meta_value(self.data_dir, GENERATION_KEY, str(new))
             self.value = new
             return new
+
+
+def stable_token(data_dir: Path | None, name: str) -> str:
+    """A random form token kept in `data_dir/<name>`, so it outlives a restart.
+
+    The anti-CSRF token used to be new at every start: each self-update then made
+    every open page's saves fail with 403, and the chat ignored those failures, so
+    what the owner did after an update was silently lost. Kept in a file it stays
+    the same; another website still cannot know it. Delete the file to get a new
+    one at the next start. Unreadable or unwritable: a fresh one for this run."""
+    fresh = secrets.token_urlsafe(32)
+    if data_dir is None:
+        return fresh
+    path = Path(data_dir) / name
+    try:
+        saved = path.read_text(encoding="ascii").strip()
+        if len(saved) >= 32 and saved.replace("-", "").replace("_", "").isalnum():
+            return saved
+    except (OSError, UnicodeError):
+        pass
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(fresh, encoding="ascii")
+        with contextlib.suppress(OSError):
+            os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except OSError as exc:
+        _log.warning("Could not keep the form token (%s); open pages need a reload after a restart",
+                     type(exc).__name__)
+    return fresh
 
 
 def check_access_key(submitted: str, access_key: str) -> bool:

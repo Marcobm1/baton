@@ -423,7 +423,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "kbd_hint": t["chat_kbd_hint"], "lang": lang,
         "agent_labels": dict(AGENTS),     # GN-166: the links between a chat and the one that carries it on
         "plan": t["ag_plan"], "plan_of": t["ag_plan_of"], "plan_done": t["ag_plan_done"],
-        "plan_clear": t["plan_clear"],
+        "plan_clear": t["plan_clear"], "plan_clear_busy": t["plan_clear_busy"],
+        "plan_clear_failed": t["plan_clear_failed"],
         "doc_reading": t["doc_reading"], "doc_cut": t["doc_cut"], "doc_pages": t["doc_pages"],
         "doc_of_context": t["doc_of_context"], "doc_tokens": t["doc_tokens"], "doc_err_broken": t["doc_err_broken"],
         "doc_too_much": t["doc_too_much"], "remove": t["tm_unlink"],

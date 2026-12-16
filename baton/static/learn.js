@@ -415,7 +415,7 @@
     });
     var countText = count ? (count.getAttribute("data-text") || "%s / %s") : "";
     var action = form.getAttribute("action") || "";
-    var urlTimer = null;
+    var lastUrl = location.pathname + location.search;
 
     function keeps(item, words) {
       var haystack = item.search;
@@ -436,15 +436,7 @@
       return true;
     }
 
-    function syncUrl() {
-      var params = new URLSearchParams();
-      if (input.value.trim()) params.set("q", input.value.trim());
-      selects.forEach(function (select) { if (select.value) params.set(select.name, select.value); });
-      var query = params.toString();
-      history.replaceState(history.state, "", action + (query ? "?" + query : ""));
-    }
-
-    function apply(immediate) {
+    function apply() {
       var words = fold(input.value).split(/\s+/).filter(Boolean);
       var shown = 0;
       for (var i = 0; i < rows.length; i++) {
@@ -456,16 +448,22 @@
       if (count) count.textContent = countText.replace("%s", shown).replace("%s", rows.length);
       if (none) none.hidden = shown > 0;
       // The address keeps the filter, so Back and a reload show the same list.
-      if (urlTimer) clearTimeout(urlTimer);
-      if (immediate) syncUrl();
-      else urlTimer = setTimeout(syncUrl, 250);
+      var params = new URLSearchParams();
+      if (input.value.trim()) params.set("q", input.value.trim());
+      selects.forEach(function (select) { if (select.value) params.set(select.name, select.value); });
+      var query = params.toString();
+      var nextUrl = action + (query ? "?" + query : "");
+      if (nextUrl !== lastUrl) {
+        lastUrl = nextUrl;
+        history.replaceState(history.state, "", nextUrl);
+      }
     }
 
-    input.addEventListener("input", function () { apply(false); });
-    selects.forEach(function (select) { select.addEventListener("change", function () { apply(true); }); });
+    input.addEventListener("input", apply);
+    selects.forEach(function (select) { select.addEventListener("change", apply); });
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      apply(true);
+      apply();
     });
   }
 

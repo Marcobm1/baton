@@ -282,7 +282,7 @@ def test_hub_load_skips_unchanged_pushed_at_and_refetches_changed(tmp_path):
         calls.clear()
         repo_list[1]["pushed_at"] = "2026-12-16T08:00:00Z"
         status_text["o/b"] = "---\nname: Repo B Updated\nstatus: active\nupdated: 2026-12-16\n---\n## Next\n- [ ] Task B2\n"
-        hub._cache = (0.0, hub._cache[1], hub._cache[2])
+        hub._cache = (time.monotonic() - 10_000.0, hub._cache[1], hub._cache[2])
         p2, err2 = await hub.load(force=False)
         assert not err2 and len(p2) == 2
         assert not any("/repos/o/a/" in c for c in calls)

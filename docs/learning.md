@@ -295,6 +295,15 @@ and `static/learn.js`.
   `baton learn check`, because those pages would hide it.
 - Two resources of different kinds may share an id (`book:x` and `course:x`); their page
   shows both.
+- **Priority tiers and Highlights (2026-12-18).** Any non-glossary library entry (`papers.yml`,
+  `videos.yml`, `tools.yml`, `resources.yml`) may set an optional `priority` (`high`, `medium` or
+  `low`, checked by `baton learn check`). When a course has `high` or `medium` entries, `/learn/library`
+  opens on a **Highlights** tab (`Destacados`) instead of redirecting to the glossary, collecting the
+  active study items first (courses and books ahead of reference items) with their `status`, `what`
+  blurb and external link. Inside any list that uses `priority`, rows are grouped into `Priority`
+  (accented cards), `For later`, and `Reference & archive` (`low` and unset entries, folded inside
+  a `<details>` by default and automatically opened when a search or filter matches inside it).
+  Lists without `priority` keep the flat view unchanged.
 
 What Marco's course showed that the example did not (checked read-only on 2026-12-13):
 paper fields the format does not name (`challenge_day`, `published`, `daily_test`,

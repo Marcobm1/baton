@@ -189,3 +189,41 @@ def test_library_filters_as_you_type(chromium, served, width):  # noqa: F811
         page.screenshot(path=ARTIFACTS / f"learn-entry-{width}.png", full_page=True)
     finally:
         context.close()
+
+
+@pytest.mark.parametrize("width", [380, 1280])
+def test_library_priority_groups_and_archive_filter(chromium, tmp_path, monkeypatch, width):  # noqa: F811
+    async def no_projects(self, force=False):
+        return [], []
+
+    monkeypatch.setattr(github.Hub, "load", no_projects)
+    root = tmp_path / "course"
+    shutil.copytree(EXAMPLE, root)
+    resources = root / "library" / "resources.yml"
+    resources.write_text(
+        resources.read_text(encoding="utf-8")
+        + "- id: cs221m\n  kind: course\n  title: CS 221M\n  url: https://cs221m.github.io\n  what: Causal interp.\n"
+          "  priority: high\n"
+        + "- id: incident-old\n  kind: incident\n  title: Old Incident\n  priority: low\n",
+        encoding="utf-8",
+    )
+    app = web.create_app(Settings(data_dir=tmp_path / "data", lang="es", self_update=False, learning_dir=str(root)))
+    context, page, expect, _ = _page(chromium, serve_from(TestClient(app)), width)
+    try:
+        assert page.goto(BASE + "/learn/library").ok
+        assert _no_sideways_scroll(page)
+        expect(page.locator('[data-learn-group="high"] .learn-lib-row:visible')).to_have_count(1)
+
+        assert page.goto(BASE + "/learn/library/resources").ok
+        assert _no_sideways_scroll(page)
+        archive = page.locator('details[data-learn-group="low"]')
+        expect(archive).to_be_visible()
+        assert not archive.evaluate("el => el.open")
+        page.locator('input[name="q"]').fill("incident")
+        assert archive.evaluate("el => el.open")
+        expect(archive.locator(".learn-lib-row:visible")).to_have_count(1)
+        page.locator('input[name="q"]').fill("")
+        assert not archive.evaluate("el => el.open")
+    finally:
+        context.close()
+

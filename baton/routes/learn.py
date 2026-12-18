@@ -78,13 +78,13 @@ from ..learn_order import OptionOrder
 from ..learn_mastery import (COUNT_PLANNED_TOPICS, course_evidence, course_scores, shown,
                              topic_evidence, topic_score)
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
-                           filter_options, kind_entries, library_rows, library_url,
+                           filter_options, kind_entries, library_groups, library_rows, library_url,
                            neighbours, steps, term_language, term_names, topic_resources, usable,
                            written_parts)
 from ..learn_reading import MAX_NOTE, ReadingStore, valid_position
 from ..learn_progress import (Attempt, ProgressStore, Snapshot, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
-from ..learn_render import PartRenderer, value_html
+from ..learn_render import PartRenderer, value_html, web_address
 from ..learn_review import INTERVALS, Card, Found, ReviewStore
 from ..learn_run import Refused, Status, block_ref, state_key
 from ..learn_review import questions as all_questions
@@ -441,9 +441,13 @@ async def learn_review_add_term(request: Request, ctx: AppContext = CTX):
 # --- the library (LE-03) --------------------------------------------------------
 
 def _library_counts(course: Course) -> list[dict]:
+    tabs: list[dict] = []
+    if course.library.has_highlights():
+        tabs.append({"kind": "highlights", "count": len(library_rows(course, "highlights")), "url": "/learn/library"})
     counts = {"glossary": len(course.library.glossary)}
     counts.update({kind: len(kind_entries(course, kind)) for kind in LIBRARY_KINDS[1:]})
-    return [{"kind": kind, "count": counts[kind], "url": f"/learn/library/{kind}"} for kind in LIBRARY_KINDS]
+    tabs.extend({"kind": kind, "count": counts[kind], "url": f"/learn/library/{kind}"} for kind in LIBRARY_KINDS)
+    return tabs
 
 
 def _library_kind(list_name: str) -> str:
@@ -453,10 +457,12 @@ def _library_kind(list_name: str) -> str:
 
 
 def _value_label(t: dict[str, str], kind: str, name: str, value) -> str | None:
-    """Papers' kind and status and a resource's kind, in the UI language; ``None`` for any other value."""
+    """Papers' kind and status, priority, and a resource's kind in the UI language; ``None`` otherwise."""
+    if name == "priority" and isinstance(value, str):
+        return t.get(f"learn_priority_{value}", value)
     if kind == "papers" and name in ("kind", "status") and isinstance(value, str):
         return t.get(f"learn_paper_{name}_{value}", value)
-    if kind == "resources" and name == "kind" and isinstance(value, str):
+    if kind in ("resources", "highlights") and name == "kind" and isinstance(value, str):
         return kind_label(t, value)
     if name == "challenge_day" and value not in (None, ""):
         return t["learn_day"] % value
@@ -469,16 +475,16 @@ def _option_label(t: dict[str, str], kind: str, name: str, value: str) -> str:
     return _value_label(t, kind, name, value) or value
 
 
-@router.get("/learn/library", response_class=HTMLResponse)
-async def learn_library_home(ctx: AppContext = CTX):
-    _require_learn(ctx)
-    return RedirectResponse("/learn/library/glossary", status_code=307)
+def _short_text(value: Any, limit: int = 160) -> str:
+    if not isinstance(value, str):
+        return ""
+    text = " ".join(value.split())
+    if len(text) <= limit:
+        return text
+    return text[:limit - 1].rstrip(" ,.;:-") + "…"
 
 
-@router.get("/learn/library/{list_name}", response_class=HTMLResponse)
-async def learn_library(list_name: str, request: Request, ctx: AppContext = CTX):
-    course = await _course(ctx)
-    kind = _library_kind(list_name)
+def _library_page(request: Request, ctx: AppContext, course: Course, kind: str, form_action: str):
     t = ctx.t
     rows = library_rows(course, kind)
     options = filter_options(kind, rows)
@@ -486,35 +492,77 @@ async def learn_library(list_name: str, request: Request, ctx: AppContext = CTX)
     filters = Filters(query.get("q", "")[:200], {name: query.get(name, "") for name in options})
     kept_rows = [(row, filters.keeps(row)) for row in rows]
     shown_count = sum(1 for _, kept in kept_rows if kept)
+    groups = library_groups(kind, kept_rows, active_filter=filters.active)
     selects = [{"name": name, "label": t.get(f"learn_filter_{name}", name), "value": filters.chosen.get(name, ""),
                 "options": [(value, _option_label(t, kind, name, value)) for value in values]}
                for name, values in options.items()]
-    meta = {row.id: _row_meta(t, kind, row.entry) for row in rows if row.entry is not None}
+    meta = {row.key: _row_meta(t, kind, row.entry) for row in rows if row.entry is not None}
+    badges = {row.key: _row_badge(t, kind, row.entry) for row in rows if row.entry is not None}
+    blurbs = {row.key: _row_blurb(kind, row.entry) for row in rows if row.entry is not None}
+    webs = {row.key: web_address(row.entry.url) for row in rows if row.entry is not None}
     language = course.language
     names = {row.id: term_names(row.term, language) for row in rows if row.term is not None}
     return ctx.page(
-        request, "learn_library.html", "learn", course=course, kind=kind, tabs=_library_counts(course),
-        rows=kept_rows, shown_count=shown_count, filters=filters, selects=selects,
-        meta=meta, names=names, langs=term_language(language), filter_fields=FILTER_FIELDS.get(kind, ()))
+        request, "learn_library.html", "learn", course=course, kind=kind, form_action=form_action,
+        tabs=_library_counts(course), rows=kept_rows, groups=groups, shown_count=shown_count,
+        filters=filters, selects=selects, meta=meta, badges=badges, blurbs=blurbs, webs=webs,
+        names=names, langs=term_language(language), filter_fields=FILTER_FIELDS.get(kind, ()))
+
+
+@router.get("/learn/library", response_class=HTMLResponse)
+async def learn_library_home(request: Request, ctx: AppContext = CTX):
+    course = await _course(ctx)
+    if course.library.has_highlights():
+        return _library_page(request, ctx, course, "highlights", "/learn/library")
+    return RedirectResponse("/learn/library/glossary", status_code=307)
+
+
+@router.get("/learn/library/{list_name}", response_class=HTMLResponse)
+async def learn_library(list_name: str, request: Request, ctx: AppContext = CTX):
+    course = await _course(ctx)
+    kind = _library_kind(list_name)
+    return _library_page(request, ctx, course, kind, f"/learn/library/{kind}")
+
+
+def _row_badge(t: dict[str, str], kind: str, entry: Entry) -> str:
+    """Kind pill on mixed lists (highlights and resources); redundant on single-kind tabs."""
+    if kind in ("highlights", "resources"):
+        return kind_label(t, entry.kind)
+    return ""
 
 
 def _row_meta(t: dict[str, str], kind: str, entry: Entry) -> list[str]:
-    """The quiet line under a title: kind, authors, year and the paper fields the list can filter by."""
+    """The quiet line under a title: authors, year, status/topics, or paper filters."""
     f = entry.fields
     out = []
-    if kind == "resources":
-        out.append(kind_label(t, entry.kind))
     who = f.get("authors") or f.get("author")
     if isinstance(who, str) and who:
         out.append(who)
     if f.get("year") not in (None, ""):
         out.append(str(f["year"]))
-    if kind == "papers":
+    if kind == "papers" or (kind == "highlights" and entry.kind == "paper"):
         for name in ("kind", "status", "challenge_day"):
-            label = _value_label(t, kind, name, f.get(name))
+            label = _value_label(t, "papers", name, f.get(name))
             if label:
                 out.append(label)
+    else:
+        status = _short_text(f.get("status"), 90)
+        if status:
+            out.append(status)
+        topics = _short_text(f.get("topics"), 90)
+        if topics:
+            out.append(topics)
     return out
+
+
+def _row_blurb(kind: str, entry: Entry) -> str:
+    """Short one-line description under a library row (``what``, or ``summary`` on highlighted papers)."""
+    what = _short_text(entry.fields.get("what"), 180)
+    if what:
+        return what
+    if kind == "highlights" and entry.kind == "paper":
+        return _short_text(entry.fields.get("summary"), 180)
+    return ""
 
 
 def _entry_rows(t: dict[str, str], kind: str, entry: Entry) -> list[dict]:

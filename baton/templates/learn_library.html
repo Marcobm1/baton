@@ -14,10 +14,25 @@
 
 {{ L.library_tabs(tabs, kind) }}
 
+{% macro render_row(row, keep) -%}
+  <li class="learn-lib-row" data-search="{{ row.search }}"{% for name, value in row.facets.items() %} data-f-{{ name }}="{{ value }}"{% endfor %}{% if not keep %} hidden{% endif %}>
+    {% if row.term %}
+    {% set name, other = names[row.id] %}
+    <a class="learn-lib-title" href="{{ row.url }}" lang="{{ langs[0] }}">{{ name }}</a>{% if other %} <span class="learn-lib-other" lang="{{ langs[1] }}">{{ other }}</span>{% endif %}
+    <p class="learn-lib-def">{{ row.term.definition }}</p>
+    {% else %}
+    <a class="learn-lib-title" href="{{ row.url }}">{{ row.title }}</a>
+    {% if webs[row.key] %} <a class="learn-lib-ext" href="{{ webs[row.key] }}" rel="noopener noreferrer">{{ t.learn_open_link }} ↗</a>{% endif %}
+    {% if meta[row.key] %}<p class="learn-meta">{% if badges[row.key] %}<span class="learn-lib-pill">{{ badges[row.key] }}</span> {% endif %}{{ meta[row.key]|join(' · ') }}</p>{% elif badges[row.key] %}<p class="learn-meta"><span class="learn-lib-pill">{{ badges[row.key] }}</span></p>{% endif %}
+    {% if blurbs[row.key] %}<p class="learn-lib-blurb">{{ blurbs[row.key] }}</p>{% endif %}
+    {% endif %}
+  </li>
+{%- endmacro %}
+
 {% if not rows %}
 <p class="learn-meta learn-lib-empty">{{ t['learn_lib_none_' ~ kind] }}</p>
 {% else %}
-<form class="learn-filter" method="get" action="/learn/library/{{ kind }}" role="search" data-learn-filter>
+<form class="learn-filter" method="get" action="{{ form_action }}" role="search" data-learn-filter>
   <input type="search" name="q" value="{{ filters.text }}" maxlength="200" autocomplete="off" spellcheck="false"
          aria-label="{{ t.learn_filter }}" placeholder="{{ t.learn_filter }}">
   {% for select in selects %}
@@ -32,20 +47,29 @@
 </form>
 <p class="learn-meta learn-count" role="status" data-learn-count data-text="{{ t.learn_shown }}">{{ t.learn_shown|format(shown_count, rows|length) }}</p>
 
-<ul class="learn-lib-list">
-  {% for row, keep in rows %}
-  <li class="learn-lib-row" data-search="{{ row.search }}"{% for name, value in row.facets.items() %} data-f-{{ name }}="{{ value }}"{% endfor %}{% if not keep %} hidden{% endif %}>
-    {% if row.term %}
-    {% set name, other = names[row.id] %}
-    <a class="learn-lib-title" href="{{ row.url }}" lang="{{ langs[0] }}">{{ name }}</a>{% if other %} <span class="learn-lib-other" lang="{{ langs[1] }}">{{ other }}</span>{% endif %}
-    <p class="learn-lib-def">{{ row.term.definition }}</p>
-    {% else %}
-    <a class="learn-lib-title" href="{{ row.url }}">{{ row.title }}</a>
-    {% if meta[row.id] %}<p class="learn-meta">{{ meta[row.id]|join(' · ') }}</p>{% endif %}
-    {% endif %}
-  </li>
+{% if groups %}
+  {% for group in groups %}
+  {% if group.key == 'low' %}
+  <details class="learn-lib-group learn-lib-archive" data-learn-group="{{ group.key }}"{% if not group.collapsed %} open{% endif %}{% if not group.shown %} hidden{% endif %}>
+    <summary class="learn-lib-group-head"><span>{{ t['learn_lib_group_' ~ group.key] }}</span> <span class="learn-lib-group-n" data-learn-group-count>{{ group.shown }}</span></summary>
+    <ul class="learn-lib-list">
+      {% for row, keep in group.rows %}{{ render_row(row, keep) }}{% endfor %}
+    </ul>
+  </details>
+  {% else %}
+  <section class="learn-lib-group is-{{ group.key }}" data-learn-group="{{ group.key }}"{% if not group.shown %} hidden{% endif %}>
+    <h2 class="learn-lib-group-head"><span>{{ t['learn_lib_group_' ~ group.key] }}</span> <span class="learn-lib-group-n" data-learn-group-count>{{ group.shown }}</span></h2>
+    <ul class="learn-lib-list">
+      {% for row, keep in group.rows %}{{ render_row(row, keep) }}{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% endfor %}
+{% else %}
+<ul class="learn-lib-list">
+  {% for row, keep in rows %}{{ render_row(row, keep) }}{% endfor %}
 </ul>
+{% endif %}
 <p class="learn-meta" data-learn-none{% if shown_count %} hidden{% endif %}>{{ t.learn_no_match }}</p>
 {% endif %}
 </section>

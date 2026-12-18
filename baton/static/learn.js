@@ -406,12 +406,34 @@
     var submit = form.querySelector("[data-learn-filter-submit]");
     if (submit) submit.hidden = true;
     var selectNames = selects.map(function (s) { return s.name; });
+    var groups = Array.prototype.slice.call(document.querySelectorAll("[data-learn-group]")).map(function (el) {
+      var isDetails = el.tagName === "DETAILS";
+      var hasActiveInitial = !!(input.value.trim() || selects.some(function (s) { return !!s.value; }));
+      var group = {
+        el: el,
+        isDetails: isDetails,
+        countEl: el.querySelector("[data-learn-group-count]"),
+        userOpened: isDetails ? (el.open && !hasActiveInitial) : true
+      };
+      if (isDetails) {
+        el.addEventListener("toggle", function () {
+          var active = !!(input.value.trim() || selects.some(function (s) { return !!s.value; }));
+          if (!active) group.userOpened = el.open;
+        });
+      }
+      return group;
+    });
     var rows = rawRows.map(function (row) {
       var facets = {};
       for (var j = 0; j < selectNames.length; j++) {
         facets[selectNames[j]] = row.getAttribute("data-f-" + selectNames[j]) || "";
       }
-      return { el: row, search: row.getAttribute("data-search") || "", facets: facets };
+      var groupEl = row.closest("[data-learn-group]");
+      var groupIdx = -1;
+      for (var g = 0; g < groups.length; g++) {
+        if (groups[g].el === groupEl) { groupIdx = g; break; }
+      }
+      return { el: row, search: row.getAttribute("data-search") || "", facets: facets, groupIdx: groupIdx };
     });
     var countText = count ? (count.getAttribute("data-text") || "%s / %s") : "";
     var action = form.getAttribute("action") || "";
@@ -438,12 +460,26 @@
 
     function apply() {
       var words = fold(input.value).split(/\s+/).filter(Boolean);
+      var active = words.length > 0 || selects.some(function (s) { return !!s.value; });
       var shown = 0;
+      var groupShown = groups.map(function () { return 0; });
       for (var i = 0; i < rows.length; i++) {
         var item = rows[i];
         var keep = keeps(item, words);
         if (item.el.hidden === keep) item.el.hidden = !keep;
-        if (keep) shown += 1;
+        if (keep) {
+          shown += 1;
+          if (item.groupIdx >= 0) groupShown[item.groupIdx] += 1;
+        }
+      }
+      for (var g = 0; g < groups.length; g++) {
+        var grp = groups[g];
+        var n = groupShown[g];
+        grp.el.hidden = n === 0;
+        if (grp.countEl) grp.countEl.textContent = String(n);
+        if (grp.isDetails) {
+          grp.el.open = active ? n > 0 : grp.userOpened;
+        }
       }
       if (count) count.textContent = countText.replace("%s", shown).replace("%s", rows.length);
       if (none) none.hidden = shown > 0;

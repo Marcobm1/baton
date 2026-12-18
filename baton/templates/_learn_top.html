@@ -37,8 +37,9 @@
     {% else %}
     <a class="learn-brand" href="/learn">{{ learn_icon('book', 26) }}<span>{{ t.learn_nav }}</span></a>
     <nav class="learn-nav" aria-label="{{ t.learn_sections }}">
+      {% set lib_href = '/learn/library' if (course is defined and course and course.library.has_highlights()) else '/learn/library/glossary' %}
       {% for key, href, label in [('home', '/learn', t.learn_home), ('subjects', '/learn#subjects', t.learn_subjects),
-                                  ('review', '/learn/review', t.learn_review), ('library', '/learn/library/glossary', t.learn_library)] %}
+                                  ('review', '/learn/review', t.learn_review), ('library', lib_href, t.learn_library)] %}
       <a href="{{ href }}" data-learn-section="{{ key }}"{% if key == section %} aria-current="{{ 'page' if key in ('home', 'review') else 'true' }}"{% endif %}>{{ learn_icon(key) }}<span>{{ label }}</span></a>
       {% endfor %}
     </nav>

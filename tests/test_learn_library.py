@@ -387,3 +387,68 @@ def test_no_library_page_contains_a_rubric(tmp_path):
                 f"{LIB}/papers/numpy-array-programming", f"{LIB}/resources/fluent-python"):
         page = client.get(url).text
         assert "corrector only" not in page and ".rubric" not in page, url
+
+
+# --- priorities and Highlights view ------------------------------------------------------------
+
+def test_invalid_library_priority_is_reported(course_copy):
+    append(course_copy, "library/resources.yml",
+           "- id: bad-prio\n  kind: course\n  title: Bad\n  priority: urgent\n")
+    problems = [str(p) for p in load_course(course_copy).problems]
+    assert any("'priority' must be one of high, medium, low" in p for p in problems), problems
+
+
+def test_library_highlights_and_priority_sections(tmp_path, course_copy):
+    append(course_copy, "library/resources.yml",
+           "- id: interp-course\n"
+           "  kind: course\n"
+           "  title: Mechanistic Interpretability\n"
+           "  url: https://cs221m.github.io\n"
+           "  what: Causal methods and SAEs.\n"
+           "  topics: Interpretabilidad\n"
+           "  status: Tras asignatura 4\n"
+           "  priority: high\n"
+           "- id: blog-later\n"
+           "  kind: site\n"
+           "  title: Research Blog\n"
+           "  priority: medium\n"
+           "- id: old-incident\n"
+           "  kind: incident\n"
+           "  title: Old Incident\n"
+           "  priority: low\n")
+    assert not load_course(course_copy).problems
+    client = make_client(tmp_path, course_copy, "es")
+
+    # Top nav links directly to /learn/library when highlights exist, and /learn/library renders Highlights (200).
+    home = client.get("/learn").text
+    assert '<a href="/learn/library" data-learn-section="library">' in home
+    hi_resp = client.get(LIB, follow_redirects=False)
+    assert hi_resp.status_code == 200
+    hi = main_of(hi_resp.text)
+    assert 'aria-current="page">Destacados <span class="learn-lib-n">2</span>' in hi
+    assert row_titles(hi_resp.text) == ["Mechanistic Interpretability", "Research Blog"]
+    assert "Causal methods and SAEs." in hi
+    assert "Tras asignatura 4" in hi
+    assert 'href="https://cs221m.github.io" rel="noopener noreferrer">Web ↗</a>' in hi
+    assert 'data-learn-group="high"' in hi and 'data-learn-group="medium"' in hi
+    assert 'data-learn-group="low"' not in hi
+
+    # Resources list groups high & medium openly, and folds low + unset (fluent-python + old-incident) in <details>.
+    res = client.get(f"{LIB}/resources").text
+    res_main = main_of(res)
+    assert 'data-learn-group="high"' in res_main and 'data-learn-group="medium"' in res_main
+    assert '<details class="learn-lib-group learn-lib-archive" data-learn-group="low">' in res_main
+    assert '<option value="high">Prioritario</option><option value="medium">Más adelante</option><option value="low">Referencia</option>' in res_main
+
+    # Filtering by kind or searching by `what`/`topics` opens the archive when it holds matches.
+    inc = client.get(f"{LIB}/resources?kind=incident").text
+    assert '<details class="learn-lib-group learn-lib-archive" data-learn-group="low" open>' in main_of(inc)
+    assert row_titles(inc) == ["Old Incident"]
+    assert row_titles(client.get(f"{LIB}/resources?q=interpretabilidad").text) == ["Mechanistic Interpretability"]
+    assert row_titles(client.get(f"{LIB}/resources?q=causal").text) == ["Mechanistic Interpretability"]
+    assert row_titles(client.get(f"{LIB}/resources?priority=high").text) == ["Mechanistic Interpretability"]
+
+    # Entry page translates the priority field.
+    entry_fields = fields_of(client.get(f"{LIB}/resources/interp-course").text)
+    assert entry_fields["Prioridad"] == "Prioritario"
+

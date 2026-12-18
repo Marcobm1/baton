@@ -40,6 +40,7 @@ GLOSSARY_FILE = "glossary.yml"
 RESOURCES_FILE = "resources.yml"
 PAPER_KINDS = ("technical", "policy")
 PAPER_STATUSES = ("read", "reading", "pending")
+LIBRARY_PRIORITIES = ("high", "medium", "low")
 # /learn/library/... and /learn/review are pages of their own; a subject folder with
 # one of these names would be hidden behind them (LE-03).
 RESERVED_SUBJECTS = ("library", "review")
@@ -357,6 +358,10 @@ class Library:
         yield from self.videos
         yield from self.tools
         yield from self.resources
+
+    def has_highlights(self) -> bool:
+        """True when at least one library entry is marked high or medium priority."""
+        return any(e.fields.get("priority") in ("high", "medium") for e in self.entries())
 
     def find(self, kind: str, entry_id: str) -> Entry | Term | None:
         if not kind:
@@ -1140,6 +1145,7 @@ class _Reader:
             elif kind == "paper":
                 self.choice(entry, "kind", PAPER_KINDS, file, line, required=False)
                 self.choice(entry, "status", PAPER_STATUSES, file, line, required=False)
+            self.choice(entry, "priority", LIBRARY_PRIORITIES, file, line, required=False)
             if len(self.problems) > count or entry_kind is None:
                 continue
             if (entry_kind, eid) in seen:

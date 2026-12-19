@@ -28,7 +28,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from .learning import PAPER_KINDS, PAPER_STATUSES, Course, Entry, Part, Reference, Term, Topic, load_course
+from .learning import (LIBRARY_PRIORITIES, PAPER_KINDS, PAPER_STATUSES, Course, Entry, Part, Reference, Term, Topic,
+                       load_course)
 
 PHASES = ("theory", "reading-check", "exercises", "quiz")
 # Shown when a course could not be read at all, and on top of /learn otherwise.
@@ -307,9 +308,23 @@ def topic_resources(course: Course, topic: Topic) -> list[tuple[Reference, Entry
 
 
 # Filters a list offers, by the fields its entries have. Papers: the values the format
-# names; resources: their own kinds. A filter with no value in the data is not shown.
-FILTER_FIELDS = {"papers": ("kind", "status", "challenge_day"), "resources": ("kind",)}
+# names; resources: their own kinds; any list with ``priority`` gets a priority filter.
+# A filter with no value in the data is not shown.
+FILTER_FIELDS = {
+    "highlights": ("priority", "kind"),
+    "papers": ("priority", "kind", "status", "challenge_day"),
+    "videos": ("priority",),
+    "tools": ("priority",),
+    "resources": ("priority", "kind"),
+}
 IN_CHALLENGE = "yes"      # challenge_day: any day
+_PRIORITY_RANK = {name: i for i, name in enumerate(LIBRARY_PRIORITIES)}
+_HIGHLIGHT_KIND_RANK = {
+    name: i for i, name in enumerate(
+        ("course", "book", "paper", "tool", "video", "standard", "guide", "site", "certification",
+         "community", "talk", "event", "dataset", "code", "docs", "incident", "job")
+    )
+}
 
 
 @dataclass
@@ -323,13 +338,40 @@ class Row:
     term: Term | None = None
     entry: Entry | None = None
 
+    @property
+    def key(self) -> tuple[str, str]:
+        """Unique key in a list (two resources of different kinds may share an id)."""
+        return (self.entry.kind if self.entry is not None else "", self.id)
+
+
+@dataclass
+class RowGroup:
+    """One priority tier of a library list (high, medium, or low/reference)."""
+    key: str
+    rows: list[tuple[Row, bool]]
+    total: int
+    shown: int
+    collapsed: bool = False
+
 
 def _facet(value: Any) -> str:
     return "" if value is None or isinstance(value, (dict, list)) else str(value)
 
 
+def _entry_priority(entry: Entry) -> str:
+    value = entry.fields.get("priority")
+    return value if value in _PRIORITY_RANK else ""
+
+
+def _entry_search(entry: Entry) -> str:
+    f = entry.fields
+    return search_text(entry.title, entry.id, f.get("authors"), f.get("author"), f.get("tags"),
+                       f.get("keywords"), f.get("what"), f.get("topics"))
+
+
 def library_rows(course: Course, kind: str) -> list[Row]:
-    """The rows of one list. The glossary in alphabetical order of the shown name; the rest as written."""
+    """The rows of one list. The glossary in alphabetical order of the shown name;
+    highlights by priority then study kind; the rest as written."""
     cache_key = ("library_rows", kind, course.language)
     cached = course._derived.get(cache_key)
     if cached is not None:
@@ -341,18 +383,54 @@ def library_rows(course: Course, kind: str) -> list[Row]:
             rows.append(Row(term.id, first, library_url("", term.id), search_text(term.es, term.en, term.id),
                             {}, term=term))
         out = sorted(rows, key=lambda r: (search_text(r.title), r.id))
+    elif kind == "highlights":
+        entries = list(course.library.resources) + list(course.library.papers) + list(course.library.tools) + list(
+            course.library.videos)
+        picked = [(i, e, _entry_priority(e)) for i, e in enumerate(entries) if _entry_priority(e) in ("high", "medium")]
+        picked.sort(key=lambda item: (_PRIORITY_RANK[item[2]], _HIGHLIGHT_KIND_RANK.get(item[1].kind, 99), item[0]))
+        out = [
+            Row(entry.id, entry.title, library_url(entry.kind, entry.id), _entry_search(entry),
+                {"priority": prio, "kind": entry.kind}, entry=entry)
+            for _, entry, prio in picked
+        ]
     else:
+        entries = kind_entries(course, kind)
+        has_priority = any(_entry_priority(e) for e in entries)
         out = []
-        for entry in kind_entries(course, kind):
+        for entry in entries:
             f = entry.fields
             facets = {name: _facet(f.get(name)) for name in FILTER_FIELDS.get(kind, ())}
             if kind == "resources":
                 facets["kind"] = entry.kind
-            search = search_text(entry.title, entry.id, f.get("authors"), f.get("author"), f.get("tags"),
-                                 f.get("keywords"))
-            out.append(Row(entry.id, entry.title, library_url(entry.kind, entry.id), search, facets, entry=entry))
+            if "priority" in facets:
+                facets["priority"] = (_entry_priority(entry) or "low") if has_priority else ""
+            out.append(Row(entry.id, entry.title, library_url(entry.kind, entry.id), _entry_search(entry),
+                           facets, entry=entry))
     course._derived[cache_key] = out
     return out
+
+
+def library_groups(kind: str, kept_rows: list[tuple[Row, bool]], *, active_filter: bool) -> list[RowGroup]:
+    """Group a list by priority tier when its entries use ``priority``, else return ``[]`` (flat list).
+
+    The reference tier (``low`` or unset) starts folded unless a filter is active so the
+    important study items stay at the top and reference material stays out of the way."""
+    if kind == "glossary" or not any(row.facets.get("priority") for row, _ in kept_rows):
+        return []
+    tiers = ("high", "medium") if kind == "highlights" else LIBRARY_PRIORITIES
+    buckets: dict[str, list[tuple[Row, bool]]] = {tier: [] for tier in tiers}
+    for row, keep in kept_rows:
+        tier = row.facets.get("priority") or "low"
+        if tier in buckets:
+            buckets[tier].append((row, keep))
+    groups = []
+    for tier in tiers:
+        items = buckets[tier]
+        if not items:
+            continue
+        shown = sum(1 for _, keep in items if keep)
+        groups.append(RowGroup(tier, items, len(items), shown, collapsed=(tier == "low" and not active_filter)))
+    return groups
 
 
 def _day_order(value: str) -> tuple:
@@ -365,6 +443,10 @@ class Filters:
     text: str = ""
     chosen: dict[str, str] = field(default_factory=dict)
     _words_cache: tuple[str, list[str]] | None = field(default=None, init=False, repr=False, compare=False)
+
+    @property
+    def active(self) -> bool:
+        return bool(self.words or any(self.chosen.values()))
 
     @property
     def words(self) -> list[str]:
@@ -401,7 +483,9 @@ def filter_options(kind: str, rows: list[Row]) -> dict[str, list[str]]:
         values = {r.facets.get(name, "") for r in rows} - {""}
         if not values:
             continue
-        if kind == "papers" and name == "kind":
+        if name == "priority":
+            ordered = [v for v in LIBRARY_PRIORITIES if v in values] + sorted(values - set(LIBRARY_PRIORITIES))
+        elif kind == "papers" and name == "kind":
             ordered = [v for v in PAPER_KINDS if v in values] + sorted(values - set(PAPER_KINDS))
         elif kind == "papers" and name == "status":
             ordered = [v for v in PAPER_STATUSES if v in values] + sorted(values - set(PAPER_STATUSES))

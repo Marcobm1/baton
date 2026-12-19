@@ -4,8 +4,8 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Review execution signals on consented real cases"
-updated: 2026-12-16
-updated_by: codex
+updated: 2026-12-18
+updated_by: antigravity
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -16,9 +16,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-18: Learn library priority tiers (`high`/`medium`/`low`) and Highlights (`/learn/library`) view: priority cards on top, folded Reference & archive (`<details>`) that auto-opens on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16: Local AI folder (`BATON_LOCAL_AI_FOLDER`): in the local chat, writes and commands there need no answer; "Internet in commands" per conversation. The local chat's plan goes back to the model each turn and can be cleared.
 - 2026-12-16: Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
-- 2026-12-14: A task whose agent opens subagents sends one Telegram notice (count, models, 5-hour and weekly quota) and at most one more past a threshold; the task page shows how many and the peak ([notes](docs/subagent-notices.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -128,9 +128,9 @@ links:
 - 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 
 ## Log
+- 2026-12-18 (antigravity): Learn library priority tiers (`high`/`medium`/`low`), Highlights (`/learn/library`) landing view, folded Reference & archive (`<details>`) auto-opening on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16 (codex): Chat owns its viewport, with a foldable history column and a centred start screen.
 - 2026-12-16 (claude): Form tokens survive restarts (a self-update made open pages' saves fail with 403, silently in the chat); the plan's Clear button restores the plan and says so when the save fails.
 - 2026-12-16 (claude): Local chat plan fixed (sent to the model each turn, `update_plan` with `[]` clears it, Clear button); tools cut off by Stop saved as failed; replace_messages keeps each message's time; local AI folder with full access and an internet switch.
 - 2026-12-16 (antigravity): Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
-- 2026-12-15 (chatgpt): TC-06/07/09 added paged histories, shared polling and lighter status updates. Pinned Town Hall #47 ([measurements](docs/team-roadmap.md#history-measurements)).

@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Review execution signals on consented real cases"
-updated: 2026-12-18
-updated_by: antigravity
+next: "Needs-you counts only pull requests still open"
+updated: 2026-12-20
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -22,6 +22,25 @@ links:
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Reliability (RP)
+- [ ] [GN-229] Needs-you counts only pull requests still open
+  [Checks](docs/task-notes.md#gn-229)
+  Recommended: claude-code, opus, high
+- [ ] [GN-230] GPU alert: any llama-server counts, and it names the real user
+  [Checks](docs/task-notes.md#gn-230)
+  Recommended: claude-code, opus, medium
+- [ ] [GN-231] CLI output survives a Windows pipe
+  [Checks](docs/task-notes.md#gn-231)
+  Recommended: claude-code, sonnet, medium
+- [ ] [GN-232] Sign-in check as plain ASGI middleware
+  [Checks](docs/task-notes.md#gn-232)
+  Recommended: claude-code, opus, high
+- [ ] [GN-233] Sort out the three Graphite-era pull requests
+  [Checks](docs/task-notes.md#gn-233)
+  Recommended: claude-code, opus, high
+- [ ] [DS-03] Paper and Night audit on phone and desktop
+  [Checks](docs/task-notes.md#ds-03)
+  Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
   Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
@@ -58,6 +77,9 @@ links:
 - [ ] [LE-16] The continue card names the section he was in (after: LE-14)
   [Checks](docs/task-notes.md#le-16)
   Recommended: claude-code, sonnet, medium
+- [ ] [LE-19] Telegram reminder when Learn reviews are due
+  [Checks](docs/task-notes.md#le-19)
+  Recommended: claude-code, opus, medium
 ### Team collaboration (TC)
 - [ ] [TC-13] Show live conversation (after: TC-08, TC-10)
   [Plan](docs/team-roadmap.md)
@@ -125,12 +147,11 @@ links:
 - 2026-12-13 (claude-code, Marco's DS-02): Paper and Night are Huo's only theme; every colour lives in `static/paper-night.css`, a test fails on any other ([docs](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 - 2026-12-13 (Marco): Learn section: content in a private folder outside Baton, Spanish with English terms, NumPy pilot first, open exercises corrected in the chat ([docs](docs/learning.md#decisions-marco-2026-12-13)).
-- 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 
 ## Log
+- 2026-12-20 (claude): Seven tasks from Huo's log and live pages ([notes](docs/task-notes.md)).
 - 2026-12-18 (antigravity): Learn library priority tiers (`high`/`medium`/`low`), Highlights (`/learn/library`) landing view, folded Reference & archive (`<details>`) auto-opening on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16 (codex): Chat owns its viewport, with a foldable history column and a centred start screen.
 - 2026-12-16 (claude): Form tokens survive restarts (a self-update made open pages' saves fail with 403, silently in the chat); the plan's Clear button restores the plan and says so when the save fails.
 - 2026-12-16 (claude): Local chat plan fixed (sent to the model each turn, `update_plan` with `[]` clears it, Clear button); tools cut off by Stop saved as failed; replace_messages keeps each message's time; local AI folder with full access and an internet switch.
 - 2026-12-16 (antigravity): Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
-- 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).

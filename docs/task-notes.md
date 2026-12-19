@@ -54,3 +54,103 @@ Optional `terms` on a check block, validated like quiz `terms`, so a missed chec
 
 `learn_home.continue_card`: for a part with a stored position (`learn_reading`), name its section, not the phase.
 Check: a unit test and the `/learn` page test.
+
+## GN-229
+
+Seen on Marco's Huo on 2026-12-20: the badge says "Needs you: 40" and `GET /api/needs` lists 40 `<id>:pr` keys going back
+to 2026-11-23. On GitHub none of those pull requests is open: 33 are merged (by hand or by a later sync) and 7 were
+closed without merging. The cause: a pull request's state is read only when its task page opens (GN-85,
+`Hub.pull_state`); `left_open.sync_one` learns "closed" and does not record it; nothing records a closed pull request.
+
+Add a background step that settles them: for finished local tasks with a pull request and `merged` false, read the state
+in small batches (oldest first, a cap per round, back off on a rate limit, no call once a task is settled), set `merged`
+when GitHub says merged and record "closed without merging" when it says closed. Neither counts any more in
+`/api/needs`, the attention list on Projects, the "Open PR" filter on Tasks or `left_open.check_waits`. A closed one says
+so on its task page. A failed read changes nothing and is logged.
+
+Check: tests with a fake GitHub for merged, closed, open and error; no call for a settled task; the badge and the filter
+count only open pull requests. In the report, say what the badge shows on Marco's Huo after the update (expected: 0).
+
+## GN-230
+
+Marco asked on 2026-12-08 (GN-190) that a local model he starts outside Huo raises no GPU alert, and that the alert names
+the process. On 2026-12-19 a benchmark started `C:\IA\llama.cpp-b13502\llama-server.exe` (a model file that is not in
+`models.json`, port 8099) and ran at 98 % for hours. Alert: "Sustained GPU activity (99%) with no Huo model active (using
+the GPU: [Insufficient Permissions] (PID 37688), ShellHost.exe (PID 26928), CrossDeviceResume.exe (PID 11484))". Two
+causes: GN-190 counts only a llama-server on a configured model's file or port (`models.py`, near `_is_llama_server`),
+and `machines.parse_gpu_apps` keeps the first five of 27 lines from `nvidia-smi`, which are the desktop's own processes;
+llama-server was the last line.
+
+Work: any `llama-server` process of the same Windows user counts as a local model in use for `gpu_unusual`, whatever its
+folder, file or port, and `/machines` says "local model started outside Huo" with its PID. The alert text lists the likely
+user first: order by GPU memory when `nvidia-smi` reports it, otherwise put desktop processes (the one shown as
+"[Insufficient Permissions]", ShellHost, explorer, SearchHost, StartMenuExperienceHost, WebView and overlay helpers) last;
+a llama-server is never cut from the list.
+
+Check: tests with that night's 27-line output (process names only): no alert while an external llama-server runs; with
+no llama-server and a `python.exe` at 99 %, the alert names `python.exe` first. Update docs/machines.md.
+
+## GN-231
+
+On 2026-12-20 `baton index --lang es | Select-Object -First 60` in Windows PowerShell stopped with
+`UnicodeEncodeError: 'charmap' codec can't encode character '\u26a0'` in `cmd_index` (`sys.stdout.write`): a piped
+stdout uses cp1252 there. At the start of `main()` switch stdout and stderr to UTF-8 with `errors="replace"` when they
+allow it (`reconfigure`). `baton/statusline.py` stays standard-library only and has its own entry point: cover it too.
+
+Check: a test that gives `main` a cp1252 stdout (`io.TextIOWrapper(io.BytesIO(), encoding="cp1252")`) and runs `index`
+on a project whose row carries the warning sign; no exception, and the bytes decode as UTF-8.
+
+## GN-232
+
+`~/.baton/baton.log` on Marco's PC, 2026-12-02 to 2026-12-17: 11 tracebacks ending in `RuntimeError: No response
+returned.` (from `require_auth` in `web.py` through `starlette.middleware.base.call_next`) and 11 ending in
+`anyio.EndOfStream`. This is how `BaseHTTPMiddleware` fails when the browser goes away in the middle of a request (the
+phone locks, the page moves on). Each one writes about sixty lines to the log and hides real errors.
+
+Rewrite `require_auth` (and any other `@app.middleware("http")`) as plain ASGI middleware, like
+`_StaticCacheAndMarkerMiddleware` in the same file. Every decision stays the same and in the same order: the login
+redirect, read-only API tokens checked before any route runs, the anti-CSRF check, the 401 and 403 answers.
+
+Check: every existing sign-in, token and CSRF test passes unchanged; a new test closes the connection in the middle of a
+request and no exception leaves the app; a streamed (SSE) answer still arrives through the middleware.
+
+## GN-233
+
+Three pull requests from Codex have been open since 2026-12-11 and 12: #343 (27 lines, one failed check: the Later menu
+closed by a late scroll event on a phone, and browser-test repairs), #345 (1,201 lines: Home, Inbox, Agents, board,
+search; its base is `codex/graphite-roadmap`, the Graphite restyle Marco dropped as DS-01) and #346 (630 lines: SQLite
+reads and indexes, benchmarks; its base is #345's branch). Since then `main` got WS-01 to WS-09, WS-11, the 2026-12-16
+performance pass and the standalone Chat. Their titles use GN-213 to GN-225, which mean other tasks on `main`.
+
+Read each one against `main` without merging. Write `docs/stale-prs-2026-12.md`: for each feature, already on `main`
+(where), still missing and worth having (a new task with a fresh ID, in Paper and Night), or dropped (why). If #343's
+Later-menu fault still happens on `main`, fix it here with its browser test. Do not merge or close the pull requests and
+do not delete their branches: end the page with a recommendation and add one `(Marco)` task to decide it.
+Also bring `docs/huo-roadmap.md` up to date: it still opens with "Keep Grafito", and several of its sections have shipped.
+
+Check: every bullet of the three pull request descriptions appears in the page with its verdict and a link.
+
+## DS-03
+
+Paper and Night reached every page in one pass (DS-02); nobody has looked at all of them since. With the browser tests'
+setup (docs/testing.md) and disposable data, open every page (Projects, a project's map, Tasks, a task page, Chat, Team,
+Learn and a topic, Quotas, Models, Machines, Ranking, Notes, Tools, the sign-in page) in Paper and in Night, at 390 x 844
+and at 1440 x 900, and look at each screenshot.
+
+Write `docs/design-audit-2026-12.md` with what is wrong: sideways scroll, cut or overlapping text, contrast under WCAG
+AA, controls under 44 px on the phone, text left in English in the Spanish page, and paragraphs that explain what Marco
+already knows (his rule of 2026-11-29: no emoji, nothing unneeded, no long explanations). Fix the clear ones here, each
+fix small, colours only in `static/paper-night.css`; add the rest as DS tasks.
+
+Check: a browser test that fails on sideways scroll at 390 px on each of those pages; the audit page lists every page
+and mode looked at; at most six small screenshots in the repository.
+
+## LE-19
+
+From [ideas](ideas.md), number 8. At most one Telegram message a day, when the quiet hours end (09:00 in his time zone if
+they are off), and only when `learn_review.ReviewStore.queue` has cards due: how many, and a link to `/learn/review`
+built from `BATON_PUBLIC_URL`. A switch with the other notification settings, off by default. Nothing when Learn is not
+set up.
+
+Check: tests with a fake clock: cards due gives one message; none due, switch off or a restart on the same local day
+gives none. Mark idea 8 as shipped.

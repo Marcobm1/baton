@@ -120,6 +120,18 @@ the task page, which the message links to. The message closes ("Approved on the
 page", "Changes asked on the page", "No answer in time") when the plan is decided
 elsewhere. See [agents-plan.md](agents-plan.md#ao-07).
 
+## Approve or Deny a worker a chat's agent asked for (AO-08)
+
+A `worker-request` block in a chat answer sends what the worker would be told (the
+agent's words, labelled unchecked), the agent and model Huo suggests and the
+permissions that worker would really have, with Approve and Deny (`w:<token>`). Same
+owner checks and single use; they are bound to that conversation and that request and
+live a day. Approve launches the suggested worker (saved on the request when the
+message was sent); the block never chooses it. Change needs a note, so it is only on
+the chat page. A press that cannot launch (no agent left, the chat moved to Confirm)
+leaves the request waiting on the page. The message closes when the request is
+decided on the page or the chat is deleted. See [agents-plan.md](agents-plan.md#ao-08).
+
 ## Turning it off
 
 `BATON_TELEGRAM_APPROVALS=0` in `.env` keeps the reminder as before, without

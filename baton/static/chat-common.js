@@ -419,9 +419,67 @@
   var hiddenThreads = {};     // id -> true while its delete waits; the sidebar leaves it out
   var pendingDelete = null;
   function threadsChanged() { document.dispatchEvent(new CustomEvent("baton-threads-changed")); }
-  function sendDelete(id, csrf, leaving) {
-    return fetch("/api/chat-threads/" + encodeURIComponent(id), {
+  function sendDelete(id, csrf, leaving, workers) {
+    return fetch("/api/chat-threads/" + encodeURIComponent(id) + (workers ? "?workers=1" : ""), {
       method: "DELETE", headers: { "X-Baton-CSRF": csrf }, keepalive: !!leaving
+    });
+  }
+
+  // AO-08: before Stop or Delete, a conversation with unfinished workers offers
+  // "Also cancel N workers" (off by default: a worker's work goes on unless he ticks it).
+  // Resolves {go, workers}; with no unfinished worker it resolves at once, asking nothing.
+  function openWorkers(threadId) {
+    if (!threadId) return Promise.resolve(0);
+    return fetch("/api/chat-threads/" + encodeURIComponent(threadId) + "/workers", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : { workers: [] }; })
+      .then(function (j) { return (j.workers || []).filter(function (w) { return !w.finished; }).length; })
+      .catch(function () { return 0; });
+  }
+  function askCancelWorkers(threadId, title, okLabel, opener) {
+    return openWorkers(threadId).then(function (n) {
+      if (!n) return { go: true, workers: false };
+      return new Promise(function (resolve) {
+        var dialog = document.createElement("dialog");
+        dialog.className = "worker-dialog wreq-cancel";
+        var box = document.createElement("form");
+        box.method = "dialog";
+        var h = document.createElement("h3");
+        h.textContent = title;
+        var label = document.createElement("label");
+        label.className = "worker-check";
+        var check = document.createElement("input");
+        check.type = "checkbox";
+        label.appendChild(check);
+        label.appendChild(document.createTextNode(" " + (n === 1 ? str("wreq_also_cancel_one", "Also cancel 1 worker")
+          : str("wreq_also_cancel", "Also cancel %s workers").replace("%s", n))));
+        var row = document.createElement("div");
+        row.className = "worker-dialog-actions";
+        var no = document.createElement("button");
+        no.type = "button";
+        no.className = "btn ghost";
+        no.textContent = str("wreq_cancel", "Cancel");
+        var ok = document.createElement("button");
+        ok.type = "submit";
+        ok.className = "btn";
+        ok.textContent = okLabel;
+        row.appendChild(no);
+        row.appendChild(ok);
+        box.appendChild(h);
+        box.appendChild(label);
+        box.appendChild(row);
+        dialog.appendChild(box);
+        var answer = { go: false, workers: false };
+        no.addEventListener("click", function () { dialog.close(); });
+        box.addEventListener("submit", function () { answer = { go: true, workers: check.checked }; });
+        dialog.addEventListener("close", function () {
+          dialog.remove();
+          if (opener && opener.isConnected && typeof opener.focus === "function") opener.focus();
+          resolve(answer);
+        });
+        document.body.appendChild(dialog);
+        dialog.showModal();
+        ok.focus();
+      });
     });
   }
   // The one toast (static/notify.js, GN-146): an error is red with role=alert.
@@ -433,7 +491,14 @@
     });
   }
   // o: { id, csrf, labels, onHide(), onUndo(), onDeleted() }
+  // AO-08: a conversation with unfinished workers asks first whether they go too.
   function deleteWithUndo(o) {
+    askCancelWorkers(o.id, str("wreq_delete_title", "Delete this conversation?"), str("wreq_delete", "Delete"),
+                     document.activeElement).then(function (a) {
+      if (a.go) deleteNow(o, a.workers);
+    });
+  }
+  function deleteNow(o, workers) {
     if (pendingDelete) pendingDelete.commit(false);   // one at a time: the earlier one is final now
     var labels = o.labels || {};
     var done = false, timer = null;
@@ -454,7 +519,7 @@
         clearTimeout(timer);
         if (pendingDelete === entry) pendingDelete = null;
         if (!leaving) ui.close();
-        sendDelete(o.id, o.csrf, leaving).then(function (r) {
+        sendDelete(o.id, o.csrf, leaving, workers).then(function (r) {
           if (!r.ok) throw new Error("status " + r.status);
           delete hiddenThreads[o.id];
           if (o.onDeleted) o.onDeleted();
@@ -2526,6 +2591,27 @@
     };
   }
 
+  // ------------------------------------------------------------ worker requests
+  // AO-08: a ```worker-request block in an answer is drawn as a card from what the
+  // server saved (baton/worker_requests.py reads the block when the turn ends), so the
+  // answer's text leaves it out. While the answer arrives, an unclosed block is hidden.
+  var WREQ_OPEN = /^[ \t]*(`{3,}|~{3,})[ \t]*worker-request[ \t]*$/i;
+  function splitWorkerRequests(text, final) {
+    var lines = String(text || "").split("\n"), kept = [], i = 0;
+    while (i < lines.length) {
+      var opened = WREQ_OPEN.exec(lines[i]);
+      if (!opened) { kept.push(lines[i]); i++; continue; }
+      var fence = opened[1];
+      var close = new RegExp("^[ \\t]*\\" + fence[0] + "{" + fence.length + ",}[ \\t]*$");
+      var closed = false;
+      for (i++; i < lines.length; i++) {
+        if (close.test(lines[i])) { closed = true; i++; break; }
+      }
+      if (!closed && !final) break;
+    }
+    return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  }
+
   // ------------------------------------------------------------ steps
   // Step for you (CH-06): one step the agent hands the owner, drawn as a card
   // with Copy, Done and Skip. Nothing here runs it. An agent writes it as a
@@ -3099,7 +3185,7 @@
   window.BatonChat = {
     esc: esc, el: el, md: md, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
-    createContinueCard: createContinueCard,
+    createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock,

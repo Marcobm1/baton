@@ -20,6 +20,10 @@ Each item has a key, `task_card.needs_owner_key`: `<task id>:pr` or
 `<task id>:checkpoint`. A task seen at its checkpoint counts again when it later
 opens a pull request, because that is a new thing to do.
 
+AO-08 adds a worker a chat's agent asked for, while it waits for Approve, Change or
+Deny: `chat-<thread id>:worker-<request id>`, linking to the chat
+(`worker_requests.needs_items`). It leaves the list once it is decided.
+
 ## Seen state
 
 Seen keys live in the browser's `localStorage` (`baton-needs-seen`), not on the

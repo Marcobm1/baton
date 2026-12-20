@@ -47,7 +47,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
-from . import chat_steps
+from . import worker_requests
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .chat_goal import GoalState
 from .chat_context import ContextState
@@ -227,11 +227,11 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
         self.client.notify("initialized", {})
         # Codex's models have no plan tool of their own, so Baton adds one through MCP
         # (CH-03). Not inside the container: this computer's Python is not there.
-        extra: dict[str, Any] = {"developerInstructions": chat_steps.HINT} if self.isolated else {
+        extra: dict[str, Any] = {"developerInstructions": worker_requests.CHAT_HINT} if self.isolated else {
             "config": {"mcp_servers": {plan_mcp.SERVER: {
                 "command": sys.executable, "args": [str(Path(plan_mcp.__file__).resolve())]}}},
             # When to use the plan tool, and how to hand the owner a step (CH-06). Nothing else.
-            "developerInstructions": plan_mcp.HINT + "\n\n" + chat_steps.HINT,
+            "developerInstructions": plan_mcp.HINT + "\n\n" + worker_requests.CHAT_HINT,
         }
         if self.resume_id and (self.fork or self.read_only):
             # A new thread with the old one's turns (GN-164); the old one is left as it was.

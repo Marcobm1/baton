@@ -802,6 +802,64 @@ class Notifier:
             remember = lambda message_id, text: approvals.question_sent(task_id, rid, message_id, text)  # noqa: E731
         self.send_async(title, body, severity="warn", reply_markup=markup, on_telegram_message=remember)
 
+    def format_worker_request(self, info: dict[str, Any], *, buttons: bool) -> tuple[str, str]:
+        """AO-08: a worker a chat's agent asked for, with what it would really be allowed."""
+        from .task_plan import TELEGRAM_PLAN
+
+        es = self.lang == "es"
+        agent = AGENT_NAMES.get(str(info.get("agent") or ""), str(info.get("agent") or "Agent"))
+        title = f"🧩 {self.app_name} · {'Petición de worker' if es else 'Worker request'} · {agent}"
+        text = str(info.get("instructions") or "").strip()
+        if len(text) > TELEGRAM_PLAN:
+            text = text[:TELEGRAM_PLAN].rstrip() + ("\n… (el resto, en el chat)" if es else "\n… (the rest is in the chat)")
+        link = self.chat_link(info) or f"{self.public_url or LOCAL_URL}/chat"
+        lines = []
+        if info.get("folder"):
+            lines.append(f"{'Carpeta' if es else 'Folder'}: {info['folder']}")
+        lines.append(f"{'Qué' if es else 'What'}: {info.get('what') or ''}"[:260])
+        if info.get("role"):
+            lines.append(f"{'Papel' if es else 'Role'}: {info['role']}")
+        lines += ["Instrucciones del agente, sin comprobar:" if es else "The agent's instructions, unchecked:", text, ""]
+        if info.get("who"):
+            lines.append(f"{'Huo sugiere' if es else 'Huo suggests'}: {info['who']}")
+            lines.append(f"{'Permisos' if es else 'Permissions'}: {info.get('permissions') or ''}")
+        elif info.get("reason"):
+            lines.append(str(info["reason"]))
+        if buttons:
+            lines.append(f"Aprueba o deniega aquí; para cambiarla, escribe una nota en {link}" if es
+                         else f"Approve or deny here; to change it, write a note at {link}")
+        else:
+            lines.append(f"Decide en {link}" if es else f"Decide at {link}")
+        return title, "\n".join(lines)
+
+    def notify_worker_request(self, info: dict[str, Any]) -> None:
+        """AO-08: Approve and Deny on Telegram for a worker request (Change is on the chat page).
+
+        Sent like an approval (quiet hours do not hold it back), never for a muted repo.
+        The text passes the TL-18 scrub in `send_sync`."""
+        from .worker_requests import round_id
+
+        if not self.configured:
+            return
+        if not self.preferences.allows_task("failed", str(info.get("repo") or "")):
+            return
+        thread_id, rid = str(info.get("thread_id") or ""), round_id(str(info.get("rid") or ""))
+        markup = None
+        if self.approvals is not None and self.telegram_ready and info.get("who"):
+            try:
+                markup = self.approvals.worker_buttons(thread_id, rid)
+            except Exception as exc:
+                _log.warning("Could not add the Telegram worker buttons (%s)", type(exc).__name__)
+        title, body = self.format_worker_request(info, buttons=markup is not None)
+        open_row = self.open_chat_row(info)
+        rows = list((markup or {}).get("inline_keyboard") or []) + ([open_row] if open_row else [])
+        remember = None
+        if self.approvals is not None and markup is not None:
+            approvals = self.approvals
+            remember = lambda message_id, text: approvals.question_sent(thread_id, rid, message_id, text)  # noqa: E731
+        self.send_async(title, body, severity="warn", approval=True,
+                        reply_markup={"inline_keyboard": rows} if rows else None, on_telegram_message=remember)
+
     @staticmethod
     def _titles(tasks: list[Any]) -> str:
         out = ", ".join(f"«{str(getattr(t, 'title', '') or '')[:60]}»" for t in tasks[:3])

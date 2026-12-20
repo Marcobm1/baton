@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_steps, chat_workers, db, quotas
+from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_steps, chat_workers, db, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import VALID_AGENTS
@@ -41,6 +41,7 @@ from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import opencode_groups, readable_model_name
 from ..sse import PING
 from .deps import CTX, AppContext
+from . import workers as workers_routes
 
 router = APIRouter()
 _log = logging.getLogger(__name__)
@@ -187,6 +188,12 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 flush()
                 line = f"{ev.get('model') or ''} {ev.get('effort') or ''} {ev.get('resolved') or ''}".strip()
                 ctx.chat_history.append_message(tid, "system", line, meta="settings")
+                last_persisted = idx + 1
+            elif kind == "worker_request" and ev.get("id"):
+                # AO-08: where the agent asked for a worker, so a reload draws its card after the answer.
+                flush()
+                ctx.chat_history.append_message(tid, "system", str(ev.get("what") or ""),
+                                                meta=f"{worker_requests.META}:{ev['id']}")
                 last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
                 if kind == "error":
@@ -515,6 +522,12 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "worker_f_default", "worker_f_context", "worker_launch", "worker_close", "worker_open_task",
                 "worker_open_pr", "worker_merged", "worker_result", "worker_give", "worker_give_help",
                 "worker_given", "worker_no_result", "worker_gone")},
+            # A worker the agent asks for (AO-08), and "Also cancel N workers".
+            **{key: t[key] for key in (
+                "wreq_label", "wreq_role", "wreq_who", "wreq_perm", "wreq_suggested", "wreq_approve",
+                "wreq_change", "wreq_deny", "wreq_give", "wreq_note_ph", "wreq_send_change", "wreq_cancel",
+                "wreq_via_telegram", "wreq_also_cancel", "wreq_also_cancel_one", "wreq_stop_title", "wreq_stop",
+                "wreq_delete_title", "wreq_delete")},
         })
     else:
         base.update({
@@ -610,7 +623,7 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         not content.strip() and not reasoning.strip() and not tools
     ):
         raise HTTPException(400, "Valid role and content are required.")
-    if meta.startswith((chat_workers.LAUNCH + ":", chat_workers.RESULT + ":")):
+    if meta.startswith((chat_workers.LAUNCH + ":", chat_workers.RESULT + ":", worker_requests.META + ":")):
         # Only the server writes a worker's lines (CH-07): one written here would
         # stand in for the real result, which is then never saved.
         raise HTTPException(400, "A worker's lines are written by the server.")
@@ -734,12 +747,15 @@ async def chat_threads_rename(request: Request, thread_id: str, ctx: AppContext 
 
 
 @router.delete("/api/chat-threads/{thread_id}")
-async def chat_threads_delete(request: Request, thread_id: str, ctx: AppContext = CTX):
+async def chat_threads_delete(request: Request, thread_id: str, workers: bool = False, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    # AO-08: "Also cancel N workers"; and its waiting requests' Telegram messages close.
+    cancelled = await workers_routes.cancel_workers(ctx, thread_id) if workers else 0
+    await workers_routes.forget_requests(ctx, thread_id)
     ok = await asyncio.to_thread(ctx.chat_history.delete_thread, thread_id)
     if not ok:
         raise HTTPException(404, "Unknown thread")
-    return JSONResponse({"ok": True})
+    return JSONResponse({"ok": True, "workers_cancelled": cancelled})
 
 
 @router.get("/api/agents/sessions")
@@ -1022,7 +1038,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         prompt_text = f"{carry}\n\n{prompt_text}"
     if first and getattr(chat, "steps_in_prompt", False):
         # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
-        prompt_text = f"{prompt_text}\n\n{chat_steps.HINT}"
+        prompt_text = f"{prompt_text}\n\n{worker_requests.CHAT_HINT}"
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents:
         saved_note = "\n".join(filter(None, [saved_note, *(f"[{d.name}]" for d in documents)]))
@@ -1260,13 +1276,16 @@ async def approval_open(chat_id: str, permission_id: str, agent: str = "", threa
 
 
 @router.post("/api/agents/{chat_id}/cancel")
-async def agents_cancel(request: Request, chat_id: str, ctx: AppContext = CTX):
+async def agents_cancel(request: Request, chat_id: str, workers: bool = False, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
     # Stop also holds the queue: messages written for a turn that was stopped wait for the owner.
     await asyncio.to_thread(chat.user_stop)
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
-    return JSONResponse({"ok": True, "queue": chat.queue_state()})
+    # AO-08: "Also cancel N workers" stops the conversation's unfinished workers too.
+    tid = getattr(chat, "_thread_id", "")
+    cancelled = await workers_routes.cancel_workers(ctx, tid) if workers and tid else 0
+    return JSONResponse({"ok": True, "queue": chat.queue_state(), "workers_cancelled": cancelled})
 
 
 @router.post("/api/agents/{chat_id}/settings")

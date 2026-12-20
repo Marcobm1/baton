@@ -1064,8 +1064,14 @@
   }
   function stopTurn() {
     if (!(busy && chat)) return;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/cancel")
-      .then(function (res) { if (res.queue) renderQueue(res.queue); })
+    var target = chat;
+    // AO-08: with unfinished workers, Stop offers "Also cancel N workers" first.
+    BC.askCancelWorkers(threadId, T.wreq_stop_title || "Stop the turn", T.wreq_stop || "Stop", document.activeElement)
+      .then(function (a) {
+        if (!a.go || target !== chat) return;
+        return api("/api/agents/" + encodeURIComponent(target.id) + "/cancel" + (a.workers ? "?workers=1" : ""))
+          .then(function (res) { if (res.queue) renderQueue(res.queue); if (a.workers) workers.refresh(); });
+      })
       .catch(function () {});
   }
 
@@ -1315,7 +1321,7 @@
           m.tools.forEach(function (ev) { saved.onTool(ev); });
         }
         var savedParts = notes.split(m.content || "");
-        var savedSteps = BC.splitSteps(savedParts.text, true);
+        var savedSteps = BC.splitSteps(BC.splitWorkerRequests(savedParts.text, true), true);
         b.body.innerHTML = md(savedSteps.text);
         notes.renderProposals(b.body, savedParts.proposals);
         BC.renderStepCards(b.body, savedSteps.steps, stepOpts);
@@ -1426,7 +1432,8 @@
       // A line the agent wrote as a proposed note becomes a card, not text.
       var parts = notes.split(m.text);
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
-      var stepped = BC.splitSteps(parts.text, !!m.final);
+      // A worker request (AO-08) is drawn as its own card from what the server saved.
+      var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
       m.bubble.body.innerHTML = md(stepped.text);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
@@ -1540,6 +1547,9 @@
       }
       setStatus("");
       sidebar.refresh(threadId);
+    } else if (ev.type === "worker_request") {
+      // AO-08: the agent asked for a worker; its card comes from the server.
+      workers.requests();
     } else if (ev.type === "closed") {
       stopCurrentThink(); closed();
     }

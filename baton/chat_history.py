@@ -410,7 +410,8 @@ class ChatHistory:
     def delete_thread(self, thread_id: str) -> bool:
         with db.connect(self.data_dir) as conn:
             conn.execute("DELETE FROM chat_messages WHERE thread_id = ?", (thread_id,))
-            cur = conn.execute("DELETE FROM chat_threads WHERE id = ?", (thread_id,))
+            conn.execute("DELETE FROM worker_requests WHERE thread_id = ?", (thread_id,))   # AO-08
+            cur =conn.execute("DELETE FROM chat_threads WHERE id = ?", (thread_id,))
             return cur.rowcount > 0
 
 

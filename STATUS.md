@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Plan first, approve on the phone
 updated: 2026-12-20
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -23,6 +23,7 @@ links:
 
 ## Next
 ### Agents and orchestrator (AO)
+  Recommended: claude-code, opus, high
 - [ ] [AO-07] Plan first, approve on the phone (after: AO-02)
   A "Plan first" box for Claude Code and Codex: stage one read-only ends with the plan; Approve, Change, Cancel on the page and Telegram; stage two resumes that session (`agent_session.py`) with the usual permissions.
   Check: a fake CLI in plan mode: no write in stage one; stage two does not start before Approve; Change gives a second plan.
@@ -33,6 +34,18 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [AO-06] Who delivers working code (after: AO-05)
   [Plan](docs/agents-plan.md#ao-06)
+  Recommended: claude-code, opus, high
+- [ ] [AO-09] Places per agent or model
+  [Plan](docs/agents-plan.md#ao-09)
+  Recommended: claude-code, opus, medium
+- [ ] [AO-08] An agent asks for a worker; he approves
+  [Plan](docs/agents-plan.md#ao-08)
+  Recommended: claude-code, opus, high
+- [ ] [AO-11] Send now without cutting the turn (Claude chats)
+  [Plan](docs/agents-plan.md#ao-11)
+  Recommended: claude-code, opus, medium
+- [ ] [AO-10] What it was allowed, and what it did
+  [Plan](docs/agents-plan.md#ao-10)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
@@ -140,8 +153,8 @@ links:
 
 ## Log
 - 2026-12-20 (claude-code): AO-02: `baton/agent_session.py` (`find`, `refused`, `parent_id`, `can_resume`, `instruction`), `tasks.agent_session`/`resumed_from`, `agents.build_resume_cmd`/`build_resume_prompt`, resume and fallback in `Runner._run_agent`; `tests/test_ao02_resume.py`.
+- 2026-12-20 (claude): AO-09, AO-08, AO-11, AO-10 enter the map.
 - 2026-12-20 (claude-code): AO-04: `baton/task_questions.py` (`ask`, `parse`, `Desk`, `answer`), `baton ask`, `tasks.questions`, Needs you, "Questions" on the task page, `POST /tasks/{id}/questions/{qid}`, Telegram option buttons; `tests/test_ao04_questions.py`.
 - 2026-12-20 (claude-code): AO-03: `baton/outbox.py` (`session`, `Follower`, `write`, `clean_text`), `baton say`, `tasks.reports`, progress line and "Decisions" on the task page; `tests/test_ao03_outbox.py`.
 - 2026-12-20 (claude-code): AO-01: `baton/retry_notes.py` (`notes_text`, `block`, `previous_notes`), `_build_scoped_prompt(..., reviewer_notes)`, `PolicyExecutionBridge.review_verdicts`/`_notes_for`, `host_attempts.reviewer_notes`; `tests/test_ao01_retry_notes.py`.
 - 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
-- 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.

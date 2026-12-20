@@ -70,8 +70,8 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (attempt_workspace, fix_round, folder_changes, inbox_sandbox, preflight, quota_hold, subagents,
-               usage_limits)
+from . import (attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, preflight, quota_hold,
+               subagents, usage_limits)
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
@@ -1801,14 +1801,18 @@ class Runner:
                 self._committing.add(task.id)  # only while committing, pushing, and opening the PR
             try:
                 self._write_git(task, repo_dir, "add", "-A", cwd=wt)
-                task.diff_stat = parse_numstat(
-                    self._git(wt, "diff", "--cached", "--numstat", check=False)
-                )
+                numstat = self._git(wt, "diff", "--cached", "--numstat", check=False)
+                task.diff_stat = parse_numstat(numstat)
+                agent_name = AGENTS.get(task.agent, task.agent)
+                # TL-22: the text says what was done, without this computer's paths.
+                text_roots = [wt, repo_dir, self.store.dir]
                 ident = []
                 if not self._git(wt, "config", "user.email", check=False):
                     ident = ["-c", f"user.name={self.git_name}", "-c", f"user.email={self.git_email}"]
-                body = f"Task from Baton, done by {AGENTS.get(task.agent, task.agent)}.\n\n{task.details}".strip()
-                self._write_git(task, repo_dir, *ident, "commit", "-m", f"{task.title}\n\n{body}", cwd=wt)
+                message = commit_text.commit_message(
+                    task.title, summary=task.summary, details=task.details, agent_name=agent_name,
+                    numstat=numstat, roots=text_roots)
+                self._write_git(task, repo_dir, *ident, "commit", "-m", message, cwd=wt)
                 head_sha = self._git(wt, "rev-parse", "HEAD", check=False)
                 if task.policy_key and self.policy_bridge is not None:
                     commit = head_sha
@@ -1830,8 +1834,9 @@ class Runner:
                                  "by Claude Code.")
                     else:
                         after = "Baton merges it when the repository's tests pass, without a review."
-                    pr_body = (f"Task sent from Baton to **{AGENTS.get(task.agent, task.agent)}** "
-                               f"on my computer.\n\n**Task:** {task.title}\n\n{task.details}\n\n{after}")
+                    pr_body = commit_text.pr_body(
+                        summary=task.summary, details=task.details, agent_name=agent_name,
+                        after=after, numstat=numstat, roots=text_roots)
                     task.pr_url = self.open_pr(task.repo, task.branch, task.base, task.title, pr_body)
                     step(f"Pull request: {task.pr_url}")
                     task.message = "Done: review the pull request."

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from typing import Annotated, Literal
 from urllib.parse import quote
@@ -37,9 +38,11 @@ from ..task_store import (
 from ..worktree import task_worktree_path
 from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
+from ..secret_scrub import scrub
 from ..sse import PING
 from .deps import CTX, AppContext
 
+_log = logging.getLogger(__name__)
 router = APIRouter()
 LOG_LINES = 200
 HIDDEN_POLL_MULTIPLIER = 10
@@ -556,6 +559,28 @@ async def task_pr_patch(request: Request, task_id: str, sha: str = "", path: str
     response = ctx.page(request, "_pr_patch.html", "tasks", task=task, repo=repo, number=number,
                         sha=sha, file=file, lines=lines, error="")
     response.headers["Cache-Control"] = "private, max-age=3600"   # a commit's diff never changes
+    return response
+
+
+@router.get("/tasks/{task_id}/failed-logs", response_class=HTMLResponse)
+async def task_failed_logs(request: Request, task_id: str, sha: str = "", ctx: AppContext = CTX):
+    """TL-22: the end of each failed job's log at the commit the page showed, as an HTML
+    fragment, read only when the owner asks: the same 80 lines the fix round reads
+    (GitHub masks the repository's secrets; `scrub` hides other key-shaped text)."""
+    task, repo, _number = _task_pr(ctx, task_id)
+    if not valid_sha(sha):
+        raise HTTPException(400, "A commit is needed")
+    jobs: list[dict[str, str]] = []
+    error = ""
+    try:
+        jobs = await asyncio.to_thread(ctx.hub.failed_logs, repo, sha)
+    except (GitHubError, httpx.HTTPError) as exc:
+        _log.warning("Could not read the failed job logs of %s@%s: %s", repo, sha[:7], type(exc).__name__)
+        error = str(exc)[:200] if isinstance(exc, GitHubError) else type(exc).__name__
+    jobs = [{"job": str(j.get("job") or "job")[:100], "tail": scrub(str(j.get("tail") or ""))}
+            for j in jobs]
+    response = ctx.page(request, "_failed_logs.html", "tasks", task=task, jobs=jobs, error=error)
+    response.headers["Cache-Control"] = "no-store"   # a re-run brings a new log
     return response
 
 

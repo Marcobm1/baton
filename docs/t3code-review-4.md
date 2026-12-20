@@ -550,6 +550,27 @@ end of the log" loads the same masked 80 lines the fix round reads, on demand.
 Check: a unit test of the text builder with a Windows path in the summary; a fragment test
 of the failed checks with a fake `failed_logs`, and no call before the button is pressed.
 
+Built 2026-12-20: `baton/commit_text.py` builds both texts from `Task.summary` (read with
+`artifacts.parse_structured_report`; an unstructured report counts as the Summary).
+The commit is the title, then Summary and Changes cut to 1,500 characters, the size line and
+"Task from Baton, done by X."; with no report the prompt stands in, cut the same way. The
+size line counts every file of `git diff --cached --numstat` by `pr_patch.changed_file_kind`
+("Code +80 −10 · Tests +120 · Docs +3"; a kind with no lines is left out). The pull request is
+`## Summary`, `## Changes`, `## Checks` (10,000 characters each), the size line, the prompt
+(20,000 at most) in `<details>` (a `</details>` inside it is escaped) and the line about the
+merge. Every piece goes through `public_text`: a path inside the task's worktree, its local
+clone or Baton's data folder becomes the repository path with forward slashes
+(`C:\…\wt\baton\x.py` → `baton/x.py`); any other drive, UNC, `/home/…` or `/Users/…` path
+becomes `[local path]` (a backticked path may hold spaces, a bare one ends at a space and never
+takes the sentence's comma); then `secret_scrub.scrub` hides key-shaped text. On the task page,
+`Hub.pull_state` adds `failed_links` (each failed check run's `html_url`, a status's
+`target_url`; only `https://` becomes a link), shown instead of the three bare names. "Show the
+end of the log" is a `<details>`; `static/failed-logs.js` fetches
+`GET /tasks/{id}/failed-logs?sha=<head>` only when it opens, and that route calls
+`Hub.failed_logs` (the fix round's 80 lines of at most 3 jobs; GitHub masks the repository's
+secrets, `scrub` hides the rest) and answers an escaped, `no-store` fragment. Tests:
+`tests/test_tl22_commit_text.py`.
+
 ## Next batches (accepted, not yet in STATUS.md)
 
 | ID | What | Size |

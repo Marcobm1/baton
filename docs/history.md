@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-16: `baton/recurring.py` (`RecurringTasks`, table `recurring_templates`, `Task.recurring`), "recurring tasks" minute step, `/tasks/recurring` (`routes/recurring.py`, `recurring.html`); `tests/test_tl16_recurring.py`.
 - 2026-12-20 (claude): TL-21 and TL-22 join the second T3 Code batch.
 - 2026-12-20 (claude-code): TL-15: `baton/task_checks.py` (`TaskChecks`, `task-checks/<id>.json`), `POST /tasks/{id}/checks`, "Your checks" in `task.html`; `tests/test_tl15_task_checks.py`.
 - 2026-12-20 (claude-code): TL-14: `NotificationPreferences.approval_minutes`, `set_permission_timeout` on `AgentChats` and `LocalHarnessManager`, "Valid until" in `format_permission`/`format_question`; `tests/test_tl14_approval_time.py`.
@@ -937,6 +938,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: Every Telegram and webhook notice passes `secret_scrub.scrub`: GitHub, Anthropic/OpenAI, AWS, Slack and Tailscale keys, JWTs, PEM keys, `Authorization` values and `NAME=value` secrets become `[hidden]` ([docs](docs/secret-scrub.md)).
 - 2026-12-20: Tasks › Recurring: "Only if" one of his named checks (a fail is one history line, no task), "Most per week" (default 7), Run now; no-change runs fold into one row on Tasks ([docs](docs/recurring-tasks.md#part-2-conditions-run-now-and-the-weekly-cap-tl-17-2026-12-20)).
 - 2026-12-20: Tasks › Recurring: templates he writes (task fields, weekdays, time in his zone, on/off) queue one normal task per slot; a slot missed by over 10 minutes or with its last run still going is skipped ([docs](docs/recurring-tasks.md)).
 - 2026-12-20: A task with an open PR and its worktree has a button per check of his `named-checks.json`: Docker sandbox when ready, else this computer (the page says which); exit code and output tail kept ([docs](docs/named-checks.md#from-the-task-page-tl-15-2026-12-20)).

@@ -24,6 +24,7 @@ from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, mak
 from ..background import Steps
 from ..chat_history import ChatHistory
 from ..config import Settings, work_folder_slug
+from ..live_changes import LiveChanges
 from ..local_harness import LocalHarnessManager
 from ..chat_notes import Notes
 from ..user_tools import UserTools
@@ -107,6 +108,8 @@ class AppContext:
     _usage_refreshing: bool = False
     task_sse_poll: float = 1.0
     task_sse_keepalive: float = 15.0
+    # TL-21: "4 files · +60 −9 so far", read from a running task's worktree while a page watches.
+    live_changes: LiveChanges = field(default_factory=LiveChanges)
     go_state: dict = field(default_factory=lambda: {"at": 0.0, "msg": ""})
     _go_lock: threading.Lock = field(default_factory=threading.Lock)
     _go_refreshing: bool = False

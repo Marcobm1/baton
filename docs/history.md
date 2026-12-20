@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): AO-01: `baton/retry_notes.py` (`notes_text`, `block`, `previous_notes`), `_build_scoped_prompt(..., reviewer_notes)`, `PolicyExecutionBridge.review_verdicts`/`_notes_for`, `host_attempts.reviewer_notes`; `tests/test_ao01_retry_notes.py`.
 - 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
 - 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.
 - 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.

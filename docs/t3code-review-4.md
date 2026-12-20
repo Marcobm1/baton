@@ -32,8 +32,8 @@ updates), and nothing that keeps past speed gains from decaying.
 
 ## First batch
 
-TL-01 to TL-10 and GN-229 are in `STATUS.md`; TL-11 and TL-12 enter it when finished tasks
-leave room (its 10 KB limit and the 6 KB cap on open tasks). TL-01 was built on 2026-12-20
+TL-01 to TL-11 and GN-229 are in `STATUS.md` (TL-11 entered when TL-10 was built); TL-12 enters it
+when finished tasks leave room (its 10 KB limit and the 6 KB cap on open tasks). TL-01 was built on 2026-12-20
 ([docs](live-updates.md#forms-that-stay-tl-01-2026-12-20)). Each task is one pull request. Colours only in `static/paper-night.css`; no emoji; no
 explanatory paragraphs on screen; English and Spanish in `baton/i18n.py`.
 
@@ -240,6 +240,11 @@ target is not retried by the next check.
 
 Check: unit tests: a `/healthz` that never answers rolls back and sends the notice; a healthy
 answer changes nothing; a dirty checkout is left alone. No test depends on the PC.
+
+Built 2026-12-20 ([docs](self-update.md#boot-check-and-rollback-after-the-restart-tl-10-2026-12-20)):
+the watchdog waits 120 s rather than 90, because the old server keeps answering until it stops; it
+counts only an answer whose `X-Huo-Build` (TL-03) carries the new commit. Tests:
+`tests/test_tl10_boot_check.py`.
 
 ### TL-11
 

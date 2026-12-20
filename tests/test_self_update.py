@@ -33,6 +33,8 @@ def checkout(tmp_path, monkeypatch):
     git(publisher, "push")
     _, runner = _runner(tmp_path, {}, tmp_path / "gates")
     updater = SelfUpdate(work, runner, True, Mock())
+    # The boot check (TL-10) is exercised in test_tl10_boot_check.py.
+    updater.smoke = lambda: None
     monkeypatch.setattr(sys, "base_prefix", "test-base")
     return updater, publisher
 
@@ -56,7 +58,7 @@ def test_update_validates_before_restart(checkout, dependency_change):
         steps.append("tests")
 
     update.validate = validate
-    update.restart = lambda: steps.append("restart")
+    update.restart = lambda **_: steps.append("restart")
     update.check()
     assert steps == (["pip"] if dependency_change else []) + ["tests", "restart"]
     assert update.restarting and update.running == old
@@ -349,7 +351,7 @@ def test_retries_automatically_when_origin_main_advances(checkout):
 
 def test_install_reinstalls_a_git_pin_whose_commit_moved(tmp_path, monkeypatch):
     """pip keeps the installed copy when a git pin moves and the version does not."""
-    from baton import self_update
+    from baton import self_update, watchdog
 
     old, new = "a" * 40, "b" * 40
     (tmp_path / "pyproject.toml").write_text(
@@ -361,10 +363,10 @@ def test_install_reinstalls_a_git_pin_whose_commit_moved(tmp_path, monkeypatch):
 
     def distribution(name):
         if name not in installed:
-            raise self_update.metadata.PackageNotFoundError(name)
+            raise watchdog.metadata.PackageNotFoundError(name)
         return Mock(read_text=lambda _file: json.dumps({"vcs_info": {"commit_id": installed[name]}}))
 
-    monkeypatch.setattr(self_update.metadata, "distribution", distribution)
+    monkeypatch.setattr(watchdog.metadata, "distribution", distribution)
     moved = f"moved @ git+https://example.com/moved.git@{new}"
     assert self_update.stale_git_pins(tmp_path) == [moved]
     assert self_update.stale_git_pins(tmp_path / "missing") == []

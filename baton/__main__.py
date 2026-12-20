@@ -50,6 +50,18 @@ def windows_restart(data_dir: Path, task_name: str = "Baton"):
                          creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB)
 
 
+def start_watchdog(data_dir: Path, root: Path, old: str, new: str, *, host: str, port: int,
+                   task_name: str = "Baton"):
+    """TL-10: an independent `baton watchdog` that rolls back if `new` never answers /healthz."""
+    argv = [sys.executable, "-m", "baton", "watchdog", "--old", old, "--new", new, "--root", str(root),
+            "--data-dir", str(data_dir), "--host", host, "--port", str(port), "--task", task_name,
+            "--pid", str(os.getpid())]
+    flags = (subprocess.CREATE_NO_WINDOW | subprocess.CREATE_BREAKAWAY_FROM_JOB) if os.name == "nt" else 0
+    with (data_dir / "update-restart.log").open("ab") as log:
+        return subprocess.Popen(argv, cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                creationflags=flags, start_new_session=os.name != "nt")
+
+
 LOG_MAX_BYTES = 5 * 1024 * 1024
 
 
@@ -111,13 +123,21 @@ def cmd_serve(args) -> int:
         sys.stderr = sys.stderr or log
     restarting = False
 
-    def restart():
+    def restart(boot_check: tuple[str, str] | None = None):
         nonlocal restarting
         if os.name == "nt":
             try:
                 windows_restart(s.data_dir, s.scheduled_task)
             except (subprocess.SubprocessError, ValueError) as exc:
                 raise RuntimeError(f"Could not prepare scheduled task {s.scheduled_task}") from exc
+        if boot_check:
+            # A self-update (not a plain restart): watch that the new commit comes up.
+            try:
+                start_watchdog(s.data_dir, Path(__file__).resolve().parent.parent, *boot_check,
+                               host=args.host, port=args.port, task_name=s.scheduled_task)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                print(f"baton: could not start the boot check ({type(exc).__name__}); restarting without it",
+                      file=sys.stderr, flush=True)
         restarting = True
         server.should_exit = True
 
@@ -477,6 +497,12 @@ def cmd_guard(args) -> int:
     return 1 if serious else 0
 
 
+def cmd_watchdog(args) -> int:
+    from . import watchdog
+
+    return watchdog.main(args)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="baton", description="A shared project hub for you and your AI agents.")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -485,6 +511,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8787)
     p.set_defaults(fn=cmd_serve)
+
+    p = sub.add_parser("watchdog", help="after a self-update: roll back if the new commit never answers (TL-10)")
+    p.add_argument("--old", required=True, help="commit Huo ran before the update")
+    p.add_argument("--new", required=True, help="commit the update restarted on")
+    p.add_argument("--root", default=".", help="Huo's own checkout (default: here)")
+    p.add_argument("--data-dir", required=True, help="Huo's data folder (updates.jsonl)")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8787)
+    p.add_argument("--task", default="Baton", help="Windows scheduled task that starts Huo")
+    p.add_argument("--pid", type=int, default=0, help="server process to stop before a restart (not Windows)")
+    p.add_argument("--timeout", type=float, default=120, help="seconds to wait for the new commit (default 120)")
+    p.set_defaults(fn=cmd_watchdog)
 
     p = sub.add_parser("index", help="print (or write) a Markdown index of all projects")
     p.add_argument("-o", "--output")

@@ -215,3 +215,53 @@ Cost: a task submitted during a verification may start up to the length of the
 run later (about 3 minutes now; at most 30 if something else is slow), and the
 queue counter on the page must say why it waits. Not changed in GN-212: it
 changes how Huo behaves and is the owner's decision (GN-213 in `STATUS.md`).
+
+## Boot check and rollback after the restart (TL-10, 2026-12-20)
+
+Passing the tests did not prove the new commit starts: an error at start-up
+(a missing setting, a failed import outside the tests) left Huo down until
+someone at the PC noticed. Two steps now guard that, after T3 Code's "an update
+is not committed until the new server proves it started".
+
+**Before the restart: the smoke step.** After `pytest`, `SelfUpdate.smoke()`
+runs a new Python process in the checkout (so it imports the new commit's code)
+that builds the app with `create_app` on an empty temporary data folder, with
+self-update, the Docker watch and the guard watch off, and exits at once
+(`SMOKE_SCRIPT`, about 2 s). It fails as `boot check (exit N)`, never with the
+process output. A failure goes down the same path as a failed test run: rolled
+back, recorded, and that commit is skipped until `origin/main` moves or
+**Update now** is pressed.
+
+**After the restart: `baton watchdog`.** `apply()` calls
+`restart(boot_check=(old, new))`; the serve command's restart helper then starts
+`python -m baton watchdog --old … --new …` as its own process (outside the
+server's job on Windows, its own session elsewhere), writing to
+`update-restart.log`. A plain restart from Machines starts none. The watchdog
+(`baton/watchdog.py`, standard library only and no other Baton module, so it
+works when the new commit's dependencies are broken):
+
+1. polls `/healthz` every 2 s for up to 120 s (`BOOT_TIMEOUT`: the old server's
+   5 s shutdown, Task Scheduler's hand-off and the new start-up). Any answer is
+   not enough, because the old server answers until it stops: the answer's
+   `X-Huo-Build` (TL-03) must start with the new commit;
+2. if none comes, and only on `main` with a clean tree whose HEAD is still the
+   new commit, runs `git reset --keep <old>` and reinstalls (`pip install -e
+   .[dev]` plus moved git pins) when `pyproject.toml` changed;
+3. writes `failed to start (rolled back)` to `updates.jsonl`, so the restarted
+   old server shows it on Machines and its next check skips that commit (the
+   same `failed_target` rule as a failed test run);
+4. restarts Huo: on Windows `schtasks /End` (a hung new server still holds the
+   task) then `/Run`; elsewhere it stops the old process ID and starts
+   `baton serve` with the same host and port;
+5. sends one Telegram line with `urllib` when the bot token and chat are set
+   (in `BATON_LANG`); the token is never logged.
+
+A changed checkout (dirty, another branch, HEAD moved) is left alone: the line
+says `not rolled back: the checkout changed`, there is no restart, and the
+notice still goes out. A rollback whose Git step fails is recorded the same way.
+
+Limits: on Windows, if the scheduled action's launcher already exited and the
+new server hangs holding the port, `/End` does not reach it and the old server
+cannot bind; Machines then shows the rolled-back line and the restart log the
+failure. Checked by `tests/test_tl10_boot_check.py` with a fake server and real
+temporary Git checkouts; nothing depends on the PC.

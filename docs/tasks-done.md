@@ -382,3 +382,5 @@ to these IDs; agents do not need to read it.
 - [x] [TL-01] 2026-12-20 A failed action stays in the app
   [Plan](docs/t3code-review-4.md#tl-01)
   Recommended: claude-code, opus, high
+- [x] [TL-02] 2026-12-20 Chat Markdown that keeps up
+  [Plan](docs/t3code-review-4.md#tl-02)

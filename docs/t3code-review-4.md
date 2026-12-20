@@ -73,6 +73,14 @@ model.
 Check: browser tests: "1. a", a fenced block, "2. b" shows 1 and 2; two levels of bullets
 show two levels; a bare link is a link and `javascript:` is not; a 40-line block is folded.
 
+Built 2026-12-20: `md()` keeps a stack of open lists keyed by indent (each `<li>` stays open so
+a deeper list nests in it); a blank line or an indented line keeps the list going when more of
+it follows, so loose lists stay one list. Links are found in one pass over the escaped text
+(only `http(s)://`; trailing punctuation and an unbalanced `)` stay outside). The Wrap switch
+is one choice per device (`localStorage` `baton.codeWrap`, kept in memory when storage is off)
+applied to every block; "Show all" is remembered per block (language plus its first two
+lines) so a streamed re-render does not fold it again. Tests: `tests/test_tl02_markdown_browser.py`.
+
 ### TL-03
 
 **Build id and "New version, Reload"** (F1). After a self-update an open page runs old

@@ -206,6 +206,17 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
              background: var(--panel-2); color: var(--accent); cursor: pointer; }
 .code-copy:hover { border-color: var(--accent); }
 .code-block pre { border: 0; border-radius: 0; }
+/* TL-02: Wrap switch and a fold past 25 lines (about 25 * 1.5 line height + padding). */
+.code-tools { display: inline-flex; gap: .35rem; }
+.code-wrap { font: 600 .72rem var(--sans); padding: .15rem .5rem; border-radius: var(--radius-xs); border: 1px solid var(--line);
+             background: var(--panel-2); color: var(--muted); cursor: pointer; }
+.code-wrap[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.code-block.is-wrap pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.code-block.is-folded pre { max-height: calc(25 * 1.23rem + 1.4rem); overflow: hidden;
+  -webkit-mask-image: linear-gradient(black 75%, transparent); mask-image: linear-gradient(black 75%, transparent); }
+.code-more { display: block; width: 100%; padding: .35rem; border: 0; border-top: 1px solid var(--line);
+             background: var(--panel); color: var(--accent); font: 600 .76rem var(--sans); cursor: pointer; }
+.code-more:hover { background: var(--panel-2); }
 
 /* GFM tables */
 .md-table-wrap { overflow-x: auto; margin: .6rem 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }

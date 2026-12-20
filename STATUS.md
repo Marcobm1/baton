@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Plan first, approve on the phone
 updated: 2026-12-20
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -39,6 +39,12 @@ links:
   Recommended: claude-code, opus, medium
 - [ ] [AO-10] What it was allowed, and what it did
   [Plan](docs/agents-plan.md#ao-10)
+  Recommended: claude-code, opus, high
+- [ ] [AO-26] Huo makes the map fit before it opens the PR
+  [Plan](docs/agents-plan.md#ao-26)
+  Recommended: claude-code, opus, medium
+- [ ] [AO-12] The lead may amend the plan, for real
+  [Plan](docs/agents-plan.md#ao-12)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
@@ -141,13 +147,11 @@ links:
 - 2026-12-16 (Marco): the anti-CSRF form tokens are kept in files in the data folder (`csrf-token`, `login-csrf-token`) so a restart does not break open pages; delete a file to get a new token.
 - 2026-12-16 (Marco): the local AI gets its own folder, Desktop\IA-local, a local git repository (no GitHub token); there write_file and run_command run without asking; its commands get internet only when he turns it on for a conversation.
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
-- 2026-12-13 (claude-code, Marco's DS-02): Paper and Night are Huo's only theme; every colour lives in `static/paper-night.css`, a test fails on any other ([docs](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
-- 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude): AO-26, AO-12 enter the map.
 - 2026-12-20 (claude-code): AO-24: `status_merge._delete` removes entries whole by ID, `_cut`, `guard_map`, `MapMergeError`; `sync_with_base` stops before pushing; `tests/test_status_merge.py` `test_ao24_*`.
 - 2026-12-20 (claude-code): AO-06: `baton/delivery.py` (`first_checks`, `claims_green`, `history`, `table`), `TaskStore.delivery_history`, `/ranking/delivery`, link on Ranking; `tests/test_ao06_delivery.py`.
 - 2026-12-20 (claude): AO-24 enter the map.
 - 2026-12-20 (claude-code): AO-05: `baton/run_record.py` (`claude_stats`, `gemini_stats`, `Tally`, `quota_delta`, `build`, `write`, `line`, `by_agent`), `task_runs` table, runner tally, task page line, Ranking "What tasks cost"; `tests/test_ao05_run_record.py`.
 - 2026-12-20 (claude-code): AO-02: `baton/agent_session.py` (`find`, `refused`, `parent_id`, `can_resume`, `instruction`), `tasks.agent_session`/`resumed_from`, `agents.build_resume_cmd`/`build_resume_prompt`, resume and fallback in `Runner._run_agent`; `tests/test_ao02_resume.py`.
-- 2026-12-20 (claude): AO-09, AO-08, AO-11, AO-10 enter the map.

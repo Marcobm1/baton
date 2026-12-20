@@ -651,6 +651,44 @@ detail"), before committing or pushing, so no fix round starts. When either side
 failed, the merge is left as it is and the checks report it as before.
 Tests: `tests/test_status_merge.py` (`test_ao24_*`, the #414 texts written out).
 
+### AO-25
+
+**A live-refresh test that fails now and then.** Seen on PR #417's `test (ubuntu-latest)`:
+`tests/test_workspace_speed.py::test_refresh_returns_just_the_region_and_revalidates[/tasks-tasks-live]`
+got 200 where it expects 304 on the second request with `If-None-Match`; the same commit
+passed on Windows, six local runs passed, and the re-run passed. So the region of `/tasks`
+changes between two requests a few milliseconds apart: something in it depends on the clock
+(an age, a "seen … ago", a time of day) or on work that finishes in the background.
+
+Work: find what differs (render the region twice with the clock moved a second, a minute
+and an hour, and compare). If the page really changes its ETag without anything he can see
+changing, that is a fault of the page too: every phone asks for the whole region again each
+time. Keep the changing part out of what the ETag is computed from, or round it the way the
+page shows it. Fix the test by fixing the clock, not by retrying.
+
+Check: the test passes two hundred times in a row with the clock frozen at a minute's last
+second and stepped across it; the ETag is the same for two renders whose visible text is
+the same.
+
+### AO-26
+
+**Huo makes the map fit before it opens the pull request.** Evidence: PR #417 (AO-06). The
+agent wrote its Done and Log lines on a `STATUS.md` of 9.9 KB; the file went to 10.3 KB,
+`tests/test_baton.py::test_this_repository_status_stays_within_the_limits` failed on both
+systems, the PR stayed open and a fix round was queued. Only `AGENTS.md` tells agents to run
+`baton status compact`; Huo itself never does (`grep compact baton/runner.py` finds nothing).
+
+Work: after the agent ends and before the push, when the project's `STATUS.md` fails
+`size_warnings`, Huo runs `status_compact.compact_file` in the task's worktree and commits
+the result with the task's commit (the log says which lines moved and where). The same after
+its own merge of `main` into the branch. If the file still does not fit (nothing left to
+move: `Next` itself is too long), Huo says so on the task's page in one plain line with the
+numbers, and still opens the PR: he decides what leaves the map.
+
+Check: a fixture project whose agent leaves a 10.3 KB map ends with a map under the limit
+and the moved lines in the archives; a map that cannot be made to fit shows the message; a
+map that fits is not touched (no empty commit).
+
 ## Later (accepted, not yet in STATUS.md)
 
 | ID | What | Size |

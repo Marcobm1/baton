@@ -443,6 +443,8 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, high
 - [x] [AO-11] 2026-12-20 Send now without cutting the turn (Claude chats)
 - [x] [AO-10] 2026-12-20 What it was allowed, and what it did
+- [x] [AO-26] 2026-12-20 Huo makes the map fit before it opens the PR
+  [Plan](docs/agents-plan.md#ao-26)
 
 ### Shift left (SL)
 - [x] [SL-01] 2026-12-20 Shift left in Huo: button, cards and log

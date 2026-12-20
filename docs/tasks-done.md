@@ -422,3 +422,5 @@ to these IDs; agents do not need to read it.
 - [x] [AO-01] 2026-12-20 A retry is told what the reviewer found
 - [x] [AO-03] 2026-12-20 A running task reports progress and decisions
   [Plan](docs/agents-plan.md#ao-03)
+- [x] [AO-04] 2026-12-20 A task asks him a question while it runs
+  [Plan](docs/agents-plan.md#ao-04)

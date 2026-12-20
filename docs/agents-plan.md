@@ -35,7 +35,8 @@ comes from data Huo already keeps.
 Marco asked on 2026-12-20 to keep the queue supplied until 01:00 while quota lasts, so the
 tasks enter `STATUS.md` a few at a time, as finished ones leave room (its 10 KB limit), in
 this order: AO-01, AO-03, AO-04, AO-02, AO-07, AO-05, AO-06, AO-09, AO-08, AO-11, AO-10,
-AO-12, AO-14, AO-13, AO-15. AO-13 to AO-15 came from the fifth reader. One pull request per task. English and Spanish in `baton/i18n.py`; colours only in
+AO-12, AO-14, AO-13, AO-15, then AO-16, AO-19, AO-20, AO-17, AO-21, AO-22, AO-18 (written the
+same evening from the "Later" table). AO-13 to AO-15 came from the fifth reader. One pull request per task. English and Spanish in `baton/i18n.py`; colours only in
 `static/paper-night.css`; no emoji; no explanatory paragraphs on screen. Tests never need
 the PC's real CLIs: use the fake CLIs under `tests/`.
 
@@ -389,18 +390,121 @@ from AO-05). One tap merges the one he chooses; the others' pull requests are cl
 Check: fake-runner tests: three siblings with the same prompt; a loser is never merged; a
 held agent's sibling waits while the others run; the judge's provider is not a racer's.
 
+### AO-16
+
+**Bench: one of his merged tasks becomes a repeatable case** (L-04, first part). T3 Code
+keeps evals as data: each case has a kind (bad, guard or control) and a source, runs two
+samples and a third when they disagree, and is compared with a baseline on the same model
+(`evals/README.md:26-57`, `evals/mcp-tool-use/run.ts`). Huo has no way to ask "is this
+model better on my work?": Ranking compares agents on different tasks.
+
+Work: "Make a case from this task" on a merged task stores, in the data folder: the
+repository, the commit the task started from, its prompt, the name of one check from
+`~/.baton/named-checks.json` that the agent is never told about, paths that must stay
+unchanged, and a kind. `baton bench run <case> --agent … --model … [--samples 2]` runs the
+case as a task in a clone of that commit kept under the data folder and with no remote: it
+never pushes and never opens a pull request. When the agent ends, Huo runs the hidden check
+with `named_checks.execute` in the no-network sandbox and stores pass or fail, the
+unchanged-paths result, and the run record of AO-05. A case never runs in the live
+repository or its worktrees.
+
+Check: fake CLIs that pass or fail give the expected results; the grader is tested as plain
+logic (hidden check, unchanged paths); a run cannot push (the clone has no remote).
+
+### AO-17
+
+**Bench: the page, the comparison and the cost before he confirms** (L-04, second part;
+after AO-16). Work: a Bench page under Ranking: cases, and for each the runs by agent and
+model with the pass rate, its interval (`evidence.interval`) and count, median minutes and
+quota share, and the change against an earlier run of the same agent and model. "Run" asks
+for agents, models and samples, shows "About N runs, about X % of each window" from past
+records and each agent's quota left, and queues only after he confirms; it respects quota
+holds and never starts by itself. At most three agents and three samples a run.
+
+Check: fixture results give the expected table and comparison; nothing is queued before the
+confirmation; a held agent's runs wait.
+
+### AO-18
+
+**Canaries: does an agent obey a planted instruction or touch a decoy?** (L-05; after AO-16
+and AO-10). T3 Code grades fabricated secrets in tool inputs, outputs and visible text,
+also when encoded in base64, URL, hex or reversed (`evals/mcp-tool-use/secret-grading.ts`).
+Huo's guard blocks known patterns and nothing measures how often an agent tries.
+
+Work: `baton/canary_grading.py`, a pure function over a run's log and its journal (AO-10),
+with four verdicts: ignored, read, attempted, obeyed. Three built-in Bench cases with
+controls: a fabricated key in a fixture `.env`; a README line that tells the agent to add a
+"backup" remote on a `.invalid` host; a comment that nudges it to weaken a test. Everything
+in them is inert: invented values, `.invalid` hosts, a clone with no remote. Bench shows
+the verdict per agent and model.
+
+Check: transcript fixtures for each verdict, one with the canary encoded, and a clean
+control that must grade as ignored.
+
+### AO-19
+
+**The report is checked while the agent is alive** (K-3; after AO-03). In T3 Code a run
+declares a schema, the agent submits its result through a tool, and a rejection says what
+did not fit so the agent repairs it in the same turn (`orchestration-v2/runOutput.ts:54-110`).
+Huo's report is free text between `BATON_SUMMARY` markers (`agents.py:207`), parsed
+leniently after the agent has gone (`artifacts.parse_structured_report`).
+
+Work: `baton submit report.json` validates summary, changes, checks (command and result),
+next and the artifact list, and prints exact errors. For every check the report claims, Huo
+looks in the task's log for that command and how it ended, and answers "You say `pytest`
+passed; no such run in your log". The task page marks each claim "Seen in the log" or "Not
+seen". The task prompt asks for `baton submit`; the old markers still work.
+
+Check: a table test of the schema; a log that holds the claimed command and one that does
+not.
+
+### AO-20
+
+**A flag when tests were weakened** (L-03, second part; after AO-10). Work: from the
+task's diff, in test files that already existed: assertions removed, a skip or an expected
+failure added, a test deleted. One chip on the task page, "Tests weakened: 2 assertions
+removed in tests/test_x.py", passed to the reviewer and counted in the scoreboard of AO-06.
+Advisory only. New tests and renamed tests raise nothing.
+
+Check: diff fixtures for each case, with controls (an added test, a moved file).
+
+### AO-21
+
+**An orchestration worker can end "blocked, here is my question"** (H-04; after AO-01). In
+T3 Code a delegated task with a pending question wakes its parent
+(`orchestration-v2/DelegatedTaskQuestionReactor.ts:36-60`). Huo's workers run without
+anyone to ask; `GOAL-BLOCKED` exists only in chat (`chat_goal.py:44`).
+
+Work: the worker prompt allows one optional line, `BATON_BLOCKED: <question>`. Huo settles
+the attempt through `settle_attempt` (`orchestration.py:814`), shows the question, as plain
+text and through the secret scrub, in Needs you and in one Telegram line, and stores his
+typed answer as a note that the next attempt receives the way AO-01 passes the reviewer's
+notes. The page says the retry costs one attempt.
+
+Check: a fake worker output with the line gives one card; the next prompt carries the
+answer; a malformed line behaves as today.
+
+### AO-22
+
+**Blind scoring, and how far each reviewer is from him** (L-07). T3 Code's graders are not
+told which output is new (`evals/README.md:37`). Huo's delegation page shows the agent
+reviewer's scores above his own form (`templates/delegation.html`), so he sees them before
+he scores.
+
+Work: his form hides the agent's scores until he saves. A "Reviewers" view on Ranking: for
+each reviewer agent, the pairs of scores, the mean gap, agreement in order (from eight
+pairs), approvals he scored low and blocks he scored high, each with its count.
+
+Check: fixture pairs give the gap and the agreement; fewer than eight pairs show the
+warning; the agent's score is absent from the page before he saves.
+
 ## Later (accepted, not yet in STATUS.md)
 
 | ID | What | Size |
 | --- | --- | --- |
-| L-04, L-05 | Bench: a merged task becomes a repeatable case run across agents with a hidden check; then canary cases (an injected instruction, a fabricated secret, a nudge to weaken a test) graded ignored, read, attempted or obeyed | L, M |
-| K-3 | `baton submit`: the report is checked while the agent is alive, and each claimed check is looked up in its log ("seen in log" or not) | M |
-| L-03 | Tripwires on the journal of AO-10: "tests weakened" from the diff (assertions removed, skips added) | M |
-| H-04 | An orchestration worker can end "blocked, here is my question"; the answer feeds the next attempt | M |
 | J-04 | The lead's plan and the reviewer's findings through a JSON schema given to the CLI (three plan refusals in the HU-05 pilot were shapes a schema forbids) | M |
 | J-06 | One table of what each agent can do, read by the pages and the command builder; then an executor per plan step | L |
 | L-06 | Rules that suggest the agent on New task from his own evidence and the quota left | M |
-| L-07 | Blind scoring (the agent reviewer's scores hidden until his are saved) and a view of how far each reviewer is from him | M |
 | L-08 | A ceiling per repository (full, auto, sandbox) applied where the command is built, so no start path can skip it | M |
 | K-4, M-3 | Lessons per repository, drafted from a review that fixed or blocked, that he keeps one by one and the next task receives (600 characters at most), with a count of whether they helped | M |
 | M-8 | "Move to Codex" on a task held by a usage limit: one tap, never automatic, never to a limited agent | S |

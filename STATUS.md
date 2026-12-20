@@ -17,8 +17,8 @@ links:
 
 ## Done recently
 - 2026-12-20: Huo's STATUS.md merge removes a finished entry whole even when its lines repeat elsewhere; a merged map the strict parser refuses is repaired (an orphan copied from a removed entry) or left open naming the line, with nothing pushed ([docs](docs/agents-plan.md#ao-24)).
+- 2026-12-20: Ranking has "Who delivers working code": per agent and model, merged without a fix round, green first time, reviews that fixed or blocked, said green but was red; each with count and interval ([docs](docs/agents-plan.md#ao-06)).
 - 2026-12-20: Each local task's cost is written once when it ends (`task_runs`): its page says "12m · 41 tool calls · about 4 % of the 5-hour window" and Ranking has a table per agent and model; unknown stays unknown ([docs](docs/agents-plan.md#ao-05)).
-- 2026-12-20: A same-agent follow-up (open PR branch, CI fix round, Continue from the branch) resumes the Claude Code or Codex session with only the new instruction; a refused resume runs the whole prompt; the page says "Resumed session" ([docs](docs/agents-plan.md#ao-02)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -27,9 +27,6 @@ links:
   A "Plan first" box for Claude Code and Codex: stage one read-only ends with the plan; Approve, Change, Cancel on the page and Telegram; stage two resumes that session (`agent_session.py`) with the usual permissions.
   Check: a fake CLI in plan mode: no write in stage one; stage two does not start before Approve; Change gives a second plan.
   [Plan](docs/agents-plan.md#ao-07)
-  Recommended: claude-code, opus, high
-- [ ] [AO-06] Who delivers working code (after: AO-05)
-  [Plan](docs/agents-plan.md#ao-06)
   Recommended: claude-code, opus, high
 - [ ] [AO-09] Places per agent or model
   [Plan](docs/agents-plan.md#ao-09)
@@ -149,8 +146,8 @@ links:
 
 ## Log
 - 2026-12-20 (claude-code): AO-24: `status_merge._delete` removes entries whole by ID, `_cut`, `guard_map`, `MapMergeError`; `sync_with_base` stops before pushing; `tests/test_status_merge.py` `test_ao24_*`.
+- 2026-12-20 (claude-code): AO-06: `baton/delivery.py` (`first_checks`, `claims_green`, `history`, `table`), `TaskStore.delivery_history`, `/ranking/delivery`, link on Ranking; `tests/test_ao06_delivery.py`.
 - 2026-12-20 (claude): AO-24 enter the map.
 - 2026-12-20 (claude-code): AO-05: `baton/run_record.py` (`claude_stats`, `gemini_stats`, `Tally`, `quota_delta`, `build`, `write`, `line`, `by_agent`), `task_runs` table, runner tally, task page line, Ranking "What tasks cost"; `tests/test_ao05_run_record.py`.
 - 2026-12-20 (claude-code): AO-02: `baton/agent_session.py` (`find`, `refused`, `parent_id`, `can_resume`, `instruction`), `tasks.agent_session`/`resumed_from`, `agents.build_resume_cmd`/`build_resume_prompt`, resume and fallback in `Runner._run_agent`; `tests/test_ao02_resume.py`.
 - 2026-12-20 (claude): AO-09, AO-08, AO-11, AO-10 enter the map.
-- 2026-12-20 (claude-code): AO-04: `baton/task_questions.py` (`ask`, `parse`, `Desk`, `answer`), `baton ask`, `tasks.questions`, Needs you, "Questions" on the task page, `POST /tasks/{id}/questions/{qid}`, Telegram option buttons; `tests/test_ao04_questions.py`.

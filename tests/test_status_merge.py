@@ -13,7 +13,11 @@ from pathlib import Path
 from baton import runner as runner_mod
 from baton.github import GitHubError
 from baton.runner import LocalRepos, Runner, Task, TaskStore
-from baton.status_merge import clashing_ids, merge_status
+import pytest
+
+from baton import status_merge
+from baton.status_merge import MapMergeError, clashing_ids, guard_map, merge_status, merge_text
+from baton.task_map import execution_items
 
 from test_runner import git, make_repo
 
@@ -142,6 +146,87 @@ def test_crlf_files_keep_their_line_endings():
     result = _merged(crlf(BASE), crlf(OURS), crlf(THEIRS))
     status = result.files["STATUS.md"]
     assert "GN-2: decided A." in status and "\r\n" in status and "\n" not in status.replace("\r\n", "")
+
+
+# AO-24, PR #414: the ``## Next`` section at the merge base (7a54457), on main (7bdea58)
+# and on AO-02's branch (first parent of 8ab99ae). AO-02 finished and was compacted on
+# the branch while main dropped AO-04 and added four tasks. Every entry ends with the
+# same "Recommended" line, so a line-by-line delete kept AO-02's last line alone under
+# the group heading and `baton check` refused the map.
+_REC = "  Recommended: claude-code, opus, high\n"
+_AO02 = ("- [ ] [AO-02] A follow-up resumes the agent's own session\n"
+         "  First check with the installed CLIs whether `claude -p --resume <id>` works.\n"
+         "  Check: a fake CLI that records its arguments: the second run carries the id.\n"
+         "  [Plan](docs/agents-plan.md#ao-02)\n" + _REC)
+_AO07 = "- [ ] [AO-07] Plan first, approve on the phone (after: AO-02)\n"
+_AO07_DESC = ("  A \"Plan first\" box for Claude Code and Codex: stage one read-only ends with the plan.\n"
+              "  Check: a fake CLI in plan mode: no write in stage one.\n")
+_AO07_TAIL = "  [Plan](docs/agents-plan.md#ao-07)\n" + _REC
+_AO05 = "- [ ] [AO-05] What each task cost\n  [Plan](docs/agents-plan.md#ao-05)\n" + _REC
+_AO06 = "- [ ] [AO-06] Who delivers working code (after: AO-05)\n  [Plan](docs/agents-plan.md#ao-06)\n" + _REC
+_NEW = "".join(f"- [ ] [{tid}] {title}\n  [Plan](docs/agents-plan.md#{tid.lower()})\n  Recommended: claude-code, opus, {eff}\n"
+               for tid, title, eff in (("AO-09", "Places per agent or model", "medium"),
+                                       ("AO-08", "An agent asks for a worker; he approves", "high"),
+                                       ("AO-11", "Send now without cutting the turn (Claude chats)", "medium"),
+                                       ("AO-10", "What it was allowed, and what it did", "high")))
+_HEAD = "## Next\n### Agents and orchestrator (AO)\n"
+_TAIL = "### Workspace improvements (WS)\n- [ ] [WS-10] Review execution signals\n"
+AO24_BASE = (_HEAD + "- [x] [AO-04] 2026-12-20 A task asks him a question while it runs\n"
+             "  [Plan](docs/agents-plan.md#ao-04)\n" + _AO02 + _AO07 + _AO07_TAIL + _AO05 + _AO06 + _TAIL)
+AO24_OURS = _HEAD + _AO07 + _AO07_DESC + _AO07_TAIL + _AO05 + _AO06 + _TAIL
+AO24_THEIRS = _HEAD + _AO02 + _AO07 + _AO07_TAIL + _AO05 + _AO06 + _NEW + _TAIL
+# The queue reads the archive only when STATUS.md links it; AO-07 depends on AO-02.
+AO24_FRONT = ("---\nname: Demo\nupdated: 2026-12-20\n---\n\n## Done recently\n"
+              "- Earlier: [finished tasks](docs/tasks-done.md).\n\n")
+AO24_ARCHIVE = ("# Finished tasks\n\n### Agents and orchestrator (AO)\n- [x] [AO-04] 2026-12-20 A task\n"
+                "- [x] [AO-02] 2026-12-20 A follow-up resumes the agent's own session\n")
+_SIDES = dict(ours_archive=AO24_ARCHIVE, theirs_archive=AO24_ARCHIVE, owner_tag="(Marco)")
+
+
+def _strict(text: str) -> None:
+    execution_items(text, "(Marco)", frozenset({"AO-02", "AO-04"}))
+
+
+def test_ao24_a_removed_entry_goes_whole_even_when_its_lines_repeat():
+    merged = merge_text(AO24_BASE, AO24_OURS, AO24_THEIRS)
+    assert merged == _HEAD + _AO07 + _AO07_DESC + _AO07_TAIL + _AO05 + _AO06 + _NEW + _TAIL
+    _strict(merged)                     # what `baton check` refused before the fix
+    for text in (AO24_BASE, AO24_OURS, AO24_THEIRS):
+        _strict(text)                   # each side was valid on its own
+
+
+def test_ao24_the_whole_status_merge_gives_a_valid_map():
+    files = lambda next_: {"STATUS.md": AO24_FRONT + next_, "docs/tasks-done.md": AO24_ARCHIVE}  # noqa: E731
+    result = merge_status(files(AO24_BASE), files(AO24_OURS), files(AO24_THEIRS), today="2026-12-20",
+                          owner_tag="(Marco)")
+    status = result.files["STATUS.md"]
+    assert "### Agents and orchestrator (AO)\n- [ ] [AO-07]" in status
+    assert "[AO-02]" not in status and result.repairs == []
+    execution_items(status, "(Marco)", frozenset({"AO-02", "AO-04"}))
+
+
+def _guard(broken: str, ours: str = AO24_OURS):
+    return guard_map(broken, AO24_ARCHIVE, AO24_FRONT + AO24_BASE, AO24_FRONT + ours,
+                     AO24_FRONT + AO24_THEIRS, **_SIDES)
+
+
+def test_ao24_the_guard_drops_an_orphan_copied_from_a_removed_entry():
+    # What #414 got: AO-02's last line alone under the heading (file line 11).
+    broken = AO24_FRONT + _HEAD + _REC + _AO07 + _AO07_TAIL + _AO05 + _AO06 + _TAIL
+    fixed, repairs = _guard(broken)
+    assert fixed == AO24_FRONT + _HEAD + _AO07 + _AO07_TAIL + _AO05 + _AO06 + _TAIL
+    assert len(repairs) == 1 and "line 11" in repairs[0] and "Recommended" in repairs[0]
+
+
+def test_ao24_the_guard_names_the_line_it_cannot_repair():
+    broken = AO24_FRONT + _HEAD + "  Something nobody wrote before\n" + _AO07 + _AO07_TAIL + _TAIL
+    with pytest.raises(MapMergeError, match=r"Line 11: expected a group, task, or indented task detail"):
+        _guard(broken)
+
+
+def test_ao24_the_guard_leaves_a_map_alone_when_a_side_was_already_broken():
+    broken = AO24_FRONT + _HEAD + "  Something nobody wrote before\n" + _AO07 + _AO07_TAIL + _TAIL
+    assert _guard(broken, ours=broken[len(AO24_FRONT):]) == (broken, [])
 
 
 # ---------------------------------------------------------- the whole flow
@@ -286,3 +371,18 @@ def test_main_moving_during_the_tests_is_merged_on_the_next_round(tmp_path, monk
     assert gh.refused == 1 and gh.merged == [(9, _head(origin, "baton/t1"))]
     status = _show(origin, "baton/t1", "STATUS.md")
     assert "GN-2: did it; added GN-5." in status and "GN-3: did it; added GN-4." in status
+
+
+def test_ao24_a_merge_that_breaks_the_map_stops_before_pushing(tmp_path, monkeypatch):
+    real = status_merge.merge_text
+
+    def breaks_the_map(*args, **kwargs):  # a merge bug the guard cannot repair
+        return real(*args, **kwargs).replace("### Work (GN)\n", "### Work (GN)\n  A stray line\n")
+
+    monkeypatch.setattr(status_merge, "merge_text", breaks_the_map)
+    t, gh, origin = _run(tmp_path, monkeypatch, task_files={"STATUS.md": OURS},
+                         main_files={"STATUS.md": THEIRS})
+    assert t.status == "done" and not t.merged and gh.merged == []
+    assert "broke the task map" in t.message and "Line 17:" in t.message, t.message
+    # Nothing was merged into the branch or pushed.
+    assert _show(origin, "baton/t1", "STATUS.md") == OURS

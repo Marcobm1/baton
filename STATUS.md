@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Plan first, approve on the phone
 updated: 2026-12-20
-updated_by: claude
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -16,9 +16,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: Huo's STATUS.md merge removes a finished entry whole even when its lines repeat elsewhere; a merged map the strict parser refuses is repaired (an orphan copied from a removed entry) or left open naming the line, with nothing pushed ([docs](docs/agents-plan.md#ao-24)).
 - 2026-12-20: Each local task's cost is written once when it ends (`task_runs`): its page says "12m · 41 tool calls · about 4 % of the 5-hour window" and Ranking has a table per agent and model; unknown stays unknown ([docs](docs/agents-plan.md#ao-05)).
 - 2026-12-20: A same-agent follow-up (open PR branch, CI fix round, Continue from the branch) resumes the Claude Code or Codex session with only the new instruction; a refused resume runs the whole prompt; the page says "Resumed session" ([docs](docs/agents-plan.md#ao-02)).
-- 2026-12-20: A running task's agent asks with `baton ask "…" --option A --default A --wait 8m`; the question shows in Needs you, on the task page and on Telegram (one button per option), five a task, and the answer is only text for that task ([docs](docs/agents-plan.md#ao-04)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -42,9 +42,6 @@ links:
   Recommended: claude-code, opus, medium
 - [ ] [AO-10] What it was allowed, and what it did
   [Plan](docs/agents-plan.md#ao-10)
-  Recommended: claude-code, opus, high
-- [ ] [AO-24] Huo's STATUS.md merge never leaves a line without its task
-  [Plan](docs/agents-plan.md#ao-24)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
@@ -151,9 +148,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): AO-24: `status_merge._delete` removes entries whole by ID, `_cut`, `guard_map`, `MapMergeError`; `sync_with_base` stops before pushing; `tests/test_status_merge.py` `test_ao24_*`.
 - 2026-12-20 (claude): AO-24 enter the map.
 - 2026-12-20 (claude-code): AO-05: `baton/run_record.py` (`claude_stats`, `gemini_stats`, `Tally`, `quota_delta`, `build`, `write`, `line`, `by_agent`), `task_runs` table, runner tally, task page line, Ranking "What tasks cost"; `tests/test_ao05_run_record.py`.
 - 2026-12-20 (claude-code): AO-02: `baton/agent_session.py` (`find`, `refused`, `parent_id`, `can_resume`, `instruction`), `tasks.agent_session`/`resumed_from`, `agents.build_resume_cmd`/`build_resume_prompt`, resume and fallback in `Runner._run_agent`; `tests/test_ao02_resume.py`.
 - 2026-12-20 (claude): AO-09, AO-08, AO-11, AO-10 enter the map.
 - 2026-12-20 (claude-code): AO-04: `baton/task_questions.py` (`ask`, `parse`, `Desk`, `answer`), `baton ask`, `tasks.questions`, Needs you, "Questions" on the task page, `POST /tasks/{id}/questions/{qid}`, Telegram option buttons; `tests/test_ao04_questions.py`.
-- 2026-12-20 (claude-code): AO-03: `baton/outbox.py` (`session`, `Follower`, `write`, `clean_text`), `baton say`, `tasks.reports`, progress line and "Decisions" on the task page; `tests/test_ao03_outbox.py`.

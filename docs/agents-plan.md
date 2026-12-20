@@ -608,6 +608,22 @@ with a plain message naming the line, before pushing, so no fix round is spent o
 Check: the new test fails before the fix and passes after; the existing merge tests pass;
 a merge whose result cannot be repaired stops with the line number and pushes nothing.
 
+Done (2026-12-20, claude-code). The cause: when main had moved the lines around (AO-04
+gone), `status_merge._delete` could not find the deleted block whole and fell back to
+removing only lines that appear once; `Recommended: claude-code, opus, high` appears in
+every entry, so it stayed. Now a task entry wholly inside a deleted block is removed
+whole, found by its ID in main's file (main's own edits to that entry go with it: the
+task removed it). The fallback also kept `fresh` one item short after leaving its mark;
+`_cut` keeps both lists the same length. Then `guard_map` runs the merged map through
+the queue's strict parser (`map_guard._strict_error`): when both sides passed and the
+merge does not, an indented line the parser finds without its task that copies a detail
+line of an entry no longer in the merged map is dropped (listed in the merge commit as
+"repaired the map"); anything else raises `MapMergeError` and `sync_with_base` leaves the
+PR open with the file's line ("Line 17: expected a group, task, or indented task
+detail"), before committing or pushing, so no fix round starts. When either side already
+failed, the merge is left as it is and the checks report it as before.
+Tests: `tests/test_status_merge.py` (`test_ao24_*`, the #414 texts written out).
+
 ## Later (accepted, not yet in STATUS.md)
 
 | ID | What | Size |

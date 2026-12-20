@@ -557,6 +557,57 @@ pairs), approvals he scored low and blocks he scored high, each with its count.
 Check: fixture pairs give the gap and the agreement; fewer than eight pairs show the
 warning; the agent's score is absent from the page before he saves.
 
+### AO-23
+
+**The toast test must not depend on where the pointer lands.** Seen once on PR #413's
+`browser` job: `tests/test_tl12_toasts_browser.py::test_a_toast_waits_while_hidden_and_three_stack`
+failed at the count after `toasts.nth(0).hover()`; the same test passes on `main`. Three
+toasts are stacked when the pointer goes over the first one; when the other two leave, the
+stack may move and take the toast from under the pointer, which lets its timer go on.
+
+Work: first find out which it is. If the stack moves under a still pointer, that is a fault
+of the page (a toast he is reading goes away): hold every toast while the pointer is over
+the stack, and test that. If it is only the test's timing, send `mouseenter` and
+`mouseleave` to the element so no layout is involved. Run the test thirty times in a row
+before and after, and write both counts in the PR.
+
+Check: thirty runs in a row pass; the hold is still tested (a held toast survives ten
+seconds, and goes after the pointer leaves).
+
+### AO-24
+
+**Huo's own STATUS.md merge left a line without its task.** Evidence: PR #414 (AO-02). While
+AO-02 ran, `main` got a map change (#413: new tasks added, finished ones compacted). Huo
+merged `main` into the task's branch with `status_merge.merge_text`, and the result had
+`  Recommended: claude-code, opus, high` directly under `### Agents and orchestrator (AO)`:
+the last line of AO-02's entry, kept after the rest of the entry was removed. `baton check`
+refused the map ("Line 26: expected a group, task, or indented task detail"), lint and
+`tests/test_gn171_strict_check.py` failed, the PR stayed open and a fix round was queued for
+a fault the agent had not made.
+
+The three texts that reproduce it with `merge_text(base, ours, theirs, front_matter=True)`:
+- base: the group starts with `- [x] [AO-04] …` (2 lines) and then `- [ ] [AO-02] …` with
+  four detail lines, the last one `Recommended: …`; `[AO-07]` follows with four detail lines
+  ending in the same `Recommended: claude-code, opus, high`.
+- ours (the task's branch): both entries are gone (AO-02 finished and was compacted); the
+  group starts with `[AO-07]`, unchanged.
+- theirs (`main`): AO-04 is gone, AO-02 is intact, and AO-07 has lost its two description
+  lines (it keeps `[Plan]` and `Recommended`); four new tasks are at the end of the group.
+The commits are `7a54457` (base), `7bdea58` (theirs) and the first parent of `8ab99ae`
+(ours), all reachable from `refs/pull/414/head`. The identical `Recommended` lines of two
+neighbouring entries are the likely cause: the line diff pairs the wrong one.
+
+Work: make that case a test in `tests/test_status_merge.py` with the texts written out (no
+network), and fix `status_merge` so an entry is removed or kept whole: a detail line never
+survives without the task line above it. Then a guard for every future case: after
+`merge_status`, the merged map goes through the strict parser (`task_map.execution_items`);
+if it fails and both sides passed, Huo repairs what can be repaired safely (an orphan detail
+line that is a duplicate of a line inside a removed entry is dropped) and otherwise stops
+with a plain message naming the line, before pushing, so no fix round is spent on it.
+
+Check: the new test fails before the fix and passes after; the existing merge tests pass;
+a merge whose result cannot be repaired stops with the line number and pushes nothing.
+
 ## Later (accepted, not yet in STATUS.md)
 
 | ID | What | Size |

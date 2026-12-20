@@ -27,6 +27,7 @@ from ..config import Settings, work_folder_slug
 from ..live_changes import LiveChanges
 from ..local_harness import LocalHarnessManager
 from ..chat_notes import Notes
+from ..shift_left import ShiftLeftLog
 from ..user_tools import UserTools
 from ..machines import MachineStore
 from ..models import LocalModels
@@ -63,6 +64,7 @@ class AppContext:
     local_harness: LocalHarnessManager
     user_tools: UserTools
     notes: Notes
+    shift_left: ShiftLeftLog   # SL: every SHIFT-LEFT line read, in <data dir>/shift-left.json
     chat_history: ChatHistory
     townhall: TownHallService
     ranking: Ranking

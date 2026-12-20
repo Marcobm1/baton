@@ -29,7 +29,8 @@ BUDGET = TELEGRAM_LIMIT - 96
 
 # Starting room per section (characters); all shrink together when the whole
 # message is too long. The Summary gets the most: it is sent whole when it fits.
-CAPS = {"summary": 3000, "goals": 900, "changes": 800, "map": 500, "next": 600, "error": 1000}
+CAPS = {"summary": 3000, "goals": 900, "changes": 800, "map": 500, "next": 600, "error": 1000,
+        "shift_left": 600}
 
 STYLES = ("detailed", "short")
 DEFAULT_STYLE = "detailed"
@@ -42,7 +43,7 @@ _TEXT = {
         "pr_merged": "PR merged", "pr_waiting": "PR waiting for merge", "duration": "Duration",
         "chain_next": "Next in chain", "running": "running", "queued": "queued",
         "error": "Error", "stopped_at": "Stopped at", "open": "Open the task",
-        "no_checks": "no checks reported",
+        "no_checks": "no checks reported", "shift_left": "Shift left",
     },
     "es": {
         "merged": "Fusionada", "done": "Terminada", "failed": "Fallida", "stopped": "Cadena detenida",
@@ -51,7 +52,7 @@ _TEXT = {
         "pr_merged": "PR fusionada", "pr_waiting": "PR esperando a fusionarse", "duration": "Duración",
         "chain_next": "Siguiente de la cadena", "running": "en marcha", "queued": "en cola",
         "error": "Error", "stopped_at": "Se paró en", "open": "Abrir la tarea",
-        "no_checks": "sin comprobaciones",
+        "no_checks": "sin comprobaciones", "shift_left": "Shift left",
     },
 }
 
@@ -267,6 +268,7 @@ def build_plain_html(
     app_name: str = "Huo",
     task_url: str = "",
     next_task: Any = None,
+    shift_left: list[str] | None = None,
 ) -> str:
     """The Telegram message with the model's plain-language rewrite (GN-99).
 
@@ -275,7 +277,10 @@ def build_plain_html(
     line in small print names the model that wrote it."""
     tx = _TEXT.get(lang, _TEXT["en"])
     lines = plain_lines(text, lang)
-    blocks = [_head(task, tx, app_name), lines, _tail(task, tx, task_url, next_task)]
+    # SL: the shift-left lines are Huo's own record, never left to the model's rewrite.
+    shifted = ([f"<b>{tx['shift_left']}</b>", *_list_lines(list(shift_left), CAPS["shift_left"], tx["more"])]
+               if shift_left else [])
+    blocks = [_head(task, tx, app_name), lines, shifted, _tail(task, tx, task_url, next_task)]
     note = ("Reescrito por " if lang == "es" else "Rewritten by ") + model_label
     blocks.append([f"<i>{clip_esc(note, 120)}</i>"])
     return "\n\n".join("\n".join(b) for b in blocks if b)
@@ -289,8 +294,11 @@ def build_task_html(
     task_url: str = "",
     next_task: Any = None,
     caps: dict[str, int] | None = None,
+    shift_left: list[str] | None = None,
 ) -> str:
-    """The detailed Telegram message for a finished, failed or chain-stopped task."""
+    """The detailed Telegram message for a finished, failed or chain-stopped task.
+
+    `shift_left` are the SHIFT-LEFT lines Huo kept from the report (SL), one plain line each."""
     tx = _TEXT.get(lang, _TEXT["en"])
     caps = caps or dict(CAPS)
     status = str(getattr(task, "status", "") or "")
@@ -345,6 +353,9 @@ def build_task_html(
         body.append([f"<b>{tx['changes']}</b>", *_list_lines(changes, caps["changes"], tx["more"])])
     if map_changes:
         body.append([f"<b>{tx['map']}</b>", *_list_lines(map_changes, caps["map"], tx["more"])])
+
+    if shift_left:
+        body.append([f"<b>{tx['shift_left']}</b>", *_list_lines(list(shift_left), caps["shift_left"], tx["more"])])
 
     next_items = items(report.get("next", ""))
     if next_items:

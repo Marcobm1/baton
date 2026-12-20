@@ -56,6 +56,7 @@ from .github import Hub
 from .i18n import ordinal, strings
 from .local_harness import TOOLS as HARNESS_TOOLS, CommandSandbox, LocalHarnessManager
 from .chat_notes import Notes
+from .shift_left import ShiftLeftLog
 from .user_tools import UserTools
 from .machines import MachineStore
 from .models import LocalModels
@@ -63,6 +64,7 @@ from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
+from .routes import shift_left as shift_left_routes
 from .routes import workers as workers_routes
 from .runner import (
     AGENTS as AGENTS,
@@ -550,6 +552,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         local_harness=local_harness,
         user_tools=user_tools,
         notes=Notes(settings.data_dir),
+        shift_left=ShiftLeftLog(settings.data_dir),
         chat_history=chat_history,
         townhall=townhall_svc,
         orchestration=orchestration,
@@ -589,6 +592,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     )
     # AO-08: the worker requests in each chat answer, read when its turn ends.
     agent_chats.on_answer = lambda chat, text: workers_routes.answered(ctx, chat, text)
+    # SL: the SHIFT-LEFT lines of each answer, kept and drawn as cards; nothing is written.
+    agent_chats.on_shift_left = lambda chat, text: shift_left_routes.answered(ctx, chat, text)
 
     async def update_loop():
         while not updater.restarting:

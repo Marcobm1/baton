@@ -10,6 +10,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from ..chat_notes import GLOBAL, MAX_NOTE_CHARS, NoteError
+from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -35,6 +36,8 @@ async def notes_page(request: Request, folder: str = "", error: str = "", saved:
         request, "notes.html", "chat", folders=folders, chosen=chosen, everywhere=everywhere, here=here,
         limit=MAX_NOTE_CHARS, error=error[:300], saved=saved in (GLOBAL, "project"),
         global_path=ctx.notes.path(GLOBAL), here_path=ctx.notes.path(chosen["key"]) if chosen else None,
+        shift_lefts=await asyncio.to_thread(shift_left_routes.recent, ctx),
+        sl_js=shift_left_routes.strings(ctx.t),
     )
 
 
@@ -88,6 +91,9 @@ async def chat_notes_append(request: Request, ctx: AppContext = CTX):
                                 body.get("text"))
     except NoteError as exc:
         raise HTTPException(409 if exc.key == "review_first" else 400, _note_error(ctx, exc)) from exc
+    if body.get("shift_left"):
+        # SL: the note came from a `SHIFT-LEFT: nota` line; its entry is now applied.
+        await asyncio.to_thread(shift_left_routes.note_kept, ctx, str(body["shift_left"]), str(body.get("text") or ""))
     summary = await asyncio.to_thread(
         ctx.notes.summary, chosen["key"] if chosen else "", chosen["label"] if chosen else "")
     return JSONResponse(summary)

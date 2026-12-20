@@ -46,6 +46,16 @@ def _no_task_journal(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_global_instructions(monkeypatch, tmp_path_factory):
+    # SL: Apply on a global shift-left rule writes ~/.claude/CLAUDE.md and its siblings.
+    # No test may ever reach the owner's real files: the home folder is a fresh one.
+    from baton import shift_left
+
+    home = tmp_path_factory.mktemp("shift-left-home")
+    monkeypatch.setattr(shift_left, "default_home", lambda: home)
+
+
+@pytest.fixture(autouse=True)
 def _host_harness_container_not_ready(monkeypatch):
     # GN-181: the local harness's run_command asks Docker whether its container
     # can start. Here it never can; a test that runs commands injects a fake

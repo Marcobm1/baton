@@ -40,6 +40,7 @@ from ..chat_settings import SettingsError
 from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import opencode_groups, readable_model_name
 from ..sse import PING
+from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
 from . import workers as workers_routes
 
@@ -194,6 +195,12 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 flush()
                 ctx.chat_history.append_message(tid, "system", str(ev.get("what") or ""),
                                                 meta=f"{worker_requests.META}:{ev['id']}")
+                last_persisted = idx + 1
+            elif kind == "shift_left" and ev.get("id"):
+                # SL: where the agent proposed a shift-left rule, so a reload draws its card.
+                flush()
+                ctx.chat_history.append_message(tid, "system", str(ev.get("rule") or ev["id"]),
+                                                meta=f"shift-left:{ev['id']}")
                 last_persisted = idx + 1
             elif kind in ("done", "error", "closed"):
                 if kind == "error":
@@ -457,6 +464,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "notes_here": t["notes_here"], "notes_chars": t["notes_chars"], "notes_proposed": t["notes_proposed"],
         "notes_keep_global": t["notes_keep_global"], "notes_keep_here": t["notes_keep_here"],
         "notes_discard": t["notes_discard"], "notes_kept": t["notes_kept"],
+        **shift_left_routes.strings(t),   # SL: the button's message and the cards
     }
     if agent in ("opencode", "gemini", "claude-code", "codex"):
         suffix = {"opencode": "", "gemini": "_gemini", "claude-code": "_claude", "codex": "_codex"}[agent]
@@ -623,7 +631,8 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         not content.strip() and not reasoning.strip() and not tools
     ):
         raise HTTPException(400, "Valid role and content are required.")
-    if meta.startswith((chat_workers.LAUNCH + ":", chat_workers.RESULT + ":", worker_requests.META + ":")):
+    if meta.startswith((chat_workers.LAUNCH + ":", chat_workers.RESULT + ":", worker_requests.META + ":",
+                        "shift-left:")):
         # Only the server writes a worker's lines (CH-07): one written here would
         # stand in for the real result, which is then never saved.
         raise HTTPException(400, "A worker's lines are written by the server.")

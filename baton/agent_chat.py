@@ -757,6 +757,8 @@ class AgentChats:
         self.on_chat_event = on_chat_event
         # AO-08: (chat, the answer's text) when a turn ends; set by the app (routes/workers.answered).
         self.on_answer: Callable[[Any, str], Any] | None = None
+        # SL: the SHIFT-LEFT lines of each answer, read when its turn ends (`shift_left.py`).
+        self.on_shift_left: Callable[[Any, str], Any] | None = None
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
         self.on_permission_done = on_permission_done
         self.permission_notify_after = max(0.0, float(permission_notify_after))
@@ -785,6 +787,8 @@ class AgentChats:
             chat_notify.attach(chat, self.on_chat_event)
         from . import worker_requests
         worker_requests.attach(chat, lambda c, text: self.on_answer and self.on_answer(c, text))
+        worker_requests.attach(chat, lambda c, text: self.on_shift_left and self.on_shift_left(c, text),
+                               marker="shift-left")
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""

@@ -33,6 +33,8 @@ from .config import DEFAULT_TITLE
 from .fix_round import TITLE_PREFIX, fix_failed
 from .notify_preferences import META_KEY, NotificationPreferences
 from .notify_report import BUDGET, DEFAULT_STYLE, STYLES, build_plain_html, fit_task_html
+from .shift_left import ShiftLeftLog
+from .shift_left import telegram_lines as shift_left_telegram
 from .plain_report import PlainReports
 from .secret_scrub import scrub
 
@@ -204,13 +206,24 @@ class Notifier:
             _log.warning("Could not find the next task of the chain (%s)", type(exc).__name__)
             return None
 
+    def shift_left_lines(self, task: Any) -> list[str]:
+        """SL: the SHIFT-LEFT lines Huo kept from this task's report, for its message."""
+        if self.data_dir is None:
+            return []
+        try:
+            entries = ShiftLeftLog(self.data_dir).for_ref("task", str(getattr(task, "id", "") or ""))
+        except Exception as exc:
+            _log.warning("Could not read the shift-left lines of a task (%s)", type(exc).__name__)
+            return []
+        return shift_left_telegram(entries, self.lang)
+
     def format_task_html(self, task: Any, *, next_task: Any = None) -> str:
         """The detailed Telegram message (HTML) for a finished task."""
         if next_task is None:
             next_task = self._next_task(task)
         report = fit_task_html(
             task, lang=self.lang, app_name=self.app_name,
-            task_url=self.task_url(task), next_task=next_task,
+            task_url=self.task_url(task), next_task=next_task, shift_left=self.shift_left_lines(task),
         )
         href = self.ask_in_chat_href(task)   # GN-168: only on failures, only with a public address
         if href:
@@ -242,7 +255,8 @@ class Notifier:
             return fallback
         text, entry = done
         out = build_plain_html(task, text, model_label=entry.label, lang=self.lang, app_name=self.app_name,
-                               task_url=self.task_url(task), next_task=next_task)
+                               task_url=self.task_url(task), next_task=next_task,
+                               shift_left=self.shift_left_lines(task))
         return out if len(out) <= BUDGET else fallback
 
     @property

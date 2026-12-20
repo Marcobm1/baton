@@ -33,7 +33,7 @@ from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
 from . import (__version__, alert_snooze, api_tokens, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
-               restart_continue, stored_text, task_card, task_plan, task_questions, usage)
+               restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -63,6 +63,7 @@ from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
+from .routes import workers as workers_routes
 from .runner import (
     AGENTS as AGENTS,
     NEXT_TASK_REQUEST as NEXT_TASK_REQUEST,
@@ -263,6 +264,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             # AO-07: Approve or Cancel under one round of a task's plan.
             on_plan=lambda task_id, round_id, action: runner.plan_decide(
                 task_id, task_plan.parse_round(round_id), action, via="telegram", wait=10),
+            # AO-08: Approve or Deny under a worker a chat's agent asked for.
+            on_worker=lambda thread_id, round_id, action: workers_routes.telegram_answer(
+                ctx, thread_id, round_id, action),
         )
         notifier.approvals = telegram_approvals
     townhall_svc = TownHallService(
@@ -388,6 +392,13 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         result of a worker in the chat conversation that launched it (CH-07).
         The worker's hook goes first: it never raises, so the notice always follows."""
         worker_finished(task)
+        if getattr(task, "chat_thread_id", ""):
+            try:
+                # AO-08: "Give it the result when it ends" on an approved request.
+                workers_routes.hand_back(ctx, task)
+            except Exception as exc:
+                logging.getLogger(__name__).warning(
+                    "Could not give worker %s's result to its chat (%s)", task.id, type(exc).__name__)
         orchestration.on_task_finished(task)
         notifier.notify_task(task)
 
@@ -498,11 +509,23 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             state._needs_you_waiting = waiting
         return waiting
 
+    def _requests_for(ctx) -> list:
+        """AO-08: the worker requests that wait on him, read once per request like the tasks."""
+        req = ctx.get("request")
+        state = getattr(req, "state", None)
+        cached = getattr(state, "_needs_you_requests", None) if state is not None else None
+        if cached is not None:
+            return cached
+        items = worker_requests.needs_items(settings.data_dir, t["wreq_needs"])
+        if state is not None:
+            state._needs_you_requests = items
+        return items
+
     templates.env.globals["needs_you_keys"] = pass_context(
-        lambda ctx: task_card.needs_owner_keys(_waiting_for(ctx)))
+        lambda ctx: task_card.needs_owner_keys(_waiting_for(ctx)) + [x["key"] for x in _requests_for(ctx)])
     templates.env.globals["needs_owner_key"] = task_card.needs_owner_key
     templates.env.globals["needs_you_next"] = pass_context(
-        lambda ctx, exclude_id="": task_card.next_for_you(_waiting_for(ctx), exclude_id))
+        lambda ctx, exclude_id="": task_card.next_for_you(_waiting_for(ctx), exclude_id) + _requests_for(ctx)[:3])
     static_v = templates.env.globals["css_v"]
     # LE-02: the Learn section, only when BATON_LEARNING_DIR is set and its course loads.
     learning = CourseCache(settings.learning_dir)
@@ -564,6 +587,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         find_codex_fn=lambda: find_codex(),
         refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
+    # AO-08: the worker requests in each chat answer, read when its turn ends.
+    agent_chats.on_answer = lambda chat, text: workers_routes.answered(ctx, chat, text)
 
     async def update_loop():
         while not updater.restarting:
@@ -641,6 +666,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
+        ctx.loop = asyncio.get_running_loop()        # AO-08: chat turns and Telegram reach the routes
         await asyncio.to_thread(thermal_check)
         await asyncio.to_thread(runner.dispatch)   # the queue left by the last run
         if telegram_approvals is not None:

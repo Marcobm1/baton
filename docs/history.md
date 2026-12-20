@@ -908,8 +908,10 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-14 (claude-code): GN-228. `subagents.py` (one place; Claude Code from stream-json, TODOs for Codex and Gemini), Claude task runs print stream-json read as text by `format_claude_log`, `Task.subagents`, two notices at most, threshold setting, task page line; GN-227 ticked.
 
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
+- 2026-12-20: Huo's STATUS.md merge removes a finished entry whole even when its lines repeat elsewhere; a merged map the strict parser refuses is repaired (an orphan copied from a removed entry) or left open naming the line, with nothing pushed ([docs](docs/agents-plan.md#ao-24)).
 
 ### Log
+- 2026-12-20 (claude): AO-24 enter the map.
 - 2026-12-20 (claude-code): AO-05: `baton/run_record.py` (`claude_stats`, `gemini_stats`, `Tally`, `quota_delta`, `build`, `write`, `line`, `by_agent`), `task_runs` table, runner tally, task page line, Ranking "What tasks cost"; `tests/test_ao05_run_record.py`.
 - 2026-12-20 (claude-code): AO-02: `baton/agent_session.py` (`find`, `refused`, `parent_id`, `can_resume`, `instruction`), `tasks.agent_session`/`resumed_from`, `agents.build_resume_cmd`/`build_resume_prompt`, resume and fallback in `Runner._run_agent`; `tests/test_ao02_resume.py`.
 - 2026-12-20 (claude): AO-09, AO-08, AO-11, AO-10 enter the map.

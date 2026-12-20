@@ -8,6 +8,7 @@ Prompts it understands:
   /compact               compacts (it lists `compact` among its commands): no text, less context
   step <what>            hands the owner a step (CH-06), only if Baton told it how (<huo-steps>)
   hints                  says how many messages carried Baton's <huo-steps> block
+  workers <id> [<id>...] asks for one worker per id (AO-08), only if Baton told it how (<huo-workers>)
   a goal (CH-05) with "finish in N" or "blocked in N" in it: on its Nth turn from
                          there it ends its answer with GOAL-DONE or GOAL-BLOCKED: <why>
   anything else          answers "turn N: <text> (previous: <last text>)"
@@ -62,6 +63,14 @@ why: It needs your account, and I must not handle credentials.
 where: the scratch folder
 run: gh auth login
 ```"""
+WORKER_BLOCK = """```worker-request
+id: {id}
+what: Write the tests for {id}
+role: tester
+instructions: Add tests for {id} under tests/.
+Run them with pytest.
+```"""
+workers_told = []   # one entry per message that carried <huo-workers>
 goal = {"kind": "", "left": 0}
 
 
@@ -111,6 +120,10 @@ def prompt(sid, text):
     if hint:
         hints.append(1)
         text = (text[:hint.start()] + text[hint.end():]).strip()
+    told = re.search(r"\n*<huo-workers>.*?</huo-workers>", text, re.DOTALL)
+    if told:
+        workers_told.append(1)
+        text = (text[:told.start()] + text[told.end():]).strip()
     history.append(text)
     words = text.split(" ", 2)
     if text == "/compact":
@@ -118,6 +131,11 @@ def prompt(sid, text):
     if words[0] == "step":
         what = text.split(" ", 1)[1].split("\n")[0]
         say(sid, STEP_REPLY.format(what=what) if hints else "No step format.")
+        return {"stopReason": "end_turn"}
+    if words[0] == "workers":
+        ids = text.split()[1:]
+        blocks = "\n\n".join(WORKER_BLOCK.format(id=i) for i in ids)
+        say(sid, "Two pieces would go faster apart.\n\n" + blocks if workers_told else "No worker format.")
         return {"stopReason": "end_turn"}
     if text == "hints":
         say(sid, f"hints: {len(hints)}")

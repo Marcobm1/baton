@@ -7,7 +7,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import chat_steps, github, local_harness, models, web
+from baton import chat_steps, github, local_harness, models, web, worker_requests
 from baton.chat_claude import claude_chat_command
 from baton.config import Settings
 from baton.local_harness import LocalHarnessManager
@@ -104,7 +104,7 @@ def test_each_agent_is_told_how_to_hand_over_a_step(env, tmp_path, monkeypatch):
     # Claude Code: appended to its system prompt, in confirm and in full mode. Codex: its developer instructions.
     for mode in ("confirm", "full"):
         cmd = claude_chat_command("claude-sonnet-4-6", "high", binary="/usr/bin/claude", mode=mode)
-        assert cmd[cmd.index("--append-system-prompt") + 1] == chat_steps.HINT
+        assert cmd[cmd.index("--append-system-prompt") + 1] == worker_requests.CHAT_HINT
     # (The fakes only know the block when Baton told them.)
     app2, scratch = _make_app(tmp_path / "b", monkeypatch)
     scratch.mkdir(parents=True, exist_ok=True)

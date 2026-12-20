@@ -15,7 +15,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from .. import (next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, task_card,
-               task_defaults, task_filter, task_plan, task_questions)
+               task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
 from ..artifacts import parse_structured_report, resolve_artifact_path
@@ -612,6 +612,8 @@ async def needs_you(ctx: AppContext = CTX):
     Read only and small: the badge's keys plus each item's title and link. The page polls
     it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
     items = task_card.next_for_you(await asyncio.to_thread(ctx.store.maybe_waiting_on_owner), limit=50)
+    # AO-08: a worker a chat's agent asked for waits on him too.
+    items += await asyncio.to_thread(worker_requests.needs_items, ctx.store.dir, ctx.t["wreq_needs"])
     return JSONResponse({"keys": [x["key"] for x in items], "items": items},
                         headers={"Cache-Control": "no-store"})
 

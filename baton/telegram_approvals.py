@@ -43,6 +43,11 @@ AO-07 adds Approve and Cancel under a plan a "Plan first" task waits on
 buttons, and an old one's press is refused. A press hands the action to
 `on_plan(task_id, "plan-<round>", action)`. Change needs his note, so it is only
 on the task page, which the message links to.
+
+AO-08 adds Approve and Deny under a worker a chat's agent asked for ("w:<token>"),
+bound to that conversation and that request. A press hands the action to
+`on_worker(thread_id, "worker-<request id>", action)`, which launches the worker Huo
+suggested or denies it. Change needs his note, so it is only on the chat page.
 """
 
 from __future__ import annotations
@@ -79,6 +84,9 @@ OPTION = "q"                 # "q:<token>": one option of a task's question (AO-
 MAX_QUESTIONS = 50           # questions with buttons kept at once (oldest dropped)
 OPTION_LABEL = 60            # characters of an option on its button
 PLAN = "p"                   # "p:<token>": Approve or Cancel under a plan (AO-07)
+WORKER = "w"                 # "w:<token>": Approve or Deny under a worker request (AO-08)
+WORKER_TTL = 24 * 3600.0     # a request read the next morning can still be approved
+_KINDS = {OPTION: "question", PLAN: "plan", WORKER: "worker"}
 TEXT_LIMIT = 4096            # Telegram's longest message
 
 # Results of a button press.
@@ -121,7 +129,8 @@ class _Option:
     choice: str             # the agent's option, exactly as it asked
     expires: float
     group: tuple[str, ...]  # every button of the message: all go when one is used
-    kind: str = "question"  # or "plan" (AO-07): choice is then "approve" or "cancel"
+    kind: str = "question"  # or "plan" (AO-07): choice is then "approve" or "cancel";
+                            # or "worker" (AO-08): task_id is the chat thread, choice "approve" or "deny"
 
 
 @dataclass
@@ -153,6 +162,7 @@ class TelegramApprovals:
         on_decision: Callable[[str, bool], str] | None = None,
         on_answer: Callable[[str, str, str], str] | None = None,
         on_plan: Callable[[str, str, str], str] | None = None,
+        on_worker: Callable[[str, str, str], str] | None = None,
         lang: str = "en",
         client_factory: Callable[[], httpx.Client] | None = None,
         clock: Callable[[], float] = time.time,
@@ -170,6 +180,8 @@ class TelegramApprovals:
         self.on_answer = on_answer
         # AO-07: (task id, "plan-<round>", "approve" | "cancel") -> a task_plan result ("ok", ...).
         self.on_plan = on_plan
+        # AO-08: (thread id, "worker-<id>", "approve" | "deny") -> "ok", "closed", "gone" or "invalid".
+        self.on_worker = on_worker
         self.lang = lang
         self._client_factory = client_factory or (lambda: httpx.Client(timeout=POLL_SECONDS + 15))
         self._clock = clock
@@ -311,6 +323,25 @@ class TelegramApprovals:
             {"text": "⏹ Cancelar" if es else "⏹ Cancel", "callback_data": f"{PLAN}:{tokens[1]}"},
         ]]}
 
+    def worker_buttons(self, thread_id: str, round_id: str) -> dict | None:
+        """Approve and Deny under a worker request (AO-08), or None if it cannot have them."""
+        if not (self.ready and self.on_worker is not None and thread_id and round_id):
+            return None
+        now = self._clock()
+        tokens = (secrets.token_urlsafe(16), secrets.token_urlsafe(16))
+        with self._lock:
+            self._drop_expired(now)
+            while len({(o.task_id, o.question_id) for o in self._options.values()}) >= MAX_QUESTIONS:
+                self._burn_option(next(iter(self._options)))
+            for tok, choice in zip(tokens, ("approve", "deny"), strict=True):
+                self._options[tok] = _Option(thread_id, round_id, choice, now + WORKER_TTL, tokens, kind="worker")
+        self._wake.set()
+        es = self.lang == "es"
+        return {"inline_keyboard": [[
+            {"text": "✅ Aprobar" if es else "✅ Approve", "callback_data": f"{WORKER}:{tokens[0]}"},
+            {"text": "⛔ Denegar" if es else "⛔ Deny", "callback_data": f"{WORKER}:{tokens[1]}"},
+        ]]}
+
     def question_sent(self, task_id: str, question_id: str, message_id: int, text: str) -> None:
         """Telegram took a question's message: keep its id to close it when the question ends."""
         if not (self.ready and task_id and question_id):
@@ -348,7 +379,23 @@ class TelegramApprovals:
         return True
 
     def _settled_line(self, question_id: str, how: str) -> str:
+        if question_id.startswith("worker-"):
+            return self.worker_line(how)
         return self.plan_line(how) if question_id.startswith("plan-") else self.question_line(how)
+
+    def worker_line(self, how: str, via: str = "page") -> str:
+        """The line under a closed worker request message (AO-08), with the time it ended."""
+        es = self.lang == "es"
+        here = via == "telegram"
+        words = {
+            "approved": (("✅ Aprobado", "✅ Approved") if here
+                         else ("✅ Aprobado en la página", "✅ Approved on the page")),
+            "denied": (("⛔ Denegado", "⛔ Denied") if here
+                       else ("⛔ Denegado en la página", "⛔ Denied on the page")),
+            "changed": ("✏️ Cambios pedidos en la página", "✏️ Changes asked on the page"),
+            EXPIRED: ("⌛ Ya no espera", "⌛ It no longer waits"),
+        }.get(how, ("⏹ El chat se borró", "⏹ The chat was deleted"))
+        return f"{words[0 if es else 1]}, {self._hhmm()}"
 
     def plan_line(self, how: str, via: str = "page") -> str:
         """The line under a closed plan message (AO-07), with the time it ended."""
@@ -613,17 +660,17 @@ class TelegramApprovals:
         if not self.ready or not self._from_owner(query):
             return IGNORED, None, None
         action, _, token = str(query.get("data") or "").partition(":")
-        if action not in (OPTION, PLAN) or not token:
+        if action not in _KINDS or not token:
             return UNKNOWN, None, None
         now = self._clock()
         with self._lock:
             grant = self._options.get(token)
-            if grant is None or (grant.kind == "plan") != (action == PLAN):
+            if grant is None or grant.kind != _KINDS[action]:
                 return UNKNOWN, None, None    # replayed, made up, or another button of a used message
             self._burn_option(token)          # single use, whatever happens next
             # Claimed before `on_answer`, whose "settled" would close it as a page answer.
             record = self._question_messages.pop((grant.task_id, grant.question_id), None)
-        callback = self.on_plan if grant.kind == "plan" else self.on_answer
+        callback = {"plan": self.on_plan, "worker": self.on_worker}.get(grant.kind, self.on_answer)
         if grant.expires <= now or callback is None:
             return EXPIRED, grant, record
         try:
@@ -633,6 +680,8 @@ class TelegramApprovals:
             return FAILED, grant, record
         if result == "ok":
             return ANSWERED_HERE, grant, record
+        if result == "invalid" and grant.kind == "worker":
+            return FAILED, grant, record      # it still waits on the chat page, which says why
         return (ANSWERED if result == "closed" else EXPIRED), grant, record
 
     def _handle_option(self, client: httpx.Client, query: dict) -> str:
@@ -641,16 +690,24 @@ class TelegramApprovals:
             return result
         es = self.lang == "es"
         plan = grant is not None and grant.kind == "plan"
-        reply = {ANSWERED_HERE: ("Hecho." if es else "Done.") if plan else ("Respuesta enviada." if es else "Answer sent."),
+        worker = grant is not None and grant.kind == "worker"
+        reply = {ANSWERED_HERE: ("Hecho." if es else "Done.") if plan or worker
+                 else ("Respuesta enviada." if es else "Answer sent."),
                  ANSWERED: "Ya estaba respondida o caducada." if es else "Already answered or timed out.",
-                 EXPIRED: "La tarea ya no espera." if es else "The task no longer waits.",
-                 FAILED: "No se pudo enviar; mira el registro." if es else "It could not be sent; see the log.",
+                 EXPIRED: ("La petición ya no espera; mira el chat." if es else "The request no longer waits; see the chat.")
+                 if worker else ("La tarea ya no espera." if es else "The task no longer waits."),
+                 FAILED: ("No se pudo lanzar; decide en el chat." if es else "It could not start; decide in the chat.")
+                 if worker else ("No se pudo enviar; mira el registro." if es else "It could not be sent; see the log."),
                  }.get(result, self.reply_text(result))
         self._post(client, "answerCallbackQuery", {"callback_query_id": str(query.get("id") or ""), "text": reply})
         message = query.get("message") if isinstance(query.get("message"), dict) else {}
         message_id = record.message_id if record is not None else message.get("message_id")
         text = record.text if record is not None else str(message.get("text") or "")
-        if result == ANSWERED_HERE and plan:
+        if result == ANSWERED_HERE and worker:
+            line = self.worker_line("approved" if grant.choice == "approve" else "denied", "telegram")
+        elif worker and result in (ANSWERED, EXPIRED):
+            line = self.worker_line(EXPIRED)
+        elif result == ANSWERED_HERE and plan:
             line = self.plan_line("approved" if grant.choice == "approve" else "cancelled", "telegram")
         elif result == ANSWERED_HERE and grant is not None:
             line = self.question_line("telegram", grant.choice)
@@ -685,7 +742,7 @@ class TelegramApprovals:
             return self._handle_snooze(client, query)
         if str(query.get("data") or "").startswith((f"{YES}:", f"{NO}:")):
             return self._handle_decision(client, query)
-        if str(query.get("data") or "").startswith((f"{OPTION}:", f"{PLAN}:")):
+        if str(query.get("data") or "").startswith((f"{OPTION}:", f"{PLAN}:", f"{WORKER}:")):
             return self._handle_option(client, query)
         result, record = self._press(query)
         if result == IGNORED:

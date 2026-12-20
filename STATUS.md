@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: An agent asks for a worker; he approves
+next: Send now without cutting the turn (Claude chats)
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,9 +16,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: An agent asks for a worker: a `worker-request` block draws an Approve / Change / Deny card (chat, Needs you, Telegram) with Huo's suggestion and its real permissions; Stop and Delete offer to cancel the workers ([docs](docs/agents-plan.md#ao-08)).
 - 2026-12-20: Places per agent or model: a table on Machines (agent, optional model pattern, places); a task whose pool is full waits ("Waiting: 1 of 1 places for gpt-6.2-astra taken") and others go ahead ([docs](docs/agents-plan.md#ao-09)).
 - 2026-12-20: "Plan first" (Claude Code, Codex): a read-only plan waits on the task page and Telegram (Approve, Change, Cancel); after Approve the same session runs with the usual permissions; the reviewer and the page compare the work with the plan ([docs](docs/agents-plan.md#ao-07)).
-- 2026-12-20: Huo's STATUS.md merge removes a finished entry whole even when its lines repeat elsewhere; a merged map the strict parser refuses is repaired (an orphan copied from a removed entry) or left open naming the line, with nothing pushed ([docs](docs/agents-plan.md#ao-24)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -26,12 +26,12 @@ links:
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   One small task each: the plan arrives on Telegram, the worktree stays clean, Change gives a second plan, Approve runs it with full permissions in the same session.
   [Plan](docs/agents-plan.md#ao-07)
-- [ ] [AO-08] An agent asks for a worker; he approves
-  A fenced `worker-request` block in a chat answer draws an Approve / Change / Deny card (chat, Needs you, Telegram) with the worker's real permissions; Approve creates the existing worker task.
-  Check: a fake answer gives one card; a repeated id gives one task; the block in a worker's output does nothing; Stop with two workers cancels two.
+- [ ] [AO-27] (Marco) Live check: a worker request from the real Claude Code, approved on Telegram (after: AO-08)
+  Ask a Claude chat in All permissions to split off a worker: one card in the chat and on Telegram, Approve there starts one task; a Confirm chat in a work folder offers none.
   [Plan](docs/agents-plan.md#ao-08)
-  Recommended: claude-code, opus, high
 - [ ] [AO-11] Send now without cutting the turn (Claude chats)
+  First find out if the installed `claude` takes a priority message and a background request mid-turn (answer in the plan); then "Send now" uses them and falls back to today's interrupt.
+  Check: a fake Claude gets the message mid-turn with no interrupt; a refusal falls back.
   [Plan](docs/agents-plan.md#ao-11)
   Recommended: claude-code, opus, medium
 - [ ] [AO-10] What it was allowed, and what it did
@@ -146,9 +146,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-20 (claude-code): AO-08: `baton/worker_requests.py`, `worker_requests` table, `routes/workers.py` (`decide`, `answered`, `hand_back`, `cancel_workers`), Telegram `w:` buttons, Needs you items, chat card; `tests/test_ao08_worker_requests*.py`.
 - 2026-12-20 (claude-code): AO-09: `baton/places.py` (`Pool`, `full`, `parse`, `load`, `save`), `Runner.dispatch` skips a full pool, `queue_info` `pool`, `POST /machines/places`, table on Machines; `tests/test_ao09_places.py`.
 - 2026-12-20 (claude-code): AO-07: `baton/task_plan.py` (`plan_cmd`, prompts, `extract`, `outside`, `Desk`, `view`), `tasks.plan_first`/`plan`, `Runner._run_plan_first`/`plan_decide`, `POST /tasks/{id}/plan`, Telegram `p:` buttons, reviewer note; `tests/test_ao07_plan_first.py`.
 - 2026-12-20 (claude): AO-26, AO-12 enter the map.
 - 2026-12-20 (claude-code): AO-24: `status_merge._delete` removes entries whole by ID, `_cut`, `guard_map`, `MapMergeError`; `sync_with_base` stops before pushing; `tests/test_status_merge.py` `test_ao24_*`.
 - 2026-12-20 (claude-code): AO-06: `baton/delivery.py` (`first_checks`, `claims_green`, `history`, `table`), `TaskStore.delivery_history`, `/ranking/delivery`, link on Ranking; `tests/test_ao06_delivery.py`.
-- 2026-12-20 (claude): AO-24 enter the map.

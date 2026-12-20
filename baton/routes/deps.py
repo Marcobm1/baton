@@ -98,6 +98,8 @@ class AppContext:
     learn_order: Any = None      # learn_order.OptionOrder (LE-18): options shown shuffled, stable
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
     recurring: Any = None        # recurring.RecurringTasks (TL-16): templates on Tasks > Recurring
+    # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
+    loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
     # tests replace it to move time.
     learn_clock: Callable[[], float] = time.time

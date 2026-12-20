@@ -2,7 +2,8 @@
 // queue, linked to this conversation: its own worktree, agent and model, a
 // pull request at the end. This file draws the launch form, one card per
 // worker with its live state, and the result when it ends. A result only ever
-// reaches the conversation's agent through the composer, after a click.
+// reaches the conversation's agent through the composer, after a click, or, for
+// a worker the agent asked for (AO-08), when he ticked "Give it the result".
 (function () {
   var BC = window.BatonChat;
   if (!BC) return;
@@ -40,8 +41,9 @@
         root.classList.toggle("has-workers", !!f.allowed);
       }).catch(function () {});
       refresh();
+      requests();
     }
-    function reset() { gen++; threadId = ""; form = null; byId = {}; stop(); root.classList.remove("has-workers"); }
+    function reset() { gen++; reqGen++; threadId = ""; form = null; byId = {}; reqs = {}; stop(); root.classList.remove("has-workers"); }
     function stop() { if (timer) { clearTimeout(timer); timer = null; } }
     function refresh() {
       stop();
@@ -158,12 +160,163 @@
       if (log.querySelector('.worker-card.is-result[data-worker="' + CSS.escape(w.id) + '"]')) return;
       resultCard(w.id, w.result || "");
     }
-    // A saved line of the conversation: "worker:<id>" or "worker-result:<id>".
+    // A saved line of the conversation: "worker:<id>", "worker-result:<id>" or,
+    // where the agent asked for one (AO-08), "worker-request:<id>".
     function renderSaved(m) {
       var launch = /^worker:(.+)$/.exec(m.meta || ""), result = /^worker-result:(.+)$/.exec(m.meta || "");
+      var asked = /^worker-request:(.+)$/.exec(m.meta || "");
       if (launch) launchCard(launch[1], m.content);
       else if (result) resultCard(result[1], m.content);
-      return !!(launch || result);
+      else if (asked) requestCard(asked[1], m.content);
+      return !!(launch || result || asked);
+    }
+
+    // ------------------------------------------------------------ requests (AO-08)
+    // A worker the agent asked for. The server saved it when the turn ended; the card
+    // shows what the worker would be told and really allowed, and Approve, Change, Deny.
+    // The agent never chooses the agent, model or permissions: Huo's suggestion is first.
+    var reqs = {}, reqGen = 0;
+    function reqBase() { return "/api/chat-threads/" + encodeURIComponent(threadId) + "/worker-requests"; }
+    function requestCard(id, what) {
+      var card = log.querySelector('.wreq-card[data-wreq="' + CSS.escape(id) + '"]');
+      if (card) return card;
+      card = el("div", "worker-card wreq-card");
+      card.dataset.wreq = id;
+      var head = el("div", "worker-head");
+      head.appendChild(el("strong", "worker-label", T.wreq_label || "Worker request"));
+      head.appendChild(el("span", "worker-state"));
+      card.appendChild(head);
+      card.appendChild(el("p", "worker-title", what || ""));
+      card.appendChild(el("p", "worker-meta muted small"));
+      card.appendChild(el("div", "worker-body msg-body"));
+      card.appendChild(el("div", "wreq-choice"));
+      card.appendChild(el("div", "worker-actions"));
+      log.appendChild(card);
+      if (opts.onInsert) opts.onInsert();
+      if (reqs[id]) fillRequest(card, reqs[id]);
+      return card;
+    }
+    function requests() {
+      if (!threadId) return;
+      var mine = ++reqGen, tid = threadId;
+      api(reqBase()).then(function (res) {
+        if (mine !== reqGen || tid !== threadId) return;
+        (res.requests || []).forEach(function (r) {
+          reqs[r.id] = r;
+          fillRequest(requestCard(r.id, r.what), r);
+        });
+      }).catch(function () {});
+    }
+    function decide(r, body, card) {
+      card.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+      var err = card.querySelector(".worker-error");
+      return api(reqBase() + "/" + encodeURIComponent(r.id), body).then(function (res) {
+        if (res.request) { reqs[r.id] = res.request; fillRequest(card, res.request); }
+        if (res.task_id) { launchCard(res.task_id, r.what); refresh(); }
+      }).catch(function (e) {
+        card.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+        if (err) { err.textContent = (T.error || "Error:") + " " + e.message; err.hidden = false; }
+      });
+    }
+    function fillRequest(card, r) {
+      var state = card.querySelector(".worker-state");
+      state.textContent = (r.state_label || r.state) + (r.via === "telegram" ? " · " + (T.wreq_via_telegram || "on Telegram") : "");
+      state.className = "worker-state pill wreq-" + r.state;
+      card.classList.toggle("is-finished", r.state !== "open");
+      card.querySelector(".worker-title").textContent = r.what;
+      var meta = r.role ? (T.wreq_role || "Role") + ": " + r.role : "";
+      if (r.who) meta += (meta ? " · " : "") + r.who;
+      if (r.state === "changed" && r.note) meta += (meta ? " — " : "") + r.note;
+      card.querySelector(".worker-meta").textContent = meta;
+      card.querySelector(".worker-body").innerHTML = BC.md(r.instructions || "");
+      var choice = card.querySelector(".wreq-choice"), row = card.querySelector(".worker-actions");
+      choice.replaceChildren();
+      row.replaceChildren();
+      if (r.task_url) {
+        var task = el("a", "btn small ghost", T.worker_open_task || "Open task");
+        task.href = r.task_url;
+        row.appendChild(task);
+      }
+      if (r.state !== "open") return;
+      var sel = null, perm = null, give = null;
+      if (r.choices && r.choices.length) {
+        // One list of "agent · model", Huo's suggestion first and marked.
+        sel = el("select", "");
+        var s = r.suggested || {}, items = [];
+        r.choices.forEach(function (c) {
+          var models = c.models.length ? c.models : [{ id: "", label: T.worker_f_default || "Default" }];
+          if (c.agent !== "opencode") models = [{ id: "", label: T.worker_f_default || "Default" }].concat(c.models);
+          models.forEach(function (m) {
+            var unique = items.every(function (x) { return !(x.agent === c.agent && x.model === m.id); });
+            if (unique) items.push({ agent: c.agent, model: m.id, label: c.label + " · " + m.label, perm: c.permissions });
+          });
+        });
+        items.sort(function (a, b) {
+          var sa = a.agent === s.agent && a.model === s.model, sb = b.agent === s.agent && b.model === s.model;
+          return sa === sb ? 0 : (sa ? -1 : 1);
+        });
+        items.forEach(function (x) {
+          var mark = x.agent === s.agent && x.model === s.model ? " (" + (T.wreq_suggested || "suggested") + ")" : "";
+          var o = el("option", "", x.label + mark);
+          o.value = x.agent + "|" + x.model;
+          o.dataset.perm = x.perm || "";
+          sel.appendChild(o);
+        });
+        perm = el("p", "wreq-perm small");
+        var syncPerm = function () {
+          var o = sel.options[sel.selectedIndex];
+          perm.textContent = (T.wreq_perm || "Permissions") + ": " + (o ? o.dataset.perm : "");
+        };
+        sel.addEventListener("change", syncPerm);
+        syncPerm();
+        var who = el("label", "worker-field");
+        who.appendChild(el("span", "worker-field-label", T.wreq_who || "Worker"));
+        who.appendChild(sel);
+        choice.appendChild(who);
+        choice.appendChild(perm);
+        var box = el("label", "worker-check");
+        give = el("input", "");
+        give.type = "checkbox";
+        box.appendChild(give);
+        box.appendChild(document.createTextNode(" " + (T.wreq_give || "Give it the result when it ends")));
+        choice.appendChild(box);
+      } else if (r.reason) {
+        choice.appendChild(el("p", "muted small", r.reason));
+      }
+      var err = el("p", "worker-error");
+      err.hidden = true;
+      choice.appendChild(err);
+      if (sel) {
+        var ok = el("button", "btn small", T.wreq_approve || "Approve");
+        ok.type = "button";
+        ok.addEventListener("click", function () {
+          var v = sel.value.split("|");
+          decide(r, { action: "approve", agent: v[0], model: v.slice(1).join("|"), give_result: !!(give && give.checked) }, card);
+        });
+        row.appendChild(ok);
+      }
+      var change = el("button", "btn small ghost", T.wreq_change || "Change");
+      change.type = "button";
+      change.addEventListener("click", function () {
+        if (choice.querySelector(".wreq-note")) return;
+        var note = el("textarea", "wreq-note");
+        note.rows = 3;
+        note.placeholder = T.wreq_note_ph || "";
+        note.setAttribute("aria-label", T.wreq_change || "Change");
+        var send = el("button", "btn small", T.wreq_send_change || "Send note");
+        send.type = "button";
+        send.addEventListener("click", function () {
+          decide(r, { action: "change", note: note.value }, card);
+        });
+        choice.appendChild(note);
+        choice.appendChild(send);
+        note.focus();
+      });
+      row.appendChild(change);
+      var deny = el("button", "btn small ghost", T.wreq_deny || "Deny");
+      deny.type = "button";
+      deny.addEventListener("click", function () { decide(r, { action: "deny" }, card); });
+      row.appendChild(deny);
     }
 
     // -------------------------------------------------------------- launch
@@ -303,7 +456,7 @@
     }
 
     return {
-      setThread: setThread, reset: reset, refresh: refresh, renderSaved: renderSaved,
+      setThread: setThread, reset: reset, refresh: refresh, renderSaved: renderSaved, requests: requests,
       attach: attach, button: button, open: open,
       canLaunch: function () { return !!(form && form.allowed); }
     };

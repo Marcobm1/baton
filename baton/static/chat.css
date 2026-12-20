@@ -796,6 +796,19 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .worker-check { display: flex; align-items: center; gap: .35rem; color: var(--ink); }
 .worker-error { color: var(--bad); font-size: var(--fs-md); }
 .worker-form .worker-actions { justify-content: flex-end; }
+/* A worker the agent asked for (AO-08): what it would be told and allowed, then Approve, Change, Deny. */
+.wreq-card { border-left-color: var(--warn); }
+.wreq-card.is-finished { border-left-color: var(--muted); }
+.wreq-card .worker-body { max-height: 14rem; }
+.wreq-choice { display: flex; flex-direction: column; gap: .35rem; }
+.wreq-choice:empty { display: none; }
+.wreq-perm { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.wreq-note { width: 100%; font: inherit; color: var(--ink); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: .45rem .55rem; resize: vertical; }
+.wreq-choice > .btn { align-self: flex-start; }
+.wreq-cancel form { display: flex; flex-direction: column; gap: .7rem; padding: 1rem; }
+.wreq-cancel h3 { margin: 0; font-size: var(--fs-lg); }
+.wreq-cancel .worker-dialog-actions { display: flex; justify-content: flex-end; gap: .4rem; }
 
 /* See the loop (CH-12): one fold per round of the local harness. */
 .loop-view { display: flex; flex-direction: column; gap: .3rem; margin: .2rem 0 .5rem; }

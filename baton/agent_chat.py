@@ -755,6 +755,8 @@ class AgentChats:
         self.agent_sandbox_command = agent_sandbox_command  # optional override for fake CLI sandbox tests
         self.on_permission_wait = on_permission_wait
         self.on_chat_event = on_chat_event
+        # AO-08: (chat, the answer's text) when a turn ends; set by the app (routes/workers.answered).
+        self.on_answer: Callable[[Any, str], Any] | None = None
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
         self.on_permission_done = on_permission_done
         self.permission_notify_after = max(0.0, float(permission_notify_after))
@@ -776,10 +778,13 @@ class AgentChats:
             chat.goal_quota = lambda: self.quota_left(chat.agent, chat.model)
 
     def _attach_chat_notifier(self, chat: Any) -> None:
-        """One Telegram line when a long turn, a goal or the usage limit ends (GN-158)."""
+        """One Telegram line when a long turn, a goal or the usage limit ends (GN-158),
+        and the worker requests of each answer (AO-08), read when the turn ends."""
         if self.on_chat_event is not None:
             from . import chat_notify
             chat_notify.attach(chat, self.on_chat_event)
+        from . import worker_requests
+        worker_requests.attach(chat, lambda c, text: self.on_answer and self.on_answer(c, text))
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""

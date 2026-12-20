@@ -335,6 +335,27 @@ _SCHEMA_SQL = (
         tools TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id ASC)",
+    # AO-08: a worker a chat's agent asked for, waiting on the owner (one row per id).
+    """CREATE TABLE IF NOT EXISTS worker_requests (
+        thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+        rid TEXT NOT NULL,
+        what TEXT NOT NULL,
+        role TEXT NOT NULL,
+        instructions TEXT NOT NULL,
+        confined INTEGER NOT NULL DEFAULT 0,
+        state TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        decided_at REAL NOT NULL DEFAULT 0,
+        via TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        agent TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        effort TEXT NOT NULL DEFAULT '',
+        give_result INTEGER NOT NULL DEFAULT 0,
+        task_id TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY(thread_id, rid)
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_worker_requests_state ON worker_requests(state, created_at)",
     # GN-140: a "send at reset" waiting for a usage limit, kept so a Huo restart does not lose it.
     """CREATE TABLE IF NOT EXISTS chat_resends (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,

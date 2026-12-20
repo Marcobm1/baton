@@ -436,3 +436,8 @@ to these IDs; agents do not need to read it.
   [Plan](docs/agents-plan.md#ao-07)
 - [x] [AO-09] 2026-12-20 Places per agent or model
   [Plan](docs/agents-plan.md#ao-09)
+- [x] [AO-08] 2026-12-20 An agent asks for a worker; he approves
+  A fenced `worker-request` block in a chat answer draws an Approve / Change / Deny card (chat, Needs you, Telegram) with the worker's real permissions; Approve creates the existing worker task.
+  Check: a fake answer gives one card; a repeated id gives one task; the block in a worker's output does nothing; Stop with two workers cancels two.
+  [Plan](docs/agents-plan.md#ao-08)
+  Recommended: claude-code, opus, high

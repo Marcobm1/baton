@@ -383,6 +383,32 @@ Stopping or deleting a chat offers "Also cancel N workers".
 Check: a fake answer with the block gives one card; a repeated id gives one task; block
 text in a worker's output does nothing; Stop with two running workers cancels two.
 
+Done (2026-12-20, claude-code). `baton/worker_requests.py` reads the block (`id`, `what`,
+`role`, then `instructions`, which may take several lines; `id` and `what` required) with
+the step's grammar, and the chat agents get its hint next to the step's (`CHAT_HINT`).
+`worker_requests.attach` wraps each chat's `emit` (not an aside's) and, when a turn ends
+(not a stopped one), hands its text to `routes/workers.answered`, which saves the requests
+in a new `worker_requests` table (key: thread and id, so a repeated id is the same request;
+three read per answer, five waiting per chat; none from a Town Hall chat or the local
+model's) and emits `worker_request`, which `_sync_agent_thread` saves after the answer as a
+`worker-request:<id>` line so a reload draws the card where it was asked. On the app's loop
+it then suggests a worker (`suggest`: the best-rated model in the ranking, the owner's
+ratings first, then the most quota left by `next_step.rank_agents`, then the chat's own
+agent; a used-up agent never) and sends it to Telegram with Approve and Deny (`w:<token>`).
+A chat in Confirm (container or this computer) at request time or now gets only OpenCode
+or the local AI (`within`), so a work folder, which takes neither, gets none and the card
+says why. The card (`chat-workers.js`) shows the full instructions, a list of agent and
+model with the suggestion first and the real permissions of each (`permissions`), "Give it
+the result when it ends" (off) and Approve, Change, Deny; the block's text is left out of
+the answer bubble. `decide` claims the request (`open` to `approving`) before it creates
+the ordinary CH-07 worker task (`_launch`, the form's own checks), so two presses make one
+task; a failed launch puts it back. Change sends the note to the chat's agent as the
+owner's message with fixed framing (the chat must be open). When an approved worker ends
+with the box ticked, `hand_back` gives the open chat the report with its blocks defused.
+Needs you lists waiting requests (`chat-<thread>:worker-<id>`). Stop and Delete ask "Also
+cancel N workers" (unticked) when the chat has unfinished workers, and pass `?workers=1`.
+Tests: `tests/test_ao08_worker_requests.py`, `tests/test_ao08_worker_requests_browser.py`.
+
 ### AO-09
 
 **Places per agent or model** (H-05). T3 Code has named pools shared by all runs

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: A retry is told what the reviewer found
+next: A running task reports progress and decisions
 updated: 2026-12-20
 updated_by: claude
 open_source: true
@@ -16,19 +16,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: A retried orchestration attempt gets the last reviewer's notes (summary, findings, masked end of failed checks, 2,000 characters) in one fenced untrusted block; its row says "Retried with the reviewer's notes" ([docs](docs/agents-plan.md#ao-01)).
 - 2026-12-20: Commits and PRs carry the agent's Summary, Changes (and Checks in the PR) plus "Code +80 −10 · Tests +120", without local paths; the prompt folds under `<details>`. Failed checks link to their job and "Show the end of the log" loads it on demand ([docs](docs/t3code-review-4.md#tl-22)).
 - 2026-12-20: A running task's page shows "4 files · +60 −9 so far" and a folding file list, read from its own worktree at most every 15 s and only while the page is in front ([docs](docs/live-changes.md)).
-- 2026-12-20: Chat: "May be cold · 240k tokens · Compact first / Keep" beside Send once Claude's prompt cache has expired (also for a closed chat), and "9 % left · resets 14:00" beside the model ([docs](docs/chat-cold-cache.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Agents and orchestrator (AO)
-- [ ] [AO-01] A retry is told what the reviewer found
-  An orchestration attempt above the first gets one fenced block of untrusted reviewer notes in its prompt (`workflow_bridge._build_scoped_prompt`): last verdict's summary, findings, masked failed-check output, 2,000 characters at most; its row says "Retried with the reviewer's notes".
-  Check: unit test of the prompt builder with a stored rejected verdict (findings there, a secret masked, attempt 1 without the block).
-  [Plan](docs/agents-plan.md#ao-01)
-  Recommended: claude-code, opus, medium
 - [ ] [AO-03] A running task reports progress and decisions
+  Agents write `baton say progress|decision|milestone "…"` files to a `.baton-outbox-…` folder in their worktree (`BATON_OUTBOX_DIR`, never committed); Huo reads them as hostile input and the task page shows progress and "Decisions".
+  Check: tests with good and hostile outbox files, `baton say` with a fake environment, the folder never reaches a commit.
   [Plan](docs/agents-plan.md#ao-03)
   Recommended: claude-code, opus, high
 - [ ] [AO-04] A task asks him a question while it runs (after: AO-03)
@@ -151,9 +148,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): AO-01: `baton/retry_notes.py` (`notes_text`, `block`, `previous_notes`), `_build_scoped_prompt(..., reviewer_notes)`, `PolicyExecutionBridge.review_verdicts`/`_notes_for`, `host_attempts.reviewer_notes`; `tests/test_ao01_retry_notes.py`.
 - 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
 - 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.
 - 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.
 - 2026-12-20 (claude): agents and orchestrator plan (five readers); first AO tasks in the map.
 - 2026-12-20 (claude-code): TL-20: `ContextState.note_cache`/`cache_answered`/`cache_state`, cache on Claude's `done` and in `chat_threads.cache`, `baton/chat_quota.py`, `GET /api/chat-quota`, two composer chips; `tests/test_tl20_cold_cache.py`.
-- 2026-12-20 (claude-code): TL-19: `thread_id` in chat/approval notices, `Notifier.chat_link`/`open_chat_row`/`permission_settled`, `TelegramApprovals.sent`/`settle` (`editMessageText`), `AgentChats(on_permission_done=…)`; `tests/test_tl19_telegram_close.py`.

@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-19: `thread_id` in chat/approval notices, `Notifier.chat_link`/`open_chat_row`/`permission_settled`, `TelegramApprovals.sent`/`settle` (`editMessageText`), `AgentChats(on_permission_done=…)`; `tests/test_tl19_telegram_close.py`.
 - 2026-12-20 (claude-code): TL-18: `baton/secret_scrub.py` (`scrub`), called once in `Notifier.send_sync` over title, body and Telegram HTML; `tests/test_secret_scrub.py`.
 - 2026-12-20 (claude-code): TL-17: `Template.only_if`/`weekly_cap`, `RecurringTasks.run_now`, table `recurring_runs`, `fold_no_changes`, `TaskChecks.run_in_folder`, `POST /tasks/recurring/{id}/run`; `tests/test_tl17_recurring_conditions.py`.
 - 2026-12-20 (claude-code): TL-16: `baton/recurring.py` (`RecurringTasks`, table `recurring_templates`, `Task.recurring`), "recurring tasks" minute step, `/tasks/recurring` (`routes/recurring.py`, `recurring.html`); `tests/test_tl16_recurring.py`.
@@ -940,6 +941,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: Chat: "May be cold · 240k tokens · Compact first / Keep" beside Send once Claude's prompt cache has expired (also for a closed chat), and "9 % left · resets 14:00" beside the model ([docs](docs/chat-cold-cache.md)).
 - 2026-12-20: Telegram notices link the exact chat ("Open chat" button with a public https address); an approval's message closes: "Answered on the page, 14:03", "Allowed once, 14:03" ([docs](docs/telegram-approvals.md#the-message-closes-itself-tl-19-2026-12-20)).
 - 2026-12-20: Every Telegram and webhook notice passes `secret_scrub.scrub`: GitHub, Anthropic/OpenAI, AWS, Slack and Tailscale keys, JWTs, PEM keys, `Authorization` values and `NAME=value` secrets become `[hidden]` ([docs](docs/secret-scrub.md)).
 - 2026-12-20: Tasks › Recurring: "Only if" one of his named checks (a fail is one history line, no task), "Most per week" (default 7), Run now; no-change runs fold into one row on Tasks ([docs](docs/recurring-tasks.md#part-2-conditions-run-now-and-the-weekly-cap-tl-17-2026-12-20)).

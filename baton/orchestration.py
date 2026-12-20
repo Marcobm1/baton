@@ -307,6 +307,9 @@ class OrchestrationService:
         self.lead_timeout = lead_timeout
         self._review_adapters = review_adapters
         self.review_timeout = review_timeout
+        if hasattr(bridge, "review_verdicts"):
+            # AO-01: a retry's prompt carries what the reviewer found last time.
+            bridge.review_verdicts = lambda objective_id: recorded_verdicts(self.journal, objective_id)
         self._locks: dict[str, threading.RLock] = {}
         self._locks_guard = threading.Lock()
         self._planning: dict[str, float] = {}
@@ -1241,6 +1244,7 @@ class OrchestrationService:
             "unresolved": unresolved,
             "check": check,
             "owner_settled": bool(owner),
+            "reviewer_notes": bool(getattr(host, "reviewer_notes", False)),
             "job_id": record.job_id or (host.queue_task_id if host is not None else None),
             "status": host.status if host is not None else "",
             "outcome": settlement.outcome.value if settlement is not None else "",

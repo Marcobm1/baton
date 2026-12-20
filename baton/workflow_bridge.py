@@ -99,7 +99,7 @@ from townhall.workflow_policy import (
 )
 from townhall.workflow_store import AttemptSettlement, HostOutcome
 
-from . import attempt_workspace, named_checks
+from . import attempt_workspace, named_checks, retry_notes
 from .egress import EgressError, EgressGateway, EgressRoute
 from .agents import FOLDER_PREFIX, READ_RULES
 from .codex_turns import CodexTurnCounter
@@ -240,6 +240,8 @@ class HostAttemptRecord:
     container_name: str
     # GN-96: {"outcome", "actor", "decision_id", "at", "note"} when the owner settled it.
     owner_settlement: dict[str, Any] | None = None
+    # AO-01: the worker's prompt carried the previous reviewer's notes.
+    reviewer_notes: bool = False
 
     @property
     def is_terminal(self) -> bool:
@@ -332,8 +334,11 @@ def _minimal_docker_host_env() -> dict[str, str]:
     return env
 
 
-def _build_scoped_prompt(task_spec: WorkflowTask, workspace: ResolvedWorkspace, mandate: Mandate) -> str:
-    """Build a bounded, mandate-scoped prompt (never asks for unrelated STATUS edits)."""
+def _build_scoped_prompt(task_spec: WorkflowTask, workspace: ResolvedWorkspace, mandate: Mandate,
+                         reviewer_notes: str = "") -> str:
+    """Build a bounded, mandate-scoped prompt (never asks for unrelated STATUS edits).
+
+    AO-01: a retry also gets the last reviewer's notes, fenced as untrusted data."""
     caps = "\n".join(
         f"- {cap.operation.value} on {cap.resource.kind.value}:{cap.resource.key} ({cap.scope})"
         for cap in task_capabilities(task_spec)
@@ -354,6 +359,7 @@ def _build_scoped_prompt(task_spec: WorkflowTask, workspace: ResolvedWorkspace, 
         f"Granted capabilities:\n{caps or '- (none)'}\n\n"
         f"Instruction:\n{task_spec.instruction}\n\n"
         f"Acceptance criteria:\n{criteria}\n\n"
+        f"{retry_notes.block(reviewer_notes)}"
         f"When you finish, write a short report of what you did and how each criterion is met,\n"
         f"between a line BATON_SUMMARY_BEGIN and a line BATON_SUMMARY_END. An independent reviewer\n"
         f"checks it against the files the host recorded.\n"
@@ -477,7 +483,30 @@ class PolicyExecutionBridge:
         self._sandbox_missing: dict[str, list[dict[str, str]]] = {}
         self._sandbox_lock = threading.Lock()
         self._lock = threading.Lock()
+        # AO-01: the recorded review verdicts of an objective, by result ID. Set by
+        # the orchestration service, which keeps the journal they live in.
+        self.review_verdicts: Callable[[str], dict[str, dict[str, Any]]] | None = None
         self.runner.policy_bridge = self
+
+    def _notes_for(self, conn: sqlite3.Connection, key: AttemptKey) -> str:
+        """AO-01: the last reviewer's notes for a retry, or "" (attempt 1, no review)."""
+        if key.number <= 1 or self.review_verdicts is None:
+            return ""
+        try:
+            verdicts = self.review_verdicts(key.objective_id)
+
+            def host_attempt(k: AttemptKey) -> HostAttemptRecord | None:
+                found = self._find_attempt(conn, k)
+                return self._attempt_from_row(found) if found is not None else None
+
+            return retry_notes.previous_notes(
+                key, verdicts=verdicts, host_attempt=host_attempt,
+                read_check=self.read_check, make_key=AttemptKey,
+            )
+        except Exception as exc:
+            # A retry without notes still runs: it is what every retry did before AO-01.
+            log.warning("Could not gather the reviewer's notes for %s: %s", key.task_id, type(exc).__name__)
+            return ""
 
     @staticmethod
     def _prerequisite_commits(conn: sqlite3.Connection, objective_id: str, spec: WorkflowTask,
@@ -1415,7 +1444,10 @@ class PolicyExecutionBridge:
                     f"Refusing sandbox mount with hardlinks in workspace: {', '.join(hardlinks)}"
                 )
 
-            prompt = _build_scoped_prompt(task_spec, ws, mandate_rec.mandate)
+            notes = self._notes_for(conn, AttemptKey(str(row["objective_id"]), str(row["task_id"]), int(row["number"])))
+            if notes:
+                conn.execute("UPDATE host_attempts SET reviewer_notes = 1 WHERE policy_key = ?", (task.policy_key,))
+            prompt = _build_scoped_prompt(task_spec, ws, mandate_rec.mandate, notes)
             max_turns = mandate_rec.mandate.limits.max_turns_per_attempt
             timeout = min(self.runner.timeout, mandate_rec.mandate.limits.max_seconds_per_attempt)
             inner_cmd, stdin_text = _build_container_agent_cmd(
@@ -2185,4 +2217,5 @@ class PolicyExecutionBridge:
             evidence=evidence,
             container_name=str(row["container_name"] or ""),
             owner_settlement=json.loads(row["owner_settlement_json"]) if row["owner_settlement_json"] else None,
+            reviewer_notes=bool(row["reviewer_notes"]) if "reviewer_notes" in row.keys() else False,
         )

@@ -297,12 +297,16 @@
     }
     function listenAside() {
       if (state.stream || !state.id) return;
-      state.stream = new EventSource("/api/agents/" + encodeURIComponent(state.id) + "/events?after=" + state.after);
-      state.stream.onmessage = function (e) { try { onEvent(JSON.parse(e.data)); } catch (err) {} };
-      state.stream.addEventListener("idle", function () {
-        if (state.stream) state.stream.close();
-        state.stream = null;
-        askBtn.disabled = false;
+      // TL-07: BatonStream reopens a silent stream from `state.after`, and lets it go
+      // while the page is hidden (a hidden page is not watching).
+      state.stream = new BatonStream("/api/agents/" + encodeURIComponent(state.id) + "/events", {
+        events: ["idle"], resumeParam: "after", cursor: function () { return state.after; }, hiddenClose: true,
+        onEvent: function (e) {
+          if (e.type === "message") { try { onEvent(JSON.parse(e.data)); } catch (err) {} return; }
+          if (state.stream) state.stream.close();
+          state.stream = null;
+          askBtn.disabled = false;
+        }
       });
     }
     asideForm.addEventListener("submit", function (e) {
@@ -1433,20 +1437,28 @@
   // -------------------------------------------------------------- stream
   function listen() {
     if (source || !chat) return;
-    source = new EventSource("/api/agents/" + encodeURIComponent(chat.id) + "/events?after=" + after);
-    source.onmessage = function (e) { try { handle(JSON.parse(e.data)); } catch (err) {} };
-    source.addEventListener("idle", function () {
-      source.close(); source = null;
-      stopCurrentThink();
-      setBusy(false);
-      setStatus("");
-      sidebar.refresh(threadId);
+    // TL-07: BatonStream keeps the stream honest. With no frame for 40 s (the server
+    // pings every 15 s) it reopens from `after`, so a socket a sleeping phone killed
+    // does not look open; a page hidden for 20 s lets the stream go, so only a page
+    // that can be seen counts as watching and a finished turn still reaches Telegram.
+    var id = chat.id;
+    source = new BatonStream("/api/agents/" + encodeURIComponent(id) + "/events", {
+      events: ["idle"], resumeParam: "after", cursor: function () { return after; }, hiddenClose: true,
+      onEvent: function (e) {
+        if (e.type === "message") { try { handle(JSON.parse(e.data)); } catch (err) {} return; }
+        if (source) source.close();
+        source = null;
+        stopCurrentThink();
+        setBusy(false);
+        setStatus("");
+        sidebar.refresh(threadId);
+      },
+      onError: function (e, stream) {
+        fetch("/api/agents/" + encodeURIComponent(id), { cache: "no-store" }).then(function (r) {
+          if (r.status === 404 && source === stream) { stream.close(); source = null; forget(); closed(); }
+        }).catch(function () {});
+      }
     });
-    source.onerror = function () {
-      fetch("/api/agents/" + encodeURIComponent(chat.id), { cache: "no-store" }).then(function (r) {
-        if (r.status === 404 && source) { source.close(); source = null; forget(); closed(); }
-      }).catch(function () {});
-    };
   }
   function forget() {
     chat = null;

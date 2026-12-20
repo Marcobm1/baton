@@ -20,6 +20,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 
 from ..orchestration import PROVIDER_LABELS, OrchestrationError, WorkspaceHardlinksError
 from ..sandbox import setup_text
+from ..sse import PING
 from .deps import CTX, AppContext
 from .townhall import render_townhall
 
@@ -189,7 +190,7 @@ async def api_orchestration_events(objective_id: str, request: Request, after: i
                 yield f"event: end\ndata: {json.dumps({'state': state})}\n\n"
                 return
             if time.monotonic() - last_sent >= SSE_KEEPALIVE:
-                yield ": keepalive\n\n"
+                yield PING
                 last_sent = time.monotonic()
             await asyncio.sleep(SSE_POLL)
             batch, state = await asyncio.to_thread(svc.stream_poll, objective_id, cursor)

@@ -419,7 +419,7 @@ def test_map_stream_keeps_last_project_during_refresh_failure(tmp_path, monkeypa
     response = TestClient(app).get("/api/projects/me/demo/map/stream")
     assert response.status_code == 200
     initial, queued, keepalive, refreshed = response.text.strip().split("\n\n")
-    assert keepalive == ": keepalive"
+    assert keepalive == "event: ping\ndata: {}"       # TL-07: a frame the page's watchdog sees
     events = [json.loads(event.removeprefix("event: status\ndata: "))
               for event in (initial, queued, refreshed)]
     assert [e["sha"] for e in events] == [original.status_sha, original.status_sha, recovered.status_sha]

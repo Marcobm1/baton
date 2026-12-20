@@ -744,7 +744,6 @@
       renderSync();
       // Reconnecting delivers a new snapshot even if no other task changes.
       if (events) events.close();
-      events = null;
       setTimeout(connectStream, 2000);
     } finally {
       refreshing = false;
@@ -752,25 +751,28 @@
     }
   }
 
+  // TL-07: BatonStream reopens a stream that went silent (the server pings every
+  // 15 s) and backs off when Huo is away; every open starts with a fresh snapshot.
   function connectStream() {
-    if (!window.EventSource || events) return;
-    events = new EventSource(mapUrl + "/stream");
-    events.addEventListener("status", function (event) {
-      var live = JSON.parse(event.data);
-      liveStatus = live;
-      if (JSON.stringify(live.running) !== JSON.stringify(confirmed.running)) {
-        if (Object.keys(confirmed.running || {}).some(function (id) { return !live.running[id]; })) refreshNeeded = true;
-        confirmed.running = state.running = live.running;
-        if (live.sha === state.sha) state.queue_after = live.queue_after || {};
-        redrawNeeded = true;
-        // Cards can update while a side-panel field has uncommitted text.
-        if (editingField() && !pointerDown && !stageEl.contains(document.activeElement)) {
-          renderView();
-        }
+    if (!window.BatonStream) return;
+    if (events) { events.reopen(); return; }
+    events = new BatonStream(mapUrl + "/stream", { events: ["status"], onEvent: onStatus });
+  }
+  function onStatus(event) {
+    var live = JSON.parse(event.data);
+    liveStatus = live;
+    if (JSON.stringify(live.running) !== JSON.stringify(confirmed.running)) {
+      if (Object.keys(confirmed.running || {}).some(function (id) { return !live.running[id]; })) refreshNeeded = true;
+      confirmed.running = state.running = live.running;
+      if (live.sha === state.sha) state.queue_after = live.queue_after || {};
+      redrawNeeded = true;
+      // Cards can update while a side-panel field has uncommitted text.
+      if (editingField() && !pointerDown && !stageEl.contains(document.activeElement)) {
+        renderView();
       }
-      if (live.sha !== confirmed.sha) refreshNeeded = true;
-      syncWhenIdle();
-    });
+    }
+    if (live.sha !== confirmed.sha) refreshNeeded = true;
+    syncWhenIdle();
   }
   window.addEventListener("pageshow", connectStream);
 

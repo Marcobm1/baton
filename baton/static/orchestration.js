@@ -1,7 +1,8 @@
 /* Town Hall orchestration page (HU-03).
  *
- * - Follows the objective's journal over Server-Sent Events, reconnecting with
- *   backoff; the browser resends Last-Event-ID, so no event is missed.
+ * - Follows the objective's journal over Server-Sent Events through BatonStream
+ *   (static/stream.js, TL-07): it reopens from the last journal id with back-off
+ *   and when the stream goes silent, so no event is missed.
  * - On each new event it fetches the server-rendered live part again and swaps
  *   it in. The HTML comes from Huo's own autoescaped template, never from the
  *   event text, so model output cannot become markup here.
@@ -120,30 +121,25 @@
     }, 250);
   }
 
+  // TL-07: BatonStream resumes from the last journal id, backs off and reopens a
+  // stream that went silent (the server pings every 15 s).
   let source = null;
-  let delay = 1000;
   function connect() {
     const first = current();
     if (first && first.dataset.closed === "1") { setConn(i18n.ended); return; }
-    const url = live.dataset.eventsUrl + "?after=" + encodeURIComponent((first && first.dataset.seq) || "0");
+    if (!window.BatonStream) return;
     setConn(i18n.connecting);
-    source = new EventSource(url);
-    source.onopen = () => { delay = 1000; setConn(i18n.connected); };
-    source.addEventListener("journal", schedule);
-    source.addEventListener("end", () => {
-      source.close();
-      setConn(i18n.ended);
-      schedule();
+    source = new window.BatonStream(live.dataset.eventsUrl, {
+      events: ["journal", "end"],
+      resumeParam: "after",
+      lastId: (first && first.dataset.seq) || "0",
+      onOpen: () => setConn(i18n.connected),
+      onEvent: ev => {
+        if (ev.type === "end") { source.close(); setConn(i18n.ended); }
+        schedule();
+      },
+      onError: () => setConn(i18n.reconnecting),
     });
-    source.onerror = () => {
-      if (source.readyState === EventSource.CLOSED) {
-        setConn(i18n.reconnecting);
-        setTimeout(connect, delay);
-        delay = Math.min(delay * 2, 30000);
-      } else {
-        setConn(i18n.reconnecting);
-      }
-    };
   }
 
   window.addEventListener("resize", () => { window.requestAnimationFrame(drawEdges); });

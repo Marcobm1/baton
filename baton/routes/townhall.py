@@ -36,6 +36,7 @@ from ..townhall_bridge import (
     pick_strong_model,
     resolve_moderator_id,
 )
+from ..sse import PING
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -677,7 +678,7 @@ async def api_townhall_events(
             else:
                 idx = max(idx, new_idx)
                 if not done and (time.monotonic() - last_sent) >= 10.0:
-                    yield ": keepalive\n\n"
+                    yield PING
                     last_sent = time.monotonic()
             if done and idx >= len(active.events):
                 return

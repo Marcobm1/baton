@@ -858,8 +858,12 @@ global.document = {
   querySelectorAll:s=>s==="form"?[{addEventListener:(k,h)=>handlers[k]=h}]:[],
   importNode:x=>x
 };
-global.window = {addEventListener(){}, location:{reload(){assert.fail("draft lost")}}};
-global.EventSource = class {addEventListener(k,h){handlers[k]=h} close(){}};
+// TL-07: the page opens its stream through BatonStream; this stand-in hands its events on.
+global.window = {addEventListener(){}, location:{reload(){assert.fail("draft lost")}},
+  BatonStream: function (url, opts) {
+    (opts.events || []).forEach(k => { handlers[k] = () => opts.onEvent({type: k}, this); });
+    this.close = () => {};
+  }};
 global.DOMParser = class {parseFromString(x){return {querySelector:()=>x}}};
 global.setTimeout = cb=>timers.push(cb);
 global.fetch = ()=>new Promise(resolve=>requests.push(x=>resolve({ok:true,text:async()=>x})));

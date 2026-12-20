@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-01: error page for browsers (`error_pages.py`, `error.html`), `forms.js` for `data-async` forms, toast width fixed on phones.
 - 2026-12-20 (claude): Fourth study of T3 Code: 11 tasks in the map, the rest in [the plan](docs/t3code-review-4.md).
 - 2026-12-18 (antigravity): Learn library priority tiers (`high`/`medium`/`low`), Highlights (`/learn/library`) landing view, folded Reference & archive (`<details>`) auto-opening on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16 (codex): Chat owns its viewport, with a foldable history column and a centred start screen.
@@ -919,6 +920,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: A page left open across a self-update now says "New version · Reload" (never reloads over typed text); every answer carries `X-Huo-Build` ([docs](docs/live-updates.md#new-version-reload-tl-03-2026-12-20)).
 - 2026-12-20: Overlays move: every dialog fades and scales in (and out), on a phone it is a sheet from the bottom; the Later menu fades, the More sheet slides up; still under reduced motion ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
 - 2026-12-20: Chat Markdown keeps up: nested lists, list numbers that survive a code block, bare https links, and code blocks with Wrap and a fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
 - 2026-12-20: A refused action stays in Huo: browsers get an error page with Back and Reload, and Merge now, Retry, Resume and Cancel post with fetch and show a toast ([docs](docs/live-updates.md#forms-that-stay-tl-01-2026-12-20)).

@@ -158,6 +158,8 @@ old generation is not renewed; past 180 days it is not renewed.
 
 ### TL-07
 
+Built on 2026-12-20 ([docs](live-updates.md#one-stream-helper-tl-07-2026-12-20)).
+
 **One stream helper with a silence watchdog** (F2, E2). T3 Code sends real frames as
 heartbeats (`socketHeartbeat.ts:8-16`), probes the connection on resume and replaces a dead
 socket (`client-runtime/connection/supervisor.ts:60-110`). Huo has seven hand-written

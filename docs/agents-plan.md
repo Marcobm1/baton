@@ -398,6 +398,21 @@ change.
 Check: a fake runner with three queued tasks and one place runs one; another agent's task
 goes ahead.
 
+Done (2026-12-20, claude-code). `baton/places.py` holds the rows (`Pool`: agent, model
+pattern, places), saved as JSON in the `meta` table (`agent_places`), so saving needs no
+restart and a restart keeps them. The pattern is matched without case, with `*` and `?`
+(`gpt-6.*-astra`), against the model the task names (the local AI's configured model when
+it names none); a task with no model (the CLI's default) only matches a row with no
+pattern, so "one Astra" holds only for tasks that ask for Astra. A task in several pools
+waits while any is full. `Runner.dispatch()` reads the rows before taking its lock and
+skips a task whose pool is full, right after the busy-repository check; it counts the
+running tasks in `_active`, which includes orchestration attempts (the bridge queues each
+as a normal task). `queue_info` adds `pool` and the queue row says "Waiting: 1 of 1 places
+for gpt-6.2-astra taken"; the task page links to the table. On Machines, "Places per agent"
+shows the rows plus an empty one; a row with no places is removed; 1 to 20 places, one row
+per agent and pattern, anything else is refused whole. Saving runs `dispatch()`, since more
+places may let a task start. Tests: `tests/test_ao09_places.py`.
+
 ### AO-10
 
 **What it was allowed, and what it did** (L-03, J-05). The guard hook already sees every

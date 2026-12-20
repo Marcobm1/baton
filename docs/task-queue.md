@@ -30,6 +30,9 @@ task when its repository already had one running.
    otherwise "a free slot" (when only the global limit holds it back).
 9. **Usage limits (GN-226):** a run stopped by its agent's usage limit holds that agent's
    queued tasks until the reset; other agents go on ([below](#usage-limit-hold-gn-226)).
+10. **Places per agent or model (AO-09):** an optional table on Machines limits how many
+   tasks of an agent, or of the models matching a pattern, run at once
+   ([agents-plan.md](agents-plan.md#ao-09)).
 
 ## Why these choices
 

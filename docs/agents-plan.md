@@ -244,6 +244,34 @@ the 5-hour window"; Ranking gets a table per agent and model.
 Check: the Claude fixture and a Gemini fixture give exact records; a Codex log gives
 unknown; an overlapping run marks the share as shared.
 
+Done (2026-12-20, claude-code). `baton/run_record.py` keeps a `Tally` per running task:
+`_launch_agent` adds each agent run's time (Baton's own clock) and reads its output, so a
+fix round adds up and a review by another agent never counts. When `_run` ends, one
+`task_runs` row is written (`INSERT OR IGNORE`: once per task). NULL means unknown; only
+Claude Code and Gemini logs are read, so Codex, OpenCode and local AI give unknown for
+every log field and keep the times Baton measures (wait, run, agent).
+
+What the Claude stream says, read from the fixture: each `result` event's `num_turns` and
+`duration_ms` are for that answer (3, 0, 1: they add up), while `total_cost_usd` and
+`duration_api_ms` count from the session's start (the largest is the total). A fix round
+is a new session, so totals are per `session_id`, then added. Tool calls are the distinct
+`tool_use` ids; one with a `parent_tool_use_id` was made inside a subagent (the subagent
+share). Tokens come from each message's `usage`, last line per message id (the fixture has
+none, so its tokens are unknown). `total_cost_usd` is what the API would have charged,
+not what a subscription costs: it is stored, not shown. Gemini: tool steps (an id counts
+once; without one, a step counts when it ends) and the `result` usage; no turns or API
+time. The Gemini fixture (`tests/stream_lines/gemini_tools.jsonl`) follows the shape the
+other Gemini tests use; it is not a capture.
+
+Quota: the provider's 5-hour and weekly readings at the start and at the end; the
+difference is unknown when either is missing, no newer reading came during the run, the
+window reset (its end moved over 5 minutes) or the value went down. Shared: another task
+of the same provider was still running at the end, or a stored record overlaps in time
+(that one is marked shared too). Chats on the same account are not seen, so a share that
+is not marked shared can still hold a chat's work. Ranking's medians use only measured
+values, show how many, and leave shared shares out of the quota median. Tests:
+`tests/test_ao05_run_record.py`.
+
 ### AO-06
 
 **Who delivers working code** (L-02; after AO-05). Huo's evidence scores "done or failed",

@@ -14,8 +14,8 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, task_card, task_defaults,
-               task_filter, task_questions)
+from .. import (next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, task_card,
+               task_defaults, task_filter, task_questions)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
 from ..artifacts import parse_structured_report, resolve_artifact_path
@@ -488,6 +488,9 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
     decisions = await asyncio.to_thread(ctx.store.attempt_decisions, task) if task.policy_key and task.finished else None
     # TL-15: the owner's named checks for this repository, while its PR and worktree remain.
     named = await asyncio.to_thread(ctx.task_checks.view, task) if ctx.task_checks and task.finished else None
+    # AO-05: what it cost, from the record written when it ended ("" before it ends or for a cloud task).
+    run_cost = (run_record.line(await asyncio.to_thread(run_record.get, ctx.store.dir, task.id), ctx.t)
+                if task.finished and task.where == "local" else "")
     recurring_name = ""
     if task.recurring and ctx.recurring:
         recurring_name = (await asyncio.to_thread(ctx.recurring.names)).get(task.recurring, ctx.t["rt_gone"])
@@ -502,7 +505,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         queue=queue_all.get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
         timing=task_card.timing(task, now, log_mtime), now=now,
         stale_after=task_card.STALE_AFTER, merge_result=_merge_result(ctx, request, task),
-        named_checks=named,
+        named_checks=named, run_cost=run_cost,
         agent_progress=outbox.progress_line(task.reports), agent_decisions=outbox.decisions(task.reports),
         agent_questions=task_questions.view(task.questions, task.status == "running", now),
         questions_sig=task_questions.signature(task.questions),

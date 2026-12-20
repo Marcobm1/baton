@@ -14,7 +14,8 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
+from .. import (next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, task_card, task_defaults,
+               task_filter, task_questions)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
 from ..artifacts import parse_structured_report, resolve_artifact_path
@@ -503,6 +504,8 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         stale_after=task_card.STALE_AFTER, merge_result=_merge_result(ctx, request, task),
         named_checks=named,
         agent_progress=outbox.progress_line(task.reports), agent_decisions=outbox.decisions(task.reports),
+        agent_questions=task_questions.view(task.questions, task.status == "running", now),
+        questions_sig=task_questions.signature(task.questions),
     )
 
 
@@ -664,6 +667,8 @@ def _task_snapshot(ctx: AppContext, task: Task, mtime: float | None, progress: s
         # AO-03: what the agent said with `baton say` comes before a "Progress:" line in its log.
         "progress": outbox.progress_line(task.reports) or progress,
         "agent_decisions": outbox.decisions(task.reports),
+        # AO-04: the page reloads when a question is asked or settled.
+        "questions_sig": task_questions.signature(task.questions),
         "steps": list(task.steps),
         "can_cancel": ctx.runner.can_cancel(task.id),
     }
@@ -753,6 +758,35 @@ async def task_cancel(request: Request, task_id: str, csrf: str = Form(""),
     # do it in a thread so the other pages keep answering.
     if not await asyncio.to_thread(ctx.runner.cancel, task_id):
         raise HTTPException(409, "This task is not queued or running on this computer, or is already finishing.")
+    return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
+
+
+_ANSWER_REFUSED = {
+    task_questions.UNKNOWN: (404, "Unknown question"),
+    task_questions.CLOSED: (409, "This question was already answered or timed out."),
+    task_questions.GONE: (409, "This task is no longer running here: the answer cannot reach its agent."),
+    task_questions.INVALID: (400, "Choose one of the options or write an answer."),
+    task_questions.FAILED: (409, "The answer could not be written to the task's folder; see the log."),
+}
+
+
+@router.post("/tasks/{task_id}/questions/{question_id}")
+async def task_question_answer(request: Request, task_id: str, question_id: str, csrf: str = Form(""),
+                               choice: str = Form(""), text: str = Form(""), ctx: AppContext = CTX):
+    """AO-04: answer one question a running task's agent asked with `baton ask`.
+
+    The answer is only text written back to that task's outbox: it changes no
+    permission and starts nothing. A button sends one of the agent's options
+    (`choice`); the text box sends his own words (`text`)."""
+    ctx.check_post(request, csrf)
+    if not ctx.store.get(task_id):
+        raise HTTPException(404, "Unknown task")
+    free = not choice
+    result = await asyncio.to_thread(task_questions.answer, task_id, question_id, choice or text,
+                                     free=free, via="page")
+    if result != task_questions.OK:
+        code, message = _ANSWER_REFUSED.get(result, (409, "The answer was not taken."))
+        raise HTTPException(code, message)
     return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
 
 

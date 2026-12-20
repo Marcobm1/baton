@@ -687,6 +687,64 @@ class Notifier:
         title, body = self.format_subagents(task, info)
         self.send_async(title, body, severity="warn")
 
+    def format_task_question(self, task: Any, question: dict[str, Any], *, buttons: bool) -> tuple[str, str]:
+        """AO-04: a running task's agent asks; its words are labelled as unchecked."""
+        es = self.lang == "es"
+        agent = str(getattr(task, "agent", "") or "Agent")
+        title = (f"❓ {self.app_name} · Pregunta de una tarea · {agent}" if es
+                 else f"❓ {self.app_name} · A task asks · {agent}")
+        lines = [f"{'Tarea' if es else 'Task'}: {getattr(task, 'title', '')}"[:200],
+                 (f"Del agente, sin comprobar: {question.get('text', '')}" if es
+                  else f"From the agent, unchecked: {question.get('text', '')}")]
+        until = time.strftime("%H:%M", time.localtime(float(question.get("deadline") or 0)))
+        default = str(question.get("default") or "")
+        if es:
+            lines.append(f"Espera hasta las {until}; después: {default}" if default
+                         else f"Espera hasta las {until}; después sigue sin respuesta.")
+        else:
+            lines.append(f"Waits until {until}; then: {default}" if default
+                         else f"Waits until {until}; then it goes on without an answer.")
+        where = self.task_url(task)
+        if buttons:
+            lines.append(f"Toca una opción, o escribe en {where}" if es else f"Tap an option, or write at {where}")
+        else:
+            lines.append(f"Responde en {where}" if es else f"Answer at {where}")
+        lines.append("Una respuesta no da ningún permiso." if es else "An answer grants no permission.")
+        return title, "\n".join(lines)
+
+    def on_task_question(self, task: Any, question: dict[str, Any], event: str) -> None:
+        """Hook for `Runner.on_question` (AO-04): send a new question, close a settled one.
+
+        Sent like the notices that need a look (also under "failures only"), never for
+        a muted repo, silently in quiet hours. The text passes the TL-18 scrub in `send_sync`."""
+        if event == "settled":
+            if self.approvals is None:
+                return
+            state = str(question.get("state") or "")
+            how = {"answered": "page" if question.get("via") != "telegram" else "", "expired": "expired"}.get(
+                state, "ended")
+            if how:
+                self.approvals.settle_question(str(getattr(task, "id", "")), str(question.get("id") or ""), how)
+            return
+        if not self.configured or not self.notify_tasks:
+            return
+        if not self.preferences.allows_task("failed", str(getattr(task, "repo", "") or "")):
+            return
+        task_id, qid = str(getattr(task, "id", "") or ""), str(question.get("id") or "")
+        markup = None
+        if self.approvals is not None and self.telegram_ready and question.get("options"):
+            try:
+                markup = self.approvals.question_buttons(task_id, qid, list(question["options"]),
+                                                         float(question.get("deadline") or 0))
+            except Exception as exc:
+                _log.warning("Could not add the Telegram question buttons (%s)", type(exc).__name__)
+        title, body = self.format_task_question(task, question, buttons=markup is not None)
+        remember = None
+        if self.approvals is not None:
+            approvals = self.approvals
+            remember = lambda message_id, text: approvals.question_sent(task_id, qid, message_id, text)  # noqa: E731
+        self.send_async(title, body, severity="warn", reply_markup=markup, on_telegram_message=remember)
+
     @staticmethod
     def _titles(tasks: list[Any]) -> str:
         out = ", ".join(f"«{str(getattr(t, 'title', '') or '')[:60]}»" for t in tasks[:3])

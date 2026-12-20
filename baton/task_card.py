@@ -24,6 +24,7 @@ import datetime as dt
 import re
 import time
 
+from . import task_questions
 from .artifacts import parse_structured_report
 from .github import parse_pr_url
 
@@ -165,10 +166,20 @@ def _took(task) -> float | None:
     return None
 
 
+def _question(task):
+    """AO-04: the question a running task's agent waits on, or None."""
+    if task.status != "running":
+        return None
+    return task_questions.pending(getattr(task, "questions", None))
+
+
 def needs_owner(task) -> bool:
-    """Waiting on the owner: an open pull request to merge, or an owner checkpoint in the queue.
+    """Waiting on the owner: an open pull request to merge, an owner checkpoint in the queue,
+    or a question from a running task's agent (AO-04).
 
     A pull request GitHub says was closed without merging waits on nobody (GN-229)."""
+    if task.status == "running":
+        return _question(task) is not None
     if task.status == "done" and task.pr_url and not task.merged and not getattr(task, "pr_closed", False):
         return True
     return task.status == "queued" and (task.message or "").startswith("Waiting at an owner checkpoint")
@@ -178,10 +189,14 @@ def needs_owner_key(task) -> str:
     """What the "Needs you" badge counts for a task (GN-112), or "" when it waits on nobody.
 
     "<id>:pr" for an open pull request and "<id>:checkpoint" for an owner checkpoint,
-    so a task seen at its checkpoint counts again when it later opens a pull request.
+    so a task seen at its checkpoint counts again when it later opens a pull request;
+    "<id>:ask-<question id>" for a question, so each new question counts again.
     The browser keeps the keys already seen in localStorage (static/needs-you.js)."""
     if not needs_owner(task):
         return ""
+    question = _question(task)
+    if question is not None:
+        return f"{task.id}:ask-{question['id']}"
     return f"{task.id}:{'pr' if task.status == 'done' else 'checkpoint'}"
 
 
@@ -203,7 +218,11 @@ def snooze_key(task) -> str:
 
 
 def waiting_since(task) -> float:
-    """When a task started waiting on the owner: its finish for a PR, its creation for a checkpoint."""
+    """When a task started waiting on the owner: its finish for a PR, its creation for a
+    checkpoint, the moment its agent asked for a question."""
+    question = _question(task)
+    if question is not None:
+        return float(question.get("asked_at") or 0.0)
     if task.status == "done" and task.finished_at:
         return task.finished_at
     return task.created_at or 0.0
@@ -254,6 +273,11 @@ def card(task, now: float, t: dict, log_mtime: float | None = None,
             out["idle"] = t["last_step_ago"] % short_duration(now - seen)
         out["line2"] = {"kind": "step", "text": step_text(task.steps[-1]) if task.steps else "",
                         "stale": out["stale"]}
+        question = _question(task)
+        if question is not None:
+            # AO-04: "Your turn · Use SQLite or JSON?" (the agent's text, escaped by the page).
+            out["line2"] = {"kind": "turn", "text": str(question.get("text") or "")}
+            out["needs_key"] = needs_owner_key(task)
         return out
     if _took(task) is not None:
         out["duration"] = t["ran_for"] % short_duration(_took(task))

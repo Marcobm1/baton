@@ -157,6 +157,11 @@ class Task:
     # {"kind" ("progress" | "decision" | "milestone"), "text", "pct" (progress only, optional),
     # "at" (Baton's clock)}. Hostile input, already cleaned; never sent to Telegram.
     reports: list[dict] = field(default_factory=list)
+    # AO-04: what its agent asked the owner with `baton ask` (`task_questions.py`): a list of
+    # {"id", "text", "options", "default", "asked_at", "deadline", "state" ("pending" |
+    # "answered" | "expired" | "ended"), "answer", "answered_at", "via" ("page" | "telegram")}.
+    # Hostile input, already cleaned.
+    questions: list[dict] = field(default_factory=list)
 
     @property
     def finished(self) -> bool:
@@ -267,6 +272,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         pr_closed=bool(row["pr_closed"]) if "pr_closed" in row.keys() else False,
         recurring=(row["recurring"] if "recurring" in row.keys() else "") or "",
         reports=_json_list(row["reports"] if "reports" in row.keys() else ""),
+        questions=_json_list(row["questions"] if "questions" in row.keys() else ""),
     )
 
 
@@ -274,8 +280,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -321,7 +327,8 @@ ON CONFLICT(id) DO UPDATE SET
     subagents = excluded.subagents,
     pr_closed = excluded.pr_closed,
     recurring = excluded.recurring,
-    reports = excluded.reports"""
+    reports = excluded.reports,
+    questions = excluded.questions"""
 
 
 class TaskStore:
@@ -539,14 +546,16 @@ class TaskStore:
         """Tasks that may be waiting on the owner (GN-112), newest first.
 
         A cheap pre-filter for the "Needs you" badge drawn on every page: unmerged
-        pull requests still open (not merged, not closed: GN-229) and owner checkpoints.
-        `task_card.needs_owner` has the last word."""
+        pull requests still open (not merged, not closed: GN-229), owner checkpoints and
+        running tasks with a question open (AO-04). `task_card.needs_owner` has the last word."""
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
             rows = conn.execute(
-                "SELECT id, repo, title, status, pr_url, merged, message, created_at, finished_at "
+                "SELECT id, repo, title, status, pr_url, merged, message, created_at, finished_at, questions "
                 "FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0 AND pr_closed = 0) "
                 "OR (status = 'queued' AND message LIKE 'Waiting at an owner checkpoint%') "
+                # json.dumps writes `"state": "pending"`; a quote inside a text comes escaped.
+                "OR (status = 'running' AND questions LIKE '%\"state\": \"pending\"%') "
                 "ORDER BY created_at DESC").fetchall()
         return [
             Task(
@@ -562,6 +571,7 @@ class TaskStore:
                 message=r["message"] or "",
                 finished_at=r["finished_at"],
                 merged=bool(r["merged"]),
+                questions=_json_list(r["questions"]),
             )
             for r in rows
         ]
@@ -644,6 +654,7 @@ class TaskStore:
             1 if task.pr_closed else 0,
             task.recurring,
             json.dumps(task.reports) if task.reports else "",
+            json.dumps(task.questions) if task.questions else "",
         )
         conn.execute(_UPSERT_SQL, params)
         try:

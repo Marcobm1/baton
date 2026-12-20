@@ -153,6 +153,46 @@ secret scrub of TL-18 applies to the question.
 Check: tests with a fake answerer: answered, timed out with and without a default, an
 answer after the task ended, the sixth question refused.
 
+Done (2026-12-20, claude-code). `baton/task_questions.py`. `baton ask "…" --option A
+--option B --default B --wait 8m` (at most 6 options; `--wait` from 5 s to 10 min, default
+5 min, under Claude Code's 10-minute ceiling for one command) checks the question, drops one
+`kind: question` file in the AO-03 outbox (`outbox.drop`, the same name shape and temporary
+name as `baton say`) and looks every 0.5 s for `<question id>.answer` next to it. It prints
+the answer (exit 0), the default when none came in time (exit 0, a note on stderr),
+`pending` with no default (exit 0), or `refused` / `ended` (exit 1); a bad question exits 2.
+
+Baton's side: the `Follower` hands a question file to the task's `Desk`, made by
+`outbox.session` and registered by task id while the agent runs. The text and options are
+cleaned like a report (`clean_text`: one line, links removed, secrets masked), 500 bytes for
+the question and 60 for an option; a file with repeated options, a default that is not an
+option or a wrong type gets a "refused" answer at once, and so does the sixth question. The
+question lands in a new `tasks.questions` column (JSON) with Baton's own times: its deadline
+is 3 s before the agent stops waiting, so an answer Baton takes always reaches it. Answers go
+through `task_questions.answer(task_id, question_id, text, free=…)`: from the page (a button
+per option or his own words, 500 bytes, cleaned) or from Telegram (one of the agent's own
+options only). The answer file is written under a temporary name with `open(…, "x")` and
+renamed, and never when the outbox folder was replaced by a link. Once the agent ends, every
+open question is closed ("ended") and the desk is gone, so a late answer is refused and
+nothing is written. No line goes into the task log while the agent runs (on Windows it could
+land on top of the agent's output): one summary line comes at the end ("== Agent questions:
+2 asked, 1 answered, 1 without an answer").
+
+Where he sees it: Needs you counts a running task with an open question (`task_card.needs_owner`,
+key `<id>:ask-<question id>`, so each new question counts again; the store's pre-filter
+matches `"state": "pending"`, which a quote inside a text cannot fake), the task list says
+"Your turn · Question: …", and the task page gets "Questions · from the agent, unchecked" with
+the buttons and a text box (it reloads when a question is asked or settled, not while he is
+typing). Telegram (`Notifier.on_task_question`) says "From the agent, unchecked: …", the
+time it waits until and what happens then, "An answer grants no permission", and carries one
+button per option (`TelegramApprovals.question_buttons`, "q:<token>", owner's chat only,
+single use: one press burns the message). The message closes like an approval's (TL-19):
+"Answered: SQLite, 14:03", "Answered on the page", "No answer in time", "The task ended".
+Sent like the notices that need a look, never for a muted repository, silent in quiet hours.
+The task prompt gets one more sentence after AO-03's, only for tasks with an outbox. An answer
+is text for that task only: it changes no permission, approves nothing and starts nothing.
+Tests: `tests/test_ao04_questions.py`, with a fake answerer thread and a real run whose fake
+agent calls the real `baton ask`.
+
 ### AO-05
 
 **What each task cost** (L-01, H-06). T3 Code keeps only totals (`RunMetrics.ts:41-88`).

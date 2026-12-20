@@ -28,7 +28,7 @@
 {# GN-112: opening a task that waits on the owner counts as seeing it (static/needs-you.js). #}
 {% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
 <article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}
-         data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}">
+         data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}" data-questions-sig="{{ questions_sig }}">
   <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t.fail_limit_stop|lower if task.limit_stop and task.status == 'failed' else t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% elif task.pr_closed %} <span class="pill pr-bad">{{ t.pr_closed_unmerged }}</span>{% endif %}</h2>
   <p class="c-meta small">{{ task.repo|repo_label }} · {{ agents.get(task.agent, task.agent) }}
     {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
@@ -270,6 +270,39 @@
   <section id="task-decisions" class="task-decisions" aria-labelledby="decisions-title"{% if not agent_decisions %} hidden{% endif %}>
     <h3 id="decisions-title">{{ t.decisions }} <small class="muted">· {{ t.from_agent_unchecked }}</small></h3>
     <ul class="small" data-decisions-list>{% for d in agent_decisions %}<li><time>{{ d.at }}</time> {{ d.text }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {# AO-04: what its agent asked with `baton ask`. An answer is only text for this task: it
+     approves nothing. static/task-live.js reloads the page when one is asked or settled. #}
+  {% if agent_questions %}
+  <section id="task-questions" class="task-questions" aria-labelledby="questions-title">
+    <h3 id="questions-title">{{ t.agent_questions }} <small class="muted">· {{ t.from_agent_unchecked }}</small></h3>
+    {% for q in agent_questions %}
+    <div class="task-question" id="question-{{ q.id }}">
+      <p><time class="muted small">{{ q.at }}</time> {{ q.text }}</p>
+      {% if q.state == 'pending' %}
+      {% if q.options %}
+      <form method="post" action="/tasks/{{ task.id|urlencode }}/questions/{{ q.id }}" class="inline-form" data-async="{{ t.question_sent }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% for o in q.options %}<button type="submit" name="choice" value="{{ o }}">{{ o }}</button> {% endfor %}
+      </form>
+      {% endif %}
+      <form method="post" action="/tasks/{{ task.id|urlencode }}/questions/{{ q.id }}" class="inline-form" data-async="{{ t.question_sent }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="text" name="text" maxlength="500" required aria-label="{{ t.question_own }}" placeholder="{{ t.question_own }}">
+        <button type="submit">{{ t.question_send }}</button>
+      </form>
+      <p class="small muted">{{ t.question_until|format(q.until) }} · {% if q.default %}{{ t.question_then|format(q.default) }}{% else %}{{ t.question_then_none }}{% endif %}</p>
+      {% elif q.state == 'answered' %}
+      <p class="small"><strong>{{ t.question_answered }}</strong> · {{ q.answer }}{% if q.via == 'telegram' %} <span class="muted">· Telegram</span>{% endif %}</p>
+      {% elif q.state == 'expired' %}
+      <p class="small muted">{{ t.question_expired }}{% if q.default %} · {{ t.question_then|format(q.default) }}{% endif %}</p>
+      {% else %}
+      <p class="small muted">{{ t.question_ended }}</p>
+      {% endif %}
+    </div>
+    {% endfor %}
   </section>
   {% endif %}
 

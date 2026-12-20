@@ -242,6 +242,8 @@ class Runner:
         self.subagent_threshold: Callable[[], int] = lambda: subagents.DEFAULT_THRESHOLD
         self.subagent_poll = 1.0                    # seconds between looks at the log
         self.outbox_poll = outbox.INTERVAL          # AO-03: seconds between looks at the outbox
+        # AO-04: (task, question, "asked" | "settled") for Telegram; never raises into the run.
+        self.on_question: Callable[[Task, dict, str], None] | None = None
 
     def _egress_gateway(self) -> EgressGateway:
         bridge_gateway = getattr(self.policy_bridge, "egress_gateway", None)
@@ -1256,10 +1258,16 @@ class Runner:
 
     @contextmanager
     def _with_outbox(self, inner, task: Task, cwd: Path):
-        """AO-03: the agent's `baton say` folder in its worktree, read while it runs."""
+        """AO-03: the agent's `baton say` folder in its worktree, read while it runs.
+        AO-04: its `baton ask` questions are answerable from the page and Telegram meanwhile."""
         with inner as env, outbox.session(env, cwd, task, self.store.save, lambda text: self._log(task, text),
-                                          interval=self.outbox_poll) as env:
+                                          interval=self.outbox_poll, on_question=self._question_event) as env:
             yield env
+
+    def _question_event(self, task: Task, question: dict, event: str) -> None:
+        """AO-04: Huo's hook (Telegram). Nothing goes to the log while the agent writes to it."""
+        if self.on_question is not None:
+            self.on_question(task, question, event)
 
     def _subagent_notice(self, task: Task, kind: str, record: dict) -> None:
         """GN-228: hand a subagent notice to notify.py, with the agent's quota readings."""

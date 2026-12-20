@@ -599,6 +599,7 @@ baton ping [claude|codex|all]                  refresh quota readings now (spend
 baton statusline                               Claude Code status line command
 baton delegate -m MODEL [--write|--web] TASK   give a subtask to an OpenCode model
 baton say progress|decision|milestone TEXT    inside a task: report to the owner (docs/agents-plan.md#ao-03)
+baton ask TEXT [--option A] [--default A] [--wait 8m]  inside a task: ask the owner and wait (docs/agents-plan.md#ao-04)
 ```
 
 See [cross-project task map reviews](docs/map-upkeep.md#on-demand-cross-project-review-gn-69)

@@ -33,7 +33,7 @@ from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
 from . import (__version__, alert_snooze, api_tokens, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
-               restart_continue, stored_text, task_card, usage)
+               restart_continue, stored_text, task_card, task_questions, usage)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -257,6 +257,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             on_snooze=lambda machine_id, machine_name, kind, choice: alert_snooze.apply(
                 alerts, notifier.preferences, machine_id=machine_id, kind=kind, choice=choice,
                 machine_name=machine_name)[1],
+            # AO-04: an option of a task's question, written back to that task only.
+            on_answer=lambda task_id, question_id, choice: task_questions.answer(
+                task_id, question_id, choice, free=False, via="telegram"),
         )
         notifier.approvals = telegram_approvals
     townhall_svc = TownHallService(
@@ -397,6 +400,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.on_flaky = notifier.notify_flaky   # GN-173
     # GN-228: a notice when a task opens subagents; the threshold for the second one.
     runner.on_subagents = notifier.notify_subagents
+    # AO-04: a task's question goes to Telegram with one button per option.
+    runner.on_question = notifier.on_task_question
     runner.subagent_threshold = lambda: notifier.preferences.subagent_threshold
     runner.map_guard.alert = notifier.notify_map_guard   # GN-174
     runner.left_open.alert = notifier.notify_left_open_wait   # GN-175

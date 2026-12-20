@@ -99,6 +99,15 @@ alerts (`s:<token>`). Same owner checks and single use; they live 12 h instead
 of the permission's lifetime, so while one is pending Baton keeps polling. See
 [machines.md](machines.md#snooze-one-alert-for-a-while-gn-189-2026-12-09).
 
+## Option buttons on a task's question (AO-04)
+
+A running task's agent may ask with `baton ask`; its options come as one button
+each (`q:<token>`). Same owner checks and single use (one press burns the whole
+message); they live until the question's deadline, ten minutes at most. A press
+only hands that option back to that task as text: it is not an approval and
+changes no permission. Free text is only taken on the task page. See
+[agents-plan.md](agents-plan.md#ao-04).
+
 ## Turning it off
 
 `BATON_TELEGRAM_APPROVALS=0` in `.env` keeps the reminder as before, without

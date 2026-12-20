@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: A task asks him a question while it runs
+next: A follow-up resumes the agent's own session
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,19 +16,18 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: A running task's agent asks with `baton ask "…" --option A --default A --wait 8m`; the question shows in Needs you, on the task page and on Telegram (one button per option), five a task, and the answer is only text for that task ([docs](docs/agents-plan.md#ao-04)).
 - 2026-12-20: A running task's agent reports with `baton say progress|decision|milestone`; Huo reads its outbox as hostile input and the task page shows the progress line and "Decisions" ([docs](docs/agents-plan.md#ao-03)).
 - 2026-12-20: A retried orchestration attempt gets the last reviewer's notes (summary, findings, masked end of failed checks, 2,000 characters) in one fenced untrusted block; its row says "Retried with the reviewer's notes" ([docs](docs/agents-plan.md#ao-01)).
-- 2026-12-20: Commits and PRs carry the agent's Summary, Changes (and Checks in the PR) plus "Code +80 −10 · Tests +120", without local paths; the prompt folds under `<details>`. Failed checks link to their job and "Show the end of the log" loads it on demand ([docs](docs/t3code-review-4.md#tl-22)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Agents and orchestrator (AO)
-- [ ] [AO-04] A task asks him a question while it runs (after: AO-03)
-  `baton ask "…" --option A --option B --default B --wait 8m` writes a question into the AO-03 outbox (`baton/outbox.py`) and waits for an answer file; Huo shows it in Needs you and on Telegram. Five a task, never a permission.
-  Check: tests with a fake answerer: answered, timed out with and without a default, an answer after the task ended, the sixth question refused.
+- [x] [AO-04] 2026-12-20 A task asks him a question while it runs
   [Plan](docs/agents-plan.md#ao-04)
-  Recommended: claude-code, opus, high
 - [ ] [AO-02] A follow-up resumes the agent's own session
+  First check with the installed CLIs whether `claude -p --resume <id>` works from another worktree and `codex exec` gives a resumable id (findings in the plan). Then keep it in `tasks.agent_session` and resume a same-agent follow-up, else today's prompt.
+  Check: a fake CLI that records its arguments: the second run carries the id; a missing worktree or a failed resume falls back.
   [Plan](docs/agents-plan.md#ao-02)
   Recommended: claude-code, opus, high
 - [ ] [AO-07] Plan first, approve on the phone (after: AO-02)
@@ -145,9 +144,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): AO-04: `baton/task_questions.py` (`ask`, `parse`, `Desk`, `answer`), `baton ask`, `tasks.questions`, Needs you, "Questions" on the task page, `POST /tasks/{id}/questions/{qid}`, Telegram option buttons; `tests/test_ao04_questions.py`.
 - 2026-12-20 (claude-code): AO-03: `baton/outbox.py` (`session`, `Follower`, `write`, `clean_text`), `baton say`, `tasks.reports`, progress line and "Decisions" on the task page; `tests/test_ao03_outbox.py`.
 - 2026-12-20 (claude-code): AO-01: `baton/retry_notes.py` (`notes_text`, `block`, `previous_notes`), `_build_scoped_prompt(..., reviewer_notes)`, `PolicyExecutionBridge.review_verdicts`/`_notes_for`, `host_attempts.reviewer_notes`; `tests/test_ao01_retry_notes.py`.
 - 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
 - 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.
 - 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.
-- 2026-12-20 (claude): agents and orchestrator plan (five readers); first AO tasks in the map.

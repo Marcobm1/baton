@@ -62,7 +62,7 @@
           <strong class="st-word">{{ l2.word }}</strong>{% if l2.text %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text">{{ l2.text|stored }}</span>{% endif %}
         {%- elif l2.kind == 'turn' -%}
           <strong class="st-word st-turn">{{ t.your_turn }}</strong><span class="task-sep" aria-hidden="true"> · </span>
-          {%- if x.pr_url %}<a class="task-line2-text" href="{{ x.pr_url }}">{{ t.pr_open_short }} ↗</a>{% else %}<span class="task-line2-text">{{ x.message|stored }}</span>{% endif %}
+          {%- if x.pr_url %}<a class="task-line2-text" href="{{ x.pr_url }}">{{ t.pr_open_short }} ↗</a>{% elif l2.text %}<span class="task-line2-text">{{ t.question_waiting }}: {{ l2.text|truncate(160) }}</span>{% else %}<span class="task-line2-text">{{ x.message|stored }}</span>{% endif %}
         {%- else -%}
           <strong class="st-word">{{ t['st_' ~ x.status]|capitalize }}</strong>
           {%- if l2.kind == 'step' %}<span class="task-sep" aria-hidden="true"> · </span><span class="task-line2-text{% if l2.stale %} stale-text{% endif %}"{% if l2.stale %} title="{{ t.stale_help }}"{% endif %}>{{ l2.text or t.no_step }}</span>

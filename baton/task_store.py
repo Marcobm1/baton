@@ -148,6 +148,9 @@ class Task:
     # "running", "peak", "models" (model -> how many opened), "notices" (Telegram notices
     # sent: 0, 1 or 2)}; {} when it opened none or its agent's output does not show them.
     subagents: dict = field(default_factory=dict)
+    # GN-229: GitHub says its pull request was closed without merging. Like `merged`, it
+    # no longer waits on the owner; set by `LeftOpenWatch.settle_pulls` or the task page.
+    pr_closed: bool = False
 
     @property
     def finished(self) -> bool:
@@ -246,6 +249,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         untrusted=bool(row["untrusted"]) if "untrusted" in row.keys() else False,
         limit_stop=_json_dict(row["limit_stop"] if "limit_stop" in row.keys() else ""),
         subagents=_json_dict(row["subagents"] if "subagents" in row.keys() else ""),
+        pr_closed=bool(row["pr_closed"]) if "pr_closed" in row.keys() else False,
     )
 
 
@@ -253,8 +257,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -297,7 +301,8 @@ ON CONFLICT(id) DO UPDATE SET
     start_after = excluded.start_after,
     untrusted = excluded.untrusted,
     limit_stop = excluded.limit_stop,
-    subagents = excluded.subagents"""
+    subagents = excluded.subagents,
+    pr_closed = excluded.pr_closed"""
 
 
 class TaskStore:
@@ -515,12 +520,13 @@ class TaskStore:
         """Tasks that may be waiting on the owner (GN-112), newest first.
 
         A cheap pre-filter for the "Needs you" badge drawn on every page: unmerged
-        pull requests and owner checkpoints. `task_card.needs_owner` has the last word."""
+        pull requests still open (not merged, not closed: GN-229) and owner checkpoints.
+        `task_card.needs_owner` has the last word."""
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
             rows = conn.execute(
                 "SELECT id, repo, title, status, pr_url, merged, message, created_at, finished_at "
-                "FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0) "
+                "FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0 AND pr_closed = 0) "
                 "OR (status = 'queued' AND message LIKE 'Waiting at an owner checkpoint%') "
                 "ORDER BY created_at DESC").fetchall()
         return [
@@ -540,6 +546,31 @@ class TaskStore:
             )
             for r in rows
         ]
+
+    def unsettled_pulls(self) -> list[Task]:
+        """GN-229: finished tasks whose pull request may still be open, oldest finished first.
+
+        Light records (id, repo, status, where, pr_url, created_at, finished_at) for
+        `LeftOpenWatch.settle_pulls`; a merged or closed pull request is not among them."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute(
+                "SELECT id, repo, status, where_kind, pr_url, created_at, finished_at FROM tasks "
+                "WHERE status = 'done' AND pr_url != '' AND merged = 0 AND pr_closed = 0 "
+                "ORDER BY COALESCE(finished_at, created_at), id").fetchall()
+        return [Task(id=r["id"], repo=r["repo"] or "", title="", details="", agent="", where=r["where_kind"] or "",
+                     created_at=r["created_at"] or 0.0, status=r["status"], pr_url=r["pr_url"] or "",
+                     finished_at=r["finished_at"]) for r in rows]
+
+    def settle_pull(self, task_id: str, state: str) -> bool:
+        """GN-229: record what GitHub said of a task's pull request: "merged", "closed" or
+        "open" (reopened: clears a recorded close). Touches only those two columns, so a
+        save elsewhere in between is not undone. True when the record changed."""
+        sql = {"merged": "UPDATE tasks SET merged = 1, pr_closed = 0 WHERE id = ? AND merged = 0",
+               "closed": "UPDATE tasks SET pr_closed = 1 WHERE id = ? AND merged = 0 AND pr_closed = 0",
+               "open": "UPDATE tasks SET pr_closed = 0 WHERE id = ? AND merged = 0 AND pr_closed = 1"}[state]
+        with self.lock, db_connect(self.dir) as conn:
+            return conn.execute(sql, (task_id,)).rowcount > 0
 
     def for_thread(self, thread_id: str) -> list[Task]:
         """The workers a chat conversation launched (CH-07), oldest first."""
@@ -591,6 +622,7 @@ class TaskStore:
             task.start_after, 1 if task.untrusted else 0,
             json.dumps(task.limit_stop) if task.limit_stop else "",
             json.dumps(task.subagents) if task.subagents else "",
+            1 if task.pr_closed else 0,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

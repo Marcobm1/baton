@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-04: one `<dialog>` rule with `@starting-style`, phone sheets under 640 px, Later fades, More slides; text-wrap, scrollbar colour, tabular figures, forced-colours focus ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
 - 2026-12-20 (claude-code): TL-02: chat Markdown nests lists, keeps `<ol start>`, links bare https URLs; code blocks get Wrap and fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
 - 2026-12-20 (claude-code): TL-01: error page for browsers (`error_pages.py`, `error.html`), `forms.js` for `data-async` forms, toast width fixed on phones.
 - 2026-12-20 (claude): Fourth study of T3 Code: 11 tasks in the map, the rest in [the plan](docs/t3code-review-4.md).
@@ -921,6 +922,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: GitHub reads survive a blip: the checks poll retries a 502 or timeout (15, 30, 60 s), a rate limit is never cached and shows "GitHub paused until HH:MM", background reads keep a 10 % reserve ([docs](docs/auto-merge.md#github-reads-that-survive-a-blip-tl-05-2026-12-20)).
 - 2026-12-20: Ctrl+K also acts: controls marked `data-palette` (Merge now, Retry, Cancel) are rows that press the real button, plus New task, Paper/Night, Mark all seen; `>` lists actions; ranked matches in bold ([docs](docs/design.md#the-ctrlk-palette-as-the-action-layer-tl-08-2026-12-20)).
 - 2026-12-20: A page left open across a self-update now says "New version · Reload" (never reloads over typed text); every answer carries `X-Huo-Build` ([docs](docs/live-updates.md#new-version-reload-tl-03-2026-12-20)).
 - 2026-12-20: Overlays move: every dialog fades and scales in (and out), on a phone it is a sheet from the bottom; the Later menu fades, the More sheet slides up; still under reduced motion ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).

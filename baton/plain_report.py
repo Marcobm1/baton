@@ -176,7 +176,9 @@ def report_input(task: Any) -> str:
     if description:
         lines.append("What the task asked for:\n" + description)
     if pr_url:
-        lines.append("Pull request: " + ("merged" if merged else "open, waiting for merge")
+        state = ("merged" if merged else "closed without merging" if getattr(task, "pr_closed", False)
+                 else "open, waiting for merge")
+        lines.append("Pull request: " + state
                      + (f" (#{pr_url.rstrip('/').rsplit('/', 1)[-1]})" if "/pull/" in pr_url else ""))
     if status in ("failed", "cancelled"):
         message = str(getattr(task, "message", "") or "").strip()

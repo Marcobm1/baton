@@ -8,7 +8,7 @@ tested without a web app:
   "login fix" finds "Fix the login page". Summaries can run to many kilobytes,
   so only the first SUMMARY_CHARS are searched.
 * `?agent=` keeps one agent (cloud tasks are their own "agent").
-* `?pr=open` keeps tasks whose pull request is still open (not merged).
+* `?pr=open` keeps tasks whose pull request is still open (not merged, not closed).
 
 The chip counts are "faceted": each chip's number counts what the page would show
 if that chip were picked, with every other filter kept. `facets()` does that.
@@ -35,8 +35,8 @@ def agent_key(task) -> str:
 
 
 def pr_open(task) -> bool:
-    """A pull request exists and has not been merged."""
-    return bool(task.pr_url) and not task.merged
+    """A pull request exists and is still open: not merged, not closed without merging (GN-229)."""
+    return bool(task.pr_url) and not task.merged and not getattr(task, "pr_closed", False)
 
 
 def matches_query(task, query: str) -> bool:

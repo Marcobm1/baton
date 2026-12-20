@@ -102,6 +102,37 @@ search the web. Send these agents only tasks you wrote; content from outside
 or local AI, which keep their limits and get a review. Abliterated local models
 never get full permissions.
 
+## GitHub reads that survive a blip (TL-05, 2026-12-20)
+
+Waiting for the tests polls GitHub every 15 s for up to 30 minutes. Before
+TL-05, one 502 or one timeout ended the wait and the task said failed with its
+pull request open.
+
+- **Retries.** `github.through_blips` wraps each read of the checks, in
+  `review_merge.wait_for_tests` and in the map guard's repair
+  (`map_guard._land`). A failed read (a `GitHubError`, a network error, bad JSON)
+  pauses 15, 30, 60 and 60 s (one, two and four times `ci_poll`); the fifth failure
+  in a row ends the wait as before. The task's step says
+  "GitHub did not answer (...); trying again in 30 s (2 of 4)".
+- **Rate limits.** `github_rate.RateGuard` (standard library only) reads
+  `x-ratelimit-limit/remaining/reset/resource` and `Retry-After` from every answer
+  `Hub` gets. A 429, or a 403 with nothing left, `Retry-After` or "rate limit" in
+  its text, is a rate limit: every read waits until the time GitHub gave (or 60 s),
+  and the wait between retries is at least that long (at most 15 minutes).
+- **Nothing wrong is cached.** `open_pulls` caches a 401, 403 or 404 as "no open
+  pull requests" only when it is not a rate limit. A rate limit, a 5xx or a timeout
+  serves the last good list instead of an empty one, and while GitHub is paused
+  the list is not asked for again. The project list adds
+  "GitHub paused until 14:05" to its errors.
+- **A reserve for people.** Under 10 % of the "core" limit left, background reads
+  wait for the reset: the checks poll (that time does not count toward the 30
+  minutes) and the task inbox (its pass is skipped and logged). Page opens and
+  Merge now keep going, so they get the last 10 %.
+
+Alternatives not taken: retrying inside every `Hub` method (it would hide real
+errors from pages that must show them), and an httpx event hook (tests replace
+`Hub._client`, so the guard is fed explicitly where the reads happen).
+
 ## Alternatives not taken
 
 - **GitHub's own auto-merge** needs branch protection with required checks,

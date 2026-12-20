@@ -389,3 +389,4 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, high
 - [x] [TL-03] 2026-12-20 Build id and "New version, Reload"
 - [x] [TL-08] 2026-12-20 The Ctrl+K palette becomes the action layer
+- [x] [TL-05] 2026-12-20 GitHub reads that survive a blip

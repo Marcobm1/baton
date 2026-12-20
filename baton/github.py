@@ -19,13 +19,15 @@ import re
 import json
 import time
 from dataclasses import dataclass, field
-from typing import Any, NoReturn
+from collections.abc import Callable
+from typing import Any, NoReturn, TypeVar
 from urllib.parse import quote
 
 import httpx
 
 from . import status as status_mod
 from . import pr_patch
+from .github_rate import RateGuard, clock_time, is_rate_limited
 from .fix_round import log_tail
 from .flaky import failed_tests
 from .project_detail import sections
@@ -155,9 +157,56 @@ def _parse_time(value: str | None) -> dt.datetime | None:
 
 
 class GitHubError(RuntimeError):
-    def __init__(self, message: str = "", status: int | None = None):
+    def __init__(self, message: str = "", status: int | None = None, retry_at: float = 0.0):
         super().__init__(message)
         self.status = status        # the HTTP status GitHub answered, when known
+        self.retry_at = retry_at    # TL-05: a rate limit's end (epoch seconds), when GitHub gave one
+
+
+# TL-05: a poll of GitHub (the checks of a pull request) survives a blip: a 502, a
+# timeout or a rate limit. Failed reads in a row pause poll, 2x and 4x poll (15, 30,
+# 60 s), at least until a rate limit's end; the BLIP_LIMIT-th failure in a row raises.
+BLIP_LIMIT = 5
+BLIP_MAX_PAUSE = 15 * 60
+BLIP_ERRORS: tuple[type[Exception], ...] = (GitHubError, httpx.HTTPError, ValueError, KeyError)
+_T = TypeVar("_T")
+
+
+def through_blips(read: Callable[[], _T], wait: Callable[[float], object], poll: float, *,
+                  note: Callable[[str], object] | None = None, rate: RateGuard | None = None,
+                  ) -> tuple[_T, float]:
+    """`read()`'s answer, retried through blips. Returns (answer, seconds paused by `rate`).
+
+    `rate` (a background read's guard) holds the read while GitHub is paused or nearly
+    out of requests; that time is returned so a caller's own timeout can leave it out.
+    """
+    failures, paused = 0, 0.0
+    while True:
+        until = rate.paused_until(background=True) if rate is not None else 0.0
+        if until:
+            if note is not None and not paused:
+                note(f"GitHub paused until {clock_time(until)} (rate limit); waiting")
+            pause = min(max(until - rate.now(), 0.0), max(poll * 4, 0.01))
+            wait(pause)
+            paused += pause or 0.01     # a clock that does not move still ends the wait
+            if paused > BLIP_MAX_PAUSE * 4:
+                raise GitHubError(f"GitHub stayed paused for {int(paused // 60)} minutes")
+            continue
+        try:
+            return read(), paused
+        except BLIP_ERRORS as exc:
+            failures += 1
+            if failures >= BLIP_LIMIT:
+                raise
+            pause = poll * 2 ** min(failures - 1, 2)
+            retry_at = getattr(exc, "retry_at", 0.0) or 0.0
+            if retry_at:
+                pause = max(pause, min(retry_at - time.time(), BLIP_MAX_PAUSE))
+            if note is not None:
+                detail = str(exc)[:160] or exc.__class__.__name__
+                note(f"GitHub did not answer ({detail}); trying again in {pause:g} s "
+                     f"({failures} of {BLIP_LIMIT - 1})")
+            wait(pause)
 
 
 class Hub:
@@ -168,6 +217,8 @@ class Hub:
         self._repo_meta: dict[str, tuple[str, str, list[Project]]] = {}
         self._lock = asyncio.Lock()
         self._pulls: dict[str, tuple[float, list[dict]]] = {}
+        # TL-05: GitHub's rate-limit headers, read from every answer.
+        self.rate = RateGuard()
         self._pull_locks: dict[str, asyncio.Lock] = {}
         # GN-84: changed files per (repo, PR, head SHA). A commit's diff never changes,
         # so a few recent ones are kept to open each file's patch without asking again.
@@ -180,6 +231,9 @@ class Hub:
             cached = self._pulls.get(repo)
             if cached and time.monotonic() - cached[0] < self.settings.cache_seconds:
                 return cached[1]
+            # TL-05: while GitHub is paused, the last good list stands; nobody asks again.
+            if self.rate.paused_until():
+                return cached[1] if cached else []
             owner, name = repo.split("/", 1)
             variables = {"owner": owner, "name": name, "after": None}
             pulls = []
@@ -187,6 +241,7 @@ class Hub:
                 async with self._client() as client:
                     while True:
                         response = await client.post("/graphql", json={"query": _OPEN_PULLS, "variables": variables})
+                        self.rate.note(response.status_code, response.headers)
                         response.raise_for_status()
                         payload = response.json()
                         if payload.get("errors"):
@@ -207,12 +262,16 @@ class Hub:
                         variables["after"] = page["pageInfo"]["endCursor"]
             except httpx.HTTPStatusError as exc:
                 # Cache permanent permission/not-found errors to avoid hammering GitHub,
-                # but never cache transient 5xx / rate-limit failures for 5 minutes.
-                if exc.response.status_code in (401, 403, 404):
+                # but never cache transient 5xx / rate-limit failures for 5 minutes:
+                # those serve the last good list (TL-05; a rate-limited answer is a 403 too).
+                res = exc.response
+                if res.status_code in (401, 403, 404) and not is_rate_limited(
+                        res.status_code, res.headers, res.text):
                     self._pulls[repo] = (time.monotonic(), [])
-                return []
+                    return []
+                return cached[1] if cached else []
             except (httpx.HTTPError, GitHubError, ValueError, KeyError, TypeError):
-                return []
+                return cached[1] if cached else []
             self._pulls[repo] = (time.monotonic(), pulls)
             return pulls
 
@@ -238,6 +297,7 @@ class Hub:
         try:
             async with self._client() as client:
                 response = await client.get(f"/repos/{repo}/pulls/{number}")
+                self.rate.note(response.status_code, response.headers)
                 if response.status_code != 200:
                     _log.warning("Could not read PR %s#%s: HTTP %s", repo, number, response.status_code)
                     return {
@@ -354,6 +414,7 @@ class Hub:
         try:
             async with self._client() as client:
                 response = await client.get(f"/repos/{repo}/pulls/{number}")
+                self.rate.note(response.status_code, response.headers)
                 if response.status_code != 200:
                     _log.warning("Could not read PR %s#%s for its files: HTTP %s", repo, number, response.status_code)
                     out["error"] = f"HTTP {response.status_code}"
@@ -412,10 +473,13 @@ class Hub:
 
     async def _get(self, client: httpx.AsyncClient, url: str, **kw) -> httpx.Response:
         r = await client.get(url, **kw)
+        until = self.rate.note(r.status_code, r.headers, r.text if r.status_code in (403, 429) else "")
         if r.is_server_error:
             r.raise_for_status()
-        if r.status_code in (401, 403) and "rate limit" in r.text.lower():
-            raise GitHubError("GitHub API rate limit reached; add a token or wait.")
+        if until or (r.status_code == 401 and "rate limit" in r.text.lower()):
+            hint = "" if self.settings.github_token else "; add a token or wait"
+            raise GitHubError(f"GitHub paused until {clock_time(until or time.time() + 60)} "
+                              f"(rate limit{hint}).", r.status_code, until)
         if r.status_code == 401:
             raise GitHubError("GitHub rejected the token (401). Check GITHUB_TOKEN.")
         return r
@@ -790,10 +854,13 @@ class Hub:
         headers = self._sync_headers()
         r = httpx.get(f"{API}/repos/{repo}/commits/{sha}/check-runs", headers=headers,
                       params={"per_page": 100}, timeout=30)
+        until = self.rate.note(r.status_code, r.headers, r.text if r.status_code in (403, 429) else "")
         if r.status_code != 200:
-            raise GitHubError(f"Could not read the tests of {sha[:7]} ({r.status_code}).")
+            what = f"paused until {clock_time(until)}" if until else str(r.status_code)
+            raise GitHubError(f"Could not read the tests of {sha[:7]} ({what}).", r.status_code, until)
         check_runs = r.json().get("check_runs", [])
         r = httpx.get(f"{API}/repos/{repo}/commits/{sha}/status", headers=headers, timeout=30)
+        self.rate.note(r.status_code, r.headers)
         statuses = r.json().get("statuses", []) if r.status_code == 200 else []
         out = _classify_checks(check_runs, statuses)
         # GN-173: which failed check runs these are, so a re-run's new attempt
@@ -871,10 +938,14 @@ class Hub:
     def labeled_issues(self, repo: str, label: str) -> list[dict]:
         """Open issues of `repo` carrying `label`, oldest first (the GN-202 task inbox).
 
-        GitHub's issue list also returns pull requests; those are left out."""
+        GitHub's issue list also returns pull requests; those are left out. A background
+        read: it waits while GitHub is paused or nearly out of requests (TL-05)."""
+        if notice := self.rate.notice(background=True):
+            raise GitHubError(notice + ".")
         r = httpx.get(f"{API}/repos/{repo}/issues", headers=self._sync_headers(), timeout=30,
                       params={"state": "open", "labels": label, "sort": "created",
                               "direction": "asc", "per_page": 100})
+        self.rate.note(r.status_code, r.headers, r.text if r.status_code in (403, 429) else "")
         if r.status_code != 200:
             raise GitHubError(f"GitHub did not list the issues of {repo} ({r.status_code}).", r.status_code)
         items = r.json()
@@ -1073,6 +1144,9 @@ class Hub:
             order = {"high": 0, "medium": 1, "low": 2}
             projects.sort(key=lambda p: (order.get(p.status.priority, 1), p.status.name.lower()))
             resolve_dependencies(projects)
+            notice = self.rate.notice()
+            if notice and not any(notice in e for e in errors):
+                errors.append(notice)
             self._cache = (now, projects, errors)
             return projects, errors
 

@@ -480,6 +480,14 @@ cancelled, edit the message: no buttons, and "Answered on the page, 14:03", "All
 Check: tests with a fake Telegram: the keyboard with and without a public address; an answer
 on the page produces one `editMessageText` for that id; a second press says it was answered.
 
+Done 2026-12-20: chat and approval notices carry `thread_id` and end with the exact chat
+(`Notifier.chat_link`); an "Open chat" link button is added only when `Notifier.public_buttons`
+(https, not localhost or 127.x). `TelegramApprovals.sent` keeps the `message_id` and text of each
+approval and question; `AgentChats(on_permission_done=…)` calls `Notifier.permission_settled`,
+which closes the message with `editMessageText`. Details in
+[telegram-approvals.md](telegram-approvals.md#the-message-closes-itself-tl-19-2026-12-20);
+tests in `tests/test_tl19_telegram_close.py`.
+
 ### TL-20
 
 **Quota before he sends: the cold-cache chip and what is left** (B2, B12). Claude's prompt

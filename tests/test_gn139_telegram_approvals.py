@@ -143,8 +143,9 @@ def test_a_token_works_once_and_burns_the_other_button():
     chat.ask("p1", clock.now + 600)
     allow, deny = _datas(approvals.buttons("c1", "p1", clock.now + 600))
     assert approvals.press(_query(allow)) == DONE_ALLOWED
-    assert approvals.press(_query(allow)) == UNKNOWN      # replayed
-    assert approvals.press(_query(deny)) == UNKNOWN       # the other button went too
+    # TL-19: a replay, or the other button, answers nothing and says it was answered.
+    assert approvals.press(_query(allow)) == ANSWERED     # replayed
+    assert approvals.press(_query(deny)) == ANSWERED      # the other button went too
     assert chat.answers == [("p1", True)]
     assert approvals.waiting() == 0
 
@@ -171,7 +172,8 @@ def test_an_expired_token_does_not_answer():
     far, _ = _datas(approvals.buttons("c1", "p1", clock.now + 10 * 3600))
     clock.now += 3601
     assert approvals.press(_query(far)) == EXPIRED
-    assert approvals.press(_query(far)) == UNKNOWN       # and it was burned
+    assert approvals.press(_query(far)) == EXPIRED       # burned: still only "expired"
+    assert chat.answers == []
     assert approvals.buttons("c1", "p1", clock.now - 1) is None
 
 

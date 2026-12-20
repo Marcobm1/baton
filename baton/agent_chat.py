@@ -736,6 +736,7 @@ class AgentChats:
                  agent_sandbox_command: Callable[[str, Path, str, list[str]], list[str] | None] | None = None,
                  on_permission_wait: Callable[[dict[str, Any]], None] | None = None,
                  on_chat_event: Callable[[dict[str, Any]], None] | None = None,
+                 on_permission_done: Callable[[dict[str, Any]], None] | None = None,
                  permission_notify_after: float = 30.0,
                  quota_left: Callable[[str, str], float | None] | None = None,
                  egress_gateway: EgressGateway | None = None):
@@ -754,6 +755,8 @@ class AgentChats:
         self.agent_sandbox_command = agent_sandbox_command  # optional override for fake CLI sandbox tests
         self.on_permission_wait = on_permission_wait
         self.on_chat_event = on_chat_event
+        # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
+        self.on_permission_done = on_permission_done
         self.permission_notify_after = max(0.0, float(permission_notify_after))
         self.quota_left = quota_left            # (agent, model) -> % left of its quota window, if known
         # Opens and closes the egress routes of Confirm's containers (GN-193); created on first use.
@@ -781,7 +784,8 @@ class AgentChats:
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""
         cb = self.on_permission_wait
-        if cb is None:
+        done_cb = self.on_permission_done
+        if cb is None and done_cb is None:
             return
         delay = self.permission_notify_after
         orig_emit = chat.emit
@@ -791,7 +795,7 @@ class AgentChats:
 
         def _wrapped_emit(event_type: str, /, **data: Any) -> None:
             orig_emit(event_type, **data)
-            if event_type in ("permission", "question"):
+            if event_type in ("permission", "question") and cb is not None:
                 pid = str(data.get("id") or "")
                 if not pid:
                     return
@@ -816,6 +820,8 @@ class AgentChats:
                     with chat.cond:
                         still_waiting = chat.alive and pid in chat.pending
                     if still_waiting:
+                        # TL-19: the page sets the thread after the chat starts; read it now.
+                        payload["thread_id"] = str(getattr(chat, "_thread_id", "") or "")
                         try:
                             cb(payload)
                         except Exception as exc:
@@ -835,6 +841,12 @@ class AgentChats:
                     t = timers.pop(pid, None)
                 if t:
                     t.cancel()
+                if done_cb is not None and pid:
+                    # Emitted with `chat.cond` held: the hook must not block (it sends on a thread).
+                    try:
+                        done_cb({"chat_id": chat.id, "id": pid, "outcome": str(data.get("outcome") or "")})
+                    except Exception as exc:
+                        _log.warning("Approval closing hook failed (%s)", type(exc).__name__)
             elif event_type == "closed":
                 with tlock:
                     active = list(timers.values())

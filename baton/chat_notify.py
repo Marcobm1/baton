@@ -57,6 +57,8 @@ def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
     def info(kind: str, text: str, seconds: float = 0.0) -> dict[str, Any]:
         folder_key = str(getattr(chat, "folder_key", "") or "")
         return {"kind": kind, "chat_id": chat.id, "agent": chat.agent, "folder": chat.folder_label,
+                # TL-19: the notice links the exact chat.
+                "thread_id": str(getattr(chat, "_thread_id", "") or ""),
                 "repo": folder_key if "/" in folder_key else "", "text": text, "seconds": seconds}
 
     def fire(payload: dict[str, Any]) -> None:

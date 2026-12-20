@@ -57,7 +57,40 @@ same bot, Telegram answers HTTP 409 and Baton logs it; give Baton its own bot.
   rest of the notifier.
 
 After a press Baton answers the callback (the small toast on the phone) and
-removes the buttons from that message.
+removes the buttons from that message (since TL-19 it also says how it ended; see below).
+
+## The message closes itself (TL-19, 2026-12-20)
+
+**The exact chat.** Approval, question and chat notices carry the chat's
+`thread_id`. Their text ends with the address of that very chat
+(`/chat?agent=…&thread=…`, from `chat_approvals.thread_href`), not the bare
+`/chat`. When `BATON_PUBLIC_URL` is https and not this computer (`localhost`,
+`127.x`, `::1`), they also get an **Open chat** link button. Telegram refuses a
+button that points to a local or http address, and it then drops the whole
+message, so without a public https address there is no button, only the link
+in the text. Without a thread (local-model chats) the old "Open /chat" stays.
+
+**Closing.** When Telegram accepts the reminder, Baton keeps its
+`message_id` and text (`TelegramApprovals.sent`, in memory, the last 200). The
+chat's `permission_done` event reaches `Notifier.permission_settled`, which edits
+that message with `editMessageText`: same text, no buttons, and one line:
+
+| How it ended | Line added |
+| --- | --- |
+| Answered on the page (or on another device) | ✔️ Answered on the page, 14:03 |
+| Allow once / Deny pressed on Telegram | ✅ Allowed once, 14:03 / ⛔ Denied, 14:03 |
+| Its timer ran out | ⌛ Expired, 14:03 |
+| The turn was stopped or the chat closed | ⏹ Cancelled, 14:03 |
+
+The time is in his quiet-hours zone. A press claims the message before it
+answers the chat, so its own `permission_done` does not also close it as a page
+answer: one edit per message. The edit runs on its own thread because
+`permission_done` is emitted while the chat's lock is held. If the answer came
+while the message was still on its way, `sent` closes it at once.
+
+**A second press.** Used tokens are remembered (the last 400), so pressing a
+button of a settled message again (an old phone screen, a slow edit) answers
+nothing and says "Already answered." (or "It expired.").
 
 ## Snooze buttons on machine alerts (GN-189)
 

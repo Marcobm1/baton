@@ -86,7 +86,25 @@ def state(chat: Any | None, permission_id: str, now: float | None = None) -> str
         events = list(chat.events)
     if perm is not None and perm.expires > now:
         return PENDING
+    return ANSWERED if answered(_outcome(events, permission_id)) else EXPIRED
+
+
+def answered(outcome: str) -> bool:
+    """Whether a `permission_done` outcome means the owner answered (not a timer or a stop)."""
+    return outcome in _ANSWERED_OUTCOMES
+
+
+def _outcome(events: list[dict], permission_id: str) -> str:
     for ev in reversed(events):
         if ev.get("type") == "permission_done" and ev.get("id") == permission_id:
-            return ANSWERED if ev.get("outcome") in _ANSWERED_OUTCOMES else EXPIRED
-    return EXPIRED
+            return str(ev.get("outcome") or "")
+    return ""
+
+
+def outcome(chat: Any | None, permission_id: str) -> str:
+    """How a question ended ("allowed", "timeout", "cancelled", ...), or "" if not recorded."""
+    if chat is None:
+        return ""
+    with chat.cond:
+        events = list(chat.events)
+    return _outcome(events, permission_id)

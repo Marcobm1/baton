@@ -406,3 +406,4 @@ to these IDs; agents do not need to read it.
 - [x] [TL-17] 2026-12-20 Recurring tasks: conditions and Run now (after: TL-16)
 - [x] [TL-18] 2026-12-20 Nothing secret leaves for Telegram
   [Docs](docs/secret-scrub.md)
+- [x] [TL-19] 2026-12-20 Telegram opens the exact chat; approvals close

@@ -222,6 +222,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         agents_sandbox_image=settings.agents_sandbox_image,
         on_permission_wait=notifier.notify_permission,
         on_chat_event=notifier.notify_chat,
+        # TL-19: an answered, expired or cancelled approval closes its Telegram message.
+        on_permission_done=notifier.permission_settled,
         quota_left=chat_quota_left,
     )
     # The owner's own tools: off until he enables each one on /tools.
@@ -251,6 +253,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         telegram_approvals = TelegramApprovals(
             bot_token=settings.telegram_bot_token, chat_id=settings.telegram_chat_id,
             find_chat=agent_chats.get, lang=settings.lang,
+            # TL-19: "Allowed once, 14:03" in his zone.
+            clock_text=lambda moment: notifier.preferences.clock(moment),
             # GN-189: the Snooze buttons on machine alerts share this poller.
             on_snooze=lambda machine_id, machine_name, kind, choice: alert_snooze.apply(
                 alerts, notifier.preferences, machine_id=machine_id, kind=kind, choice=choice,

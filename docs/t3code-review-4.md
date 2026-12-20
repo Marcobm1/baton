@@ -317,6 +317,10 @@ formats, list virtualisation in JavaScript (`content-visibility` gives most of i
   writes "Thu HH:MM" when the time falls on another day, so the test failed in the last
   hour of every day (UTC on GitHub, Madrid on the PC, where it also stops a self-update).
   Fixed here.
+- A second unrelated failure, on the Windows runner only, three runs in a row (and on `main` after
+  #380): `tests/test_orchestration.py::test_live_refresh_coalesces_events_during_fetch_and_keeps_edits`
+  gives Node 10 seconds, and the runner now needs more to start it. Raised to 60 here; with it red, no
+  task of this batch could merge.
 
 ## Parked
 

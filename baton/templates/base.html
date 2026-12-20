@@ -4,6 +4,8 @@
 <html lang="{{ lang }}" class="paper-night">
 <head>
   <meta name="huo-csrf" content="{{ csrf }}">
+  {# TL-03: the build that drew this page; live.js compares it with X-Huo-Build. #}
+  <meta name="huo-build" content="{{ build_id }}" data-label="{{ t.new_version }}" data-title="{{ t.new_version_title }}">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">

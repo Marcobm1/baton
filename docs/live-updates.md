@@ -233,6 +233,36 @@ break `task-live.js`'s stream and listeners; a reload is simpler); answering eve
 error as HTML (scripts and tests read `detail`); rendering `error.html` inside
 `base.html` (it would show the form token to a visitor who is not signed in).
 
+## New version, Reload (TL-03, 2026-12-20)
+
+After a self-update an open page kept running the old JavaScript against the new
+server, and a late script (`chat-review.js`) could fail to load with no reason given.
+Now the page and the server compare builds:
+
+- **The build id** is `<commit7>-<css_v>`: the commit the process started on (`dev`
+  outside a git checkout) and the hash of the static files that already busts caches.
+  `web.build_id()` makes it once per process.
+- **Both sides carry it.** The ASGI middleware that adds `X-Huo: 1` adds
+  `X-Huo-Build` to every answer (pages, `/api/`, `/healthz`, static files), and
+  `base.html` puts the same id in `<meta name="huo-build">`.
+- **`live.js` compares them** on every same-origin `fetch`, every live refresh and
+  every `/healthz` probe. On a difference the stale pill (`.stale-code`, the one
+  "Restart to update" uses) becomes "New version · Reload"; a tap reloads, and
+  `drafts.js` keeps typed text across it. It **never reloads by itself**.
+- **Reload once.** `BatonLive.build.reloadOnce()` reloads at most once per server
+  build (`sessionStorage["huo-reloaded-build"]`) and not at all while any field has
+  unsent text or `BatonLive.hold` is active; it then just shows the pill. Without
+  `sessionStorage` it never reloads (no guard, no loop).
+- **`review-loader.js`**: when the import fails it asks `/healthz` which build runs;
+  another build means reload once or a "Reload to update" toast, otherwise the old
+  "Could not open" message.
+
+Alternatives: reloading on every mismatch (it would lose text and could loop while a
+proxy mixes old and new answers); a version endpoint polled on a timer (one more
+request; every answer already passes through the wrapper); only the commit (a
+static-file change without a commit, in development, would go unnoticed). The cost:
+one short header on every answer.
+
 ## The queue on `/tasks`
 
 `task-queue.js` used to bind its rows once and reload the page after every

@@ -236,6 +236,7 @@
         if (!response.ok || new URL(response.url, location.href).pathname !== "/healthz") {
           throw new Error("HTTP " + response.status);
         }
+        noteBuild(response);
         if (mine !== probeSeq) return false;
         recordSuccess(false, false);
         return true;
@@ -262,12 +263,83 @@
     return probeHealth(showRetrying);
   }
 
+  // ------------------------------------------- TL-03: build id, "New version"
+  // Every Huo answer carries X-Huo-Build (<commit7>-<css_v>) and the page was
+  // rendered with the same id in <meta name="huo-build">. After a self-update the
+  // two differ: this page runs old JavaScript against the new server, so the
+  // stale pill turns into "New version · Reload". It never reloads by itself;
+  // reloadOnce() (used when a late script fails to load) reloads at most once per
+  // build, and not while a field has unsent text or a page script holds the page.
+  var buildMeta = document.querySelector('meta[name="huo-build"]');
+  var pageBuild = buildMeta ? buildMeta.content : "";
+  var serverBuild = "";
+  var RELOADED_KEY = "huo-reloaded-build";
+
+  function unsentText() {
+    var fields = document.querySelectorAll("input, textarea, select");
+    if (Array.prototype.some.call(fields, changed)) return true;
+    return holds.some(function (fn) {
+      try { return Boolean(fn()); } catch (err) { console.error("Live hold failed", err); return false; }
+    });
+  }
+
+  function showNewVersion() {
+    if (!buildMeta) return;
+    var pill = document.querySelector(".stale-code");
+    if (!pill) {
+      pill = document.createElement("a");
+      pill.className = "stale-code";
+      pill.href = location.href;
+      (document.querySelector("main") || document.body).insertAdjacentElement("beforebegin", pill);
+    }
+    if (pill.hasAttribute("data-new-build")) return;
+    pill.setAttribute("data-new-build", serverBuild);
+    pill.textContent = buildMeta.getAttribute("data-label") || "New version · Reload";
+    pill.title = buildMeta.getAttribute("data-title") || "";
+    pill.setAttribute("role", "button");
+    pill.addEventListener("click", function (event) {
+      event.preventDefault();
+      location.reload();   // the person chose it: drafts.js keeps typed text
+    });
+  }
+
+  function noteBuild(response) {
+    var build = response && response.headers && response.headers.get("X-Huo-Build");
+    if (!build || !pageBuild || build === pageBuild) return;
+    serverBuild = build;
+    showNewVersion();
+  }
+
+  function reloadOnce() {
+    var target = serverBuild || "unknown";
+    if (unsentText()) { showNewVersion(); return false; }
+    try {
+      if (sessionStorage.getItem(RELOADED_KEY) === target) { showNewVersion(); return false; }
+      sessionStorage.setItem(RELOADED_KEY, target);
+    } catch (err) {
+      console.warn("Reload guard unavailable:", err && err.name);
+      showNewVersion();
+      return false;   // without the guard a reload could loop
+    }
+    location.reload();
+    return true;
+  }
+
+  api.build = {
+    page: function () { return pageBuild; },
+    server: function () { return serverBuild; },
+    // True once an answer came from another build than the one that drew this page.
+    outdated: function () { return Boolean(serverBuild) && serverBuild !== pageBuild; },
+    reloadOnce: reloadOnce,
+  };
+
   // Observe same-origin fetches from page scripts (models, machines, chat, queue...).
   window.fetch = function (input, init) {
     var req = rawFetch(input, init);
     if (!isSameOrigin(input)) return req;
     req.then(function (response) {
       if (unloading) return;
+      noteBuild(response);
       if (response.status >= 500) recordFailure(false);
       else recordSuccess(true, false);
     }, function (err) {
@@ -738,6 +810,7 @@
     return rawFetch(url.href, {credentials: "same-origin", cache: "no-store", headers: headers,
                                signal: controller ? controller.signal : undefined})
       .then(function (response) {
+        noteBuild(response);
         // A redirect elsewhere (the sign-in page) is not this page.
         if (response.status === 304 && headers["If-None-Match"] &&
             new URL(response.url, location.href).pathname === url.pathname) return null;

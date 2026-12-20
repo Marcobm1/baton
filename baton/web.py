@@ -93,6 +93,12 @@ THERMAL_CHECK_SECONDS = 5
 _STATIC_V: str | None = None
 
 
+def build_id(commit: str, static_version: str) -> str:
+    """`<commit7>-<css_v>`; "dev" stands in for the commit outside a git checkout."""
+    short = commit[:7] if re.fullmatch(r"[0-9a-f]{7,40}", commit or "") else "dev"
+    return f"{short}-{static_version}"
+
+
 def _static_version() -> str:
     """Hash static CSS/JS/icons once per process for cache-busting query strings."""
     global _STATIC_V
@@ -442,6 +448,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
+    # TL-03: the build this process serves, <commit7>-<css_v>. Pages carry it in
+    # <meta name="huo-build"> and every answer in X-Huo-Build, so a page left open
+    # across a self-update sees that the server moved on (static/live.js).
+    templates.env.globals["build_id"] = build_id(updater.running, templates.env.globals["css_v"])
     # GN-112 / GN-155: "Needs you" badge + "Next for you" share one DB read per request.
     from jinja2 import pass_context
 
@@ -658,9 +668,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
     _version_q = f"v={static_v}".encode("ascii")
+    _build = templates.env.globals["build_id"].encode("ascii")
 
     class _StaticCacheAndMarkerMiddleware:
-        """Pure-ASGI middleware: adds X-Huo: 1 (GN-118) and immutable Cache-Control on
+        """Pure-ASGI middleware: adds X-Huo: 1 (GN-118), X-Huo-Build (TL-03) and immutable Cache-Control on
         versioned static assets and self-hosted fonts without BaseHTTPMiddleware overhead."""
 
         def __init__(self, asgi_app):
@@ -680,6 +691,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                 if message["type"] == "http.response.start":
                     headers = list(message.get("headers") or [])
                     headers.append((b"x-huo", b"1"))
+                    headers.append((b"x-huo-build", _build))   # TL-03
                     if is_static and message.get("status") == 200:
                         cc = b"public, max-age=31536000, immutable" if is_versioned else b"no-cache"
                         headers = [h for h in headers if h[0].lower() != b"cache-control"]

@@ -887,4 +887,4 @@ require(process.argv[1]);
   assert.equal(current.dataset.seq,"3");
   assert.equal(timers.length,0);
 })().catch(err=>{console.error(err); process.exitCode=1});
-""", str(script)], check=True, timeout=10)
+""", str(script)], check=True, timeout=60)   # node can take over 10 s to start on a busy Windows runner

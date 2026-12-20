@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Review execution signals on consented real cases"
-updated: 2026-12-18
-updated_by: antigravity
+next: "A failed action stays in the app"
+updated: 2026-12-20
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -22,6 +22,40 @@ links:
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Level with T3 Code (TL)
+- [ ] [TL-01] A failed action stays in the app
+  [Plan](docs/t3code-review-4.md#tl-01)
+  Recommended: claude-code, opus, high
+- [ ] [TL-02] Chat Markdown that keeps up
+  [Plan](docs/t3code-review-4.md#tl-02)
+  Recommended: claude-code, opus, medium
+- [ ] [TL-04] Overlays that move and phone sheets
+  [Plan](docs/t3code-review-4.md#tl-04)
+  Recommended: claude-code, opus, high
+- [ ] [TL-03] Build id and "New version, Reload"
+  [Plan](docs/t3code-review-4.md#tl-03)
+  Recommended: claude-code, opus, medium
+- [ ] [TL-08] The Ctrl+K palette becomes the action layer
+  [Plan](docs/t3code-review-4.md#tl-08)
+  Recommended: claude-code, opus, high
+- [ ] [TL-05] GitHub reads that survive a blip
+  [Plan](docs/t3code-review-4.md#tl-05)
+  Recommended: claude-code, opus, medium
+- [ ] [TL-07] One stream helper with a silence watchdog
+  [Plan](docs/t3code-review-4.md#tl-07)
+  Recommended: claude-code, opus, high
+- [ ] [TL-06] Sliding sign-in
+  [Plan](docs/t3code-review-4.md#tl-06)
+  Recommended: claude-code, opus, high
+- [ ] [GN-229] Needs-you counts only pull requests still open
+  [Checks](docs/task-notes.md#gn-229)
+  Recommended: claude-code, opus, high
+- [ ] [TL-09] After a restart, finish the work
+  [Plan](docs/t3code-review-4.md#tl-09)
+  Recommended: claude-code, opus, high
+- [ ] [TL-10] Boot check and rollback after a self-update
+  [Plan](docs/t3code-review-4.md#tl-10)
+  Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
   Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
@@ -121,16 +155,13 @@ links:
 - 2026-12-16 (Marco): the anti-CSRF form tokens are kept in files in the data folder (`csrf-token`, `login-csrf-token`) so a restart does not break open pages; delete a file to get a new token.
 - 2026-12-16 (Marco): the local AI gets its own folder, Desktop\IA-local, a local git repository (no GitHub token); there write_file and run_command run without asking; its commands get internet only when he turns it on for a conversation.
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
-- 2026-12-13 (Marco, Claude's recommendation): LE-06: `python run` blocks run on this PC in a Docker container with no network, named by position and hash, never sent as code; not ready means Copy ([docs](docs/learning.md#runnable-python-blocks-le-07-2026-12-13)).
 - 2026-12-13 (claude-code, Marco's DS-02): Paper and Night are Huo's only theme; every colour lives in `static/paper-night.css`, a test fails on any other ([docs](docs/design.md#paper-and-night-on-every-page-ds-02-2026-12-13)).
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
-- 2026-12-13 (Marco): Learn section: content in a private folder outside Baton, Spanish with English terms, NumPy pilot first, open exercises corrected in the chat ([docs](docs/learning.md#decisions-marco-2026-12-13)).
-- 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 
 ## Log
+- 2026-12-20 (claude): Fourth study of T3 Code: 11 tasks in the map, the rest in [the plan](docs/t3code-review-4.md).
 - 2026-12-18 (antigravity): Learn library priority tiers (`high`/`medium`/`low`), Highlights (`/learn/library`) landing view, folded Reference & archive (`<details>`) auto-opening on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16 (codex): Chat owns its viewport, with a foldable history column and a centred start screen.
 - 2026-12-16 (claude): Form tokens survive restarts (a self-update made open pages' saves fail with 403, silently in the chat); the plan's Clear button restores the plan and says so when the save fails.
 - 2026-12-16 (claude): Local chat plan fixed (sent to the model each turn, `update_plan` with `[]` clears it, Clear button); tools cut off by Stop saved as failed; replace_messages keeps each message's time; local AI folder with full access and an internet switch.
 - 2026-12-16 (antigravity): Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
-- 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).

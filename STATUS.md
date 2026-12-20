@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: A retry is told what the reviewer found
 updated: 2026-12-20
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -33,6 +33,18 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [AO-04] A task asks him a question while it runs (after: AO-03)
   [Plan](docs/agents-plan.md#ao-04)
+  Recommended: claude-code, opus, high
+- [ ] [AO-02] A follow-up resumes the agent's own session
+  [Plan](docs/agents-plan.md#ao-02)
+  Recommended: claude-code, opus, high
+- [ ] [AO-07] Plan first, approve on the phone (after: AO-02)
+  [Plan](docs/agents-plan.md#ao-07)
+  Recommended: claude-code, opus, high
+- [ ] [AO-05] What each task cost
+  [Plan](docs/agents-plan.md#ao-05)
+  Recommended: claude-code, opus, high
+- [ ] [AO-06] Who delivers working code (after: AO-05)
+  [Plan](docs/agents-plan.md#ao-06)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
@@ -139,9 +151,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
 - 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.
 - 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.
 - 2026-12-20 (claude): agents and orchestrator plan (five readers); first AO tasks in the map.
 - 2026-12-20 (claude-code): TL-20: `ContextState.note_cache`/`cache_answered`/`cache_state`, cache on Claude's `done` and in `chat_threads.cache`, `baton/chat_quota.py`, `GET /api/chat-quota`, two composer chips; `tests/test_tl20_cold_cache.py`.
 - 2026-12-20 (claude-code): TL-19: `thread_id` in chat/approval notices, `Notifier.chat_link`/`open_chat_row`/`permission_settled`, `TelegramApprovals.sent`/`settle` (`editMessageText`), `AgentChats(on_permission_done=…)`; `tests/test_tl19_telegram_close.py`.
-- 2026-12-20 (claude-code): TL-18: `baton/secret_scrub.py` (`scrub`), called once in `Notifier.send_sync` over title, body and Telegram HTML; `tests/test_secret_scrub.py`.

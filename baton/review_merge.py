@@ -16,7 +16,7 @@ from .github import GitHubError, through_blips
 from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, parse_rating, review_verdict
-from .status_merge import STATUS_FILES, clashing_ids, merge_status
+from .status_merge import STATUS_FILES, MapMergeError, clashing_ids, merge_status
 from .task_models import catalog
 from .task_store import Cancelled, ChecksFailed, LeftOpen, Task, pr_number
 
@@ -349,7 +349,11 @@ def sync_with_base(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str
         if other:
             more = f" and {len(other) - 5} more" if len(other) > 5 else ""
             raise LeftOpen(f"it has merge conflicts with {task.base} in {', '.join(other[:5])}{more}")
-        merged = merge_status(base, ours, theirs)
+        try:
+            merged = merge_status(base, ours, theirs, owner_tag=getattr(runner, "owner_tag", "(Owner)"))
+        except MapMergeError as exc:   # stop before pushing: a fix round cannot help (AO-24)
+            raise LeftOpen(f"Baton's merge of {task.base} into STATUS.md broke the task map, so it "
+                           f"pushed nothing ({str(exc)[:300]})") from exc
         for name, text in merged.files.items():
             target = wt / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -360,7 +364,9 @@ def sync_with_base(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str
         renamed = ", ".join(f"{old} -> {new}" for old, new in merged.renames.items())
         what = " and ".join(x for x in ("conflicts in " + ", ".join(conflicted) if conflicted else "",
                                          f"renamed new task IDs taken on {task.base}: {renamed}"
-                                         if renamed else "") if x)
+                                         if renamed else "",
+                                         "repaired the map: " + "; ".join(merged.repairs)
+                                         if merged.repairs else "") if x)
         message = (f"Merge {task.base} into {task.branch}\n\nBaton kept {task.base}'s STATUS.md and "
                    f"archives and re-applied this task's own lines ({what}), then compacted them.")
         runner._write_git(task, repo_dir, *ident, "commit", "-m", message, cwd=wt)

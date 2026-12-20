@@ -18,6 +18,10 @@ and the task's own edits are re-applied on top of it:
   number, in every line the task added (GN-71's GN-72 clashed with main's).
 
 Then ``compact`` trims the sections to their caps, like ``baton status compact``.
+Last, the merged map goes through the queue's strict parser (AO-24): when both
+sides passed it and the merge does not, a detail line left without its task
+that copies a line of a removed entry is dropped; anything else raises
+``MapMergeError`` naming the line, so nothing broken is pushed.
 Pure text in, text out: the git side lives in ``review_merge.sync_with_base``.
 """
 
@@ -28,8 +32,11 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Callable
 
+from .map_guard import _BARE, _file_index, _strict_error
 from .status import DECISIONS_ARCHIVE, HISTORY_ARCHIVE, TASKS_ARCHIVE
+from .status_check import _file_lines
 from .status_compact import compact
+from .task_map import DEFAULT_OWNER_TAG
 
 STATUS_FILE = "STATUS.md"
 STATUS_FILES = (STATUS_FILE, TASKS_ARCHIVE, DECISIONS_ARCHIVE, HISTORY_ARCHIVE)
@@ -43,12 +50,18 @@ _ANY_ID = re.compile(r"(?<![A-Za-z0-9-])([A-Z][A-Z0-9]{0,3})-(\d{1,4})(?!\d)")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}\s+")
 _FM_KEY = re.compile(r"^([A-Za-z_][\w-]*):(.*)$")
 _MARK = chr(0)   # starts the placeholders left where deleted lines were; never in a real line
+MAX_ORPHANS = 20  # orphan lines the guard drops from one merged map before giving up
+
+
+class MapMergeError(ValueError):
+    """The merged STATUS.md fails the queue's strict parser and cannot be repaired safely."""
 
 
 @dataclass
 class StatusMerge:
     files: dict[str, str] = field(default_factory=dict)    # relative path -> merged text
     renames: dict[str, str] = field(default_factory=dict)  # task ID on the branch -> new ID
+    repairs: list[str] = field(default_factory=list)       # what the map guard fixed, one line each
 
 
 # ------------------------------------------------------------------ task IDs
@@ -219,11 +232,30 @@ def _delete(out: list[str], fresh: list[bool], base: list[str], i1: int, i2: int
         out[pick:pick + n] = [mark]
         fresh[pick:pick + n] = [False]
         return
-    for line in block:                  # main moved things around: only lines without doubt
-        if line.strip() and base.count(line) == 1 and out.count(line) == 1:
+    # Main moved things around. A task entry wholly inside the block goes whole,
+    # found by its ID: line by line, a detail line that repeats in other entries
+    # ("Recommended: claude-code, opus, high") would stay behind without its task
+    # line (AO-24, PR #414).
+    covered: set[int] = set()
+    for tid, (s, e) in _entries(base).items():
+        if not (i1 <= s and e <= i2):
+            continue
+        covered.update(range(s, e))
+        span = _entries(out).get(tid)
+        if span is not None:
+            _cut(out, fresh, span[0], span[1], mark)
+    for i in range(i1, i2):             # the rest: only lines without doubt
+        line = base[i]
+        if i not in covered and line.strip() and base.count(line) == 1 and out.count(line) == 1:
             k = out.index(line)
-            out[k:k + 1] = [] if mark in out else [mark]
-            fresh[k:k + 1] = [] if mark in out else [False]
+            _cut(out, fresh, k, k + 1, mark)
+
+
+def _cut(out: list[str], fresh: list[bool], a: int, b: int, mark: str) -> None:
+    """Remove ``out[a:b]``; the first cut for ``mark`` leaves it in their place."""
+    keep = [] if mark in out else [mark]
+    out[a:b] = keep
+    fresh[a:b] = [False] * len(keep)
 
 
 def _new_lines(block: list[str], out: list[str]) -> list[str]:
@@ -334,11 +366,61 @@ def merge_text(base: str, ours: str, theirs: str, rename: Callable[[str], str] =
     return newline.join(lines) + (newline if trailing and lines else "")
 
 
+def _removed_details(merged: list[str], *sides: str) -> set[str]:
+    """Detail lines of task entries that some side has and the merged map no longer has."""
+    kept = set(_entries(merged))
+    found: set[str] = set()
+    for text in sides:
+        lines = text.splitlines()
+        for tid, (s, e) in _entries(lines).items():
+            if tid not in kept:
+                found.update(x.strip() for x in lines[s + 1:e] if x.strip())
+    return found
+
+
+def guard_map(merged: str, archive: str, base: str, ours: str, theirs: str, *,
+              ours_archive: str = "", theirs_archive: str = "",
+              owner_tag: str = DEFAULT_OWNER_TAG) -> tuple[str, list[str]]:
+    """``merged`` as the queue's strict parser accepts it, and the repairs made.
+
+    Only a merge that broke the map is touched: when either side already fails
+    the parser, ``merged`` comes back as it is. An indented line the parser finds
+    without its task, that copies a detail line of an entry the merge removed, is
+    dropped; any other failure raises ``MapMergeError`` with the file's line."""
+    if not _strict_error(merged, owner_tag, archive):
+        return merged, []
+    if _strict_error(ours, owner_tag, ours_archive) or _strict_error(theirs, owner_tag, theirs_archive):
+        return merged, []               # not the merge's fault: the checks say so as before
+    removed = _removed_details(merged.splitlines(), base, ours, theirs)
+    repairs: list[str] = []
+    for _ in range(MAX_ORPHANS):
+        error = _strict_error(merged, owner_tag, archive)
+        if not error:
+            return merged, repairs
+        m = _BARE.match(error)
+        lines = merged.splitlines(keepends=True)
+        at = _file_index(merged, int(m.group(1))) if m else None
+        if at is None or not 0 <= at < len(lines):
+            break
+        line = lines[at]
+        if not (line[:1].isspace() and line.strip() in removed):
+            break
+        del lines[at]
+        merged = "".join(lines)
+        repairs.append(f"dropped line {at + 1} ({line.strip()[:60]}), left without its task "
+                       "from an entry the merge removed")
+    error = _strict_error(merged, owner_tag, archive)
+    raise MapMergeError(f"the merged STATUS.md map is not valid: {_file_lines(error, merged)}")
+
+
 def merge_status(base: dict[str, str], ours: dict[str, str], theirs: dict[str, str],
-                 *, today: str | None = None) -> StatusMerge:
+                 *, today: str | None = None, owner_tag: str = DEFAULT_OWNER_TAG) -> StatusMerge:
     """Merge STATUS.md and its archives. Each dict maps names from ``STATUS_FILES`` to
     their text at the merge base, on the task's branch and on the base branch
-    ("" or missing when the file does not exist there)."""
+    ("" or missing when the file does not exist there).
+
+    Raises ``MapMergeError`` when the merged map fails the strict parser, both
+    sides passed it, and ``guard_map`` cannot repair it."""
     renames = clashing_ids(base, ours, theirs)
     rename = _renamer(renames)
     result = StatusMerge(renames=renames)
@@ -360,4 +442,12 @@ def merge_status(base: dict[str, str], ours: dict[str, str], theirs: dict[str, s
         if done.changed:
             result.files[STATUS_FILE] = done.status
             result.files.update(done.files)
+        status = result.files[STATUS_FILE]
+        guarded, result.repairs = guard_map(
+            status, result.files.get(TASKS_ARCHIVE, ""), base.get(STATUS_FILE, ""),
+            ours.get(STATUS_FILE, ""), theirs.get(STATUS_FILE, ""),
+            ours_archive=ours.get(TASKS_ARCHIVE, ""), theirs_archive=theirs.get(TASKS_ARCHIVE, ""),
+            owner_tag=owner_tag)
+        if guarded != status:
+            result.files[STATUS_FILE] = guarded
     return result

@@ -167,6 +167,11 @@ class Task:
     agent_session: str = ""
     # AO-02: the task whose session this run resumed ("" = it started from the whole prompt).
     resumed_from: str = ""
+    # AO-07: "Plan first": stage one plans read-only, stage two runs once the owner approves.
+    plan_first: bool = False
+    # AO-07: {"state", "rounds": [{"text", "at", "note"}], "deadline", "decided_at", "via",
+    # "outside"} (`task_plan.py`). The plans are the agent's words: hostile input, escaped.
+    plan: dict = field(default_factory=dict)
 
     @property
     def finished(self) -> bool:
@@ -280,6 +285,8 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         questions=_json_list(row["questions"] if "questions" in row.keys() else ""),
         agent_session=(row["agent_session"] if "agent_session" in row.keys() else "") or "",
         resumed_from=(row["resumed_from"] if "resumed_from" in row.keys() else "") or "",
+        plan_first=bool(row["plan_first"]) if "plan_first" in row.keys() else False,
+        plan=_json_dict(row["plan"] if "plan" in row.keys() else ""),
     )
 
 
@@ -287,8 +294,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions, agent_session, resumed_from
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions, agent_session, resumed_from, plan_first, plan
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -337,7 +344,9 @@ ON CONFLICT(id) DO UPDATE SET
     reports = excluded.reports,
     questions = excluded.questions,
     agent_session = excluded.agent_session,
-    resumed_from = excluded.resumed_from"""
+    resumed_from = excluded.resumed_from,
+    plan_first = excluded.plan_first,
+    plan = excluded.plan"""
 
 
 class TaskStore:
@@ -556,15 +565,17 @@ class TaskStore:
 
         A cheap pre-filter for the "Needs you" badge drawn on every page: unmerged
         pull requests still open (not merged, not closed: GN-229), owner checkpoints and
-        running tasks with a question open (AO-04). `task_card.needs_owner` has the last word."""
+        running tasks with a question open (AO-04) or a plan to approve (AO-07).
+        `task_card.needs_owner` has the last word."""
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
             rows = conn.execute(
-                "SELECT id, repo, title, status, pr_url, merged, message, created_at, finished_at, questions "
+                "SELECT id, repo, title, status, pr_url, merged, message, created_at, finished_at, questions, plan "
                 "FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0 AND pr_closed = 0) "
                 "OR (status = 'queued' AND message LIKE 'Waiting at an owner checkpoint%') "
                 # json.dumps writes `"state": "pending"`; a quote inside a text comes escaped.
                 "OR (status = 'running' AND questions LIKE '%\"state\": \"pending\"%') "
+                "OR (status = 'running' AND plan LIKE '%\"state\": \"waiting\"%') "
                 "ORDER BY created_at DESC").fetchall()
         return [
             Task(
@@ -581,6 +592,7 @@ class TaskStore:
                 finished_at=r["finished_at"],
                 merged=bool(r["merged"]),
                 questions=_json_list(r["questions"]),
+                plan=_json_dict(r["plan"]),
             )
             for r in rows
         ]
@@ -666,6 +678,8 @@ class TaskStore:
             json.dumps(task.questions) if task.questions else "",
             task.agent_session,
             task.resumed_from,
+            1 if task.plan_first else 0,
+            json.dumps(task.plan) if task.plan else "",
         )
         conn.execute(_UPSERT_SQL, params)
         try:

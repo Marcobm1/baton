@@ -745,6 +745,63 @@ class Notifier:
             remember = lambda message_id, text: approvals.question_sent(task_id, qid, message_id, text)  # noqa: E731
         self.send_async(title, body, severity="warn", reply_markup=markup, on_telegram_message=remember)
 
+    def format_task_plan(self, task: Any, plan: dict[str, Any], *, buttons: bool) -> tuple[str, str]:
+        """AO-07: a "Plan first" task's plan to approve; the plan is labelled as the agent's."""
+        from .task_plan import TELEGRAM_PLAN
+
+        es = self.lang == "es"
+        agent = str(getattr(task, "agent", "") or "Agent")
+        number = int(plan.get("round") or 1)
+        title = (f"📝 {self.app_name} · Plan por aprobar · {agent}" if es
+                 else f"📝 {self.app_name} · Plan to approve · {agent}")
+        if number > 1:
+            title += f" · {number}"
+        text = str(plan.get("text") or "")
+        if len(text) > TELEGRAM_PLAN:
+            text = text[:TELEGRAM_PLAN].rstrip() + ("\n… (el resto, en la página)" if es else "\n… (the rest is on the page)")
+        until = time.strftime("%H:%M", time.localtime(float(plan.get("deadline") or 0)))
+        where = self.task_url(task)
+        lines = [f"{'Tarea' if es else 'Task'}: {getattr(task, 'title', '')}"[:200],
+                 "Plan del agente, sin comprobar:" if es else "The agent's plan, unchecked:", text, "",
+                 (f"Espera hasta las {until}; después la tarea se para sin cambiar nada." if es
+                  else f"Waits until {until}; then the task stops without changing anything.")]
+        if buttons:
+            lines.append(f"Aprueba o cancela aquí; para cambiarlo, escribe una nota en {where}" if es
+                         else f"Approve or cancel here; to change it, write a note at {where}")
+        else:
+            lines.append(f"Decide en {where}" if es else f"Decide at {where}")
+        return title, "\n".join(lines)
+
+    def on_task_plan(self, task: Any, plan: dict[str, Any], event: str) -> None:
+        """Hook for `Runner.on_plan` (AO-07): send a plan to approve, close a decided one.
+
+        Sent like the notices that need a look (also under "failures only"), never for a
+        muted repo. The text passes the TL-18 scrub in `send_sync`."""
+        from .task_plan import round_id
+
+        task_id = str(getattr(task, "id", "") or "")
+        rid = round_id(int(plan.get("round") or 1))
+        if event == "settled":
+            if self.approvals is not None:
+                self.approvals.settle_question(task_id, rid, str(plan.get("how") or "ended"))
+            return
+        if not self.configured or not self.notify_tasks:
+            return
+        if not self.preferences.allows_task("failed", str(getattr(task, "repo", "") or "")):
+            return
+        markup = None
+        if self.approvals is not None and self.telegram_ready:
+            try:
+                markup = self.approvals.plan_buttons(task_id, rid, float(plan.get("deadline") or 0))
+            except Exception as exc:
+                _log.warning("Could not add the Telegram plan buttons (%s)", type(exc).__name__)
+        title, body = self.format_task_plan(task, plan, buttons=markup is not None)
+        remember = None
+        if self.approvals is not None:
+            approvals = self.approvals
+            remember = lambda message_id, text: approvals.question_sent(task_id, rid, message_id, text)  # noqa: E731
+        self.send_async(title, body, severity="warn", reply_markup=markup, on_telegram_message=remember)
+
     @staticmethod
     def _titles(tasks: list[Any]) -> str:
         out = ", ".join(f"«{str(getattr(t, 'title', '') or '')[:60]}»" for t in tasks[:3])

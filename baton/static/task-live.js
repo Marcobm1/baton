@@ -63,6 +63,8 @@
   const noStep = root.dataset.noStep || "";
   // AO-04: questions from the agent are drawn by the server; a new or settled one reloads.
   const questionsSig = root.dataset.questionsSig || "";
+  // AO-07: a plan arriving or decided is drawn by the server too.
+  const planSig = root.dataset.planSig || "";
   const noProgress = root.dataset.noProgress || "";
 
   const statusEl = document.getElementById("task-status");
@@ -435,6 +437,15 @@
       return;
     }
     lastStatus = data.status || lastStatus;
+    if ("plan_sig" in data && (data.plan_sig || "") !== planSig) {
+      // Not while he is writing a note for the plan: the next update tries again.
+      const writing = document.activeElement && document.activeElement.closest &&
+        document.activeElement.closest("#task-plan");
+      if (!writing) {
+        reload();
+        return;
+      }
+    }
     if ("questions_sig" in data && (data.questions_sig || "") !== questionsSig) {
       // Not while he is typing an answer: the next update tries again.
       const typing = document.activeElement && document.activeElement.closest &&

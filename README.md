@@ -303,6 +303,14 @@ trade-off: they still start in the task's own worktree, but nothing stops them
 from writing elsewhere or using the network, so send them only tasks you wrote
 (see [`docs/auto-merge.md`](docs/auto-merge.md)).
 
+**Plan first** (Claude Code and Codex, in a repository): the agent first plans
+read-only (`claude -p --permission-mode plan`, `codex exec -s read-only`) and Baton
+checks that nothing in the worktree changed. The plan waits on the task page and in
+Telegram: Approve, Change (a note; it plans again in the same session) or Cancel.
+Only after Approve does the same session go on with the usual permissions. After
+four hours without an answer the task stops, unchanged
+([docs/agents-plan.md](docs/agents-plan.md#ao-07)).
+
 For a local Claude Code, Codex or Gemini task, choose a model and then its
 reasoning effort. Both lists come from the installed CLI and are cached for ten
 minutes. For Gemini, `agy models` lists one slug per model and level

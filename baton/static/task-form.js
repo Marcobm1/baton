@@ -35,6 +35,17 @@ function setAgent() {
     setOpenCodeWarning();
   }
   setEfforts();
+  setPlanFirst();
+}
+
+// AO-07: "Plan first" only for the agents that can plan read-only, never in a work folder.
+const planFirst = document.querySelector("#plan-first");
+function setPlanFirst() {
+  if (!planFirst) return;
+  const box = planFirst.querySelector("input");
+  const inFolder = form.elements.repo && form.elements.repo.value.startsWith("folder:");
+  planFirst.hidden = inFolder || !planFirst.dataset.agents.split(",").includes(selectedAgent());
+  box.disabled = planFirst.hidden;
 }
 
 // A work folder has no repository: no pull request, so nothing to review or

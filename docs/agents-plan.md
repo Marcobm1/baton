@@ -304,6 +304,38 @@ and lists where the change departs from it; the task page shows "Files not in th
 Check: a fake CLI in plan mode: no write in stage one; stage two does not start before
 Approve; Change produces a second plan.
 
+Done (2026-12-20, claude-code). `baton/task_plan.py` holds the stages, the prompts and the
+decisions; `Runner._run_plan_first` runs them in the task's own worktree. A "Plan first"
+box on New task (Claude Code and Codex in a repository; refused for other agents and work
+folders; never for inbox or managed tasks) sets `tasks.plan_first`. Stage one runs Claude
+Code with `--permission-mode plan` and Codex with `-s read-only` (a resumed Codex gets
+`-c sandbox_mode="read-only"`, because `codex exec resume` has no `-s`). The prompt puts
+the plan-first rules before the task's usual prompt and asks for the plan between
+`BATON_PLAN_BEGIN` and `BATON_PLAN_END`; for Claude Code, its `ExitPlanMode` call counts
+first. After the run, `git status` must be empty: any change stops the task before
+anything runs with full permissions. The plan goes to `tasks.plan` (its rounds, the
+state, the deadline, who decided) and waits:
+
+- Approve (page or Telegram) resumes the plan's session (AO-02's `--resume`) with the
+  task's usual full permissions and "The owner approved your plan"; with no session, or
+  when the CLI refuses it, the whole prompt runs with the approved plan in it.
+- Change (page only: it needs his note) resumes the session still read-only with the
+  note; the second plan waits again. Four plans at most, then only Approve or Cancel.
+- Cancel is the task's own cancel. After four hours without an answer the task stops as
+  cancelled; nothing was changed.
+
+Each decision names its round, so an old page or Telegram message never approves a
+newer plan. The run keeps its slot (and its repository) while it waits: the plan was
+made on that worktree. A restart while it waits ends the run ("Interrupted"); its
+continuation (automatic or "Continue from the branch") plans first again, and
+`agent_session.can_resume` never resumes a session that only planned. The reviewer gets
+the approved plan and a "Departs from the plan:" section to fill; the task page lists
+the committed files the plan never names ("Files not in the plan", STATUS.md aside).
+Needs you counts a waiting plan (`<id>:plan-<round>`). Not checked with the real CLIs
+yet: how Claude Code's `-p` handles `ExitPlanMode`, and whether a session started in
+plan or read-only mode really gets full permissions when resumed (a live check).
+Tests: `tests/test_ao07_plan_first.py`.
+
 ### AO-08
 
 **An agent asks for a worker; he approves on the phone** (H-01, J-08, H-07). In T3 Code a

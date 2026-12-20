@@ -125,6 +125,9 @@ def can_resume(task: Task, parent: Task | None) -> bool:
         return False
     if parent.agent != task.agent or not valid(parent.agent_session) or parent.untrusted or parent.policy_key:
         return False
+    if parent.plan_first and (parent.plan or {}).get("state") != "approved":
+        # AO-07: that session only ever planned, read-only; going on must not skip the approval.
+        return False
     if parent.repo.casefold() != task.repo.casefold():
         return False
     if is_task_branch(task.start_from) and parent.branch != task.start_from:

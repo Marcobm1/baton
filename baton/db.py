@@ -638,6 +638,12 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "resumed_from" not in cols:
         # AO-02: the task whose agent session this run resumed ("" = none).
         conn.execute("ALTER TABLE tasks ADD COLUMN resumed_from TEXT NOT NULL DEFAULT ''")
+    if "plan_first" not in cols:
+        # AO-07: a read-only plan first, run only after the owner approves it (1 = asked for).
+        conn.execute("ALTER TABLE tasks ADD COLUMN plan_first INTEGER NOT NULL DEFAULT 0")
+    if "plan" not in cols:
+        # AO-07: its plans and the owner's decision (JSON, `task_plan.py`; "" = none yet).
+        conn.execute("ALTER TABLE tasks ADD COLUMN plan TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
                  "WHERE recurring != ''")
     rt_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_templates)")}

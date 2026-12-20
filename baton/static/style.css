@@ -694,6 +694,12 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
   overflow-wrap: anywhere; font-size: var(--fs-sm); background: var(--panel-2); border-radius: var(--radius-sm); }
 /* Mark a Next item as done (already done, or no longer needed). */
 .inline-form { display: inline-flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin: 0; }
+/* AO-07: the plan to approve on the task page; the note box takes the row. */
+.plan-actions { display: grid; gap: .5rem; margin-top: .6rem; }
+.plan-change { display: grid; gap: .4rem; justify-items: start; }
+.plan-change textarea { width: 100%; box-sizing: border-box; }
+.plan-earlier .plan-round { margin-top: .6rem; }
+.plan-first-box { display: block; margin: .4rem 0; }
 /* GN-226: an agent's queue held by its usage limit (Tasks). */
 .quota-hold-actions { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; margin-top: .35rem; }
 /* TL-16: Tasks > Recurring. */

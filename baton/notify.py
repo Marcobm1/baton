@@ -33,6 +33,7 @@ from .fix_round import TITLE_PREFIX, fix_failed
 from .notify_preferences import META_KEY, NotificationPreferences
 from .notify_report import BUDGET, DEFAULT_STYLE, STYLES, build_plain_html, fit_task_html
 from .plain_report import PlainReports
+from .secret_scrub import scrub
 
 STYLE_KEY = "notify_style"
 # Alerts that carry a log line and the fix to follow need more than 400 characters (GN-103).
@@ -370,10 +371,14 @@ class Notifier:
         """Send to all configured channels synchronously. Returns `(any_ok, messages)`.
 
         `telegram_html` replaces title + body on Telegram only (HTML parse mode);
-        the webhook always gets the short plain title and body. Approvals bypass
+        the webhook always gets the short plain title and body. Every text is
+        passed through `secret_scrub.scrub` first (TL-18). Approvals bypass
         quiet hours; other Telegram deliveries check the clock here after any rewrite."""
         if not self.configured:
             return False, ["No notification channels configured."]
+        # TL-18: the one gate every notice passes; keys an agent saw never leave.
+        title, body = scrub(title), scrub(body)
+        telegram_html = scrub(telegram_html) if telegram_html else telegram_html
         results: list[str] = []
         any_ok = False
         with self._client_factory() as client:

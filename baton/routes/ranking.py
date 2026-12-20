@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import evidence, quotas, ranking_view
+from .. import evidence, quotas, ranking_view, run_record
 from ..ranking import CRITERIA, historical_score
 from .deps import CTX, AppContext
 
@@ -34,6 +34,7 @@ def ranking_page(request: Request, origin: Literal["all", "delegation", "task"] 
         stats=ranking_view.summary(rows, jobs, view),
         pending_count=len(ranking_view.job_list(jobs, "pending", model)),
         jobs=ranking_view.paginate(listed, page_number, ranking_view.PER_PAGE_JOBS),
+        costs=run_record.by_agent(ctx.store.dir),   # AO-05: what tasks cost, per agent and model
     )
 
 

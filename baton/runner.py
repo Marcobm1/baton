@@ -71,7 +71,7 @@ from .agents import (
     opencode_models as opencode_models,
 )
 from . import (attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, preflight,
-               quota_hold, subagents, usage_limits)
+               quota_hold, run_record, subagents, usage_limits)
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
@@ -231,6 +231,8 @@ class Runner:
         self.quota_windows: Callable[[], list[dict]] | None = None
         self.user_zone: Callable[[], str] = lambda: DEFAULT_ZONE
         self._outputs: dict[str, str] = {}          # the tail of each task's last agent run
+        # AO-05: what each running task's agent runs have cost so far (`run_record.py`).
+        self._tallies: dict[str, run_record.Tally] = {}
         # Agent -> (task id, start time) of the one task that goes first after a hold ends;
         # ("", time) until it starts. Memory only: a restart simply starts without it.
         self._probes: dict[str, tuple[str, float]] = {}
@@ -1202,6 +1204,7 @@ class Runner:
                                         threshold=self.subagent_threshold)
                 sub_follower = LogFollower(log_path, start, watch, lambda: None, interval=self.subagent_poll,
                                            on_read=watch.update, name="subagents").start()
+            ran_from = time.monotonic()
             try:
                 proc.communicate(input=stdin_text, timeout=run_timeout)
             except subprocess.TimeoutExpired:
@@ -1212,6 +1215,9 @@ class Runner:
                 # The pipe broke: the agent was killed while reading its prompt.
                 proc.wait()
             finally:
+                tally = self._tallies.get(task.id)
+                if tally is not None:
+                    tally.ran(time.monotonic() - ran_from)
                 if follower is not None:
                     follower.finish()
                 if sub_follower is not None:
@@ -1237,6 +1243,7 @@ class Runner:
         output = self._read_output(log_path, start,
                                    16 * 2**20 if task.agent in ("gemini", "claude-code") else 65536)
         self._outputs[task.id] = output[-65536:]       # GN-226: read if the run ends on an error
+        self._tally_output(task, output)
         if task.agent == "gemini":
             model, result = agy_events(output)
             if model and not task.model:
@@ -1255,6 +1262,44 @@ class Runner:
             # Claude Code's stream-json (GN-228) is read as text; other agents' output is text.
             task.summary = extract_summary(format_task_log(task.agent, output))
         return proc
+
+    # ------------------------------------------------------------- run record (AO-05)
+    def _tally_start(self, task: Task) -> None:
+        """AO-05: the quota readings when the task starts; its agent runs add to the tally."""
+        tally = run_record.Tally(started=task.started_at or time.time())
+        try:
+            provider = run_record.quota_provider(task.agent, task.model)
+            if provider:
+                tally.quota_start = run_record.quota_snapshot(self._windows(), provider)
+        except Exception as exc:  # the quota share is then unknown; the task runs as before
+            _logger.warning("Could not read the quota when a task started (%s)", type(exc).__name__)
+        self._tallies[task.id] = tally
+
+    def _tally_output(self, task: Task, output: str) -> None:
+        tally = self._tallies.get(task.id)
+        if tally is None:
+            return
+        try:
+            tally.read(task.agent, output)
+        except Exception as exc:  # a cost reading must never change the run
+            _logger.warning("Could not read the cost of a task run (%s)", type(exc).__name__)
+
+    def _write_run_record(self, task: Task) -> None:
+        """AO-05: one `task_runs` row once the task has ended (never stops the run's end)."""
+        tally = self._tallies.pop(task.id, None)
+        if tally is None or not task.finished:
+            return                      # e.g. a managed task sent back to the queue: not ended
+        try:
+            provider = run_record.quota_provider(task.agent, task.model)
+            end = run_record.quota_snapshot(self._windows(), provider) if provider else {}
+            row = run_record.build(task, tally, end)
+            with self._lock:
+                others = [t for tid, t in self._active.items() if tid != task.id]
+            overlapping = bool(provider) and any(
+                run_record.quota_provider(t.agent, t.model) == provider for t in others)
+            run_record.write(self.store.dir, row, overlapping_now=overlapping)
+        except Exception as exc:
+            _logger.warning("Could not store what task %s cost (%s)", task.id, type(exc).__name__)
 
     @contextmanager
     def _with_outbox(self, inner, task: Task, cwd: Path):
@@ -1707,6 +1752,7 @@ class Runner:
 
         task.status = "running"         # dispatch() already saved it so
         task.started_at = task.started_at or time.time()
+        self._tally_start(task)
         repo_dir: Path | None = None
         wt: Path | None = None          # candidate path, even if Git add fails
         staged: attempt_workspace.StagedAttempt | None = None
@@ -1921,6 +1967,7 @@ class Runner:
                     self.policy_bridge.reconcile_task(task, commit_sha=head_sha)
                 except Exception as exc:
                     self._log(task, f"!! Could not reconcile policy attempt ({type(exc).__name__})")
+            self._write_run_record(task)
             with self._lock:
                 self._outputs.pop(task.id, None)
                 self._cancelled.discard(task.id)

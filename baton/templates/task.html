@@ -257,6 +257,8 @@
   {% elif task.status == 'sent' %}
     <p class="muted">{{ t.cloud_after }}</p>
   {% else %}
+    {# AO-05: what it cost, from the run record; a value its log did not give is left out. #}
+    {% if run_cost %}<p class="small muted run-cost" title="{{ t.rr_help }}">{{ run_cost }}</p>{% endif %}
     {% if report.failure or task.message or task.status != 'done' %}
     <p><strong>{{ t.result }}</strong> · {% if task.limit_stop %}{{ t.failure_limit_stop|format(agents.get(task.agent, task.agent)) }}{% elif report.failure == 'quota' %}{{ t.failure_quota|format(agents.get(task.agent, task.agent)) }}{% elif report.failure %}{{ t['failure_' ~ report.failure] }}{% else %}{{ task.message|stored or t['st_' ~ task.status] }}{% endif %}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
     {% endif %}

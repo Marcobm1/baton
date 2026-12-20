@@ -17,7 +17,7 @@ from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, parse_rating, review_verdict
 from .status_merge import STATUS_FILES, MapMergeError, clashing_ids, merge_status
-from . import task_plan
+from . import map_fit, task_plan
 from .task_models import catalog
 from .task_store import Cancelled, ChecksFailed, LeftOpen, Task, pr_number
 
@@ -347,7 +347,27 @@ def sync_with_base(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str
             raise LeftOpen(f"Git could not merge {task.base} into the branch to check for conflicts")
         conflicted = runner._git(wt, "diff", "--name-only", "--diff-filter=U").splitlines()
         if not conflicted and not renames:
-            return None                 # GitHub merges it as it is
+            # AO-26: a clean merge can still add up to a map over the limits (both sides
+            # wrote lines). Then Huo commits the merge with the map compacted.
+            ours_maps = runner._git(wt, "diff", "--name-only", merge_base, "HEAD", check=False).splitlines()
+            fits = map_fit.fit_all(wt, ours_maps)
+            written = [name for f in fits for name in f.written]
+            for f in fits:
+                if f.left:
+                    step(f.left_line())
+            if not written:
+                return None             # GitHub merges it as it is
+            for name in written:
+                runner._write_git(task, repo_dir, "add", "--", name, cwd=wt)
+            moved = "; ".join(f.moved_line() for f in fits if f.written)
+            message = (f"Merge {task.base} into {task.branch}\n\nThe merge left STATUS.md over its "
+                       f"limits, so Baton compacted it. {moved}.")
+            runner._write_git(task, repo_dir, *ident, "commit", "-m", message, cwd=wt)
+            merging = False
+            runner._write_git(task, repo_dir, "push", "origin", task.branch, cwd=wt)
+            step(f"Merged {task.base} into the branch: {moved}")
+            runner._check_cancelled(task)
+            return runner._git(wt, "rev-parse", "HEAD")
         other = [name for name in conflicted if name not in STATUS_FILES]
         if other:
             more = f" and {len(other) - 5} more" if len(other) > 5 else ""
@@ -362,6 +382,13 @@ def sync_with_base(runner, task: Task, repo_dir: Path, wt: Path, ident: list[str
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8", newline="")
             runner._write_git(task, repo_dir, "add", "--", name, cwd=wt)
+        # AO-26: merge_status already compacted to the caps; what still does not fit is
+        # said on the page (and anything a second pass moves goes in the same commit).
+        for f in map_fit.fit_all(wt, list(merged.files)):
+            for name in f.written:
+                runner._write_git(task, repo_dir, "add", "--", name, cwd=wt)
+            if f.left:
+                step(f.left_line())
         if runner._git(wt, "diff", "--name-only", "--diff-filter=U"):
             raise LeftOpen(f"Baton could not resolve the STATUS.md conflicts with {task.base}")
         renamed = ", ".join(f"{old} -> {new}" for old, new in merged.renames.items())

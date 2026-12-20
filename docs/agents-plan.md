@@ -859,6 +859,20 @@ Check: a fixture project whose agent leaves a 10.3 KB map ends with a map under 
 and the moved lines in the archives; a map that cannot be made to fit shows the message; a
 map that fits is not touched (no empty commit).
 
+Done (2026-12-20): `baton/map_fit.py` (`fit`, `fit_all`, `Fit.moved_line`, `Fit.left_line`).
+`Runner._fit_maps` runs after the preflight and before `git add -A`, on the maps the task
+changed (`STATUS.md` and `projects/<x>/STATUS.md` among `git status`; an untouched map is
+left alone), and writes one step per map, for example `Compacted STATUS.md (10.3 KB -> 4.6 KB): moved 14
+finished tasks to docs/tasks-done.md; 3 log lines to docs/history.md`, or `STATUS.md still
+does not fit after compacting: 7.7 KB, limit 10 KB (Next: open tasks take 7.2 KB (cap 6 KB)).
+The pull request opens anyway: you decide what leaves the map.` A failure to compact is
+logged and never stops the task. Managed (`policy_key`) tasks are skipped: their commit must
+hold exactly the published paths. In `review_merge.sync_with_base`: after a STATUS.md-only
+conflict the merged map (already compacted by `merge_status`) gets the same check and line;
+and a *clean* merge of `main` whose result passes the limits (each side fitted alone) is no
+longer left to GitHub: Huo commits that merge with the map compacted and pushes it, so CI
+tests what will be merged. Tests: `tests/test_ao26_map_fit.py`.
+
 ### AO-30
 
 **A live-refresh test that fails now and then.** Seen on PR #417's `test (ubuntu-latest)`:

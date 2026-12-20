@@ -72,7 +72,8 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, places,
+from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, map_fit,
+               outbox, places,
                preflight, quota_hold, run_record, run_trail, shift_left, subagents, task_plan, usage_limits)
 from .egress import provider_hosts
 from .artifacts import collect_worktree_artifacts
@@ -1656,6 +1657,20 @@ class Runner:
             # The task's report stays the agent's first one; a fix round only adds a line.
             task.summary = report
 
+    def _fit_maps(self, task: Task, wt: Path, step) -> None:
+        """AO-26: compact a map the task left over the limits, so it goes in the task's commit.
+
+        Never stops the task: a map that cannot be made to fit gets one line on the page,
+        and a failure to compact is logged and the work is pushed as the agent left it."""
+        from .workflow_bridge import parse_git_porcelain_z
+        try:
+            changed, _ = parse_git_porcelain_z(self._git_status_z(wt))
+            for fitted in map_fit.fit_all(wt, changed):
+                for line in fitted.lines():
+                    step(line)
+        except Exception as exc:  # the PR still opens; CI decides
+            self._log(task, f"!! Could not check the size of STATUS.md ({type(exc).__name__}): {str(exc)[:200]}")
+
     def _check_cmd(self, task: Task, wt: Path, argv: list[str], timeout: int) -> tuple[int, str]:
         """One preflight command, registered like the agent so a cancel stops it."""
         def started(proc: subprocess.Popen) -> None:
@@ -2128,6 +2143,7 @@ class Runner:
                     task.status = "no-changes"
                     task.message = "The agent's fix round left nothing changed."
                     return
+                self._fit_maps(task, wt, step)
             # A managed task commits only on its own local branch, checked just above
             # (HU-06). It never pushes or opens a PR, even from a queue row admitted
             # before HU-06 with open_pr set: publishing needs the owner's current,

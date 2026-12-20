@@ -553,3 +553,52 @@ entry, so resizing cannot trap the user in an invisible drawer.
 Keep one composer for both states to preserve focus, drafts and attachments.
 On a new thread, extra space below it groups the prompts and editor. As soon
 as the welcome state disappears the transcript fills that space.
+
+## Overlays that move (TL-04, 2026-12-20)
+
+From the fourth study of T3 Code ([plan](t3code-review-4.md#tl-04)). Before this, every
+`<dialog>`, the "Later" menu and the phone "More" sheet appeared and vanished in one
+frame, and on a phone a dialog was a card in the middle of the screen. Everything is at
+the end of `static/style.css`.
+
+- **One rule for every `<dialog>`.** It enters in 200 ms from opacity 0 and scale .98 and
+  leaves in 150 ms; the backdrop fades with it. The curve is `--ease-drawer`
+  (`cubic-bezier(.32, .72, 0, 1)`: quick start, soft landing). `@starting-style` gives the
+  first frame its values (a dialog goes from `display: none` to shown, so there is no
+  "before" state to transition from without it). `transition-behavior: allow-discrete` on
+  `display` and `overlay` keeps a closing modal drawn, and in the top layer, until the
+  fade ends. A transition beats even `!important`, so `[hidden] { display: none
+  !important }` still lets the "Later" menu fade out.
+- **Phones (under 640 px): sheets.** A dialog sits at the bottom, full width, with the
+  home-indicator inset added to its own bottom padding (`--sheet-pad`, 1 rem unless the
+  dialog sets it: `.ws-dialog` 1.2 rem, `.worker-dialog` 0; Ctrl+K's id rule repeats the shape). It slides up
+  1 rem instead of scaling. Learn's search and the task map's panel already fill the
+  screen, and the picture viewer stays centred, so they keep their own layout. Ctrl+K gets
+  a fixed height (`min(36rem, 85dvh)`): a sheet that grew with its results would move the
+  field while typing. The `interactive-widget=resizes-content` viewport keeps the sheet
+  above the keyboard on Android.
+- **The "Later" menu only fades** (no scale): it opens under a finger, and nothing should
+  move under it. During the fade-out it ignores taps (`pointer-events: none`).
+- **The "More" sheet** is a `<details>`, whose content is shown without a style change
+  `@starting-style` can catch, so a keyframe slides it up 1 rem when `[open]` arrives. It
+  still closes at once, like every `<details>`.
+- **Reduced motion:** every rule above sits inside `@media (prefers-reduced-motion:
+  no-preference)`, so with reduced motion nothing moves (and `paper-night.css` still
+  zeroes every duration).
+- **Finish:** `text-wrap-style: pretty` on headings and prose (the longhand: `text-wrap`
+  would also reset an inherited `white-space: nowrap`); `scrollbar-color` from
+  `--outline`; `overscroll-behavior: contain` on dialogs and menus, so scrolling to the
+  end of a list does not scroll the page behind; tabular figures on `time`, badges and
+  pills; and, in Windows' contrast themes (`forced-colors: active`), a `Highlight`
+  outline on focus. Those themes remove box-shadows and repaint borders, which is how
+  fields and Learn's search field show focus. That rule uses `!important` with a
+  class-narrowed selector (`:root.paper-night …`) so it wins over every `outline: none`.
+- **Lora stays preloaded on every page.** The plan asked to preload it only where it is
+  used, but every page's title (`h1`, `h2`) is set in Lora (`paper-night.css`;
+  `tests/test_paper_night_browser.py` checks it on every page), so every page uses it.
+
+Tests: `tests/test_design.py` (`test_tl04_*`: the dialog rule, the reduced-motion rule,
+the phone sheet, the finish) and `tests/test_tl04_overlays_browser.py` (in Chromium: a
+dialog transitions in and is still drawn while it closes, the 390 px sheet touches the
+bottom and both sides, the menu fades, the More sheet slides, nothing moves under reduced
+motion, Ctrl+K stays a centred card on a desktop).

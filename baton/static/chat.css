@@ -751,7 +751,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .worker-body { font-size: var(--fs-base); max-height: 22rem; overflow-y: auto; }
 .worker-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .15rem; }
 .worker-actions:empty { display: none; }
-.worker-dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); padding: 0;
+.worker-dialog { width: min(36rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); padding: 0; --sheet-pad: 0px;
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); }
 .worker-dialog::backdrop { background: color-mix(in srgb, var(--ink) 40%, transparent); }
 .worker-form { display: flex; flex-direction: column; gap: .6rem; padding: 1rem; }

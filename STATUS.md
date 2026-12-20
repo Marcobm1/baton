@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Overlays that move and phone sheets"
+next: 'Build id and "New version, Reload"'
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,17 +16,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: Overlays move: every dialog fades and scales in (and out), on a phone it is a sheet from the bottom; the Later menu fades, the More sheet slides up; still under reduced motion ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
 - 2026-12-20: Chat Markdown keeps up: nested lists, list numbers that survive a code block, bare https links, and code blocks with Wrap and a fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
 - 2026-12-20: A refused action stays in Huo: browsers get an error page with Back and Reload, and Merge now, Retry, Resume and Cancel post with fetch and show a toast ([docs](docs/live-updates.md#forms-that-stay-tl-01-2026-12-20)).
-- 2026-12-18: Learn library priority tiers (`high`/`medium`/`low`) and Highlights (`/learn/library`) view: priority cards on top, folded Reference & archive (`<details>`) that auto-opens on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-04] Overlays that move and phone sheets
-  [Plan](docs/t3code-review-4.md#tl-04)
-  Recommended: claude-code, opus, high
 - [ ] [TL-03] Build id and "New version, Reload"
+  After a self-update an open page runs old JavaScript: send `X-Huo-Build` with static files, put the same id in a `<meta>`, and on a mismatch turn the stale pill into "New version · Reload" (never while text is unsent).
+  Check: a unit test that the meta equals the header; a browser test for the pill, kept text and a single reload.
   [Plan](docs/t3code-review-4.md#tl-03)
   Recommended: claude-code, opus, medium
 - [ ] [TL-08] The Ctrl+K palette becomes the action layer
@@ -153,9 +152,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-04: one `<dialog>` rule with `@starting-style`, phone sheets under 640 px, Later fades, More slides; text-wrap, scrollbar colour, tabular figures, forced-colours focus ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
 - 2026-12-20 (claude-code): TL-02: chat Markdown nests lists, keeps `<ol start>`, links bare https URLs; code blocks get Wrap and fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
 - 2026-12-20 (claude-code): TL-01: error page for browsers (`error_pages.py`, `error.html`), `forms.js` for `data-async` forms, toast width fixed on phones.
 - 2026-12-20 (claude): Fourth study of T3 Code: 11 tasks in the map, the rest in [the plan](docs/t3code-review-4.md).
 - 2026-12-18 (antigravity): Learn library priority tiers (`high`/`medium`/`low`), Highlights (`/learn/library`) landing view, folded Reference & archive (`<details>`) auto-opening on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16 (codex): Chat owns its viewport, with a foldable history column and a centred start screen.
-- 2026-12-16 (claude): Form tokens survive restarts (a self-update made open pages' saves fail with 403, silently in the chat); the plan's Clear button restores the plan and says so when the save fails.

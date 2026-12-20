@@ -384,3 +384,6 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, high
 - [x] [TL-02] 2026-12-20 Chat Markdown that keeps up
   [Plan](docs/t3code-review-4.md#tl-02)
+- [x] [TL-04] 2026-12-20 Overlays that move and phone sheets
+  [Plan](docs/t3code-review-4.md#tl-04)
+  Recommended: claude-code, opus, high

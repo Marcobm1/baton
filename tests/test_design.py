@@ -687,3 +687,69 @@ def test_gn147_theme_color_follows_the_choice_and_pulses_pause():
     assert 'meta[name="theme-color"]' in js and "paintThemeColor(theme)" in js
     assert "data-tab-hidden" in js and "visibilitychange" in js
     assert "html[data-tab-hidden]" in CSS and "animation-play-state: paused" in CSS
+
+
+def _at_blocks(css: str, prelude: str) -> list[str]:
+    # The bodies of every `@media <prelude> { … }` in a stylesheet, braces balanced.
+    css, found, start = re.sub(r"/\*.*?\*/", "", css, flags=re.S), [], 0
+    while (at := css.find(prelude + " {", start)) >= 0:
+        opening, depth = css.index("{", at), 0
+        for i in range(opening, len(css)):
+            depth += {"{": 1, "}": -1}.get(css[i], 0)
+            if depth == 0:
+                break
+        found.append(css[opening + 1:i])
+        start = i
+    return found
+
+
+def test_tl04_one_dialog_rule_that_moves_only_with_motion_allowed():
+    # Every <dialog> enters from @starting-style and keeps display and its top-layer place
+    # (overlay) while it fades out; the "Later" menu does the same and the More sheet
+    # slides. All of it sits in no-preference blocks: under reduced motion nothing moves.
+    moving = "".join(_at_blocks(CSS, "@media (prefers-reduced-motion: no-preference)"))
+    assert "--ease-drawer: cubic-bezier(.32, .72, 0, 1)" in CSS
+    assert "transition-property: opacity, transform, overlay, display;" in moving
+    assert "transition-behavior: allow-discrete;" in moving
+    assert "@starting-style" in moving and "dialog[open]::backdrop { opacity: 0; }" in moving
+    assert ".snooze-menu[hidden] { opacity: 0;" in moving and "animation: huo-sheet-up" in moving
+    phone_moving = "".join(_at_blocks(CSS, "@media (max-width: 639px) and (prefers-reduced-motion: no-preference)"))
+    assert "transform: translateY(1rem)" in phone_moving
+    outside = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    for block in _at_blocks(CSS, "@media (prefers-reduced-motion: no-preference)") + [phone_moving]:
+        outside = outside.replace(block, "")
+    for name in ALL_SHEETS:
+        if name != "style.css":
+            text = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
+            assert "@starting-style" not in text and "allow-discrete" not in text.replace(
+                "content-visibility .2s allow-discrete", ""), name
+    assert "@starting-style" not in outside and "huo-sheet-up .2s" not in outside
+    # And the rule that already stops every transition under reduced motion is still there.
+    reduce = "".join(_at_blocks((STATIC / "paper-night.css").read_text(encoding="utf-8"),
+                                "@media (prefers-reduced-motion: reduce)"))
+    assert "transition-duration: 0s !important; animation-duration: 0s !important;" in reduce
+
+
+def test_tl04_dialogs_are_sheets_on_a_phone():
+    # Under 640 px a dialog sits at the bottom, full width, above the home indicator; the
+    # full-screen ones (Learn's search, the map's panel) and the picture viewer keep theirs.
+    phone = _at_blocks(CSS, "@media (max-width: 639px)")[0]
+    assert "dialog:not(.learn-search, .tm-mdp, .lightbox) { width: 100%; max-width: 100%; margin: auto 0 0;" in phone
+    assert "padding-bottom: calc(var(--sheet-pad, 1rem) + env(safe-area-inset-bottom));" in phone
+    # Ctrl+K's own rule is an id: it repeats the shape, with the inset as its only padding.
+    assert "border-radius: var(--radius) var(--radius) 0 0; padding-bottom: env(safe-area-inset-bottom); }" in phone
+    assert "--sheet-pad:1.2rem" in (STATIC / "daily.css").read_text(encoding="utf-8")
+    assert "--sheet-pad: 0px" in (STATIC / "chat.css").read_text(encoding="utf-8")
+
+
+def test_tl04_finish_pack():
+    assert "dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }" in CSS
+    assert ":root { scrollbar-color: var(--outline) transparent; }" in CSS
+    assert "text-wrap-style: pretty;" in CSS and "text-wrap: pretty" not in CSS
+    assert ":where(time, .badge, .pill, .tab-badge, .nav-badge, .needs-new) { font-variant-numeric: tabular-nums; }" in CSS
+    forced = "".join(_at_blocks(CSS, "@media (forced-colors: active)"))
+    assert "outline: 2px solid Highlight !important;" in forced and ":focus-visible" in forced
+    # Lora stays preloaded on every page: every page's title is set in it
+    # (tests/test_paper_night_browser.py checks the font of every main h1 and h2).
+    assert ":where(:root.paper-night) :is(h1, h2) { font-family: var(--font-reading);" in (
+        STATIC / "paper-night.css").read_text(encoding="utf-8")

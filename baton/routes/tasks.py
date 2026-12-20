@@ -18,6 +18,7 @@ from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extr
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
 from ..github import GitHubError, parse_pr_url
+from ..recurring import fold_no_changes
 from ..pr_patch import change_breakdown, parse_review_notes, patch_lines, review_notes_text, valid_sha
 from ..task_models import opencode_groups
 from ..task_checks import CheckRefused
@@ -59,6 +60,8 @@ async def tasks_page(
     tasks, page, facets, all_repos, all_agents, repo, agent, any_pr = await asyncio.to_thread(
         ctx.store.history_page, query=query, repo=repo, agent=agent, pr=pr_on,
         status=status, page_number=page_number)
+    # TL-17: a recurring template's runs that ended with no changes fold into one line per page.
+    page["items"], folded = fold_no_changes(page["items"])
     queue = ordered_queue(tasks)
     active = [x for x in tasks if x.status == "running" or (x.status == "queued" and x.where != "local")] + queue
     # GN-110: what each visible row's three lines say; only running rows look at their log (its mtime).
@@ -85,7 +88,7 @@ async def tasks_page(
         counts={k: v for k, v in counts.items() if v}, total=sum(counts.values()),
         history=page, cards=cards,
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), any_running=bool(active),
-        holds=await asyncio.to_thread(ctx.runner.holds),
+        holds=await asyncio.to_thread(ctx.runner.holds), folded=folded,
         # TL-16: "Recurring: <template>" on the rows a recurring template queued.
         recurring_names=(await asyncio.to_thread(ctx.recurring.names)
                          if ctx.recurring and any(x.recurring for x in shown) else {}),

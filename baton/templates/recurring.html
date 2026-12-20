@@ -8,12 +8,15 @@
 {% block refresh %}{% endblock %}
 {% block main %}
 {% import "_macros.html" as m with context %}
-{# TL-16: the owner's recurring templates (baton/recurring.py). No script needed: plain forms. #}
+{# TL-16: the owner's recurring templates (baton/recurring.py). No script needed: plain forms.
+   TL-17: "only if" (a named check), "most per week", Run now, and each template's history. #}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a></div>
 <div class="page-head"><h2>{{ t.rt_title }}</h2></div>
 <p class="small muted recurring-intro">{{ t.rt_intro }} {{ t.rt_rules }} {{ t.rt_counts }} {{ t.rt_zone|format(zone) }}</p>
+<p class="small muted recurring-intro">{{ t.rt_only_if_help }} {{ t.rt_cap_help }}</p>
 {% if error %}{{ m.notice('bad', error, true) }}{% endif %}
 {% if saved %}{{ m.notice('ok', t.rt_saved, true) }}{% endif %}
+{% if ran %}<div class="notice notice-ok small" role="status"><div class="notice-body"><p class="notice-text">{{ t.rt_ran }} <a href="/tasks/{{ ran|urlencode }}">{{ t.rt_ran_open }} ↗</a></p></div></div>{% endif %}
 
 <section id="recurring-list">
 {% if rows %}
@@ -28,12 +31,24 @@
       <div class="task-line2 small">
         <strong class="st-word">{% for d in x.weekdays %}{{ t['rt_day_' ~ d] }}{% if not loop.last %}, {% endif %}{% endfor %} · {{ x.at }}</strong>
         {% if r.next %}<span class="task-sep" aria-hidden="true"> · </span><span class="recurring-next">{{ t.rt_next|format(r.next) }}</span>{% endif %}
+        <span class="task-sep" aria-hidden="true"> · </span><span class="recurring-week">{{ t.rt_week|format(r.week, x.weekly_cap) }}</span>
+        {% if x.only_if %}<span class="task-sep" aria-hidden="true"> · </span><span class="recurring-only-if">{{ t.rt_only_if_row|format(x.only_if) }}</span>{% endif %}
       </div>
       <div class="task-line3 muted small">
         <span>{{ x.repo|repo_label }} · {{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}</span>
-        {% if r.last %}<span class="recurring-last">· {{ r.last }}{% if x.note_kind == 'queued' and x.last_task %} <a href="/tasks/{{ x.last_task|urlencode }}">↗</a>{% endif %}</span>{% endif %}
+        {% if r.last %}<span class="recurring-last">· {{ r.last }}{% if r.last_task %} <a href="/tasks/{{ r.last_task|urlencode }}">↗</a>{% endif %}</span>{% endif %}
       </div>
+      {% if r.history|length > 1 %}
+      <details class="recurring-history small">
+        <summary>{{ t.rt_history }}</summary>
+        <ul>{% for h in r.history %}<li>{{ h.text }}{% if h.task %} <a href="/tasks/{{ h.task|urlencode }}">↗</a>{% endif %}</li>{% endfor %}</ul>
+      </details>
+      {% endif %}
       <div class="recurring-actions">
+        <form method="post" action="/tasks/recurring/{{ x.id|urlencode }}/run" class="inline-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn small" {% if r.busy %}disabled title="{{ t.rt_run_busy }}"{% elif r.week >= x.weekly_cap %}disabled title="{{ t.rt_run_capped }}"{% endif %}>{{ t.rt_run_now }}</button>
+        </form>
         <a class="btn ghost small" href="/tasks/recurring?edit={{ x.id|urlencode }}#recurring-form">{{ t.rt_edit_link }}</a>
         <form method="post" action="/tasks/recurring/{{ x.id|urlencode }}/switch" class="inline-form">
           <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -94,6 +109,15 @@
   </fieldset>
   <label>{{ t.rt_time }}
     <input type="time" name="at" required value="{{ e.at if e else '09:00' }}" step="60">
+  </label>
+  <label>{{ t.rt_only_if }}
+    <select name="only_if"><option value="">{{ t.rt_only_if_none }}</option>
+      {% for repo_key, names in conditions.items() %}<optgroup label="{{ repo_key }}">{% for name in names %}<option value="{{ name }}" {% if e and e.repo == repo_key and e.only_if == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select>
+    {% if conditions_error %}<span class="warn small">{{ conditions_error }}</span>{% elif not conditions %}<span class="muted small">{{ t.rt_only_if_empty }}</span>{% endif %}
+  </label>
+  <label>{{ t.rt_cap }}
+    <input type="number" name="weekly_cap" min="1" max="{{ max_cap }}" step="1" required value="{{ e.weekly_cap if e else default_cap }}">
   </label>
   <label class="inline"><input type="checkbox" name="enabled" value="1" {% if not e or e.enabled %}checked{% endif %}> {{ t.rt_enabled }}</label>
   <div class="wide">

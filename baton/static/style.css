@@ -687,6 +687,8 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 /* TL-16: Tasks > Recurring. */
 .recurring-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-top: .4rem; }
 .recurring-row.is-off .task-title { opacity: .7; }
+.recurring-history { margin-top: .3rem; }
+.recurring-history ul { margin: .3rem 0 0 1.1rem; padding: 0; }
 .recurring-days { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; border: 0; padding: 0; margin: 0; }
 .recurring-days legend { font: 600 var(--fs-sm) var(--sans); color: var(--faint); margin-bottom: .4rem; }
 .task-form.recurring-form label.inline { flex-direction: row; align-items: center; gap: .4rem; align-self: end; }

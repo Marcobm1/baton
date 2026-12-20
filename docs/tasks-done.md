@@ -403,3 +403,4 @@ to these IDs; agents do not need to read it.
 - [x] [TL-14] 2026-12-20 Approvals say when they end; he sets how long
 - [x] [TL-15] 2026-12-20 Named checks from the task page
 - [x] [TL-16] 2026-12-20 Recurring tasks: templates, schedule
+- [x] [TL-17] 2026-12-20 Recurring tasks: conditions and Run now (after: TL-16)

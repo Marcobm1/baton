@@ -224,6 +224,19 @@ class TaskChecks:
             self._run(task.id, check, wt, where)
         return where
 
+    def run_in_folder(self, check: NamedCheck, folder: Path) -> tuple[str, CheckRun]:
+        """Run `check` in `folder` now and wait for it (TL-17: a recurring template's
+        condition, in the repository's local clone). The same rule as a press: the Docker
+        sandbox when ready (read-only, no network), otherwise this computer. Returns where
+        it ran and the result; never raises for a check that fails or cannot start."""
+        where = SANDBOX if self.sandbox_ready(fresh=True) else HOST
+        try:
+            return where, self._execute(check, Path(folder), where)
+        except Exception as exc:   # the caller records it as "could not run"; logged here
+            _log.warning("Condition check %s failed to run (%s)", check.name, type(exc).__name__)
+            return where, CheckRun(check.name, check.command, "error",
+                                   note=f"The check failed to run ({type(exc).__name__}).")
+
     def _run(self, task_id: str, check: NamedCheck, wt: Path, where: str) -> None:
         started = self.clock()
         try:

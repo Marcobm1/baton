@@ -278,9 +278,15 @@
 {% if nav != 'learn' %}
 <script src="/static/needs-you.js?v={{ css_v }}" defer></script>
 {% endif %}
+{# TL-08: Ctrl+K. Pages, search results and actions: any control on the page marked
+   data-palette="Label" becomes a row that presses it (static/workspace-jump.js). #}
 <dialog id="workspace-jump" aria-label="{{ t.jump }}" data-error="{{ t.jump_error }}"
         data-project="{{ t.projects }}" data-task="{{ t.tasks_nav }}" data-history="{{ t.search_tasks }}"
-        data-new="{{ t.task_button }}" data-wait="{{ t.jump_wait }}">
+        data-new="{{ t.task_button }}" data-wait="{{ t.jump_wait }}"
+        data-star="{{ t.jump_star }}" data-starred="{{ t.jump_starred }}" data-recent="{{ t.jump_recent }}"
+        data-chat="{{ t.jump_chat }}" data-verb="{{ t.jump_action }}" data-here="{{ t.jump_here }}"
+        data-no-actions="{{ t.jump_no_actions }}" data-paper="{{ t.jump_paper }}" data-night="{{ t.jump_night }}"
+        data-mark-all="{{ t.needs_mark_all }}">
   <div class="jump-head">{{ icon('search') }}
     <input type="search" maxlength="100" autocomplete="off" placeholder="{{ t.jump_hint }}"
            aria-label="{{ t.jump_hint }}" role="combobox" aria-controls="jump-list" aria-expanded="true" aria-autocomplete="list">

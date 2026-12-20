@@ -1456,6 +1456,9 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden
 #jump-list a:hover { background:var(--panel-2); }
 #jump-list span, #jump-list small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 #jump-list small { margin-left:auto; color:var(--muted); max-width:47%; flex-shrink:0; }
+/* TL-08: the letters that matched; an action row has no link but is still a tap target. */
+#jump-list b { font-weight:700; }
+#jump-list a[data-run] { cursor:pointer; }
 
 /* -------------------------------------------- overlays that move (TL-04) */
 /* Every <dialog> enters in 200 ms (opacity and scale .98; a phone sheet slides up 1 rem

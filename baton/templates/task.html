@@ -52,7 +52,7 @@
     <form method="post" action="/tasks/{{ task.id|urlencode }}/merge" class="merge-now-form two-step" data-two-step data-async>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="sha" value="{{ next_step.sha }}">
-      <button type="submit" class="btn next-step-primary" data-step-go
+      <button type="submit" class="btn next-step-primary" data-step-go data-palette="{{ next_step.label }}"
               data-confirm="{{ t.merge_now_confirm.format(number=next_step.number, sha=next_step.short_sha) }}">{{ next_step.label }}</button>
       <button type="button" class="btn ghost small" data-step-keep hidden>{{ t.merge_now_keep }}</button>
       <span class="small two-step-hint" data-step-hint role="status"
@@ -63,9 +63,9 @@
        it waits for the agent's reset with the rest of that agent's queue. #}
     <form method="post" action="/tasks/{{ task.id|urlencode }}/retry" class="limit-retry-form" data-async="{{ t.async_retried }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button type="submit" class="btn next-step-primary">{{ next_step.label }}</button>
+      <button type="submit" class="btn next-step-primary" data-palette="{{ next_step.label }}">{{ next_step.label }}</button>
     </form>
-    {% elif next_step.href %}<a class="btn next-step-primary" href="{{ next_step.href }}">{{ next_step.label }}{% if next_step.kind == 'merge' %} ↗{% endif %}</a>
+    {% elif next_step.href %}<a class="btn next-step-primary" href="{{ next_step.href }}" data-palette="{{ next_step.label }}">{{ next_step.label }}{% if next_step.kind == 'merge' %} ↗{% endif %}</a>
     {% else %}<span class="next-step-done">{{ icon('check') }} {{ next_step.label }}</span>{% endif %}
     <span class="next-step-reason small muted">{{ next_step.reason }}</span>
     {% if next_step.others %}
@@ -252,7 +252,7 @@
      cancels (static/task-live.js). Without scripts the button cancels at once. #}
   <form method="post" action="/tasks/{{ task.id }}/cancel" class="cancel-form two-step" data-two-step data-async="{{ t.async_cancelled }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit" class="danger" data-step-go data-confirm="{{ t.cancel_now }}">{{ t.cancel_task }}</button>
+    <button type="submit" class="danger" data-step-go data-palette="{{ t.cancel_task }}" data-confirm="{{ t.cancel_now }}">{{ t.cancel_task }}</button>
     <button type="button" class="btn ghost small" data-step-keep hidden>{{ t.cancel_keep }}</button>
     <span class="small two-step-hint" data-step-hint role="status"
           data-text="{{ t.cancel_queued_confirm if task.status == 'queued' else t.cancel_confirm }}"></span>

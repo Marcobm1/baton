@@ -602,3 +602,40 @@ the phone sheet, the finish) and `tests/test_tl04_overlays_browser.py` (in Chrom
 dialog transitions in and is still drawn while it closes, the 390 px sheet touches the
 bottom and both sides, the menu fades, the More sheet slides, nothing moves under reduced
 motion, Ctrl+K stays a centred card on a desktop).
+
+## The Ctrl+K palette as the action layer (TL-08, 2026-12-20)
+
+From the fourth study of T3 Code ([plan](t3code-review-4.md#tl-08)). Ctrl+K used to jump
+only: pages, projects, tasks and chats, matched by substring plus one typo, with nothing
+highlighted, and `>` filtered the page names. Now it can also *do* things
+(`static/workspace-jump.js`).
+
+- **Any control can be a row.** A button or link with `data-palette="Merge now"` becomes a
+  row "Merge now · On this page" while it is shown and enabled (not inside `[hidden]`,
+  `[inert]` or a closed dialog, and with a box on screen). Choosing the row closes the
+  palette, focuses the real control and clicks it. Nothing is copied: the form keeps its
+  token and head commit, and a two-step button still asks first ("Merge PR #7 at
+  a1b2c3d"; a second tap merges). Marked today: Merge now, the next step's link, the
+  usage-limit Retry and Cancel task (`templates/task.html`). The palette reads them each
+  time it opens, so a live update that swapped the control is no problem.
+  *Alternative left out:* a list of actions in Python passed to the page. It would repeat
+  each form (URL, token, guard) and drift from the button the owner sees.
+- **Actions on every page:** New task (a link), Switch to Paper / Switch to Night (the
+  opposite of what is shown now, through `window.HuoTheme` from `theme.js`) and Mark all
+  seen (only while something is unseen, through `window.HuoNeeds` from `needs-you.js`).
+- **`>` lists actions only**, with "No action matches." when none does; it never asks the
+  server. Without `>` the actions are ranked together with the pages.
+- **Ranking** (`rank()`, pure, also loaded by Node in the test): by kind of match (whole
+  name, prefix, start of a word, anywhere in the name, in the link, then one typo only
+  when nothing else matched), then by how recently it was chosen, then in the order the
+  rows came. Recency is a ranking hint, never a jump over a better match. The matched
+  letters are bold (`<b>`), also in server results.
+- **Recents stay behind "Remember searches"** (`huo-remember`): opened links in
+  `huo-recent` as before, chosen actions by name in `huo-recent-actions`. With the switch
+  off nothing is stored and no recents are shown.
+- **Words** come from `i18n.py` (`jump_*`) through the dialog's `data-*` attributes; the
+  script has no Spanish or English of its own.
+
+Tests: `tests/test_tl08_palette.py` (the ranking in Node; the template marks; in Chromium,
+">merge" lists Merge now with bold letters and Enter arms the real button, a second tap
+merges; Night and Paper switch the theme; an empty `>` result says so).

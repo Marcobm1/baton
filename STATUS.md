@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: The Ctrl+K palette becomes the action layer
+next: GitHub reads that survive a blip
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,20 +16,18 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: Ctrl+K also acts: controls marked `data-palette` (Merge now, Retry, Cancel) are rows that press the real button, plus New task, Paper/Night, Mark all seen; `>` lists actions; ranked matches in bold ([docs](docs/design.md#the-ctrlk-palette-as-the-action-layer-tl-08-2026-12-20)).
 - 2026-12-20: A page left open across a self-update now says "New version · Reload" (never reloads over typed text); every answer carries `X-Huo-Build` ([docs](docs/live-updates.md#new-version-reload-tl-03-2026-12-20)).
 - 2026-12-20: Overlays move: every dialog fades and scales in (and out), on a phone it is a sheet from the bottom; the Later menu fades, the More sheet slides up; still under reduced motion ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
-- 2026-12-20: Chat Markdown keeps up: nested lists, list numbers that survive a code block, bare https links, and code blocks with Wrap and a fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [x] [TL-03] 2026-12-20 Build id and "New version, Reload"
-- [ ] [TL-08] The Ctrl+K palette becomes the action layer
-  In `static/workspace-jump.js`: controls marked `data-palette="…"` become rows that press the real control; New task, Paper/Night, Mark all seen; `>` lists actions only; bold matched letters; rank by match class, then recency; strings to `i18n.py`.
-  Check: a unit test of the ranking; a browser test that a task page with an open pull request lists "Merge now" and choosing it presses the real button.
-  [Plan](docs/t3code-review-4.md#tl-08)
-  Recommended: claude-code, opus, high
 - [ ] [TL-05] GitHub reads that survive a blip
+  (a) `review_merge.wait_for_tests` and `map_guard`'s checks loop tolerate five failed reads in a row (15, 30, 60 s pauses).
+  (b) A rate-limit 403/429 is never cached in `github.py`: serve the last good list and say "GitHub paused until HH:MM".
+  (c) A guard in `Hub` reads `x-ratelimit-*`/`Retry-After`, pauses background reads under 10 % left, lets page opens and Merge now through.
+  Check: a fake GitHub that fails twice then passes still merges; a 403 with `x-ratelimit-remaining: 0` pauses, caches nothing and shows the time.
   [Plan](docs/t3code-review-4.md#tl-05)
   Recommended: claude-code, opus, medium
 - [ ] [TL-07] One stream helper with a silence watchdog
@@ -150,9 +148,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-08: `workspace-jump.js` gets actions (`data-palette`, `HuoTheme`, `HuoNeeds`), `>` for actions only, `rank()` by match kind then recency, bold letters, words in `i18n.py` (`jump_*`); `tests/test_tl08_palette.py`.
 - 2026-12-20 (claude-code): TL-03: build id `<commit7>-<css_v>` in `X-Huo-Build` and `<meta name="huo-build">`; `live.js` shows "New version · Reload", reload-once guard per build; `review-loader.js` says "Reload to update".
 - 2026-12-20 (claude-code): TL-04: one `<dialog>` rule with `@starting-style`, phone sheets under 640 px, Later fades, More slides; text-wrap, scrollbar colour, tabular figures, forced-colours focus ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
 - 2026-12-20 (claude-code): TL-02: chat Markdown nests lists, keeps `<ol start>`, links bare https URLs; code blocks get Wrap and fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
 - 2026-12-20 (claude-code): TL-01: error page for browsers (`error_pages.py`, `error.html`), `forms.js` for `data-async` forms, toast width fixed on phones.
 - 2026-12-20 (claude): Fourth study of T3 Code: 11 tasks in the map, the rest in [the plan](docs/t3code-review-4.md).
-- 2026-12-18 (antigravity): Learn library priority tiers (`high`/`medium`/`low`), Highlights (`/learn/library`) landing view, folded Reference & archive (`<details>`) auto-opening on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).

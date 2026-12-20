@@ -262,6 +262,14 @@
     share(more.map(key => ({key, action:"seen"})));
     paint();
   }
+  // TL-08: "Mark all seen" in the Ctrl+K palette (static/workspace-jump.js), on any page.
+  window.HuoNeeds = {
+    unseen: function () {
+      var seen = readSeen(), map = readSnooze();
+      return keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map); }).length;
+    },
+    markAll: function () { markSeen(keys()); }
+  };
 
   var baseTitle = document.title.replace(/^\(\d+\)\s/, "");
 

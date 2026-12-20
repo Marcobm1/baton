@@ -1,10 +1,14 @@
-// One toast and one copy helper for every page (GN-146).
+// Toasts and one copy helper for every page (GN-146, TL-12).
 //
 //   BatonNotify.toast(text, { kind: "ok" | "bad" | "info", action: { label, onClick }, ms })
+//   BatonNotify.undo(text, onUndo)    -> a toast with "Undo" (TL-12)
 //   BatonNotify.copy(text)            -> Promise<boolean>   (secure API first, then a fallback)
 //   BatonNotify.copyAndTell(text)     -> Promise<boolean>   (copies, then toasts "Copied" or "Could not copy")
 //
-// Errors use role="alert" and stay until dismissed or 8 s; the rest use role="status".
+// Errors use role="alert", have a close button and last 8 s; the rest use role="status"
+// and last 4.5 s. TL-12: up to three stay stacked (the oldest goes first), the same text
+// replaces itself, and a toast counts down only while the page is visible and focused and
+// the pointer or the keyboard is not on it, so one shown in a hidden tab waits for you.
 // Any element with data-copy-text="..." (or data-copy-from="<selector>") is a Copy button
 // that reports the outcome; the `notice` macro uses it for long errors.
 (function () {
@@ -12,16 +16,35 @@
   var S = {
     copied: (script && script.dataset.copied) || "Copied",
     failed: (script && script.dataset.copyFailed) || "Could not copy",
-    dismiss: (script && script.dataset.dismiss) || "Dismiss"
+    dismiss: (script && script.dataset.dismiss) || "Dismiss",
+    undo: (script && script.dataset.undo) || "Undo"
   };
-  var current = null;
+  var KINDS = { ok: 1, bad: 1, info: 1 };
+  var MAX = 3;
+  var shown = [];     // open toasts, oldest first
+  var stack = null;
 
   function icon(name) { return window.HuoIcon ? window.HuoIcon.html(name) : ""; }
 
+  function host() {
+    if (!stack || !document.body.contains(stack)) {
+      stack = document.createElement("div");
+      stack.className = "notify-stack";
+      document.body.appendChild(stack);
+    }
+    return stack;
+  }
+
+  // The window's focus as its own events say (hasFocus() can lag behind a blur).
+  var focused = document.hasFocus();
+  function counting() { return !document.hidden && focused; }
+  function syncAll() { shown.slice().forEach(function (h) { h.sync(); }); }
+
   function toast(text, opts) {
     opts = opts || {};
-    var kind = opts.kind || "info";
-    if (current) current.close();
+    var kind = KINDS[opts.kind] ? opts.kind : "info";
+    shown.slice().forEach(function (h) { if (h.text === String(text)) h.close(); });
+    while (shown.length >= MAX) shown[0].close();
     var box = document.createElement("div");
     box.className = "notify notify-" + kind;
     box.setAttribute("role", kind === "bad" ? "alert" : "status");
@@ -34,14 +57,39 @@
     msg.className = "notify-text";
     msg.textContent = text;
     box.appendChild(msg);
-    var timer = null;
+    var left = opts.ms || (kind === "bad" ? 8000 : 4500);   // visible time still to go
+    var since = 0, timer = null, over = false, inside = false, closed = false;
     var handle = {
+      text: String(text),
+      // Starts or pauses the countdown to match the page and the pointer.
+      sync: function () {
+        if (closed) return;
+        var run = counting() && !over && !inside;
+        if (run && !timer) {
+          since = Date.now();
+          timer = setTimeout(handle.close, Math.max(0, left));
+        } else if (!run && timer) {
+          clearTimeout(timer);
+          timer = null;
+          left -= Date.now() - since;
+        }
+      },
       close: function () {
+        if (closed) return;
+        closed = true;
         clearTimeout(timer);
         box.remove();
-        if (current === handle) current = null;
+        var i = shown.indexOf(handle);
+        if (i >= 0) shown.splice(i, 1);
       }
     };
+    box.addEventListener("mouseenter", function () { over = true; handle.sync(); });
+    box.addEventListener("mouseleave", function () { over = false; handle.sync(); });
+    box.addEventListener("focusin", function () { inside = true; handle.sync(); });
+    box.addEventListener("focusout", function (ev) {
+      inside = !!(ev.relatedTarget && box.contains(ev.relatedTarget));
+      handle.sync();
+    });
     if (opts.action) {
       var act = document.createElement("button");
       act.type = "button";
@@ -62,11 +110,20 @@
       x.addEventListener("click", handle.close);
       box.appendChild(x);
     }
-    document.body.appendChild(box);
-    current = handle;
-    timer = setTimeout(handle.close, opts.ms || (kind === "bad" ? 8000 : 4500));
+    host().appendChild(box);
+    shown.push(handle);
+    handle.sync();
     return handle;
   }
+
+  // TL-12: "Put off · Undo", "Marked as seen · Undo": the change is already made; Undo puts it back.
+  function undo(text, onUndo) {
+    return toast(text, { kind: "info", ms: 8000, action: { label: S.undo, onClick: onUndo } });
+  }
+
+  document.addEventListener("visibilitychange", syncAll);
+  window.addEventListener("focus", function () { focused = true; syncAll(); });
+  window.addEventListener("blur", function () { focused = false; syncAll(); });
 
   function fallbackCopy(value) {
     var area = document.createElement("textarea");   // plain http (a phone on the LAN)
@@ -112,5 +169,5 @@
     copyAndTell(text);
   });
 
-  window.BatonNotify = { toast: toast, copy: copy, copyAndTell: copyAndTell, strings: S };
+  window.BatonNotify = { toast: toast, undo: undo, copy: copy, copyAndTell: copyAndTell, strings: S };
 })();

@@ -23,7 +23,7 @@ RETENTION_MS = 30 * 86400 * 1000
 
 class Mark(BaseModel):
     key: str = Field(min_length=1, max_length=256)
-    action: Literal["seen", "hour", "tonight", "tomorrow", "change", "dismiss", "wake"]
+    action: Literal["seen", "unseen", "hour", "tonight", "tomorrow", "change", "dismiss", "wake"]
     until: int = Field(default=0, ge=0, le=2**53 - 1)
 
 
@@ -36,6 +36,8 @@ def save_marks(folder, changes):
             if item.action == "seen":
                 conn.execute("""INSERT INTO workspace_marks(key,seen,changed_ms) VALUES(?,1,?)
                     ON CONFLICT(key) DO UPDATE SET seen=1,changed_ms=excluded.changed_ms""", (key, now))
+            elif item.action == "unseen":   # TL-12: Undo after "Mark all seen"
+                conn.execute("UPDATE workspace_marks SET seen=0,changed_ms=? WHERE key=?", (now, key))
             else:
                 how = None if item.action == "wake" else item.action
                 until = min(item.until, now + RETENTION_MS)

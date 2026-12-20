@@ -54,7 +54,8 @@
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
   {# GN-146: the one toast and the one copy helper (BatonNotify). #}
-  <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" defer></script>
+  <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" data-undo="{{ t.chat_undo }}" defer></script>
+  <script src="/static/ago.js?v={{ css_v }}" data-now="{{ t.time_now }}" data-ago="{{ t.time_ago }}" defer></script>
   {# GN-152: Android Back closes the overlay Huo drew (BatonBack, CloseWatcher). #}
   <script src="/static/back.js?v={{ css_v }}" defer></script>
   {% if nav != 'learn' %}
@@ -158,7 +159,7 @@
 <div class="learn-shell">
   {% include "_learn_top.html" %}
 {% else %}
-<div class="shell" data-needs-you="{{ needs_keys|join(' ') }}" data-needs-fmt="{{ t.needs_you_badge }}" data-needs-toast="{{ t.needs_you_toast }}" data-needs-open="{{ t.needs_you_open }}">
+<div class="shell" data-needs-you="{{ needs_keys|join(' ') }}" data-needs-fmt="{{ t.needs_you_badge }}" data-needs-toast="{{ t.needs_you_toast }}" data-needs-open="{{ t.needs_you_open }}" data-needs-marked="{{ t.needs_marked }}">
   {% if not standalone_chat %}
   <aside class="sidebar">
     <div class="side-top">

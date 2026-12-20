@@ -297,6 +297,18 @@ Undo on Later, Dismiss and Mark all seen; the task page title says "Running · t
 Check: a browser test with a fake clock: a toast shown while hidden is still there when the
 page becomes visible; Undo restores the row.
 
+Built 2026-12-20: `notify.js` keeps up to three toasts in a `.notify-stack` (a fourth closes the
+oldest; the same text replaces itself) and each counts only visible time: it pauses while the
+page is hidden, the window has no focus, or the pointer or keyboard focus is on it. An unknown
+kind falls back to `info`. `BatonNotify.undo(text, onUndo)` is used by Later and Dismiss (the
+earlier snooze entry comes back) and by Mark all seen (the keys it marked count again; with
+sync on, a new `unseen` mark clears `seen` on the server, but a device that already pulled the
+seen mark keeps it). The task page title starts with "Running ·" or "Your turn ·" (status
+changes reload the page); `needs-you.js` reads the base title each time, so its "(2)" count
+stays in front. Task rows carry `<time data-ago="<age in seconds>">`; `static/ago.js` rewrites
+it when its text would change (age, not a timestamp, so a wrong phone clock does not matter).
+Tests: `tests/test_tl12_toasts.py`, `tests/test_tl12_toasts_browser.py`.
+
 ## Second batch
 
 Marco approved on 2026-12-20 the four proposals this plan had left to him (C5, E8, G7, G2);

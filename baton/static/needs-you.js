@@ -180,6 +180,28 @@
     share([{key: key, action: "wake"}]);
   }
 
+  // TL-12: Later and Dismiss say what they did, with Undo: the entry from before comes back.
+  function snoozeWithUndo(key, how) {
+    var before = readSnooze()[key];
+    snooze(key, how);
+    paint();
+    if (!window.BatonNotify) return;
+    var m = menu ? menu.dataset : {};
+    var entry = readSnooze()[key];
+    var text = how === "dismiss" ? m.dismissed : stateText(entry);
+    window.BatonNotify.undo(text || m.later || "", function () {
+      if (before && live(before, Date.now())) {
+        var map = readSnooze();
+        map[key] = before;
+        writeSnooze(map);
+        share([{key: key, action: before.how || "change", until: Number(before.until) || 0}]);
+      } else {
+        wake(key);
+      }
+      paint();
+    });
+  }
+
   document.addEventListener("click", function (event) {
     var toggle = event.target.closest("[data-attention-expand]");
     if (!toggle) return;
@@ -262,16 +284,26 @@
     share(more.map(key => ({key, action:"seen"})));
     paint();
   }
+  // TL-12: "Mark all seen" says so, with Undo: the keys it marked count again.
+  function markAllSeen() {
+    var before = readSeen();
+    var fresh = keys().filter(function (k) { return before.indexOf(k) < 0; });
+    markSeen(keys());
+    if (!fresh.length || !window.BatonNotify) return;
+    window.BatonNotify.undo(shell.dataset.needsMarked || "", function () {
+      writeSeen(readSeen().filter(function (k) { return fresh.indexOf(k) < 0; }));
+      share(fresh.map(function (key) { return {key: key, action: "unseen"}; }));
+      paint();
+    });
+  }
   // TL-08: "Mark all seen" in the Ctrl+K palette (static/workspace-jump.js), on any page.
   window.HuoNeeds = {
     unseen: function () {
       var seen = readSeen(), map = readSnooze();
       return keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map); }).length;
     },
-    markAll: function () { markSeen(keys()); }
+    markAll: markAllSeen
   };
-
-  var baseTitle = document.title.replace(/^\(\d+\)\s/, "");
 
   function paint() {
     var seen = readSeen(), map = readSnooze();
@@ -298,6 +330,8 @@
       var mark = row.querySelector(".needs-new");
       if (mark) mark.hidden = !fresh;
     });
+    // The title without our count, read each time: a page may change its own title (TL-12).
+    var baseTitle = document.title.replace(/^\(\d+\)\s/, "");
     var wanted = n ? "(" + n + ") " + baseTitle : baseTitle;
     if (document.title !== wanted) document.title = wanted;
     paintSnooze(map);
@@ -357,7 +391,7 @@
   }
   function syncError() {
     const es = document.documentElement.lang.startsWith("es");
-    window.BatonNotify?.toast(es ? "No se han sincronizado los avisos" : "Alert sync unavailable", {kind:"error"});
+    window.BatonNotify?.toast(es ? "No se han sincronizado los avisos" : "Alert sync unavailable", {kind:"bad"});
   }
   function share(changes) {
     if (!syncing() || !changes.length || !window.crypto?.subtle) return;
@@ -420,9 +454,9 @@
     // GN-155: the "Later" menu, its choices, "Bring back" and the "Snoozed (N)" folds.
     var choice = target.closest("[data-snooze-for]");
     if (choice && menuKey) {
-      snooze(menuKey, choice.dataset.snoozeFor);
+      var putOff = menuKey;
       closeMenu(false);
-      paint();
+      snoozeWithUndo(putOff, choice.dataset.snoozeFor);
       return;
     }
     var later = target.closest("[data-snooze-open]");
@@ -442,7 +476,7 @@
       paint();
       return;
     }
-    if (target.closest("[data-needs-mark-all]")) { markSeen(keys()); return; }
+    if (target.closest("[data-needs-mark-all]")) { markAllSeen(); return; }
     var link = target.closest("a[href]");
     var row = link && link.closest("[data-needs-key]");
     if (row) markSeen([row.dataset.needsKey]);

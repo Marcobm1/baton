@@ -227,13 +227,16 @@ async def sign_out_all(request: Request, csrf: str = Form(""), ctx: AppContext =
     """GN-154: end every signed-in session but this one, without a new access key.
 
     Bumps the session generation signed into every cookie, then gives this
-    browser a fresh cookie so whoever pressed the button stays in."""
+    browser a fresh cookie so whoever pressed the button stays in. The fresh
+    cookie keeps this session's first sign-in (TL-06), so the button cannot
+    stretch a session past 180 days without the key."""
     ctx.check_post(request, csrf)
     if not ctx.auth_enabled or ctx.sessions is None:
         raise HTTPException(404, "Sign-in is off: there are no sessions to end.")
+    session = ctx.read_session(request)
     await asyncio.to_thread(ctx.sessions.bump)
     response = RedirectResponse("/machines?signedout=1#sessions", status_code=303)
-    ctx.set_session_cookie(request, response)
+    ctx.set_session_cookie(request, response, issued=session.issued if session else None)
     return response
 
 

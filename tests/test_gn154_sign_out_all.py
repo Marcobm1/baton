@@ -41,7 +41,7 @@ def _signed_in(app, key: str = "secret-1") -> TestClient:
 
 def test_token_carries_its_generation():
     tok = auth.make_session_token("k", generation=3, now=1000, max_age=60)
-    assert tok.startswith("v2.3.")
+    assert tok.startswith("v3.3.")
     assert auth.verify_session_token(tok, "k", generation=3, now=1030)
     assert not auth.verify_session_token(tok, "k", generation=4, now=1030)
     assert not auth.verify_session_token(tok, "k", generation=0, now=1030)

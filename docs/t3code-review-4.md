@@ -143,6 +143,8 @@ Check: a fake GitHub that fails twice and then passes still merges; a 403 with
 
 ### TL-06
 
+Built on 2026-12-20 ([docs](security.md#sliding-sign-in-tl-06-2026-12-20)).
+
 **Sliding sign-in** (E1). T3 Code keeps a device signed in while it is used and asks again
 after 30 unused days (`auth/SessionStore.ts:438-445, 934-956`). Huo's cookie is made at
 sign-in only and ends 30 days later whatever the use (`auth.py:36`, `routes/deps.py:148`).

@@ -214,7 +214,8 @@ def test_auth_token_sign_verify_expiry_and_rotation():
     assert not auth.verify_session_token(tok, "rotated-secret", now=1030)  # key rotated
     # Tampered payload or signature must fail.
     parts = tok.split(".")
-    tampered = f"{parts[0]}.{int(parts[1]) + 100}.{parts[2]}.{parts[3]}"
+    parts[3] = str(int(parts[3]) + 100)   # v3.<generation>.<issued>.<expires>.<nonce>.<sig>
+    tampered = ".".join(parts)
     assert not auth.verify_session_token(tampered, "super-secret", now=1030)
     assert not auth.verify_session_token("not.a.token", "super-secret", now=1030)
     assert not auth.verify_session_token("", "super-secret", now=1030)

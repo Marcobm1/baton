@@ -28,17 +28,17 @@ Setting `BATON_ACCESS_KEY` in `.env` enables session-cookie authentication via a
 
 - **Public routes:** only `GET/HEAD /healthz`, `GET/HEAD /static/*`, and `GET/HEAD/POST /login`.
 - **Unauthenticated requests:** HTML `GET`/`HEAD` requests redirect (`303`) to `/login?next=<safe_path>` without rendering the main CSRF token; all `/api/*` requests and all non-GET/HEAD requests return `401 Unauthorized` before reaching any route handler—even if a CSRF token is supplied.
-- **Session cookie (`baton_session`):** HMAC-SHA256 signed payload (`v2.<generation>.<expires>.<nonce>.<sig>`; older `v1.<expires>.<nonce>.<sig>` cookies count as generation 0) using a key derived from `BATON_ACCESS_KEY`. Flags:
+- **Session cookie (`baton_session`):** HMAC-SHA256 signed payload (`v3.<generation>.<first sign-in>.<expires>.<nonce>.<sig>`; older `v2.<generation>.<expires>.<nonce>.<sig>` and `v1.<expires>.<nonce>.<sig>` cookies still work, `v1` as generation 0) using a key derived from `BATON_ACCESS_KEY`. Flags:
   - `HttpOnly`: unreadable by JavaScript.
   - `SameSite=Strict`: never attached to cross-site navigations/requests.
   - `Secure`: enabled automatically when served over HTTPS (including behind Tailscale Serve via `X-Forwarded-Proto: https`) and omitted on plain `http://127.0.0.1`.
-  - **30-day lifetime** and key-derived signature: sessions survive Baton restarts (`SelfUpdate`) on desktop and phone, while rotating `BATON_ACCESS_KEY` immediately invalidates every session.
+  - **30 days without use, 180 at most** (TL-06, [below](#sliding-sign-in-tl-06-2026-12-20)) and key-derived signature: sessions survive Baton restarts (`SelfUpdate`) on desktop and phone, while rotating `BATON_ACCESS_KEY` immediately invalidates every session.
 - **Sign out every other device (GN-154):** see [below](#sign-out-every-other-device-gn-154-2026-12-07).
 - **Read-only API tokens (GN-205):** a request with `Authorization: Bearer` is judged only by the read-only tokens (hash stored, created and revoked on /machines): `GET` on `/api/projects`, `/api/quotas`, `/api/machines` and `/api/alerts`, and `401` for everything else, public routes included. Machine heartbeats keep their own tokens. See [api-tokens.md](api-tokens.md).
 - **Separate login CSRF + Origin check + rate limiter:** `/login` uses its own CSRF token (never exposing the authenticated form CSRF token) and throttles repeated failed attempts (`429 Too Many Requests` after 10 failures within 60 seconds).
 
 ### Why `Tailscale-User-Login` is NOT trusted on `127.0.0.1`
-When Baton binds to `127.0.0.1:8787`, Tailscale Serve proxies phone requests to `127.0.0.1:8787`—the exact same loopback socket reachable by restricted local agents on the host. Any local process can spoof `Tailscale-User-Login` directly against `127.0.0.1:8787`, which would bypass authentication completely. Requiring the `BATON_ACCESS_KEY` cookie once every 30 days on each browser closes that bypass with almost zero friction.
+When Baton binds to `127.0.0.1:8787`, Tailscale Serve proxies phone requests to `127.0.0.1:8787`—the exact same loopback socket reachable by restricted local agents on the host. Any local process can spoof `Tailscale-User-Login` directly against `127.0.0.1:8787`, which would bypass authentication completely. Requiring the `BATON_ACCESS_KEY` cookie on each browser (again after 30 days without use, and at most every 180 days) closes that bypass with almost zero friction.
 
 ### Setup
 Generate a random key and add it to `.env`:
@@ -76,6 +76,37 @@ For a lost phone, or a computer that was signed in and should not be, the
   closed): every device signs in again, and logs the exception type.
 - Left out (T3 Code P5): a device list and pairing links. They add a new way in;
   typing the key once every 30 days is rare (`docs/t3code-review-3.md`).
+
+### Sliding sign-in (TL-06, 2026-12-20)
+A cookie used to end 30 days after sign-in however much the browser was used,
+so a phone that opened Huo every day still had to type the key once a month.
+Now a session lasts **30 days without use, 180 at most**:
+
+- The token carries the date of its first sign-in (`v3.<generation>.<first
+  sign-in>.<expires>.<nonce>.<sig>`), signed like the rest.
+- When a request passes the sign-in middleware with a valid cookie that has
+  **under 15 days left**, the response also sets a fresh cookie: same
+  generation, same first sign-in, 30 more days, but never past **180 days**
+  after the first sign-in. At that limit nothing is renewed and the next
+  sign-in needs the key.
+- Not renewed: public paths (`/healthz`, `/static/*`, `/login`, the manifest
+  and service worker) and Bearer requests (API tokens, heartbeats) never reach
+  that step; a response whose route already set or deleted the cookie
+  (`/logout`, "Sign out every other device") and a generation that changed
+  during the request keep the route's answer, or the renewal would undo the
+  sign-out.
+- "Sign out every other device" and a new `BATON_ACCESS_KEY` still end every
+  session: the renewed cookie is signed for the same generation and key. The
+  device that pressed the button keeps its first sign-in date, so the button
+  cannot stretch a session past 180 days.
+- Cookies from before (`v1`, `v2`) were made at sign-in for 30 days, so their
+  first sign-in is read as "end minus 30 days" and they slide too.
+- Why these numbers: 30 days without use follows T3 Code
+  (`auth/SessionStore.ts`, [plan](t3code-review-4.md#tl-06)); renewing only
+  in the last 15 days keeps a `Set-Cookie` off almost every response; the
+  180-day ceiling makes a stolen cookie that is kept in use die anyway. Why in
+  the cookie and not a server-side session table: the same reason as the
+  generation above, Huo stays stateless per device.
 
 ## 3. Avoiding `.cmd` wrappers on Windows (`find_codex()`)
 

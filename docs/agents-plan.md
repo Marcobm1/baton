@@ -458,6 +458,46 @@ network, 1 test file edited". Advisory only.
 Check: fake hook payloads per kind, with controls (an ordinary new test raises nothing); a
 secret never reaches the journal; a slow disk does not block the agent.
 
+Done (2026-12-20, claude-code). Allowed: `Runner._note_allowed` stores `Task.allowed` (new
+`tasks.allowed` column) just before each agent process starts, from the command it really
+runs: `mode` (full, auto, sandboxed, read-only, limited; `run_trail.permission_mode`), the
+permission `flags`, `where` (host, folder, sandbox), `network` (`None` on this computer; the
+egress route's hosts in a sandbox, the provider's own hosts for a managed attempt, whose
+mandate extras are not listed) and `guard` (the hook is in `~/.claude/settings.json` or
+`~/.codex/hooks.json`; in a sandbox, true for Claude Code and Codex, whose images bake it in).
+A later run of the task (a fix round, the approved plan) replaces it.
+Did: on this computer the agent gets `BATON_JOURNAL` (`<data>/journals/<task>.jsonl`) and
+`BATON_JOURNAL_ROOT` (its worktree or folder); `agent_guard.journal_call` writes one line per
+allowed call: `tool`, `kinds` and one `what` (a path, `curl example.org`, `git push origin`,
+`rm -r build`), never a whole command; a shell call with no kind keeps no text at all. Kinds:
+`test_edit` (Edit of a test file, or Write over one that exists: a new test is ordinary),
+`ci_edit`, `outside` (an edit, a redirect or a shell argument outside the worktree; the temp
+folder and `/dev/null` are ignored), `secret_read` (`.env` but not `.env.example`, `.ssh/`,
+keys, credential files), `network` (curl, wget, Invoke-WebRequest, ssh, git
+push/fetch/pull/clone, package installs, a fetch tool's URL host), `destructive` (recursive
+delete, `git reset --hard`, `clean -f`, `rebase`, `--amend`, a forced push, `branch -D`, …)
+and `no_verify`. The `what` goes through `secret_scrub.scrub`, loaded from the file beside
+the hook (`baton guard install --agents` now copies it to `~/.agent-guard/`); with no scrub at
+hand only the kinds are written. The write runs on a thread the hook waits 0.5 s for at most,
+every error is swallowed, and past 4 MiB the journal stops growing. Claude Code's hook matcher
+now includes `Read`, so a secret-shaped file read through Read is seen too (never refused).
+When a Claude Code or Gemini run added no hook line (the Docker sandbox, Gemini, no hook),
+`run_trail.from_stream` classifies the tool calls of its stream-json after the run; there a
+Write cannot tell a new file from an existing one, so only Edit counts as a test edit. Codex
+in a sandbox, OpenCode and local AI show "Did: not recorded". The task page, while it runs and
+after: "Allowed: full, host, guard on · Did: 41 calls, 2 network, 1 test file edited", the
+flags, hosts and the first path or host per kind in its tooltip; `run_trail.read` scrubs each
+line again. The agent can write the journal itself: a record, not proof.
+Tests: `tests/test_ao10_run_trail.py` (every kind and twelve controls, secrets, a slow and a
+broken disk, the installed copy run with `python -I`, a real run whose fake agent calls the
+hook as Claude Code does, the stream fill, the page).
+
+Live check (AO-29, Marco): run `baton guard install --agents` once (the installed hook copy
+predates the journal), then one small Claude Code task and one Codex task that run `curl` on
+some page. Each task page shows "Allowed: full, host, guard on · Did: N calls, 1 network".
+If Codex shows "Did: not recorded", its hooks did not get Baton's environment (or the hook is
+not trusted yet with `/hooks`): note it here.
+
 ### AO-11
 
 **"Send now" without cutting the turn, in Claude chats** (J-02, first part). T3 Code sends

@@ -73,7 +73,8 @@ from .agents import (
     opencode_models as opencode_models,
 )
 from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, places,
-               preflight, quota_hold, run_record, subagents, task_plan, usage_limits)
+               preflight, quota_hold, run_record, run_trail, subagents, task_plan, usage_limits)
+from .egress import provider_hosts
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
@@ -1328,6 +1329,8 @@ class Runner:
         container_name = ""
         run_timeout = self.timeout
         turn_counter = None
+        journal = run_trail.journal_path(self.store.dir, task.id)
+        network: list[str] | None = None        # AO-10: None = this computer's network, not limited
         if managed:
             if self.policy_bridge is None:
                 raise RuntimeError("Managed policy task cannot run without a policy bridge.")
@@ -1338,16 +1341,21 @@ class Runner:
             run_timeout = spec.timeout
             container_name = spec.container_name
             turn_counter = spec.turn_counter
+            # The provider's own API hosts; a mandate's extra hosts are not listed.
+            network = list(provider_hosts(task.agent)) if spec.egress_mode == "provider" else []
             # Closes the attempt's egress route (HU-10) when the run ends.
             delegations = self.policy_bridge.sandbox_session(spec)
         elif sandbox is not None:
             run, stdin_text = sandbox
             cmd = run.cmd
             container_name = run.container_name
+            network = list(run.route.hosts) if run.route is not None else []
             # Closes the inbox task's egress route (GN-207) when the run ends.
             delegations = self.inbox_sandbox.session(run)
         else:
             env = agent_env()
+            # AO-10: agent-guard's hook journals each allowed call to the data folder.
+            env.update(run_trail.hook_env(journal, cwd))
             if task.agent == "opencode":
                 env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_CONFIG)
             if prompt is not None:
@@ -1375,6 +1383,9 @@ class Runner:
             delegations = nullcontext(env) if folder else Ranking(self.store.dir).worktree_env(env, cwd, task.agent)
             if outbox.allowed(task):
                 delegations = self._with_outbox(delegations, task, cwd)
+        in_container = managed or sandbox is not None
+        journaled = self._note_allowed(task, cmd, folder=folder, in_container=in_container, network=network,
+                                       journal=journal)
         # Popen (not run) so that cancel() can reach the process while it works.
         group = {} if os.name == "nt" else {"start_new_session": True}
         log_path = self.store.log_path(task.id)
@@ -1452,6 +1463,8 @@ class Runner:
         output = self._read_output(log_path, start,
                                    16 * 2**20 if task.agent in ("gemini", "claude-code") else 65536)
         self._outputs[task.id] = output[-65536:]       # GN-226: read if the run ends on an error
+        self._journal_from_stream(task, journal, journaled, output,
+                                  str(CONTAINER_WORKSPACE) if in_container else str(cwd))
         if not managed and sandbox is None and not folder and task.agent in agent_session.AGENTS:
             # AO-02: the id the CLI printed, for a follow-up that resumes this session. Its
             # header (Codex) is at the start of the run, past the tail read above.
@@ -1477,6 +1490,32 @@ class Runner:
             # Claude Code's stream-json (GN-228) is read as text; other agents' output is text.
             task.summary = extract_summary(format_task_log(task.agent, output))
         return proc
+
+    # ------------------------------------------------------- allowed and did (AO-10)
+    def _note_allowed(self, task: Task, cmd: list[str], *, folder: bool, in_container: bool,
+                      network: list[str] | None, journal: Path) -> int:
+        """Store what this run is allowed; returns the journal's lines before it starts."""
+        try:
+            where = "sandbox" if in_container else "folder" if folder else "host"
+            # The sandbox images bake the hook in for Claude Code and Codex (GN-193).
+            guard = (task.agent in ("claude-code", "codex") if in_container
+                     else run_trail.guard_installed(task.agent))
+            task.allowed = run_trail.allowed(task.agent, cmd, where=where, guard=guard, network=network)
+            self.store.save(task)
+            return run_trail.count(journal)
+        except Exception as exc:  # a record only: the run goes ahead without it
+            _logger.warning("Could not store what task %s was allowed (%s)", task.id, type(exc).__name__)
+            return 0
+
+    def _journal_from_stream(self, task: Task, journal: Path, before: int, output: str, root: str) -> None:
+        """No hook line during this run (sandbox, Gemini, no hook): read the calls from its stream."""
+        if task.agent not in run_trail.STREAM_AGENTS:
+            return
+        try:
+            if run_trail.count(journal) == before:
+                run_trail.from_stream(journal, task.agent, output, root)
+        except Exception as exc:  # a record only: never changes how the run ended
+            _logger.warning("Could not journal task %s from its stream (%s)", task.id, type(exc).__name__)
 
     # ------------------------------------------------------------- run record (AO-05)
     def _tally_start(self, task: Task) -> None:

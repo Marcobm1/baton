@@ -172,6 +172,9 @@ class Task:
     # AO-07: {"state", "rounds": [{"text", "at", "note"}], "deadline", "decided_at", "via",
     # "outside"} (`task_plan.py`). The plans are the agent's words: hostile input, escaped.
     plan: dict = field(default_factory=dict)
+    # AO-10: what its latest agent run was allowed: {"mode", "flags", "where", "guard",
+    # "network"} (`run_trail.py`); what it did is in `journals/<id>.jsonl`.
+    allowed: dict = field(default_factory=dict)
 
     @property
     def finished(self) -> bool:
@@ -287,6 +290,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         resumed_from=(row["resumed_from"] if "resumed_from" in row.keys() else "") or "",
         plan_first=bool(row["plan_first"]) if "plan_first" in row.keys() else False,
         plan=_json_dict(row["plan"] if "plan" in row.keys() else ""),
+        allowed=_json_dict(row["allowed"] if "allowed" in row.keys() else ""),
     )
 
 
@@ -294,8 +298,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions, agent_session, resumed_from, plan_first, plan
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions, agent_session, resumed_from, plan_first, plan, allowed
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -346,7 +350,8 @@ ON CONFLICT(id) DO UPDATE SET
     agent_session = excluded.agent_session,
     resumed_from = excluded.resumed_from,
     plan_first = excluded.plan_first,
-    plan = excluded.plan"""
+    plan = excluded.plan,
+    allowed = excluded.allowed"""
 
 
 class TaskStore:
@@ -688,6 +693,7 @@ class TaskStore:
             task.resumed_from,
             1 if task.plan_first else 0,
             json.dumps(task.plan) if task.plan else "",
+            json.dumps(task.allowed) if task.allowed else "",
         )
         conn.execute(_UPSERT_SQL, params)
         try:

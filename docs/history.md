@@ -911,6 +911,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20: Huo's STATUS.md merge removes a finished entry whole even when its lines repeat elsewhere; a merged map the strict parser refuses is repaired (an orphan copied from a removed entry) or left open naming the line, with nothing pushed ([docs](docs/agents-plan.md#ao-24)).
 
 ### Log
+- 2026-12-20 (claude): AO-26, AO-12 enter the map.
+- 2026-12-20 (claude-code): AO-24: `status_merge._delete` removes entries whole by ID, `_cut`, `guard_map`, `MapMergeError`; `sync_with_base` stops before pushing; `tests/test_status_merge.py` `test_ao24_*`.
 - 2026-12-20 (claude-code): AO-06: `baton/delivery.py` (`first_checks`, `claims_green`, `history`, `table`), `TaskStore.delivery_history`, `/ranking/delivery`, link on Ranking; `tests/test_ao06_delivery.py`.
 - 2026-12-20 (claude): AO-24 enter the map.
 - 2026-12-20 (claude-code): AO-05: `baton/run_record.py` (`claude_stats`, `gemini_stats`, `Tally`, `quota_delta`, `build`, `write`, `line`, `by_agent`), `task_runs` table, runner tally, task page line, Ranking "What tasks cost"; `tests/test_ao05_run_record.py`.
@@ -955,6 +957,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: Places per agent or model: a table on Machines (agent, optional model pattern, places); a task whose pool is full waits ("Waiting: 1 of 1 places for gpt-6.2-astra taken") and others go ahead ([docs](docs/agents-plan.md#ao-09)).
 - 2026-12-20: "Plan first" (Claude Code, Codex): a read-only plan waits on the task page and Telegram (Approve, Change, Cancel); after Approve the same session runs with the usual permissions; the reviewer and the page compare the work with the plan ([docs](docs/agents-plan.md#ao-07)).
 - 2026-12-20: Ranking has "Who delivers working code": per agent and model, merged without a fix round, green first time, reviews that fixed or blocked, said green but was red; each with count and interval ([docs](docs/agents-plan.md#ao-06)).
 - 2026-12-20: Each local task's cost is written once when it ends (`task_runs`): its page says "12m · 41 tool calls · about 4 % of the 5-hour window" and Ranking has a table per agent and model; unknown stays unknown ([docs](docs/agents-plan.md#ao-05)).

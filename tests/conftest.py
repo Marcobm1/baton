@@ -38,6 +38,14 @@ def _host_sandbox_not_ready(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_task_journal(monkeypatch):
+    # AO-10: when the tests run inside a Baton task, its agent has BATON_JOURNAL set;
+    # a hook test must never append to that real journal (agent_guard.JOURNAL_ENV, JOURNAL_ROOT_ENV).
+    for name in ("BATON_JOURNAL", "BATON_JOURNAL_ROOT"):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _host_harness_container_not_ready(monkeypatch):
     # GN-181: the local harness's run_command asks Docker whether its container
     # can start. Here it never can; a test that runs commands injects a fake

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: What it was allowed, and what it did
+next: Huo makes the map fit before it opens the PR
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,31 +16,34 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 - 2026-12-20: Send now without cutting the turn (Claude chats): the message joins the running turn (`priority: "next"`), a shell command still running after 3 s goes to the background, an older Claude Code or a refusal falls back to the interrupt ([docs](docs/agents-plan.md#ao-11)).
 - 2026-12-20: An agent asks for a worker: a `worker-request` block draws an Approve / Change / Deny card (chat, Needs you, Telegram) with Huo's suggestion and its real permissions; Stop and Delete offer to cancel the workers ([docs](docs/agents-plan.md#ao-08)).
-- 2026-12-20: Places per agent or model: a table on Machines (agent, optional model pattern, places); a task whose pool is full waits ("Waiting: 1 of 1 places for gpt-6.2-astra taken") and others go ahead ([docs](docs/agents-plan.md#ao-09)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
-  One small task each: the plan arrives on Telegram, the worktree stays clean, Change gives a second plan, Approve runs it with full permissions in the same session.
   [Plan](docs/agents-plan.md#ao-07)
 - [ ] [AO-27] (Marco) Live check: a worker request from the real Claude Code, approved on Telegram (after: AO-08)
-  Ask a Claude chat in All permissions to split off a worker: one card in the chat and on Telegram, Approve there starts one task; a Confirm chat in a work folder offers none.
   [Plan](docs/agents-plan.md#ao-08)
 - [ ] [AO-28] (Marco) Live check: Send now in a real Claude chat (after: AO-11)
   A 30 s command, then Send now: it goes to the background and the same turn answers the message, with no error.
   [Plan](docs/agents-plan.md#ao-11)
-- [ ] [AO-10] What it was allowed, and what it did
-  Store what a run was allowed; the guard hook journals one scrubbed line per allowed call (fails open); the task page sums it. Check: fake hook payloads per kind, with controls (see the plan).
+- [ ] [AO-29] (Marco) Live check: a real Claude Code and Codex task's journal (after: AO-10)
   [Plan](docs/agents-plan.md#ao-10)
-  Recommended: claude-code, opus, high
 - [ ] [AO-26] Huo makes the map fit before it opens the PR
+  Before the push, compact a `STATUS.md` over the limit in the worktree and commit it with the task; one page line if it still cannot fit. Check: see the plan.
   [Plan](docs/agents-plan.md#ao-26)
   Recommended: claude-code, opus, medium
 - [ ] [AO-12] The lead may amend the plan, for real
   [Plan](docs/agents-plan.md#ao-12)
+  Recommended: claude-code, opus, high
+- [ ] [AO-14] An agent that keeps being refused is stopped
+  [Plan](docs/agents-plan.md#ao-14)
+  Recommended: claude-code, opus, medium
+- [ ] [AO-13] A goal ends on a check, not on the agent's word
+  [Plan](docs/agents-plan.md#ao-13)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
@@ -139,15 +142,14 @@ links:
 
 ## Decisions
 - 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
-- 2026-12-20 (Marco): approved G2, C5, G7, E8 ([plan](docs/t3code-review-4.md#second-batch)).
 - 2026-12-16 (Marco): the anti-CSRF form tokens are kept in files in the data folder (`csrf-token`, `login-csrf-token`) so a restart does not break open pages; delete a file to get a new token.
 - 2026-12-16 (Marco): the local AI gets its own folder, Desktop\IA-local, a local git repository (no GitHub token); there write_file and run_command run without asking; its commands get internet only when he turns it on for a conversation.
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-20 (claude-code): AO-10: `baton/run_trail.py`, `tasks.allowed`, `agent_guard.journal_call` (`BATON_JOURNAL`), matcher + `Read`, `Runner._note_allowed`; `tests/test_ao10_run_trail.py`.
+- 2026-12-20 (claude): AO-14, AO-13 enter the map.
 - 2026-12-20 (claude-code): AO-11: `ClaudeChat.steer` (`priority: "next"`, `background_tasks` probe and move, `_steering` keeps the turn open until the echo), `--replay-user-messages`, Stop withdraws with `cancel_async_message`; fake Claude as 2.1.330; `tests/test_ao11_send_now_claude.py`.
 - 2026-12-20 (claude-code): AO-08: `baton/worker_requests.py`, `worker_requests` table, `routes/workers.py` (`decide`, `answered`, `hand_back`, `cancel_workers`), Telegram `w:` buttons, Needs you items, chat card; `tests/test_ao08_worker_requests*.py`.
 - 2026-12-20 (claude-code): AO-09: `baton/places.py` (`Pool`, `full`, `parse`, `load`, `save`), `Runner.dispatch` skips a full pool, `queue_info` `pool`, `POST /machines/places`, table on Machines; `tests/test_ao09_places.py`.
 - 2026-12-20 (claude-code): AO-07: `baton/task_plan.py` (`plan_cmd`, prompts, `extract`, `outside`, `Desk`, `view`), `tasks.plan_first`/`plan`, `Runner._run_plan_first`/`plan_decide`, `POST /tasks/{id}/plan`, Telegram `p:` buttons, reviewer note; `tests/test_ao07_plan_first.py`.
-- 2026-12-20 (claude): AO-26, AO-12 enter the map.
-- 2026-12-20 (claude-code): AO-24: `status_merge._delete` removes entries whole by ID, `_cut`, `guard_map`, `MapMergeError`; `sync_with_base` stops before pushing; `tests/test_status_merge.py` `test_ao24_*`.

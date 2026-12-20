@@ -231,6 +231,8 @@
     <p><strong>{{ t.last_step }}</strong> · <span id="task-last-step">{{ task.steps|last or t.no_step }}</span></p>
     {% set progress = agent_progress or report.progress %}
     <p id="task-progress">{{ progress|truncate(240) if progress else t.no_progress }}</p>
+    {# AO-10: what this run was allowed and what its journal holds so far (as of this page load). #}
+    {% if trail %}<p class="small muted run-trail" title="{{ trail.title }}">{{ trail.text }}</p>{% endif %}
     {# TL-21: what the agent has changed so far, read from its worktree while this page is open
        (static/task-live.js fills it from the stream's "changes"). #}
     <details id="task-changes" class="task-changes" hidden
@@ -262,6 +264,8 @@
   {% else %}
     {# AO-05: what it cost, from the run record; a value its log did not give is left out. #}
     {% if run_cost %}<p class="small muted run-cost" title="{{ t.rr_help }}">{{ run_cost }}</p>{% endif %}
+    {# AO-10: "Allowed: full, host, guard on · Did: 41 calls, 2 network"; advisory only. #}
+    {% if trail %}<p class="small muted run-trail" title="{{ trail.title }}">{{ trail.text }}</p>{% endif %}
     {% if report.failure or task.message or task.status != 'done' %}
     <p><strong>{{ t.result }}</strong> · {% if task.limit_stop %}{{ t.failure_limit_stop|format(agents.get(task.agent, task.agent)) }}{% elif report.failure == 'quota' %}{{ t.failure_quota|format(agents.get(task.agent, task.agent)) }}{% elif report.failure %}{{ t['failure_' ~ report.failure] }}{% else %}{{ task.message|stored or t['st_' ~ task.status] }}{% endif %}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
     {% endif %}

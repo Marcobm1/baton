@@ -911,6 +911,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20: Huo's STATUS.md merge removes a finished entry whole even when its lines repeat elsewhere; a merged map the strict parser refuses is repaired (an orphan copied from a removed entry) or left open naming the line, with nothing pushed ([docs](docs/agents-plan.md#ao-24)).
 
 ### Log
+- 2026-12-20 (claude-code): AO-09: `baton/places.py` (`Pool`, `full`, `parse`, `load`, `save`), `Runner.dispatch` skips a full pool, `queue_info` `pool`, `POST /machines/places`, table on Machines; `tests/test_ao09_places.py`.
 - 2026-12-20 (claude-code): AO-07: `baton/task_plan.py` (`plan_cmd`, prompts, `extract`, `outside`, `Desk`, `view`), `tasks.plan_first`/`plan`, `Runner._run_plan_first`/`plan_decide`, `POST /tasks/{id}/plan`, Telegram `p:` buttons, reviewer note; `tests/test_ao07_plan_first.py`.
 - 2026-12-20 (claude-code): AO-24: `status_merge._delete` removes entries whole by ID, `_cut`, `guard_map`, `MapMergeError`; `sync_with_base` stops before pushing; `tests/test_status_merge.py` `test_ao24_*`.
 - 2026-12-20 (claude): AO-26, AO-12 enter the map.
@@ -958,6 +959,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: Send now without cutting the turn (Claude chats): the message joins the running turn (`priority: "next"`), a shell command still running after 3 s goes to the background, an older Claude Code or a refusal falls back to the interrupt ([docs](docs/agents-plan.md#ao-11)).
 - 2026-12-20: An agent asks for a worker: a `worker-request` block draws an Approve / Change / Deny card (chat, Needs you, Telegram) with Huo's suggestion and its real permissions; Stop and Delete offer to cancel the workers ([docs](docs/agents-plan.md#ao-08)).
 - 2026-12-20: Places per agent or model: a table on Machines (agent, optional model pattern, places); a task whose pool is full waits ("Waiting: 1 of 1 places for gpt-6.2-astra taken") and others go ahead ([docs](docs/agents-plan.md#ao-09)).
 - 2026-12-20: "Plan first" (Claude Code, Codex): a read-only plan waits on the task page and Telegram (Approve, Change, Cancel); after Approve the same session runs with the usual permissions; the reviewer and the page compare the work with the plan ([docs](docs/agents-plan.md#ao-07)).

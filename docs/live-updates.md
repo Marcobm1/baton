@@ -263,6 +263,51 @@ request; every answer already passes through the wrapper); only the commit (a
 static-file change without a commit, in development, would go unnoticed). The cost:
 one short header on every answer.
 
+## One stream helper (TL-07, 2026-12-20)
+
+Six scripts opened their own `EventSource`, each with its own reconnect rules. The
+chat and task streams kept alive with SSE comments (`: keepalive`), which a page
+cannot see, so a socket a sleeping phone had killed still said "open" and the chat
+showed nothing new. And `chat_notify.watched()` counts an open chat stream as
+"watching", so a hidden page could silence the Telegram line for a finished turn.
+
+- **`static/stream.js`, `BatonStream(url, opts)`**, loaded by `base.html` right after
+  `live.js` (which wraps `EventSource` for the connection dot, so every stream still
+  shows there). Every page stream goes through it: `agents-chat.js` (the conversation
+  and the side question), `task-live.js`, `orchestration.js`, `task-map.js`,
+  `townhall.js` and `workspace-events.js`; a test fails on a new bare `new EventSource`.
+- **Cursor.** It keeps the last event id; on a reopen `resumeParam` puts the cursor in
+  the address (`?after=3`). `cursor()` lets a page give its own (the chat sends the
+  next seq, `after`, not the last id). `url` may be a function (`?hidden=1`).
+- **Back-off.** A dropped connection the browser retries by itself is left to it;
+  a refused one (`CLOSED`) is retried after 1 s, 2 s, 4 s … `maxDelay` (30 s), reset
+  by an open. `closeOnError` makes every retry the helper's and `beforeReopen(go)`
+  runs first: Town Hall asks whether the session ended while it was away.
+- **Silence watchdog.** The servers send `event: ping` (`baton/sse.py`, with a data
+  line, or the browser never dispatches it) every 15 s (Town Hall every 10 s; the
+  workspace stream's `pulse` every 12 s does the same job). No frame for 40 s: close
+  and reopen. Back to a visible page, or `online`, after 20 s of silence: reopen at
+  once. One timer per stream, moved to the end of the silence when it fires.
+- **Only a visible page watches.** `hiddenClose: true` (the chat) closes the stream
+  of a page hidden for 20 s, so `chat.viewers` drops to 0 and a turn that ends meanwhile
+  sends its Telegram line; visible again, it reopens from `after`. `pagehide` lets every
+  stream go and `pageshow` from the back-forward cache brings it back.
+- **`task-live.js`** passes `reopenOnVisibility`: every visibility change reopens, so
+  the server polls ten times slower (`?hidden=1`) while nobody looks, as before.
+- **`workspace-events.js`** keeps its lock and its one-tab-owns-the-stream design;
+  a refused stream is now retried with back-off by the tab that holds the lock instead
+  of letting the lock go for 30 s.
+
+Alternatives: a WebSocket with its own heartbeat, as T3 Code does (a second protocol
+and server for what SSE already does); keeping comment keep-alives and only reopening on
+`visibilitychange` (the dead socket stays "open" on a screen left on); a `setInterval`
+per stream (wakes a phone every few seconds for nothing). The cost: one small frame
+every 15 s per open stream.
+
+Tests: `tests/test_tl07_stream.py` (the helper with a fake clock in Node; the real chat
+stream in Chromium: silent 45 s reopens with `after=3`, hidden 20 s leaves
+`chat.viewers` at 0; the routes send `event: ping`).
+
 ## The queue on `/tasks`
 
 `task-queue.js` used to bind its rows once and reload the page after every

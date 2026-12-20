@@ -34,6 +34,7 @@ from ..task_store import (
 from ..worktree import task_worktree_path
 from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
+from ..sse import PING
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -652,7 +653,7 @@ async def task_events(request: Request, task_id: str, hidden: bool = False, ctx:
             if await request.is_disconnected():
                 return
             if time.monotonic() - last_sent >= keepalive:
-                yield ": keepalive\n\n"
+                yield PING
                 last_sent = time.monotonic()
             await asyncio.sleep(poll)
 

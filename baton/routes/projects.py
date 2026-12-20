@@ -19,6 +19,7 @@ from .. import chat_approvals, ranking_view, task_map
 from ..github import GitHubError
 from ..project_detail import finished_items, summary_headline
 from ..task_store import Task, UpdateInProgress, new_id, queue_key
+from ..sse import PING
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -340,7 +341,7 @@ async def api_project_map_stream(request: Request, pid: str, ctx: AppContext = C
                 last_sha, last_running = sha, running
                 last_sent = time.monotonic()
             elif time.monotonic() - last_sent >= ctx.task_sse_keepalive:
-                yield ": keepalive\n\n"
+                yield PING
                 last_sent = time.monotonic()
             await asyncio.sleep(max(0.02, ctx.task_sse_poll))
             try:

@@ -391,15 +391,19 @@
     location.reload();
   }
 
+  // TL-07: BatonStream reopens a stream that went silent (the server pings every
+  // 15 s), backs off when Huo is away, and lets it go while the page is in the
+  // back-forward cache. A visibility change reopens it, so the server polls slower
+  // (`?hidden=1`) while nobody looks.
   function connect() {
-    source?.close();
-    source = new EventSource(url + (document.hidden ? "?hidden=1" : ""));
-    source.addEventListener("update", onUpdate);
-    source.addEventListener("done", reload);
     if (!document.hidden) renderTiming();
+    if (source) { source.reopen(); return; }
+    source = new BatonStream(() => url + (document.hidden ? "?hidden=1" : ""), {
+      events: ["update", "done"],
+      reopenOnVisibility: true,
+      onEvent: ev => (ev.type === "done" ? reload() : onUpdate(ev)),
+    });
   }
-  document.addEventListener("visibilitychange", connect);
-  window.addEventListener("pagehide", () => source.close());
-  window.addEventListener("pageshow", ev => { if (ev.persisted) connect(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) renderTiming(); });
   connect();
 })();

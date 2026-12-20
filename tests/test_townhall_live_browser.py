@@ -17,11 +17,17 @@ def test_live_transcript_preserves_reader_and_batches_hidden_tab(chromium):
           <script type="application/json" id="th-live-i18n">{"unread":"More","result":"Result"}</script>
         """)
         page.evaluate("""() => {
-          window.EventSource = class { constructor(){ window.source=this; } close(){} };
+          // TL-07: the page opens it through BatonStream (static/stream.js), which listens.
+          window.EventSource = class {
+            constructor(){ window.source=this; this.on={}; }
+            addEventListener(k,f){ (this.on[k] ||= []).push(f); }
+            close(){}
+          };
           window.hiddenTab=false;
           Object.defineProperty(document,"hidden",{get:()=>window.hiddenTab});
           let seq=0;
-          window.emit=(type,payload)=>source.onmessage({lastEventId:String(++seq),data:JSON.stringify({type,payload})});
+          window.emit=(type,payload)=>source.on.message.forEach(f=>f({type:"message",target:source,
+            lastEventId:String(++seq),data:JSON.stringify({type,payload})}));
           window.turn=i=>{
             const p={phase:"open_floor",round_num:i,participant_id:"p",participant_name:"P",model:"m",
                      content:"<b>safe</b> "+i,ok:true};
@@ -29,6 +35,7 @@ def test_live_transcript_preserves_reader_and_batches_hidden_tab(chromium):
             emit("turn_completed",p);
           };
         }""")
+        page.add_script_tag(path=str(Path(__file__).parents[1] / "baton/static/stream.js"))
         page.add_script_tag(path=str(Path(__file__).parents[1] / "baton/static/townhall.js"))
         page.evaluate("""() => {
           for(let i=1;i<=200;i++) turn(i);

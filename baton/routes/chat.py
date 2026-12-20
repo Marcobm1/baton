@@ -39,6 +39,7 @@ from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_d
 from ..chat_settings import SettingsError
 from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import opencode_groups, readable_model_name
+from ..sse import PING
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -1077,7 +1078,7 @@ async def agents_events(request: Request, chat_id: str, after: int = Query(0, ge
                     yield "event: idle\ndata: {}\n\n"
                     return
                 if not events:
-                    yield ": still working\n\n"
+                    yield PING             # TL-07: a frame the page sees
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

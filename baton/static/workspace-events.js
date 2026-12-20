@@ -1,7 +1,7 @@
 // One visible dashboard tab owns the stream. Other tabs receive only invalidations.
 (() => {
   "use strict";
-  if (!window.EventSource || !document.querySelector("#tasks-live, #projects-live")) return;
+  if (!window.BatonStream || !document.querySelector("#tasks-live, #projects-live")) return;
   const shared = window.BroadcastChannel && navigator.locks;
   const channel = shared ? new BroadcastChannel("huo-workspace-v1") : null;
   let abort, release, lastPulse = 0, healthy = false, everHealthy = false;
@@ -26,17 +26,15 @@
   function listen() {
     if (document.hidden) return;
     return new Promise(resolve => {
-      const source = new EventSource("/api/workspace/events");
-      source.onmessage = event => announce(event.data);
-      source.onerror = () => {
-        announce("down");
-        if (source.readyState === EventSource.CLOSED) {
-          release?.();
-          setTimeout(start, 30000);
-        }
-      };
+      // TL-07: BatonStream retries a refused stream (1 s doubling to 30 s) while this
+      // tab keeps the lock, and reopens one that went silent; the server's "pulse"
+      // every 12 s is the frame its watchdog waits for.
+      const source = new BatonStream("/api/workspace/events", {
+        maxDelay: 30000,
+        onEvent: event => announce(event.data),
+        onError: () => announce("down"),
+      });
       release = () => {
-        source.onmessage = source.onerror = null;
         source.close();
         release = null;
         abort = null;

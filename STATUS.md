@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: One stream helper with a silence watchdog
+next: Sliding sign-in
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,21 +16,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: One stream helper: every page stream goes through `BatonStream` (last id, back-off, 40 s silence watchdog on `event: ping`); a chat page hidden 20 s stops counting as watching ([docs](docs/live-updates.md#one-stream-helper-tl-07-2026-12-20)).
 - 2026-12-20: GitHub reads survive a blip: the checks poll retries a 502 or timeout (15, 30, 60 s), a rate limit is never cached and shows "GitHub paused until HH:MM", background reads keep a 10 % reserve ([docs](docs/auto-merge.md#github-reads-that-survive-a-blip-tl-05-2026-12-20)).
 - 2026-12-20: Ctrl+K also acts: controls marked `data-palette` (Merge now, Retry, Cancel) are rows that press the real button, plus New task, Paper/Night, Mark all seen; `>` lists actions; ranked matches in bold ([docs](docs/design.md#the-ctrlk-palette-as-the-action-layer-tl-08-2026-12-20)).
-- 2026-12-20: A page left open across a self-update now says "New version · Reload" (never reloads over typed text); every answer carries `X-Huo-Build` ([docs](docs/live-updates.md#new-version-reload-tl-03-2026-12-20)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-07] One stream helper with a silence watchdog
-  `static/stream.js` `BatonStream(url, {onEvent, resumeParam})`: keeps the last id, reopens with it, backs off; servers send `event: ping` every 15 s.
-  No frame for 40 s, or `visible`/`online` after 20 s of silence: close and reopen. A page hidden 20 s closes its chat stream (only visible pages count as watching).
-  Move `agents-chat.js` and `task-live.js` first, then the other four `EventSource` users.
-  Check: a browser test with a fake clock (45 s silent reopens with the right cursor; hidden 20 s gives `chat.viewers` 0); route tests see `event: ping`.
-  [Plan](docs/t3code-review-4.md#tl-07)
-  Recommended: claude-code, opus, high
 - [ ] [TL-06] Sliding sign-in
+  In the sign-in middleware a valid cookie with under 15 days left gets a fresh token of the same generation (not `/healthz`, `/static`, API tokens); the token carries its first sign-in date, no renewal past 180 days.
+  Check: tests: 20 days left, no `Set-Cookie`; 10 days left, a new cookie that verifies; an old generation or past 180 days is not renewed; `docs/security.md` says "30 days without use, 180 at most".
   [Plan](docs/t3code-review-4.md#tl-06)
   Recommended: claude-code, opus, high
 - [ ] [GN-229] Needs-you counts only pull requests still open
@@ -145,9 +140,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-07: `static/stream.js` `BatonStream`, `baton/sse.py` `PING` in the chat, task, map, orchestration and Town Hall streams; six scripts moved; `tests/test_tl07_stream.py`.
 - 2026-12-20 (claude-code): TL-05: `github.through_blips` in `wait_for_tests` and `map_guard._land`, `github_rate.RateGuard` fed by `Hub` reads, `open_pulls` keeps the last good list; `tests/test_tl05_github_blips.py`.
 - 2026-12-20 (claude-code): TL-08: `workspace-jump.js` gets actions (`data-palette`, `HuoTheme`, `HuoNeeds`), `>` for actions only, `rank()` by match kind then recency, bold letters, words in `i18n.py` (`jump_*`); `tests/test_tl08_palette.py`.
 - 2026-12-20 (claude-code): TL-03: build id `<commit7>-<css_v>` in `X-Huo-Build` and `<meta name="huo-build">`; `live.js` shows "New version · Reload", reload-once guard per build; `review-loader.js` says "Reload to update".
 - 2026-12-20 (claude-code): TL-04: one `<dialog>` rule with `@starting-style`, phone sheets under 640 px, Later fades, More slides; text-wrap, scrollbar colour, tabular figures, forced-colours focus ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
 - 2026-12-20 (claude-code): TL-02: chat Markdown nests lists, keeps `<ol start>`, links bare https URLs; code blocks get Wrap and fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
-- 2026-12-20 (claude-code): TL-01: error page for browsers (`error_pages.py`, `error.html`), `forms.js` for `data-async` forms, toast width fixed on phones.

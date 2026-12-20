@@ -626,8 +626,6 @@
   }
   document.addEventListener("visibilitychange", flush);
   var lastSeq = 0;
-  var reconnectDelay = 1000;
-  var reconnectTimer = null;
   var finished = false;
   var reconnecting = false;
   // Map participant_id -> { name, startedAt } for currently active turns.
@@ -696,7 +694,6 @@
   function finishAndReload() {
     if (finished) return;
     finished = true;
-    if (reconnectTimer) { window.clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (tickTimer) { window.clearInterval(tickTimer); tickTimer = null; }
     if (es) { es.close(); es = null; }
     if (jump && (document.hidden || reading() || unread)) {
@@ -727,79 +724,78 @@
       });
   }
 
+  // TL-07: BatonStream resumes from `lastSeq` (`?after=`), reopens a stream that went
+  // silent (the server pings every 15 s) and backs off up to 10 s. Every drop is ours
+  // to retry (closeOnError): first ask whether the session ended while we were away.
   function connect() {
-    if (finished) return;
-    var sep = baseUrl.indexOf("?") >= 0 ? "&" : "?";
-    var streamUrl = lastSeq > 0 ? (baseUrl + sep + "after=" + encodeURIComponent(String(lastSeq))) : baseUrl;
-    es = new EventSource(streamUrl);
+    if (finished || !window.BatonStream) return;
+    es = new BatonStream(baseUrl, {
+      resumeParam: "after",
+      cursor: function () { return lastSeq > 0 ? lastSeq : null; },
+      closeOnError: true,
+      maxDelay: 10000,
+      beforeReopen: function (go) { if (!finished) checkSessionDone(go); },
+      onOpen: function () {
+        reconnecting = false;
+        renderActiveStatus();
+      },
+      onEvent: onMessage,
+      onError: function () {
+        if (finished) return;
+        reconnecting = true;
+        setStatus(L.reconnecting || "Reconnecting…", "is-running");
+      }
+    });
+  }
 
-    es.onopen = function () {
-      reconnectDelay = 1000;
-      reconnecting = false;
+  function onMessage(e) {
+    if (e.lastEventId) {
+      var parsedId = parseInt(e.lastEventId, 10);
+      if (!isNaN(parsedId) && parsedId <= lastSeq) return;
+      if (!isNaN(parsedId)) lastSeq = parsedId;
+    }
+    var ev;
+    try {
+      ev = JSON.parse(e.data);
+    } catch (_err) {
+      return;
+    }
+    var p = ev.payload || {};
+    if (ev.type === "turn_started") {
+      var pid = p.participant_id || p.participant_name || "?";
+      activeTurns[pid] = {
+        name: p.participant_name || pid,
+        startedAt: Date.now(),
+      };
       renderActiveStatus();
-    };
+    } else if (ev.type === "turn_completed") {
+      var cid = p.participant_id || p.participant_name || "?";
+      delete activeTurns[cid];
+      renderActiveStatus();
+    } else if (ev.type === "phase_started") {
+      activeTurns = {};
+      renderActiveStatus();
+    }
 
-    es.onmessage = function (e) {
-      if (e.lastEventId) {
-        var parsedId = parseInt(e.lastEventId, 10);
-        if (!isNaN(parsedId) && parsedId <= lastSeq) return;
-        if (!isNaN(parsedId)) lastSeq = parsedId;
-      }
-      var ev;
-      try {
-        ev = JSON.parse(e.data);
-      } catch (_err) {
-        return;
-      }
-      var p = ev.payload || {};
-      if (ev.type === "turn_started") {
-        var pid = p.participant_id || p.participant_name || "?";
-        activeTurns[pid] = {
-          name: p.participant_name || pid,
-          startedAt: Date.now(),
-        };
-        renderActiveStatus();
-      } else if (ev.type === "turn_completed") {
-        var cid = p.participant_id || p.participant_name || "?";
-        delete activeTurns[cid];
-        renderActiveStatus();
-      } else if (ev.type === "phase_started") {
-        activeTurns = {};
-        renderActiveStatus();
-      }
-
-      if (ev.type === "storage_error") {
-        finished = true;
-        window.clearInterval(tickTimer);
-        es.close();
-        setStatus(L.storage_error || "Storage error", "is-failed");
-        return;
-      }
-      if (ev.type === "turn_saved") {
-        queued.push(p);
-      } else {
-        var line = formatEvent(ev);
-        if (line !== null) queued.push(line);
-      }
-      flush();
-      if (ev.type === "session_completed" || ev.type === "session_cancelled" || ev.type === "session_failed" ||
-          ev.type === "session_interrupted") {
-        finishAndReload();
-      }
-    };
-
-    es.onerror = function () {
-      if (finished) return;
-      if (es) { es.close(); es = null; }
-      reconnecting = true;
-      setStatus(L.reconnecting || "Reconnecting…", "is-running");
-      var delay = reconnectDelay;
-      reconnectDelay = Math.min(reconnectDelay * 2, 10000);
-      reconnectTimer = window.setTimeout(function () {
-        reconnectTimer = null;
-        checkSessionDone(connect);
-      }, delay);
-    };
+    if (ev.type === "storage_error") {
+      finished = true;
+      window.clearInterval(tickTimer);
+      es.close();
+      es = null;
+      setStatus(L.storage_error || "Storage error", "is-failed");
+      return;
+    }
+    if (ev.type === "turn_saved") {
+      queued.push(p);
+    } else {
+      var line = formatEvent(ev);
+      if (line !== null) queued.push(line);
+    }
+    flush();
+    if (ev.type === "session_completed" || ev.type === "session_cancelled" || ev.type === "session_failed" ||
+        ev.type === "session_interrupted") {
+      finishAndReload();
+    }
   }
 
   connect();

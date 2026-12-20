@@ -263,6 +263,22 @@ document chip (the existing `chat_documents` path) with "Insert as text"; a coun
 Check: browser tests at 360 px: after a send the owner's bubble is within 24 px of the top;
 a 30,000-character paste makes a chip and the agent receives the document.
 
+Built 2026-12-20: `createScroller().sent(node, find)` in `static/chat-common.js`, used by both
+chats (the agents chat on its `user` event, the local chat when its reply starts). The view
+scrolls so the bubble is 8 px from the top (a bubble taller than half the screen is placed so
+the answer starts mid-screen) and stays there; a spacer after the conversation
+(`.chat-anchor-room`) gives the room a short answer does not fill and shrinks to nothing as the
+answer grows, so the position never has to move. The existing ↓ button is "Jump to latest";
+scrolling to the end by hand, once the answer is past the screen, follows again. Chosen over
+"follow until the answer's top reaches the top": with the bubble already at the top that point
+is the same, and the view never moves under his eyes. The option is a checkbox in the ⋯ menu,
+`localStorage` `baton-chat-keep-top` (on unless `"0"`). A text paste over 8,000 characters goes
+through `/api/chat-documents` as `pasted-N.txt` (same checks as a chosen file); with five
+documents already it stays text, so nothing is lost. The counter (agents chat only: the local
+chat's message has no such limit) shows from 18,000 of `MAX_PROMPT_CHARS`; past 20,000 it offers
+"As a document", which makes the same chip. Tests: `tests/test_tl11_read_from_top_browser.py`
+(fake Claude's new `long` reply).
+
 ### TL-12
 
 **Toasts that wait for you, Undo, and tabs that say what is happening** (A7, A9). T3 Code's

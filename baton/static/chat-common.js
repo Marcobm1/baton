@@ -259,11 +259,28 @@
     });
   });
 
+  // TL-11: "Keep my message at the top", per device (on unless turned off). When the owner
+  // sends, his message goes to the top of the view and the answer is read from its start.
+  var KEEP_TOP_KEY = "baton-chat-keep-top";
+  function keepTop() {
+    try { return localStorage.getItem(KEEP_TOP_KEY) !== "0"; } catch (e) { return true; } // silent: private mode, default
+  }
+  function setKeepTop(on) {
+    try { localStorage.setItem(KEEP_TOP_KEY, on ? "1" : "0"); } catch (e) { /* silent: the choice just lasts this page */ }
+  }
+
   // Sticky auto-scroll: follows streamed tokens only when the user is near the bottom.
   // Supports an internal scroll container (.chat-scroll) and falls back to window.
+  // sent(node): the owner's message just went out. With "Keep my message at the top" the view
+  // puts that bubble at its top and stays there while the answer grows below it (a spacer
+  // after the conversation gives the room a short answer does not fill), so a long answer
+  // shows its first line, not its last. "Jump to latest" (the ↓ button) appears once the
+  // answer goes past the screen; scrolling to the end by hand follows again.
   function createScroller(btn, container) {
     var pinned = true;
     var sc = container || null;
+    var anchor = null, refind = null, spacer = null, quietUntil = 0;
+    var TOP_GAP = 8;
     function distanceFromBottom() {
       if (sc) return Math.max(0, sc.scrollHeight - (sc.scrollTop + sc.clientHeight));
       var doc = document.documentElement;
@@ -278,31 +295,120 @@
         window.scrollTo(0, document.documentElement.scrollHeight);
       }
     }
+    function spacerHeight() { return spacer ? spacer.offsetHeight : 0; }
+    function setSpacer(px) {
+      if (!sc) return;
+      if (!spacer) {
+        spacer = document.createElement("div");
+        spacer.className = "chat-anchor-room";
+        spacer.setAttribute("aria-hidden", "true");
+      }
+      if (spacer.parentNode !== sc) sc.appendChild(spacer);
+      spacer.style.height = Math.max(0, Math.round(px)) + "px";
+    }
+    // Where the view's top should be: the bubble's top, or for a bubble taller than half
+    // the screen, low enough that the answer starts in the middle.
+    function anchorTarget() {
+      var box = anchor.getBoundingClientRect(), view = sc.getBoundingClientRect();
+      var top = box.top - view.top + sc.scrollTop;
+      var half = sc.clientHeight / 2;
+      return Math.max(0, box.height > half ? top + box.height - half : top - TOP_GAP);
+    }
+    // Room below so the target can be scrolled to; it shrinks to nothing as the answer grows.
+    function fitSpacer() {
+      var target = anchorTarget();
+      var content = sc.scrollHeight - spacerHeight();
+      setSpacer(target + sc.clientHeight - content);
+      return target;
+    }
+    function release() {
+      anchor = refind = null;
+      if (spacer) spacer.style.height = "0px";
+    }
+    function anchored() {
+      // The conversation was drawn again (the local chat does at the end of an answer).
+      if (anchor && !anchor.isConnected) anchor = refind ? refind() : null;
+      if (anchor && !anchor.isConnected) anchor = null;
+      if (!anchor) release();
+      return !!anchor;
+    }
     function sync() {
       var dist = distanceFromBottom();
-      pinned = dist < 110;
+      // His own scroll to the end, once the answer is longer than the screen: follow again.
+      if (anchored() && Date.now() > quietUntil && spacerHeight() === 0 && dist < 110) release();
+      pinned = !anchored() && dist < 110;
       if (btn) btn.hidden = dist < 180;
     }
     (sc || window).addEventListener("scroll", sync, { passive: true });
+    window.addEventListener("resize", function () { if (anchored()) fitSpacer(); }, { passive: true });
     if (btn) {
       btn.addEventListener("click", function () {
+        release();
         pinned = true;
         scrollToBottom(true);
         btn.hidden = true;
       });
     }
+    function follow(force) {
+      if (force) release();
+      if (anchored()) {
+        fitSpacer();
+        if (btn) btn.hidden = distanceFromBottom() < 180;
+        return;
+      }
+      if (force || pinned) {
+        scrollToBottom(false);
+        pinned = true;
+        if (btn) btn.hidden = true;
+      } else if (btn) {
+        btn.hidden = false;
+      }
+    }
     return {
-      follow: function (force) {
-        if (force || pinned) {
-          scrollToBottom(false);
-          pinned = true;
-          if (btn) btn.hidden = true;
-        } else if (btn) {
-          btn.hidden = false;
-        }
+      follow: follow,
+      // find(): the same message after the page draws the conversation again.
+      sent: function (node, find) {
+        if (!sc || !node || !keepTop()) { follow(true); return; }
+        anchor = node;
+        refind = find || null;
+        pinned = false;
+        quietUntil = Date.now() + 250;       // the scroll event of the jump below is not his
+        sc.scrollTop = fitSpacer();
+        if (btn) btn.hidden = true;
       },
+      release: release,
       pin: function () { pinned = true; }
     };
+  }
+
+  // TL-11: "n / 20,000" under the composer from 90 % of what one message may hold; past the
+  // limit, "As a document" moves the text into a document chip instead of a refused Send.
+  function bindCharCount(textarea, counter, opts) {
+    opts = opts || {};
+    var max = opts.max || 0;
+    if (!textarea || !counter || !max) return function () {};
+    var T = opts.T || {};
+    var label = el("span", "cc-count-num");
+    var asDoc = el("button", "cc-count-doc", T.paste_as_doc || "As a document");
+    asDoc.type = "button";
+    counter.replaceChildren(label, asDoc);
+    function num(n) { return Number(n).toLocaleString(T.lang || undefined); }
+    function sync() {
+      var n = textarea.value.length;
+      counter.hidden = n < max * 0.9;
+      counter.classList.toggle("is-over", n > max);
+      label.textContent = num(n) + " / " + num(max);
+      asDoc.hidden = n <= max || !opts.toDocument;
+    }
+    asDoc.addEventListener("click", function () {
+      if (!opts.toDocument || !opts.toDocument(textarea.value)) return;
+      textarea.value = "";
+      textarea.dispatchEvent(new Event("input"));    // the draft, the height and the send button follow
+      textarea.focus();
+    });
+    textarea.addEventListener("input", sync);
+    sync();
+    return sync;
   }
 
   // ---- Delete with Undo and rename in place (GN-115) ------------------------------------------
@@ -798,6 +904,11 @@
       stepsSel.value = stepsMode();
       stepsSel.addEventListener("change", function () { setStepsMode(stepsSel.value); });
     }
+    var keepTopBox = root.querySelector("[data-keep-top]");
+    if (keepTopBox) {
+      keepTopBox.checked = keepTop();
+      keepTopBox.addEventListener("change", function () { setKeepTop(keepTopBox.checked); });
+    }
     var menuEl = root.querySelector("[data-chat-menu]");
     var menuTrigger = menuEl ? menuEl.querySelector("summary") : null;
     var menuPop = menuEl ? menuEl.querySelector(".chat-menu-pop") : null;
@@ -1031,7 +1142,7 @@
     var MAX_DOCS = 5;
     if (!btn || !input || !bar) {
       return { list: function () { return []; }, docs: function () { return []; }, busy: function () { return false; },
-        clear: function () {}, setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
+        clear: function () {}, addText: function () { return false; }, setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
     }
     function changed() { if (opts.onChange) opts.onChange(); }
     function num(n) { return Number(n).toLocaleString(T.lang || undefined); }
@@ -1054,6 +1165,13 @@
       chip.appendChild(el("span", "attach-doc-meta", doc.error || (doc.pending ? (T.doc_reading || "Reading…") : describe(doc))));
       var limit = !doc.error && !doc.pending && opts.contextLimit ? opts.contextLimit() : 0;
       if (limit && doc.tokens > limit * 0.8) chip.classList.add("is-warn");
+      // TL-11: a big paste became this chip; it can go back into the text.
+      if (onRemove && typeof doc.pasted === "string") {
+        var back = el("button", "attach-doc-insert", T.paste_insert || "Insert as text");
+        back.type = "button";
+        back.addEventListener("click", function () { insertPasted(doc); });
+        chip.appendChild(back);
+      }
       if (onRemove) {
         var rm = el("button", "attach-rm");
         rm.type = "button";
@@ -1132,9 +1250,11 @@
         reader.readAsDataURL(out);
       });
     }
-    function addDocument(file) {
-      if (docs.filter(function (d) { return !d.error; }).length >= MAX_DOCS) return;
+    function roomForDoc() { return docs.filter(function (d) { return !d.error; }).length < MAX_DOCS; }
+    function addDocument(file, pasted) {
+      if (!roomForDoc()) return false;
       var entry = { name: file.name, pending: true };
+      if (typeof pasted === "string") entry.pasted = pasted;
       docs.push(entry);
       renderBar();
       changed();
@@ -1160,6 +1280,28 @@
         }).catch(function (e) { fail(e.message); });
       };
       reader.readAsDataURL(file);
+      return true;
+    }
+    // TL-11: text over PASTE_DOC_CHARS becomes "pasted-1.txt", read by the server like a
+    // chosen file (chat_documents.py), so a long log or file costs one chip, not the message.
+    var PASTE_DOC_CHARS = 8000;
+    var pasteSeq = 0;
+    function addText(value) {
+      if (!value || !roomForDoc() || typeof File !== "function") return false;
+      pasteSeq += 1;
+      return addDocument(new File([value], "pasted-" + pasteSeq + ".txt", { type: "text/plain" }), value);
+    }
+    function insertPasted(doc) {
+      var i = docs.indexOf(doc);
+      if (i < 0) return;
+      docs.splice(i, 1);
+      renderBar();
+      var start = textarea.selectionStart, end = textarea.selectionEnd;
+      if (typeof start !== "number") { start = end = textarea.value.length; }
+      textarea.setRangeText(doc.pasted, start, end, "end");
+      textarea.dispatchEvent(new Event("input"));    // the draft, the height, the counter and Send follow
+      textarea.focus();
+      changed();
     }
     function addFiles(fileList) {
       Array.from(fileList || []).forEach(function (file) {
@@ -1170,7 +1312,10 @@
     input.addEventListener("change", function () { addFiles(input.files); input.value = ""; });
     textarea.addEventListener("paste", function (ev) {
       var clip = ev.clipboardData && ev.clipboardData.files;
-      if (clip && clip.length) { ev.preventDefault(); addFiles(clip); }
+      if (clip && clip.length) { ev.preventDefault(); addFiles(clip); return; }
+      var pasted = ev.clipboardData ? ev.clipboardData.getData("text/plain") : "";
+      // With five documents already, the paste stays text rather than being lost.
+      if (pasted.length > PASTE_DOC_CHARS && roomForDoc()) { ev.preventDefault(); addText(pasted); }
     });
     function ready() { return docs.filter(function (d) { return !d.pending && !d.error; }); }
     return {
@@ -1179,6 +1324,7 @@
       // True while a chosen document is still being read: sending now would leave it out.
       busy: function () { return docs.some(function (d) { return d.pending; }); },
       clear: function () { items = []; docs = []; renderBar(); changed(); },
+      addText: addText,
       setDocs: function (list) {
         docs = (list || []).filter(function (d) { return d && d.name && d.text; }).map(function (d) {
           return { name: d.name, kind: d.kind || "text", text: d.text, tokens: Math.max(1, Math.round(d.text.length / 4)) };
@@ -2957,6 +3103,7 @@
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock,
+    bindCharCount: bindCharCount, keepTop: keepTop, setKeepTop: setKeepTop,
     documentBlock: documentBlock, splitDocuments: splitDocuments,
     registerPendingPerm: registerPendingPerm,
     unregisterPendingPerm: unregisterPendingPerm,

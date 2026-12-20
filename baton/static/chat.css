@@ -627,6 +627,18 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .attach-doc.is-error .attach-doc-meta { color: var(--bad); white-space: normal; }
 .msg-docs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .4rem; }
 .msg-docs .attach-doc { padding-right: .65rem; }
+/* TL-11: a big paste is a chip that can go back into the text; the composer's character count. */
+.attach-doc-insert { align-self: flex-start; margin-top: .15rem; padding: 0; border: 0; background: transparent;
+  color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; }
+.cc-count { display: inline-flex; align-items: center; gap: .4rem; font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums; color: var(--warn); white-space: nowrap; }
+.cc-count[hidden], .cc-count-doc[hidden] { display: none; }
+.cc-count.is-over { color: var(--bad); }
+.cc-count-doc { padding: .15rem .45rem; border: 1px solid var(--line); border-radius: var(--radius-xs);
+  background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer; }
+.chat-anchor-room { pointer-events: none; }
+.chat-menu-check { gap: .5rem; cursor: pointer; }
+.chat-menu-check input { margin: 0; }
 
 /* Notes (CH-09): the chip's popover and the card for a proposed note */
 .cc-pop-check-row { display: flex; align-items: flex-start; gap: .5rem; padding: .35rem .2rem .5rem; font-size: var(--fs-md); cursor: pointer; }
@@ -805,6 +817,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .cc-pop-opt, .cc-pop-mode, .cc-pop-tab { min-height: 44px; }
   .scroll-bottom { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
   .cc-goal-end, .cc-plan-line { min-height: 44px; }
+  .attach-doc-insert, .cc-count-doc { min-height: 44px; }
   .worker-form .worker-actions button { min-height: 44px; }
 }
 

@@ -395,3 +395,6 @@ to these IDs; agents do not need to read it.
 - [x] [GN-229] 2026-12-20 Needs-you counts only pull requests still open
 - [x] [TL-09] 2026-12-20 After a restart, finish the work
 - [x] [TL-10] 2026-12-20 Boot check and rollback after a self-update
+- [x] [TL-11] 2026-12-20 Read answers from the top; big pastes as documents
+  [Plan](docs/t3code-review-4.md#tl-11)
+  Recommended: claude-code, opus, high

@@ -86,6 +86,7 @@
                   <option value="fold">{{ t.ag_steps_fold }}</option>
                   <option value="problems">{{ t.ag_steps_problems }}</option>
                 </select></label>{% endif %}
+              <label class="chat-menu-item chat-menu-check"><input type="checkbox" data-keep-top checked> {{ t.chat_keep_top }}</label>
               <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
               <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
             </div>
@@ -273,6 +274,7 @@
                 {% endif %}
               </div>
               <div class="composer-right">
+                {% if is_agent %}<span class="cc-count" data-char-count hidden aria-live="polite"></span>{% endif %}
                 <button type="submit" class="btn cc-send" data-send aria-label="{{ t.chat_send }}" title="{{ t.chat_send }}"><span class="cc-send-icon" aria-hidden="true">{{ icon('send') }}</span><span class="cc-send-text">{{ t.chat_send }}</span></button>
               </div>
             </div>

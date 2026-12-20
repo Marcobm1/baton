@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-07: `static/stream.js` `BatonStream`, `baton/sse.py` `PING` in the chat, task, map, orchestration and Town Hall streams; six scripts moved; `tests/test_tl07_stream.py`.
 - 2026-12-20 (claude-code): TL-05: `github.through_blips` in `wait_for_tests` and `map_guard._land`, `github_rate.RateGuard` fed by `Hub` reads, `open_pulls` keeps the last good list; `tests/test_tl05_github_blips.py`.
 - 2026-12-20 (claude-code): TL-08: `workspace-jump.js` gets actions (`data-palette`, `HuoTheme`, `HuoNeeds`), `>` for actions only, `rank()` by match kind then recency, bold letters, words in `i18n.py` (`jump_*`); `tests/test_tl08_palette.py`.
 - 2026-12-20 (claude-code): TL-03: build id `<commit7>-<css_v>` in `X-Huo-Build` and `<meta name="huo-build">`; `live.js` shows "New version · Reload", reload-once guard per build; `review-loader.js` says "Reload to update".
@@ -925,6 +926,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: Needs you counts only pull requests still open: every minute up to 5 unsettled PRs are read; merged sets `merged`, closed sets `pr_closed`, neither counts or is read again ([docs](docs/auto-merge.md#pull-requests-that-settle-by-themselves-gn-229-2026-12-20)).
 - 2026-12-20: Sliding sign-in: a used cookie with under 15 days left gets a fresh one (same generation and first sign-in), so a session lasts 30 days without use, 180 at most ([docs](docs/security.md#sliding-sign-in-tl-06-2026-12-20)).
 - 2026-12-20: One stream helper: every page stream goes through `BatonStream` (last id, back-off, 40 s silence watchdog on `event: ping`); a chat page hidden 20 s stops counting as watching ([docs](docs/live-updates.md#one-stream-helper-tl-07-2026-12-20)).
 - 2026-12-20: GitHub reads survive a blip: the checks poll retries a 502 or timeout (15, 30, 60 s), a rate limit is never cached and shows "GitHub paused until HH:MM", background reads keep a 10 % reserve ([docs](docs/auto-merge.md#github-reads-that-survive-a-blip-tl-05-2026-12-20)).

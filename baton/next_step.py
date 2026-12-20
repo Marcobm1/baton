@@ -12,7 +12,9 @@ state, the quota windows), and says why in a short muted line:
                                      agents, ranked by quota left, and when the
                                      agent that failed resets
   failed, interrupted by a restart -> "Continue from the branch" (GN-153: a follow-up
-                                     that starts from the run's branch and files)
+                                     that starts from the run's branch and files), or
+                                     "Open the continuation" when Baton queued it by
+                                     itself at start-up (TL-13)
   failed, anything else           -> "Retry as follow-up"
   PR open with merge conflicts    -> "Resolve conflicts" (prefilled follow-up)
   PR open, checks failed          -> "Fix N failing checks" (prefilled follow-up)
@@ -32,6 +34,7 @@ from urllib.parse import urlencode
 from .agents import AGENTS, REVIEWED_AGENTS
 from .quotas import next_reset
 from .task_card import failure_kind, short_duration
+from .task_report import task_report
 from .task_store import Task, is_task_branch
 
 # The agents that can take a task again, and the quota provider each one spends.
@@ -84,6 +87,19 @@ def followup_href(task_id: str, step: str, agent: str = "", at: float | None = N
     if at:
         query["at"] = str(int(at))
     return "/tasks/new?" + urlencode(query)
+
+
+CONTINUED_STEP = "Continued by Baton after a restart as task "
+
+
+def continued_as(task: Task) -> str:
+    """TL-13: the id of the continuation Baton queued by itself for this interrupted
+    run (a step on the run says so), or ""."""
+    for s in reversed(task.steps):
+        text = s.split(" ", 1)[-1]
+        if text.startswith(CONTINUED_STEP):
+            return text[len(CONTINUED_STEP):].strip()
+    return ""
 
 
 def can_continue(task: Task) -> bool:
@@ -181,6 +197,9 @@ def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
         if report.get("failure") == "quota":
             return _quota_step(task, name, available or {}, windows or [], t)
         kind = failure_kind(task.message)
+        if kind == "interrupted" and continued_as(task):
+            return {"kind": "continued", "label": t["next_continued"],
+                    "href": f"/tasks/{continued_as(task)}", "reason": t["next_continued_reason"], "others": []}
         if kind == "interrupted" and can_continue(task):
             return {"kind": "continue", "label": t["next_continue"], "href": followup_href(task.id, "continue"),
                     "reason": t["next_continue_reason"], "others": []}
@@ -270,6 +289,20 @@ def _quota_step(task: Task, name: str, available: dict[str, str], windows: list[
                     "href": followup_href(task.id, "retry", a["agent"]), "note": note(a["left"])}
                    for a in rest] + run_at,
     }
+
+
+def followup_context(task: Task, store, t: dict) -> str:
+    """The context every follow-up of `task` starts with: the original task, its agent's
+    summary, its PR, and the "My reply" heading the owner (or TL-13) writes under."""
+    summary = task.summary or task_report(task, store.read_log(task.id))["summary"]
+    parts = [
+        f"{t['original_task']}\n{task.title}\n{task.details}".rstrip(),
+        f"{t['agent_summary']}\n{summary or t['no_summary']}",
+    ]
+    if task.pr_url:
+        parts.append(f"PR: {task.pr_url}")
+    parts.append(f"{t['your_reply']}\n")
+    return "\n\n".join(parts)
 
 
 def followup_text(step: str, original: Task, t: dict, *, failed_checks: list[str] | None = None,

@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
-from .. import quotas, usage
+from .. import next_step, quotas, usage
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
@@ -32,7 +32,6 @@ from ..models import LocalModels
 from ..notify import Notifier
 from ..ping import Scheduler, fetch_gemini_quota
 from ..ranking import Ranking
-from ..task_report import task_report
 from ..task_store import Task, TaskStore
 from ..townhall_bridge import TownHallService
 from ..worktree_cleanup import WorktreeCleanup
@@ -312,15 +311,7 @@ class AppContext:
             return self.gemini_state["msg"]
 
     def followup_context(self, task: Task) -> str:
-        summary = task.summary or task_report(task, self.store.read_log(task.id))["summary"]
-        parts = [
-            f"{self.t['original_task']}\n{task.title}\n{task.details}".rstrip(),
-            f"{self.t['agent_summary']}\n{summary or self.t['no_summary']}",
-        ]
-        if task.pr_url:
-            parts.append(f"PR: {task.pr_url}")
-        parts.append(f"{self.t['your_reply']}\n")
-        return "\n\n".join(parts)
+        return next_step.followup_context(task, self.store, self.t)
 
     def work_folders(self) -> list[dict]:
         """Folders outside any repository that the owner listed in BATON_WORK_FOLDERS

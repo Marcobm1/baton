@@ -32,7 +32,8 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import __version__, alert_snooze, api_tokens, chat_resend, chat_workers, error_pages, pwa, quotas, stored_text, task_card, usage
+from . import (__version__, alert_snooze, api_tokens, chat_resend, chat_workers, error_pages, pwa, quotas,
+               restart_continue, stored_text, task_card, usage)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -390,7 +391,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # failed ("Interrupted", GN-153), in one phone line. One caught waiting on its
     # open pull request goes on with checks, review and merge (TL-09). Queued and
     # resumed tasks start when the server is up (the lifespan's dispatch()).
-    notifier.notify_interrupted(runner.recover())
+    # TL-13: with the /machines switch on (default), each interrupted run that may go on
+    # unattended gets its "Continue from the branch" follow-up queued, in the same line.
+    interrupted = runner.recover()
+    continued = restart_continue.queue(runner, interrupted, t=strings(settings.lang, settings.title))
+    notifier.notify_interrupted(interrupted, continued)
     # GN-153: the /machines switch that keeps the PC awake while tasks run.
     keep_awake = KeepAwake(settings.data_dir, lambda: runner.running_count() > 0)
     # Town Hall sessions cut the same way say so instead of "running" forever (GN-91),

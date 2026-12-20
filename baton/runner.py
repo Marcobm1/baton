@@ -84,6 +84,7 @@ from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .sandbox import CONTAINER_WORKSPACE
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, review_verdict as review_verdict
+from .restart_continue import CANCEL_STEP
 from .review_merge import (
     finish_pr, pick_reviewer, resolve_reviewer_model, run_review, tick_in_project, wait_for_tests,
 )
@@ -307,7 +308,10 @@ class Runner:
         and one of the `max_parallel` slots are free (maybe right now)."""
         self.submit_batch([task])
 
-    def submit_batch(self, tasks: list[Task], expected_runs: dict[str, str] | None = None) -> None:
+    def submit_batch(self, tasks: list[Task], expected_runs: dict[str, str] | None = None, *,
+                     start: bool = True) -> None:
+        """Queue `tasks`. `start=False` only queues them (TL-13: at start-up, where the
+        server's own dispatch() starts work, not building the app)."""
         with self._lock:
             if self._updating:
                 raise UpdateInProgress
@@ -335,7 +339,8 @@ class Runner:
                             t.predecessor_runs = [task.id if r == old_id else r for r in t.predecessor_runs]
                             moved.append(t)
             self.store.save_many([*tasks, *moved])
-        self.dispatch()
+        if start:
+            self.dispatch()
 
     def refresh_map_merge(self, task: Task) -> None:
         """Discover a manual merge after Baton left a bound task's PR open."""
@@ -870,6 +875,10 @@ class Runner:
             proc = self._procs.get(task_id)
             container = self._containers.get(task_id, "")
             task = self._active[task_id]
+            # TL-13: saved now, so a restart before its thread saves "cancelled" does not
+            # bring it back as a continuation.
+            task.steps.append(f"{time.strftime('%H:%M:%S')} {CANCEL_STEP}")
+            self.store.save(task)
         if container:
             self._stop_container(task, container)
         if proc:

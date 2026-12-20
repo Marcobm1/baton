@@ -227,6 +227,20 @@
     </section>
     {% endif %}
 
+    <section class="mach-card worktree-card" id="restart-continue" aria-labelledby="restart-continue-title">
+      <h3 class="mach-name" id="restart-continue-title">{{ t.rc_title }}</h3>
+      {% if restart_continue_notice %}<p class="mach-ok" role="status">{{ restart_continue_notice }}</p>{% endif %}
+      <form method="post" action="/machines/restart-continue" class="worktree-settings">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="worktree-toggle small">
+          <input type="checkbox" name="enabled" value="true"{% if restart_continue %} checked{% endif %}>
+          {{ t.rc_switch }}
+        </label>
+        <p class="muted small">{{ t.rc_hint }} {{ t.rc_hint_never }}</p>
+        <button type="submit" class="btn ghost small">{{ t.save }}</button>
+      </form>
+    </section>
+
     <section class="mach-card worktree-card" id="sessions" aria-labelledby="sessions-title">
       <h3 class="mach-name" id="sessions-title">{{ t.so_title }}</h3>
       {% if signed_out_notice %}<p class="mach-ok" role="status">{{ signed_out_notice }}</p>{% endif %}

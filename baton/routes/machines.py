@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import alert_snooze, oversight
+from .. import alert_snooze, oversight, restart_continue
 from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import DEFAULT_ZONE, NotificationPreferences
@@ -141,6 +141,8 @@ async def _render_machines(
         investigate_href=investigate_href(errors, ctx.t, _baton_repo(ctx)),
         keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
+        restart_continue=await asyncio.to_thread(restart_continue.enabled, ctx.store.dir),
+        restart_continue_notice=ctx.t["rc_saved"] if request.query_params.get("continue") == "saved" else "",
         auth_enabled=ctx.auth_enabled,
         signed_out_notice=ctx.t["so_done"] if request.query_params.get("signedout") == "1" else "",
         api_tokens=tokens,
@@ -220,6 +222,19 @@ async def keep_awake_settings(
         raise HTTPException(404, "Keep-awake is not available")
     await asyncio.to_thread(ctx.keep_awake.set_enabled, enabled)
     return RedirectResponse("/machines?awake=saved#keep-awake", status_code=303)
+
+
+@router.post("/machines/restart-continue")
+async def restart_continue_settings(
+    request: Request,
+    enabled: bool = Form(False),
+    csrf: str = Form(""),
+    ctx: AppContext = CTX,
+):
+    """TL-13: the switch that continues interrupted tasks after a restart (on by default)."""
+    ctx.check_post(request, csrf)
+    await asyncio.to_thread(restart_continue.set_enabled, ctx.store.dir, enabled)
+    return RedirectResponse("/machines?continue=saved#restart-continue", status_code=303)
 
 
 @router.post("/machines/sign-out-all")

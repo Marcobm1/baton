@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-11: `createScroller().sent()` with a spacer (`.chat-anchor-room`), `bindCharCount`, `createAttachments().addText` (paste over 8,000), `data-keep-top` in the ⋯ menu; fake Claude `long`; `tests/test_tl11_read_from_top_browser.py`.
 - 2026-12-20 (claude): second T3 Code batch, TL-11 to TL-20.
 - 2026-12-20 (claude-code): TL-10: `SelfUpdate.smoke()` (`SMOKE_SCRIPT`), `restart(boot_check=…)`, `start_watchdog` and `baton watchdog` (`baton/watchdog.py`, stdlib only; `stale_git_pins` moved there); `tests/test_tl10_boot_check.py`.
 - 2026-12-20 (claude-code): TL-09: `Runner._resumable`/`_resume_pr` (threads started by `dispatch()`), `_merge_published` shared with `_run`, `INTERRUPTED_PARENT_WAIT` in the chain rule, `submit_batch` moves dependents to the continuation; `tests/test_tl09_resume_after_restart.py`.
@@ -931,6 +932,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: A task a restart cut mid-run is continued from its branch by itself (switch on Machines, on by default; at most twice in 30 minutes; never inbox, policy, work-folder, cancelled or quota-held runs); one Telegram line says what went on ([docs](docs/t3code-review-4.md#tl-13)).
 - 2026-12-20: Toasts count only visible time, pause under the pointer and stack up to three; Later, Dismiss and Mark all seen have Undo; the task tab says "Running" or "Your turn"; "5m ago" keeps up ([docs](docs/t3code-review-4.md#tl-12)).
 - 2026-12-20: The owner's message goes to the top on send and the answer is read from its start (⋯ "Keep my message at the top"); a paste over 8,000 characters becomes a `pasted-N.txt` document; a counter from 90 % of 20,000 ([docs](docs/t3code-review-4.md#tl-11)).
 - 2026-12-20: Boot check after a self-update: a smoke step builds the new app first; `baton watchdog` rolls back, restarts and sends one Telegram line if the new commit never answers ([docs](docs/self-update.md#boot-check-and-rollback-after-the-restart-tl-10-2026-12-20)).

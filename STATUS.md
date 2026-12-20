@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Recurring tasks: templates, schedule"
+next: "Recurring tasks: conditions and Run now"
 updated: 2026-12-20
 updated_by: claude
 open_source: true
@@ -16,20 +16,18 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: Tasks › Recurring: templates he writes (task fields, weekdays, time in his zone, on/off) queue one normal task per slot; a slot missed by over 10 minutes or with its last run still going is skipped ([docs](docs/recurring-tasks.md)).
 - 2026-12-20: A task with an open PR and its worktree has a button per check of his `named-checks.json`: Docker sandbox when ready, else this computer (the page says which); exit code and output tail kept ([docs](docs/named-checks.md#from-the-task-page-tl-15-2026-12-20)).
 - 2026-12-20: Chat approvals and questions wait 10 minutes, 1 hour or 4 hours (his choice in the notification settings on Machines); the Telegram message says "Valid until HH:MM" ([docs](docs/t3code-review-4.md#tl-14)).
-- 2026-12-20: A task a restart cut mid-run is continued from its branch by itself (switch on Machines, on by default; at most twice in 30 minutes; never inbox, policy, work-folder, cancelled or quota-held runs); one Telegram line says what went on ([docs](docs/t3code-review-4.md#tl-13)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-16] Recurring tasks: templates, schedule
-  Templates he writes (task fields, weekdays, time in his zone, on/off) and a "Recurring" form under Tasks; a minute-tick step queues a normal task per due slot, skipping one missed by over 10 minutes or whose last run is still active.
-  Check: injected-clock tests: one task per slot; a missed slot, a running predecessor or a template off give none.
-  [Plan](docs/t3code-review-4.md#tl-16)
-  Recommended: claude-code, opus, high
 - [ ] [TL-17] Recurring tasks: conditions and Run now (after: TL-16)
-  [Plan](docs/t3code-review-4.md#tl-17)
+  In `baton/recurring.py`: a template may name one check from `named-checks.json` (never free text) run before queuing; a failure is one `skipped` line, no task.
+  Add "Run now" and a "most per week" cap (default 7) on Tasks > Recurring; no-change runs fold into one line per template on Tasks.
+  Check: tests with an injected clock and a fake check runner: a failing condition queues nothing; the cap stops the eighth run of a week; Run now ignores the schedule but not the cap.
+  [Plan](docs/t3code-review-4.md#tl-17), [TL-16](docs/recurring-tasks.md)
   Recommended: claude-code, opus, high
 - [ ] [TL-18] Nothing secret leaves for Telegram
   [Plan](docs/t3code-review-4.md#tl-18)
@@ -150,9 +148,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-16: `baton/recurring.py` (`RecurringTasks`, table `recurring_templates`, `Task.recurring`), "recurring tasks" minute step, `/tasks/recurring` (`routes/recurring.py`, `recurring.html`); `tests/test_tl16_recurring.py`.
 - 2026-12-20 (claude): TL-21 and TL-22 join the second T3 Code batch.
 - 2026-12-20 (claude-code): TL-15: `baton/task_checks.py` (`TaskChecks`, `task-checks/<id>.json`), `POST /tasks/{id}/checks`, "Your checks" in `task.html`; `tests/test_tl15_task_checks.py`.
 - 2026-12-20 (claude-code): TL-14: `NotificationPreferences.approval_minutes`, `set_permission_timeout` on `AgentChats` and `LocalHarnessManager`, "Valid until" in `format_permission`/`format_question`; `tests/test_tl14_approval_time.py`.
 - 2026-12-20 (claude-code): TL-13: `baton/restart_continue.py` (after `recover()` in `web.py`), `submit_batch(start=False)`, cancel step in `Runner.cancel`, `next_step.continued_as`, `/machines/restart-continue`, `notify_interrupted(…, continued)`; `tests/test_tl13_restart_continue.py`.
 - 2026-12-20 (claude-code): TL-12: `notify.js` stack and visible-time timer, `BatonNotify.undo`, `"error"` kinds fixed to `"bad"`, `unseen` workspace mark, `static/ago.js` with `when_age`; `tests/test_tl12_toasts.py`, `tests/test_tl12_toasts_browser.py`.
-- 2026-12-20 (claude-code): TL-11: `createScroller().sent()` with a spacer (`.chat-anchor-room`), `bindCharCount`, `createAttachments().addText` (paste over 8,000), `data-keep-top` in the ⋯ menu; fake Claude `long`; `tests/test_tl11_read_from_top_browser.py`.

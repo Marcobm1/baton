@@ -87,6 +87,7 @@ from .learn_order import OptionOrder
 from .learn_pages import CourseCache
 from .learn_run import LearnRunner
 from .task_checks import TaskChecks
+from .recurring import RecurringTasks
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 # Quota windows orchestration admission must find fresh and above the floor; others: 5 h only.
@@ -386,6 +387,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # GN-226: a usage-limit hold reads the Quotas windows and the owner's time zone.
     runner.quota_windows = lambda: quotas.all_windows(settings.data_dir, settings.codex_home)
     runner.user_zone = lambda: notifier.preferences.quiet_zone
+    # TL-16: the owner's recurring templates queue normal tasks from the minute tick.
+    recurring = RecurringTasks(settings.data_dir, runner, zone=lambda: runner.user_zone())
     runner.on_flaky = notifier.notify_flaky   # GN-173
     # GN-228: a notice when a task opens subagents; the threshold for the second one.
     runner.on_subagents = notifier.notify_subagents
@@ -536,6 +539,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         learn_order=OptionOrder(settings.data_dir),
         # TL-15: the owner's named checks from the task page, in the Docker sandbox when ready.
         task_checks=TaskChecks(settings.data_dir, image=settings.agents_sandbox_image),
+        recurring=recurring,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),
@@ -569,6 +573,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Once a minute. Each step runs on its own: a failed usage refresh must
         # not skip the scheduler or the Town Hall schedules, and it is logged.
         steps.run("map tasks", _dispatch_map_tasks)
+        steps.run("recurring tasks", recurring.tick)
         steps.run("tasks run again at reset and usage-limit holds", runner.dispatch_due)
         steps.run("left-open pull requests", runner.left_open.tick)
         steps.run("token usage", ctx.refresh_usage)

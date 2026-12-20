@@ -151,6 +151,8 @@ class Task:
     # GN-229: GitHub says its pull request was closed without merging. Like `merged`, it
     # no longer waits on the owner; set by `LeftOpenWatch.settle_pulls` or the task page.
     pr_closed: bool = False
+    # TL-16: the id of the recurring template that queued it ("" for other tasks).
+    recurring: str = ""
 
     @property
     def finished(self) -> bool:
@@ -250,6 +252,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         limit_stop=_json_dict(row["limit_stop"] if "limit_stop" in row.keys() else ""),
         subagents=_json_dict(row["subagents"] if "subagents" in row.keys() else ""),
         pr_closed=bool(row["pr_closed"]) if "pr_closed" in row.keys() else False,
+        recurring=(row["recurring"] if "recurring" in row.keys() else "") or "",
     )
 
 
@@ -257,8 +260,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -302,7 +305,8 @@ ON CONFLICT(id) DO UPDATE SET
     untrusted = excluded.untrusted,
     limit_stop = excluded.limit_stop,
     subagents = excluded.subagents,
-    pr_closed = excluded.pr_closed"""
+    pr_closed = excluded.pr_closed,
+    recurring = excluded.recurring"""
 
 
 class TaskStore:
@@ -623,6 +627,7 @@ class TaskStore:
             json.dumps(task.limit_stop) if task.limit_stop else "",
             json.dumps(task.subagents) if task.subagents else "",
             1 if task.pr_closed else 0,
+            task.recurring,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

@@ -86,6 +86,9 @@ async def tasks_page(
         history=page, cards=cards,
         queue=ctx.runner.queue_info(tasks), queue_version=queue_version(queue), any_running=bool(active),
         holds=await asyncio.to_thread(ctx.runner.holds),
+        # TL-16: "Recurring: <template>" on the rows a recurring template queued.
+        recurring_names=(await asyncio.to_thread(ctx.recurring.names)
+                         if ctx.recurring and any(x.recurring for x in shown) else {}),
     )
 
 
@@ -477,8 +480,12 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
     decisions = await asyncio.to_thread(ctx.store.attempt_decisions, task) if task.policy_key and task.finished else None
     # TL-15: the owner's named checks for this repository, while its PR and worktree remain.
     named = await asyncio.to_thread(ctx.task_checks.view, task) if ctx.task_checks and task.finished else None
+    recurring_name = ""
+    if task.recurring and ctx.recurring:
+        recurring_name = (await asyncio.to_thread(ctx.recurring.names)).get(task.recurring, ctx.t["rt_gone"])
     return ctx.page(
         request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
+        recurring_name=recurring_name,
         structured=structured, pr_state=pr_state, pr_files_url=pr_files_url,
         trace=oversight.trace(task, structured, pr_state) if task.finished else None, decisions=decisions,
         log="\n".join(log_lines), log_start=log_start, log_lines=log_lines,

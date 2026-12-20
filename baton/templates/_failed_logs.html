@@ -1,0 +1,15 @@
+{# TL-22: the end of each failed job's log, loaded when "Show the end of the log" opens. Text is escaped, never rendered as HTML. #}
+{% if error %}
+<p class="small" role="alert">{{ t.failed_logs_error }}: {{ error }}</p>
+{% elif not jobs %}
+<p class="small muted">{{ t.failed_logs_none }}</p>
+{% else %}
+{% for j in jobs %}
+<h4 class="failed-log-job small">{{ j.job }}</h4>
+{% if j.tail %}
+<pre class="failed-log" tabindex="0"><code>{{ j.tail }}</code></pre>
+{% else %}
+<p class="small muted">{{ t.failed_logs_unreadable }}</p>
+{% endif %}
+{% endfor %}
+{% endif %}

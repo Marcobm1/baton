@@ -66,6 +66,23 @@ def _classify_checks(check_runs: list[dict[str, Any]], statuses: list[dict[str, 
         out[state].append(st.get("context") or "status")
     return out
 
+
+def _failed_links(check_runs: list[dict[str, Any]], statuses: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """TL-22: each failed check with the page that explains it, in `_classify_checks` order.
+
+    A check run's `html_url` is its job on GitHub; a commit status's `target_url` is
+    whatever its sender gave. Only https addresses become links ("" otherwise)."""
+    def safe(url: Any) -> str:
+        return url if isinstance(url, str) and url.startswith("https://") else ""
+
+    out = [{"name": run.get("name") or "check", "url": safe(run.get("html_url") or run.get("details_url"))}
+           for run in check_runs
+           if run.get("status") == "completed"
+           and run.get("conclusion") not in ("success", "skipped", "neutral")]
+    out += [{"name": st.get("context") or "status", "url": safe(st.get("target_url"))}
+            for st in statuses if st.get("state") not in ("pending", "success")]
+    return out
+
 # One page includes the rollup of both check runs and legacy commit statuses.
 _OPEN_PULLS = """
 query($owner: String!, $name: String!, $after: String) {
@@ -386,6 +403,7 @@ class Hub:
                     "number": number, "state": "open", "draft": draft,
                     "conflicts": conflicts, "checks_state": checks_state,
                     "checks": checks, "error": "", "head_sha": head_sha,
+                    "failed_links": _failed_links(check_runs, statuses),
                     # GN-160: GitHub's own word ("clean", "blocked" when a review or
                     # another protection rule still stands, "behind"...).
                     "merge_state": mergeable_state, **about,

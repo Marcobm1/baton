@@ -411,3 +411,9 @@ to these IDs; agents do not need to read it.
   [Docs](docs/chat-cold-cache.md)
 - [x] [TL-21] 2026-12-20 "Changes so far" on a running task
   [Docs](docs/live-changes.md)
+- [x] [TL-22] 2026-12-20 Commits and PRs say what was done; red checks show why
+  Commit body: the agent's Summary and Changes lines (1,500 characters at most) plus "Code +80 −10 · Tests +120"; PR body: Summary, Changes, Checks, then the prompt under `<details>`. Remove local absolute paths (`C:\Users\…`) first.
+  Each failed check on the task page links to its job; "Show the end of the log" loads the masked 80 lines of `Hub.failed_logs` on demand.
+  Check: a unit test of the text builder with a Windows path in the summary; a fragment test with a fake `failed_logs` and no call before the button is pressed.
+  [Plan](docs/t3code-review-4.md#tl-22)
+  Recommended: claude-code, opus, high

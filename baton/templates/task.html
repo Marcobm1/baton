@@ -113,7 +113,18 @@
         <span class="pill pr-muted">{{ t.pr_conflicts_unknown }}</span>
       {% endif %}
       {% if pr_state.checks.failed %}
-        <span class="pr-check-names small">{{ t.pr_failed_checks }}: {{ pr_state.checks.failed[:3]|join(', ') }}{% if pr_state.checks.failed|length > 3 %} (+{{ pr_state.checks.failed|length - 3 }}){% endif %}</span>
+        {# TL-22: each failed check links to its job on GitHub; the end of the logs loads only when asked. #}
+        {% set links = pr_state.failed_links or [] %}
+        <span class="pr-check-names small">{{ t.pr_failed_checks }}:
+          {% if links %}{% for c in links[:10] %}{% if c.url %}<a href="{{ c.url }}" rel="noopener noreferrer" data-failed-check="{{ c.name }}">{{ c.name }} ↗</a>{% else %}{{ c.name }}{% endif %}{{ ', ' if not loop.last }}{% endfor %}{% if links|length > 10 %} (+{{ links|length - 10 }}){% endif %}
+          {% else %}{{ pr_state.checks.failed[:3]|join(', ') }}{% if pr_state.checks.failed|length > 3 %} (+{{ pr_state.checks.failed|length - 3 }}){% endif %}{% endif %}</span>
+        {% if pr_state.head_sha %}
+        <details class="failed-logs small" data-src="/tasks/{{ task.id|urlencode }}/failed-logs?sha={{ pr_state.head_sha|urlencode }}"
+                 data-loading="{{ t.failed_logs_loading }}" data-error="{{ t.failed_logs_error }}" data-retry="{{ t.live_retry }}">
+          <summary>{{ t.failed_logs_show }}</summary>
+          <div class="failed-logs-body" aria-live="polite"><noscript><p>{{ t.failed_logs_noscript }}</p></noscript></div>
+        </details>
+        {% endif %}
       {% elif pr_state.checks.pending %}
         <span class="pr-check-names small">{{ t.pr_pending_checks }}: {{ pr_state.checks.pending[:3]|join(', ') }}{% if pr_state.checks.pending|length > 3 %} (+{{ pr_state.checks.pending|length - 3 }}){% endif %}</span>
       {% endif %}
@@ -369,6 +380,9 @@
 {% endif %}
 {% if pr_files_url %}
 <script src="/static/pr-patch.js?v={{ css_v }}" defer></script>
+{% endif %}
+{% if pr_state and pr_state.state == 'open' and pr_state.checks.failed and pr_state.head_sha %}
+<script src="/static/failed-logs.js?v={{ css_v }}" defer></script>
 {% endif %}
 {% if task.status in ['queued', 'running'] or (next_step and next_step.kind == 'merge_now') %}
 <script src="/static/task-live.js?v={{ css_v }}" defer></script>

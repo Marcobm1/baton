@@ -513,6 +513,13 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
   background: color-mix(in srgb, var(--bad) 9%, var(--panel)); }
 .pill.pr-muted { color: var(--muted); }
 .pr-check-names { flex-basis: 100%; color: var(--muted); overflow-wrap: anywhere; }
+/* TL-22: the end of the failed jobs' logs, loaded on demand. */
+.failed-logs { flex-basis: 100%; }
+.failed-logs summary { cursor: pointer; }
+.failed-log-job { margin: .5rem 0 .2rem; }
+pre.failed-log { margin: 0; padding: .4rem .5rem; max-height: 50vh; overflow: auto; white-space: pre-wrap;
+  overflow-wrap: anywhere; border-radius: var(--radius-sm); border: 1px solid var(--line);
+  background: var(--panel); font: .74rem/1.45 var(--mono); }
 .inline-help { margin: .55rem 0; }
 .inline-help summary { cursor: pointer; font-weight: 550; }
 .inline-help p { margin: .4rem 0 0; }

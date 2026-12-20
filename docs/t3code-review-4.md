@@ -32,9 +32,8 @@ updates), and nothing that keeps past speed gains from decaying.
 
 ## First batch
 
-TL-01 to TL-11 and GN-229 are in `STATUS.md` (TL-11 entered when TL-10 was built); TL-12 enters it
-when finished tasks leave room (its 10 KB limit and the 6 KB cap on open tasks). TL-01 was built on 2026-12-20
-([docs](live-updates.md#forms-that-stay-tl-01-2026-12-20)). Each task is one pull request. Colours only in `static/paper-night.css`; no emoji; no
+TL-01 to TL-10 and GN-229 were built on 2026-12-20 (pull requests #382 to #392); TL-11 and TL-12
+open the second batch. Each task is one pull request. Colours only in `static/paper-night.css`; no emoji; no
 explanatory paragraphs on screen; English and Spanish in `baton/i18n.py`.
 
 ### TL-01
@@ -285,7 +284,8 @@ page becomes visible; Undo restores the row.
 ## Second batch
 
 Marco approved on 2026-12-20 the four proposals this plan had left to him (C5, E8, G7, G2);
-they are TL-13 to TL-17. TL-11 and TL-12 above open the batch.
+they are TL-13 to TL-17. TL-11 and TL-12 above open the batch. TL-11 to TL-20 are in `STATUS.md`; TL-21 and
+TL-22 enter it when finished tasks leave room (its 10 KB limit).
 
 ### TL-13
 

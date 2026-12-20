@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-05: `github.through_blips` in `wait_for_tests` and `map_guard._land`, `github_rate.RateGuard` fed by `Hub` reads, `open_pulls` keeps the last good list; `tests/test_tl05_github_blips.py`.
 - 2026-12-20 (claude-code): TL-08: `workspace-jump.js` gets actions (`data-palette`, `HuoTheme`, `HuoNeeds`), `>` for actions only, `rank()` by match kind then recency, bold letters, words in `i18n.py` (`jump_*`); `tests/test_tl08_palette.py`.
 - 2026-12-20 (claude-code): TL-03: build id `<commit7>-<css_v>` in `X-Huo-Build` and `<meta name="huo-build">`; `live.js` shows "New version · Reload", reload-once guard per build; `review-loader.js` says "Reload to update".
 - 2026-12-20 (claude-code): TL-04: one `<dialog>` rule with `@starting-style`, phone sheets under 640 px, Later fades, More slides; text-wrap, scrollbar colour, tabular figures, forced-colours focus ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).

@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Read the answer from its top; a big paste becomes a document
+next: "Read answers from the top; big pastes as documents"
 updated: 2026-12-20
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -23,12 +23,36 @@ links:
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-11] Read the answer from its top; a big paste becomes a document
-  Per-device "Keep my message at the top" (default on): the sent bubble goes to the top, following stops before the answer's top leaves the screen, "Jump to latest" appears.
-  A paste over 8,000 characters becomes a `pasted-1.txt` document chip (`chat_documents`) with "Insert as text"; a `n / 20,000` counter from 90 %.
-  Check: browser tests at 360 px: after a send the bubble is within 24 px of the top; a 30,000-character paste makes a chip and the agent receives the document.
+- [ ] [TL-11] Read answers from the top; big pastes as documents
   [Plan](docs/t3code-review-4.md#tl-11)
-  Recommended: claude-code, sonnet, high
+  Recommended: claude-code, opus, high
+- [ ] [TL-12] Toasts that wait, Undo, tab state
+  [Plan](docs/t3code-review-4.md#tl-12)
+  Recommended: claude-code, opus, medium
+- [ ] [TL-13] A task cut by a restart goes on alone
+  [Plan](docs/t3code-review-4.md#tl-13)
+  Recommended: claude-code, opus, high
+- [ ] [TL-14] Approvals say when they end; he sets how long
+  [Plan](docs/t3code-review-4.md#tl-14)
+  Recommended: claude-code, opus, medium
+- [ ] [TL-15] Named checks from the task page
+  [Plan](docs/t3code-review-4.md#tl-15)
+  Recommended: claude-code, opus, high
+- [ ] [TL-16] Recurring tasks: templates, schedule
+  [Plan](docs/t3code-review-4.md#tl-16)
+  Recommended: claude-code, opus, high
+- [ ] [TL-17] Recurring tasks: conditions and Run now (after: TL-16)
+  [Plan](docs/t3code-review-4.md#tl-17)
+  Recommended: claude-code, opus, high
+- [ ] [TL-18] Nothing secret leaves for Telegram
+  [Plan](docs/t3code-review-4.md#tl-18)
+  Recommended: claude-code, opus, medium
+- [ ] [TL-19] Telegram opens the exact chat; approvals close
+  [Plan](docs/t3code-review-4.md#tl-19)
+  Recommended: claude-code, opus, high
+- [ ] [TL-20] Cold-cache chip and quota left in chat
+  [Plan](docs/t3code-review-4.md#tl-20)
+  Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
   Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
@@ -125,6 +149,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-20 (Marco): approved G2, C5, G7, E8 ([plan](docs/t3code-review-4.md#second-batch)).
 - 2026-12-16 (Marco): the anti-CSRF form tokens are kept in files in the data folder (`csrf-token`, `login-csrf-token`) so a restart does not break open pages; delete a file to get a new token.
 - 2026-12-16 (Marco): the local AI gets its own folder, Desktop\IA-local, a local git repository (no GitHub token); there write_file and run_command run without asking; its commands get internet only when he turns it on for a conversation.
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
@@ -132,9 +157,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude): second T3 Code batch, TL-11 to TL-20.
 - 2026-12-20 (claude-code): TL-10: `SelfUpdate.smoke()` (`SMOKE_SCRIPT`), `restart(boot_check=…)`, `start_watchdog` and `baton watchdog` (`baton/watchdog.py`, stdlib only; `stale_git_pins` moved there); `tests/test_tl10_boot_check.py`.
 - 2026-12-20 (claude-code): TL-09: `Runner._resumable`/`_resume_pr` (threads started by `dispatch()`), `_merge_published` shared with `_run`, `INTERRUPTED_PARENT_WAIT` in the chain rule, `submit_batch` moves dependents to the continuation; `tests/test_tl09_resume_after_restart.py`.
 - 2026-12-20 (claude-code): GN-229: `LeftOpenWatch.settle_pulls`, `Hub.pr_settle_state`, `pr_closed` column with `TaskStore.unsettled_pulls`/`settle_pull`; closed PRs leave the badge, Projects, the PR filter and the left-open sync; `tests/test_gn229_settle_pulls.py`.
 - 2026-12-20 (claude-code): TL-06: `v3` session tokens carry the first sign-in; `renew_session_token` in the auth middleware (not after a route set the cookie); login hint; `tests/test_tl06_sliding_sign_in.py`.
 - 2026-12-20 (claude-code): TL-07: `static/stream.js` `BatonStream`, `baton/sse.py` `PING` in the chat, task, map, orchestration and Town Hall streams; six scripts moved; `tests/test_tl07_stream.py`.
-- 2026-12-20 (claude-code): TL-05: `github.through_blips` in `wait_for_tests` and `map_guard._land`, `github_rate.RateGuard` fed by `Hub` reads, `open_pulls` keeps the last good list; `tests/test_tl05_github_blips.py`.

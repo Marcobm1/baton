@@ -33,7 +33,8 @@ updates), and nothing that keeps past speed gains from decaying.
 ## First batch
 
 TL-01 to TL-10 and GN-229 are in `STATUS.md`; TL-11 and TL-12 enter it when finished tasks
-leave room (its 10 KB limit). Each task is one pull request. Colours only in `static/paper-night.css`; no emoji; no
+leave room (its 10 KB limit and the 6 KB cap on open tasks). TL-01 was built on 2026-12-20
+([docs](live-updates.md#forms-that-stay-tl-01-2026-12-20)). Each task is one pull request. Colours only in `static/paper-night.css`; no emoji; no
 explanatory paragraphs on screen; English and Spanish in `baton/i18n.py`.
 
 ### TL-01

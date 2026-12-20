@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "A failed action stays in the app"
+next: "Chat Markdown that keeps up"
 updated: 2026-12-20
-updated_by: claude
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -16,16 +16,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: A refused action stays in Huo: browsers get an error page with Back and Reload, and Merge now, Retry, Resume and Cancel post with fetch and show a toast ([docs](docs/live-updates.md#forms-that-stay-tl-01-2026-12-20)).
 - 2026-12-18: Learn library priority tiers (`high`/`medium`/`low`) and Highlights (`/learn/library`) view: priority cards on top, folded Reference & archive (`<details>`) that auto-opens on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16: Local AI folder (`BATON_LOCAL_AI_FOLDER`): in the local chat, writes and commands there need no answer; "Internet in commands" per conversation. The local chat's plan goes back to the model each turn and can be cleared.
-- 2026-12-16: Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-01] A failed action stays in the app
-  [Plan](docs/t3code-review-4.md#tl-01)
-  Recommended: claude-code, opus, high
 - [ ] [TL-02] Chat Markdown that keeps up
   [Plan](docs/t3code-review-4.md#tl-02)
   Recommended: claude-code, opus, medium
@@ -159,9 +156,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-01: error page for browsers (`error_pages.py`, `error.html`), `forms.js` for `data-async` forms, toast width fixed on phones.
 - 2026-12-20 (claude): Fourth study of T3 Code: 11 tasks in the map, the rest in [the plan](docs/t3code-review-4.md).
 - 2026-12-18 (antigravity): Learn library priority tiers (`high`/`medium`/`low`), Highlights (`/learn/library`) landing view, folded Reference & archive (`<details>`) auto-opening on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16 (codex): Chat owns its viewport, with a foldable history column and a centred start screen.
 - 2026-12-16 (claude): Form tokens survive restarts (a self-update made open pages' saves fail with 403, silently in the chat); the plan's Clear button restores the plan and says so when the save fails.
 - 2026-12-16 (claude): Local chat plan fixed (sent to the model each turn, `update_plan` with `[]` clears it, Clear button); tools cut off by Stop saved as failed; replace_messages keeps each message's time; local AI folder with full access and an internet switch.
-- 2026-12-16 (antigravity): Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).

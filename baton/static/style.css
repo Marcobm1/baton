@@ -598,14 +598,16 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
   padding: .6rem .8rem; border-radius: var(--radius-sm); box-shadow: var(--shadow);
   background: var(--panel); border: 1px solid var(--line); color: var(--ink);
   font-size: var(--fs-base); font-weight: 600; max-width: min(28rem, calc(100vw - 1.6rem));
-  animation: toast-in .22s ease-out; }
+  /* TL-01: size to the message, not to the half screen right of left: 50%. */
+  width: max-content; animation: toast-in .22s ease-out; }
 @media (min-width: 900px) { .notify { bottom: 1.6rem; } }
 .notify-ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
 .notify-ok .notify-icon { color: var(--ok); }
 .notify-bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
   background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
 .notify-bad .notify-icon { color: var(--bad); }
-.notify-text { overflow-wrap: anywhere; min-width: 0; }
+.notify-text { overflow-wrap: anywhere; min-width: 0; flex: 1 1 auto; }
+.notify-icon, .notify-action, .notify-close { flex: none; }
 .notify-action, .notify-close { background: var(--accent-soft); color: var(--accent-text); border: 1px solid transparent;
   border-radius: var(--radius-xs); padding: .3rem .8rem; font-weight: 650; cursor: pointer; min-height: 32px; font: inherit; }
 .notify-close { background: transparent; color: var(--muted); padding: .3rem; }
@@ -827,6 +829,8 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: var(-
   border-radius: var(--radius); padding: 1.6rem; display: grid; gap: .8rem; box-shadow: var(--shadow); }
 .login-card h1 { margin: .25rem 0 0; font-size: var(--fs-xl); }
 .login-card p { margin: 0; }
+/* TL-01: the page a refused action answers a browser with (error.html). */
+.error-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .login-form { display: grid; gap: .6rem; margin-top: .2rem; }
 .login-form label { font-size: var(--fs-md); color: var(--muted); font-weight: 500; }
 .login-form input[type="password"] { width: 100%; padding: .55rem .7rem; border-radius: var(--radius-sm);

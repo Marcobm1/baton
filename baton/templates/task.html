@@ -37,7 +37,8 @@
 
   {% if merge_result %}
   {# GN-160: what "Merge now" did; on a refusal, a plain link reloads the page without ?merge=. #}
-  <div class="merge-result">{{ m.notice(merge_result.kind, merge_result.text) }}{% if merge_result.kind == 'warn' %}
+  {# TL-01: static/forms.js reads data-async-result when "Merge now" was sent with fetch. #}
+  <div class="merge-result"><span data-async-result="{{ merge_result.kind }}" hidden>{{ merge_result.text }}</span>{{ m.notice(merge_result.kind, merge_result.text) }}{% if merge_result.kind == 'warn' %}
     <a class="btn ghost small" href="/tasks/{{ task.id|urlencode }}">{{ t.merge_now_reload }}</a>{% endif %}</div>
   {% endif %}
   {% if next_step %}
@@ -48,7 +49,7 @@
     {# GN-160: a form, not a link: CSRF, the head commit the page shows (GitHub refuses the
        merge if the branch moved since) and two taps naming the PR and its short SHA
        (static/task-live.js; without scripts the button merges at once). #}
-    <form method="post" action="/tasks/{{ task.id|urlencode }}/merge" class="merge-now-form two-step" data-two-step>
+    <form method="post" action="/tasks/{{ task.id|urlencode }}/merge" class="merge-now-form two-step" data-two-step data-async>
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="sha" value="{{ next_step.sha }}">
       <button type="submit" class="btn next-step-primary" data-step-go
@@ -60,7 +61,7 @@
     {% elif next_step.kind == 'limit_retry' %}
     {# GN-226: one click queues the same task again with the same agent, in its place;
        it waits for the agent's reset with the rest of that agent's queue. #}
-    <form method="post" action="/tasks/{{ task.id|urlencode }}/retry" class="limit-retry-form">
+    <form method="post" action="/tasks/{{ task.id|urlencode }}/retry" class="limit-retry-form" data-async="{{ t.async_retried }}">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button type="submit" class="btn next-step-primary">{{ next_step.label }}</button>
     </form>
@@ -249,7 +250,7 @@
   {% if can_cancel %}
   {# GN-152: two steps on the page instead of a browser dialog: the first tap asks, the second
      cancels (static/task-live.js). Without scripts the button cancels at once. #}
-  <form method="post" action="/tasks/{{ task.id }}/cancel" class="cancel-form two-step" data-two-step>
+  <form method="post" action="/tasks/{{ task.id }}/cancel" class="cancel-form two-step" data-two-step data-async="{{ t.async_cancelled }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <button type="submit" class="danger" data-step-go data-confirm="{{ t.cancel_now }}">{{ t.cancel_task }}</button>
     <button type="button" class="btn ghost small" data-step-keep hidden>{{ t.cancel_keep }}</button>
@@ -300,7 +301,7 @@
   </span>
   <span class="run-bar-text" data-run-lost hidden>{{ t.run_lost }}</span>
   {% if can_cancel %}
-  <form method="post" action="/tasks/{{ task.id }}/cancel" class="run-bar-stop two-step" data-two-step data-run-stop>
+  <form method="post" action="/tasks/{{ task.id }}/cancel" class="run-bar-stop two-step" data-two-step data-run-stop data-async="{{ t.async_cancelled }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <span class="small two-step-hint" data-step-hint role="status" data-text="{{ t.run_stop_hint }}"></span>
     <button type="button" class="run-bar-btn" data-step-keep hidden>{{ t.run_stop_keep }}</button>

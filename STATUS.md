@@ -23,7 +23,6 @@ links:
 
 ## Next
 ### Agents and orchestrator (AO)
-  Recommended: claude-code, opus, high
 - [ ] [AO-07] Plan first, approve on the phone (after: AO-02)
   A "Plan first" box for Claude Code and Codex: stage one read-only ends with the plan; Approve, Change, Cancel on the page and Telegram; stage two resumes that session (`agent_session.py`) with the usual permissions.
   Check: a fake CLI in plan mode: no write in stage one; stage two does not start before Approve; Change gives a second plan.

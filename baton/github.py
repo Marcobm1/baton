@@ -728,6 +728,25 @@ class Hub:
         response.raise_for_status()
         return response.json().get("state") == "open"
 
+    def pr_settle_state(self, repo: str, number: int) -> str:
+        """GN-229: "open", "merged" or "closed" (closed without merging), in one read.
+
+        A background read: it waits while GitHub is paused or nearly out of requests
+        (TL-05). Raises GitHubError with the status; `retry_at` is set for a rate limit."""
+        if until := self.rate.paused_until(background=True):
+            raise GitHubError(f"GitHub paused until {clock_time(until)}.", 429, until)
+        r = httpx.get(f"{API}/repos/{repo}/pulls/{number}", headers=self._sync_headers(), timeout=10)
+        until = self.rate.note(r.status_code, r.headers, r.text if r.status_code in (403, 429) else "")
+        if r.status_code != 200:
+            what = f"paused until {clock_time(until)}" if until else str(r.status_code)
+            raise GitHubError(f"Could not read pull request {repo}#{number} ({what}).", r.status_code, until)
+        pr = r.json()
+        if not isinstance(pr, dict):
+            raise GitHubError(f"GitHub answered something unexpected for {repo}#{number}.")
+        if pr.get("merged") or pr.get("merged_at"):
+            return "merged"
+        return "closed" if (pr.get("state") or "").lower() == "closed" else "open"
+
     def map_source(self, pid: str) -> str:
         """Read the current checklist from the project repository's default branch."""
         owner, repo, *project = pid.split("/")

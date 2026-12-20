@@ -65,7 +65,7 @@ async def tasks_page(
     shown = [*active, *page["items"]]
     # GN-148: the PR checks chip comes from the cached open_pulls of the repos that have a
     # finished task with an open PR on this page (one cached call per repo, no new requests).
-    pr_repos = sorted({ref[0] for x in shown if x.status == "done" and x.pr_url and not x.merged
+    pr_repos = sorted({ref[0] for x in shown if x.status == "done" and task_filter.pr_open(x)
                        and (ref := parse_pr_url(x.pr_url))})
     pulls_by_repo = dict(zip(pr_repos, await asyncio.gather(*(ctx.hub.open_pulls(r) for r in pr_repos)), strict=True))
     cards = {x.id: task_card.card(x, now, ctx.t, ctx.store.log_mtime(x.id) if x.status == "running" else None,
@@ -407,7 +407,20 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             ctx.hub.invalidate_pulls(pr_ref[0])
             if pr_state["state"] == "merged":
                 task.merged = True
+                task.pr_closed = False
                 await asyncio.to_thread(ctx.store.save, task)
+            elif not task.pr_closed:
+                # GN-229: recorded, so it leaves "Needs you" (only this column is written).
+                await asyncio.to_thread(ctx.store.settle_pull, task.id, "closed")
+                task.pr_closed = True
+        elif pr_state and pr_state["state"] == "open" and task.pr_closed:
+            # Reopened on GitHub: it waits on the owner again.
+            await asyncio.to_thread(ctx.store.settle_pull, task.id, "open")
+            task.pr_closed = False
+        elif pr_state is None and task.pr_closed:
+            # No token to ask with: show what was recorded (GN-229).
+            pr_state = {"number": pr_ref[1], "state": "closed", "draft": False, "conflicts": "",
+                        "checks_state": "", "checks": {"passed": [], "failed": [], "pending": []}, "error": ""}
     # GN-84: the PR's files load on demand, at the head commit this page shows.
     pr_files_url = ""
     if pr_ref and ctx.settings.github_token:

@@ -5,7 +5,7 @@ from .task_store import _task_from_row
 
 _AGENT = "CASE WHEN where_kind='cloud' THEN 'cloud' ELSE agent END"
 _HISTORY = "status NOT IN ('running','queued')"
-_OPEN = "pr_url != '' AND merged = 0"
+_OPEN = "pr_url != '' AND merged = 0 AND pr_closed = 0"   # GN-229: a closed PR is not open
 
 
 def read_page(conn, *, query, repo, agent, pr, status, page_number):

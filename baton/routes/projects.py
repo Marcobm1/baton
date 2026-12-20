@@ -161,7 +161,7 @@ async def projects_page(
                 "href": f"/tasks/{t.id}",
                 "snooze_key": f"{t.id}:failed",
             })
-        elif t.status == "done" and t.pr_url and not t.merged:
+        elif t.status == "done" and t.pr_url and not t.merged and not t.pr_closed:
             seen_repos.add(rk)
             attention.append({
                 "kind": "open_pr",

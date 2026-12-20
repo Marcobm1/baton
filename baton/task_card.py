@@ -166,8 +166,10 @@ def _took(task) -> float | None:
 
 
 def needs_owner(task) -> bool:
-    """Waiting on the owner: an open pull request to merge, or an owner checkpoint in the queue."""
-    if task.status == "done" and task.pr_url and not task.merged:
+    """Waiting on the owner: an open pull request to merge, or an owner checkpoint in the queue.
+
+    A pull request GitHub says was closed without merging waits on nobody (GN-229)."""
+    if task.status == "done" and task.pr_url and not task.merged and not getattr(task, "pr_closed", False):
         return True
     return task.status == "queued" and (task.message or "").startswith("Waiting at an owner checkpoint")
 

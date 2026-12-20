@@ -547,6 +547,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "subagents" not in cols:
         # GN-228: how many subagents the run opened and the most at once (JSON; "" = none seen).
         conn.execute("ALTER TABLE tasks ADD COLUMN subagents TEXT NOT NULL DEFAULT ''")
+    if "pr_closed" not in cols:
+        # GN-229: GitHub says the task's pull request was closed without merging.
+        conn.execute("ALTER TABLE tasks ADD COLUMN pr_closed INTEGER NOT NULL DEFAULT 0")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or

@@ -392,3 +392,4 @@ to these IDs; agents do not need to read it.
 - [x] [TL-05] 2026-12-20 GitHub reads that survive a blip
 - [x] [TL-07] 2026-12-20 One stream helper with a silence watchdog
 - [x] [TL-06] 2026-12-20 Sliding sign-in
+- [x] [GN-229] 2026-12-20 Needs-you counts only pull requests still open

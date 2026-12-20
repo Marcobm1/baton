@@ -133,6 +133,38 @@ Alternatives not taken: retrying inside every `Hub` method (it would hide real
 errors from pages that must show them), and an httpx event hook (tests replace
 `Hub._client`, so the guard is fed explicitly where the reads happen).
 
+## Pull requests that settle by themselves (GN-229, 2026-12-20)
+
+On 2026-12-20 the badge said "Needs you: 40" while none of those 40 pull requests
+was open on GitHub (33 merged by hand or by a later sync, 7 closed without merging).
+A PR's state was read only when its task page opened, and nothing recorded "closed".
+
+- **The step.** Every minute `LeftOpenWatch.tick` calls `settle_pulls`: it takes
+  the finished tasks with a pull request that is neither merged nor closed
+  (`TaskStore.unsettled_pulls`, oldest finished first), reads at most `PR_BATCH`
+  (5) with `Hub.pr_settle_state` (one `GET /pulls/<n>`), and records the answer
+  with `TaskStore.settle_pull`, which writes only `merged` or the new `pr_closed`
+  column, so a save elsewhere in between is not undone. 40 old tasks settle in
+  8 minutes, at 5 requests a minute.
+- **Tiers.** Merged or closed: never read again by this step. Open: read again
+  after `OPEN_EVERY` (5 min). A failed read changes nothing, is logged, and pauses
+  that task 60 s, doubling to 15 min. A rate limit (or the TL-05 background reserve)
+  stops the round until GitHub's time. The schedule lives in memory: after a
+  restart each unsettled PR is read once more.
+- **What counts.** A closed PR waits on nobody: not in `GET /api/needs` and the
+  badge, Projects' attention list, the "PR open" filter on Tasks, the left-open
+  sync or its wait alert. Its task page says "PR closed without merging". The
+  left-open sync (`sync_one`) records what it learns too.
+- **Reopened.** GitHub lets a closed PR be reopened, so the task page still asks
+  GitHub when it opens (GN-85) and clears `pr_closed` if the PR is open again.
+  Without a token the page shows the recorded close.
+
+Alternatives not taken: the full T3 Code snapshot per task (checks, read times and
+failures in the database, pages drawn from it) is more than the badge needs and
+would add a JSON column every save carries; one GraphQL query for all open PRs of
+a repository (`open_pulls`) cannot tell merged from closed, and a PR missing from
+it may only be on a later page.
+
 ## Alternatives not taken
 
 - **GitHub's own auto-merge** needs branch protection with required checks,

@@ -432,3 +432,5 @@ to these IDs; agents do not need to read it.
 - [x] [AO-24] 2026-12-20 Huo's STATUS.md merge never leaves a line without its task
   [Plan](docs/agents-plan.md#ao-24)
   Recommended: claude-code, opus, high
+- [x] [AO-07] 2026-12-20 Plan first, approve on the phone (after: AO-02)
+  [Plan](docs/agents-plan.md#ao-07)

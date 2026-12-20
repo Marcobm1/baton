@@ -31,7 +31,7 @@ import time
 from typing import Callable
 from uuid import uuid4
 
-from . import db, quota_hold
+from . import db, quota_hold, task_plan
 from .agents import is_folder_task
 from .next_step import CONTINUED_STEP, can_continue, continued_as, followup_context, followup_text
 from .task_queue import ordered_queue
@@ -124,6 +124,7 @@ def build(original: Task, context: str, t: dict, now: float, rank: int | None) -
                 priority=original.priority, queue_rank=rank,
                 status_project_id=original.status_project_id, status_task_id=original.status_task_id,
                 start_from=INTERRUPTED_PREFIX + original.id, fix_of=original.fix_of,
+                plan_first=task_plan.inherits(original),   # AO-07: an unapproved plan is planned again
                 steps=[f"{time.strftime('%H:%M:%S', time.localtime(now))} {STEP}"])
 
 

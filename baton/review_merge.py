@@ -17,6 +17,7 @@ from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, parse_rating, review_verdict
 from .status_merge import STATUS_FILES, MapMergeError, clashing_ids, merge_status
+from . import task_plan
 from .task_models import catalog
 from .task_store import Cancelled, ChecksFailed, LeftOpen, Task, pr_number
 
@@ -227,6 +228,8 @@ def run_review(
                                   branch=task.branch, base=task.base, title=task.title,
                                   start_note=review_start_note(task),
                                   details=task.details or "(no more details)")
+    # AO-07: the plan the owner approved, and where the work departs from it.
+    prompt += task_plan.review_note(task)
     if task.agent in REVIEWED_AGENTS:
         prompt += (
             "\nAfter the marked review, rate the original delivery before your fixes. "

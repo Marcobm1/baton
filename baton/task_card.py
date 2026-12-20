@@ -24,7 +24,7 @@ import datetime as dt
 import re
 import time
 
-from . import task_questions
+from . import task_plan, task_questions
 from .artifacts import parse_structured_report
 from .github import parse_pr_url
 
@@ -173,13 +173,18 @@ def _question(task):
     return task_questions.pending(getattr(task, "questions", None))
 
 
+def _plan(task):
+    """AO-07: the plan a running task waits to have approved, or None."""
+    return task_plan.waiting(task) if getattr(task, "plan", None) else None
+
+
 def needs_owner(task) -> bool:
     """Waiting on the owner: an open pull request to merge, an owner checkpoint in the queue,
-    or a question from a running task's agent (AO-04).
+    a question from a running task's agent (AO-04) or its plan to approve (AO-07).
 
     A pull request GitHub says was closed without merging waits on nobody (GN-229)."""
     if task.status == "running":
-        return _question(task) is not None
+        return _question(task) is not None or _plan(task) is not None
     if task.status == "done" and task.pr_url and not task.merged and not getattr(task, "pr_closed", False):
         return True
     return task.status == "queued" and (task.message or "").startswith("Waiting at an owner checkpoint")
@@ -190,10 +195,13 @@ def needs_owner_key(task) -> str:
 
     "<id>:pr" for an open pull request and "<id>:checkpoint" for an owner checkpoint,
     so a task seen at its checkpoint counts again when it later opens a pull request;
-    "<id>:ask-<question id>" for a question, so each new question counts again.
+    "<id>:ask-<question id>" for a question, so each new question counts again, and
+    "<id>:plan-<round>" for a plan (AO-07), so a changed plan counts again.
     The browser keeps the keys already seen in localStorage (static/needs-you.js)."""
     if not needs_owner(task):
         return ""
+    if _plan(task) is not None:
+        return f"{task.id}:{task_plan.round_id(len(task_plan.rounds(task)))}"
     question = _question(task)
     if question is not None:
         return f"{task.id}:ask-{question['id']}"
@@ -220,6 +228,9 @@ def snooze_key(task) -> str:
 def waiting_since(task) -> float:
     """When a task started waiting on the owner: its finish for a PR, its creation for a
     checkpoint, the moment its agent asked for a question."""
+    plan = _plan(task)
+    if plan is not None:
+        return float(plan.get("at") or 0.0)
     question = _question(task)
     if question is not None:
         return float(question.get("asked_at") or 0.0)
@@ -277,6 +288,10 @@ def card(task, now: float, t: dict, log_mtime: float | None = None,
         if question is not None:
             # AO-04: "Your turn · Use SQLite or JSON?" (the agent's text, escaped by the page).
             out["line2"] = {"kind": "turn", "text": str(question.get("text") or "")}
+            out["needs_key"] = needs_owner_key(task)
+        elif _plan(task) is not None:
+            # AO-07: "Your turn · Plan to approve".
+            out["line2"] = {"kind": "turn", "text": "", "label": t.get("plan_waiting", "")}
             out["needs_key"] = needs_owner_key(task)
         return out
     if _took(task) is not None:

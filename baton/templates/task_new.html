@@ -100,6 +100,11 @@
       <p class="warn small" id="oc-payg-warning" {% if not oc_payg_initial %}hidden{% endif %}>{{ t.oc_payg_warning }}</p>
     </div>
     {% endif %}
+    {# AO-07: Claude Code and Codex plan read-only first; the rest runs after his approval. #}
+    <label class="plan-first-box" id="plan-first" data-agents="{{ plan_agents }}">
+      <input type="checkbox" name="plan_first" value="1" {% if plan_first %}checked{% endif %}>
+      {{ t.plan_first }} <span class="small muted">· {{ t.plan_first_help }}</span>
+    </label>
     <label id="priority-settings">{{ t.priority }}
       <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == priority %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
     </label>

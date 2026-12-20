@@ -33,7 +33,7 @@ from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
 from . import (__version__, alert_snooze, api_tokens, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
-               restart_continue, stored_text, task_card, task_questions, usage)
+               restart_continue, stored_text, task_card, task_plan, task_questions, usage)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -260,6 +260,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             # AO-04: an option of a task's question, written back to that task only.
             on_answer=lambda task_id, question_id, choice: task_questions.answer(
                 task_id, question_id, choice, free=False, via="telegram"),
+            # AO-07: Approve or Cancel under one round of a task's plan.
+            on_plan=lambda task_id, round_id, action: runner.plan_decide(
+                task_id, task_plan.parse_round(round_id), action, via="telegram", wait=10),
         )
         notifier.approvals = telegram_approvals
     townhall_svc = TownHallService(
@@ -402,6 +405,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.on_subagents = notifier.notify_subagents
     # AO-04: a task's question goes to Telegram with one button per option.
     runner.on_question = notifier.on_task_question
+    # AO-07: a plan to approve goes to Telegram with Approve and Cancel.
+    runner.on_plan = notifier.on_task_plan
     runner.subagent_threshold = lambda: notifier.preferences.subagent_threshold
     runner.map_guard.alert = notifier.notify_map_guard   # GN-174
     runner.left_open.alert = notifier.notify_left_open_wait   # GN-175

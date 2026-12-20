@@ -73,7 +73,7 @@ from .agents import (
     opencode_models as opencode_models,
 )
 from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, preflight,
-               quota_hold, run_record, subagents, usage_limits)
+               quota_hold, run_record, subagents, task_plan, usage_limits)
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
@@ -148,6 +148,10 @@ def _interrupted(task: Task) -> bool:
 
 class LimitStopped(RuntimeError):
     """GN-226: the agent's run ended on its account's usage limit (`Task.limit_stop` is set)."""
+
+
+class PlanNotApproved(RuntimeError):
+    """AO-07: the plan waited its time without an answer; nothing ran past stage one."""
 
 
 class LocalRepos(_BaseLocalRepos):
@@ -248,6 +252,12 @@ class Runner:
         self.outbox_poll = outbox.INTERVAL          # AO-03: seconds between looks at the outbox
         # AO-04: (task, question, "asked" | "settled") for Telegram; never raises into the run.
         self.on_question: Callable[[Task, dict, str], None] | None = None
+        # AO-07: plans waiting on the owner, and (task, plan event, "waiting" | "settled")
+        # for Telegram; the hook never raises into the run.
+        self.plans = task_plan.Desk()
+        self.plan_wait = task_plan.WAIT_S
+        self.plan_poll = task_plan.POLL
+        self.on_plan: Callable[[Task, dict, str], None] | None = None
 
     def _egress_gateway(self) -> EgressGateway:
         bridge_gateway = getattr(self.policy_bridge, "egress_gateway", None)
@@ -689,6 +699,9 @@ class Runner:
                         continue
                     old.status, old.message = "failed", INTERRUPTED_MESSAGE
                     old.finished_at = old.finished_at or time.time()
+                    if old.plan.get("state") in (task_plan.DRAFTING, task_plan.WAITING):
+                        # AO-07: its plan was never approved; a continuation plans again.
+                        old.plan = {**old.plan, "state": task_plan.ENDED}
                     if not old.agent_session and old.agent in agent_session.AGENTS:
                         # AO-02: its run never reached the end, where the id is kept.
                         log = agent_session.read_ends(self.store.log_path(old.id))
@@ -1103,6 +1116,137 @@ class Runner:
             return None
         return parent, parent.agent_session
 
+    # ------------------------------------------------------------ plan first (AO-07)
+    def _plan_cmd(self, task: Task, wt: Path, session_id: str) -> list[str]:
+        """AO-07: stage one's read-only command (resuming `session_id` after a note)."""
+        return task_plan.plan_cmd(task, wt, session_id, claude_bin=find_claude, codex_bin=find_codex)
+
+    def plan_decide(self, task_id: str, number: int, action: str, note: str = "", *, via: str = "page",
+                    wait: float = 30) -> str:
+        """AO-07: the owner's Approve, Change (with a note) or Cancel on plan `number`."""
+        if action == task_plan.CANCEL:
+            result = self.plans.cancelling(task_id, number, via)
+            if result != task_plan.OK:
+                return result
+            return task_plan.OK if self.cancel(task_id, wait=wait) else task_plan.GONE
+        return self.plans.decide(task_id, number, action, note, via)
+
+    def _plan_event(self, task: Task, event: str, how: str = "") -> None:
+        """AO-07: Huo's hook (Telegram): a plan waits, or it was decided (`how`)."""
+        if self.on_plan is None:
+            return
+        try:
+            self.on_plan(task, {**task_plan.event(task), "how": how}, event)
+        except Exception as exc:  # a notice never stops the run
+            self._log(task, f"!! Could not send the plan notice ({type(exc).__name__})")
+
+    def _run_plan_first(self, task: Task, wt: Path, step) -> subprocess.Popen:
+        """AO-07: stage one plans read-only until the owner approves; stage two carries the
+        plan out in the same session, with the task's usual permissions (`task_plan.py`)."""
+        whole = self._prompt(task)
+        session, note = "", ""
+        task.plan = {"state": task_plan.DRAFTING, "rounds": []}
+        try:
+            while True:
+                earlier = task_plan.latest(task)
+                if note and session:
+                    staged = (self._plan_cmd(task, wt, session), task_plan.change_prompt(note))
+                elif note:
+                    staged = (self._plan_cmd(task, wt, ""),
+                              task_plan.change_cold_prompt(whole, str((earlier or {}).get("text") or ""), note))
+                else:
+                    staged = (self._plan_cmd(task, wt, ""), task_plan.plan_prompt(whole))
+                task.plan = {**task.plan, "state": task_plan.DRAFTING}
+                step("Planning again with the owner's note (read-only)" if note
+                     else "Plan first: planning read-only (stage one)")
+                log_path = self.store.log_path(task.id)
+                start = log_path.stat().st_size if log_path.exists() else 0
+                task.agent_session = ""
+                proc = self._launch_agent(task, wt, step, staged=staged)
+                self._check_cancelled(task)
+                if self._git(wt, "status", "--porcelain"):
+                    raise RuntimeError("The plan run changed files in the worktree, so Baton stopped before "
+                                       "anything ran with full permissions; nothing is kept. See the log.")
+                output = self._read_output(log_path, start, 16 * 2**20)
+                if note and session and proc.returncode != 0 and agent_session.refused(task.agent, output):
+                    step("The plan's session could not be resumed; planning again from the whole task")
+                    session = ""
+                    continue
+                text = task_plan.extract(task.agent, output)
+                if not text:
+                    if proc.returncode != 0:
+                        self._raise_if_limit(task)
+                        raise RuntimeError(f"The agent stopped with exit code {proc.returncode} while "
+                                           "planning; see the log.")
+                    raise RuntimeError("The agent ended its plan run without a plan; see the log.")
+                session = task.agent_session if agent_session.valid(task.agent_session) else ""
+                number = len(task_plan.rounds(task)) + 1
+                now = time.time()
+                task.plan = {**task.plan, "state": task_plan.WAITING, "deadline": now + self.plan_wait,
+                             "rounds": [*task_plan.rounds(task), {"text": text, "at": now, "note": note}],
+                             "via": "", "decided_at": None}
+                self.plans.open(task.id, number, number < task_plan.MAX_ROUNDS)
+                try:
+                    step(f"Plan {number} ready: waiting for the owner's approval")
+                    self._plan_event(task, "waiting")
+                    action, note, via = self._wait_for_plan(task)
+                finally:
+                    self.plans.close(task.id)
+                task.plan = {**task.plan, "decided_at": time.time(), "via": via}
+                if action == task_plan.APPROVE:
+                    task.plan["state"] = task_plan.APPROVED
+                    self._plan_event(task, "settled", "approved")
+                    break
+                task.plan["state"] = task_plan.DRAFTING
+                self._plan_event(task, "settled", "changed")
+        except BaseException:
+            if task.plan.get("state") in (task_plan.DRAFTING, task_plan.WAITING):
+                was_waiting = task.plan["state"] == task_plan.WAITING
+                task.plan = {**task.plan, "state": task_plan.CANCELLED, "decided_at": time.time(),
+                             "via": task.plan.get("via") or ""}
+                if was_waiting:
+                    self._plan_event(task, "settled", "cancelled")
+            raise
+        label = AGENTS.get(task.agent, task.agent)
+        step(f"{task_plan.APPROVED_STEP}: running {label} with the usual permissions (stage two)")
+        self.store.save(task)
+        if session:
+            staged = (self._resume_cmd(task, wt, session), task_plan.approved_prompt(wt, SUMMARY_REQUEST))
+            proc = self._launch_agent(task, wt, step, staged=staged)
+            if proc.returncode == 0 or not agent_session.refused(task.agent, self._outputs.get(task.id, "")):
+                return proc
+            step("The plan's session could not be resumed; running the agent with the whole task and the plan")
+            self._check_cancelled(task)
+        staged = (self._agent_cmd(task, wt), task_plan.approved_cold_prompt(whole, task_plan.approved_text(task)))
+        return self._launch_agent(task, wt, step, staged=staged)
+
+    def _wait_for_plan(self, task: Task) -> tuple[str, str, str]:
+        """AO-07: block this run until the owner decides; Cancel and the deadline end it."""
+        deadline = float(task.plan.get("deadline") or 0)
+        ev = self._cancel_events.get(task.id)
+        while True:
+            with self._lock:
+                if task.id in self._cancelled:
+                    via = self.plans.cancel_via(task.id)
+                    if via:
+                        task.plan = {**task.plan, "via": via}
+                    raise Cancelled()
+            decided = self.plans.take(task.id)
+            if decided is not None:
+                return decided
+            left = deadline - time.time()
+            if left <= 0:
+                task.plan = {**task.plan, "state": task_plan.EXPIRED, "decided_at": time.time()}
+                self._plan_event(task, "settled", "expired")
+                hours = self.plan_wait / 3600
+                raise PlanNotApproved(
+                    f"The plan waited {hours:g} hours without an answer, so the task stopped; nothing was "
+                    "changed. Start it again for a new plan.")
+            if ev is not None:
+                ev.wait(min(self.plan_poll, left))
+            else:
+                time.sleep(min(self.plan_poll, left))
+
     # --------------------------------------------------------- execution loop
     def _run_agent(self, task: Task, cwd: Path, step, prompt: str | None = None) -> subprocess.Popen:
         """Run the task's agent in `cwd` until it ends; its report goes to task.summary.
@@ -1112,6 +1256,8 @@ class Runner:
         instead (GN-207), on a copy of `cwd` whose changes come back after a clean exit."""
         if not task.policy_key and inbox_sandbox.uses_sandbox(task):
             return self._run_in_inbox_sandbox(task, cwd, step, prompt)
+        if prompt is None and task_plan.applies(task):
+            return self._run_plan_first(task, cwd, step)
         resume = self._session_to_resume(task) if prompt is None else None
         if resume is not None:
             # AO-02: the same agent goes on in its own session with only the new instruction.
@@ -1163,9 +1309,10 @@ class Runner:
 
     def _launch_agent(self, task: Task, cwd: Path, step, prompt: str | None = None, *,
                       sandbox: tuple[inbox_sandbox.SandboxRun, str] | None = None,
-                      resume: str = "") -> subprocess.Popen:
+                      resume: str = "", staged: tuple[list[str], str] | None = None) -> subprocess.Popen:
         """Start the agent's process (or container) in `cwd` and wait for it to end.
-        `resume` (AO-02): the session id it goes on with, given only the new instruction."""
+        `resume` (AO-02): the session id it goes on with, given only the new instruction.
+        `staged` (AO-07): the command and stdin of one plan-first stage, built by the caller."""
         folder = is_folder_task(task)
         managed = bool(task.policy_key)
         if task.agent == "local" and not task.model and self.local_model:
@@ -1200,7 +1347,9 @@ class Runner:
             if prompt is not None:
                 self._prompt_overrides[task.id] = prompt
             try:
-                if resume:
+                if staged is not None:
+                    cmd, stdin_text = list(staged[0]), staged[1]
+                elif resume:
                     # AO-02: Claude and Codex only; the short prompt goes on stdin.
                     stdin_text = self._resume_prompt(task, cwd)
                     cmd = self._resume_cmd(task, cwd, resume)
@@ -1301,7 +1450,7 @@ class Runner:
             # AO-02: the id the CLI printed, for a follow-up that resumes this session. Its
             # header (Codex) is at the start of the run, past the tail read above.
             found = agent_session.find(task.agent, agent_session.read_ends(log_path, start) + "\n" + output)
-            if found and (prompt is None or resume):
+            if found and (prompt is None or resume or staged is not None):
                 task.agent_session = found
         self._tally_output(task, output)
         if task.agent == "gemini":
@@ -1929,6 +2078,12 @@ class Runner:
                 self._write_git(task, repo_dir, "add", "-A", cwd=wt)
                 numstat = self._git(wt, "diff", "--cached", "--numstat", check=False)
                 task.diff_stat = parse_numstat(numstat)
+                plan_text = task_plan.approved_text(task)
+                if plan_text:
+                    # AO-07: the changed files the approved plan never names, for the task page.
+                    names = self._git(wt, "-c", "core.quotepath=off", "diff", "--cached", "--name-only",
+                                      check=False)
+                    task.plan = {**task.plan, "outside": task_plan.outside(plan_text, names.splitlines())}
                 agent_name = AGENTS.get(task.agent, task.agent)
                 # TL-22: the text says what was done, without this computer's paths.
                 text_roots = [wt, repo_dir, self.store.dir]
@@ -1999,6 +2154,11 @@ class Runner:
         except subprocess.TimeoutExpired:
             task.status = "failed"
             task.message = f"The agent took longer than {self.timeout // 60} minutes and was stopped."
+        except PlanNotApproved as exc:
+            # AO-07: stage one changed nothing, and nothing else ran.
+            task.status = "cancelled"
+            task.message = str(exc)
+            self._log(task, f"!! {task.message}")
         except LimitStopped as exc:
             # GN-226: stopped by quota, not a plain failure: its worktree stays for the retry.
             task.status = "failed"

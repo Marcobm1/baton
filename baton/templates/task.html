@@ -28,7 +28,7 @@
 {# GN-112: opening a task that waits on the owner counts as seeing it (static/needs-you.js). #}
 {% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
 <article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}
-         data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}" data-questions-sig="{{ questions_sig }}">
+         data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}" data-questions-sig="{{ questions_sig }}" data-plan-sig="{{ plan_sig }}">
   <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t.fail_limit_stop|lower if task.limit_stop and task.status == 'failed' else t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% elif task.pr_closed %} <span class="pill pr-bad">{{ t.pr_closed_unmerged }}</span>{% endif %}</h2>
   <p class="c-meta small">{{ task.repo|repo_label }} · {{ agents.get(task.agent, task.agent) }}
     {% if task.where == 'cloud' %} · {{ t.where_cloud }}{% else %} · {{ task.model or (t.unrecorded if task.agent == 'local' else t.cli_default) }}{% if task.effort %} · {{ task.effort }}{% endif %}{% endif %}{% if task.status == 'queued' and task.base %} · <code>{{ task.base }}</code>{% endif %}{% if task.status == 'cancelled' and task.finished_at %} · {{ t.cancelled_at }} {{ task.finished_at|when }}{% endif %}{% if timing.took %} · <span class="task-took" title="{{ task.started_at|when }} → {{ task.finished_at|when }}">{{ t.took|format(timing.took) }}</span>{% endif %}
@@ -274,6 +274,49 @@
   <section id="task-decisions" class="task-decisions" aria-labelledby="decisions-title"{% if not agent_decisions %} hidden{% endif %}>
     <h3 id="decisions-title">{{ t.decisions }} <small class="muted">· {{ t.from_agent_unchecked }}</small></h3>
     <ul class="small" data-decisions-list>{% for d in agent_decisions %}<li><time>{{ d.at }}</time> {{ d.text }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+
+  {# AO-07: "Plan first": the agent's plan (escaped Markdown), and his Approve, Change or
+     Cancel while it waits. Each form names its round, so an old page cannot approve a newer
+     plan. static/task-live.js reloads the page when a plan arrives or is decided. #}
+  {% if plan_view %}
+  <section id="task-plan" class="task-plan" aria-labelledby="plan-title">
+    <h3 id="plan-title">{{ t.plan_title }}{% if plan_view.round > 1 %} {{ plan_view.round }}{% endif %} <small class="muted">· {{ t.from_agent_unchecked }}</small></h3>
+    {% if plan_view.latest %}
+    {% if plan_view.latest.note %}<p class="small"><strong>{{ t.plan_your_note }}</strong> · {{ plan_view.latest.note }}</p>{% endif %}
+    <div class="md plan-text">{{ plan_view.latest.text|md|safe }}</div>
+    {% endif %}
+    {% if plan_view.state == 'waiting' and task.status == 'running' %}
+    <div class="plan-actions">
+      <form method="post" action="/tasks/{{ task.id|urlencode }}/plan" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ plan_view.round }}">
+        <button type="submit" name="action" value="approve">{{ t.plan_approve }}</button>
+        <button type="submit" name="action" value="cancel" class="ghost">{{ t.plan_cancel }}</button>
+      </form>
+      {% if plan_view.can_change %}
+      <form method="post" action="/tasks/{{ task.id|urlencode }}/plan" class="plan-change">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="round" value="{{ plan_view.round }}">
+        <textarea name="note" rows="3" maxlength="2000" required aria-label="{{ t.plan_change_note }}" placeholder="{{ t.plan_change_note }}"></textarea>
+        <button type="submit" name="action" value="change">{{ t.plan_change }}</button>
+      </form>
+      {% endif %}
+      <p class="small muted">{{ t.plan_until|format(plan_view.until) }}</p>
+    </div>
+    {% elif plan_view.state == 'drafting' %}<p class="small muted">{{ t.plan_drafting }}</p>
+    {% elif plan_view.state == 'approved' %}<p class="small"><strong>{{ t.plan_approved }}</strong>{% if plan_view.decided %} · {{ plan_view.decided }}{% endif %}{% if plan_view.via == 'telegram' %} <span class="muted">· Telegram</span>{% endif %}</p>
+    {% elif plan_view.state == 'expired' %}<p class="small muted">{{ t.plan_expired }}</p>
+    {% elif plan_view.state == 'cancelled' %}<p class="small muted">{{ t.plan_cancelled }}{% if plan_view.via == 'telegram' %} · Telegram{% endif %}</p>
+    {% else %}<p class="small muted">{{ t.plan_ended }}</p>{% endif %}
+    {% if plan_view.outside %}<p class="small plan-outside"><strong>{{ t.plan_outside }}</strong> · {% for p in plan_view.outside %}<code>{{ p }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if plan_view.earlier %}
+    <details class="plan-earlier"><summary>{{ t.plan_earlier }} ({{ plan_view.earlier|length }})</summary>
+      {% for r in plan_view.earlier %}
+      <div class="plan-round"><p class="small muted">{{ t.plan_title }} {{ r.n }} · {{ r.at }}{% if r.note %} · {{ t.plan_your_note }}: {{ r.note }}{% endif %}</p>
+        <div class="md plan-text">{{ r.text|md|safe }}</div></div>
+      {% endfor %}
+    </details>
+    {% endif %}
   </section>
   {% endif %}
 

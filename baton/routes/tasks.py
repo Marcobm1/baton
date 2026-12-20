@@ -15,7 +15,7 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from .. import (next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, task_card,
-               task_defaults, task_filter, task_questions)
+               task_defaults, task_filter, task_plan, task_questions)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
 from ..artifacts import parse_structured_report, resolve_artifact_path
@@ -300,6 +300,8 @@ async def task_new(
         shared=shared and bool(title or details), ask_in_chat=ask_in_chat,
         quota_line=quota_line, start_after=start_after,
         start_after_text=next_step.clock_text(start_after) if start_after else "",
+        # AO-07: a follow-up of a plan that was never approved plans first again.
+        plan_first=task_plan.inherits(original), plan_agents=",".join(task_plan.AGENTS),
     )
 
 
@@ -509,6 +511,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         agent_progress=outbox.progress_line(task.reports), agent_decisions=outbox.decisions(task.reports),
         agent_questions=task_questions.view(task.questions, task.status == "running", now),
         questions_sig=task_questions.signature(task.questions),
+        plan_view=task_plan.view(task, now), plan_sig=task_plan.signature(task),
     )
 
 
@@ -672,6 +675,8 @@ def _task_snapshot(ctx: AppContext, task: Task, mtime: float | None, progress: s
         "agent_decisions": outbox.decisions(task.reports),
         # AO-04: the page reloads when a question is asked or settled.
         "questions_sig": task_questions.signature(task.questions),
+        # AO-07: the page reloads when a plan arrives or is decided.
+        "plan_sig": task_plan.signature(task),
         "steps": list(task.steps),
         "can_cancel": ctx.runner.can_cancel(task.id),
     }
@@ -789,6 +794,32 @@ async def task_question_answer(request: Request, task_id: str, question_id: str,
                                      free=free, via="page")
     if result != task_questions.OK:
         code, message = _ANSWER_REFUSED.get(result, (409, "The answer was not taken."))
+        raise HTTPException(code, message)
+    return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
+
+
+_PLAN_REFUSED = {
+    task_plan.GONE: (409, "No plan of this task waits here any more."),
+    task_plan.CLOSED: (409, "This plan was already decided, or a newer one waits."),
+    task_plan.INVALID: (400, "Write what should change."),
+    task_plan.LIMIT: (409, "No more changes: approve the plan or cancel the task."),
+}
+
+
+@router.post("/tasks/{task_id}/plan")
+async def task_plan_decide(request: Request, task_id: str, csrf: str = Form(""), action: str = Form(""),
+                           round: int = Form(0), note: str = Form(""), ctx: AppContext = CTX):
+    """AO-07: Approve, Change (with a note: the agent plans again) or Cancel a waiting plan.
+
+    Bound to one round, so an old page can never approve a newer plan."""
+    ctx.check_post(request, csrf)
+    if not ctx.store.get(task_id):
+        raise HTTPException(404, "Unknown task")
+    if action not in task_plan.ACTIONS:
+        raise HTTPException(400, "Unknown action")
+    result = await asyncio.to_thread(ctx.runner.plan_decide, task_id, round, action, note, via="page")
+    if result != task_plan.OK:
+        code, message = _PLAN_REFUSED.get(result, (409, "The decision was not taken."))
         raise HTTPException(code, message)
     return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
 
@@ -926,6 +957,7 @@ async def task_create(
     run_again: str = Form(""),
     start_after: str = Form(""),
     pr: int = Form(0),
+    plan_first: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
@@ -1014,6 +1046,8 @@ async def task_create(
     agent = where.removeprefix("local:")
     if not where.startswith("local:") or agent not in AGENTS:
         raise HTTPException(400, "Unknown destination")
+    if plan_first and (in_folder or agent not in task_plan.AGENTS):
+        return back(ctx.t["plan_first_refused"])
     try:
         model, effort = await local_choice(ctx, repo, agent, model, effort, oc_model, original)
     except Refused as exc:
@@ -1027,7 +1061,8 @@ async def task_create(
                 branch="" if in_folder else f"baton/{task_id}",
                 base="" if in_folder else by_repo[repo].branch, model=model, effort=effort,
                 priority=priority, status_task_id=status_task_id, status_project_id=status_project_id,
-                start_from=start_from, start_after=valid_start_after(start_after))
+                start_from=start_from, start_after=valid_start_after(start_after),
+                plan_first=bool(plan_first))
     # Queued; it starts now if its repository and a slot are free.
     try:
         await asyncio.to_thread(ctx.runner.submit, task)

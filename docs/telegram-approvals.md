@@ -108,6 +108,18 @@ only hands that option back to that task as text: it is not an approval and
 changes no permission. Free text is only taken on the task page. See
 [agents-plan.md](agents-plan.md#ao-04).
 
+## Approve or Cancel under a plan (AO-07)
+
+A "Plan first" task sends its plan (the agent's words, labelled unchecked, cut to
+2,500 characters) with two buttons, Approve and Cancel (`p:<token>`). Same owner
+checks and single use; they are bound to that task and that round of its plan, so
+after a Change the old message's buttons no longer work, and they live until the
+plan's deadline (four hours). Approve lets the run go on with the task's usual
+permissions; Cancel is the task's own cancel. Change needs a note, so it is only on
+the task page, which the message links to. The message closes ("Approved on the
+page", "Changes asked on the page", "No answer in time") when the plan is decided
+elsewhere. See [agents-plan.md](agents-plan.md#ao-07).
+
 ## Turning it off
 
 `BATON_TELEGRAM_APPROVALS=0` in `.env` keeps the reminder as before, without

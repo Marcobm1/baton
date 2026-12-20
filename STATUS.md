@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: After a restart, finish the work
+next: Boot check and rollback after a self-update
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,19 +16,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: After a restart, a task waiting on its open PR goes on with checks, review and merge (no agent); an interrupted parent's chain waits for "Continue from the branch" instead of being cancelled ([docs](docs/auto-merge.md#after-a-restart-finish-the-work-tl-09-2026-12-20)).
 - 2026-12-20: Needs you counts only pull requests still open: every minute up to 5 unsettled PRs are read; merged sets `merged`, closed sets `pr_closed`, neither counts or is read again ([docs](docs/auto-merge.md#pull-requests-that-settle-by-themselves-gn-229-2026-12-20)).
 - 2026-12-20: Sliding sign-in: a used cookie with under 15 days left gets a fresh one (same generation and first sign-in), so a session lasts 30 days without use, 180 at most ([docs](docs/security.md#sliding-sign-in-tl-06-2026-12-20)).
-- 2026-12-20: One stream helper: every page stream goes through `BatonStream` (last id, back-off, 40 s silence watchdog on `event: ping`); a chat page hidden 20 s stops counting as watching ([docs](docs/live-updates.md#one-stream-helper-tl-07-2026-12-20)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-09] After a restart, finish the work
-  In `Runner.recover()`, a task with an open, unmerged PR and its worktree resumes `finish_pr` (no agent) instead of failing; an interrupted parent's dependents wait instead of being cancelled.
-  Check: tests with a fake runner: `finish_pr` called once, no agent started, a second `recover()` does not start it twice, the dependent stays queued.
-  [Plan](docs/t3code-review-4.md#tl-09)
-  Recommended: claude-code, opus, high
 - [ ] [TL-10] Boot check and rollback after a self-update
+  Before the restart, a smoke step builds the app in a temporary data folder; after it, a stdlib `baton watchdog` polls `/healthz` ~90 s and, if the new commit never answers, rolls back with `git reset --keep`, restarts and sends one Telegram line.
+  Check: tests with a fake server and git: a smoke failure stops the update; a silent `/healthz` rolls back once; a dirty tree or moved HEAD is left alone.
   [Plan](docs/t3code-review-4.md#tl-10)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
@@ -134,9 +131,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-09: `Runner._resumable`/`_resume_pr` (threads started by `dispatch()`), `_merge_published` shared with `_run`, `INTERRUPTED_PARENT_WAIT` in the chain rule, `submit_batch` moves dependents to the continuation; `tests/test_tl09_resume_after_restart.py`.
 - 2026-12-20 (claude-code): GN-229: `LeftOpenWatch.settle_pulls`, `Hub.pr_settle_state`, `pr_closed` column with `TaskStore.unsettled_pulls`/`settle_pull`; closed PRs leave the badge, Projects, the PR filter and the left-open sync; `tests/test_gn229_settle_pulls.py`.
 - 2026-12-20 (claude-code): TL-06: `v3` session tokens carry the first sign-in; `renew_session_token` in the auth middleware (not after a route set the cookie); login hint; `tests/test_tl06_sliding_sign_in.py`.
 - 2026-12-20 (claude-code): TL-07: `static/stream.js` `BatonStream`, `baton/sse.py` `PING` in the chat, task, map, orchestration and Town Hall streams; six scripts moved; `tests/test_tl07_stream.py`.
 - 2026-12-20 (claude-code): TL-05: `github.through_blips` in `wait_for_tests` and `map_guard._land`, `github_rate.RateGuard` fed by `Hub` reads, `open_pulls` keeps the last good list; `tests/test_tl05_github_blips.py`.
 - 2026-12-20 (claude-code): TL-08: `workspace-jump.js` gets actions (`data-palette`, `HuoTheme`, `HuoNeeds`), `>` for actions only, `rank()` by match kind then recency, bold letters, words in `i18n.py` (`jump_*`); `tests/test_tl08_palette.py`.
-- 2026-12-20 (claude-code): TL-03: build id `<commit7>-<css_v>` in `X-Huo-Build` and `<meta name="huo-build">`; `live.js` shows "New version · Reload", reload-once guard per build; `review-loader.js` says "Reload to update".

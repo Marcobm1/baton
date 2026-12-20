@@ -31,7 +31,13 @@ _ES: list[tuple[str, str]] = [
     (r"Waiting for predecessor runs to finish\.", "Esperando a que terminen las tareas anteriores."),
     (r"Waiting for predecessor pull requests to merge\.",
      "Esperando a que se fusionen las pull requests anteriores."),
+    (r"Waiting for a predecessor run that a restart interrupted: continue it from its branch, "
+     r"or cancel this task\.",
+     "Esperando a una tarea anterior que un reinicio interrumpió: continúala desde su rama o cancela esta."),
     (r"(?:Baton|Huo) stopped while this task was running\.", "{app} se paró mientras esta tarea se ejecutaba."),
+    (r"Resumed: waiting for checks\.", "Reanudada: esperando a las comprobaciones."),
+    (r"Cancelled\. The pull request stays open on GitHub\.",
+     "Cancelada. La pull request sigue abierta en GitHub."),
     (r"Cancelled while queued: it never started, so no worktree or branch was created\.",
      "Cancelada en la cola: no llegó a empezar, así que no se creó worktree ni rama."),
     # Results of a run.

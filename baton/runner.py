@@ -127,6 +127,21 @@ _logger = logging.getLogger(__name__)
 _RELEASED_BY = {"time": "reset time reached", "quotas": "the quota readings show room",
                 "owner": "resumed by the owner"}
 _COMMIT_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+# TL-09: the step a task gets when a restart caught it after its PR was opened and
+# recover() goes on with the checks, review and merge (no agent runs again). After
+# RESUME_LIMIT such steps a further restart marks it interrupted, so a restart loop
+# cannot keep a task "running" forever.
+RESUMED_STEP = "Resumed after a restart: waiting for checks"
+RESUME_LIMIT = 2
+# TL-09: a dependent of a run a restart interrupted waits instead of being cancelled.
+INTERRUPTED_PARENT_WAIT = ("Waiting for a predecessor run that a restart interrupted: "
+                           "continue it from its branch, or cancel this task.")
+
+
+def _interrupted(task: Task) -> bool:
+    """A run recover() marked "Interrupted" (GN-153)."""
+    return task.status == "failed" and task.message == INTERRUPTED_MESSAGE
+
 
 class LimitStopped(RuntimeError):
     """GN-226: the agent's run ended on its account's usage limit (`Task.limit_stop` is set)."""
@@ -218,6 +233,8 @@ class Runner:
         # Agent -> (task id, start time) of the one task that goes first after a hold ends;
         # ("", time) until it starts. Memory only: a restart simply starts without it.
         self._probes: dict[str, tuple[str, float]] = {}
+        # TL-09: threads recover() made for tasks it resumes; dispatch() starts them.
+        self._resumes: list[threading.Thread] = []
         # GN-228: a notice when a task's agent opens subagents (web.py sends it through
         # notify.py) and the owner's threshold for the second one (Settings > Notifications).
         self.on_subagents: Callable[[Task, dict], None] | None = None
@@ -306,7 +323,18 @@ class Runner:
                 if task.agent == "local" and not task.model:
                     task.model = self.local_model
                 task.status = "queued"
-            self.store.save_many(tasks)
+            # TL-09: "Continue from the branch" of an interrupted run takes its place in a
+            # chain: the dependents waiting for that run now wait for the continuation.
+            moved = []
+            for task in tasks:
+                if task.start_from.startswith(INTERRUPTED_PREFIX):
+                    old_id = task.start_from[len(INTERRUPTED_PREFIX):]
+                    history = history or self.store.all()
+                    for t in history:
+                        if t.status == "queued" and old_id in t.predecessor_runs:
+                            t.predecessor_runs = [task.id if r == old_id else r for r in t.predecessor_runs]
+                            moved.append(t)
+            self.store.save_many([*tasks, *moved])
         self.dispatch()
 
     def refresh_map_merge(self, task: Task) -> None:
@@ -336,6 +364,10 @@ class Runner:
     def dispatch(self) -> None:
         """Start queued tasks while there are free slots. Called when a task
         is submitted, when one finishes and when Baton starts."""
+        with self._lock:
+            resumes, self._resumes = self._resumes, []
+        for thread in resumes:
+            thread.start()               # TL-09: tasks recover() resumed
         # Network reads must not hold the lock used to cancel a running agent.
         snapshot = self.store.all()
         candidates = [t for t in snapshot if t.where == "local" and t.status == "queued"]
@@ -364,9 +396,10 @@ class Runner:
             for task in ordered_queue(records[c.id] for c in candidates if c.id in records):
                 if task.status_task_id:
                     parents = [records.get(run) for run in task.predecessor_runs]
-                    # A run stopped by a usage limit is not a failure of the chain: it waits for its retry.
+                    # A run stopped by a usage limit is not a failure of the chain: it waits for its
+                    # retry. Nor is one a restart interrupted (TL-09): it waits to be continued.
                     failed = next((p for p in parents if p and p.status in ("failed", "cancelled")
-                                   and not p.limit_stop), None)
+                                   and not p.limit_stop and not _interrupted(p)), None)
                     if failed:
                         task.status, task.finished_at = "cancelled", time.time()
                         task.message = f"Chain stopped because {failed.status_task_id} was {failed.status}."
@@ -383,6 +416,8 @@ class Runner:
                     if not reason and any(p and p.limit_stop and p.status == "failed" for p in parents):
                         reason = ("Waiting for a predecessor run that stopped on its agent's usage limit: "
                                   "retry it, or cancel this task.")
+                    if not reason and any(p and _interrupted(p) for p in parents):
+                        reason = INTERRUPTED_PARENT_WAIT
                     if not reason and any(p is None or not p.finished for p in parents):
                         reason = "Waiting for predecessor runs to finish."
                     if not reason and any(p.pr_url and not p.merged for p in parents):
@@ -618,15 +653,28 @@ class Runner:
         self.dispatch()
 
     def recover(self) -> list[Task]:
-        """After a restart: tasks that were running can't be resumed (their
-        processes belonged to the previous run), so they are marked failed with
-        the message the pages show as "Interrupted" (GN-153: their next step is
-        "Continue from the branch"). Queued tasks keep their place; dispatch()
-        starts them. Returns the interrupted tasks, for one phone notice."""
+        """After a restart: a task whose agent was running can't be resumed (its
+        processes belonged to the previous run), so it is marked failed with the
+        message the pages show as "Interrupted" (GN-153: its next step is
+        "Continue from the branch"). TL-09: a task caught after its pull request
+        was opened (waiting for checks, the review or the merge) goes on instead:
+        a thread of its own runs `finish_pr` from its worktree, with no agent.
+        Queued tasks keep their place; dispatch() starts them, and the resumed
+        threads too (the server's start-up, not building the app, starts work).
+        Returns the interrupted tasks, for one phone notice."""
         interrupted = []
         with self._lock:
             for old in self.store.all():
                 if old.status == "running":
+                    if old.id in self._active:
+                        continue   # running in this process (resumed by an earlier call)
+                    if self._resumable(old):
+                        self._active[old.id] = old
+                        self._cancel_events[old.id] = threading.Event()
+                        thread = threading.Thread(target=self._resume_pr, args=(old,), daemon=True)
+                        self._threads[old.id] = thread
+                        self._resumes.append(thread)   # started by the first dispatch()
+                        continue
                     old.status, old.message = "failed", INTERRUPTED_MESSAGE
                     old.finished_at = old.finished_at or time.time()
                     self.store.save(old)
@@ -635,6 +683,88 @@ class Runner:
                     self.store.record_task(old)
         self.inbox_sandbox.recover()
         return interrupted
+
+    def _resumable(self, task: Task) -> bool:
+        """TL-09: a running task whose PR is open, unmerged, and whose worktree is still
+        there. Only tasks Baton would merge itself: never an inbox (untrusted) or a
+        managed policy task, never a work folder, and not with auto-merge off."""
+        if (not self.auto_merge or task.where != "local" or task.policy_key or task.untrusted
+                or is_folder_task(task) or not task.open_pr or task.merged or task.pr_closed
+                or not task.pr_url or not is_task_branch(task.branch)):
+            return False
+        steps = [s.split(" ", 1)[-1] for s in task.steps]
+        if not any(s.startswith("Pull request: ") for s in steps):
+            return False
+        if sum(s == RESUMED_STEP for s in steps) >= RESUME_LIMIT:
+            return False
+        try:
+            pr_number(task.pr_url)
+        except (ValueError, IndexError):
+            return False
+        wt = task_worktree_path(self.store.dir, task)
+        return wt is not None and wt.is_dir() and self.repos.get(task.repo) is not None
+
+    def _resume_pr(self, task: Task) -> None:
+        """TL-09: the end of `_run` for a task a restart caught after its PR was opened:
+        tests, review when needed, merge, as if Baton had not stopped. No agent runs."""
+        def step(msg: str) -> None:
+            task.steps.append(f"{time.strftime('%H:%M:%S')} {msg}")
+            self._log(task, f"== {msg}")
+            self.store.save(task)
+
+        repo_dir = self.repos.get(task.repo)
+        wt = task_worktree_path(self.store.dir, task)
+        fix: Task | None = None
+        try:
+            step(RESUMED_STEP)
+            task.message = "Resumed: waiting for checks."
+            self.store.save(task)
+            merged = False
+            try:
+                merged = self.github.pr_merged(task.repo, pr_number(task.pr_url))
+            except Exception as exc:  # finish_pr asks GitHub again below
+                self._log(task, f"!! Could not ask GitHub whether the PR merged ({type(exc).__name__})")
+            if merged:
+                # Merged by hand while Baton was stopped: nothing left to wait for.
+                task.merged = True
+                step(f"Merged into {task.base} while Baton was stopped")
+                task.message = (f"Done: merged into {task.base}."
+                                + tick_in_project(self.github, task, lambda text: self._log(task, text)))
+            else:
+                ident = []
+                if not self._git(wt, "config", "user.email", check=False):
+                    ident = ["-c", f"user.name={self.git_name}", "-c", f"user.email={self.git_email}"]
+                fix = self._merge_published(task, repo_dir, wt, ident, step)
+                if not task.merged:
+                    self._check_cancelled(task)
+            task.status = "done"
+        except Cancelled:
+            step("Cancelled: Baton stopped waiting; the pull request stays open on GitHub")
+            task.status = "cancelled"
+            task.message = "Cancelled. The pull request stays open on GitHub."
+        except Exception as exc:  # report every failure on the page; the PR is safe on GitHub
+            task.status = "failed"
+            task.message = f"Pull request left open for you: {str(exc)[:300]}"
+            self._log(task, f"!! {task.message}")
+        finally:
+            if wt is not None and repo_dir is not None:
+                self._cleanup_worktree(task, repo_dir, wt)
+            task.finished_at = time.time()
+            self.store.save(task)
+            if fix is not None:
+                self._queue_fix_round(task, fix)
+            with self._lock:
+                self._cancelled.discard(task.id)
+                self._cancel_events.pop(task.id, None)
+                self._committing.discard(task.id)
+                self._threads.pop(task.id, None)
+                self._active.pop(task.id, None)
+            try:
+                self.dispatch()
+                if self.on_finished:
+                    self.on_finished(task)
+            except Exception as exc:  # a broken queue must not hide this task's result
+                self._log(task, f"!! Could not start the next queued task: {exc}")
 
     def running_count(self) -> int:
         """Local tasks running right now in this process (GN-153 keeps the PC awake for them)."""
@@ -821,6 +951,25 @@ class Runner:
     # ------------------------------------------------------------ auto-merge
     def _finish_pr(self, task: Task, repo_dir: Path, wt: Path, ident: list[str], step) -> None:
         finish_pr(self, task, repo_dir, wt, ident, step)
+
+    def _merge_published(self, task: Task, repo_dir: Path, wt: Path, ident: list[str], step) -> Task | None:
+        """Tests, review and merge of a pushed PR; anything short of a merge leaves it
+        open for the owner. Returns the fix round to queue when the checks failed (GN-176)."""
+        try:
+            self._finish_pr(task, repo_dir, wt, ident, step)
+        except (Cancelled, GitLockTimeout):
+            raise
+        except ChecksFailed as exc:
+            task.message = f"Pull request left open for you: {exc}"
+            step(f"Not merged: {exc}")
+            return self._plan_fix_round(task, exc, step)
+        except LeftOpen as exc:
+            task.message = f"Pull request left open for you: {exc}"
+            step(f"Not merged: {exc}")
+        except Exception as exc:  # the PR is safe on GitHub either way
+            task.message = f"Pull request left open for you: {str(exc)[:300]}"
+            step(f"Not merged: {str(exc)[:300]}")
+        return None
 
     def _wait_for_tests(self, task: Task, sha: str, step, must_exist: bool = False,
                         expects_ci: bool = False) -> str:
@@ -1685,22 +1834,7 @@ class Runner:
                 # Policy-governed tasks (HU-01) NEVER auto-merge regardless of host defaults,
                 # and neither do tasks from the GitHub task inbox (GN-202).
                 if self.auto_merge and not task.policy_key and not task.untrusted:
-                    try:
-                        self._finish_pr(task, repo_dir, wt, ident, step)
-                    except Cancelled:
-                        raise
-                    except GitLockTimeout:
-                        raise
-                    except ChecksFailed as exc:
-                        task.message = f"Pull request left open for you: {exc}"
-                        step(f"Not merged: {exc}")
-                        fix = self._plan_fix_round(task, exc, step)
-                    except LeftOpen as exc:
-                        task.message = f"Pull request left open for you: {exc}"
-                        step(f"Not merged: {exc}")
-                    except Exception as exc:  # the PR is safe on GitHub either way
-                        task.message = f"Pull request left open for you: {str(exc)[:300]}"
-                        step(f"Not merged: {str(exc)[:300]}")
+                    fix = self._merge_published(task, repo_dir, wt, ident, step)
                 if not task.merged:
                     self._check_cancelled(task)
             elif task.policy_key:

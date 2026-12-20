@@ -597,6 +597,12 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "questions" not in cols:
         # AO-04: what the agent asked the owner with `baton ask` (JSON list; "" = none).
         conn.execute("ALTER TABLE tasks ADD COLUMN questions TEXT NOT NULL DEFAULT ''")
+    if "agent_session" not in cols:
+        # AO-02: the agent CLI's session id, so a follow-up can resume it ("" = none).
+        conn.execute("ALTER TABLE tasks ADD COLUMN agent_session TEXT NOT NULL DEFAULT ''")
+    if "resumed_from" not in cols:
+        # AO-02: the task whose agent session this run resumed ("" = none).
+        conn.execute("ALTER TABLE tasks ADD COLUMN resumed_from TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
                  "WHERE recurring != ''")
     rt_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_templates)")}

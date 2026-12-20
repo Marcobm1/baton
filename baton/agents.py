@@ -427,6 +427,70 @@ def build_prompt(task: Task, *, choices: str = "", owner_tag: str = DEFAULT_OWNE
     )
 
 
+RESUME_PROMPT = """This is a follow-up of the task you worked on earlier in this session, for the
+repository {repo}. Baton now runs you in a new folder, {folder}: a git worktree of
+{repo} on the new branch `{branch}`, based on `{base}`.{start_note}
+Work only in this folder. The folder of the earlier run is no longer yours, even where
+this conversation names its paths.
+
+The rules of the earlier task still hold:
+- Do the follow-up below. Keep the change focused on it.
+- Update STATUS.md as the repository's rules say (updated_by: {agent}).
+- {next_task_request}
+- Do NOT commit, push, switch branches or rewrite history: when you finish,
+  Baton commits everything in this folder and opens a pull request.
+- If the follow-up is unclear, needs secrets, or would need anything destructive or
+  outside this folder, stop and explain why instead of doing it.
+- {docker_rule}
+- {progress_rule}
+- {summary_request}
+
+Follow-up: {title}
+
+{instruction}
+"""
+
+
+def build_resume_prompt(task: Task, folder: Path | str, instruction: str, *, choices: str = "",
+                        owner_tag: str = DEFAULT_OWNER_TAG, say: str = "") -> str:
+    """AO-02: what a resumed session gets: where it now is, the rules, and only the new
+    instruction (the original task and its summary are already in the session)."""
+    return RESUME_PROMPT.format(
+        repo=task.repo, folder=folder, branch=task.branch, base=task.base, start_note=start_note(task),
+        agent=task.agent, next_task_request=next_task_request(choices, owner_tag=owner_tag),
+        docker_rule=DOCKER_RULE, progress_rule=prompt_rule(say) if say else PROGRESS_RULE,
+        summary_request=SUMMARY_REQUEST, title=task.title, instruction=instruction or "(no more details)",
+    )
+
+
+def build_resume_cmd(
+    task: Task,
+    session_id: str,
+    *,
+    claude_bin: Callable[[], str | None] = find_claude,
+    codex_bin: Callable[[], str | None] = find_codex,
+) -> list[str]:
+    """AO-02: the command that resumes `session_id`, with the task's usual full
+    permissions; the prompt goes on stdin. Only for Claude Code and Codex, never for an
+    untrusted task (it has no limited resume here). `codex exec resume` has no `-C`
+    or `--color`: it works in the process's folder (checked on codex-cli 0.171.0)."""
+    if task.untrusted or task.agent not in ("claude-code", "codex"):
+        raise ValueError("Only a trusted Claude Code or Codex task resumes a session.")
+    if task.agent == "claude-code":
+        cmd = [claude_bin() or "claude", "-p", "--dangerously-skip-permissions"]
+        if task.model:
+            cmd.extend(["--model", task.model])
+        if task.effort:
+            cmd.extend(["--effort", task.effort])
+        return cmd + ["--resume", session_id]
+    cmd = [codex_bin() or "codex", "--search", "exec", "resume", "--dangerously-bypass-approvals-and-sandbox"]
+    if task.model:
+        cmd.extend(["-m", task.model])
+    if task.effort:
+        cmd.extend(["-c", f"model_reasoning_effort={json.dumps(task.effort)}"])
+    return cmd + [session_id, "-"]
+
+
 def build_agent_cmd(
     task: Task,
     wt: Path,

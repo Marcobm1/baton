@@ -92,6 +92,37 @@ page says "Resumed session". The id never goes to Telegram.
 Check: a fake CLI that records its arguments: the second run carries the id; a missing
 worktree or a failed resume falls back.
 
+Findings (2026-12-20, Claude Code 2.1.330 and codex-cli 0.171.0, two empty folders A and
+B, a code word said in A and asked for in B):
+
+- Claude Code: `claude -p --resume <id>` run from B found the session started in A and
+  answered with the code word; its `system/init` line showed B as `cwd`, so it works in
+  the new folder. The id is in every stream-json event (`init`, `result`). An unknown id
+  exits 1 at once with "No conversation found with session ID: …" and a `result` with
+  `num_turns: 0`.
+- Codex: `codex exec` prints `session id: <uuid>` in its header (`thread.started` with
+  `--json`). `codex exec resume <id> -` from B remembered the code word, and `pwd` in it
+  printed B: it works in the process's folder. `resume` takes `-m`, `-c` and
+  `--dangerously-bypass-approvals-and-sandbox`, but no `-C`, `-s` or `--color`. An
+  unknown id exits 1 with "thread/resume failed: no rollout found for thread id …".
+
+So the original worktree is not needed: the follow-up runs in its own new worktree, which
+already holds the earlier work (the PR branch, or the interrupted run's files), and the
+prompt names the new folder and says the old one is no longer the agent's.
+
+Done (2026-12-20, claude-code). `baton/agent_session.py` reads the id from the run's own
+output (the start and the end of its log, only a UUID is kept) into `tasks.agent_session`;
+`Runner.recover` also reads it from the log of a run a restart interrupted. A task whose
+`start_from` still names an earlier task once its worktree exists (its open PR branch: a
+follow-up or the CI fix round; `interrupted:<id>`: "Continue from the branch" or the
+retry after a usage limit) resumes that task's session when it is the same agent (Claude
+Code or Codex, with full permissions), trusted, not managed and not in a work folder.
+The prompt (`agents.build_resume_prompt`) keeps the rules and gives only the text after
+"My reply". If the CLI refuses the resume, the step says so and the whole prompt runs;
+a branch or worktree that is gone already clears `start_from`, so it starts cold. The id
+is passed only to the CLI: `tasks.resumed_from` names the earlier task, and the task page
+shows "Resumed session" linking to it. Tests: `tests/test_ao02_resume.py`.
+
 ### AO-03
 
 **A running task reports its progress and decisions** (K-1). T3 Code's agents report through

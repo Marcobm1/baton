@@ -282,15 +282,191 @@ Undo on Later, Dismiss and Mark all seen; the task page title says "Running · t
 Check: a browser test with a fake clock: a toast shown while hidden is still there when the
 page becomes visible; Undo restores the row.
 
+## Second batch
+
+Marco approved on 2026-12-20 the four proposals this plan had left to him (C5, E8, G7, G2);
+they are TL-13 to TL-17. TL-11 and TL-12 above open the batch.
+
+### TL-13
+
+**A task cut by a restart goes on by itself** (C5; after TL-09). T3 Code continues
+interrupted threads after an update, a crash or a reboot, skips those waiting for an answer,
+caps the chain at 3 in 5 minutes and tells the agent to confirm that a half-done action did
+not already take effect (`orchestration-v2/RestartContinuation.ts:33-36, 300-320`). In Huo a
+task whose agent was cut mid-run ends as failed with `INTERRUPTED_MESSAGE`
+(`runner.py`, `recover()`), and "Continue from the branch" is a tap (`next_step.py:184`).
+
+Work: a switch on Machines, "Continue interrupted tasks after a restart" (on by default,
+Marco's decision). On start, each local task interrupted mid-agent gets the existing
+continue-from-the-branch follow-up, queued by Huo, with the sentence "Check first whether the
+step you were on already happened". At most 2 continuations of one task in 30 minutes, then
+it stays for the owner. Never for an untrusted (inbox) task, a policy task, a work-folder
+task, a task the owner cancelled, or an agent under a usage-limit hold. The follow-up has
+the same agent, model and permissions as the original. One Telegram line says what was
+continued.
+
+Check: tests with a fake clock: one interrupted task gives one follow-up; a third
+interruption in 30 minutes gives none; the excluded kinds give none; the switch off gives
+none.
+
+### TL-14
+
+**Approvals say when they end, and he chooses how long** (E8). A chat approval waits 600 s
+and then answers Deny (`agent_chat.py:89`, `PERMISSION_TIMEOUT`); the Telegram text says
+"before it times out" with no time (`notify.py:759-786`). T3 Code's approvals wait until
+answered (`PendingApprovalCard.tsx`).
+
+Work: "Valid until 14:12" in the approval and question messages and on the card in the
+chat. A setting beside the notification settings: 10 minutes (default), 1 hour or 4 hours,
+passed as `permission_timeout`. The command is still shown again when he presses.
+
+Check: tests: the message carries the time for each setting; the timer uses the chosen
+value; the default is unchanged.
+
+### TL-15
+
+**Run his named checks from the task page** (G7). `named_checks.py` runs commands the owner
+listed in `~/.baton/named-checks.json` (`execute`, `record`), today only for orchestration
+plans (GN-129). T3 Code runs a project's actions from the thread menu (`docs/user/t3-json.md`).
+
+Work: on a task page with an open pull request and its worktree still present, one button
+per check listed for that repository ("Run unit-tests"). A press posts with the form token,
+runs `named_checks.execute` in the worktree with its own time limit, inside the Docker
+sandbox when it is ready and on the host otherwise (the page says which), and shows the exit
+code and the end of the output. The result is kept with the task. No new source of
+commands: only names from his file.
+
+Check: tests with a fake runner: the buttons appear only with a worktree and a listed
+check; a press stores the result; an unknown name is refused.
+
+### TL-16
+
+**Recurring tasks: templates and schedule** (G2, part 1). T3 Code's scheduled tasks count
+from the slot that was due and skip a fixed-time run missed by more than 10 minutes
+(`scheduledTasks/Schedule.ts:17-61, 88-96`). Huo repeats only Town Hall debates and quota
+pings; tasks have `start_after` (`runner.py:396`) but nothing recurs.
+
+Work: a table of owner-written templates (title, details, repository, agent, model, effort,
+weekdays and time in his time zone, on or off) and a form under Tasks, "Recurring". One new
+step in the minute tick (`web.py`, beside "map tasks") queues a normal task when a slot is
+due: worktree, pull request, quota hold and review as for any task. A slot missed by more
+than 10 minutes is skipped; so is a slot whose previous run is still queued or running. The
+task row says "Recurring: <template>".
+
+Check: tests with an injected clock: one task per slot; a missed slot and a still-running
+predecessor give none; a template switched off gives none.
+
+### TL-17
+
+**Recurring tasks: "only if", Run now and a weekly cap** (G2, part 2; after TL-16). T3 Code
+runs an optional gate before each timed run and starts the agent only when it exits 0
+(`ScheduledTaskService.ts:1289-1345`).
+
+Work: a template may name one check from `~/.baton/named-checks.json` as its condition
+(never free text, never a file from the repository): the task is queued only when the check
+passes, and a skipped slot is one line in the template's history, with no notice. A "Run
+now" button. A "most per week" number per template (default 7). Runs that end with no
+changes fold into one line per template on Tasks.
+
+Check: tests: a failing condition queues nothing and spends no agent; the cap stops the
+eighth run of a week; Run now ignores the schedule but not the cap.
+
+### TL-18
+
+**Nothing secret leaves for Telegram** (E3). T3 Code never sends failure text through push:
+it is replaced by a constant (`relay/AgentAwarenessRelay.ts:229-239`). Huo's `notify._mask`
+hides only Huo's own bot token and webhook address; an approval message carries the raw
+command, a chat line the first 200 characters of the answer, a task line the agent's
+summary. No pattern for keys exists in `baton/` (`grep ghp_ baton/*.py` finds nothing).
+
+Work: `baton/secret_scrub.py` (standard library): GitHub tokens (`ghp_`, `github_pat_`),
+`sk-ant-` and `sk-`, AWS `AKIA…`, Slack `xox[bp]-`, Tailscale `tskey-`, JWTs, PEM blocks,
+`Authorization: Bearer …`, and `NAME=value` where the name contains KEY, TOKEN, SECRET or
+PASSWORD become `[hidden]`. Called once in `Notifier.send_sync` over the title, the body,
+the Telegram text and the webhook body.
+
+Check: a table test with one invented sample per pattern and plain text left unchanged; a
+test through `send_sync` with a fake client.
+
+### TL-19
+
+**Telegram opens the exact chat, and an approval closes itself** (E4, E5). T3 Code's
+notifications carry a strict link to their thread (`notificationPayload.ts:51-100`) and are
+closed when the thread was visited elsewhere (`ThreadNotificationCoordinator.tsx:115-122`).
+Huo's chat lines end in a bare `/chat` (`notify.py`, `format_chat`), though
+`chat_approvals.thread_href` already builds the link; `_send_telegram` throws away the
+`message_id`, so a message answered on the page keeps live-looking buttons.
+
+Work: `thread_id` in the notice payloads; the link to the exact chat in the text and as an
+"Open chat" button, only when `BATON_PUBLIC_URL` is https and not localhost (Telegram
+refuses a bad button address and the whole message would be lost: without it, no button).
+Keep `message_id` per approval; when it is answered on the page, pressed, expired or
+cancelled, edit the message: no buttons, and "Answered on the page, 14:03", "Allowed once,
+14:03" or "Expired".
+
+Check: tests with a fake Telegram: the keyboard with and without a public address; an answer
+on the page produces one `editMessageText` for that id; a second press says it was answered.
+
+### TL-20
+
+**Quota before he sends: the cold-cache chip and what is left** (B2, B12). Claude's prompt
+cache lasts about an hour on a subscription; after it, the next message re-reads the whole
+chat at full price. T3 Code reads the lifetime from the usage block
+(`ClaudeAdapter.ts:352-359`) and offers Compact beside Send from 200,000 tokens once it has
+passed (`shared/claudeCompaction.ts:46`, `contextWindow.ts:280-296`). Huo offers Compact
+only at 80 % of the window (`chat_context.OFFER_AT`) and closes an idle agent after 30
+minutes (`agent_chat.IDLE_SECONDS`), so a chat he returns to is usually cold. The chat shows
+no quota until a turn fails.
+
+Work: keep the time of the last answer and the cache lifetime (1 hour when the usage block
+reports `ephemeral_1h_input_tokens`, else 5 minutes) in the chat's context state. With
+200,000 tokens or more and the lifetime passed, a chip beside Send: "May be cold · 240k
+tokens · Compact first / Keep", using the existing compact-then-send path. Never automatic.
+Beside the agent and model chip, "62 % · resets 14:00" from `quotas.all_windows`, with the
+reading's age when it is old and a warning style from 90 % used.
+
+Check: tests with a fake clock and a usage fixture: the chip appears after the lifetime and
+not before; Keep sends as written; the quota chip shows the window of the chat's agent.
+
+### TL-21
+
+**"Changes so far" on a running task** (D3). T3 Code lists changed files with line counts
+first and loads patches later (`contracts/src/review.ts:20-45, 97`). Huo writes `diff_stat`
+only at commit time (`runner.py:1646`): during a 30-minute run the page shows steps, not
+what has changed.
+
+Work: while a task page is open on a running local task, at most every 15 s, run
+`git --no-optional-locks diff --numstat HEAD` and `status --porcelain` in the task's own
+worktree (the path Huo derives, never one from the page). Show "4 files · +60 −9 so far"
+and a folding list of files. Skip a round when the last one took over 2 s. Nothing runs when
+nobody watches.
+
+Check: a test with a temporary repository and an edited file; a test that no git call
+happens without a watcher.
+
+### TL-22
+
+**Commits and pull requests say what was done; a red check shows why** (D5, D6). T3 Code
+writes commit and pull request text from the change (`git/GitManager.ts:1232-1280`) and
+links each check to its job (`PullRequestChecksPopover.tsx:30-150`). Huo's commit body is
+"Task from Baton, done by X" plus the whole prompt (`runner.py:1652`), and the pull request
+repeats the prompt, though the agent's own report exists before the commit. The task page
+names at most three failed checks with no link (`task.html:114`); `Hub.failed_logs` exists
+and only the fix round uses it.
+
+Work: the commit body is the agent's Summary and Changes lines (1,500 characters at most)
+and the "Code +80 −10 · Tests +120" line; the pull request body is Summary, Changes, Checks,
+then the prompt folded under `<details>`. Local absolute paths (`C:\Users\…`) are removed
+first: several repositories are public. Each failed check links to its job, and "Show the
+end of the log" loads the same masked 80 lines the fix round reads, on demand.
+
+Check: a unit test of the text builder with a Windows path in the summary; a fragment test
+of the failed checks with a fake `failed_logs`, and no call before the button is pressed.
+
 ## Next batches (accepted, not yet in STATUS.md)
 
 | ID | What | Size |
 | --- | --- | --- |
-| E3 | Scrub tokens and keys from everything sent to Telegram or the webhook, in one place (`Notifier.send_sync`) | S |
-| E4, E5 | Telegram opens the exact chat; an approval message closes itself when answered, pressed or expired | S, M |
-| B2, B12 | "Cold cache" chip before sending to a long idle Claude chat; quota left beside the chat's agent picker | M, S |
-| D3 | "Changes so far" on a running task: files and line counts from its worktree | M |
-| D5, D6 | Commit and pull request text say what was done; failed checks link to their job and show the end of the log | S, S |
 | C2, C7 | Failure classes (sign-in, transient, too large) with one guidance line and one automatic retry; a silence watchdog for task runs (measure the longest real gap first) | M, S |
 | C3 | Duplicate-proof posts: a request id on New task, Continue and Merge now | S |
 | F4, F7, F11 | Budget tests for page weight and SQL statements; per-file asset hashes; no new `time.sleep` in tests | S, S, S |
@@ -298,7 +474,7 @@ page becomes visible; Undo restores the row.
 | B9, F3 | Long chats: the newest 80 messages first, `content-visibility`, re-render only the open tail while streaming (count messages in the real database first) | M |
 | A4 | Prefetch on intent and a page cross-fade (check `no-store` and that no linked GET changes state) | S |
 | D7, D8, D9 | Patch view: unchanged lines between hunks, changed words marked, viewed marks that survive a push | M, S, S |
-| E6, E7, E8 | A Telegram line when a browser signs in; chat approvals in the Needs-you poll; approvals say when they expire | S, S, S |
+| E6, E7 | A Telegram line when a browser signs in; chat approvals in the Needs-you poll | S, S |
 | C4, G5 | Agent CLI versions seen, kept per task, flagged when they change | M |
 | C8, G8 | Database copy before a schema change, refusal of a newer schema, a Data card with retention | S, S |
 | F5, F6, F10 | One shared change watcher for the streams; a stall recorder in `/healthz`; the real restart time | M, S, S |
@@ -308,10 +484,9 @@ page becomes visible; Undo restores the row.
 | G4, G6 | `.baton/setup.json` run when a worktree is created; a task that ends with a question gets buttons | M, M |
 | F8, F9 | "Fails before, passes after" proof for fix tasks; A/B benchmark with a noise floor | M, S |
 
-For Marco to decide: recurring tasks with a "run only if" gate (G2, left out as "nobody
-asked" in the third pass); automatic continuation after an unplanned restart (C5, spends
-quota unattended); named checks run from the task page (G7, runs agent code on the host);
-longer approval time-outs (E8, second half).
+Decided by Marco on 2026-12-20 ("I approve all of it"): recurring tasks with a condition (G2), automatic
+continuation after an unplanned restart (C5), named checks run from the task page (G7) and longer
+approval time-outs (E8). They are TL-13 to TL-17 above.
 
 ## Left out
 

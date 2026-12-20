@@ -14,7 +14,8 @@ from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from .. import next_step, oversight, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
-from ..agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, next_task_request
+from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
+                      next_task_request)
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
 from ..github import GitHubError, parse_pr_url
@@ -648,7 +649,7 @@ async def task_events(request: Request, task_id: str, hidden: bool = False, ctx:
         raise HTTPException(404, "Unknown task")
 
     async def stream():
-        last_snapshot = last_window = log_version = None
+        last_snapshot = last_window = log_version = last_changes = None
         progress = ""
         last_sent = time.monotonic()
         poll = max(0.02, ctx.task_sse_poll) * (HIDDEN_POLL_MULTIPLIER if hidden else 1)
@@ -671,10 +672,20 @@ async def task_events(request: Request, task_id: str, hidden: bool = False, ctx:
             if snapshot != last_snapshot:
                 update.update(snapshot)
                 last_snapshot = snapshot
+            # TL-21: changes so far, only for a running local task in the worktree Huo
+            # derives, and only while the page is in front (a hidden tab is not watching).
+            if task.status == "running" and not hidden and not is_folder_task(task):
+                wt = task_worktree_path(ctx.store.dir, task)
+                if wt is not None:
+                    changes = await asyncio.to_thread(ctx.live_changes.get, task.id, wt)
+                    if changes is not None and changes != last_changes:
+                        update["changes"] = changes
+                        last_changes = changes
             if update:
                 yield f"event: update\ndata: {json.dumps(update, ensure_ascii=False)}\n\n"
                 last_sent = time.monotonic()
             if task.status not in ("queued", "running"):
+                ctx.live_changes.forget(task.id)
                 yield f"event: done\ndata: {json.dumps({'status': task.status})}\n\n"
                 return
             if await request.is_disconnected():

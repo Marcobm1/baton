@@ -217,6 +217,14 @@
     </p>
     <p><strong>{{ t.last_step }}</strong> · <span id="task-last-step">{{ task.steps|last or t.no_step }}</span></p>
     <p id="task-progress">{{ report.progress|truncate(240) if report.progress else t.no_progress }}</p>
+    {# TL-21: what the agent has changed so far, read from its worktree while this page is open
+       (static/task-live.js fills it from the stream's "changes"). #}
+    <details id="task-changes" class="task-changes" hidden
+             data-one="{{ t.changes_so_far_one }}" data-many="{{ t.changes_so_far }}"
+             data-new="{{ t.changes_new }}" data-binary="{{ t.changes_binary }}" data-more="{{ t.changes_more }}">
+      <summary data-changes-summary></summary>
+      <ul class="task-changes-list small" data-changes-list></ul>
+    </details>
   {% elif task.status == 'queued' %}
     {% if task.message %}<p>{{ task.message|stored }}</p>{% elif queue %}
     {% if queue.held %}<p class="queue-info quota-held"><strong>{% if queue.held.resume_text %}{{ t.queue_held_until|format(queue.held.label, queue.held.resume_text) }}{% else %}{{ t.queue_held_room|format(queue.held.label) }}{% endif %}</strong> · <a href="/tasks">{{ t.hold_see_tasks }}</a></p>

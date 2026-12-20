@@ -409,3 +409,5 @@ to these IDs; agents do not need to read it.
 - [x] [TL-19] 2026-12-20 Telegram opens the exact chat; approvals close
 - [x] [TL-20] 2026-12-20 Cold-cache chip and quota left in chat
   [Docs](docs/chat-cold-cache.md)
+- [x] [TL-21] 2026-12-20 "Changes so far" on a running task
+  [Docs](docs/live-changes.md)

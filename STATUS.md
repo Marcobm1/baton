@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: '"Changes so far" on a running task'
+next: Commits and PRs say what was done; red checks show why
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,20 +16,17 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: A running task's page shows "4 files · +60 −9 so far" and a folding file list, read from its own worktree at most every 15 s and only while the page is in front ([docs](docs/live-changes.md)).
 - 2026-12-20: Chat: "May be cold · 240k tokens · Compact first / Keep" beside Send once Claude's prompt cache has expired (also for a closed chat), and "9 % left · resets 14:00" beside the model ([docs](docs/chat-cold-cache.md)).
 - 2026-12-20: Telegram notices link the exact chat ("Open chat" button with a public https address); an approval's message closes: "Answered on the page, 14:03", "Allowed once, 14:03" ([docs](docs/telegram-approvals.md#the-message-closes-itself-tl-19-2026-12-20)).
-- 2026-12-20: Every Telegram and webhook notice passes `secret_scrub.scrub`: GitHub, Anthropic/OpenAI, AWS, Slack and Tailscale keys, JWTs, PEM keys, `Authorization` values and `NAME=value` secrets become `[hidden]` ([docs](docs/secret-scrub.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-21] "Changes so far" on a running task
-  While a task page is open on a running local task, at most every 15 s, run `git --no-optional-locks diff --numstat HEAD` and `status --porcelain` in the task's own worktree (the path Huo derives, never one from the page).
-  Show "4 files · +60 −9 so far" and a folding list of files; skip a round that follows one over 2 s; nothing runs when nobody watches.
-  Check: a test with a temporary repository and an edited file; a test that no git call happens without a watcher.
-  [Plan](docs/t3code-review-4.md#tl-21)
-  Recommended: claude-code, opus, medium
 - [ ] [TL-22] Commits and PRs say what was done; red checks show why
+  Commit body: the agent's Summary and Changes lines (1,500 characters at most) plus "Code +80 −10 · Tests +120"; PR body: Summary, Changes, Checks, then the prompt under `<details>`. Remove local absolute paths (`C:\Users\…`) first.
+  Each failed check on the task page links to its job; "Show the end of the log" loads the masked 80 lines of `Hub.failed_logs` on demand.
+  Check: a unit test of the text builder with a Windows path in the summary; a fragment test with a fake `failed_logs` and no call before the button is pressed.
   [Plan](docs/t3code-review-4.md#tl-22)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
@@ -136,9 +133,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.
 - 2026-12-20 (claude-code): TL-20: `ContextState.note_cache`/`cache_answered`/`cache_state`, cache on Claude's `done` and in `chat_threads.cache`, `baton/chat_quota.py`, `GET /api/chat-quota`, two composer chips; `tests/test_tl20_cold_cache.py`.
 - 2026-12-20 (claude-code): TL-19: `thread_id` in chat/approval notices, `Notifier.chat_link`/`open_chat_row`/`permission_settled`, `TelegramApprovals.sent`/`settle` (`editMessageText`), `AgentChats(on_permission_done=…)`; `tests/test_tl19_telegram_close.py`.
 - 2026-12-20 (claude-code): TL-18: `baton/secret_scrub.py` (`scrub`), called once in `Notifier.send_sync` over title, body and Telegram HTML; `tests/test_secret_scrub.py`.
 - 2026-12-20 (claude-code): TL-17: `Template.only_if`/`weekly_cap`, `RecurringTasks.run_now`, table `recurring_runs`, `fold_no_changes`, `TaskChecks.run_in_folder`, `POST /tasks/recurring/{id}/run`; `tests/test_tl17_recurring_conditions.py`.
 - 2026-12-20 (claude-code): TL-16: `baton/recurring.py` (`RecurringTasks`, table `recurring_templates`, `Task.recurring`), "recurring tasks" minute step, `/tasks/recurring` (`routes/recurring.py`, `recurring.html`); `tests/test_tl16_recurring.py`.
-- 2026-12-20 (claude): TL-21 and TL-22 join the second T3 Code batch.

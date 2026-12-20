@@ -346,6 +346,58 @@
     }
   }
 
+  // TL-21: "4 files · +60 −9 so far" and a folding list, from the stream's "changes"
+  // (read on the server from the task's own worktree, at most every 15 s).
+  const changesEl = document.getElementById("task-changes");
+  function fill(fmt, values) {
+    let i = 0;
+    return fmt.replace(/%s/g, () => String(values[i++]));
+  }
+  function updateChanges(c) {
+    if (!changesEl || !c) return;
+    const d = changesEl.dataset;
+    changesEl.hidden = !c.files;
+    if (!c.files) return;
+    changesEl.querySelector("[data-changes-summary]").textContent = c.files === 1
+      ? fill(d.one, [c.insertions, c.deletions])
+      : fill(d.many, [c.files, c.insertions, c.deletions]);
+    const list = changesEl.querySelector("[data-changes-list]");
+    list.replaceChildren();
+    for (const f of c.paths || []) {
+      const li = document.createElement("li");
+      const name = document.createElement("code");
+      name.textContent = f.path;
+      li.appendChild(name);
+      if (f.new) {
+        const tag = document.createElement("span");
+        tag.className = "muted";
+        tag.textContent = d.new;
+        li.appendChild(tag);
+      }
+      const counts = document.createElement("span");
+      if (f.binary) {
+        counts.className = "muted";
+        counts.textContent = d.binary;
+      } else {
+        const ins = document.createElement("span");
+        ins.className = "diff-ins";
+        ins.textContent = "+" + f.ins;
+        const del = document.createElement("span");
+        del.className = "diff-del";
+        del.textContent = "−" + f.del;
+        counts.append(ins, " ", del);
+      }
+      li.appendChild(counts);
+      list.appendChild(li);
+    }
+    if (c.more) {
+      const li = document.createElement("li");
+      li.className = "muted";
+      li.textContent = fill(d.more, [c.more]);
+      list.appendChild(li);
+    }
+  }
+
   function onUpdate(ev) {
     let data;
     try {
@@ -377,6 +429,7 @@
       if (!document.hidden) renderTiming();
     }
     updateSteps(data.steps);
+    if ("changes" in data) updateChanges(data.changes);
     if (updateLog && data.log_patch) updateLog(data.log_patch);
     if (typeof data.can_cancel === "boolean") {
       if (cancelForm) cancelForm.hidden = !data.can_cancel;

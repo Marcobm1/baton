@@ -417,3 +417,6 @@ to these IDs; agents do not need to read it.
   Check: a unit test of the text builder with a Windows path in the summary; a fragment test with a fake `failed_logs` and no call before the button is pressed.
   [Plan](docs/t3code-review-4.md#tl-22)
   Recommended: claude-code, opus, high
+
+### Agents and orchestrator (AO)
+- [x] [AO-01] 2026-12-20 A retry is told what the reviewer found

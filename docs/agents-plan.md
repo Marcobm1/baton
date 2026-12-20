@@ -56,6 +56,20 @@ most. The attempt row says "Retried with the reviewer's notes".
 Check: a unit test of the prompt builder with a stored rejected verdict: the findings are
 there, a secret-shaped value is masked, attempt 1 has no block.
 
+Done (2026-12-20, claude-code). `baton/retry_notes.py` builds the block: the summary, one
+line per finding (`- criterion [status]: reason`), then the end of each named check whose
+outcome is not `pass` (the end, because that is where a failure usually prints), all through
+`secret_scrub.scrub` and cut at 2,000 characters. The fence markers are removed from the
+notes, so a reviewer's text cannot close the block early. The bridge gets the verdicts from
+the orchestration journal through `PolicyExecutionBridge.review_verdicts`, which
+`OrchestrationService` sets; it reads the earlier attempts on the same database connection
+inside `build_sandbox_run`, so no second lock is taken. It walks back from the attempt before
+this one to the latest that has a verdict; an accepted verdict gives no notes. Any error
+there is logged and the retry runs with the plain prompt, as before. When the notes went in,
+`host_attempts.reviewer_notes` becomes 1 and the attempt row shows "Retried with the
+reviewer's notes". Tests: `tests/test_ao01_retry_notes.py`, with a real first run, a real
+host review and a real second sandbox launch.
+
 ### AO-02
 
 **A follow-up resumes the agent's own session** (J-01). T3 Code re-attaches to the

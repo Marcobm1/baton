@@ -386,9 +386,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.map_guard.alert = notifier.notify_map_guard   # GN-174
     runner.left_open.alert = notifier.notify_left_open_wait   # GN-175
 
-    # Tasks that were running when Baton stopped can't be resumed: mark them
-    # failed ("Interrupted", GN-153), in one phone line. Queued tasks keep their
-    # place and start when the server is up.
+    # Tasks whose agent was running when Baton stopped can't be resumed: mark them
+    # failed ("Interrupted", GN-153), in one phone line. One caught waiting on its
+    # open pull request goes on with checks, review and merge (TL-09). Queued and
+    # resumed tasks start when the server is up (the lifespan's dispatch()).
     notifier.notify_interrupted(runner.recover())
     # GN-153: the /machines switch that keeps the PC awake while tasks run.
     keep_awake = KeepAwake(settings.data_dir, lambda: runner.running_count() > 0)

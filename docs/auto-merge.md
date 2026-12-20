@@ -165,6 +165,42 @@ would add a JSON column every save carries; one GraphQL query for all open PRs o
 a repository (`open_pulls`) cannot tell merged from closed, and a PR missing from
 it may only be on a later page.
 
+## After a restart, finish the work (TL-09, 2026-12-20)
+
+A self-update or a reboot during the 30-minute wait for checks used to mark the
+task "Interrupted": its pushed pull request stayed unmerged, and the only button,
+"Continue from the branch", paid for a new agent. And a failed parent cancels the
+rest of its chain, so one reboot at task 2 cancelled tasks 3 to 6.
+
+- **Resume.** `Runner.recover()` keeps a running task running when it is past its
+  agent: auto-merge on, a local repository task (not a work folder, not from the
+  task inbox, not a managed policy task), a step "Pull request: ...", a `pr_url`
+  that is neither merged nor closed, and its worktree still there. Its thread
+  (`_resume_pr`) adds the step "Resumed after a restart: waiting for checks",
+  asks GitHub whether the PR was merged by hand meanwhile (then it only records
+  it), and otherwise runs `finish_pr` (tests, Claude's review when the agent needs
+  one, merge) through `_merge_published`, the same code `_run` uses. No worker
+  agent starts. The task holds its repository's slot as before.
+- **When.** `recover()` only prepares the threads; the first `dispatch()` (the
+  server's start-up) starts them, so building the app, as the tests do, starts no
+  work. A second `recover()` skips tasks running in this process. After two
+  "Resumed" steps a further restart marks the task interrupted, so a restart loop
+  cannot keep it running forever.
+- **Results.** As in a normal run: merged, "Pull request left open for you: ..."
+  (a fix round when the checks failed, GN-176), or Cancel from the task page,
+  which keeps the PR open on GitHub. The usual phone notice follows.
+- **Chains.** An interrupted parent is treated like a usage-limit stop: its
+  dependents stay queued with "Waiting for a predecessor run that a restart
+  interrupted: continue it from its branch, or cancel this task." "Continue from
+  the branch" (`start_from = interrupted:<id>`) moves them to wait for the
+  continuation (`Runner.submit_batch`), as a usage-limit retry does.
+
+Alternatives not taken: T3 Code's intent journal (every side effect written
+before it happens and replayed by phase) would cover more steps, but Huo's only
+long, agent-free step is the wait on the PR, and its state is already in the
+task's `pr_url` and steps. Continuing a task whose agent was cut mid-run stays
+the owner's tap: its worktree may be half-written.
+
 ## Alternatives not taken
 
 - **GitHub's own auto-merge** needs branch protection with required checks,

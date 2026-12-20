@@ -54,8 +54,10 @@ task when its repository already had one running.
 
 ## What we give up
 
-- No resuming: a task that was running when Baton stopped is failed, not
-  restarted (its half-done worktree may be inconsistent).
+- No resuming of an agent: a task whose agent was running when Baton stopped is
+  failed, not restarted (its half-done worktree may be inconsistent). A task
+  already past its agent, waiting on its pull request, goes on
+  ([TL-09](auto-merge.md#after-a-restart-finish-the-work-tl-09-2026-12-20)).
 - Manual moves respect the repository and global concurrency limits.
 - `BATON_MAX_PARALLEL` is read at start-up; changing it needs a restart.
 

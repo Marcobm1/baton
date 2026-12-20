@@ -85,6 +85,7 @@
     {% if chat_thread %}<a class="btn ghost small" href="/chat?agent={{ chat_thread.agent|urlencode }}&amp;thread={{ chat_thread.id|urlencode }}" title="{{ t.worker_from_chat_help }}">{{ t.worker_from_chat }}: {{ chat_thread.title or t.chat_untitled }}</a>
     {% elif task.repo %}<a class="btn ghost small" href="/chat?agent={{ task.agent if task.agent in ('opencode', 'gemini', 'claude-code', 'codex') else 'claude-code' }}&amp;folder={{ task.repo|urlencode }}">{{ t.open_in_chat }}</a>{% endif %}
     {% if ranking_job %}<a class="btn ghost small" href="/ranking/{{ ranking_job }}#your-score">{{ t.rate_job }}</a>{% endif %}
+    {% if recurring_name %}<a class="btn ghost small recurring-link" href="/tasks/recurring#tpl-{{ task.recurring|urlencode }}">{{ t.rt_row|format(recurring_name) }}</a>{% endif %}
   </div>
 
   {% if pr_state %}

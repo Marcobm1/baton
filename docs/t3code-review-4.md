@@ -417,6 +417,12 @@ task row says "Recurring: <template>".
 Check: tests with an injected clock: one task per slot; a missed slot and a still-running
 predecessor give none; a template switched off gives none.
 
+Built 2026-12-20 ([recurring-tasks.md](recurring-tasks.md)): `baton/recurring.py`
+(`RecurringTasks`, table `recurring_templates`, `Task.recurring`), the "recurring tasks" step
+after "map tasks", `/tasks/recurring` (`routes/recurring.py`, `recurring.html`). Saving or
+switching a template on counts from that moment; repositories only, never a work folder; the
+task id comes from the slot. Tests: `tests/test_tl16_recurring.py`.
+
 ### TL-17
 
 **Recurring tasks: "only if", Run now and a weekly cap** (G2, part 2; after TL-16). T3 Code

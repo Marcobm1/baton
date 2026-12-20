@@ -264,6 +264,27 @@ _SCHEMA_SQL = (
         created_at REAL NOT NULL,
         PRIMARY KEY(machine_id, kind)
     )""",
+    # TL-16: recurring task templates (recurring.py), written by the owner on Tasks > Recurring.
+    # weekdays: digits 0 (Monday) to 6; at: HH:MM in his time zone. Slots at or before
+    # armed_at never run (saved or switched on after them); last_* is the newest slot handled.
+    """CREATE TABLE IF NOT EXISTS recurring_templates (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        details TEXT NOT NULL,
+        repo TEXT NOT NULL,
+        base TEXT NOT NULL,
+        agent TEXT NOT NULL,
+        model TEXT NOT NULL,
+        effort TEXT NOT NULL,
+        weekdays TEXT NOT NULL,
+        at TEXT NOT NULL,
+        enabled INTEGER NOT NULL,
+        created_at REAL NOT NULL,
+        armed_at REAL NOT NULL,
+        last_slot REAL,
+        last_task TEXT NOT NULL DEFAULT '',
+        last_note TEXT NOT NULL DEFAULT ''
+    )""",
     """CREATE TABLE IF NOT EXISTS known_logins (
         machine_id TEXT NOT NULL,
         login_key TEXT NOT NULL,
@@ -550,6 +571,11 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "pr_closed" not in cols:
         # GN-229: GitHub says the task's pull request was closed without merging.
         conn.execute("ALTER TABLE tasks ADD COLUMN pr_closed INTEGER NOT NULL DEFAULT 0")
+    if "recurring" not in cols:
+        # TL-16: the recurring template that queued the task ("" for other tasks).
+        conn.execute("ALTER TABLE tasks ADD COLUMN recurring TEXT NOT NULL DEFAULT ''")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
+                 "WHERE recurring != ''")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Named checks from the task page"
+next: "Recurring tasks: templates, schedule"
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,18 +16,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: A task with an open PR and its worktree has a button per check of his `named-checks.json`: Docker sandbox when ready, else this computer (the page says which); exit code and output tail kept ([docs](docs/named-checks.md#from-the-task-page-tl-15-2026-12-20)).
 - 2026-12-20: Chat approvals and questions wait 10 minutes, 1 hour or 4 hours (his choice in the notification settings on Machines); the Telegram message says "Valid until HH:MM" ([docs](docs/t3code-review-4.md#tl-14)).
 - 2026-12-20: A task a restart cut mid-run is continued from its branch by itself (switch on Machines, on by default; at most twice in 30 minutes; never inbox, policy, work-folder, cancelled or quota-held runs); one Telegram line says what went on ([docs](docs/t3code-review-4.md#tl-13)).
-- 2026-12-20: Toasts count only visible time, pause under the pointer and stack up to three; Later, Dismiss and Mark all seen have Undo; the task tab says "Running" or "Your turn"; "5m ago" keeps up ([docs](docs/t3code-review-4.md#tl-12)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-15] Named checks from the task page
-  A button per check in `~/.baton/named-checks.json` on a task page with an open PR and worktree; a press runs `named_checks.execute` there and keeps exit code and output tail. Check: fake-runner tests for buttons, stored result, unknown name refused.
-  [Plan](docs/t3code-review-4.md#tl-15)
-  Recommended: claude-code, opus, high
 - [ ] [TL-16] Recurring tasks: templates, schedule
+  Templates he writes (task fields, weekdays, time in his zone, on/off) and a "Recurring" form under Tasks; a minute-tick step queues a normal task per due slot, skipping one missed by over 10 minutes or whose last run is still active.
+  Check: injected-clock tests: one task per slot; a missed slot, a running predecessor or a template off give none.
   [Plan](docs/t3code-review-4.md#tl-16)
   Recommended: claude-code, opus, high
 - [ ] [TL-17] Recurring tasks: conditions and Run now (after: TL-16)
@@ -146,9 +144,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-15: `baton/task_checks.py` (`TaskChecks`, `task-checks/<id>.json`), `POST /tasks/{id}/checks`, "Your checks" in `task.html`; `tests/test_tl15_task_checks.py`.
 - 2026-12-20 (claude-code): TL-14: `NotificationPreferences.approval_minutes`, `set_permission_timeout` on `AgentChats` and `LocalHarnessManager`, "Valid until" in `format_permission`/`format_question`; `tests/test_tl14_approval_time.py`.
 - 2026-12-20 (claude-code): TL-13: `baton/restart_continue.py` (after `recover()` in `web.py`), `submit_batch(start=False)`, cancel step in `Runner.cancel`, `next_step.continued_as`, `/machines/restart-continue`, `notify_interrupted(…, continued)`; `tests/test_tl13_restart_continue.py`.
 - 2026-12-20 (claude-code): TL-12: `notify.js` stack and visible-time timer, `BatonNotify.undo`, `"error"` kinds fixed to `"bad"`, `unseen` workspace mark, `static/ago.js` with `when_age`; `tests/test_tl12_toasts.py`, `tests/test_tl12_toasts_browser.py`.
 - 2026-12-20 (claude-code): TL-11: `createScroller().sent()` with a spacer (`.chat-anchor-room`), `bindCharCount`, `createAttachments().addText` (paste over 8,000), `data-keep-top` in the ⋯ menu; fake Claude `long`; `tests/test_tl11_read_from_top_browser.py`.
 - 2026-12-20 (claude): second T3 Code batch, TL-11 to TL-20.
-- 2026-12-20 (claude-code): TL-10: `SelfUpdate.smoke()` (`SMOKE_SCRIPT`), `restart(boot_check=…)`, `start_watchdog` and `baton watchdog` (`baton/watchdog.py`, stdlib only; `stale_git_pins` moved there); `tests/test_tl10_boot_check.py`.

@@ -401,3 +401,4 @@ to these IDs; agents do not need to read it.
 - [x] [TL-12] 2026-12-20 Toasts that wait, Undo, tab state
 - [x] [TL-13] 2026-12-20 A task cut by a restart goes on alone
 - [x] [TL-14] 2026-12-20 Approvals say when they end; he sets how long
+- [x] [TL-15] 2026-12-20 Named checks from the task page

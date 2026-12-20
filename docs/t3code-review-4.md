@@ -396,6 +396,10 @@ commands: only names from his file.
 Check: tests with a fake runner: the buttons appear only with a worktree and a listed
 check; a press stores the result; an unknown name is refused.
 
+Done 2026-12-20: `baton/task_checks.py`, `POST /tasks/{id}/checks`, the "Your checks" section
+of `task.html`; `tests/test_tl15_task_checks.py`. Details in
+[named-checks.md](named-checks.md#from-the-task-page-tl-15-2026-12-20).
+
 ### TL-16
 
 **Recurring tasks: templates and schedule** (G2, part 1). T3 Code's scheduled tasks count

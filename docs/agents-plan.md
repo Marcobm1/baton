@@ -476,6 +476,38 @@ today.
 Check: a fake Claude that echoes its input: the message arrives mid-turn and the turn is
 not interrupted; a refusal falls back.
 
+Answer (2026-12-20, claude-code, on the installed Claude Code 2.1.330): yes, both. The
+binary's own input schema has `priority: "now" | "next" | "later"` on a user message and a
+`background_tasks` control request with an optional `tool_use_id` ("the control-request
+equivalent of pressing Ctrl+B"). Seen live with haiku and `--replay-user-messages`:
+
+- `background_tasks` with an id that matches no call answers `success`,
+  `{"backgrounded": false}` and moves nothing; an unknown subtype answers `error`,
+  `error_code: "unsupported_request"`. That makes it a safe probe.
+- A `priority: "next"` message written while a 25 s command ran waited for the next model
+  request. `background_tasks` with the command's `tool_use_id` answered
+  `{"backgrounded": true}`; the call returned at once ("Command was manually backgrounded by
+  user"), the message was echoed (`isReplay: true`, the same `uuid` Baton sent) and answered
+  in the same turn: one `result`.
+- A message that arrives after the turn's `result` is not lost: Claude runs it next as a
+  follow-up turn with its own `result`. The same after an `interrupt`: the message
+  survives it and runs right after.
+
+Done (2026-12-20, claude-code). `ClaudeChat.steer` (`baton/chat_claude.py`) asks
+`background_tasks` once per chat with the probe id; an older CLI makes it return False and
+"Send now" interrupts as before. Otherwise it writes the message with `priority: "next"` and
+a uuid, and 3 s later (`background_after`), if the message has not been echoed and a `Bash`
+or `PowerShell` call still runs, it asks for that call to go to the background; if Claude
+refuses, it interrupts the turn. Because of the third point, a `result` while a message is
+still not echoed does not end Baton's turn (`_steering`): Baton waits for the follow-up's
+`result`, and an interrupt made for the message is not shown as an error. Stop withdraws a
+message not taken yet (`cancel_async_message`) before it interrupts. The command now has
+`--replay-user-messages`. Limits: a long subagent call is not moved (only shell calls);
+a command moved to the background ends later, and Claude may then start a turn of its own
+to report it, which the chat shows after the turn had ended (as when Claude backgrounds a
+command itself). Tests: `tests/test_ao11_send_now_claude.py`, with `tests/fake_claude_chat.py`
+acting as 2.1.330 (`--old-cli`, `--refuse-background` for the fallbacks).
+
 ### AO-12
 
 **"The lead may amend the plan" does something** (H-03). The approval form has that box

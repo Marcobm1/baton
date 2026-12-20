@@ -172,8 +172,17 @@ def test_codex_takes_send_now_into_the_running_turn(tmp_path, monkeypatch):
         assert chat.steer("nobody is listening") is False
 
 
+def _old_claude(app):
+    """A Claude Code that knows neither `priority` nor `background_tasks` (AO-11)."""
+    chats = app.state.agent_chats
+    command = chats.claude_command
+    chats.claude_command = lambda model, effort, resume: command(model, effort, resume) + ["--old-cli"]
+
+
 def test_claude_code_send_now_interrupts_and_continues(tmp_path, monkeypatch):
+    # An older Claude Code refuses the probe: "Send now" interrupts, as before AO-11.
     app, scratch = _make_app(tmp_path, monkeypatch)
+    _old_claude(app)
     (scratch).mkdir(parents=True, exist_ok=True)
     with TestClient(app) as client:
         headers = {"X-Baton-CSRF": client.get("/chat?agent=claude-code").text.split('data-csrf="')[1].split('"')[0]}

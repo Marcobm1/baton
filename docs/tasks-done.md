@@ -441,3 +441,4 @@ to these IDs; agents do not need to read it.
   Check: a fake answer gives one card; a repeated id gives one task; the block in a worker's output does nothing; Stop with two workers cancels two.
   [Plan](docs/agents-plan.md#ao-08)
   Recommended: claude-code, opus, high
+- [x] [AO-11] 2026-12-20 Send now without cutting the turn (Claude chats)

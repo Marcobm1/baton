@@ -9,6 +9,13 @@ claude.exe 2.1.331):
 Claude may ask the owner questions with options (`AskUserQuestion`, GN-163): they
 come as `can_use_tool` too and are answered by the owner only (`chat_questions.py`).
 
+"Send now" (AO-11, checked live on 2.1.330 on 2026-12-20, see docs/agents-plan.md#ao-11)
+writes the owner's message with `priority: "next"`: Claude takes it into the running turn
+at its next model request. A shell command still running 3 s later is moved to the
+background (`background_tasks`), so that request comes now. `--replay-user-messages`
+echoes each message with its `uuid` when Claude takes it; until then a `result` does not
+end Baton's turn, because Claude runs the message next as a follow-up of its own.
+
 Security invariants:
   - Baton passes `agent_env()` (no BATON_*, GITHUB_TOKEN, ANTHROPIC_API_KEY).
   - Fail closed if Claude reports a bypass permission mode on initialize.
@@ -27,6 +34,7 @@ import secrets
 import subprocess
 import threading
 import time
+import uuid
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +66,12 @@ _log = logging.getLogger(__name__)
 
 _BYPASS_MODES = frozenset({"bypassPermissions", "dontAsk"})
 
+# AO-11: "Send now" without cutting the turn.
+SHELL_TOOLS = frozenset({"Bash", "PowerShell"})
+BACKGROUND_AFTER = 3.0      # seconds a shell command may keep a message waiting
+STEER_TIMEOUT = 10.0        # seconds for Claude Code to answer `background_tasks`
+_PROBE_TOOL_ID = "baton_probe"   # matches no call: the probe moves nothing
+
 
 def claude_chat_command(
     model: str = "",
@@ -83,6 +97,8 @@ def claude_chat_command(
         "--input-format", "stream-json",
         "--output-format", "stream-json",
         "--verbose",
+        # AO-11: each message Baton writes comes back with its uuid once Claude takes it.
+        "--replay-user-messages",
     ]
     if mode == "full" and not aside:
         # Full mode asks nothing, but a question for the owner (GN-163) still comes over
@@ -268,6 +284,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
     turn_timeout: float = TURN_TIMEOUT
     fork: bool = False          # GN-164: `resume_id` is forked into a new session
     read_only: bool = False     # GN-164: an aside; every permission request is declined
+    background_after: float = BACKGROUND_AFTER   # AO-11
 
     def __post_init__(self) -> None:
         self.events: list[dict] = []
@@ -286,6 +303,12 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._goal_init()
         self._plan_calls: set[str] = set()   # tool call ids that belong to the plan
         self._questions: dict[str, list[dict]] = {}   # pending question id -> its questions (GN-163)
+        # AO-11: uuids of "Send now" messages Claude has not taken yet; whether this CLI
+        # can take them (None = not asked yet); whether the turn has had its last `result`.
+        self._steering: set[str] = set()
+        self._can_steer: bool | None = None
+        self._turn_open = False
+        self._cut_for_steer = False
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -377,6 +400,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._turn_done.clear()
         self._saw_text = False
         self._cancelled = False
+        self._cut_for_steer = False
+        with self.cond:
+            self._steering.clear()
+            self._turn_open = True
         try:
             self.client.send({
                 "type": "user",
@@ -402,10 +429,88 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         # 2.1.331, 2026-11-29): a `compact_boundary` system message, then a `result`.
         self._turn(COMPACT_COMMAND)
 
+    # ---------------------------------------------------- send now (AO-11)
+    def steer(self, text: str) -> bool:
+        """Give `text` to the running turn without cutting it. False: the caller interrupts."""
+        client = self.client
+        if client is None or self._cancelled or self.compacting or not self._steer_supported(client):
+            return False
+        uid = str(uuid.uuid4())
+        with self.cond:
+            if not (self.alive and self.busy and self._turn_open):
+                return False
+            # Added before the write: the echo may come back before `send` returns.
+            self._steering.add(uid)
+        client.send({
+            "type": "user", "uuid": uid, "priority": "next",
+            "message": {"role": "user", "content": [{"type": "text", "text": text}]},
+            "parent_tool_use_id": None,
+            "session_id": self.session_id or "",
+        })
+        threading.Thread(target=self._background_shell, args=(uid,), daemon=True).start()
+        return True
+
+    def _steer_supported(self, client: _ClaudeProcess) -> bool:
+        """Whether this Claude Code knows `background_tasks` (and, with it, `priority`).
+
+        Asked once per chat, with a tool id that matches no call, so it moves nothing.
+        An older CLI answers "Unsupported control request subtype"."""
+        if self._can_steer is None:
+            try:
+                client.control_request("background_tasks", {"tool_use_id": _PROBE_TOOL_ID}, STEER_TIMEOUT)
+                self._can_steer = True
+            except AcpError as exc:
+                _log.warning("Claude Code cannot take a message mid-turn; Send now interrupts (%s)",
+                             type(exc).__name__)
+                self._can_steer = False
+        return self._can_steer
+
+    def _background_shell(self, uid: str) -> None:
+        """After a few seconds, move a shell command that keeps the message waiting."""
+        time.sleep(self.background_after)
+        with self.cond:
+            if uid not in self._steering or not (self.alive and self._turn_open) or self._cancelled:
+                return
+            shells = [tid for tid, t in self.tools.items()
+                      if t.get("name") in SHELL_TOOLS and t.get("status") == "in_progress"]
+        for tid in shells:
+            try:
+                self.client.control_request("background_tasks", {"tool_use_id": tid}, STEER_TIMEOUT)
+            except AcpError as exc:
+                # The message already sent survives the interrupt: Claude runs it right
+                # after (seen live on 2.1.330), and `_steering` keeps Baton's turn open.
+                _log.warning("Claude Code did not move the command to the background; interrupting (%s)",
+                             type(exc).__name__)
+                self._cut_turn()
+                return
+
+    def _cut_turn(self) -> None:
+        """Interrupt the turn for a message that waits, as "Send now" did before AO-11."""
+        with self.cond:
+            if not (self.alive and self._turn_open):
+                return
+            self._cut_for_steer = True
+        self._resolve_all("cancelled")
+        self.client.send({
+            "type": "control_request",
+            "request_id": f"baton_int_{secrets.token_hex(4)}",
+            "request": {"subtype": "interrupt"},
+        })
+
     def cancel(self) -> None:
         if self.client and self.busy:
             self._cancelled = True
             self._resolve_all("cancelled")
+            # Stop means stop: a message slipped in but not taken yet must not run after it.
+            with self.cond:
+                waiting = list(self._steering)
+                self._steering.clear()
+            for uid in waiting:
+                self.client.send({
+                    "type": "control_request",
+                    "request_id": f"baton_wd_{secrets.token_hex(4)}",
+                    "request": {"subtype": "cancel_async_message", "message_uuid": uid},
+                })
             self.client.send({
                 "type": "control_request",
                 "request_id": f"baton_int_{secrets.token_hex(4)}",
@@ -480,6 +585,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 elif btype == "tool_use":
                     self._tool_use(block)
         elif mtype == "user":
+            if msg.get("isReplay"):
+                # A message Baton wrote, echoed as Claude takes it (AO-11).
+                with self.cond:
+                    self._steering.discard(str(msg.get("uuid") or ""))
             message = msg.get("message") if isinstance(msg.get("message"), dict) else {}
             for block in message.get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
@@ -495,9 +604,15 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             window = claude_window(msg.get("modelUsage"))   # the window's size, nothing else
             if window:
                 self.set_context(self.context["used"], window)
+            with self.cond:
+                # AO-11: a "Send now" message Claude has not taken yet runs next, as a
+                # follow-up of its own; Baton's turn goes on until that one's `result`.
+                follow_up = bool(self._steering) and self.alive
+                if not follow_up:
+                    self._turn_open = False
             is_err = bool(msg.get("is_error")) or msg.get("subtype") not in (None, "success")
             res_text = msg.get("result")
-            if is_err and self._cancelled:
+            if is_err and (self._cancelled or self._cut_for_steer):
                 # Claude Code ends an interrupted turn with `error_during_execution`. That is
                 # the answer to Stop (or to "Send now"), not a failure to show the owner.
                 pass
@@ -508,6 +623,9 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             elif not self._saw_text and isinstance(res_text, str) and res_text:
                 self._saw_text = True
                 self.emit("text", text=res_text)
+            if follow_up:
+                self._cut_for_steer = False    # a real error in the follow-up is shown
+                return
             # TL-20: the time of this answer and the cache's lifetime ride on `done`.
             self.emit("done", reason="cancelled" if self._cancelled else "end_turn", **self.cache_answered())
             self._turn_done.set()

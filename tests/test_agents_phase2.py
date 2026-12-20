@@ -71,6 +71,7 @@ def _make_app(tmp_path: Path, monkeypatch, *, unsafe_claude: bool = False):
     chats = app.state.agent_chats
     chats.claude_command = lambda model, effort, resume: (
         [sys.executable, str(FAKE_CLAUDE), "--model", model, "--effort", effort]
+        + ["--replay-user-messages"]   # as the real command (AO-11)
         # What the real command adds to the system prompt (CH-06).
         + ["--append-system-prompt", worker_requests.CHAT_HINT]
         + (["--resume", resume] if resume else [])

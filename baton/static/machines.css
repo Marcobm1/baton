@@ -26,6 +26,12 @@
 .mach-drawers { display: flex; flex-direction: column; gap: .55rem; margin-top: 1.15rem; max-width: 680px; }
 .worktree-card p { margin: 0; }
 .worktree-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+/* AO-09: places per agent; fits a 390px phone */
+.places-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.places-table th { text-align: left; font-weight: 600; }
+.places-table td { padding: .15rem .25rem .15rem 0; }
+.places-table select, .places-table input { width: 100%; min-width: 0; box-sizing: border-box; }
+.places-table th:last-child { width: 4.5rem; }
 .worktree-settings { display: grid; justify-items: start; gap: .5rem; padding-top: .55rem; border-top: 1px solid var(--line); }
 .worktree-toggle, .worktree-days { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .worktree-toggle { cursor: pointer; }

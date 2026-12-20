@@ -12,7 +12,8 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import alert_snooze, oversight, restart_continue
+from .. import alert_snooze, oversight, places, restart_continue
+from ..agents import AGENTS
 from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import APPROVAL_MINUTES, DEFAULT_ZONE, NotificationPreferences
@@ -143,6 +144,10 @@ async def _render_machines(
         keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
         restart_continue=await asyncio.to_thread(restart_continue.enabled, ctx.store.dir),
         restart_continue_notice=ctx.t["rc_saved"] if request.query_params.get("continue") == "saved" else "",
+        places=await asyncio.to_thread(places.load, ctx.store.dir), place_agents=AGENTS,
+        places_max=places.MAX_PLACES,
+        places_notice={"saved": ctx.t["pl_saved"], "invalid": ctx.t["pl_invalid"]}.get(
+            request.query_params.get("places", ""), ""),
         auth_enabled=ctx.auth_enabled,
         signed_out_notice=ctx.t["so_done"] if request.query_params.get("signedout") == "1" else "",
         api_tokens=tokens,
@@ -235,6 +240,20 @@ async def restart_continue_settings(
     ctx.check_post(request, csrf)
     await asyncio.to_thread(restart_continue.set_enabled, ctx.store.dir, enabled)
     return RedirectResponse("/machines?continue=saved#restart-continue", status_code=303)
+
+
+@router.post("/machines/places")
+async def places_settings(request: Request, ctx: AppContext = CTX):
+    """AO-09: the table of places per agent or model. Saving may free places: dispatch."""
+    form = await request.form()
+    ctx.check_post(request, str(form.get("csrf", "")))
+    try:
+        pools = places.parse(form.getlist("agent"), form.getlist("model"), form.getlist("places"))
+    except ValueError:
+        return RedirectResponse("/machines?places=invalid#places", status_code=303)
+    await asyncio.to_thread(places.save, ctx.store.dir, pools)
+    await asyncio.to_thread(ctx.runner.dispatch)
+    return RedirectResponse("/machines?places=saved#places", status_code=303)
 
 
 @router.post("/machines/sign-out-all")

@@ -434,3 +434,5 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, high
 - [x] [AO-07] 2026-12-20 Plan first, approve on the phone (after: AO-02)
   [Plan](docs/agents-plan.md#ao-07)
+- [x] [AO-09] 2026-12-20 Places per agent or model
+  [Plan](docs/agents-plan.md#ao-09)

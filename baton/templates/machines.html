@@ -227,6 +227,29 @@
     </section>
     {% endif %}
 
+    <section class="mach-card worktree-card" id="places" aria-labelledby="places-title">
+      <h3 class="mach-name" id="places-title">{{ t.pl_title }}</h3>
+      {% if places_notice %}<p class="mach-ok" role="status">{{ places_notice }}</p>{% endif %}
+      <form method="post" action="/machines/places" class="worktree-settings">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <table class="places-table small">
+          <thead><tr><th scope="col">{{ t.pl_agent }}</th><th scope="col">{{ t.pl_model }}</th><th scope="col">{{ t.pl_places }}</th></tr></thead>
+          <tbody>
+          {% for row in places + [none] %}
+            <tr>
+              <td><select name="agent" aria-label="{{ t.pl_agent }}">{% for key, name in place_agents.items() %}<option value="{{ key }}"{% if row and row.agent == key %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
+              <td><input type="text" name="model" maxlength="80" value="{{ row.model if row else '' }}" placeholder="gpt-6.2-astra" aria-label="{{ t.pl_model }}"></td>
+              <td><input type="number" name="places" min="1" max="{{ places_max }}" value="{{ row.places if row else '' }}" aria-label="{{ t.pl_places }}"></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% if not places %}<p class="muted small">{{ t.pl_none }}</p>{% endif %}
+        <p class="muted small">{{ t.pl_hint }}</p>
+        <button type="submit" class="btn ghost small">{{ t.save }}</button>
+      </form>
+    </section>
+
     <section class="mach-card worktree-card" id="restart-continue" aria-labelledby="restart-continue-title">
       <h3 class="mach-name" id="restart-continue-title">{{ t.rc_title }}</h3>
       {% if restart_continue_notice %}<p class="mach-ok" role="status">{{ restart_continue_notice }}</p>{% endif %}

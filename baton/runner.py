@@ -72,8 +72,8 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, preflight,
-               quota_hold, run_record, subagents, task_plan, usage_limits)
+from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, places,
+               preflight, quota_hold, run_record, subagents, task_plan, usage_limits)
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
@@ -410,6 +410,7 @@ class Runner:
                 maps[pid] = f"Waiting for a valid checklist: {exc}"
             except Exception:
                 maps[pid] = "Waiting for the current project checklist."
+        pools = places.load(self.store.dir)                 # AO-09: places per agent or model
         with self._lock:
             busy = {t.repo.casefold() for t in self._active.values()}
             records = {t.id: t for t in self.store.all()}
@@ -459,6 +460,8 @@ class Runner:
                 repo_key = task.repo.casefold()
                 if repo_key in busy:       # one task at a time per repository
                     continue
+                if places.full(pools, task, self._active.values(), self.local_model):
+                    continue               # AO-09: its pool is full; other agents and models go on
                 probe = self._probes.get(task.agent)
                 if probe is not None:
                     # GN-226: after a hold, one task of that agent goes first for a while.
@@ -815,6 +818,8 @@ class Runner:
         count: dict[str, int] = {}
         now = time.time()
         held = quota_hold.holds(self.store.limit_stops())
+        pools = places.load(self.store.dir)
+        active = [t for t in tasks if t.where == "local" and t.status == "running"]
         for task in queued:
             key = task.repo.casefold()
             if task.agent in held:
@@ -831,7 +836,8 @@ class Runner:
             count[key] = count.get(key, 0) + 1
             info[task.id] = {"position": count[key],
                              "waiting_for": ahead.get(key) or running.get(key),
-                             "running": slots, "max": self.max_parallel}
+                             "running": slots, "max": self.max_parallel,
+                             "pool": places.view(places.full(pools, task, active, self.local_model))}
             ahead[key] = task
         return info
 

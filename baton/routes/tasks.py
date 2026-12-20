@@ -20,6 +20,7 @@ from ..chat_history import thread_task_draft
 from ..github import GitHubError, parse_pr_url
 from ..pr_patch import change_breakdown, parse_review_notes, patch_lines, review_notes_text, valid_sha
 from ..task_models import opencode_groups
+from ..task_checks import CheckRefused
 from ..task_report import format_task_log, task_report
 from ..task_queue import StaleQueue, ordered_queue, queue_version
 from ..task_store import (
@@ -474,6 +475,8 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
             chat_thread = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
     structured = parse_structured_report(task.summary)
     decisions = await asyncio.to_thread(ctx.store.attempt_decisions, task) if task.policy_key and task.finished else None
+    # TL-15: the owner's named checks for this repository, while its PR and worktree remain.
+    named = await asyncio.to_thread(ctx.task_checks.view, task) if ctx.task_checks and task.finished else None
     return ctx.page(
         request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
         structured=structured, pr_state=pr_state, pr_files_url=pr_files_url,
@@ -484,6 +487,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         queue=queue_all.get(task.id), priorities=PRIORITIES, chat_thread=chat_thread,
         timing=task_card.timing(task, now, log_mtime), now=now,
         stale_after=task_card.STALE_AFTER, merge_result=_merge_result(ctx, request, task),
+        named_checks=named,
     )
 
 
@@ -754,6 +758,25 @@ async def task_merge(request: Request, task_id: str, csrf: str = Form(""), sha: 
     finally:
         ctx.hub.invalidate_pulls(repo)
     return RedirectResponse(back + "?merge=done", status_code=303)
+
+
+@router.post("/tasks/{task_id}/checks")
+async def task_check(request: Request, task_id: str, csrf: str = Form(""), name: str = Form(""),
+                     ctx: AppContext = CTX):
+    """TL-15: run one of the owner's named checks in the task's worktree.
+
+    Only the check's name comes from the page; what it runs is read from his
+    `named-checks.json` now. It runs in the background: the page reloads until
+    the result is there."""
+    ctx.check_post(request, csrf)
+    task = await asyncio.to_thread(ctx.store.get, task_id)
+    if not task:
+        raise HTTPException(404, "Unknown task")
+    try:
+        await asyncio.to_thread(ctx.task_checks.start, task, name)
+    except CheckRefused as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    return RedirectResponse(f"/tasks/{quote(task.id, safe='')}#named-checks", status_code=303)
 
 
 class Refused(ValueError):

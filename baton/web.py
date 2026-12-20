@@ -86,6 +86,7 @@ from .learn_correct import Corrector
 from .learn_order import OptionOrder
 from .learn_pages import CourseCache
 from .learn_run import LearnRunner
+from .task_checks import TaskChecks
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 # Quota windows orchestration admission must find fresh and above the floor; others: 5 h only.
@@ -533,6 +534,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         learn_runner=LearnRunner(settings.data_dir),
         # LE-18: the shown order of every question's options, keyed by this install's salt.
         learn_order=OptionOrder(settings.data_dir),
+        # TL-15: the owner's named checks from the task page, in the Docker sandbox when ready.
+        task_checks=TaskChecks(settings.data_dir, image=settings.agents_sandbox_image),
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),

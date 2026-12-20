@@ -60,6 +60,17 @@ def _host_inbox_sandbox_not_ready(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_task_check_sandbox_not_ready(monkeypatch):
+    # TL-15: a named check from the task page asks Docker whether its container can
+    # start. Here it never can; tests inject ``sandbox_missing`` and a fake ``execute``
+    # on ``TaskChecks`` (tests/test_tl15_task_checks.py).
+    from baton import task_checks
+
+    monkeypatch.setattr(task_checks, "sandbox_setup",
+                        lambda agent, image, **_kw: [{"step": "image", "command": ""}])
+
+
+@pytest.fixture(autouse=True)
 def _host_learn_runner_not_ready(monkeypatch):
     # LE-07: python run blocks run in Docker. No test may ask this computer's Docker,
     # run a container or build the image: "no Docker here". Tests that run blocks

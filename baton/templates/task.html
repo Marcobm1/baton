@@ -12,7 +12,7 @@
   <span class="mobile-loc-sep" aria-hidden="true">›</span>
   <span class="mobile-loc-cur" title="{{ task.title }}">{{ task.title }}</span>
 {%- endblock %}
-{% block refresh %}{% endblock %}
+{% block refresh %}{% if named_checks and named_checks.running %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
 {% block main %}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if task.status_project_id %}<a class="back-link back-to-map" href="/p/{{ task.status_project_id|urlencode }}?tab=map{% if task.status_task_id %}#{{ task.status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
 {# GN-155: "Next for you: … →" to the oldest other task that waits on the owner. The server
@@ -152,6 +152,42 @@
       {% endfor %}
     </ul>
   </details>
+  {% endif %}
+
+  {% if named_checks %}
+  {# TL-15: one button per check the owner listed for this repository in named-checks.json;
+     the press sends only the name. Past results stay after the worktree is gone. #}
+  {% set nc = named_checks %}
+  <section id="named-checks" class="named-checks" aria-labelledby="named-checks-title">
+    <h3 id="named-checks-title">{{ t.tc_title }}</h3>
+    {% if nc.error %}{{ m.notice('warn', nc.error) }}{% endif %}
+    {% if nc.checks %}
+    <p class="small muted" data-check-where="{{ nc.where }}">{{ t.tc_where_sandbox if nc.where == 'sandbox' else t.tc_where_host }}</p>
+    {% if nc.running %}
+    <p class="small" role="status" data-check-running="{{ nc.running.name }}">{{ t.tc_running|format(nc.running.name) }}</p>
+    {% endif %}
+    <div class="named-check-buttons">
+      {% for c in nc.checks %}
+      <form method="post" action="/tasks/{{ task.id|urlencode }}/checks" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="name" value="{{ c.name }}">
+        <button type="submit" class="btn ghost small" title="{{ c.command }}" data-check="{{ c.name }}"{% if nc.running %} disabled{% endif %}>{{ t.tc_run|format(c.name) }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% for r in nc.results.values() %}
+    <details class="named-check-result small" data-check-result="{{ r.name }}" data-outcome="{{ r.outcome }}">
+      <summary><span class="pill {{ 'pr-ok' if r.outcome == 'pass' else 'pr-bad' }}">{{ t['tc_outcome_' ~ r.outcome] }}</span>
+        <strong>{{ r.name }}</strong> · {{ t.tc_exit|format(r.exit_code if r.exit_code is not none else '—') }} · {{ r.seconds }} s
+        · {{ t.tc_ran_sandbox if r.where == 'sandbox' else t.tc_ran_host }}{% if r.finished_at %} · {{ r.finished_at|when }}{% endif %}</summary>
+      <p class="muted"><code>{{ r.command }}</code></p>
+      {% if r.note %}<p>{{ r.note }}</p>{% endif %}
+      {% if r.output_bytes > r.tail|length %}<p class="muted">{{ t.tc_tail|format(r.output_bytes) }}</p>{% endif %}
+      {% if r.tail %}<pre class="named-check-tail">{{ r.tail }}</pre>{% endif %}
+    </details>
+    {% endfor %}
+  </section>
   {% endif %}
 
   {% if pending %}

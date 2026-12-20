@@ -136,3 +136,29 @@ combined output. Its SHA-256 goes into the attempt's evidence:
 - Several checks of one task run one after another, not in parallel.
 - Huo (like any local task with full permissions) can edit
   `named-checks.json`: it has the same trust level as `.env`.
+
+## From the task page (TL-15, 2026-12-20)
+
+The same table also gives the task page one button per check listed for the
+task's repository ("Run unit-tests"), while the task is finished, its pull
+request is still open and its worktree is still on this computer. It is
+`baton/task_checks.py`; the plan is [t3code-review-4.md#tl-15](t3code-review-4.md#tl-15).
+
+- **Only a name leaves the page.** `POST /tasks/<id>/checks` sends the form
+  token and the check's name. The command and its time limit are read from
+  `named-checks.json` at that moment; a name it does not list for that
+  repository is refused (404) and nothing runs.
+- **Where it runs.** In the check container (`sandbox_check_docker_command`:
+  no network, the worktree mounted read-only) when Docker and the agents' image
+  are ready; otherwise on this computer, in the worktree, as an argument list
+  (never a shell) with the agents' environment (`ping.agent_env`: no Baton or
+  GitHub secret). The section says which before the press and each result says
+  where it ran. Running on this computer was approved with G7; it runs the
+  branch's code with his user, so a check he lists should be one he would run
+  himself.
+- **The result stays with the task:** `task-checks/<task id>.json` in the data
+  folder keeps the newest result of each check (outcome, exit code, seconds,
+  output size and its last 8 KB). It is shown after the worktree is gone too.
+- One check at a time per task. It runs in the background; while it runs the
+  page reloads every 5 seconds and the buttons are disabled. A restart forgets a
+  run in progress (no result is written).

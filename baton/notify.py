@@ -23,10 +23,11 @@ from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
 import httpx
 
-from . import chat_questions, db, prompt_links
+from . import chat_approvals, chat_questions, db, prompt_links
 from .agents import AGENTS as AGENT_NAMES
 from .config import DEFAULT_TITLE
 from .fix_round import TITLE_PREFIX, fix_failed
@@ -40,6 +41,8 @@ STYLE_KEY = "notify_style"
 LONG_ALERT_KINDS = frozenset({"docker_down"})
 LONG_ALERT_BODY = 1200
 LOCAL_URL = "http://127.0.0.1:8787"
+# Hosts Telegram refuses in a button (TL-19): the whole message would be lost.
+_LOCAL_HOSTS = frozenset({"localhost", "0.0.0.0", "::1"})
 
 _log = logging.getLogger(__name__)
 
@@ -146,6 +149,51 @@ class Notifier:
             + " What went wrong, and what should I do next?"
         return prompt_links.chat_href(prompt, agent="claude-code", base=self.public_url,
                                       limit=prompt_links.TELEGRAM_LIMIT)
+
+    # ------------------------------------------------------------ chat links (TL-19)
+    def chat_link(self, info: dict[str, Any]) -> str:
+        """The address of the exact chat a notice is about, or "" when its thread is unknown."""
+        agent = str(info.get("agent") or "")
+        thread_id = str(info.get("thread_id") or "")
+        if not (agent and thread_id):
+            return ""
+        return (self.public_url or LOCAL_URL) + chat_approvals.thread_href(agent, thread_id)
+
+    @property
+    def public_buttons(self) -> bool:
+        """Whether a link button can point here: `BATON_PUBLIC_URL` is https and not this computer."""
+        try:
+            parts = urlsplit(self.public_url)
+            host = (parts.hostname or "").lower()
+        except ValueError:
+            return False
+        local = host in _LOCAL_HOSTS or host.endswith(".localhost") or host.startswith("127.")
+        return parts.scheme == "https" and bool(host) and not local
+
+    def open_chat_row(self, info: dict[str, Any]) -> list[dict] | None:
+        """The "Open chat" button row, or None without a public https address or a thread."""
+        link = self.chat_link(info)
+        if not (link and self.public_buttons):
+            return None
+        return [{"text": "💬 Abrir chat" if self.lang == "es" else "💬 Open chat", "url": link}]
+
+    def _remember_message(self, info: dict[str, Any]) -> Callable[[int, str], None] | None:
+        """Hands Telegram's message id of an approval to the buttons, so it can be closed later."""
+        chat_id, pid = str(info.get("chat_id") or ""), str(info.get("id") or "")
+        if self.approvals is None or not (chat_id and pid):
+            return None
+        approvals = self.approvals
+        return lambda message_id, text: approvals.sent(chat_id, pid, message_id, text)
+
+    def permission_settled(self, info: dict[str, Any]) -> None:
+        """An approval or question ended (page, Telegram, timer, stop): close its Telegram message."""
+        if self.approvals is None:
+            return
+        try:
+            self.approvals.settle(str(info.get("chat_id") or ""), str(info.get("id") or ""),
+                                  str(info.get("outcome") or ""))
+        except Exception as exc:
+            _log.warning("Could not close the Telegram approval message (%s)", type(exc).__name__)
 
     def _next_task(self, task: Any) -> Any:
         if self.next_in_chain is None:
@@ -283,6 +331,7 @@ class Notifier:
     def _send_telegram(
         self, client: httpx.Client, title: str, body: str, html_text: str | None = None,
         *, silent: bool = False, reply_markup: dict | None = None,
+        on_message: Callable[[int, str], None] | None = None,
     ) -> tuple[bool, str]:
         url = f"https://api.telegram.org/bot{self.telegram_bot_token}/sendMessage"
         payload: dict[str, Any] = {"chat_id": self.telegram_chat_id, "disable_web_page_preview": True}
@@ -297,17 +346,32 @@ class Notifier:
         try:
             resp = client.post(url, json=payload)
             if 200 <= resp.status_code < 300:
+                if on_message is not None:
+                    self._sent_message(resp, str(payload["text"]), on_message)
                 return True, "Telegram: ok"
             if html_text and resp.status_code == 400:
                 # Telegram refused the markup: still deliver the short plain notice.
                 _log.warning("Telegram refused the HTML report (HTTP 400); sending the short one")
-                return self._send_telegram(client, title, body, silent=silent, reply_markup=reply_markup)
+                return self._send_telegram(client, title, body, silent=silent, reply_markup=reply_markup,
+                                           on_message=on_message)
             return False, _mask(
                 f"Telegram HTTP {resp.status_code}: {resp.text[:160]}",
                 self.telegram_bot_token, self.webhook_url,
             )
         except httpx.HTTPError as exc:
             return False, _mask(f"Telegram error: {exc}", self.telegram_bot_token, self.webhook_url)
+
+    @staticmethod
+    def _sent_message(resp: httpx.Response, text: str, on_message: Callable[[int, str], None]) -> None:
+        """Pass Telegram's `message_id` of what was just sent (TL-19); a reply without one is skipped."""
+        try:
+            message_id = resp.json()["result"]["message_id"]
+        except (ValueError, KeyError, TypeError):
+            return                      # an old fake or proxy reply: nothing to close later
+        try:
+            on_message(int(message_id), text)
+        except Exception as exc:
+            _log.warning("Could not keep the Telegram message id (%s)", type(exc).__name__)
 
     def _send_webhook(self, client: httpx.Client, title: str, body: str, severity: str) -> tuple[bool, str]:
         ascii_title = " ".join(title.encode("ascii", "ignore").decode("ascii").split())[:200] or self.app_name
@@ -367,13 +431,16 @@ class Notifier:
         telegram_html: str | None = None,
         approval: bool = False,
         reply_markup: dict | None = None,
+        on_telegram_message: Callable[[int, str], None] | None = None,
     ) -> tuple[bool, list[str]]:
         """Send to all configured channels synchronously. Returns `(any_ok, messages)`.
 
         `telegram_html` replaces title + body on Telegram only (HTML parse mode);
         the webhook always gets the short plain title and body. Every text is
         passed through `secret_scrub.scrub` first (TL-18). Approvals bypass
-        quiet hours; other Telegram deliveries check the clock here after any rewrite."""
+        quiet hours; other Telegram deliveries check the clock here after any rewrite.
+        `on_telegram_message(message_id, text)` gets Telegram's id of a message sent
+        without a photo, so it can be edited later (TL-19)."""
         if not self.configured:
             return False, ["No notification channels configured."]
         # TL-18: the one gate every notice passes; keys an agent saw never leave.
@@ -393,7 +460,7 @@ class Notifier:
                         ok, msg = self._send_telegram(client, title, body, telegram_html, silent=silent)
                 else:
                     ok, msg = self._send_telegram(client, title, body, telegram_html, silent=silent,
-                                                  reply_markup=reply_markup)
+                                                  reply_markup=reply_markup, on_message=on_telegram_message)
                 any_ok = any_ok or ok
                 results.append(msg)
             if self.webhook_ready:
@@ -414,6 +481,7 @@ class Notifier:
         telegram_html_fn: Callable[[], str | None] | None = None,
         approval: bool = False,
         reply_markup: dict | None = None,
+        on_telegram_message: Callable[[int, str], None] | None = None,
     ) -> None:
         """`telegram_html_fn`, when given, builds the Telegram HTML on the worker
         thread (a slow model rewrite); `telegram_html` is used if it fails."""
@@ -431,7 +499,7 @@ class Notifier:
                                      type(exc).__name__)
                 ok, msgs = self.send_sync(title, body, severity=severity, photo=photo,
                                           telegram_html=report, approval=approval,
-                                          reply_markup=reply_markup)
+                                          reply_markup=reply_markup, on_telegram_message=on_telegram_message)
                 if not ok:
                     _log.warning("Notification delivery failed: %s", "; ".join(msgs))
                 if on_sent is not None:
@@ -802,21 +870,28 @@ class Notifier:
             lines.append((f"Comando: {command}" if es else f"Command: {command}")[:260])
         elif summary:
             lines.append(summary[:260])
+        link = self.chat_link(info)
         if buttons:
             lines.append(
-                f"Usa los botones de abajo o abre /chat en {self.app_name} antes de que caduque."
+                ("Usa los botones de abajo o abre el chat antes de que caduque." if link else
+                 f"Usa los botones de abajo o abre /chat en {self.app_name} antes de que caduque.")
                 if es else
-                f"Use the buttons below or open /chat in {self.app_name} before it times out."
+                ("Use the buttons below or open the chat before it times out." if link else
+                 f"Use the buttons below or open /chat in {self.app_name} before it times out.")
             )
         else:
             lines.append(
-                f"Abre /chat en {self.app_name} para permitir o denegar antes de que caduque."
+                ("Abre el chat para permitir o denegar antes de que caduque." if link else
+                 f"Abre /chat en {self.app_name} para permitir o denegar antes de que caduque.")
                 if es else
-                f"Open /chat in {self.app_name} to allow or deny before it times out."
+                ("Open the chat to allow or deny before it times out." if link else
+                 f"Open /chat in {self.app_name} to allow or deny before it times out.")
             )
         until = self._valid_until(info)
         if until:
             lines.append(until + (" Después se deniega sola." if es else " Then it is denied."))
+        if link:
+            lines.append(link)          # TL-19: the exact chat, not the chat page
         return title, "\n".join(lines)
 
     def format_question(self, info: dict[str, Any]) -> tuple[str, str]:
@@ -831,10 +906,11 @@ class Notifier:
         questions = info.get("questions") if isinstance(info.get("questions"), list) else []
         lines.extend(chat_questions.notification_lines(questions) if questions
                      else [str(info.get("title") or "")[:260]])
+        where = self.chat_link(info) or f"{self.public_url or LOCAL_URL}/chat"
         lines.append(
-            f"Responde en {self.public_url or LOCAL_URL}/chat antes de que caduque; nunca se responde sola."
+            f"Responde en {where} antes de que caduque; nunca se responde sola."
             if es else
-            f"Answer at {self.public_url or LOCAL_URL}/chat before it times out; it is never answered for you."
+            f"Answer at {where} before it times out; it is never answered for you."
         )
         lines.append(self._valid_until(info))
         return title, "\n".join(line for line in lines if line)
@@ -845,10 +921,13 @@ class Notifier:
         With `approvals` set, Telegram also gets Allow once / Deny buttons (GN-139)."""
         if not self.configured:
             return
+        open_row = self.open_chat_row(info)
         if info.get("kind") == "question":
             # GN-163: answered only on the page, with its options; no Allow once / Deny here.
             title, body = self.format_question(info)
-            self.send_async(title, body, severity="warn", approval=True)
+            self.send_async(title, body, severity="warn", approval=True,
+                            reply_markup={"inline_keyboard": [open_row]} if open_row else None,
+                            on_telegram_message=self._remember_message(info))
             return
         markup = None
         if self.approvals is not None and self.telegram_ready:
@@ -858,7 +937,10 @@ class Notifier:
             except Exception as exc:
                 _log.warning("Could not add the Telegram approval buttons (%s)", type(exc).__name__)
         title, body = self.format_permission(info, buttons=markup is not None)
-        self.send_async(title, body, severity="warn", approval=True, reply_markup=markup)
+        rows = list((markup or {}).get("inline_keyboard") or []) + ([open_row] if open_row else [])
+        self.send_async(title, body, severity="warn", approval=True,
+                        reply_markup={"inline_keyboard": rows} if rows else None,
+                        on_telegram_message=self._remember_message(info) if markup is not None else None)
 
     def format_chat(self, info: dict[str, Any]) -> tuple[str, str]:
         """One line for a chat that ended a long turn, met or hit a goal, or reached the usage limit."""
@@ -882,7 +964,7 @@ class Notifier:
             lines.append(f"{minutes} min")
         if text:
             lines.append(text[:200] + ("…" if len(text) > 200 else ""))
-        lines.append(f"{self.public_url or LOCAL_URL}/chat")
+        lines.append(self.chat_link(info) or f"{self.public_url or LOCAL_URL}/chat")
         return title, "\n".join(lines)
 
     def notify_chat(self, info: dict[str, Any]) -> None:
@@ -896,7 +978,9 @@ class Notifier:
         if not prefs.chats or not prefs.allows_task("failed" if bad else "done", str(info.get("repo") or "")):
             return
         title, body = self.format_chat(info)
-        self.send_async(title, body, severity="bad" if bad else "info")
+        open_row = self.open_chat_row(info)
+        self.send_async(title, body, severity="bad" if bad else "info",
+                        reply_markup={"inline_keyboard": [open_row]} if open_row else None)
 
     def send_test(self) -> tuple[bool, str]:
         es = self.lang == "es"

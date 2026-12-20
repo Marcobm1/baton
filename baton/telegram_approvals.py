@@ -24,6 +24,12 @@ GN-202 adds Allow / Deny buttons for a task from the GitHub task inbox
 bound to one inbox item and one answer, single use (one press burns both).
 They live until the inbox item expires (at most `MAX_DECISION_TTL`); the
 answer goes to `on_decision(key, allow)`, which launches or refuses the task.
+
+TL-19 closes an approval's message once it is settled. `sent` keeps Telegram's
+`message_id` and text per approval; when it is answered on the page, pressed,
+expired or cancelled, the message is edited: no buttons, and one line such as
+"Answered on the page, 14:03" or "Allowed once, 14:03". The spent tokens are
+kept a while so a late second press says it was answered.
 """
 
 from __future__ import annotations
@@ -54,6 +60,9 @@ MAX_SNOOZES = 150            # pending snooze buttons kept at once (oldest messa
 YES, NO = "y", "n"           # "y:<token>" / "n:<token>": a task inbox decision (GN-202)
 MAX_DECISION_TTL = 48 * 3600.0
 MAX_DECISIONS = 100          # pending inbox items with buttons (oldest dropped)
+MAX_MESSAGES = MAX_TOKENS    # approval messages kept for closing (oldest dropped; TL-19)
+MAX_SPENT = 2 * MAX_TOKENS   # used tokens remembered so a second press says "answered"
+TEXT_LIMIT = 4096            # Telegram's longest message
 
 # Results of a button press.
 DONE_ALLOWED, DONE_DENIED = "allowed", "denied"
@@ -69,6 +78,12 @@ class _Grant:
     allow: bool
     expires: float
     sibling: str            # the other button's token: both go when one is used
+
+
+@dataclass
+class _Sent:
+    message_id: int         # Telegram's id of the approval message (TL-19)
+    text: str               # what it said, so the edit keeps it and adds one line
 
 
 @dataclass
@@ -93,6 +108,10 @@ def _mask(text: str, secret: str) -> str:
     return text.replace(secret, "***") if secret else text
 
 
+def _in_thread(job: Callable[[], None]) -> None:
+    threading.Thread(target=job, name="telegram-close", daemon=True).start()
+
+
 class TelegramApprovals:
     """Hands out button tokens and turns presses into `chat.answer(id, allow)`."""
 
@@ -107,6 +126,8 @@ class TelegramApprovals:
         lang: str = "en",
         client_factory: Callable[[], httpx.Client] | None = None,
         clock: Callable[[], float] = time.time,
+        clock_text: Callable[[float], str] | None = None,
+        run_async: Callable[[Callable[[], None]], None] = _in_thread,
     ) -> None:
         self.bot_token = (bot_token or "").strip()
         self.chat_id = (chat_id or "").strip()
@@ -118,10 +139,16 @@ class TelegramApprovals:
         self.lang = lang
         self._client_factory = client_factory or (lambda: httpx.Client(timeout=POLL_SECONDS + 15))
         self._clock = clock
+        # "HH:MM" in his zone for the closing line; the server's zone when not given.
+        self._clock_text = clock_text
+        # Where a closing edit runs: off the caller's thread (it may hold a chat's lock).
+        self._run_async = run_async
         self._lock = threading.Lock()
         self._tokens: dict[str, _Grant] = {}
         self._snoozes: dict[str, _Snooze] = {}
         self._decisions: dict[str, _Decision] = {}
+        self._messages: dict[tuple[str, str], _Sent] = {}
+        self._spent: dict[str, _Grant] = {}
         self._offset = 0
         self._wake = threading.Event()
         self._stop = threading.Event()
@@ -254,6 +281,87 @@ class TelegramApprovals:
             self._drop_expired(self._clock())
             return len(self._tokens) + len(self._snoozes) + len(self._decisions)
 
+    # ------------------------------------------------------------ closing (TL-19)
+    def _spend(self, token: str) -> _Grant | None:
+        """Burn a token and its sibling, remembering both for a late press (lock held)."""
+        grant = self._burn(token)
+        if grant is not None:
+            self._spent[token] = grant
+            sibling = _Grant(grant.chat_id, grant.permission_id, not grant.allow, grant.expires, token)
+            self._spent[grant.sibling] = sibling
+            while len(self._spent) > MAX_SPENT:
+                self._spent.pop(next(iter(self._spent)))
+        return grant
+
+    def sent(self, chat_id: str, permission_id: str, message_id: int, text: str) -> None:
+        """Telegram took the reminder of one approval or question: keep its id to close it later."""
+        if not (self.ready and chat_id and permission_id):
+            return
+        with self._lock:
+            self._messages.pop((chat_id, permission_id), None)
+            self._messages[(chat_id, permission_id)] = _Sent(int(message_id), str(text or ""))
+            while len(self._messages) > MAX_MESSAGES:
+                self._messages.pop(next(iter(self._messages)))
+        # Settled while the message was on its way: close it now.
+        chat = self.find_chat(chat_id)
+        if chat_approvals.state(chat, permission_id, self._clock()) != chat_approvals.PENDING:
+            self.settle(chat_id, permission_id, chat_approvals.outcome(chat, permission_id) or "cancelled")
+
+    def settle(self, chat_id: str, permission_id: str, outcome: str) -> bool:
+        """The question ended (`permission_done`): its buttons stop working and its message closes.
+
+        A press from Telegram claims the message first, so this edits only what
+        was answered elsewhere, timed out or was cancelled. True when an edit was queued."""
+        with self._lock:
+            for tok in [t for t, g in self._tokens.items()
+                        if g.chat_id == chat_id and g.permission_id == permission_id]:
+                self._spend(tok)
+            record = self._messages.pop((chat_id, permission_id), None)
+        if record is None or not self.ready:
+            return False
+        if chat_approvals.answered(outcome):
+            line = self.closing_line("page")
+        else:
+            line = self.closing_line(EXPIRED if outcome == "timeout" else "cancelled")
+        self._run_async(lambda: self._close(record, line))
+        return True
+
+    def _hhmm(self) -> str:
+        now = self._clock()
+        if self._clock_text is not None:
+            try:
+                return str(self._clock_text(now))
+            except Exception as exc:
+                _log.warning("Could not format the closing time (%s)", type(exc).__name__)
+        return time.strftime("%H:%M", time.localtime(now))
+
+    def closing_line(self, how: str) -> str:
+        """The line added under a settled approval message, with the time it ended."""
+        es = self.lang == "es"
+        words = {
+            "page": ("✔️ Respondido en la página", "✔️ Answered on the page"),
+            DONE_ALLOWED: ("✅ Permitido una vez", "✅ Allowed once"),
+            DONE_DENIED: ("⛔ Denegado", "⛔ Denied"),
+            EXPIRED: ("⌛ Caducado", "⌛ Expired"),
+            "cancelled": ("⏹ Cancelado", "⏹ Cancelled"),
+        }.get(how)
+        if words is None:
+            return ""
+        return f"{words[0 if es else 1]}, {self._hhmm()}"
+
+    def _closed_payload(self, message_id: int, text: str, line: str) -> dict:
+        body = text.rstrip()[: TEXT_LIMIT - len(line) - 2]
+        return {"chat_id": self.chat_id, "message_id": message_id,
+                "text": f"{body}\n\n{line}" if body else line,
+                "disable_web_page_preview": True, "reply_markup": {"inline_keyboard": []}}
+
+    def _close(self, record: _Sent, line: str) -> None:
+        try:
+            with self._client_factory() as client:
+                self._post(client, "editMessageText", self._closed_payload(record.message_id, record.text, line))
+        except Exception as exc:
+            _log.warning("Could not close an approval message on Telegram (%s)", type(exc).__name__)
+
     # ------------------------------------------------------------ presses
     def _from_owner(self, query: dict) -> bool:
         message = query.get("message") if isinstance(query.get("message"), dict) else {}
@@ -268,27 +376,39 @@ class TelegramApprovals:
 
     def press(self, query: dict) -> str:
         """Act on one callback query; returns what happened (one of the result constants)."""
+        return self._press(query)[0]
+
+    def _press(self, query: dict) -> tuple[str, _Sent | None]:
+        """`press`, plus the approval's message when this press settles it (TL-19)."""
         if not self.ready or not self._from_owner(query):
-            return IGNORED
+            return IGNORED, None
         data = str(query.get("data") or "")
         action, _, token = data.partition(":")
         if action not in (ALLOW, DENY) or not token:
-            return UNKNOWN
+            return UNKNOWN, None
         now = self._clock()
         with self._lock:
             grant = self._tokens.get(token)
-            if grant is None or grant.allow != (action == ALLOW):
-                return UNKNOWN            # replayed, made up, or the other button's token
-            self._burn(token)             # single use, whatever happens next
+            spent = self._spent.get(token) if grant is None else None
+            if grant is not None and grant.allow == (action == ALLOW):
+                self._spend(token)        # single use, whatever happens next
+                # Claimed before `chat.answer`, whose `permission_done` would close it as a page answer.
+                record = self._messages.pop((grant.chat_id, grant.permission_id), None)
+            elif spent is None or spent.allow != (action == ALLOW):
+                return UNKNOWN, None      # made up, or the other button's token
+        if grant is None:
+            # A second press of a message already settled: say how it ended.
+            state = chat_approvals.state(self.find_chat(spent.chat_id), spent.permission_id, now)
+            return (ANSWERED if state == chat_approvals.ANSWERED else EXPIRED), None
         if grant.expires <= now:
-            return EXPIRED
+            return EXPIRED, record
         chat = self.find_chat(grant.chat_id)
         if chat is None:
-            return EXPIRED
+            return EXPIRED, record
         if chat.answer(grant.permission_id, grant.allow):
-            return DONE_ALLOWED if grant.allow else DONE_DENIED
+            return (DONE_ALLOWED if grant.allow else DONE_DENIED), record
         state = chat_approvals.state(chat, grant.permission_id, now)
-        return ANSWERED if state == chat_approvals.ANSWERED else EXPIRED
+        return (ANSWERED if state == chat_approvals.ANSWERED else EXPIRED), record
 
     def press_snooze(self, query: dict) -> tuple[str, str]:
         """Act on one Snooze press: (result, "HH:MM" of the end when it worked)."""
@@ -354,16 +474,22 @@ class TelegramApprovals:
             return self._handle_snooze(client, query)
         if str(query.get("data") or "").startswith((f"{YES}:", f"{NO}:")):
             return self._handle_decision(client, query)
-        result = self.press(query)
+        result, record = self._press(query)
         if result == IGNORED:
             return result               # another chat: not even an acknowledgement
         self._post(client, "answerCallbackQuery",
                    {"callback_query_id": str(query.get("id") or ""), "text": self.reply_text(result)})
         message = query.get("message") if isinstance(query.get("message"), dict) else {}
-        if message.get("message_id") is not None:
+        message_id = record.message_id if record is not None else message.get("message_id")
+        text = record.text if record is not None else str(message.get("text") or "")
+        line = self.closing_line(result) if result in (DONE_ALLOWED, DONE_DENIED, EXPIRED) else ""
+        if message_id is not None and line and text:
+            # TL-19: the message says how it ended, with no buttons.
+            self._post(client, "editMessageText", self._closed_payload(message_id, text, line))
+        elif message_id is not None:
             # The question is settled either way: its buttons go.
             self._post(client, "editMessageReplyMarkup",
-                       {"chat_id": self.chat_id, "message_id": message["message_id"],
+                       {"chat_id": self.chat_id, "message_id": message_id,
                         "reply_markup": {"inline_keyboard": []}})
         return result
 

@@ -363,6 +363,10 @@ yet: how Claude Code's `-p` handles `ExitPlanMode`, and whether a session starte
 plan or read-only mode really gets full permissions when resumed (a live check).
 Tests: `tests/test_ao07_plan_first.py`.
 
+Live check for Marco (AO-25, in `STATUS.md`): One small task each: the plan arrives on
+Telegram, the worktree stays clean, Change gives a second plan, Approve runs it with full
+permissions in the same session.
+
 ### AO-08
 
 **An agent asks for a worker; he approves on the phone** (H-01, J-08, H-07). In T3 Code a
@@ -408,6 +412,10 @@ with the box ticked, `hand_back` gives the open chat the report with its blocks 
 Needs you lists waiting requests (`chat-<thread>:worker-<id>`). Stop and Delete ask "Also
 cancel N workers" (unticked) when the chat has unfinished workers, and pass `?workers=1`.
 Tests: `tests/test_ao08_worker_requests.py`, `tests/test_ao08_worker_requests_browser.py`.
+
+Live check for Marco (AO-27, in `STATUS.md`): Ask a Claude chat in All permissions to split
+off a worker: one card in the chat and on Telegram, Approve there starts one task; a Confirm
+chat in a work folder offers none.
 
 ### AO-09
 
@@ -756,25 +764,6 @@ detail"), before committing or pushing, so no fix round starts. When either side
 failed, the merge is left as it is and the checks report it as before.
 Tests: `tests/test_status_merge.py` (`test_ao24_*`, the #414 texts written out).
 
-### AO-25
-
-**A live-refresh test that fails now and then.** Seen on PR #417's `test (ubuntu-latest)`:
-`tests/test_workspace_speed.py::test_refresh_returns_just_the_region_and_revalidates[/tasks-tasks-live]`
-got 200 where it expects 304 on the second request with `If-None-Match`; the same commit
-passed on Windows, six local runs passed, and the re-run passed. So the region of `/tasks`
-changes between two requests a few milliseconds apart: something in it depends on the clock
-(an age, a "seen … ago", a time of day) or on work that finishes in the background.
-
-Work: find what differs (render the region twice with the clock moved a second, a minute
-and an hour, and compare). If the page really changes its ETag without anything he can see
-changing, that is a fault of the page too: every phone asks for the whole region again each
-time. Keep the changing part out of what the ETag is computed from, or round it the way the
-page shows it. Fix the test by fixing the clock, not by retrying.
-
-Check: the test passes two hundred times in a row with the clock frozen at a minute's last
-second and stepped across it; the ETag is the same for two renders whose visible text is
-the same.
-
 ### AO-26
 
 **Huo makes the map fit before it opens the pull request.** Evidence: PR #417 (AO-06). The
@@ -793,6 +782,25 @@ numbers, and still opens the PR: he decides what leaves the map.
 Check: a fixture project whose agent leaves a 10.3 KB map ends with a map under the limit
 and the moved lines in the archives; a map that cannot be made to fit shows the message; a
 map that fits is not touched (no empty commit).
+
+### AO-30
+
+**A live-refresh test that fails now and then.** Seen on PR #417's `test (ubuntu-latest)`:
+`tests/test_workspace_speed.py::test_refresh_returns_just_the_region_and_revalidates[/tasks-tasks-live]`
+got 200 where it expects 304 on the second request with `If-None-Match`; the same commit
+passed on Windows, six local runs passed, and the re-run passed. So the region of `/tasks`
+changes between two requests a few milliseconds apart: something in it depends on the clock
+(an age, a "seen … ago", a time of day) or on work that finishes in the background.
+
+Work: find what differs (render the region twice with the clock moved a second, a minute
+and an hour, and compare). If the page really changes its ETag without anything he can see
+changing, that is a fault of the page too: every phone asks for the whole region again each
+time. Keep the changing part out of what the ETag is computed from, or round it the way the
+page shows it. Fix the test by fixing the clock, not by retrying.
+
+Check: the test passes two hundred times in a row with the clock frozen at a minute's last
+second and stepped across it; the ETag is the same for two renders whose visible text is
+the same.
 
 ## Later (accepted, not yet in STATUS.md)
 

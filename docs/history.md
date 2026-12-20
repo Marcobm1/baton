@@ -995,3 +995,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-18: Learn library priority tiers (`high`/`medium`/`low`) and Highlights (`/learn/library`) view: priority cards on top, folded Reference & archive (`<details>`) that auto-opens on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16: Local AI folder (`BATON_LOCAL_AI_FOLDER`): in the local chat, writes and commands there need no answer; "Internet in commands" per conversation. The local chat's plan goes back to the model each turn and can be cleared.
 - 2026-12-16: Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
+
+## Archived from STATUS.md on 2026-12-21 (baton status compact)
+
+### Done recently
+- 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
+
+### Log
+- 2026-12-20 (claude-code): AO-08: `baton/worker_requests.py`, `worker_requests` table, `routes/workers.py` (`decide`, `answered`, `hand_back`, `cancel_workers`), Telegram `w:` buttons, Needs you items, chat card; `tests/test_ao08_worker_requests*.py`.

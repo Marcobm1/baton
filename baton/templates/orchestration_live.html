@@ -11,6 +11,7 @@
     <span class="th-pill is-{{ o.state }}">{{ t.get('or_st_' ~ o.state, o.state) }}</span>
     <p class="orch-next">
       {% if o.planning %}{{ t.or_next_planning }}
+      {% elif o.amending %}{{ t.or_next_amending }}
       {% elif a.confirm_lead %}{{ t.or_next_confirm }}
       {% elif a.recommend_again %}{{ t.or_next_no_lead }}
       {% elif a.retry_plan %}{{ t.or_next_plan_failed }}
@@ -26,6 +27,7 @@
     <p class="muted small">{{ o.status_reason }}</p>
     {% endif %}
     {% if o.error %}<p class="orch-error small" role="status">{{ o.error }}</p>{% endif %}
+    {% if o.amendment %}<p class="small {{ 'orch-error' if o.amendment.outcome in ('refused', 'error') else 'muted' }}" id="orch-amendment" role="status"><strong>{{ t.or_amendment }}</strong> {{ o.amendment.reason }}</p>{% endif %}
   </div>
 
   <div class="orch-facts small">

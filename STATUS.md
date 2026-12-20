@@ -4,7 +4,7 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: The lead may amend the plan, for real
-updated: 2026-12-20
+updated: 2026-12-21
 updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
@@ -16,9 +16,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: The lead may amend the plan: a failed task gets one read-only lead turn; Town Hall installs or refuses its revision; page line and one Telegram line ([docs](docs/agents-plan.md#ao-12)).
 - 2026-12-20: Huo makes the map fit: a `STATUS.md` the task left over the limits is compacted in the worktree and committed with it, also after his own merge of main; a map that cannot fit gets one line on the task's page ([docs](docs/agents-plan.md#ao-26)).
 - 2026-12-20: Shift left in Huo: a chip asks for it; SHIFT-LEFT lines become cards, a global rule is written only on Apply; a log on /notes flags repeats ([docs](docs/shift-left.md)).
-- 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -32,10 +32,9 @@ links:
   [Plan](docs/agents-plan.md#ao-11)
 - [ ] [AO-29] (Marco) Live check: a real Claude Code and Codex task's journal (after: AO-10)
   [Plan](docs/agents-plan.md#ao-10)
-- [ ] [AO-12] The lead may amend the plan, for real
+- [ ] [AO-31] (Marco) Live check: the lead amends a real objective's plan (after: AO-12)
   When an objective's task ends failed or blocked and the mandate allows replanning, run one read-only lead turn and pass its answer to `propose_amendment`. Check: fake lead tests (installed, wider grant refused, past cap refused, box off = no turn).
   [Plan](docs/agents-plan.md#ao-12)
-  Recommended: claude-code, opus, high
 - [ ] [AO-14] An agent that keeps being refused is stopped
   [Plan](docs/agents-plan.md#ao-14)
   Recommended: claude-code, opus, medium
@@ -147,9 +146,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): AO-12: `baton/plan_amendment.py`, `HoldingCoordinator`, `OrchestrationService._amend`, `Notifier.notify_plan_amendment`; `tests/test_ao12_plan_amendment.py`.
 - 2026-12-20 (claude-code): AO-26: `baton/map_fit.py`, `Runner._fit_maps` before the commit, `sync_with_base` compacts after merging main (also a clean merge); `tests/test_ao26_map_fit.py`.
 - 2026-12-20 (claude-code): SL-01: `shift_left.py`, `routes/shift_left.py`, `shift-left.js`, chat chip, /notes list, `Runner._note_shift_left`; `tests/test_sl_*.py`.
 - 2026-12-20 (claude-code): AO-10: `baton/run_trail.py`, `tasks.allowed`, `agent_guard.journal_call` (`BATON_JOURNAL`), matcher + `Read`, `Runner._note_allowed`; `tests/test_ao10_run_trail.py`.
 - 2026-12-20 (claude): AO-14, AO-13 enter the map.
 - 2026-12-20 (claude-code): AO-11: `ClaudeChat.steer` (`priority: "next"`, `background_tasks` probe and move, `_steering` keeps the turn open until the echo), `--replay-user-messages`, Stop withdraws with `cancel_async_message`; fake Claude as 2.1.330; `tests/test_ao11_send_now_claude.py`.
-- 2026-12-20 (claude-code): AO-08: `baton/worker_requests.py`, `worker_requests` table, `routes/workers.py` (`decide`, `answered`, `hand_back`, `cancel_workers`), Telegram `w:` buttons, Needs you items, chat card; `tests/test_ao08_worker_requests*.py`.

@@ -574,6 +574,42 @@ Check: with a fake lead and a failed task, revision 2 is installed; one that wid
 is refused and recorded; a revision past the cap is refused; with the box off, no turn.
 The live check with real agents is Marco's.
 
+Done (2026-12-21, claude-code). The pure half is `baton/plan_amendment.py`; the service runs
+it (`OrchestrationService._amendment_due`, `_start_amending`, `_amend`). Town Hall's
+coordinator can fail a task, block its dependants and fail the objective inside one
+`advance`, so Huo's coordinator is `HoldingCoordinator`: it overrides the private
+`WorkflowCoordinator._step` (Town Hall is pinned; a test fails if the method moves) and makes
+no progress while an amendment is due. Only an active objective is held, so Stop, Pause and
+the owner's decisions work as before. An amendment is due when a task of the current plan is
+failed or blocked, no turn answered it yet, the mandate has `allowed_replanning`, is still
+valid and has a revision left. The turn runs in the background, outside the objective's lock
+(Stop never waits for it): one read-only turn of the active lead through
+`ReadOnlyLeadAdapter.propose_amendment`, with the same host-made snapshots as the first plan
+(Town Hall shows only those the mandate's reads cover) and a context with the rules, the
+current plan in the reply's own JSON shape, the results and review verdicts (quoted, 300
+characters each) and the named checks. Its answer goes to
+`WorkflowCoordinator.propose_amendment`, which refuses a wider grant, a stale plan or epoch, a
+task cap and a revision past the cap, and journals the refusal. Before that Huo puts back
+the accepted and attempted tasks the lead left out (they already ran; Town Hall refuses an
+amendment that drops them); a task the lead changed under its old ID stays as written and is
+refused.
+
+Every turn leaves one note, `{"plan_amendment": {outcome, revision, failed, lead}}`:
+installed, declined (the lead returned the plan unchanged), refused, error, moved_on (Stop or
+another change during the turn), or skipped (no revision left; written once, no turn). The
+failures a note names never start another turn, and a task blocked by an answered failure is
+part of it, so a refused turn ends in the ordinary failure and a kept failed task does not ask
+again. One turn per failure: a reply that is not a valid plan is refused, not retried (GN-124
+retries only the first plan). The page shows "Plan amendment: Lead proposed revision 2: …"
+(the plan's "Why this plan" carries the same), "A task failed: the lead is amending the
+plan…" while it runs, and Telegram gets one line per turn (`Notifier.notify_plan_amendment`,
+sent like a failure notice; not for moved_on or skipped). Not checked with real CLIs yet.
+Tests: `tests/test_ao12_plan_amendment.py`.
+
+Live check for Marco (AO-31, in `STATUS.md`): an objective with the box ticked and one
+attempt per task, whose first task cannot pass: the lead's revision 2 arrives on the page and
+on Telegram, its new task runs, and Stop during the lead's turn cancels the objective.
+
 ### AO-13
 
 **A goal ends on a check, not on the agent's word** (M-2). Claude Code's `/goal` has a

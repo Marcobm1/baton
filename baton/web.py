@@ -387,6 +387,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         ),
         allow_writes=settings.orchestration_writes,
     )
+    orchestration.on_amendment = notifier.notify_plan_amendment   # AO-12
     worker_finished = chat_workers.on_task_finished(chat_history)
 
     def task_finished(task):

@@ -993,3 +993,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-18: Learn library priority tiers (`high`/`medium`/`low`) and Highlights (`/learn/library`) view: priority cards on top, folded Reference & archive (`<details>`) that auto-opens on filter/search, blurbs and direct web links ([docs](docs/learning.md#built-le-03-2026-12-13)).
 - 2026-12-16: Local AI folder (`BATON_LOCAL_AI_FOLDER`): in the local chat, writes and commands there need no answer; "Internet in commands" per conversation. The local chat's plan goes back to the model each turn and can be cleared.
 - 2026-12-16: Full-app performance pass across Learn, SQLite/tasks, quotas/usage, machines/chat, GitHub hub, middleware, and SSE startup ([benchmarks](docs/performance.md#full-app-performance-pass-2026-12-16)).
+
+## Archived from STATUS.md on 2026-12-21 (baton status compact)
+
+### Done recently
+- 2026-12-20: Send now without cutting the turn (Claude chats): the message joins the running turn (`priority: "next"`), a shell command still running after 3 s goes to the background, an older Claude Code or a refusal falls back to the interrupt ([docs](docs/agents-plan.md#ao-11)).
+
+### Log
+- 2026-12-20 (claude-code): AO-09: `baton/places.py` (`Pool`, `full`, `parse`, `load`, `save`), `Runner.dispatch` skips a full pool, `queue_info` `pool`, `POST /machines/places`, table on Machines; `tests/test_ao09_places.py`.

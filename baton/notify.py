@@ -23,7 +23,7 @@ from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -689,6 +689,37 @@ class Notifier:
                 text += f" (leído hace {age / 3600:.0f} h)" if es else f" (read {age / 3600:.0f} h ago)"
             parts.append(text)
         return (f"Cuota de {agent}: {', '.join(parts)}." if es else f"{agent} quota: {', '.join(parts)}.")
+
+    def format_plan_amendment(self, info: dict[str, Any]) -> tuple[str, str]:
+        """AO-12: one line when the lead's amendment turn for an objective ends. The
+        reason is the journal's (it quotes the lead's rationale, unchecked)."""
+        es = self.lang == "es"
+        outcome = str(info.get("outcome") or "")
+        goal = " ".join(str(info.get("goal") or "").split())[:80]
+        revision = int(info.get("revision") or 0)
+        lead = AGENT_NAMES.get(str(info.get("lead") or ""), str(info.get("lead") or ""))
+        if outcome == "installed":
+            title = f"{self.app_name} · Plan corregido" if es else f"{self.app_name} · Plan amended"
+            what = (f"{lead} ha instalado la revisión {revision} de «{goal}»" if es
+                    else f"{lead} installed revision {revision} of “{goal}”")
+        else:
+            title = f"{self.app_name} · Plan sin corregir" if es else f"{self.app_name} · Plan not amended"
+            what = (f"«{goal}»: no hay revisión {revision} ({outcome})" if es
+                    else f"“{goal}”: no revision {revision} ({outcome})")
+        reason = " ".join(str(info.get("reason") or "").split())[:300]
+        url = f"{self.public_url or LOCAL_URL}/townhall/orchestrations/{quote(str(info.get('objective_id') or ''))}"
+        return title, f"{what}. {reason}\n{url}"
+
+    def notify_plan_amendment(self, info: dict[str, Any]) -> None:
+        """Hook for `OrchestrationService.on_amendment`: sent like a notice that needs a
+        look (also under "failures only"), never for a muted repo. The text passes the
+        TL-18 scrub in `send_sync`."""
+        if not self.configured or not self.notify_tasks:
+            return
+        if not self.preferences.allows_task("failed", str(info.get("repo") or "")):
+            return
+        title, body = self.format_plan_amendment(info)
+        self.send_async(title, body, severity="info" if info.get("outcome") == "installed" else "warn")
 
     def notify_subagents(self, task: Any, info: dict[str, Any]) -> None:
         """Hook for `Runner.on_subagents` (GN-228): at most two per task, decided by

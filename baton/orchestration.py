@@ -69,6 +69,7 @@ from townhall.workflow_lead import LeadOutputError, ReadOnlyLeadAdapter
 from townhall.workflow_policy import GateDecision, request_digest, task_capabilities, validate_artifact_path
 from townhall.workflow_store import EventKind, HostOutcome, JournalConflict, WorkflowJournal, WorkflowView
 
+from . import plan_amendment
 from .orchestration_review import HostEvidenceReview, recorded_verdicts, verdict_summary
 from .sandbox import find_hardlinks
 
@@ -280,6 +281,26 @@ def planning_snapshots(resource: Resource, root: Path) -> dict[Artifact, str]:
     return out
 
 
+class HoldingCoordinator(WorkflowCoordinator):
+    """AO-12: Town Hall's coordinator, with one pause point Huo needs.
+
+    A failed task can turn into blocked dependants and a failed objective within one
+    `advance`. When `hold(view)` says a lead's amendment is due, the step makes no
+    progress (nothing is written), so the objective stays active while the lead
+    answers. Only an active objective is held: Stop, Pause and the owner's
+    decisions run as before. This overrides `WorkflowCoordinator._step` (Town Hall is
+    pinned to one commit; `tests/test_ao12_plan_amendment.py` fails if it moves)."""
+
+    def __init__(self, *args: Any, hold: Callable[[WorkflowView], bool] | None = None, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.hold = hold or (lambda _view: False)
+
+    def _step(self, view: WorkflowView) -> bool:
+        if view.state == WorkflowState.ACTIVE and self.hold(view):
+            return False
+        return super()._step(view)
+
+
 class OrchestrationService:
     """Objectives, their journal and their runs on Huo's queue."""
 
@@ -313,6 +334,9 @@ class OrchestrationService:
         self._locks: dict[str, threading.RLock] = {}
         self._locks_guard = threading.Lock()
         self._planning: dict[str, float] = {}
+        self._amending: dict[str, float] = {}
+        # AO-12: one line to the phone when the lead's amendment turn ends (web.py).
+        self.on_amendment: Callable[[dict[str, Any]], None] | None = None
         self._idle_sequences: dict[str, int] = {}
         self._polls: OrderedDict[tuple[str, int], tuple[float, Future]] = OrderedDict()
         self._poll_lock = threading.Lock()
@@ -358,7 +382,7 @@ class OrchestrationService:
             self.journal, self.bridge, adapters=self._reviewer_adapters, reviewer_for=self._reviewer,
             timeout_seconds=self.review_timeout,
         )
-        return WorkflowCoordinator(host, reviewer, actor_id="huo-coordinator")
+        return HoldingCoordinator(host, reviewer, actor_id="huo-coordinator", hold=self._amendment_due)
 
     def _reviewer_adapters(self) -> Any:
         return (self._review_adapters or self._lead_adapters)()
@@ -602,6 +626,131 @@ class OrchestrationService:
             except ValueError as exc:
                 raise OrchestrationError(f"Huo refused the new plan: {exc}") from exc
             return
+
+    # ------------------------------------------------------- amendment (AO-12)
+    def is_amending(self, objective_id: str) -> bool:
+        return objective_id in self._amending
+
+    def _amendment_due(self, view: WorkflowView) -> bool:
+        """The coordinator's hold: a task of the current plan ended failed or blocked, no
+        turn answered it yet, and the mandate lets the lead amend. With no revision
+        left, Huo notes it once and lets the objective end as it would have."""
+        mandate, plan = view.mandate, view.plan
+        if (view.state != WorkflowState.ACTIVE or view.policy_hold or mandate is None or plan is None
+                or not mandate.allowed_replanning):
+            return False
+        if not any(view.task_states.get(t.task_id) in plan_amendment.FAILED_STATES for t in plan.tasks):
+            return False
+        objective_id = view.objective.objective_id
+        failed = plan_amendment.new_failures(view, plan_amendment.answered(self.journal.events(objective_id)))
+        if not failed:
+            return False
+        if self.is_amending(objective_id):
+            return True
+        if view.mandate_denial(self.clock()) is not None:
+            return False                      # the coordinator pauses for that
+        if plan_amendment.revisions_left(view) == 0:
+            self._note_amendment(
+                objective_id, failed, "skipped", plan.revision, view.active_lead_id or "",
+                f"The lead may not amend the plan again: revision {plan.revision} is the last of the "
+                f"{mandate.limits.max_plan_revisions} the mandate allows.",
+            )
+            return False
+        return True
+
+    def _start_amending(self, objective_id: str) -> None:
+        with self._locks_guard:
+            if objective_id in self._amending:
+                return
+            self._amending[objective_id] = time.time()
+
+        def work() -> None:
+            try:
+                view = self.load(objective_id)
+                failed = plan_amendment.new_failures(view, plan_amendment.answered(self.journal.events(objective_id)))
+                if failed and view.state == WorkflowState.ACTIVE:
+                    try:
+                        self._amend(view, failed)
+                    except Exception as exc:
+                        log.warning("The lead's amendment for %s failed: %s", objective_id, type(exc).__name__)
+                        self._end_amendment(view, failed, "error", f"The lead could not amend the plan: {exc}")
+            except Exception as exc:
+                log.warning("Amending objective %s failed: %s", objective_id, type(exc).__name__)
+            finally:
+                with self._locks_guard:
+                    self._amending.pop(objective_id, None)
+            self.kick(objective_id)
+
+        self._spawn(work)
+
+    def _amend(self, view: WorkflowView, failed: list[str]) -> None:
+        """One read-only turn of the active lead, then Town Hall's `propose_amendment`.
+        The turn runs outside the objective's lock, so Stop never waits for it."""
+        objective_id = view.objective.objective_id
+        assert view.plan is not None and view.active_lead_id is not None
+        lead_id, revision = view.active_lead_id, view.plan.revision + 1
+        lead = Participant(lead_id, PROVIDER_LABELS.get(lead_id, lead_id), lead_id,
+                           self._meta(objective_id)["lead_model"])
+        resource = view.objective.resources[0]
+        resolved = self.bridge.resolve_resource(resource)
+        # The same host-made snapshots as the first plan; Town Hall shows only those the
+        # mandate's read grants cover.
+        snapshots = planning_snapshots(resource, resolved.path) if resolved is not None else {}
+        results = plan_amendment.results_text(self._dag(view, recorded_verdicts(self.journal, objective_id)))
+        text = plan_amendment.context(view, failed, results, self._checks_context(resource))
+        adapter = ReadOnlyLeadAdapter(self._lead_adapters(), timeout_seconds=self.lead_timeout)
+        try:
+            proposal = adapter.propose_amendment(lead, view, workspace=snapshots, context=text)
+        except LeadOutputError as exc:
+            self._end_amendment(view, failed, "refused",
+                                f"Huo refused the lead's revision {revision}: {str(exc)[:MAX_REFUSAL]}")
+            return
+        rationale = " ".join((proposal.rationale or "").split())[:MAX_REFUSAL]
+        with self._lock(objective_id):
+            current = self.load(objective_id)
+            if (current.state != WorkflowState.ACTIVE or current.plan_revision != view.plan_revision
+                    or current.active_lead_epoch != view.active_lead_epoch):
+                self._end_amendment(view, failed, "moved_on",
+                                    f"The lead's revision {revision} was not installed: the objective moved on.")
+                return
+            plan = plan_amendment.keep_history(proposal.plan, current)
+            if plan_amendment.is_unchanged(plan, current):
+                self._end_amendment(view, failed, "declined",
+                                    f"The lead kept plan revision {view.plan.revision}: {rationale}")
+                return
+            reason = f"Lead proposed revision {revision}: {rationale}"
+            try:
+                self._coordinator(objective_id).propose_amendment(plan, actor_id=lead_id, reason=reason[:2000])
+            except ValueError as exc:
+                # Town Hall already journaled the rejection (`rejected_proposal`).
+                self._end_amendment(view, failed, "refused",
+                                    f"Huo refused the lead's revision {revision}: {str(exc)[:MAX_REFUSAL]}")
+                return
+            self._end_amendment(view, failed, "installed", reason)
+
+    def _note_amendment(self, objective_id: str, failed: list[str], outcome: str, revision: int,
+                        lead_id: str, reason: str) -> None:
+        self._note(objective_id, {plan_amendment.MARKER: {
+            "outcome": outcome, "revision": revision, "failed": list(failed), "lead": lead_id,
+        }}, reason)
+
+    def _end_amendment(self, view: WorkflowView, failed: list[str], outcome: str, reason: str) -> None:
+        """Mark the failures as answered (so no second turn), then one line to the phone."""
+        objective_id = view.objective.objective_id
+        revision = (view.plan.revision if view.plan else 0) + 1
+        lead_id = view.active_lead_id or ""
+        self._note_amendment(objective_id, failed, outcome, revision, lead_id, reason)
+        if outcome == "moved_on" or self.on_amendment is None:
+            return
+        meta = self._meta(objective_id)
+        try:
+            self.on_amendment({
+                "objective_id": objective_id, "goal": view.objective.goal, "lead": lead_id,
+                "revision": revision, "outcome": outcome, "reason": reason, "failed": list(failed),
+                "repo": meta["workspace_key"] if meta["workspace_kind"] == ResourceKind.REPOSITORY.value else "",
+            })
+        except Exception as exc:
+            log.warning("Could not send the amendment notice for %s: %s", objective_id, type(exc).__name__)
 
     def _mandate_refusal(self, objective_id: str) -> str:
         """Huo's latest refusal of a mandate for the plan that is on the table, or ''."""
@@ -932,6 +1081,9 @@ class OrchestrationService:
                 return
             after = self._coordinator(objective_id).advance(objective_id)
             self._sync_epoch(after)
+            due = after.state == WorkflowState.ACTIVE and self._amendment_due(after)
+        if due:
+            self._start_amending(objective_id)
 
     def kick(self, objective_id: str) -> None:
         """Advance in the background: cancelling a running attempt can wait for it."""
@@ -1061,7 +1213,9 @@ class OrchestrationService:
             elif ev.kind == EventKind.NOTE and ev.payload.get("mandate_refused"):
                 mandate_refusal = ev.reason
             elif ev.kind == EventKind.NOTE and (
-                ev.payload.get("plan_error") or ev.payload.get("lead_error") or ev.payload.get("rejected_proposal")
+                ev.payload.get("plan_error") or ev.payload.get("lead_error")
+                # AO-12: a refused amendment has its own line ("amendment" below).
+                or ev.payload.get("rejected_proposal") not in (None, "", "plan_amendment")
             ):
                 last_error = ev.reason
             elif ev.kind in (EventKind.LEAD_RECOMMENDED, EventKind.LEAD_CONFIRMED, EventKind.LEAD_OVERRIDDEN):
@@ -1106,6 +1260,8 @@ class OrchestrationService:
             },
             "worker": {"id": meta["worker_id"], "model": meta["worker_model"]},
             "planning": self.is_planning(objective_id),
+            "amending": self.is_amending(objective_id),
+            "amendment": plan_amendment.latest(events),
             "error": last_error,
             "mandate_refusal": mandate_refusal if view.plan is not None and mandate is None else "",
             "status_reason": status_reason,

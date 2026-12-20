@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-08: `workspace-jump.js` gets actions (`data-palette`, `HuoTheme`, `HuoNeeds`), `>` for actions only, `rank()` by match kind then recency, bold letters, words in `i18n.py` (`jump_*`); `tests/test_tl08_palette.py`.
 - 2026-12-20 (claude-code): TL-03: build id `<commit7>-<css_v>` in `X-Huo-Build` and `<meta name="huo-build">`; `live.js` shows "New version · Reload", reload-once guard per build; `review-loader.js` says "Reload to update".
 - 2026-12-20 (claude-code): TL-04: one `<dialog>` rule with `@starting-style`, phone sheets under 640 px, Later fades, More slides; text-wrap, scrollbar colour, tabular figures, forced-colours focus ([docs](docs/design.md#overlays-that-move-tl-04-2026-12-20)).
 - 2026-12-20 (claude-code): TL-02: chat Markdown nests lists, keeps `<ol start>`, links bare https URLs; code blocks get Wrap and fold past 25 lines ([plan](docs/t3code-review-4.md#tl-02)).
@@ -923,6 +924,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: Sliding sign-in: a used cookie with under 15 days left gets a fresh one (same generation and first sign-in), so a session lasts 30 days without use, 180 at most ([docs](docs/security.md#sliding-sign-in-tl-06-2026-12-20)).
 - 2026-12-20: One stream helper: every page stream goes through `BatonStream` (last id, back-off, 40 s silence watchdog on `event: ping`); a chat page hidden 20 s stops counting as watching ([docs](docs/live-updates.md#one-stream-helper-tl-07-2026-12-20)).
 - 2026-12-20: GitHub reads survive a blip: the checks poll retries a 502 or timeout (15, 30, 60 s), a rate limit is never cached and shows "GitHub paused until HH:MM", background reads keep a 10 % reserve ([docs](docs/auto-merge.md#github-reads-that-survive-a-blip-tl-05-2026-12-20)).
 - 2026-12-20: Ctrl+K also acts: controls marked `data-palette` (Merge now, Retry, Cancel) are rows that press the real button, plus New task, Paper/Night, Mark all seen; `>` lists actions; ranked matches in bold ([docs](docs/design.md#the-ctrlk-palette-as-the-action-layer-tl-08-2026-12-20)).

@@ -12,7 +12,7 @@ Baton is a small FastAPI app (`baton/`) plus a CLI. Read `README.md` first.
   Huo runs them on Marco's PC before every update. `tests/conftest.py` hides the
   host's agent sandbox; a test that needs it ready injects a fake command.
 - Keep dependencies pinned to exact versions in `pyproject.toml`.
-- `baton/statusline.py` and `baton/quotas.py` must stay standard-library only.
+- `baton/statusline.py`, `baton/quotas.py` and `baton/watchdog.py` must stay standard-library only.
 - Baton must never read, store or send AI-provider credentials (Claude, OpenAI,
   Google). Quota data comes only from what the official CLIs report themselves.
 - Local tasks must start agents only inside their own git worktree. Claude Code,

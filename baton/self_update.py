@@ -1,6 +1,5 @@
 """Update the checkout used by the server, with exclusive local task admission."""
 
-from importlib import metadata
 import json
 import os
 from pathlib import Path
@@ -9,9 +8,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
-import tomllib
 
 from .git_lock import GitLockError, is_lock_error, run_locked
+from .watchdog import stale_git_pins  # noqa: F401  (also used by tests)
 from .worktree import _remote_repo
 
 
@@ -25,9 +24,24 @@ class CommandFailure(RuntimeError):
 # update (cf73234) went past the old 15-minute limit and rolled back. 30 minutes
 # leaves room while GN-122 makes the suite faster.
 PYTEST_TIMEOUT = 1800
+# TL-10: building the app once in a fresh process takes seconds; this is generous.
+SMOKE_TIMEOUT = 180
+# Run in a new process from the checkout, so it imports the new commit's code and
+# builds the app on an empty, temporary data folder. Exits at once: create_app
+# starts no server, and a stray thread must not keep the check waiting.
+SMOKE_SCRIPT = """import os, sys
+from pathlib import Path
+from baton.config import Settings
+from baton.web import create_app
+data = Path(sys.argv[1])
+create_app(Settings(data_dir=data, codex_home=data, claude_home=data, opencode_db=data / "opencode.db",
+                    self_update=False, docker_watch=False, guard_watch=False))
+sys.stdout.flush()
+os._exit(0)
+"""
 
 
-def command(root, argv, label, timeout=120):
+def command(root, argv, label, timeout=120, env=None):
     # Git URLs, pip configuration and test output can contain private data.
     # Only record the failing operation and exit status.
     try:
@@ -35,7 +49,7 @@ def command(root, argv, label, timeout=120):
                                 encoding="utf-8", errors="replace",
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                                 env={**os.environ, "GIT_TERMINAL_PROMPT": "0",
-                                     "BATON_SELF_UPDATE": "0"})
+                                     "BATON_SELF_UPDATE": "0", **(env or {})})
     except subprocess.TimeoutExpired:
         raise RuntimeError(f"{label} timed out") from None
     if result.returncode:
@@ -45,33 +59,7 @@ def command(root, argv, label, timeout=120):
     return result.stdout.strip()
 
 
-_GIT_PIN = re.compile(r"\s*([A-Za-z0-9_.-]+)\s*@\s*git\+\S+@([0-9a-f]{40})\s*")
 _TEST_NAME = re.compile(r"[\w.-][\w./-]*\.py::\w+(?:::\w+)*")
-
-
-def stale_git_pins(root) -> list[str]:
-    """Dependencies pinned to a git commit whose installed copy is another commit.
-
-    pip keeps the installed copy when the pin moves to a new commit and the
-    package version stays the same, even with --upgrade, so these need a forced
-    reinstall. A package that is not installed is left to the normal install.
-    """
-    try:
-        deps = tomllib.loads((Path(root) / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
-    except (OSError, ValueError, KeyError):
-        return []
-    stale = []
-    for dep in deps:
-        pin = _GIT_PIN.fullmatch(dep)
-        if not pin:
-            continue
-        try:
-            info = json.loads(metadata.distribution(pin.group(1)).read_text("direct_url.json") or "{}")
-        except (metadata.PackageNotFoundError, ValueError):
-            continue
-        if (info.get("vcs_info") or {}).get("commit_id") != pin.group(2):
-            stale.append(dep.strip())
-    return stale
 
 
 class SelfUpdate:
@@ -204,6 +192,12 @@ class SelfUpdate:
             command(self.root, [self.python, "-m", "pip", "install", "--force-reinstall", "--no-deps", requirement],
                     "pip install", timeout=600)
 
+    def smoke(self):
+        """TL-10: the new commit must at least build the app before Huo restarts on it."""
+        with TemporaryDirectory(prefix="baton-smoke-", ignore_cleanup_errors=True) as data:
+            command(self.root, [self.python, "-c", SMOKE_SCRIPT, data], "boot check",
+                    timeout=SMOKE_TIMEOUT, env={"BATON_DATA_DIR": data})
+
     def validate(self):
         # A fresh pytest cache gives us only this run's failures, including
         # exact parametrized cases, independently of terminal summary settings.
@@ -289,13 +283,16 @@ class SelfUpdate:
             if dependencies:
                 self.install()
             self.validate()
+            self.smoke()
             if (self.git("branch", "--show-current") != "main" or
                     self.git("rev-parse", "HEAD") != new or self.git("status", "--porcelain")):
                 raise RuntimeError("Checkout changed during validation")
             self.failed_target = ""
             self.error = ""
             self.record(old, new, "validated")
-            self.restart()
+            # TL-10: the restart helper starts `baton watchdog`, which rolls back
+            # if a server built from `new` never answers /healthz.
+            self.restart(boot_check=(old, new))
             self.restarting = True
             self.reason = "restart"
         except (OSError, RuntimeError) as exc:

@@ -46,7 +46,8 @@ def test_create_app_instances_have_isolated_context(tmp_path):
 def test_quotas_and_statusline_stay_stdlib_only():
     root = Path(__file__).resolve().parent.parent / "baton"
     stdlib = sys.stdlib_module_names
-    for name in ("quotas.py", "statusline.py"):
+    # watchdog.py (TL-10) must roll back a commit whose dependencies are broken.
+    for name in ("quotas.py", "statusline.py", "watchdog.py"):
         tree = ast.parse((root / name).read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):

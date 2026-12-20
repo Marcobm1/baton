@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Commits and PRs say what was done; red checks show why
 updated: 2026-12-20
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -22,6 +22,16 @@ links:
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Agents and orchestrator (AO)
+- [ ] [AO-01] A retry is told what the reviewer found
+  [Plan](docs/agents-plan.md#ao-01)
+  Recommended: claude-code, opus, medium
+- [ ] [AO-03] A running task reports progress and decisions
+  [Plan](docs/agents-plan.md#ao-03)
+  Recommended: claude-code, opus, high
+- [ ] [AO-04] A task asks him a question while it runs (after: AO-03)
+  [Plan](docs/agents-plan.md#ao-04)
+  Recommended: claude-code, opus, high
 ### Level with T3 Code (TL)
 - [ ] [TL-22] Commits and PRs say what was done; red checks show why
   Commit body: the agent's Summary and Changes lines (1,500 characters at most) plus "Code +80 −10 · Tests +120"; PR body: Summary, Changes, Checks, then the prompt under `<details>`. Remove local absolute paths (`C:\Users\…`) first.
@@ -125,6 +135,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
 - 2026-12-20 (Marco): approved G2, C5, G7, E8 ([plan](docs/t3code-review-4.md#second-batch)).
 - 2026-12-16 (Marco): the anti-CSRF form tokens are kept in files in the data folder (`csrf-token`, `login-csrf-token`) so a restart does not break open pages; delete a file to get a new token.
 - 2026-12-16 (Marco): the local AI gets its own folder, Desktop\IA-local, a local git repository (no GitHub token); there write_file and run_command run without asking; its commands get internet only when he turns it on for a conversation.
@@ -134,8 +145,8 @@ links:
 
 ## Log
 - 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.
+- 2026-12-20 (claude): agents and orchestrator plan (five readers); first AO tasks in the map.
 - 2026-12-20 (claude-code): TL-20: `ContextState.note_cache`/`cache_answered`/`cache_state`, cache on Claude's `done` and in `chat_threads.cache`, `baton/chat_quota.py`, `GET /api/chat-quota`, two composer chips; `tests/test_tl20_cold_cache.py`.
 - 2026-12-20 (claude-code): TL-19: `thread_id` in chat/approval notices, `Notifier.chat_link`/`open_chat_row`/`permission_settled`, `TelegramApprovals.sent`/`settle` (`editMessageText`), `AgentChats(on_permission_done=…)`; `tests/test_tl19_telegram_close.py`.
 - 2026-12-20 (claude-code): TL-18: `baton/secret_scrub.py` (`scrub`), called once in `Notifier.send_sync` over title, body and Telegram HTML; `tests/test_secret_scrub.py`.
 - 2026-12-20 (claude-code): TL-17: `Template.only_if`/`weekly_cap`, `RecurringTasks.run_now`, table `recurring_runs`, `fold_no_changes`, `TaskChecks.run_in_folder`, `POST /tasks/recurring/{id}/run`; `tests/test_tl17_recurring_conditions.py`.
-- 2026-12-20 (claude-code): TL-16: `baton/recurring.py` (`RecurringTasks`, table `recurring_templates`, `Task.recurring`), "recurring tasks" minute step, `/tasks/recurring` (`routes/recurring.py`, `recurring.html`); `tests/test_tl16_recurring.py`.

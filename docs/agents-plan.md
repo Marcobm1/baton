@@ -287,6 +287,33 @@ passed and the first run was red. Every rate with its count and the interval
 
 Check: fixture tasks (a fix round, a flake, a red first run) give exact rates.
 
+Done (2026-12-20, claude-code). `baton/delivery.py` and `/ranking/delivery`, linked from
+Ranking, with a repository filter; rows are agent and model. The unit is the original task:
+its automatic fix round (`fix_of`) is folded into it, never counted as a run. What each
+column reads:
+
+* Merged without a fix round: the task's own PR merged and no task has `fix_of` = its id.
+  Every finished (done or failed) local task counts, so a failed run is a miss.
+* Checks green first time: the first CI outcome in the task's steps, the texts
+  `review_merge.wait_for_tests` writes ("Tests passed on GitHub", "Not merged: the tests
+  failed on GitHub…"). A failure that passed on the one re-run is a flake: green, and
+  counted apart; `flaky.json` also marks one when the steps do not say. Later outcomes,
+  after the reviewer's fixes or a merge round, are not the agent's delivery. No tests on
+  GitHub, or a wait that timed out, is unknown and left out.
+* Reviews that fixed or blocked: `ranking.review_verdict` over the tasks with a verdict.
+* Median time: the task's run plus its fix round's. 5-hour window: their AO-05 shares
+  added, unknown when either has none or it was shared.
+* Said green, was red: of the tasks whose report claims the checks passed, how many had a
+  red first run. The claim is a few word patterns ("12 passed", "all tests pass", "ruff:
+  OK", "las pruebas pasan"), and a report that also gives a failure or says it could not run
+  them is no claim. Only the yes or no is used; no report text reaches the page.
+
+Every rate shows its count and `evidence.interval` (Wilson, 95 %); under five, "not enough
+data". Rows with five tasks or more are ordered by the lower end of the merged rate (so 9
+of 10 goes before 5 of 5) and get a place; the others follow with none. Inbox (untrusted)
+tasks and work folders are left out, as in Evidence. Tests: `tests/test_ao06_delivery.py`,
+which also checks that the step texts are still the ones the runner writes.
+
 ### AO-07
 
 **Plan first, approve on the phone, then run** (J-03; after AO-02). T3 Code runs Claude in
@@ -655,6 +682,44 @@ PR open with the file's line ("Line 17: expected a group, task, or indented task
 detail"), before committing or pushing, so no fix round starts. When either side already
 failed, the merge is left as it is and the checks report it as before.
 Tests: `tests/test_status_merge.py` (`test_ao24_*`, the #414 texts written out).
+
+### AO-25
+
+**A live-refresh test that fails now and then.** Seen on PR #417's `test (ubuntu-latest)`:
+`tests/test_workspace_speed.py::test_refresh_returns_just_the_region_and_revalidates[/tasks-tasks-live]`
+got 200 where it expects 304 on the second request with `If-None-Match`; the same commit
+passed on Windows, six local runs passed, and the re-run passed. So the region of `/tasks`
+changes between two requests a few milliseconds apart: something in it depends on the clock
+(an age, a "seen … ago", a time of day) or on work that finishes in the background.
+
+Work: find what differs (render the region twice with the clock moved a second, a minute
+and an hour, and compare). If the page really changes its ETag without anything he can see
+changing, that is a fault of the page too: every phone asks for the whole region again each
+time. Keep the changing part out of what the ETag is computed from, or round it the way the
+page shows it. Fix the test by fixing the clock, not by retrying.
+
+Check: the test passes two hundred times in a row with the clock frozen at a minute's last
+second and stepped across it; the ETag is the same for two renders whose visible text is
+the same.
+
+### AO-26
+
+**Huo makes the map fit before it opens the pull request.** Evidence: PR #417 (AO-06). The
+agent wrote its Done and Log lines on a `STATUS.md` of 9.9 KB; the file went to 10.3 KB,
+`tests/test_baton.py::test_this_repository_status_stays_within_the_limits` failed on both
+systems, the PR stayed open and a fix round was queued. Only `AGENTS.md` tells agents to run
+`baton status compact`; Huo itself never does (`grep compact baton/runner.py` finds nothing).
+
+Work: after the agent ends and before the push, when the project's `STATUS.md` fails
+`size_warnings`, Huo runs `status_compact.compact_file` in the task's worktree and commits
+the result with the task's commit (the log says which lines moved and where). The same after
+its own merge of `main` into the branch. If the file still does not fit (nothing left to
+move: `Next` itself is too long), Huo says so on the task's page in one plain line with the
+numbers, and still opens the PR: he decides what leaves the map.
+
+Check: a fixture project whose agent leaves a 10.3 KB map ends with a map under the limit
+and the moved lines in the archives; a map that cannot be made to fit shows the message; a
+map that fits is not touched (no empty commit).
 
 ## Later (accepted, not yet in STATUS.md)
 

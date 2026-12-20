@@ -423,6 +423,14 @@ class TaskStore:
             self._maybe_migrate(conn)
             return history(conn)
 
+    def delivery_history(self, flaky_ids=()):
+        """AO-06: what became of each finished local task's work (`delivery.history`)."""
+        from .delivery import history
+
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            return history(conn, flaky_ids)
+
     def search_titles(self, query: str):
         """Return navigation metadata only, never prompts or conversation bodies."""
         words = query.casefold().split()

@@ -7,7 +7,8 @@ from typing import Literal
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import evidence, quotas, ranking_view, run_record
+from .. import delivery, evidence, quotas, ranking_view, run_record
+from ..flaky import MAX_FLAKES, FlakyLog
 from ..ranking import CRITERIA, historical_score
 from .deps import CTX, AppContext
 
@@ -53,6 +54,18 @@ def agent_evidence(request: Request, group: Literal["full", "review"] = "review"
         topic=topic, windows=[(w, evidence.forecast(w)) for w in windows
                              if (w["provider"] == "opencode") == (group == "review")],
     )
+
+
+@router.get("/ranking/delivery", response_class=HTMLResponse)
+def delivery_page(request: Request, repo: str = "", ctx: AppContext = CTX):
+    """AO-06: per agent and model, how often the work held up (derived, no new data)."""
+    flaky_ids = {f.get("task_id") for f in FlakyLog(ctx.store.dir).latest(MAX_FLAKES) if f.get("task_id")}
+    items = ctx.store.delivery_history(flaky_ids)
+    repos = sorted({d.repo for d in items})
+    if repo and repo not in repos:
+        repo = ""
+    return ctx.page(request, "delivery.html", "ranking", rows=delivery.table(items, repo),
+                    repo=repo, repos=repos, min_runs=delivery.MIN_RUNS)
 
 
 @router.get("/ranking/{job}", response_class=HTMLResponse)

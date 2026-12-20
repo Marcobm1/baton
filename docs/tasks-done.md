@@ -427,6 +427,8 @@ to these IDs; agents do not need to read it.
 - [x] [AO-02] 2026-12-20 A follow-up resumes the agent's own session
   [Plan](docs/agents-plan.md#ao-02)
 - [x] [AO-05] 2026-12-20 What each task cost
+- [x] [AO-06] 2026-12-20 Who delivers working code (after: AO-05)
+  [Plan](docs/agents-plan.md#ao-06)
 - [x] [AO-24] 2026-12-20 Huo's STATUS.md merge never leaves a line without its task
   [Plan](docs/agents-plan.md#ao-24)
   Recommended: claude-code, opus, high

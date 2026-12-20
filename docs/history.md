@@ -910,6 +910,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): AO-02: `baton/agent_session.py` (`find`, `refused`, `parent_id`, `can_resume`, `instruction`), `tasks.agent_session`/`resumed_from`, `agents.build_resume_cmd`/`build_resume_prompt`, resume and fallback in `Runner._run_agent`; `tests/test_ao02_resume.py`.
+- 2026-12-20 (claude): AO-09, AO-08, AO-11, AO-10 enter the map.
 - 2026-12-20 (claude-code): AO-04: `baton/task_questions.py` (`ask`, `parse`, `Desk`, `answer`), `baton ask`, `tasks.questions`, Needs you, "Questions" on the task page, `POST /tasks/{id}/questions/{qid}`, Telegram option buttons; `tests/test_ao04_questions.py`.
 - 2026-12-20 (claude-code): AO-03: `baton/outbox.py` (`session`, `Follower`, `write`, `clean_text`), `baton say`, `tasks.reports`, progress line and "Decisions" on the task page; `tests/test_ao03_outbox.py`.
 - 2026-12-20 (claude-code): AO-01: `baton/retry_notes.py` (`notes_text`, `block`, `previous_notes`), `_build_scoped_prompt(..., reviewer_notes)`, `PolicyExecutionBridge.review_verdicts`/`_notes_for`, `host_attempts.reviewer_notes`; `tests/test_ao01_retry_notes.py`.
@@ -949,6 +951,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: Each local task's cost is written once when it ends (`task_runs`): its page says "12m · 41 tool calls · about 4 % of the 5-hour window" and Ranking has a table per agent and model; unknown stays unknown ([docs](docs/agents-plan.md#ao-05)).
 - 2026-12-20: A same-agent follow-up (open PR branch, CI fix round, Continue from the branch) resumes the Claude Code or Codex session with only the new instruction; a refused resume runs the whole prompt; the page says "Resumed session" ([docs](docs/agents-plan.md#ao-02)).
 - 2026-12-20: A running task's agent asks with `baton ask "…" --option A --default A --wait 8m`; the question shows in Needs you, on the task page and on Telegram (one button per option), five a task, and the answer is only text for that task ([docs](docs/agents-plan.md#ao-04)).
 - 2026-12-20: A running task's agent reports with `baton say progress|decision|milestone`; Huo reads its outbox as hostile input and the task page shows the progress line and "Decisions" ([docs](docs/agents-plan.md#ao-03)).

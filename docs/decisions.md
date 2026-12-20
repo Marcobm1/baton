@@ -4,6 +4,8 @@ Decisions moved out of `STATUS.md` by `baton status compact`, newest first. The
 ones that still shape daily work stay in `STATUS.md`; the detail lives in the
 linked topic docs.
 
+- 2026-12-13 (Marco, Claude's recommendation): LE-06: `python run` blocks run on this PC in a Docker container with no network, named by position and hash, never sent as code; not ready means Copy ([docs](docs/learning.md#runnable-python-blocks-le-07-2026-12-13)).
+- 2026-12-13 (Marco): Learn section: content in a private folder outside Baton, Spanish with English terms, NumPy pilot first, open exercises corrected in the chat ([docs](docs/learning.md#decisions-marco-2026-12-13)).
 - 2026-12-10 (Marco, Claude's proposal): GN-207: Claude Code inbox tasks run only in the Docker sandbox, on a copy of the worktree behind the GN-193 egress route, still in `auto` mode; with Docker down the task fails ([docs](docs/task-inbox.md#in-the-docker-sandbox-gn-207-2026-12-10)).
 - 2026-12-09 (claude-code): GN-202, GN-206: inbox tasks run only with a limited agent (OpenCode, local AI, Claude Code in `auto` mode) and Baton never merges their PR (`Task.untrusted`); the issue picks only a cloned repo ([docs](docs/task-inbox.md#why-the-issue-text-is-never-trusted)).
 - 2026-12-09 (Marco, Claude's recommendation): All permissions also leaves Docker's open network for the egress route plus the Open web switch (GN-198, GN-200).

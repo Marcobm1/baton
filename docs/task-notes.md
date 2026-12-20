@@ -1,6 +1,7 @@
 # Open task instructions
 
 Full instructions moved from [STATUS.md](../STATUS.md) on 2026-12-15. Keep the existing IDs and acceptance checks.
+GN-230 to GN-233, DS-03 and LE-19 are parked (Marco, 2026-12-20): they are not in STATUS.md until he asks for them.
 
 ## GN-137
 
@@ -61,6 +62,11 @@ Seen on Marco's Huo on 2026-12-20: the badge says "Needs you: 40" and `GET /api/
 to 2026-11-23. On GitHub none of those pull requests is open: 33 are merged (by hand or by a later sync) and 7 were
 closed without merging. The cause: a pull request's state is read only when its task page opens (GN-85,
 `Hub.pull_state`); `left_open.sync_one` learns "closed" and does not record it; nothing records a closed pull request.
+
+Design, from T3 Code's `PullRequestSyncReactor.ts` ([fourth study](t3code-review-4.md#parked)): keep a small snapshot per
+task (state, checks, when read, failures) and read by tier in the once-a-minute `LeftOpenWatch.tick`: open and recently
+updated every round, quiet for 30 minutes every 5, merged or closed never again, a failed read with a doubling pause (60 s
+to 15 min). Pages show the stored snapshot.
 
 Add a background step that settles them: for finished local tasks with a pull request and `merged` false, read the state
 in small batches (oldest first, a cap per round, back off on a rate limit, no call once a task is settled), set `merged`

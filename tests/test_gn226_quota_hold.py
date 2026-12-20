@@ -414,7 +414,7 @@ def test_tasks_page_says_why_the_queue_waits_and_retry_and_resume_work(tmp_path,
     page = client.get("/tasks").text
     assert 'data-quota-hold="claude-code"' in page
     assert "Claude Code hit its usage limit: its queue is waiting" in page
-    assert re.search(r"resumes at \d\d:\d\d \(in 1h", page)
+    assert re.search(r"resumes at (\w+ )?\d\d:\d\d \(in 1h", page)   # "Thu 00:50" in the last hour of the day
     assert "Claude Code is out of quota · resumes at" in page             # the queued row
     assert 'action="/tasks/stopped/retry"' in page
 

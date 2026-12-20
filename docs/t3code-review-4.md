@@ -312,8 +312,7 @@ Tests: `tests/test_tl12_toasts.py`, `tests/test_tl12_toasts_browser.py`.
 ## Second batch
 
 Marco approved on 2026-12-20 the four proposals this plan had left to him (C5, E8, G7, G2);
-they are TL-13 to TL-17. TL-11 and TL-12 above open the batch. TL-11 to TL-20 are in `STATUS.md`; TL-21 and
-TL-22 enter it when finished tasks leave room (its 10 KB limit).
+they are TL-13 to TL-17. TL-11 and TL-12 above open the batch. TL-11 to TL-22 went into `STATUS.md` in two steps (its 10 KB limit).
 
 ### TL-13
 

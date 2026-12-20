@@ -17,7 +17,9 @@ where the previous one left it:
   Claude, Codex, Gemini and OpenCode Go windows, so you can see what is left to
   spend before it resets. **Ranking** compares models across OpenCode delegations and
   finished Baton tasks. Switch between agent scores, your scores and their paired
-  average, or filter by origin.
+  average, or filter by origin. Its "What tasks cost" table and one line on each
+  finished task's page say how long a local task took, how many tool calls it made
+  and how much of the 5-hour window it used ([AO-05](docs/agents-plan.md#ao-05)).
 
 ```
  repo A ── STATUS.md ─┐

@@ -397,6 +397,41 @@ _SCHEMA_SQL = (
         objective_id TEXT NOT NULL,
         bound_at TEXT NOT NULL
     )""",
+    # AO-05: what each local task cost, written once when it ends (`run_record.py`).
+    # NULL = unknown (the agent's log does not say), never a guess. quota_5h and
+    # quota_week are percentage points of the provider's window used during the run.
+    """CREATE TABLE IF NOT EXISTS task_runs (
+        task_id TEXT PRIMARY KEY,
+        agent TEXT NOT NULL,
+        model TEXT NOT NULL DEFAULT '',
+        effort TEXT NOT NULL DEFAULT '',
+        repo TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT '',
+        created_at REAL,
+        started_at REAL,
+        finished_at REAL,
+        wait_s REAL,
+        run_s REAL,
+        agent_s REAL,
+        agent_runs INTEGER NOT NULL DEFAULT 0,
+        api_s REAL,
+        turns INTEGER,
+        tool_calls INTEGER,
+        tools TEXT NOT NULL DEFAULT '',
+        subagents INTEGER,
+        subagent_share REAL,
+        tokens_in INTEGER,
+        tokens_out INTEGER,
+        tokens_cache INTEGER,
+        cost_usd REAL,
+        quota_provider TEXT NOT NULL DEFAULT '',
+        quota_5h REAL,
+        quota_week REAL,
+        shared INTEGER NOT NULL DEFAULT 0,
+        recorded_at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_task_runs_finished ON task_runs(finished_at DESC)",
+    "CREATE INDEX IF NOT EXISTS idx_task_runs_provider ON task_runs(quota_provider, started_at)",
 )
 
 _TASK_COLUMNS = (

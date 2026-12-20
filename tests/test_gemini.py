@@ -243,6 +243,9 @@ def test_gemini_chat_sets_default_mode_model_and_thinking_level_and_counts_token
     assert "GITHUB_TOKEN" not in env and "OPENCODE_CONFIG_CONTENT" not in env
 
 
-def test_gemini_model_label_without_cache():
+def test_gemini_model_label_without_cache(monkeypatch):
+    from baton import task_models
     from baton.ranking_view import model_label
+    # Another test in the same worker may have filled the cache from this PC's real `agy models`.
+    monkeypatch.setattr(task_models, "_cache", {})
     assert model_label("gemini-4-neon") == {"name": "Gemini 4 Neon", "tool": "Gemini"}

@@ -397,6 +397,15 @@
             <input type="number" id="ntf-subagents" name="subagent_threshold" min="1" max="50" step="1" value="{{ prefs.subagent_threshold }}" required aria-describedby="ntf-subagents-hint">
           </label>
           <p class="muted small" id="ntf-subagents-hint">{{ t.ntf_subagent_hint }}</p>
+          <label class="ntf-field small" for="ntf-approval">
+            {{ t.ntf_approval_minutes }}
+            <select id="ntf-approval" name="approval_minutes" aria-describedby="ntf-approval-hint">
+              {% for minutes in (10, 60, 240) %}
+              <option value="{{ minutes }}"{% if prefs.approval_minutes == minutes %} selected{% endif %}>{{ t['ntf_approval_' ~ minutes] }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <p class="muted small" id="ntf-approval-hint">{{ t.ntf_approval_hint }}</p>
           <fieldset>
             <legend class="small">{{ t.ntf_quiet_hours }}</legend>
             <label class="ntf-check small"><input type="checkbox" name="quiet_enabled"{% if prefs.quiet_enabled %} checked{% endif %}> {{ t.ntf_quiet_enable }}</label>

@@ -266,6 +266,8 @@
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_mode }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="goal" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.goal }}"></button>
+                {# SL: one click asks the agent to shift left the last correction (docs/shift-left.md). #}
+                <button type="button" class="cc-chip cc-sl-chip" data-shift-left title="{{ t.sl_button_title }}"><span class="cc-chip-label">{{ t.sl_button }}</span></button>
                 {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_resume }}"></button>{% endif %}
                 {% else %}
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.lh_mode }}"></button>
@@ -314,6 +316,7 @@
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or []}|tojson }}</script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+    {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>

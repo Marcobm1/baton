@@ -3017,7 +3017,9 @@
       if (list.indexOf(line) < 0) list.push(line);
       store(DISMISSED, JSON.stringify(list.slice(-200)));
     }
-    function card(first) {
+    // `hooks` (SL): `extra` goes with Keep's request, `onDiscard` runs on Discard.
+    function card(first, hooks) {
+      hooks = hooks || {};
       var box = el("div", "note-proposal");
       box.dataset.line = first;                 // the proposal as the agent wrote it, so far
       function original() { return box.dataset.line; }
@@ -3032,7 +3034,7 @@
         fetch("/api/chat-notes/append", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Baton-CSRF": opts.csrf || "" },
-          body: JSON.stringify({ scope: scope, folder: folder, text: input.value })
+          body: JSON.stringify(Object.assign({ scope: scope, folder: folder, text: input.value }, hooks.extra || {}))
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) {
             if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
@@ -3054,7 +3056,11 @@
       }
       button(T.notes_keep_global || "Keep for every conversation", "btn small", function () { keep("global"); });
       if (folder) button(T.notes_keep_here || "Keep for this folder", "btn small ghost", function () { keep("project"); });
-      button(T.notes_discard || "Discard", "btn small ghost", function () { forget(original()); box.remove(); });
+      button(T.notes_discard || "Discard", "btn small ghost", function () {
+        forget(original());
+        if (hooks.onDiscard) hooks.onDiscard();
+        box.remove();
+      });
       box.appendChild(row);
       return box;
     }
@@ -3090,6 +3096,8 @@
       include: include,
       split: split,
       renderProposals: renderProposals,
+      // SL: the same card for a `SHIFT-LEFT: nota` line (shift-left.js).
+      noteCard: function (line, hooks) { return card(line, hooks); },
       // What a local model's conversation starts with (agents get it from the server).
       block: function () { return include() && data ? data.block : ""; },
       label: function () { return !include() ? (T.notes_off || "Notes: off") : waiting() ? (T.notes_review || "Notes: review") : (T.notes || "Notes"); },

@@ -76,6 +76,13 @@
     });
   }
   function add(node) { log.appendChild(node); empty.hidden = true; return node; }
+  // SL: a SHIFT-LEFT line's card, drawn once, after the answer (shift-left.js).
+  var SL = window.HuoShiftLeft || null;
+  function slText(s) { return SL ? SL.hide(s) : String(s || ""); }
+  function slCard(id) {
+    if (!SL || !id || log.querySelector('.sl-card[data-sl="' + CSS.escape(id) + '"]')) return;
+    add(SL.card(id, { csrf: csrf, T: T, noteCard: notes.noteCard }));
+  }
   function note(cls, msg) { return toolsView.onNotice(msg, null, cls); }
 
   // The usage limit stopped a turn (GN-116): a card with the reset time, "send at reset" and
@@ -1298,6 +1305,8 @@
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
         if (workers.renderSaved(m)) return;
+        var shifted = /^shift-left:(.+)$/.exec(m.meta || "");
+        if (shifted) { slCard(shifted[1]); return; }
         // Where the context was compacted: "<tokens before> <tokens after>".
         var counts = (m.content || "").split(" ");
         if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
@@ -1320,7 +1329,7 @@
           var saved = BC.createToolsView(b.tools, { T: T, showToolName: true, turn: savedTurn });
           m.tools.forEach(function (ev) { saved.onTool(ev); });
         }
-        var savedParts = notes.split(m.content || "");
+        var savedParts = notes.split(slText(m.content || ""));
         var savedSteps = BC.splitSteps(BC.splitWorkerRequests(savedParts.text, true), true);
         b.body.innerHTML = md(savedSteps.text);
         notes.renderProposals(b.body, savedParts.proposals);
@@ -1430,7 +1439,7 @@
       m.queued = false;
       if (m.thought) { m.bubble.think.hidden = false; m.bubble.thinkText.textContent = m.thought; }
       // A line the agent wrote as a proposed note becomes a card, not text.
-      var parts = notes.split(m.text);
+      var parts = notes.split(slText(m.text));
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
       // A worker request (AO-08) is drawn as its own card from what the server saved.
       var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
@@ -1550,6 +1559,10 @@
     } else if (ev.type === "worker_request") {
       // AO-08: the agent asked for a worker; its card comes from the server.
       workers.requests();
+    } else if (ev.type === "shift_left") {
+      // SL: a SHIFT-LEFT line, kept by the server; nothing is written until the owner clicks.
+      current = null;
+      slCard(ev.id);
     } else if (ev.type === "closed") {
       stopCurrentThink(); closed();
     }
@@ -1698,6 +1711,15 @@
   var attachBar = $("[data-attach-bar]");
   if (attachBar && window.MutationObserver) new MutationObserver(syncSend).observe(attachBar, { childList: true });
   BC.bindComposerKeys(text, ask);
+  // SL: the "Shift left" chip sends a fixed message asking for the protocol on the last
+  // correction; what the owner typed goes with it as the correction.
+  var slBtn = $("[data-shift-left]");
+  if (slBtn) slBtn.addEventListener("click", function () {
+    if (text.disabled) return;
+    var correction = text.value.trim();
+    text.value = T.sl_request + (correction ? "\n\n" + T.sl_correction + "\n" + correction : "");
+    ask();
+  });
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (busy && chat && !hasDraft()) stopTurn();

@@ -73,7 +73,7 @@ from .agents import (
     opencode_models as opencode_models,
 )
 from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, places,
-               preflight, quota_hold, run_record, run_trail, subagents, task_plan, usage_limits)
+               preflight, quota_hold, run_record, run_trail, shift_left, subagents, task_plan, usage_limits)
 from .egress import provider_hosts
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
@@ -1477,19 +1477,38 @@ class Runner:
             if model and not task.model:
                 task.model = model
             task.summary = extract_summary(str(result.get("response") or "")) or extract_summary(output)
+            self._note_shift_left(task, str(result.get("response") or "") or output)
             if record_gemini(self.store.dir, task.model or model, result.get("usage") or {}, "task"):
                 self._log(task, "== Gemini tokens recorded for the Quotas page")
         elif turn_counter is not None:
             # JSON mode escapes the answer's line breaks: the report is read from
             # the decoded text of the last agent message (GN-101).
             task.summary = extract_summary(turn_counter.last_message)
+            self._note_shift_left(task, turn_counter.last_message)
             self._log(task, f"== Turns counted by Baton: {turn_counter.turns} of {turn_counter.cap}")
             if turn_counter.over_cap:
                 raise RuntimeError(turn_counter.cap_message())
         else:
             # Claude Code's stream-json (GN-228) is read as text; other agents' output is text.
-            task.summary = extract_summary(format_task_log(task.agent, output))
+            report_text = format_task_log(task.agent, output)
+            task.summary = extract_summary(report_text)
+            self._note_shift_left(task, report_text)
         return proc
+
+    def _note_shift_left(self, task: Task, output: str) -> None:
+        """SL: keep the SHIFT-LEFT lines of the task's final report (`shift_left.py`). Only
+        the report counts (from its last BATON_SUMMARY_BEGIN on), never an echoed prompt.
+        Nothing is written to any instruction file: a global rule waits for the owner."""
+        try:
+            found = shift_left.parse(shift_left.report_part(output))
+            if not found:
+                return
+            rows = shift_left.ShiftLeftLog(self.store.dir).record(
+                found, source="task", ref=task.id, agent=task.agent, title=task.title, folder=task.repo)
+            if rows:
+                self._log(task, f"== Shift left: {len(rows)} line(s) kept for the owner")
+        except Exception as exc:
+            _logger.warning("Could not keep the shift-left lines of task %s (%s)", task.id, type(exc).__name__)
 
     # ------------------------------------------------------- allowed and did (AO-10)
     def _note_allowed(self, task: Task, cmd: list[str], *, folder: bool, in_container: bool,

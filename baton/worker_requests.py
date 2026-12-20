@@ -376,10 +376,11 @@ def round_id(rid: str) -> str:
 
 # ---------------------------------------------------------------- the chat's answers
 
-def attach(chat: Any, on_answer: Callable[[Any, str], None]) -> None:
+def attach(chat: Any, on_answer: Callable[[Any, str], None], marker: str = FENCE) -> None:
     """Wrap a chat's `emit`: when a turn ends, `on_answer(chat, text)` gets what the agent
-    said in it. Only the chat's own answers pass here: a worker is a task and its output
-    never does. `on_answer` must not raise; it is guarded anyway."""
+    said in it, if it names `marker` (lower case). Only the chat's own answers pass here: a
+    worker is a task and its output never does. `on_answer` must not raise; it is guarded
+    anyway. Shift left (`shift_left.py`) reads its lines through the same wrapper."""
     state = {"text": []}
     orig = chat.emit
 
@@ -389,11 +390,11 @@ def attach(chat: Any, on_answer: Callable[[Any, str], None]) -> None:
             state["text"].append(str(data.get("text") or ""))
         elif event_type in ("done", "error", "closed"):
             text, state["text"] = "".join(state["text"]), []
-            if event_type != "done" or data.get("reason") == "cancelled" or FENCE not in text.lower():
+            if event_type != "done" or data.get("reason") == "cancelled" or marker not in text.lower():
                 return
             try:
                 on_answer(chat, text)
             except Exception as exc:
-                log.warning("Could not read the worker requests of a chat answer (%s)", type(exc).__name__)
+                log.warning("Could not read the %s lines of a chat answer (%s)", marker, type(exc).__name__)
 
     chat.emit = emit

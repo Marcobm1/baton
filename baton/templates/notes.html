@@ -47,6 +47,34 @@
   <noscript><button type="submit" class="btn ghost small">{{ t.notes_open }}</button></noscript>
 </form>
 {% if chosen %}{{ editor('project', here, t.notes_project|format(chosen.label), here_path, chosen.key) }}{% endif %}
+
+{# SL: every SHIFT-LEFT line Huo read (docs/shift-left.md). A line that still waits gets its card. #}
+<article class="detail sl-list" id="shift-left" data-sl-list data-csrf="{{ csrf }}">
+  <h3>{{ t.sl_label }}</h3>
+  {% if not shift_lefts %}<p class="muted small">{{ t.sl_list_empty }}</p>{% else %}
+  <ul class="sl-rows">
+  {% for e in shift_lefts %}
+    <li class="sl-row" data-state="{{ e.state }}">
+      <p class="sl-row-head small muted">
+        <span>{{ e.at }}</span> ·
+        <a href="{{ e.link.href }}">{{ t.sl_from_task if e.source == 'task' else t.sl_from_chat }}{% if e.link.label %}: {{ e.link.label }}{% endif %}</a>
+        {% if e.agent %} · {{ e.agent }}{% endif %}
+        {% if e.link.pr %} · <a href="{{ e.link.pr }}" target="_blank" rel="noopener">{{ t.sl_pr }}</a>{% endif %}
+      </p>
+      {% if e.state == 'proposed' and e.level in ('global', 'nota') %}
+      <div data-sl-card="{{ e.id }}"></div>
+      {% else %}
+      <p class="sl-row-rule"><strong>{{ e.level }}</strong>{% if e.applied_target or e.target %} · <code>{{ e.applied_target or e.target }}</code>{% endif %} · {{ e.applied_rule or e.rule }}</p>
+      <p class="sl-row-state small muted">{{ t.sl_by_agent if e.by == 'agent' else t['sl_' + e.state] }}{% if e.decided_at %} · {{ e.decided_at }}{% endif %}</p>
+      {% if e.repeat %}<p class="sl-repeat warn small">{{ t.sl_repeat|format(e.repeat.level, e.repeat.at) }}</p>{% endif %}
+      {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  {% endif %}
+</article>
 </section>
+<script id="sl-strings" type="application/json">{{ sl_js|tojson }}</script>
 <script src="/static/notes.js?v={{ css_v }}" defer></script>
+<script src="/static/shift-left.js?v={{ css_v }}" defer></script>
 {% endblock %}

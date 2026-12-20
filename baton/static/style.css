@@ -1241,6 +1241,30 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); }
 .note-foot { display: flex; justify-content: space-between; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin-top: .6rem; }
 .note-foot code { word-break: break-all; }
+/* SL: shift-left cards (chat and /notes) and the list on /notes. */
+.sl-card { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--radius-sm);
+  background: var(--panel); padding: .6rem .75rem; display: flex; flex-direction: column; gap: .35rem; margin: .5rem 0; }
+.sl-card.is-finished { border-left-color: var(--muted); }
+.sl-card:has(> .note-proposal) { border: 0; padding: 0; background: transparent; }
+.sl-head { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+.sl-title { font-size: var(--fs-sm); }
+.sl-state.is-waiting { color: var(--warn); }
+.sl-rule, .sl-row-rule { margin: 0; overflow-wrap: anywhere; }
+.sl-target, .sl-origin, .sl-done, .sl-repeat, .sl-error, .sl-file-head, .sl-row-head, .sl-row-state { margin: 0; overflow-wrap: anywhere; }
+.sl-diff { margin: .2rem 0 0; padding: .45rem .55rem; max-height: 14rem; overflow: auto; font: var(--fs-sm)/1.45 var(--mono);
+  color: var(--ink); background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-xs); white-space: pre; }
+.sl-edit { display: flex; flex-direction: column; gap: .35rem; }
+.sl-edit-label { display: flex; flex-direction: column; gap: .2rem; }
+.sl-edit-rule, .sl-edit-target { font: inherit; font-size: var(--fs-base); padding: .35rem .5rem; color: var(--ink);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.sl-edit-rule { width: 100%; resize: vertical; }
+.sl-edit > .btn { align-self: flex-start; }
+.sl-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.sl-list { margin: .8rem 0; padding: 1rem 1.15rem; }
+.sl-list h3 { margin: 0 0 .6rem; font-size: var(--fs-lg); }
+.sl-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .7rem; }
+.sl-row { display: flex; flex-direction: column; gap: .2rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+.sl-row:last-child { border-bottom: 0; padding-bottom: 0; }
 .note-pick { margin: 1.2rem 0 .2rem; }
 .note-pick label { display: flex; flex-direction: column; gap: .3rem; font-size: var(--fs-md); max-width: 28rem; }
 

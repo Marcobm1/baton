@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import queue
 import sys
+import threading
 import uuid
 from pathlib import Path
 
@@ -25,9 +27,26 @@ def send(obj: dict) -> None:
     sys.stdout.flush()
 
 
-def read_msg() -> dict | None:
-    line = sys.stdin.readline()
-    if not line:
+_INBOX: queue.Queue = queue.Queue()
+_EMPTY = object()
+
+
+def _read_stdin() -> None:
+    # A thread, so a "slow" command can wait for a message or a time limit at once
+    # (select() does not work on pipes on Windows).
+    for line in sys.stdin:
+        _INBOX.put(line)
+    _INBOX.put(None)
+
+
+def read_msg(timeout: float | None = None):
+    """The next message; None at the end of input, `_EMPTY` when `timeout` passed first."""
+    try:
+        line = _INBOX.get(timeout=timeout)
+    except queue.Empty:
+        return _EMPTY
+    if line is None:
+        _INBOX.put(None)
         return None
     try:
         return json.loads(line)
@@ -54,7 +73,14 @@ def main() -> None:
     ap.add_argument("--no-session-persistence", action="store_true")
     ap.add_argument("--unsafe-mode", action="store_true")
     ap.add_argument("--dangerously-skip-permissions", action="store_true")
+    # AO-11: what 2.1.330 does (seen live 2026-12-20). `--old-cli` acts like a Claude Code
+    # that knows neither `background_tasks` nor `priority`; `--refuse-background` knows
+    # them but refuses to move a running command.
+    ap.add_argument("--replay-user-messages", action="store_true")
+    ap.add_argument("--old-cli", action="store_true")
+    ap.add_argument("--refuse-background", action="store_true")
     args, _ = ap.parse_known_args()
+    threading.Thread(target=_read_stdin, daemon=True).start()
 
     cwd = Path.cwd()
     session_id = args.resume or f"claude-sess-{uuid.uuid4().hex[:8]}"
@@ -76,6 +102,56 @@ def main() -> None:
                "effort": "medium" if args.effort == "default" else args.effort}
 
     interrupted = False
+    waiting: list[dict] = []     # "Send now" messages not taken yet (`priority: "next"`)
+
+    def replay(m: dict) -> None:
+        if args.replay_user_messages:
+            send({"type": "user", "isReplay": True, "uuid": m.get("uuid") or uuid.uuid4().hex,
+                  "message": m.get("message") or {}, "session_id": session_id})
+
+    def text_of(m: dict) -> str:
+        blocks = ((m.get("message") or {}).get("content") or [])
+        return "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text").strip()
+
+    def answer_control(m: dict) -> str:
+        """Answer a control request that may come mid-turn. Returns its subtype."""
+        req = m.get("request") or {}
+        sub, rid = req.get("subtype"), m.get("request_id", "")
+        if sub == "interrupt":
+            send({"type": "control_response", "response": {
+                "subtype": "success", "request_id": rid, "response": {"still_queued": []}}})
+        elif sub == "background_tasks" and not args.old_cli:
+            if req.get("tool_use_id") == running.get("id") and args.refuse_background:
+                send({"type": "control_response", "response": {
+                    "subtype": "error", "request_id": rid, "error": "Could not background the task"}})
+            else:
+                moved = req.get("tool_use_id") == running.get("id")
+                send({"type": "control_response", "response": {
+                    "subtype": "success", "request_id": rid, "response": {"backgrounded": moved}}})
+                if moved:
+                    running["moved"] = True
+        elif sub == "cancel_async_message" and not args.old_cli:
+            gone = [w for w in waiting if w.get("uuid") == req.get("message_uuid")]
+            for w in gone:
+                waiting.remove(w)
+            send({"type": "control_response", "response": {
+                "subtype": "success", "request_id": rid, "response": {"cancelled": bool(gone)}}})
+        else:
+            send({"type": "control_response", "response": {
+                "subtype": "error", "request_id": rid, "error_code": "unsupported_request",
+                "error": f"Unsupported control request subtype: {sub}"}})
+        return sub
+
+    def mid_turn(m: dict) -> bool:
+        """A message during a turn: a priority one waits, a control request is answered.
+        True for an interrupt."""
+        if m.get("type") == "user" and m.get("priority") and not args.old_cli:
+            waiting.append(m)
+        elif m.get("type") == "control_request":
+            return answer_control(m) == "interrupt"
+        return False
+
+    running: dict = {}
 
     def ask_permission(tool_name: str, tool_input: dict, desc: str, tid: str, blocked: str = "") -> tuple[bool, dict]:
         nonlocal interrupted
@@ -97,11 +173,11 @@ def main() -> None:
             reply = read_msg()
             if reply is None:
                 return False, {}
-            if reply.get("type") == "control_request":
-                req = reply.get("request") or {}
-                if req.get("subtype") == "interrupt":
+            if reply.get("type") in ("control_request", "user"):
+                if mid_turn(reply):
                     interrupted = True
                     return False, {}
+                continue
             if reply.get("type") == "control_response":
                 resp = reply.get("response") or {}
                 if resp.get("request_id") == rid:
@@ -147,18 +223,15 @@ def main() -> None:
                     reply = {"effective": {}, "applied": dict(applied)}
                 send({"type": "control_response",
                       "response": {"subtype": "success", "request_id": rid, "response": reply}})
-            elif req.get("subtype") == "interrupt":
-                send({
-                    "type": "control_response",
-                    "response": {"subtype": "success", "request_id": rid, "response": {}},
-                })
+            else:
+                answer_control(msg)
             continue
 
         if mtype != "user":
             continue
 
-        blocks = ((msg.get("message") or {}).get("content") or [])
-        text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text").strip()
+        replay(msg)
+        text = text_of(msg)
         send({
             "type": "system",
             "subtype": "init",
@@ -239,6 +312,31 @@ def main() -> None:
                     {"type": "tool_result", "tool_use_id": tid, "content": "denied", "is_error": True},
                 ]}})
                 send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Not written."}]}})
+        elif text.startswith("slow "):
+            # AO-11: a shell command that runs until it is moved to the background, is
+            # interrupted, or 20 s pass. A "Send now" message waits for the next model
+            # request, which comes only when the command's call returns.
+            command = text.split(" ", 1)[1].strip()
+            tid = f"toolu_{uuid.uuid4().hex[:6]}"
+            running.clear()
+            running["id"] = tid
+            send({"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "id": tid, "name": "Bash", "input": {"command": command}}]}})
+            while not running.get("moved") and not interrupted:
+                got = read_msg(timeout=20)
+                if got is _EMPTY or got is None:
+                    break
+                interrupted = mid_turn(got) or interrupted
+            moved = running.get("moved")
+            running.clear()
+            if interrupted:
+                send({"type": "user", "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": tid, "content": "interrupted", "is_error": True}]}})
+            else:
+                said = "running in the background" if moved else f"finished: {command}"
+                send({"type": "user", "message": {"content": [
+                    {"type": "tool_result", "tool_use_id": tid, "content": said}]}})
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"Command {said}."}]}})
         elif text.startswith("run "):
             command = text.split(" ", 1)[1].strip()
             tid = f"toolu_{uuid.uuid4().hex[:6]}"
@@ -339,11 +437,22 @@ def main() -> None:
                 "usage": {"input_tokens": 3, "cache_read_input_tokens": cached,
                           "cache_creation_input_tokens": 400, "output_tokens": 97}}})
 
+        if not interrupted:
+            # The next model request takes what waits: echoed, then answered in this turn.
+            while waiting:
+                taken = waiting.pop(0)
+                replay(taken)
+                send({"type": "assistant", "message": {"content": [
+                    {"type": "text", "text": f" Also: {text_of(taken)}."}]}})
         if interrupted:
             # What the real CLI (2.1.x) answers to an interrupt, seen on 2026-11-29.
             interrupted = False
             send({"type": "result", "subtype": "error_during_execution", "is_error": True,
                   "session_id": session_id, "credential_expires_at": "SECRET_CREDENTIAL_EXPIRY_2099"})
+            # A message that waited survives the interrupt and runs next (seen on 2.1.330).
+            for left in waiting:
+                _INBOX.put(json.dumps({k: v for k, v in left.items() if k != "priority"}))
+            waiting.clear()
             continue
         send({
             "type": "result",

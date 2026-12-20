@@ -256,6 +256,33 @@ passed and the first run was red. Every rate with its count and the interval
 
 Check: fixture tasks (a fix round, a flake, a red first run) give exact rates.
 
+Done (2026-12-20, claude-code). `baton/delivery.py` and `/ranking/delivery`, linked from
+Ranking, with a repository filter; rows are agent and model. The unit is the original task:
+its automatic fix round (`fix_of`) is folded into it, never counted as a run. What each
+column reads:
+
+* Merged without a fix round: the task's own PR merged and no task has `fix_of` = its id.
+  Every finished (done or failed) local task counts, so a failed run is a miss.
+* Checks green first time: the first CI outcome in the task's steps, the texts
+  `review_merge.wait_for_tests` writes ("Tests passed on GitHub", "Not merged: the tests
+  failed on GitHub…"). A failure that passed on the one re-run is a flake: green, and
+  counted apart; `flaky.json` also marks one when the steps do not say. Later outcomes,
+  after the reviewer's fixes or a merge round, are not the agent's delivery. No tests on
+  GitHub, or a wait that timed out, is unknown and left out.
+* Reviews that fixed or blocked: `ranking.review_verdict` over the tasks with a verdict.
+* Median time: the task's run plus its fix round's. 5-hour window: their AO-05 shares
+  added, unknown when either has none or it was shared.
+* Said green, was red: of the tasks whose report claims the checks passed, how many had a
+  red first run. The claim is a few word patterns ("12 passed", "all tests pass", "ruff:
+  OK", "las pruebas pasan"), and a report that also gives a failure or says it could not run
+  them is no claim. Only the yes or no is used; no report text reaches the page.
+
+Every rate shows its count and `evidence.interval` (Wilson, 95 %); under five, "not enough
+data". Rows with five tasks or more are ordered by the lower end of the merged rate (so 9
+of 10 goes before 5 of 5) and get a place; the others follow with none. Inbox (untrusted)
+tasks and work folders are left out, as in Evidence. Tests: `tests/test_ao06_delivery.py`,
+which also checks that the step texts are still the ones the runner writes.
+
 ### AO-07
 
 **Plan first, approve on the phone, then run** (J-03; after AO-02). T3 Code runs Claude in

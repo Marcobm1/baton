@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
 - 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.
 - 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.
 - 2026-12-20 (claude): agents and orchestrator plan (five readers); first AO tasks in the map.
@@ -945,6 +946,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-15 (chatgpt): TC-10/11/12 added Team navigation, a three-step composer and opt-in provider suggestions ([details](docs/team-roadmap.md#team-composer)).
 
 ### Done recently
+- 2026-12-20: A running task's agent reports with `baton say progress|decision|milestone`; Huo reads its outbox as hostile input and the task page shows the progress line and "Decisions" ([docs](docs/agents-plan.md#ao-03)).
 - 2026-12-20: A retried orchestration attempt gets the last reviewer's notes (summary, findings, masked end of failed checks, 2,000 characters) in one fenced untrusted block; its row says "Retried with the reviewer's notes" ([docs](docs/agents-plan.md#ao-01)).
 - 2026-12-20: Commits and PRs carry the agent's Summary, Changes (and Checks in the PR) plus "Code +80 −10 · Tests +120", without local paths; the prompt folds under `<details>`. Failed checks link to their job and "Show the end of the log" loads it on demand ([docs](docs/t3code-review-4.md#tl-22)).
 - 2026-12-20: A running task's page shows "4 files · +60 −9 so far" and a folding file list, read from its own worktree at most every 15 s and only while the page is in front ([docs](docs/live-changes.md)).

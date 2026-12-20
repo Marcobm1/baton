@@ -260,6 +260,8 @@
                 <button type="button" class="cc-chip cc-chip-model" data-cc-chip="model" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_model }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="effort" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_effort }}"></button>
                 {% if is_agent %}
+                {# TL-20: what is left of this chat's quota; filled by the page from /api/chat-quota. #}
+                <a class="cc-chip cc-quota" href="/quotas" data-quota-chip hidden></a>
                 <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_mode }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
@@ -273,6 +275,14 @@
                 <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_preset }}"></button>
                 {% endif %}
               </div>
+              {% if is_agent %}
+              {# TL-20: a long conversation whose prompt cache has expired. Never automatic. #}
+              <span class="cc-cold" data-cold-chip role="group" hidden>
+                <span class="cc-cold-text" data-cold-text></span>
+                <button type="button" class="cc-cold-btn" data-cold-compact>{{ t.cold_compact }}</button>
+                <button type="button" class="cc-cold-btn ghost" data-cold-keep>{{ t.cold_keep }}</button>
+              </span>
+              {% endif %}
               <div class="composer-right">
                 {% if is_agent %}<span class="cc-count" data-char-count hidden aria-live="polite"></span>{% endif %}
                 <button type="submit" class="btn cc-send" data-send aria-label="{{ t.chat_send }}" title="{{ t.chat_send }}"><span class="cc-send-icon" aria-hidden="true">{{ icon('send') }}</span><span class="cc-send-text">{{ t.chat_send }}</span></button>

@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_resend, chat_steps, chat_workers, db, quotas
+from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_steps, chat_workers, db, quotas
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import VALID_AGENTS
@@ -85,6 +85,7 @@ def _chat_payload(chat) -> dict:
     info["plan"] = list(getattr(chat, "plan", []))   # the agent's current plan (CH-03)
     # How full its context is and whether it can compact (CH-04).
     info["context"] = chat.context_state()
+    info["cache"] = chat.cache_state()                # TL-20: whether its prompt cache may be cold
     info["goal"] = chat.goal_state()                 # a goal that keeps the agent going (CH-05)
     # GN-193, GN-200: the container (Confirm or All permissions) reaches only its
     # provider, GitHub and the package registries ("allowlist") unless the owner
@@ -117,6 +118,7 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
         last_persisted = start
         plan = None          # the latest plan seen, saved once at the end
         errored = False      # a turn ended in an error and nobody wrote after it (GN-114)
+        cache = None         # TL-20: the last answer's prompt cache, saved once at the end
 
         def flush(meta: str = "") -> None:
             """Save what the agent has said so far in this turn as one message."""
@@ -189,6 +191,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
             elif kind in ("done", "error", "closed"):
                 if kind == "error":
                     errored = True
+                if kind == "done" and ev.get("cache_ttl"):
+                    cache = ev
                 flush(str(ev.get("reason") or "") if kind == "done" else "")
                 if kind == "error" and ev.get("limit"):
                     # The usage-limit card (GN-116) comes back after a reload; the CLI's line is its text.
@@ -203,6 +207,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
             ctx.chat_history.set_plan(tid, plan)
         if errored:
             ctx.chat_history.set_failed(tid, True)
+        if cache is not None:
+            ctx.chat_history.set_cache(tid, cache.get("cache_used"), cache.get("cache_ttl"), cache.get("cache_at"))
         chat._persisted_seq = last_persisted
 
 
@@ -220,6 +226,13 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
     thread = ctx.chat_history.get_thread(thread_id)
     if thread is not None and chat is not None:
         thread["live"] = {**_chat_payload(chat), "after": int(getattr(chat, "_persisted_seq", 0))}
+    if thread is not None:
+        # TL-20: the cold-cache figures, from the live agent when it knows them, else from
+        # the last answer saved with the thread (its agent is closed after 30 idle minutes).
+        live = thread.get("live", {}).get("cache") or {}
+        saved = thread.get("cache") or {}
+        thread["cache"] = live if live.get("ttl") else chat_context.cache_view(
+            saved.get("used"), saved.get("at"), saved.get("ttl"))
     return thread
 
 
@@ -468,6 +481,12 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
             "ctx_compacted_to": t["ctx_compacted_to"], "ctx_compact_failed": t["ctx_compact_failed"],
+            # TL-20: the cold-cache chip and the quota chip.
+            **{key: t[key] for key in (
+                "cold_text", "cold_compact", "cold_keep", "cold_help", "cold_ttl_long", "cold_ttl_short",
+                "qchip_left", "qchip_resets", "qchip_read", "qchip_title", "quota_exhausted")},
+            "qchip_kinds": {kind: t["short_" + kind] for kind in ("5h", "week", "month")},
+            "cold_from": chat_context.COLD_FROM,
             # GN-116: the usage-limit card.
             **{key: t[key] for key in (
                 "limit_title", "limit_resets", "limit_unknown", "limit_send", "limit_scheduled",
@@ -1108,6 +1127,14 @@ def _limit_card(ctx: AppContext, agent: str, text: str, chat: Any | None) -> dic
     # Only a live conversation can send again, and only a message that can be sent as it was.
     info["can_resend"] = bool(chat is not None and chat.alive and chat_limit.last_message(chat))
     return info
+
+
+@router.get("/api/chat-quota")
+async def chat_quota_chip(agent: Literal["claude-code", "codex", "gemini", "opencode"],
+                          model: str = Query("", max_length=200), ctx: AppContext = CTX):
+    """TL-20: the quota chip beside the chat's agent and model ({"chip": null} when unknown)."""
+    windows = await asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home)
+    return JSONResponse({"chip": chat_quota.chip(agent, model, windows)})
 
 
 @router.get("/api/chat-limit")

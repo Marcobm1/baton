@@ -32,7 +32,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, alert_snooze, api_tokens, chat_resend, chat_workers, error_pages, pwa, quotas,
+from . import (__version__, alert_snooze, api_tokens, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
                restart_continue, stored_text, task_card, usage)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
@@ -206,11 +206,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
 
     def chat_quota_left(agent: str, model: str) -> float | None:
         """The least % left among the agent's quota windows, if any is known (for chat goals)."""
-        provider = {"claude-code": "claude", "codex": "codex", "gemini": "gemini"}.get(agent)
-        if agent == "opencode" and model.startswith("opencode-go/"):
-            provider = "opencode"      # a local model through OpenCode uses no quota
+        provider = chat_quota.provider(agent, model)   # a local model through OpenCode uses no quota
         left = [v["left"] for v in quotas.all_windows(settings.data_dir, settings.codex_home)
-                if v["provider"] == provider]
+                if provider and v["provider"] == provider]
         return min(left, default=None)
 
     # GN-99: a small model rewrites each Telegram task report in plain language.

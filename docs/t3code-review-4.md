@@ -509,6 +509,12 @@ reading's age when it is old and a warning style from 90 % used.
 Check: tests with a fake clock and a usage fixture: the chip appears after the lifetime and
 not before; Keep sends as written; the quota chip shows the window of the chat's agent.
 
+Done 2026-12-20: `ContextState.note_cache`/`cache_answered`/`cache_state` (`chat_context.py`),
+the figures on Claude's `done` event and in the new `chat_threads.cache` column, so a closed
+chat still says it; `baton/chat_quota.py` and `GET /api/chat-quota`; the two chips in
+`chat.html`/`agents-chat.js`. Only Claude Code reports its cache, so only it gets the chip.
+Details in [chat-cold-cache.md](chat-cold-cache.md); tests in `tests/test_tl20_cold_cache.py`.
+
 ### TL-21
 
 **"Changes so far" on a running task** (D3). T3 Code lists changed files with line counts

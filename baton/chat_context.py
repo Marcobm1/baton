@@ -20,15 +20,28 @@ And each one compacts by itself, keeping the same session:
 So the session behind a Baton thread is never replaced: it stays resumable,
 and a compaction that fails leaves everything as it was. Baton only starts one
 when the owner clicks; nothing here runs by itself.
+
+TL-20, the cold cache: Claude keeps the start of a conversation in its prompt
+cache for a while after each request (1 hour when the usage block reports
+`ephemeral_1h_input_tokens`, else 5 minutes). After that the next message
+reads the whole conversation again at full price. Baton keeps the time of the
+last answer and that lifetime, so the page can say "May be cold" beside Send
+for a long conversation. Only Claude Code reports its cache this way; the
+other agents get no chip rather than a guess.
 """
 
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 OFFER_AT = 0.8      # the page offers to compact from this share of the window on
 COMPACT_COMMAND = "/compact"
+CACHE_SHORT_S = 300          # Claude's default prompt-cache lifetime
+CACHE_LONG_S = 3600          # with `ephemeral_1h_input_tokens` (a subscription)
+COLD_FROM = 200_000          # tokens: below this a cold cache costs little, so no chip
+_now = time.time             # tests replace it with a fake clock
 
 
 class CompactError(RuntimeError):
@@ -66,6 +79,34 @@ def claude_window(model_usage: Any) -> int:
                 if isinstance(entry, dict)), default=0)
 
 
+def claude_cache_ttl(usage: Any, previous: int = 0) -> int:
+    """The prompt cache's lifetime from one Claude request's `usage`, in seconds.
+
+    A request that wrote to the cache says for how long (`cache_creation`); one that
+    only read it says nothing new, so the lifetime seen before stays."""
+    created = usage.get("cache_creation") if isinstance(usage, dict) else None
+    if isinstance(created, dict):
+        if tokens(created.get("ephemeral_1h_input_tokens")):
+            return CACHE_LONG_S
+        if tokens(created.get("ephemeral_5m_input_tokens")):
+            return CACHE_SHORT_S
+    return previous or CACHE_SHORT_S
+
+
+def cache_view(used: Any, answered_at: Any, ttl: Any, now: float | None = None) -> dict:
+    """What the page needs for the cold-cache chip.
+
+    `left_s` is how long the cache should still be warm (None when unknown), counted
+    here so the page never compares its own clock with the server's; `cold` is True
+    from `COLD_FROM` tokens once the lifetime has passed."""
+    used, ttl = tokens(used), tokens(ttl)
+    at = answered_at if isinstance(answered_at, (int, float)) and not isinstance(answered_at, bool) else 0
+    if not ttl or at <= 0:
+        return {"used": used, "ttl": 0, "left_s": None, "cold": False}
+    left = max(0, round(at + ttl - (_now() if now is None else now)))
+    return {"used": used, "ttl": ttl, "left_s": left, "cold": used >= COLD_FROM and left == 0}
+
+
 class ContextState:
     """Mixin for a chat with `cond`, `busy`, `alive` and `emit`: the meter and compaction."""
 
@@ -77,6 +118,8 @@ class ContextState:
         self.compacting = False
         self._compact_before = 0
         self._compact_done = False
+        self.cache_ttl = 0          # TL-20: seconds, 0 = this agent does not say
+        self.answered_at = 0.0
 
     def set_context(self, used: Any, limit: Any = 0) -> None:
         """Remember the latest figures and tell the page when they change."""
@@ -88,6 +131,24 @@ class ContextState:
 
     def context_state(self) -> dict:
         return {**self.context, "can_compact": self.can_compact(), "compacting": self.compacting}
+
+    # ------------------------------------------------------------ cache (TL-20)
+    def note_cache(self, usage: Any) -> None:
+        """One model request of the conversation itself: its cache lifetime, if it says."""
+        self.cache_ttl = claude_cache_ttl(usage, self.cache_ttl)
+
+    def cache_answered(self) -> dict:
+        """A turn ended: the cache was last refreshed now. Returns the fields its `done`
+        event carries, so the page and the saved thread learn it with no event of its own
+        ({} when this agent does not say)."""
+        if not self.cache_ttl:
+            return {}
+        self.answered_at = _now()
+        return {"cache_used": self.context["used"], "cache_ttl": self.cache_ttl,
+                "cache_at": round(self.answered_at, 1)}
+
+    def cache_state(self, now: float | None = None) -> dict:
+        return cache_view(self.context["used"], self.answered_at, self.cache_ttl, now)
 
     # ------------------------------------------------------------ compact
     def can_compact(self) -> bool:

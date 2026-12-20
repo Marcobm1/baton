@@ -1032,6 +1032,13 @@ STRINGS = {
         "ctx_compacted": "Context compacted. The conversation goes on.",
         "ctx_compacted_to": "Context compacted: {before} → {after} tokens. The conversation goes on.",
         "ctx_compact_failed": "The agent did not compact the conversation. It goes on as it was.",
+        # TL-20: the cold-cache chip beside Send and the quota chip beside the model.
+        "cold_text": "May be cold · {tokens} tokens", "cold_compact": "Compact first", "cold_keep": "Keep",
+        "cold_help": ("Claude's cache of this chat lasts {ttl} after each answer and has expired: "
+                      "the next message rereads it all at full price. Keep sends it as written."),
+        "cold_ttl_long": "1 hour", "cold_ttl_short": "5 minutes",
+        "qchip_left": "{pct} % left", "qchip_resets": "resets {time}", "qchip_read": "read {age} ago",
+        "qchip_title": "{window} · this chat's quota, as its CLI last reported it. Opens Quotas.",
         "ctx_err_compact": "This agent cannot compact the conversation yet.",
         "goal": "Goal", "goal_chip_off": "Goal: off", "goal_chip_on": "Goal · {n}",
         "goal_off": "No goal", "goal_off_desc": "The agent answers and stops, as always.",
@@ -2775,6 +2782,14 @@ STRINGS = {
         "ctx_compacted": "Contexto compactado. La conversación continúa.",
         "ctx_compacted_to": "Contexto compactado: {before} → {after} tokens. La conversación continúa.",
         "ctx_compact_failed": "El agente no ha compactado la conversación. Sigue como estaba.",
+        # TL-20: el aviso de caché fría junto a Enviar y la cuota junto al modelo.
+        "cold_text": "Caché quizá fría · {tokens} tokens", "cold_compact": "Compactar antes",
+        "cold_keep": "Seguir así",
+        "cold_help": ("La caché de Claude dura {ttl} tras cada respuesta y ya caducó: "
+                      "el próximo mensaje relee todo el chat a precio completo. Seguir así lo envía tal cual."),
+        "cold_ttl_long": "1 hora", "cold_ttl_short": "5 minutos",
+        "qchip_left": "queda {pct} %", "qchip_resets": "se restablece {time}", "qchip_read": "leído hace {age}",
+        "qchip_title": "{window} · cuota de este chat, según lo último que dijo su CLI. Abre Cuotas.",
         "ctx_err_compact": "Este agente todavía no puede compactar la conversación.",
         "goal": "Objetivo", "goal_chip_off": "Objetivo: no", "goal_chip_on": "Objetivo · {n}",
         "goal_off": "Sin objetivo", "goal_off_desc": "El agente responde y se para, como siempre.",

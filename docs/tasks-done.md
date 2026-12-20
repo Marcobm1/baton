@@ -407,3 +407,5 @@ to these IDs; agents do not need to read it.
 - [x] [TL-18] 2026-12-20 Nothing secret leaves for Telegram
   [Docs](docs/secret-scrub.md)
 - [x] [TL-19] 2026-12-20 Telegram opens the exact chat; approvals close
+- [x] [TL-20] 2026-12-20 Cold-cache chip and quota left in chat
+  [Docs](docs/chat-cold-cache.md)

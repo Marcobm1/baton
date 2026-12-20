@@ -1,16 +1,83 @@
+// Ctrl+K: jump to a page, project, task or chat, or run an action (TL-08).
+//
+// Rows come from four places: the side navigation, the actions (any control on the page
+// marked data-palette="Label", plus New task, Paper/Night and Mark all seen), the stars
+// and recents in localStorage, and /api/workspace-search. A query that starts with ">"
+// lists actions only. Local rows are ranked by how they match (whole name, prefix, word
+// start, anywhere in the name, in the link, one typo), then by how recently they were
+// chosen; the matched letters are bold. An action row presses the real control, so its
+// two-step guard and its form token stay as they are. Words come from i18n.py through
+// the dialog's data-* attributes.
 (function () {
   "use strict";
+
+  // ------------------------------------------------------------------ ranking (pure)
+  const WHOLE = 0, PREFIX = 1, WORD = 2, INSIDE = 3, LINK = 4, TYPO = 5;
+
+  // A single edit or adjacent transposition, for names of four letters or more.
+  function oneTypo(word, q) {
+    if (q.length < 4 || Math.abs(word.length - q.length) > 1) return false;
+    let i = 0;
+    while (i < q.length && word[i] === q[i]) i++;
+    return word.slice(i+1) === q.slice(i) || word.slice(i) === q.slice(i+1) ||
+      word.slice(i+1) === q.slice(i+1) ||
+      (word[i] === q[i+1] && word[i+1] === q[i] && word.slice(i+2) === q.slice(i+2));
+  }
+
+  // How `title` (and its link) match the lowercased query: {kind, at}, or null.
+  // `at` is where the matched letters start in the title, or -1 when none are shown.
+  function matchOf(title, href, q) {
+    const t = title.toLowerCase();
+    if (t === q) return {kind: WHOLE, at: 0};
+    if (t.startsWith(q)) return {kind: PREFIX, at: 0};
+    let first = t.indexOf(q);
+    for (let i = first; i > 0; i = t.indexOf(q, i + 1)) {
+      if (!/[\p{L}\p{N}]/u.test(t[i - 1])) return {kind: WORD, at: i};
+    }
+    if (first >= 0) return {kind: INSIDE, at: first};
+    if (href && href.toLowerCase().includes(q)) return {kind: LINK, at: -1};
+    return null;
+  }
+
+  function keyOf(item) { return item.href || "action:" + item.title; }
+
+  // The items that match `q`, best first. `recent` lists keys, most recent first: within
+  // one kind of match a recent choice comes first, then the order the items came in.
+  // Typos count only when nothing else matched, as before TL-08.
+  function rank(items, q, recent) {
+    q = q.trim().toLowerCase();
+    const when = new Map((recent || []).map((key, i) => [key, i]));
+    let scored = [];
+    items.forEach((item, i) => {
+      const m = q ? matchOf(item.title, item.href, q) : {kind: WHOLE, at: -1};
+      if (m) scored.push({item, m, i});
+    });
+    if (!scored.length && q) {
+      items.forEach((item, i) => {
+        if (oneTypo(item.title.toLowerCase(), q)) scored.push({item, m: {kind: TYPO, at: -1}, i});
+      });
+    }
+    const age = s => when.has(keyOf(s.item)) ? when.get(keyOf(s.item)) : Number.MAX_SAFE_INTEGER;
+    scored.sort((a, b) => a.m.kind - b.m.kind || age(a) - age(b) || a.i - b.i);
+    return scored.map(s => ({...s.item, at: s.m.at, len: q.length, kind: s.m.kind}));
+  }
+
+  if (typeof module === "object" && module.exports) {   // tests/test_tl08_palette.py
+    module.exports = {rank, matchOf, oneTypo, WHOLE, PREFIX, WORD, INSIDE, LINK, TYPO};
+  }
+  if (typeof document === "undefined") return;
+
+  // ------------------------------------------------------------------ the dialog
   const dialog = document.getElementById("workspace-jump");
   if (!dialog || !dialog.showModal) return;
   const input = dialog.querySelector("input");
   const list = dialog.querySelector("#jump-list");
   const status = dialog.querySelector("[role=status]");
   const labels = dialog.dataset;
-  const es = document.documentElement.lang.startsWith("es");
   const star = document.createElement("button");
   star.type = "button";
-  star.title = es ? "Favorito · Alt + F" : "Favourite · Alt + F";
-  star.setAttribute("aria-label",star.title);
+  star.title = labels.star;
+  star.setAttribute("aria-label", star.title);
   dialog.querySelector(".jump-head").append(star);
   function saved(key) {
     try {
@@ -23,34 +90,109 @@
     try { localStorage.setItem("huo-" + key, JSON.stringify(items)); }
     catch { status.hidden = false; status.textContent = labels.error; }
   }
+  function remembering() {
+    try { return localStorage.getItem("huo-remember") === "1"; } catch { return false; }
+  }
+  function recentActions() {
+    try {
+      const list = JSON.parse(localStorage.getItem("huo-recent-actions") || "[]");
+      return Array.isArray(list) ? list.filter(x => typeof x === "string") : [];
+    } catch { return []; }
+  }
+  // Keys of the last choices, most recent first; empty unless "Remember searches" is on.
+  function recentKeys() {
+    if (!remembering()) return [];
+    return [...recentActions(), ...saved("recent").map(x => x.href)];
+  }
+
   let displayed = [];
   function paintStar() {
-    const on = saved("stars").some(x => x.href === displayed[index]?.href);
-    star.disabled = !displayed[index];
+    const item = displayed[index];
+    const on = !!item?.href && saved("stars").some(x => x.href === item.href);
+    star.disabled = !item?.href;
     star.textContent = on ? "★" : "☆";
     star.setAttribute("aria-pressed", String(on));
   }
   star.onclick = () => {
     const item = displayed[index];
-    if (!item) return;
+    if (!item?.href) return;
+    const entry = {title: item.title, href: item.href};
     const prev = saved("stars"), rest = prev.filter(x => x.href !== item.href);
-    save("stars", rest.length === prev.length ? [item, ...rest] : rest);
+    save("stars", rest.length === prev.length ? [entry, ...rest] : rest);
     paintStar();
     input.focus();
   };
+  function remember(item) {
+    if (!remembering()) return;
+    if (item.href) {
+      save("recent", [{title: item.title, href: item.href},
+        ...saved("recent").filter(x => x.href !== item.href)].slice(0,6));
+    } else {
+      const key = keyOf(item);
+      try {
+        localStorage.setItem("huo-recent-actions",
+          JSON.stringify([key, ...recentActions().filter(x => x !== key)].slice(0,6)));
+      } catch { /* No persistent storage. */ }
+    }
+  }
   list.addEventListener("click", event => {
     const row = event.target.closest("[role=option]");
     if (!row) return;
-    try {
-      if (localStorage.getItem("huo-remember") !== "1") return;
-      const item = displayed[Array.from(list.children).indexOf(row)];
-      save("recent", [item, ...saved("recent").filter(x => x.href !== item.href)].slice(0,6));
-    } catch { /* No persistent storage. */ }
+    const item = displayed[Array.from(list.children).indexOf(row)];
+    if (!item) return;
+    remember(item);
+    if (item.run) {
+      event.preventDefault();
+      item.run();
+    }
   });
+
   const pages = Array.from(document.querySelectorAll("#side-nav a"), a => ({
     title: a.querySelector(".side-text").textContent, href: a.getAttribute("href")
   }));
-  pages.push({title: labels.new, href: "/tasks/new"});
+
+  // A control the owner could press right now: shown, enabled, not inside a closed part.
+  function pressable(el) {
+    return !el.disabled && !el.closest("[hidden], [inert], dialog:not([open])") &&
+      el.getClientRects().length > 0;
+  }
+  // The real control is looked up again when chosen: a live update may have replaced it.
+  function press(el, label) {
+    dialog.close();
+    if (!el.isConnected) {
+      el = Array.from(document.querySelectorAll("[data-palette]"))
+        .find(x => x.dataset.palette === label && pressable(x));
+      if (!el) return;
+    }
+    el.focus();
+    el.click();
+  }
+  function actions() {
+    const found = [], titles = new Set();
+    const add = item => {
+      if (!item.title || titles.has(item.title)) return;
+      titles.add(item.title);
+      found.push({action: true, ...item});
+    };
+    document.querySelectorAll("[data-palette]").forEach(el => {
+      if (dialog.contains(el) || !pressable(el)) return;
+      const title = el.dataset.palette.trim();
+      add({title, detail: labels.here, run: () => press(el, title)});
+    });
+    add({title: labels.new, detail: labels.verb, href: "/tasks/new"});
+    const theme = window.HuoTheme;
+    if (theme) {
+      const night = !theme.dark();
+      add({title: night ? labels.night : labels.paper, detail: labels.verb,
+        run: () => { dialog.close(); theme.apply(night ? "dark" : "light"); }});
+    }
+    const needs = window.HuoNeeds;
+    if (needs && needs.unseen() > 0) {
+      add({title: labels.markAll, detail: labels.verb, run: () => { dialog.close(); needs.markAll(); }});
+    }
+    return found;
+  }
+
   let index = 0, timer, request, revision = 0;
 
   function select(n) {
@@ -63,8 +205,24 @@
     rows[index].scrollIntoView({block: "nearest"});
   }
 
-  function show(items, message) {
-    const old = list.children[index]?.getAttribute("href");
+  // The title with the matched letters in bold (only when they are known to line up).
+  function titleOf(item, q) {
+    const span = document.createElement("span");
+    const text = item.title;
+    let at = item.at, len = item.len;
+    if (at === undefined && q) { at = text.toLowerCase().indexOf(q); len = q.length; }
+    if (at >= 0 && len && text.toLowerCase().length === text.length) {
+      const bold = document.createElement("b");
+      bold.textContent = text.slice(at, at + len);
+      span.append(text.slice(0, at), bold, text.slice(at + len));
+    } else {
+      span.textContent = text;
+    }
+    return span;
+  }
+
+  function show(items, message, q) {
+    const old = list.children[index]?.dataset.key;
     displayed = items;
     list.replaceChildren();
     input.removeAttribute("aria-activedescendant");
@@ -73,12 +231,12 @@
     items.forEach((item, i) => {
       const row = document.createElement("a");
       row.id = "jump-" + i;
-      row.href = item.href;
+      if (item.href) row.href = item.href;
+      row.dataset.key = keyOf(item);
+      if (item.action) row.dataset.run = "";
       row.tabIndex = -1;
       row.setAttribute("role", "option");
-      const title = document.createElement("span");
-      title.textContent = item.title;
-      row.append(title);
+      row.append(titleOf(item, q));
       if (item.detail) {
         const meta = document.createElement("small");
         meta.textContent = item.detail;
@@ -87,7 +245,7 @@
       row.addEventListener("pointermove", () => { if (index !== i) select(i); });
       list.append(row);
     });
-    select(Math.max(0, items.findIndex(x => x.href === old)));
+    select(Math.max(0, items.findIndex(x => keyOf(x) === old)));
   }
 
   function cancel() {
@@ -96,33 +254,30 @@
     if (request) request.abort();
   }
 
+  function unique(items) {
+    return items.filter((x, i) => items.findIndex(y => keyOf(x) === keyOf(y)) === i);
+  }
+
   function search() {
     cancel();
     const mine = revision;
     const raw = input.value.trim();
     const q = raw.replace(/^[>@]\s*/, "").toLowerCase();
-    const local = pages.filter(x => (x.title + " " + x.href).toLowerCase().includes(q));
-    if (!local.length && q.length >= 4) {
-      // A single edit or adjacent transposition for short navigation labels.
-      const close = word => {
-        if (Math.abs(word.length - q.length) > 1) return false;
-        let i = 0;
-        while (i < q.length && word[i] === q[i]) i++;
-        return word.slice(i+1) === q.slice(i) || word.slice(i) === q.slice(i+1) ||
-          word.slice(i+1) === q.slice(i+1) ||
-          (word[i] === q[i+1] && word[i+1] === q[i] && word.slice(i+2) === q.slice(i+2));
-      };
-      local.push(...pages.filter(x => close(x.title.toLowerCase())));
+    const recent = recentKeys();
+    const doing = actions();
+    if (raw.startsWith(">")) {
+      const found = rank(doing, q, recent);
+      return show(found, found.length ? "" : labels.noActions, q);
     }
     if (!q) {
-      const pinned = saved("stars").map(x => ({...x, detail:es ? "★ Favorito" : "★ Favourite"}));
-      const recent = saved("recent").map(x => ({...x, detail:es ? "Reciente" : "Recent"}));
-      const items = [...pinned,...recent,...pages];
-      return show(items.filter((x,i) => items.findIndex(y => x.href === y.href) === i));
+      const pinned = saved("stars").map(x => ({...x, detail: labels.starred}));
+      const lately = remembering() ? saved("recent").map(x => ({...x, detail: labels.recent})) : [];
+      const here = doing.filter(x => x.detail === labels.here);
+      return show(unique([...pinned, ...lately, ...here, ...pages, ...doing]));
     }
-    if (raw.startsWith(">") && local.length) return show(local);
+    const local = rank([...pages, ...doing], q, recent);
     const history = {title: labels.history + " · " + q, href: "/tasks?q=" + encodeURIComponent(q) + "#history"};
-    show(local, labels.wait);
+    show(local, labels.wait, q);
     timer = setTimeout(async () => {
       request = new AbortController();
       const timeout = setTimeout(() => { if (mine === revision) request.abort(); }, 6000);
@@ -137,12 +292,12 @@
         const tasks = data.tasks.map(x => ({title: x.title, detail: x.repo + " · " + x.agent,
           href: "/tasks/" + encodeURIComponent(x.id)}));
         const threads = (data.threads || []).map(x => ({
-          title:x.title || x.agent, detail:"Chat · " + x.agent,
+          title:x.title || x.agent, detail:labels.chat + " · " + x.agent,
           href:"/chat?" + new URLSearchParams({agent:x.agent,thread:x.id})
         }));
-        show([...local, ...projects, ...tasks, ...threads, history]);
+        show(unique([...local, ...projects, ...tasks, ...threads, history]), "", q);
       } catch {
-        if (mine === revision) show([...local, history], labels.error);
+        if (mine === revision) show([...local, history], labels.error, q);
       } finally {
         clearTimeout(timeout);
       }

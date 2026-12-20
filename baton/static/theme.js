@@ -52,6 +52,15 @@
   });
   paint();
   paintThemeColor(current());
+  // TL-08: the Ctrl+K palette (static/workspace-jump.js) switches Paper and Night through this.
+  window.HuoTheme = {
+    apply: apply,
+    dark: function () {
+      var theme = current();
+      return theme === "dark" || (theme === "auto" && !!window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+    }
+  };
 
   // Pulsing dots pause while the tab is hidden.
   function markHidden() { if (document.hidden) d.setAttribute("data-tab-hidden", ""); else d.removeAttribute("data-tab-hidden"); }

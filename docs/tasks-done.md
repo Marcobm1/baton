@@ -387,3 +387,5 @@ to these IDs; agents do not need to read it.
 - [x] [TL-04] 2026-12-20 Overlays that move and phone sheets
   [Plan](docs/t3code-review-4.md#tl-04)
   Recommended: claude-code, opus, high
+- [x] [TL-03] 2026-12-20 Build id and "New version, Reload"
+- [x] [TL-08] 2026-12-20 The Ctrl+K palette becomes the action layer

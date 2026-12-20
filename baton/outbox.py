@@ -17,6 +17,9 @@ time is ignored.
 
 Only for a plain local task in a worktree: never a work folder, an inbox
 (untrusted) task or a sandboxed (managed policy) task.
+
+AO-04: `baton ask` drops a question file in the same folder; the follower hands it
+to the task's `task_questions.Desk`, which writes the answer back (`task_questions.py`).
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Iterator
 
+from . import task_questions
 from .secret_scrub import scrub
 
 log = logging.getLogger(__name__)
@@ -81,9 +85,10 @@ def _quoted(path: str) -> str:
 
 
 def prompt_rule(command: str) -> str:
-    """The one sentence the task prompt gets in place of 'Prefix progress updates…'."""
+    """What the task prompt gets in place of 'Prefix progress updates…' (AO-03, and AO-04's ask)."""
     return (f'Report progress with `{command} say progress "…" --pct 40`, and each decision or '
-            f'milestone with `{command} say decision "…"` or `{command} say milestone "…"`.')
+            f'milestone with `{command} say decision "…"` or `{command} say milestone "…"`. '
+            + task_questions.prompt_rule(command))
 
 
 # ------------------------------------------------------------------ the agent's side
@@ -106,6 +111,17 @@ def write(kind: str, text: str, pct: int | None = None, *, folder: str | None = 
     record = {"kind": kind, "text": _cut(text, TEXT_MAX)}
     if pct is not None and kind == "progress":
         record["pct"] = pct
+    return drop(record, str(root))
+
+
+def drop(record: dict, folder: str | None = None) -> Path:
+    """Write one JSON file into the outbox under Baton's name shape. Raises ValueError."""
+    folder = os.environ.get(ENV, "") if folder is None else folder
+    if not folder:
+        raise ValueError(f"{ENV} is not set: this only works inside a Baton task.")
+    root = Path(folder)
+    if not root.is_dir():
+        raise ValueError(f"{ENV} does not name a folder.")
     name = f"{time.time_ns()}-{secrets.token_hex(4)}.json"
     tmp = root / f".{name}.tmp"
     # Written under another name first, so Baton never reads half a file.
@@ -141,6 +157,8 @@ def parse(raw: bytes) -> dict | None:
         value = json.loads(raw.decode("utf-8"))
     except ValueError:        # also UnicodeDecodeError
         return None
+    if isinstance(value, dict) and value.get("kind") == task_questions.KIND:
+        return task_questions.parse(value)       # AO-04
     if not isinstance(value, dict) or value.get("kind") not in KINDS or not isinstance(value.get("text"), str):
         return None
     text = clean_text(value["text"])
@@ -165,8 +183,9 @@ class Follower:
     the task log (the limits reached, files ignored)."""
 
     def __init__(self, root: Path, task, save: Callable, note: Callable[[str], None] = lambda _t: None,
-                 *, interval: float = INTERVAL) -> None:
+                 *, interval: float = INTERVAL, questions: task_questions.Desk | None = None) -> None:
         self.root = Path(root)
+        self._questions = questions     # AO-04: where `baton ask` questions go (None: ignored)
         self._real = os.path.realpath(self.root)
         self._task = task
         self._save = save
@@ -187,7 +206,11 @@ class Follower:
         self._done.set()
         if self._thread.ident is not None:      # started
             self._thread.join(timeout=10)
+        if self._questions is not None:
+            self._questions.closing()           # the agent is gone: nobody waits for an answer
         self.read()
+        if self._questions is not None:
+            self._questions.close()
         if self.ignored:
             self._note(f"== Agent reports: {self.ignored} file(s) in the outbox were not valid and were ignored")
 
@@ -195,6 +218,8 @@ class Follower:
         while not self._done.wait(self._interval):
             try:
                 self.read()
+                if self._questions is not None:
+                    self._questions.tick()
             except Exception as exc:
                 log.warning("Reading a task's outbox failed: %s", type(exc).__name__)
 
@@ -219,6 +244,11 @@ class Follower:
             for entry in entries:
                 if entry.name == ".gitignore":
                     continue        # Baton's own file
+                if entry.name.endswith(task_questions.SUFFIX + ".tmp"):
+                    continue        # an answer Baton is writing (AO-04)
+                if entry.name.endswith(task_questions.SUFFIX):
+                    self._seen.add(entry.name)      # an answer Baton wrote: for the agent, not a report
+                    continue
                 if entry.name.startswith(".") and entry.name.endswith(".tmp"):
                     pending += 1    # `baton say` may still be writing it: looked at again next time
                     if len(self._seen) + pending >= SEEN_MAX:
@@ -228,6 +258,12 @@ class Follower:
                     continue
                 self._seen.add(entry.name)
                 report = self._take(entry)
+                if report is not None and report["kind"] == task_questions.KIND:
+                    if self._questions is None:
+                        self.ignored += 1
+                    else:
+                        self._questions.add(entry.name[:-len(".json")], report)
+                    continue
                 if report is None:
                     self.ignored += 1
                 else:
@@ -268,16 +304,25 @@ class Follower:
 
 @contextmanager
 def session(env: dict, worktree: Path, task, save: Callable, note: Callable[[str], None] = lambda _t: None,
-            *, interval: float = INTERVAL) -> Iterator[dict]:
-    """Make the outbox in `worktree`, follow it while the caller runs the agent, remove it."""
+            *, interval: float = INTERVAL,
+            on_question: Callable[[object, dict, str], None] | None = None) -> Iterator[dict]:
+    """Make the outbox in `worktree`, follow it while the caller runs the agent, remove it.
+
+    AO-04: the task's questions are answerable (`task_questions.answer`) while it runs."""
     root = Path(tempfile.mkdtemp(prefix=PREFIX, dir=worktree)).absolute()
     (root / ".gitignore").write_text("*\n", encoding="ascii")
-    follower = Follower(root, task, save, note, interval=interval).start()
+    desk = task_questions.Desk(root, task, save, note, on_question)
+    task_questions.register(task.id, desk)
+    follower = Follower(root, task, save, note, interval=interval, questions=desk).start()
     try:
         yield {**env, ENV: str(root)}
     finally:
         try:
-            follower.finish()
+            try:
+                follower.finish()
+            finally:
+                task_questions.unregister(task.id, desk)
+                desk.close()
         finally:
             remove(root)
 

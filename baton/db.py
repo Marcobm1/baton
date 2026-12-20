@@ -594,6 +594,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "reports" not in cols:
         # AO-03: what the agent reported with `baton say` while it ran (JSON list; "" = none).
         conn.execute("ALTER TABLE tasks ADD COLUMN reports TEXT NOT NULL DEFAULT ''")
+    if "questions" not in cols:
+        # AO-04: what the agent asked the owner with `baton ask` (JSON list; "" = none).
+        conn.execute("ALTER TABLE tasks ADD COLUMN questions TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
                  "WHERE recurring != ''")
     rt_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_templates)")}

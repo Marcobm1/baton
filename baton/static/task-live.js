@@ -61,6 +61,8 @@
   if (initialStatus !== "queued" && initialStatus !== "running") return;
 
   const noStep = root.dataset.noStep || "";
+  // AO-04: questions from the agent are drawn by the server; a new or settled one reloads.
+  const questionsSig = root.dataset.questionsSig || "";
   const noProgress = root.dataset.noProgress || "";
 
   const statusEl = document.getElementById("task-status");
@@ -433,6 +435,15 @@
       return;
     }
     lastStatus = data.status || lastStatus;
+    if ("questions_sig" in data && (data.questions_sig || "") !== questionsSig) {
+      // Not while he is typing an answer: the next update tries again.
+      const typing = document.activeElement && document.activeElement.closest &&
+        document.activeElement.closest("#task-questions");
+      if (!typing) {
+        reload();
+        return;
+      }
+    }
 
     if (lastStepEl && "last_step" in data) {
       lastStepEl.textContent = data.last_step || noStep;

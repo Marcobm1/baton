@@ -369,6 +369,40 @@ def cmd_say(args) -> int:
     return 0
 
 
+def cmd_ask(args) -> int:
+    """AO-04: ask the owner from inside a running task and print the answer.
+
+    Exit 0 with the answer, or with the default when none came in time; with no
+    default it prints "pending" (exit 0 too: the agent decides how to go on).
+    Exit 1 when refused (five a task) or the task ended; 2 for a bad question."""
+    from . import task_questions
+
+    try:
+        wait = task_questions.parse_wait(args.wait) if args.wait else task_questions.WAIT_DEFAULT
+        how, text = task_questions.ask(" ".join(args.text), args.option or [], args.default or "", wait)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"Could not write the question ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    if how == "answered":
+        print(text)
+        return 0
+    if how == "default":
+        print("No answer in time; using the default.", file=sys.stderr)
+        print(text)
+        return 0
+    if how == "pending":
+        print("No answer in time and no default: decide yourself or stop and explain.", file=sys.stderr)
+        print("pending")
+        return 0
+    print(f"Not asked: {text}" if how == "refused" and text else "Not asked: the task is ending.",
+          file=sys.stderr)
+    print(how)
+    return 1
+
+
 def cmd_statusline(args) -> int:
     from .statusline import main
 
@@ -613,6 +647,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("text", nargs="+", help="one line for the owner")
     p.add_argument("--pct", type=int, default=None, help="progress only: how far along, 0-100")
     p.set_defaults(fn=cmd_say)
+
+    p = sub.add_parser("ask", help="from inside a Baton task: ask the owner and wait for the answer")
+    p.add_argument("text", nargs="+", help="the question, one line")
+    p.add_argument("--option", action="append", help="one choice he can tap (repeat, at most 6)")
+    p.add_argument("--default", default="", help="what to print when no answer comes in time")
+    p.add_argument("--wait", default="", help="how long to wait: 90s or 8m (5s to 10m; default 5m)")
+    p.set_defaults(fn=cmd_ask)
 
     p = sub.add_parser("statusline", help="Claude Code status line command (records quota)")
     p.set_defaults(fn=cmd_statusline)

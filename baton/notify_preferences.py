@@ -12,6 +12,8 @@ DEFAULT_ZONE = "Europe/Madrid"
 _CLOCK = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 _REPO = re.compile(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+")
 SUBAGENT_THRESHOLD = 3      # `subagents.DEFAULT_THRESHOLD`; this module stays free of Baton imports
+# TL-14: how long a chat approval or question waits for him (minutes); 10 = `PERMISSION_TIMEOUT`.
+APPROVAL_MINUTES = (10, 60, 240)
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,7 @@ class NotificationPreferences:
     muted_until: str = ""       # timed mutes, one "owner/repo <unix seconds>" per line (GN-158)
     # GN-228: a second subagent notice when a task runs more than this many at once.
     subagent_threshold: int = SUBAGENT_THRESHOLD
+    approval_minutes: int = APPROVAL_MINUTES[0]
 
     def __post_init__(self) -> None:
         if self.task_mode not in TASK_MODES:
@@ -50,6 +53,17 @@ class NotificationPreferences:
         if (isinstance(self.subagent_threshold, bool) or not isinstance(self.subagent_threshold, int)
                 or not 1 <= self.subagent_threshold <= 50):
             raise ValueError("ntf_invalid_threshold")
+        if isinstance(self.approval_minutes, bool) or self.approval_minutes not in APPROVAL_MINUTES:
+            raise ValueError("ntf_invalid_approval")
+
+    @property
+    def approval_seconds(self) -> float:
+        """How long a new approval waits before it is denied (TL-14)."""
+        return float(self.approval_minutes * 60)
+
+    def clock(self, moment: float) -> str:
+        """HH:MM of a unix time in his zone, for "Valid until" in a message."""
+        return datetime.fromtimestamp(moment, ZoneInfo(self.quiet_zone)).strftime("%H:%M")
 
     def allows_task(self, status: str, repo: str) -> bool:
         selected = self.task_mode == "all" or (self.task_mode == "failures" and status == "failed")

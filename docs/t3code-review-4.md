@@ -369,6 +369,17 @@ passed as `permission_timeout`. The command is still shown again when he presses
 Check: tests: the message carries the time for each setting; the timer uses the chosen
 value; the default is unchanged.
 
+Done (2026-12-20): `NotificationPreferences.approval_minutes` (10, 60 or 240; saved rows
+without it read as 10) with `approval_seconds` and `clock()` in his quiet-hours zone. The
+setting sits in the notification form on /machines; saving it calls
+`AgentChats.set_permission_timeout` and `LocalHarnessManager.set_permission_timeout`, which
+also update open chats and running local turns (a request already waiting keeps the end it
+showed), and `web.py` applies the saved value at start. The chat card already showed
+"Denied automatically at HH:MM" (GN-83); now the Telegram approval and question texts end
+with "Valid until HH:MM", and the local AI's reminder carries its `expires` too. The form
+shows only once a notification channel is set up, as the rest of it does.
+Tests: `tests/test_tl14_approval_time.py`.
+
 ### TL-15
 
 **Run his named checks from the task page** (G7). `named_checks.py` runs commands the owner

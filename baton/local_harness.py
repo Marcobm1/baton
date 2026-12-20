@@ -1307,7 +1307,7 @@ class HarnessRun:
         folder_label: str = "",
         permission_timeout: float = PERMISSION_TIMEOUT,
         notify_delay: float = PERMISSION_NOTIFY_DELAY,
-        on_permission_wait: Callable[[str, str, str], None] | None = None,
+        on_permission_wait: Callable[..., None] | None = None,
         tools: ToolRegistry | None = None,
         command_sandbox: CommandSandbox | None = None,
         plan: list[dict[str, str]] | None = None,
@@ -1395,6 +1395,7 @@ class HarnessRun:
                             f"local:{self.model_name}",
                             self.folder_label or "Internet",
                             title[:120],
+                            expires=perm.expires,      # "Valid until" in the message (TL-14)
                         )
                     except Exception as exc:
                         _log.warning("Approval reminder hook failed (%s)", type(exc).__name__)
@@ -1466,7 +1467,7 @@ class LocalHarnessManager:
     def __init__(
         self,
         *,
-        on_permission_wait: Callable[[str, str, str], None] | None = None,
+        on_permission_wait: Callable[..., None] | None = None,
         permission_timeout: float = PERMISSION_TIMEOUT,
         notify_delay: float = PERMISSION_NOTIFY_DELAY,
         search_url: str = "",
@@ -1532,6 +1533,13 @@ class LocalHarnessManager:
     def get(self, run_id: str) -> HarnessRun | None:
         with self._lock:
             return self._runs.get(run_id)
+
+    def set_permission_timeout(self, seconds: float) -> None:
+        """TL-14: how long the next approval waits, in new and running turns alike."""
+        with self._lock:
+            self.permission_timeout = float(seconds)
+            for run in self._runs.values():
+                run.permission_timeout = float(seconds)
 
     def finish(self, run_id: str) -> None:
         with self._lock:

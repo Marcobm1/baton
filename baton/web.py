@@ -225,10 +225,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # The owner's own tools: off until he enables each one on /tools.
     user_tools = UserTools(settings.data_dir, builtin=HARNESS_TOOLS.names())
     local_harness = LocalHarnessManager(
-        on_permission_wait=lambda agent_label, folder, title: notifier.notify_permission({
+        on_permission_wait=lambda agent_label, folder, title, expires=None: notifier.notify_permission({
             "agent_label": agent_label,
             "folder": folder,
             "title": title,
+            "expires": expires,
         }),
         owner_tools=user_tools.enabled,
         # GN-181: approved commands run in a no-network container from this image.
@@ -237,6 +238,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         brave_api_key=settings.brave_api_key,
         tavily_api_key=settings.tavily_api_key,
     )
+    # TL-14: how long an approval waits is his setting beside the notification settings.
+    approval_seconds = notifier.preferences.approval_seconds
+    agent_chats.set_permission_timeout(approval_seconds)
+    local_harness.set_permission_timeout(approval_seconds)
     chat_history = ChatHistory(settings.data_dir)
     # GN-139: Allow once / Deny from the Telegram reminder (outbound long polling only).
     telegram_approvals = None

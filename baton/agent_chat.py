@@ -945,6 +945,14 @@ class AgentChats:
         with self._lock:
             return self._chats.get(chat_id)
 
+    def set_permission_timeout(self, seconds: float) -> None:
+        """TL-14: how long the next approval waits, in new and open conversations alike
+        (a request already waiting keeps the time it showed)."""
+        with self._lock:
+            self.permission_timeout = float(seconds)
+            for chat in self._chats.values():
+                chat.permission_timeout = float(seconds)
+
     def open_chats(self) -> list[Any]:
         """The conversations open right now (a snapshot)."""
         with self._lock:

@@ -770,6 +770,18 @@ class Notifier:
         waiting = any(str(getattr(t, "id", "")) not in continued for t in shown)
         self.send_async(title, body, severity="bad" if waiting else "warn")
 
+    def _valid_until(self, info: dict[str, Any]) -> str:
+        """TL-14: "Valid until 14:12" in his zone, or "" when the request carries no end."""
+        expires = info.get("expires")
+        if isinstance(expires, bool) or not isinstance(expires, (int, float)) or expires <= 0:
+            return ""
+        try:
+            clock = self.preferences.clock(float(expires))
+        except (ValueError, OverflowError, OSError) as exc:
+            _log.warning("Could not format the approval end time (%s)", type(exc).__name__)
+            return ""
+        return f"Válido hasta las {clock}." if self.lang == "es" else f"Valid until {clock}."
+
     def format_permission(self, info: dict[str, Any], *, buttons: bool = False) -> tuple[str, str]:
         es = self.lang == "es"
         agent = str(info.get("agent_label") or info.get("agent") or "Agent")
@@ -797,6 +809,9 @@ class Notifier:
                 if es else
                 f"Open /chat in {self.app_name} to allow or deny before it times out."
             )
+        until = self._valid_until(info)
+        if until:
+            lines.append(until + (" Después se deniega sola." if es else " Then it is denied."))
         return title, "\n".join(lines)
 
     def format_question(self, info: dict[str, Any]) -> tuple[str, str]:
@@ -816,6 +831,7 @@ class Notifier:
             if es else
             f"Answer at {self.public_url or LOCAL_URL}/chat before it times out; it is never answered for you."
         )
+        lines.append(self._valid_until(info))
         return title, "\n".join(line for line in lines if line)
 
     def notify_permission(self, info: dict[str, Any]) -> None:

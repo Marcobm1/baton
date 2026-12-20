@@ -614,24 +614,52 @@ class Notifier:
         title, body = self.format_subagents(task, info)
         self.send_async(title, body, severity="warn")
 
-    def format_interrupted(self, tasks: list[Any]) -> tuple[str, str]:
-        """GN-153: one line for every task a restart cut, instead of one failure each."""
+    @staticmethod
+    def _titles(tasks: list[Any]) -> str:
+        out = ", ".join(f"«{str(getattr(t, 'title', '') or '')[:60]}»" for t in tasks[:3])
+        return out + (f" (+{len(tasks) - 3})" if len(tasks) > 3 else "")
+
+    def format_interrupted(self, tasks: list[Any], continued: dict[str, Any] | None = None) -> tuple[str, str]:
+        """GN-153: one line for every task a restart cut, instead of one failure each.
+        TL-13: `continued` maps the ones Huo continued by itself to their continuation;
+        the line names them, and what is left for the owner."""
         es = self.lang == "es"
+        continued = continued or {}
         n = len(tasks)
-        titles = ", ".join(f"«{str(getattr(t, 'title', '') or '')[:60]}»" for t in tasks[:3])
-        if n > 3:
-            titles += f" (+{n - 3})"
-        title = (f"⏸ {self.app_name} · Interrumpidas por un reinicio" if es
-                 else f"⏸ {self.app_name} · Interrupted by a restart")
+        going = [t for t in tasks if str(getattr(t, "id", "")) in continued]
+        left = [t for t in tasks if str(getattr(t, "id", "")) not in continued]
+        if left:
+            title = (f"⏸ {self.app_name} · Interrumpidas por un reinicio" if es
+                     else f"⏸ {self.app_name} · Interrupted by a restart")
+        else:
+            title = (f"▶ {self.app_name} · Continúa tras un reinicio" if es
+                     else f"▶ {self.app_name} · Continuing after a restart")
         if es:
             what = "1 tarea se cortó" if n == 1 else f"{n} tareas se cortaron"
-            line = (f"{what} al pararse {self.app_name} (reinicio, actualización o PC en suspensión): "
-                    f"{titles}. Continúa desde la rama en la página de la tarea.")
+            line = f"{what} al pararse {self.app_name} (reinicio, actualización o PC en suspensión): {self._titles(tasks)}."
+            if not going:
+                line += " Continúa desde la rama en la página de la tarea."
+            elif not left:
+                line += f" {self.app_name} {'la continúa' if n == 1 else 'las continúa'} desde su rama."
+            else:
+                line += (f" Sigue sola desde su rama: {self._titles(going)}. Esperan por ti (continúa desde "
+                         f"la rama en la página de la tarea): {self._titles(left)}.")
         else:
             what = "1 task was cut" if n == 1 else f"{n} tasks were cut"
             line = (f"{what} when {self.app_name} stopped (a restart, an update or the PC sleeping): "
-                    f"{titles}. Continue from the branch on the task's page.")
-        url = self.task_url(tasks[0]) if n == 1 else f"{self.public_url or LOCAL_URL}/tasks?status=failed"
+                    f"{self._titles(tasks)}.")
+            if not going:
+                line += " Continue from the branch on the task's page."
+            elif not left:
+                line += f" {self.app_name} continues {'it from its' if n == 1 else 'them from their'} branch."
+            else:
+                line += (f" Going on from its branch by itself: {self._titles(going)}. Waiting for you "
+                         f"(continue from the branch on the task's page): {self._titles(left)}.")
+        base = self.public_url or LOCAL_URL
+        if left:
+            url = self.task_url(left[0]) if len(left) == 1 else f"{base}/tasks?status=failed"
+        else:
+            url = self.task_url(continued[str(getattr(going[0], "id", ""))]) if n == 1 else f"{base}/tasks"
         return title, f"{line}\n{url}"
 
     def format_flaky(self, entry: dict[str, Any]) -> tuple[str, str]:
@@ -728,16 +756,19 @@ class Notifier:
         title, body = self.format_flaky(entry)
         self.send_async(title, body, severity="warn")
 
-    def notify_interrupted(self, tasks: list[Any]) -> None:
-        """After a restart, the tasks `Runner.recover()` marked interrupted, in one message."""
+    def notify_interrupted(self, tasks: list[Any], continued: dict[str, Any] | None = None) -> None:
+        """After a restart, the tasks `Runner.recover()` marked interrupted, in one message,
+        with the ones TL-13 continued by itself (`continued`: interrupted id -> continuation)."""
         if not self.configured or not self.notify_tasks:
             return
         prefs = self.preferences
         shown = [t for t in tasks if prefs.allows_task("failed", str(getattr(t, "repo", "") or ""))]
         if not shown:
             return
-        title, body = self.format_interrupted(shown)
-        self.send_async(title, body, severity="bad")
+        continued = continued or {}
+        title, body = self.format_interrupted(shown, continued)
+        waiting = any(str(getattr(t, "id", "")) not in continued for t in shown)
+        self.send_async(title, body, severity="bad" if waiting else "warn")
 
     def format_permission(self, info: dict[str, Any], *, buttons: bool = False) -> tuple[str, str]:
         es = self.lang == "es"

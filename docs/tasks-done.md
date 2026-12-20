@@ -399,3 +399,4 @@ to these IDs; agents do not need to read it.
   [Plan](docs/t3code-review-4.md#tl-11)
   Recommended: claude-code, opus, high
 - [x] [TL-12] 2026-12-20 Toasts that wait, Undo, tab state
+- [x] [TL-13] 2026-12-20 A task cut by a restart goes on alone

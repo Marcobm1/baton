@@ -337,6 +337,24 @@ Check: tests with a fake clock: one interrupted task gives one follow-up; a thir
 interruption in 30 minutes gives none; the excluded kinds give none; the switch off gives
 none.
 
+Built 2026-12-20: `baton/restart_continue.py`. At start-up `web.py` calls `recover()` and then
+`restart_continue.queue()`, which builds the same follow-up as the task page's button (the
+shared `next_step.followup_context` plus the "continue" reply, and one more sentence: check
+first whether the step already happened) with `start_from = "interrupted:<id>"`, the same
+agent, model, effort, priority and map item, first in its priority. It is only queued
+(`submit_batch(start=False)`): the lifespan's `dispatch()` starts it, as for any task queued
+before the restart. The chain is followed back through `start_from`; runs Huo queued itself
+carry a step ("Queued by Baton to continue a run a restart cut"), and two of them in the last
+30 minutes stop a third. Left for the owner: inbox, policy and work-folder tasks; a run whose
+cancel was pressed (`Runner.cancel` now saves a "Cancel requested by the owner" step at once,
+so a restart before the thread saves "cancelled" is recognised); an agent under a usage-limit
+hold; a run whose worktree or local clone is gone (the follow-up would start from scratch).
+The interrupted run gets a step naming its continuation, so its page offers "Open the
+continuation" instead of a second "Continue from the branch". The phone gets one line: all
+continued ("▶ Continuing after a restart", warn), or which went on and which wait (bad). The
+switch is a `meta` value (`restart_continue`, "1" unless turned off) on `/machines`. Tests:
+`tests/test_tl13_restart_continue.py`.
+
 ### TL-14
 
 **Approvals say when they end, and he chooses how long** (E8). A chat approval waits 600 s

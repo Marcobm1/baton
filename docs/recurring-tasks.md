@@ -1,8 +1,8 @@
 # Recurring tasks (TL-16, 2026-12-20)
 
 Marco approved recurring tasks on 2026-12-20 (G2 in [t3code-review-4.md](t3code-review-4.md#tl-16)).
-This is part 1: templates and the schedule. Part 2 (TL-17) adds an "only if" check, Run now
-and a weekly cap.
+Part 1 (TL-16) is templates and the schedule; part 2 (TL-17, below) adds an "only if" check,
+Run now, a weekly cap and the fold of no-change runs on Tasks.
 
 ## What he sees
 
@@ -59,7 +59,65 @@ without a clone leaves a `refused` line instead of a task, once per slot.
 The SQLite table `recurring_templates` (`db.py`) and the column `tasks.recurring`. Weekdays are
 digits `0` (Monday) to `6`; the time is `HH:MM`. At most 50 templates.
 
+## Part 2: conditions, Run now and the weekly cap (TL-17, 2026-12-20)
+
+**Only if.** A template may name one check from his `named-checks.json` (Baton's data folder,
+the same file as the task page's checks, `docs/named-checks.md`) for its repository. The form
+offers only the names listed there for that repository, and the save refuses any other; never
+free text and never a file from the repository. At each slot, after the missed, busy and cap
+rules, Huo reads the file again, finds the check and runs it in the repository's **local
+clone** with `TaskChecks.run_in_folder`: the Docker sandbox when it is ready (read-only mount,
+no network), otherwise this computer, never through a shell, with the check's own time limit.
+Exit 0 queues the task; anything else (a failure, a time-out, a check that could not start) is
+one `skipped` line in the template's history ("has-work failed (exit 1, this computer)"), with
+no notice and no agent. A name that is no longer listed, or a broken file, is a `refused` line.
+
+The check runs in a **thread of its own**, so the minute tick never waits for it (a check may
+take up to an hour). While it runs the slot is marked `checking` and the template counts as
+busy: the next slot and Run now wait. A restart in the middle loses that slot (it stays
+"checking" on the page until the next one).
+
+**Most per week** (default 7, 1 to 50): the tasks the template queued since Monday 00:00 in his
+zone, scheduled or by Run now. When it is reached, the next slot is a `capped` line and Run now
+is refused. A skipped or capped slot is not a run.
+
+**Run now** (a button per template) queues the task at once. It ignores the days, the time,
+the switch and the condition: he is there and pressed it, and a check he wants first is one
+press away on the task page. It keeps the weekly cap and "one run at a time". Its task id ends
+in `-now`, so it never meets a scheduled slot's id, and it leaves the schedule alone (the next
+slot still runs).
+
+**History.** Every handled slot and every Run now leaves one line in `recurring_runs` (queued,
+busy, missed, capped, skipped or refused, with the reason). The page shows the newest one under
+the template and the last 10 under "History"; lines older than 35 days are dropped, and
+deleting a template deletes its lines. The weekly cap counts the `queued` lines.
+
+**No-change runs fold on Tasks.** On a page of the history, the runs of one template that ended
+with no changes show as one row, the newest, with "+N earlier with no changes" beside its
+"Recurring" chip (`recurring.fold_no_changes`). The fold is per page; the status chips still
+count every task.
+
+### Why these choices
+
+- **The local clone, not a new worktree**: the condition decides whether to spend an agent, so
+  it must be cheap; a worktree would cost a fetch and a checkout per slot. In the sandbox the
+  clone is mounted read-only.
+- **The same place rule as the task page's checks** (sandbox when ready, else this computer):
+  one rule for every named check. A condition that needs the network works only on this
+  computer; the history line says where it ran.
+- **The cap counts runs, not slots**: it is there to limit what the template spends.
+
 ## Tests
+
+`tests/test_tl17_recurring_conditions.py` (TL-17), with an injected clock and a fake check
+runner: a failing condition queues nothing and runs no agent, once per slot; a passing one
+queues; an unlisted check, a broken file and a check that cannot run queue nothing; the check
+runs beside the tick and blocks Run now meanwhile; the cap stops the eighth run of a week and a
+new week has room; a capped slot runs no check; Run now ignores the days, time, switch and
+condition but not the cap or a run still queued; the history is pruned and deleted with its
+template; an older database gains the new columns; `run_in_folder` picks the sandbox or this
+computer; no-change runs fold; the page saves a condition and a cap, refuses bad ones, and Run
+now queues.
 
 `tests/test_tl16_recurring.py`, all with an injected clock: one task per slot (and its fields);
 10 minutes late still runs, 11 minutes does not; a queued or running predecessor gives none and

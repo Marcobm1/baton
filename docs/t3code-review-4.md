@@ -437,6 +437,13 @@ changes fold into one line per template on Tasks.
 Check: tests: a failing condition queues nothing and spends no agent; the cap stops the
 eighth run of a week; Run now ignores the schedule but not the cap.
 
+Built 2026-12-20: `baton/recurring.py` (`only_if`, `weekly_cap`, `run_now`, the table
+`recurring_runs`, `fold_no_changes`), `TaskChecks.run_in_folder`, `POST
+/tasks/recurring/{id}/run`. The condition runs in the repository's local clone (sandbox when
+ready, else this computer) in its own thread; Run now also skips the condition (he pressed it)
+but keeps the cap and one run at a time. Tests: `tests/test_tl17_recurring_conditions.py`;
+details in [recurring-tasks.md](recurring-tasks.md#part-2-conditions-run-now-and-the-weekly-cap-tl-17-2026-12-20).
+
 ### TL-18
 
 **Nothing secret leaves for Telegram** (E3). T3 Code never sends failure text through push:

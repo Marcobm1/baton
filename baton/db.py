@@ -283,8 +283,24 @@ _SCHEMA_SQL = (
         armed_at REAL NOT NULL,
         last_slot REAL,
         last_task TEXT NOT NULL DEFAULT '',
-        last_note TEXT NOT NULL DEFAULT ''
+        last_note TEXT NOT NULL DEFAULT '',
+        only_if TEXT NOT NULL DEFAULT '',
+        weekly_cap INTEGER NOT NULL DEFAULT 7
     )""",
+    # TL-17: one line per handled slot or Run now press of a recurring template: what
+    # happened (queued, busy, missed, capped, skipped, refused) and why. The weekly cap
+    # counts its "queued" lines; lines older than recurring.HISTORY_DAYS are dropped.
+    """CREATE TABLE IF NOT EXISTS recurring_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        template_id TEXT NOT NULL,
+        at REAL NOT NULL,
+        slot REAL,
+        kind TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        task_id TEXT NOT NULL DEFAULT '',
+        manual INTEGER NOT NULL DEFAULT 0
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_recurring_runs ON recurring_runs(template_id, at)",
     """CREATE TABLE IF NOT EXISTS known_logins (
         machine_id TEXT NOT NULL,
         login_key TEXT NOT NULL,
@@ -576,6 +592,13 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE tasks ADD COLUMN recurring TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
                  "WHERE recurring != ''")
+    rt_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_templates)")}
+    if rt_cols and "only_if" not in rt_cols:
+        # TL-17: the named check a recurring template runs before queuing ("" = none).
+        conn.execute("ALTER TABLE recurring_templates ADD COLUMN only_if TEXT NOT NULL DEFAULT ''")
+    if rt_cols and "weekly_cap" not in rt_cols:
+        # TL-17: the most tasks a recurring template queues in one week (Monday to Sunday).
+        conn.execute("ALTER TABLE recurring_templates ADD COLUMN weekly_cap INTEGER NOT NULL DEFAULT 7")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or

@@ -78,7 +78,7 @@
         {% if x.id in queue %}<span class="queue-info"><span class="pill prio-{{ x.priority }}">{{ t.priority }} · {{ t['prio_' ~ x.priority] }}</span></span>{% endif %}
         {% if x.diff_stat %}<span class="diff-chip" title="{{ x.diff_stat.files }} {{ t.files_changed }}"><span class="diff-ins">+{{ x.diff_stat.insertions }}</span> <span class="diff-del">-{{ x.diff_stat.deletions }}</span></span>{% endif %}
         {% if c.pr_chip %}<span class="pill pr-chip {{ c.pr_chip.cls }}">{{ c.pr_chip.text }}</span>{% endif %}
-        {% if x.recurring %}<a class="pill recurring-chip" href="/tasks/recurring#tpl-{{ x.recurring|urlencode }}">{{ t.rt_row|format((recurring_names or {}).get(x.recurring, t.rt_gone)) }}</a>{% endif %}
+        {% if x.recurring %}<a class="pill recurring-chip" href="/tasks/recurring#tpl-{{ x.recurring|urlencode }}">{{ t.rt_row|format((recurring_names or {}).get(x.recurring, t.rt_gone)) }}</a>{% if (folded or {}).get(x.id) %} <span class="recurring-fold">{{ t.rt_fold|format(folded[x.id]) }}</span>{% endif %}{% endif %}
         {% if x.pr_url and l2.kind != 'turn' %}<a href="{{ x.pr_url }}">PR ↗</a>{% elif x.issue_url %}<a href="{{ x.issue_url }}">Issue ↗</a>{% endif %}
       </div>
     </div>

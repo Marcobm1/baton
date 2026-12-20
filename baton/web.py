@@ -388,7 +388,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.quota_windows = lambda: quotas.all_windows(settings.data_dir, settings.codex_home)
     runner.user_zone = lambda: notifier.preferences.quiet_zone
     # TL-16: the owner's recurring templates queue normal tasks from the minute tick.
-    recurring = RecurringTasks(settings.data_dir, runner, zone=lambda: runner.user_zone())
+    # TL-17: a template's "only if" check runs like a task page check (sandbox when ready).
+    task_checks = TaskChecks(settings.data_dir, image=settings.agents_sandbox_image)
+    recurring = RecurringTasks(settings.data_dir, runner, zone=lambda: runner.user_zone(),
+                               condition=task_checks.run_in_folder)
     runner.on_flaky = notifier.notify_flaky   # GN-173
     # GN-228: a notice when a task opens subagents; the threshold for the second one.
     runner.on_subagents = notifier.notify_subagents
@@ -538,7 +541,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # LE-18: the shown order of every question's options, keyed by this install's salt.
         learn_order=OptionOrder(settings.data_dir),
         # TL-15: the owner's named checks from the task page, in the Docker sandbox when ready.
-        task_checks=TaskChecks(settings.data_dir, image=settings.agents_sandbox_image),
+        task_checks=task_checks,
         recurring=recurring,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),

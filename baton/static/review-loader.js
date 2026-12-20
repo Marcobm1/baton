@@ -24,11 +24,11 @@
       console.warn("Conversation tools failed to load:", err?.name);
       if (await outdated()) {
         if (window.BatonLive.build.reloadOnce()) return;
-        window.BatonNotify?.toast(es ? "Recarga para actualizar" : "Reload to update", {kind: "error"});
+        window.BatonNotify?.toast(es ? "Recarga para actualizar" : "Reload to update", {kind: "bad"});
         return;
       }
       window.BatonNotify?.toast(es ?
-        "No se pudo abrir la conversación" : "Could not open conversation tools", {kind:"error"});
+        "No se pudo abrir la conversación" : "Could not open conversation tools", {kind: "bad"});
     }
   };
 })();

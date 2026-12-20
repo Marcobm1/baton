@@ -53,7 +53,7 @@
         <span class="st-glyph" aria-hidden="true"></span>
         <a class="task-title" href="/tasks/{{ x.id }}">{{ x.title }}</a>
         {% if c.needs_key %}<span class="needs-new" hidden>{{ t.needs_new }}</span>{% endif %}
-        {% if c.when_text %}<time class="task-when small" datetime="{{ c.when_iso }}" title="{{ c.when|when }}">{{ c.when_text }}</time>{% endif %}
+        {% if c.when_text %}<time class="task-when small" datetime="{{ c.when_iso }}" data-ago="{{ c.when_age }}" title="{{ c.when|when }}">{{ c.when_text }}</time>{% endif %}
         {% if c.snooze_key %}{{ later(l2.kind == 'failed') }}{% endif %}
       </div>
       <div class="task-line2 small">

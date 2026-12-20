@@ -241,6 +241,7 @@ def card(task, now: float, t: dict, log_mtime: float | None = None,
     out["when"] = (task.finished_at if task.finished and task.finished_at else
                    task.started_at if task.status == "running" and task.started_at else task.created_at)
     out["when_text"] = relative_time(out["when"], now, t)
+    out["when_age"] = int(max(0, now - out["when"])) if out["when"] else 0   # static/ago.js (TL-12)
     # UTC: valid for <time datetime> and safe on Windows, where astimezone() fails before 1970 + a day.
     out["when_iso"] = (dt.datetime.fromtimestamp(out["when"], dt.timezone.utc).isoformat(timespec="seconds")
                        if out["when"] else "")

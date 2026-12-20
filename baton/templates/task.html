@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_macros.html" as m with context %}
-{% block title %}{{ task.title }} · {{ title }}{% endblock %}
+{# TL-12: the tab says what is happening. Status changes reload this page (static/task-live.js). #}
+{% block title %}{% if task.status == 'running' %}{{ t.th_st_running }} · {% elif needs_owner_key is defined and needs_owner_key(task) %}{{ t.your_turn }} · {% endif %}{{ task.title }} · {{ title }}{% endblock %}
 {% block mobile_loc -%}
   {% set proj_label = (task.repo|repo_label).rsplit('/', 1)[-1] if task.repo else '' %}
   {% if proj_label -%}

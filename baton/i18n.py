@@ -16,7 +16,7 @@ STRINGS = {
         "mark_item_done": "Mark as done",
         # GN-112: the "Needs you" badge on Tasks.
         "needs_you_badge": "Needs you: %s", "needs_you_one": "1 new for you", "needs_you_new": "%s new for you", "needs_you_toast": "Needs you: %s", "needs_you_open": "Open",
-        "needs_new": "New", "needs_mark_all": "Mark all seen",
+        "needs_new": "New", "needs_mark_all": "Mark all seen", "needs_marked": "Marked as seen",
         "snooze_later": "Later", "snooze_title": "Put off until…", "snooze_hour": "In 1 hour",
         "snooze_tonight": "Tonight, 20:00", "snooze_tomorrow": "Tomorrow, 09:00",
         "snooze_change": "Until something changes", "snooze_dismiss": "Dismiss",
@@ -1715,7 +1715,7 @@ STRINGS = {
         "your_turn": "Te toca",
         "mark_item_done": "Marcar como hecha",
         "needs_you_badge": "Te necesitan: %s", "needs_you_one": "1 nueva para ti", "needs_you_new": "%s nuevas para ti", "needs_you_toast": "Te necesita: %s", "needs_you_open": "Abrir",
-        "needs_new": "Nueva", "needs_mark_all": "Marcar todo como visto",
+        "needs_new": "Nueva", "needs_mark_all": "Marcar todo como visto", "needs_marked": "Marcado como visto",
         "snooze_later": "Luego", "snooze_title": "Dejar para…", "snooze_hour": "Dentro de 1 hora",
         "snooze_tonight": "Esta noche, 20:00", "snooze_tomorrow": "Mañana, 09:00",
         "snooze_change": "Hasta que algo cambie", "snooze_dismiss": "Descartar",

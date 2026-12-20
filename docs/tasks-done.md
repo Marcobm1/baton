@@ -398,3 +398,4 @@ to these IDs; agents do not need to read it.
 - [x] [TL-11] 2026-12-20 Read answers from the top; big pastes as documents
   [Plan](docs/t3code-review-4.md#tl-11)
   Recommended: claude-code, opus, high
+- [x] [TL-12] 2026-12-20 Toasts that wait, Undo, tab state

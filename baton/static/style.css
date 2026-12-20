@@ -592,16 +592,19 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .ranking-entry > div:first-child { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
 .score-switch a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-/* Toast (static/notify.js): the one floating message, clear of the phone tab bar.
-   Errors are red with role=alert; the rest are role=status. */
-.notify { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 1.3rem); z-index: 70;
-  transform: translateX(-50%); display: flex; align-items: center; gap: .55rem;
+/* Toasts (static/notify.js): up to three stacked, newest at the bottom, clear of the phone
+   tab bar. Errors are red with role=alert; the rest are role=status. */
+.notify-stack { position: fixed; left: 50%; bottom: calc(var(--tab-h) + 1.3rem); z-index: 70;
+  transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: .45rem;
+  width: max-content; max-width: calc(100vw - 1.6rem); pointer-events: none; }
+.notify-stack:empty { display: none; }
+@media (min-width: 900px) { .notify-stack { bottom: 1.6rem; } }
+.notify { pointer-events: auto; display: flex; align-items: center; gap: .55rem;
   padding: .6rem .8rem; border-radius: var(--radius-sm); box-shadow: var(--shadow);
   background: var(--panel); border: 1px solid var(--line); color: var(--ink);
   font-size: var(--fs-base); font-weight: 600; max-width: min(28rem, calc(100vw - 1.6rem));
   /* TL-01: size to the message, not to the half screen right of left: 50%. */
   width: max-content; animation: toast-in .22s ease-out; }
-@media (min-width: 900px) { .notify { bottom: 1.6rem; } }
 .notify-ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
 .notify-ok .notify-icon { color: var(--ok); }
 .notify-bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line));
@@ -614,7 +617,7 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .notify-close { background: transparent; color: var(--muted); padding: .3rem; }
 .notify-action:hover, .notify-close:hover { filter: none; border-color: var(--accent); }
 .notify button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@keyframes toast-in { from { opacity: 0; transform: translate(-50%, .5rem); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } }
 @media (prefers-reduced-motion: reduce) { .notify { animation: none; } }
 
 /* Run bar (task.html, GN-152): on a phone, a pill above the tab bar on a running task
@@ -657,7 +660,7 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
   /* Room for the bar under the last line, and the toast above the bar. */
   body:has(.run-bar:not([hidden])) main { padding-bottom: calc(var(--tab-h) + 6rem); }
   body:has(.run-bar:not([hidden])) .task-watch-log { scroll-margin-bottom: calc(var(--tab-h) + 5rem); }
-  body:has(.run-bar:not([hidden])) .notify { bottom: calc(var(--tab-h) + 5rem); }
+  body:has(.run-bar:not([hidden])) .notify-stack { bottom: calc(var(--tab-h) + 5rem); }
 }
 
 /* Notice (the `notice` macro in _macros.html): info, ok, warn and bad (errors, red). */

@@ -44,6 +44,12 @@
       disarm();
       go.focus();
     });
+    // TL-01: a form sent with fetch (static/forms.js) that did not leave the page:
+    // its button comes back for another try.
+    form.addEventListener("baton:async-done", function () {
+      go.disabled = false;
+      disarm();
+    });
     return disarm;
   }
   root.parentElement.querySelectorAll("form[data-two-step]").forEach(twoStep);

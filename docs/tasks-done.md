@@ -377,3 +377,8 @@ to these IDs; agents do not need to read it.
 - [x] [TC-10] 2026-12-15 Separate team navigation
 - [x] [TC-11] 2026-12-15 Build council wizard
 - [x] [TC-12] 2026-12-15 Explain team selection
+
+### Level with T3 Code (TL)
+- [x] [TL-01] 2026-12-20 A failed action stays in the app
+  [Plan](docs/t3code-review-4.md#tl-01)
+  Recommended: claude-code, opus, high

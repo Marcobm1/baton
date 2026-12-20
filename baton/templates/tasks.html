@@ -93,13 +93,13 @@
     {% if h.line %}<p class="small muted quota-hold-line">{{ h.line }}</p>{% endif %}
     <div class="quota-hold-actions">
       {% for id in h.to_retry[:3] %}
-      <form method="post" action="/tasks/{{ id|urlencode }}/retry" class="inline-form">
+      <form method="post" action="/tasks/{{ id|urlencode }}/retry" class="inline-form" data-async="{{ t.async_retried }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button type="submit" class="btn small">{{ t.hold_retry }}</button>
         <a class="small" href="/tasks/{{ id }}">{{ t.hold_stopped_link }}</a>
       </form>
       {% endfor %}
-      <form method="post" action="/tasks/queue/resume" class="inline-form">
+      <form method="post" action="/tasks/queue/resume" class="inline-form" data-async="{{ t.async_resumed }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <input type="hidden" name="agent" value="{{ h.agent }}">
         <button type="submit" class="btn ghost small" title="{{ t.hold_resume_help }}">{{ t.hold_resume }}</button>

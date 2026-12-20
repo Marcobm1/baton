@@ -197,6 +197,42 @@ is the slow part.
   `role="status"` on `.conn-indicator` beside `<button data-conn-retry>` keeps
   both live announcements and keyboard focus intact.
 
+## Forms that stay (TL-01, 2026-12-20)
+
+Before, a tap on Retry, Cancel or Merge now that met a 409, a 503 or "Invalid form
+token" replaced the screen with FastAPI's `{"detail": "..."}`. Now two layers keep
+the person in the app:
+
+1. **The server** (`baton/error_pages.py`). An `HTTPException` (or an incomplete
+   form) answered to a request that *wants HTML* renders `error.html`: the message
+   in the `notice` macro, "Error 403", Back and Reload, with the same status code.
+   "Wants HTML" means the Accept header names `text/html`, which a browser's own
+   navigation and form posts send. `/api/`, `fetch` (Accept `*/*`), tests and
+   anything with `X-Huo-Async: 1` keep the JSON. After a failed POST, Reload is a
+   fresh GET of the page the form was on (the Referer, same site only), never the
+   POST again. `error.html` stands alone like `login.html`: the error can reach
+   someone not signed in, so it never shows the form token or the sidebar.
+2. **The browser** (`static/forms.js`, on every page). A POST form marked
+   `data-async` is sent with `fetch`:
+   - refused: the page stays, a red toast gives the server's words, with Reload;
+     the buttons come back (two-step forms disarm on `baton:async-done`);
+   - no answer: a red toast says it may still have happened; never resent;
+   - the answer is another page (Retry lands on the new task): it goes there and
+     the toast follows across the load (`sessionStorage`, 30 s at most);
+   - the answer is this page: a hidden `[data-async-result="ok|warn|bad"]` says
+     what happened (Merge now's `?merge=changed` is a failure toast); on success
+     BatonLive refreshes the live parts, or the page reloads when it has none.
+
+Marked so far: Merge now, Retry (task page and the quota-hold notice), Resume now,
+and both Cancel forms on the task page. "Later" posts nothing (it is per device,
+`needs-you.js`), so it already never left the page. Without scripts every form
+posts as before and lands on `error.html` when refused.
+
+Alternatives: swapping the task page's content from the fetched answer (it would
+break `task-live.js`'s stream and listeners; a reload is simpler); answering every
+error as HTML (scripts and tests read `detail`); rendering `error.html` inside
+`base.html` (it would show the form token to a visitor who is not signed in).
+
 ## The queue on `/tasks`
 
 `task-queue.js` used to bind its rows once and reload the page after every

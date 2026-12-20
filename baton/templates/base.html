@@ -63,6 +63,8 @@
   <script src="/static/pending.js?v={{ css_v }}" data-waiting="{{ t.nav_waiting }}" data-retry="{{ t.live_retry }}" data-stopped="{{ t.nav_stopped }}" defer></script>
   {# Updates the page parts marked data-live in place (GN-81, docs/live-updates.md). #}
   <script src="/static/live.js?v={{ css_v }}" defer></script>
+  {# TL-01: forms marked data-async post with fetch; a refusal is a toast, the page stays. #}
+  <script src="/static/forms.js?v={{ css_v }}" data-done="{{ t.async_done }}" data-failed="{{ t.async_failed }}" data-unreached="{{ t.async_unreached }}" data-reload="{{ t.err_reload }}" defer></script>
 </head>
 {# GN-112: what waits on the owner ("<id>:pr" / "<id>:checkpoint", task_card.needs_owner_key).
    The badges show this count without scripts; static/needs-you.js leaves out what was seen. #}

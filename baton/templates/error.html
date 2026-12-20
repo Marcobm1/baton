@@ -1,0 +1,47 @@
+<!doctype html>
+{# TL-01: what a refused or failed action answers a browser (baton/error_pages.py).
+   Stands alone like login.html: no form token, no sidebar, because the person
+   may not be signed in. data-error-message is what static/forms.js shows as a toast. #}
+{% import "_macros.html" as m %}
+<html lang="{{ lang }}" class="paper-night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="{{ theme_colors.light }}" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="{{ theme_colors.dark }}" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex">
+  <title>{{ t.err_title }} · {{ title }}</title>
+  <script>
+    (function () {
+      var d = document.documentElement, theme = "auto";
+      d.classList.add("js");
+      try { theme = localStorage.getItem("baton-theme") || "auto"; } catch (e) {}
+      if (theme === "light" || theme === "dark") d.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v={{ css_v }}">
+  <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
+  <link rel="stylesheet" href="/static/paper-night.css?v={{ css_v }}">
+  <script src="/static/icons.js?v={{ css_v }}" defer></script>
+  <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" defer></script>
+  <script src="/static/forms.js?v={{ css_v }}" defer></script>
+</head>
+<body>
+<main class="login-shell error-page" data-error-status="{{ status_code }}" data-error-message="{{ message }}">
+  <section class="login-card">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="34" height="34"></span>
+      <span class="brand-text"><span class="brand-name">{{ title }}</span><span class="brand-version">v{{ version }}</span></span>
+    </div>
+    <h1>{{ t.err_title }}</h1>
+    {{ m.notice('bad', message) }}
+    <p class="muted small">{{ t.err_status.format(code=status_code) }}</p>
+    <div class="error-actions">
+      <a class="btn ghost" href="{{ back }}" data-history-back>{{ t.err_back }}</a>
+      <a class="btn" href="{{ reload }}">{{ t.err_reload }}</a>
+    </div>
+  </section>
+</main>
+</body>
+</html>

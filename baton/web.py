@@ -32,7 +32,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import __version__, alert_snooze, api_tokens, chat_resend, chat_workers, pwa, quotas, stored_text, task_card, usage
+from . import __version__, alert_snooze, api_tokens, chat_resend, chat_workers, error_pages, pwa, quotas, stored_text, task_card, usage
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
@@ -650,6 +650,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.state.agent_chats = agent_chats
     app.state.local_harness = local_harness
     app.state.task_inbox = task_inbox
+    # TL-01: a browser that meets a refusal gets a page of Huo's, not {"detail": ...}.
+    error_pages.install(app)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # Text responses travel compressed (CSS and JS shrink ~4x); compresslevel=5 cuts CPU
     # ~3x vs level 9 with <2% size difference. Starlette leaves SSE streams uncompressed.

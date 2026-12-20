@@ -380,6 +380,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "stop": t["chat_stop"], "send": t["chat_send"], "reasoning": t["chat_reasoning"],
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
         "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],
+        "code_wrap": t["chat_code_wrap"], "code_show_all": t["chat_code_show_all"],  # TL-02
         "regenerate": t["chat_regenerate"], "edit": t["chat_edit"],
         "history_empty": t["chat_history_empty"], "history_empty_hint": t["chat_history_empty_hint"],
         "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],

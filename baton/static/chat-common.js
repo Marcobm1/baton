@@ -23,15 +23,40 @@
     });
   }
 
+  // TL-02: one pass for [text](url) and bare https:// links, on text already escaped, so
+  // only http(s) ever becomes a link (never javascript:) and no model HTML gets through.
+  var LINK_RE = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(^|[^\w\/])(https?:\/\/(?:[^\s<&]|&amp;)+)/g;
+  function anchor(href, text) {
+    return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + text + "</a>";
+  }
+  function bareLink(url) {
+    // Trailing punctuation ends the sentence, not the URL; a ")" stays only when balanced.
+    var tail = "";
+    for (;;) {
+      var last = url.charAt(url.length - 1);
+      var unbalanced = last === ")" && url.split("(").length < url.split(")").length;
+      if (!/[.,;:!?'*_~]/.test(last) && !unbalanced) break;
+      tail = last + tail;
+      url = url.slice(0, -1);
+    }
+    return { url: url, tail: tail };
+  }
+  function links(html) {
+    return html.replace(LINK_RE, function (all, text, href, lead, bare) {
+      if (href) return anchor(href, text);
+      var cut = bareLink(bare);
+      if (!/^https?:\/\/[^/]/.test(cut.url)) return all;
+      return lead + anchor(cut.url, cut.url) + cut.tail;
+    });
+  }
+
   function inline(raw) {
     return raw.split(/(`[^`\n]+`)/).map(function (part, i) {
       if (i % 2) return "<code>" + esc(part.slice(1, -1)) + "</code>";
-      return esc(part)
+      return links(esc(part)
         .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
         .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>")
-        .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,
-                 '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"));
     }).join("");
   }
 
@@ -48,17 +73,84 @@
     return cells.length >= 2 && cells.every(function (c) { return /^:?-{3,}:?$/.test(c); });
   }
 
+  // TL-02: code blocks keep their Wrap choice (per device) and stay open once shown, even
+  // while a streamed answer re-renders them on every token.
+  var CODE_FOLD = 25, WRAP_KEY = "baton.codeWrap", openCode = {}, wrapOn = null;
+  function codeWrap() {
+    if (wrapOn === null) {
+      try { wrapOn = localStorage.getItem(WRAP_KEY) === "1"; } catch (e) { wrapOn = false; } // silent: no storage, page-only
+    }
+    return wrapOn;
+  }
+  function codeKey(lang, code) { return lang + "\n" + (code[0] || "") + "\n" + (code[1] || ""); }
+  function codeBlock(lang, code) {
+    var long = code.length > CODE_FOLD, folded = long && !openCode[codeKey(lang, code)];
+    var wrap = codeWrap();
+    var head = '<div class="code-head"><span class="code-lang">' + esc(lang || "code") + '</span>' +
+               '<span class="code-tools"><button type="button" class="code-wrap" data-code-wrap aria-pressed="' + wrap + '">' +
+               esc(str("code_wrap", "Wrap")) + '</button>' +
+               '<button type="button" class="code-copy" data-code-copy>' + esc(str("copy", "Copy")) + '</button></span></div>';
+    var more = folded ? '<button type="button" class="code-more" data-code-more>' +
+               esc(str("code_show_all", "Show all")) + " · " + code.length + "</button>" : "";
+    return '<div class="code-block' + (wrap ? " is-wrap" : "") + (folded ? " is-folded" : "") + '"' +
+           (long ? ' data-code-key="' + esc(codeKey(lang, code)) + '"' : "") + '>' + head +
+           '<pre><code>' + esc(code.join("\n")) + '</code></pre>' + more + '</div>';
+  }
+
+  var LIST_RE = /^([ \t]*)([-*+]|(\d+)[.)])\s+(.*)$/;
+  function indentOf(ws) { return ws.replace(/\t/g, "    ").length; }
+
   function md(src) {
     var out = [], lines = String(src || "").replace(/\r/g, "").split("\n"), i = 0;
-    var list = null, para = [], quote = [];
+    // TL-02: a stack of open lists, one per indent level. Each <li> stays open so a deeper
+    // list nests inside it; "start" carries the first number of every ordered list.
+    var lists = [], para = [], quote = [];
     function flushPara() {
       if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; }
     }
     function flushQuote() {
       if (quote.length) { out.push("<blockquote>" + quote.map(inline).join("<br>") + "</blockquote>"); quote = []; }
     }
-    function closeList() { if (list) { out.push("</" + list + ">"); list = null; } }
+    function popList() { out.push("</li></" + lists.pop().tag + ">"); }
+    function closeList() { while (lists.length) popList(); }
     function flushAll() { flushPara(); flushQuote(); closeList(); }
+    function listItem(m) {
+      var indent = indentOf(m[1]), tag = m[3] ? "ol" : "ul";
+      while (lists.length && lists[lists.length - 1].indent > indent + 1) popList();
+      var top = lists[lists.length - 1];
+      if (top && indent < top.indent + 2) {
+        if (top.tag === tag) {
+          out.push("</li>");
+        } else {
+          popList();
+          top = null;
+        }
+      } else {
+        top = null;
+      }
+      if (!top) {
+        var start = m[3] ? parseInt(m[3], 10) : 1;
+        out.push("<" + tag + (tag === "ol" && start !== 1 ? ' start="' + start + '"' : "") + ">");
+        lists.push({ tag: tag, indent: indent });
+      }
+      var item = m[4];
+      var chk = tag === "ul" && item.match(/^\[([ xX])\]\s+(.*)$/);
+      if (chk) {
+        var mark = iconHtml(chk[1].toLowerCase() === "x" ? "box-on" : "box");
+        out.push('<li class="md-check">' + mark + " " + inline(chk[2]));
+      } else {
+        out.push("<li>" + inline(item));
+      }
+    }
+    // A blank line inside a list ends it only when what follows is neither an item nor
+    // indented text (models often write "1. Step", blank, "   detail", blank, "2. Step").
+    function listGoesOn(from) {
+      for (var j = from; j < lines.length; j++) {
+        if (!lines[j].trim()) continue;
+        return LIST_RE.test(lines[j]) || /^[ \t]{2,}\S/.test(lines[j]) && !/^\s*```/.test(lines[j]);
+      }
+      return false;
+    }
 
     while (i < lines.length) {
       var line = lines[i], fence = line.match(/^\s*```\s*([\w+#.-]*)/);
@@ -68,9 +160,7 @@
         var code = [];
         for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
         i++;
-        var head = '<div class="code-head"><span class="code-lang">' + esc(lang || "code") +
-                   '</span><button type="button" class="code-copy" data-code-copy>' + esc(str("copy", "Copy")) + '</button></div>';
-        out.push('<div class="code-block">' + head + '<pre><code>' + esc(code.join("\n")) + '</code></pre></div>');
+        out.push(codeBlock(lang, code));
         continue;
       }
 
@@ -108,26 +198,19 @@
       flushQuote();
 
       var h = line.match(/^(#{1,4})\s+(.*)/);
-      var ul = line.match(/^\s*[-*+]\s+(.*)/);
-      var ol = line.match(/^\s*\d+[.)]\s+(.*)/);
+      var li = LIST_RE.exec(line);
       if (h) {
         flushPara(); closeList();
         var n = h[1].length + 2;
         out.push("<h" + n + ">" + inline(h[2]) + "</h" + n + ">");
-      } else if (ul || ol) {
+      } else if (li) {
         flushPara();
-        var tag = ul ? "ul" : "ol";
-        if (list !== tag) { closeList(); out.push("<" + tag + ">"); list = tag; }
-        var item = (ul || ol)[1];
-        var chk = ul && item.match(/^\[([ xX])\]\s+(.*)$/);
-        if (chk) {
-          var mark = iconHtml(chk[1].toLowerCase() === "x" ? "box-on" : "box");
-          out.push('<li class="md-check">' + mark + " " + inline(chk[2]) + "</li>");
-        } else {
-          out.push("<li>" + inline(item) + "</li>");
-        }
+        listItem(li);
       } else if (!line.trim()) {
-        flushPara(); closeList();
+        flushPara();
+        if (lists.length && !listGoesOn(i + 1)) closeList();
+      } else if (lists.length && /^[ \t]+\S/.test(line)) {
+        out.push("<br>" + inline(line.trim()));   // indented text continues the open item
       } else {
         closeList(); para.push(line);
       }
@@ -136,6 +219,26 @@
     flushAll();
     return out.join("");
   }
+
+  // TL-02: Wrap (remembered per device, applied to every block) and "Show all" on a fold.
+  document.addEventListener("click", function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest("[data-code-wrap], [data-code-more]") : null;
+    if (!t) return;
+    var block = t.closest(".code-block");
+    if (t.hasAttribute("data-code-more")) {
+      if (block.dataset.codeKey) openCode[block.dataset.codeKey] = true;
+      block.classList.remove("is-folded");
+      t.remove();
+      return;
+    }
+    var on = wrapOn = !codeWrap();
+    try { localStorage.setItem(WRAP_KEY, on ? "1" : "0"); } catch (e) { /* silent: it just lasts this page */ }
+    document.querySelectorAll(".code-block").forEach(function (b) {
+      b.classList.toggle("is-wrap", on);
+      var btn = b.querySelector("[data-code-wrap]");
+      if (btn) btn.setAttribute("aria-pressed", String(on));
+    });
+  });
 
   // Delegated copy handler for every fenced code block on the page.
   document.addEventListener("click", function (ev) {

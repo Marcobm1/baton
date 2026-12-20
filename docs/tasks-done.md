@@ -391,3 +391,4 @@ to these IDs; agents do not need to read it.
 - [x] [TL-08] 2026-12-20 The Ctrl+K palette becomes the action layer
 - [x] [TL-05] 2026-12-20 GitHub reads that survive a blip
 - [x] [TL-07] 2026-12-20 One stream helper with a silence watchdog
+- [x] [TL-06] 2026-12-20 Sliding sign-in

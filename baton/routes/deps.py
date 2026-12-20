@@ -19,7 +19,8 @@ from fastapi.templating import Jinja2Templates
 from .. import quotas, usage
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
-from ..auth import COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, make_session_token
+from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
+                    read_session_token)
 from ..background import Steps
 from ..chat_history import ChatHistory
 from ..config import Settings, work_folder_slug
@@ -144,12 +145,25 @@ class AppContext:
     def session_generation(self) -> int:
         return self.sessions.value if self.sessions is not None else 0
 
-    def set_session_cookie(self, request: Request, response) -> None:
-        """Sign this browser in for SESSION_MAX_AGE, under the current generation."""
+    def read_session(self, request: Request) -> Session | None:
+        """The valid session in this request's cookie, or None."""
+        return read_session_token(request.cookies.get(COOKIE_NAME), self.access_key,
+                                  generation=self.session_generation)
+
+    def set_session_cookie(self, request: Request, response, *, issued: int | None = None,
+                           token: str | None = None, max_age: int = SESSION_MAX_AGE) -> None:
+        """Sign this browser in under the current generation.
+
+        By default a new session (first sign-in now, SESSION_MAX_AGE); `issued`
+        keeps an earlier first sign-in, and `token` sets a token made elsewhere
+        (TL-06 renewal) with its own `max_age`."""
+        if token is None:
+            token = make_session_token(self.access_key, generation=self.session_generation, issued=issued)
+            max_age = max(1, int(token.split(".")[3]) - int(time.time()))
         response.set_cookie(
             COOKIE_NAME,
-            make_session_token(self.access_key, generation=self.session_generation),
-            max_age=SESSION_MAX_AGE,
+            token,
+            max_age=max_age,
             httponly=True,
             samesite="strict",
             secure=self.is_https(request),

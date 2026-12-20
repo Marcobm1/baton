@@ -44,9 +44,10 @@ from .auth import (
     LOGIN_CSRF_TOKEN_FILE,
     LoginRateLimiter,
     SessionGeneration,
+    read_session_token,
+    renew_session_token,
     safe_next_path,
     stable_token,
-    verify_session_token,
 )
 from .chat_history import ChatHistory
 from .config import Settings, work_folder_slug
@@ -724,9 +725,26 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             return await call_next(request)
         if path == "/login" and request.method in ("GET", "HEAD", "POST"):
             return await call_next(request)
-        if verify_session_token(request.cookies.get(COOKIE_NAME), access_key,
-                                generation=session_generation.value):
-            return await call_next(request)
+        session = read_session_token(request.cookies.get(COOKIE_NAME), access_key,
+                                     generation=session_generation.value)
+        if session is not None:
+            response = await call_next(request)
+            # TL-06: a used cookie with under 15 days left gets a fresh one (same
+            # generation and first sign-in). Public paths and Bearer requests
+            # returned above, so they never renew a session. Not when the route
+            # itself set or deleted the cookie (/logout, "Sign out every other
+            # device"), nor when the generation changed meanwhile: renewing then
+            # would undo the sign-out.
+            cookie_prefix = f"{COOKIE_NAME}=".encode("ascii")
+            route_set_cookie = any(
+                name.lower() == b"set-cookie" and value.lstrip().startswith(cookie_prefix)
+                for name, value in response.raw_headers)
+            renewed = None
+            if not route_set_cookie and session.generation == session_generation.value:
+                renewed = renew_session_token(session, access_key)
+            if renewed is not None:
+                ctx.set_session_cookie(request, response, token=renewed[0], max_age=renewed[1])
+            return response
         if request.method in ("GET", "HEAD") and not path.startswith("/api/"):
             target = path + (f"?{request.url.query}" if request.url.query else "")
             return RedirectResponse(f"/login?next={quote(safe_next_path(target), safe='/?=&')}", status_code=303)

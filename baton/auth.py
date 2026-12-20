@@ -17,6 +17,12 @@ its signed payload, and Huo keeps the current generation in baton.sqlite3.
 "Sign out every other device" on /machines adds one to it, so every cookie
 signed before is refused, while BATON_ACCESS_KEY stays the same (no `.env`
 edit, no restart). The device that pressed the button gets a fresh cookie.
+
+Sliding sign-in (TL-06): a token also carries the date of its first sign-in.
+While the browser is used, the middleware swaps a cookie with under 15 days
+left for a fresh one of the same generation and the same first sign-in date,
+so a device used at least once a month stays in; one unused for 30 days, or
+180 days after the key was typed, must sign in again.
 """
 
 from __future__ import annotations
@@ -30,10 +36,13 @@ import secrets
 import threading
 import time
 from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
 
 COOKIE_NAME = "baton_session"
-SESSION_MAX_AGE = 30 * 24 * 3600  # 30 days; survives restarts until the key rotates
+SESSION_MAX_AGE = 30 * 24 * 3600  # 30 days without use; survives restarts until the key rotates
+SESSION_RENEW_BELOW = 15 * 24 * 3600   # TL-06: a used cookie with less left than this is renewed
+SESSION_ABSOLUTE_MAX = 180 * 24 * 3600  # TL-06: no session outlives its first sign-in by more
 LOGIN_MAX_FAILURES = 10
 LOGIN_WINDOW_SECONDS = 60.0
 GENERATION_KEY = "session_generation"   # the `meta` row that holds the current generation
@@ -52,51 +61,98 @@ def _sign(access_key: str, payload: str) -> str:
     return hmac.new(_signing_key(access_key), payload.encode("ascii"), hashlib.sha256).hexdigest()
 
 
+@dataclass(frozen=True)
+class Session:
+    """What a valid session token says: its generation, first sign-in and end (Unix seconds)."""
+
+    generation: int
+    issued: int
+    expires: int
+
+
 def make_session_token(access_key: str, *, generation: int = 0, now: float | None = None,
-                       max_age: int = SESSION_MAX_AGE) -> str:
+                       max_age: int = SESSION_MAX_AGE, issued: int | None = None) -> str:
     """Create a signed, expiring session token derived from access_key.
 
     `generation` is signed with the rest: a token only works while it matches
-    the current one (see `SessionGeneration`)."""
+    the current one (see `SessionGeneration`). `issued` is the first sign-in
+    (default: now); the token never lasts past `issued + SESSION_ABSOLUTE_MAX`."""
     if not access_key:
         raise ValueError("access_key must be non-empty")
     if generation < 0:
         raise ValueError("generation must be >= 0")
-    exp = int((time.time() if now is None else now) + max_age)
+    current = time.time() if now is None else now
+    first = int(current) if issued is None else int(issued)
+    exp = min(int(current + max_age), first + SESSION_ABSOLUTE_MAX)
     nonce = secrets.token_urlsafe(16)
-    payload = f"v2.{generation}.{exp}.{nonce}"
+    payload = f"v3.{generation}.{first}.{exp}.{nonce}"
     return f"{payload}.{_sign(access_key, payload)}"
+
+
+def read_session_token(token: str | None, access_key: str, *, generation: int = 0,
+                       now: float | None = None) -> Session | None:
+    """The `Session` in token when it has a valid HMAC for access_key, has not
+    expired and belongs to the current `generation`; None otherwise.
+
+    Tokens from before TL-06 (`v2.<gen>.<exp>.<nonce>.<sig>`) and before GN-154
+    (`v1.<exp>.<nonce>.<sig>`, generation 0) still work, so an update signs
+    nobody out. They were made at sign-in for SESSION_MAX_AGE, so their first
+    sign-in is `exp - SESSION_MAX_AGE`."""
+    if not token or not access_key:
+        return None
+    parts = token.split(".")
+    if len(parts) == 4 and parts[0] == "v1":
+        _, exp_str, nonce, sig = parts
+        token_generation, issued_str = "0", ""
+    elif len(parts) == 5 and parts[0] == "v2":
+        _, token_generation, exp_str, nonce, sig = parts
+        issued_str = ""
+    elif len(parts) == 6 and parts[0] == "v3":
+        _, token_generation, issued_str, exp_str, nonce, sig = parts
+        if not issued_str.isdigit():
+            return None
+    else:
+        return None
+    payload = token.rsplit(".", 1)[0]
+    if (not exp_str.isdigit() or not token_generation.isdigit() or not nonce
+            or len(sig) != 64 or not payload.isascii()):
+        return None
+    if not secrets.compare_digest(sig, _sign(access_key, payload)):
+        return None
+    if int(token_generation) != generation:
+        return None
+    current = time.time() if now is None else now
+    exp = int(exp_str)
+    if exp <= current:
+        return None
+    issued = int(issued_str) if issued_str else exp - SESSION_MAX_AGE
+    return Session(generation=int(token_generation), issued=issued, expires=exp)
 
 
 def verify_session_token(token: str | None, access_key: str, *, generation: int = 0,
                          now: float | None = None) -> bool:
     """True only when token has a valid HMAC for access_key, has not expired and
-    belongs to the current `generation`.
+    belongs to the current `generation` (see `read_session_token`)."""
+    return read_session_token(token, access_key, generation=generation, now=now) is not None
 
-    Tokens from before GN-154 (`v1.<exp>.<nonce>.<sig>`, no generation) count as
-    generation 0, so an update does not sign anybody out; the first "Sign out
-    every other device" ends them too."""
-    if not token or not access_key:
-        return False
-    parts = token.split(".")
-    if len(parts) == 4 and parts[0] == "v1":
-        version, exp_str, nonce, sig = parts
-        token_generation = "0"
-        payload = f"{version}.{exp_str}.{nonce}"
-    elif len(parts) == 5 and parts[0] == "v2":
-        version, token_generation, exp_str, nonce, sig = parts
-        payload = f"{version}.{token_generation}.{exp_str}.{nonce}"
-    else:
-        return False
-    if (not exp_str.isdigit() or not token_generation.isdigit() or not nonce
-            or len(sig) != 64 or not payload.isascii()):
-        return False
-    if not secrets.compare_digest(sig, _sign(access_key, payload)):
-        return False
-    if int(token_generation) != generation:
-        return False
+
+def renew_session_token(session: Session, access_key: str, *,
+                        now: float | None = None) -> tuple[str, int] | None:
+    """TL-06: a fresh token and its lifetime in seconds for a valid session with
+    under SESSION_RENEW_BELOW left, or None when it needs no renewal or cannot
+    get more time (SESSION_ABSOLUTE_MAX after its first sign-in).
+
+    The new token keeps the session's generation and first sign-in, so "Sign out
+    every other device" and a key change still end it."""
     current = time.time() if now is None else now
-    return int(exp_str) > current
+    if session.expires - current >= SESSION_RENEW_BELOW:
+        return None
+    if min(int(current + SESSION_MAX_AGE), session.issued + SESSION_ABSOLUTE_MAX) <= session.expires:
+        return None   # at the 180-day limit: the next sign-in needs the key
+    token = make_session_token(access_key, generation=session.generation, now=current,
+                               issued=session.issued)
+    expires = int(token.split(".")[3])
+    return token, max(1, int(expires - current))
 
 
 class SessionGeneration:

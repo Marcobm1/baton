@@ -14,8 +14,8 @@ page offers, for each of those tasks, as if the owner had pressed it:
 
 Never for a task Huo must not run unattended again: an inbox (untrusted) task, a
 managed policy task, a work-folder task (no branch, no undo), a task the owner was
-cancelling when Huo stopped, an agent held by a usage limit, or one whose worktree or
-local clone is gone (the follow-up would start from scratch). And at most `LIMIT`
+cancelling when Huo stopped, one agent-guard stopped (AO-14), an agent held by a usage
+limit, or one whose worktree or local clone is gone (the follow-up would start from scratch). And at most `LIMIT`
 continuations of one task in `WINDOW_S`: a task that keeps getting cut (a crash it
 causes itself, a PC that keeps sleeping) stays "Interrupted" for the owner.
 
@@ -31,7 +31,7 @@ import time
 from typing import Callable
 from uuid import uuid4
 
-from . import db, quota_hold, task_plan
+from . import db, guard_stop, quota_hold, task_plan
 from .agents import is_folder_task
 from .next_step import CONTINUED_STEP, can_continue, continued_as, followup_context, followup_text
 from .task_queue import ordered_queue
@@ -96,6 +96,8 @@ def skip_reason(task: Task, records: dict[str, Task], held: set[str], now: float
         return "a work-folder task"
     if any(_text(s) == CANCEL_STEP for s in task.steps):
         return "the owner cancelled it"
+    if any(_text(s).startswith(guard_stop.STOP_STEP) for s in task.steps):
+        return "agent-guard stopped it"          # AO-14: the owner decides, never a restart
     if task.limit_stop or task.agent in held:
         return "its agent is held by a usage limit"
     if continued_as(task):

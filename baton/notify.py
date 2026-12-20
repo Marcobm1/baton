@@ -732,6 +732,52 @@ class Notifier:
         title, body = self.format_subagents(task, info)
         self.send_async(title, body, severity="warn")
 
+    def format_guard_stop(self, task: Any, stop: dict[str, Any], *, buttons: bool) -> tuple[str, str]:
+        """AO-14: the run agent-guard kept refusing was stopped; the last refused command,
+        through the secret scrub (`guard_stop.refusal`; `send_sync` scrubs again)."""
+        from .guard_stop import why
+
+        es = self.lang == "es"
+        agent = str(getattr(task, "agent", "") or "Agent")
+        title = (f"🛑 {self.app_name} · agent-guard paró una tarea · {agent}" if es
+                 else f"🛑 {self.app_name} · agent-guard stopped a task · {agent}")
+        count = why(stop)
+        if es:
+            count = (count.replace("refusals in a row", "rechazos seguidos")
+                     .replace("refusals in all", "rechazos en total"))
+        lines = [f"{'Tarea' if es else 'Task'}: {getattr(task, 'title', '')}"[:200],
+                 f"{'Motivo' if es else 'Why'}: {count}"]
+        if stop.get("what"):
+            lines.append(f"{'Último rechazado' if es else 'Last refused'}: {stop['what']}"[:260])
+        where = self.task_url(task)
+        if stop.get("can_continue"):
+            until = time.strftime("%H:%M", time.localtime(float(stop.get("deadline") or 0)))
+            lines.append(f"El worktree se conserva. Espera hasta las {until}." if es
+                         else f"The worktree is kept. Waits until {until}.")
+            lines.append((f"Continúa o cancela aquí o en {where}" if es else f"Continue or cancel here or at {where}")
+                         if buttons else (f"Decide en {where}" if es else f"Decide at {where}"))
+        else:
+            lines.append(f"La tarea terminó; lo que cambió sigue en el worktree. {where}" if es
+                         else f"The task ended; what it changed stays in the worktree. {where}")
+        return title, "\n".join(lines)
+
+    def notify_guard_stop(self, task: Any, stop: dict[str, Any]) -> None:
+        """Hook for `Runner.on_guard_stop` (AO-14): one line per stop, with Continue and
+        Cancel when the task waits. Sent like a failure notice, never for a muted repo."""
+        if not self.configured or not self.notify_tasks:
+            return
+        if not self.preferences.allows_task("failed", str(getattr(task, "repo", "") or "")):
+            return
+        markup = None
+        if stop.get("can_continue") and self.approvals is not None and self.telegram_ready:
+            try:
+                markup = self.approvals.guard_buttons(str(getattr(task, "id", "") or ""),
+                                                      float(stop.get("deadline") or 0))
+            except Exception as exc:
+                _log.warning("Could not add the Telegram agent-guard buttons (%s)", type(exc).__name__)
+        title, body = self.format_guard_stop(task, stop, buttons=markup is not None)
+        self.send_async(title, body, severity="warn", reply_markup=markup)
+
     def format_task_question(self, task: Any, question: dict[str, Any], *, buttons: bool) -> tuple[str, str]:
         """AO-04: a running task's agent asks; its words are labelled as unchecked."""
         es = self.lang == "es"

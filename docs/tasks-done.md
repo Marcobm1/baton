@@ -446,6 +446,7 @@ to these IDs; agents do not need to read it.
 - [x] [AO-26] 2026-12-20 Huo makes the map fit before it opens the PR
   [Plan](docs/agents-plan.md#ao-26)
 - [x] [AO-12] 2026-12-21 The lead may amend the plan, for real
+- [x] [AO-14] 2026-12-21 An agent that keeps being refused is stopped
 
 ### Shift left (SL)
 - [x] [SL-01] 2026-12-20 Shift left in Huo: button, cards and log

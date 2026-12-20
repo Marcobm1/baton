@@ -574,6 +574,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_BRAVE_API_KEY`, `BATON_TAVILY_API_KEY` | — | Optional Brave Search or Tavily API key for the local chat harness (fallback if `BATON_SEARCH_URL` is empty; stripped by `agent_env()`). |
 | `BATON_LOCAL_MODEL` | — | Model for the Local AI agent (e.g. an Ollama model name). |
 | `BATON_TASK_TIMEOUT_MINUTES` | `60` | Stop a local task after this long. |
+| `BATON_GUARD_STOP_IN_A_ROW`, `BATON_GUARD_STOP_IN_ALL` | `3`, `10` | Stop a local task's agent after this many agent-guard refusals of one rule in a row, or in all; it waits for Continue (once) or Cancel ([docs/agents-plan.md](docs/agents-plan.md#ao-14)). `0` turns that limit off. |
 | `BATON_GIT_NAME` / `BATON_GIT_EMAIL` | Baton | Commit identity when the clone has none. |
 | `BATON_CLOUD_TASKS` | `1` | `0` hides the GitHub Actions option. |
 | `BATON_AUTO_MERGE` | `1` | Local tasks: merge the pull request when the tests pass; OpenCode and local-AI work after a review by Claude Code. `0` leaves a draft for you. |

@@ -14,7 +14,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail, task_card,
+from .. import (guard_stop, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail, task_card,
                task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
@@ -517,6 +517,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         agent_questions=task_questions.view(task.questions, task.status == "running", now),
         questions_sig=task_questions.signature(task.questions),
         plan_view=task_plan.view(task, now), plan_sig=task_plan.signature(task),
+        guard_waiting=ctx.runner.guard_desk.waiting(task.id),
     )
 
 
@@ -828,6 +829,21 @@ async def task_plan_decide(request: Request, task_id: str, csrf: str = Form(""),
     if result != task_plan.OK:
         code, message = _PLAN_REFUSED.get(result, (409, "The decision was not taken."))
         raise HTTPException(code, message)
+    return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
+
+
+@router.post("/tasks/{task_id}/guard")
+async def task_guard_decide(request: Request, task_id: str, csrf: str = Form(""), action: str = Form(""),
+                            ctx: AppContext = CTX):
+    """AO-14: Continue (once) or Cancel a task agent-guard stopped."""
+    ctx.check_post(request, csrf)
+    if not ctx.store.get(task_id):
+        raise HTTPException(404, "Unknown task")
+    if action not in guard_stop.ACTIONS:
+        raise HTTPException(400, "Unknown action")
+    result = await asyncio.to_thread(ctx.runner.guard_decide, task_id, action, via="page")
+    if result != guard_stop.OK:
+        raise HTTPException(409, "This task no longer waits for an answer.")
     return RedirectResponse(f"/tasks/{quote(task_id)}", status_code=303)
 
 

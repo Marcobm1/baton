@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: A follow-up resumes the agent's own session
 updated: 2026-12-20
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -23,8 +23,6 @@ links:
 
 ## Next
 ### Agents and orchestrator (AO)
-- [x] [AO-04] 2026-12-20 A task asks him a question while it runs
-  [Plan](docs/agents-plan.md#ao-04)
 - [ ] [AO-02] A follow-up resumes the agent's own session
   First check with the installed CLIs whether `claude -p --resume <id>` works from another worktree and `codex exec` gives a resumable id (findings in the plan). Then keep it in `tasks.agent_session` and resume a same-agent follow-up, else today's prompt.
   Check: a fake CLI that records its arguments: the second run carries the id; a missing worktree or a failed resume falls back.
@@ -38,6 +36,18 @@ links:
   Recommended: claude-code, opus, high
 - [ ] [AO-06] Who delivers working code (after: AO-05)
   [Plan](docs/agents-plan.md#ao-06)
+  Recommended: claude-code, opus, high
+- [ ] [AO-09] Places per agent or model
+  [Plan](docs/agents-plan.md#ao-09)
+  Recommended: claude-code, opus, medium
+- [ ] [AO-08] An agent asks for a worker; he approves
+  [Plan](docs/agents-plan.md#ao-08)
+  Recommended: claude-code, opus, high
+- [ ] [AO-11] Send now without cutting the turn (Claude chats)
+  [Plan](docs/agents-plan.md#ao-11)
+  Recommended: claude-code, opus, medium
+- [ ] [AO-10] What it was allowed, and what it did
+  [Plan](docs/agents-plan.md#ao-10)
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)
@@ -144,9 +154,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude): AO-09, AO-08, AO-11, AO-10 enter the map.
 - 2026-12-20 (claude-code): AO-04: `baton/task_questions.py` (`ask`, `parse`, `Desk`, `answer`), `baton ask`, `tasks.questions`, Needs you, "Questions" on the task page, `POST /tasks/{id}/questions/{qid}`, Telegram option buttons; `tests/test_ao04_questions.py`.
 - 2026-12-20 (claude-code): AO-03: `baton/outbox.py` (`session`, `Follower`, `write`, `clean_text`), `baton say`, `tasks.reports`, progress line and "Decisions" on the task page; `tests/test_ao03_outbox.py`.
 - 2026-12-20 (claude-code): AO-01: `baton/retry_notes.py` (`notes_text`, `block`, `previous_notes`), `_build_scoped_prompt(..., reviewer_notes)`, `PolicyExecutionBridge.review_verdicts`/`_notes_for`, `host_attempts.reviewer_notes`; `tests/test_ao01_retry_notes.py`.
 - 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
 - 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.
-- 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.

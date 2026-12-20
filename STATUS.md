@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Nothing secret leaves for Telegram"
+next: "Telegram opens the exact chat; approvals close"
 updated: 2026-12-20
 updated_by: claude-code
 open_source: true
@@ -16,20 +16,17 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: Every Telegram and webhook notice passes `secret_scrub.scrub`: GitHub, Anthropic/OpenAI, AWS, Slack and Tailscale keys, JWTs, PEM keys, `Authorization` values and `NAME=value` secrets become `[hidden]` ([docs](docs/secret-scrub.md)).
 - 2026-12-20: Tasks › Recurring: "Only if" one of his named checks (a fail is one history line, no task), "Most per week" (default 7), Run now; no-change runs fold into one row on Tasks ([docs](docs/recurring-tasks.md#part-2-conditions-run-now-and-the-weekly-cap-tl-17-2026-12-20)).
 - 2026-12-20: Tasks › Recurring: templates he writes (task fields, weekdays, time in his zone, on/off) queue one normal task per slot; a slot missed by over 10 minutes or with its last run still going is skipped ([docs](docs/recurring-tasks.md)).
-- 2026-12-20: A task with an open PR and its worktree has a button per check of his `named-checks.json`: Docker sandbox when ready, else this computer (the page says which); exit code and output tail kept ([docs](docs/named-checks.md#from-the-task-page-tl-15-2026-12-20)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-18] Nothing secret leaves for Telegram
-  New `baton/secret_scrub.py` (standard library only): GitHub tokens, `sk-ant-`/`sk-`, AWS `AKIA…`, Slack `xox[bp]-`, Tailscale `tskey-`, JWTs, PEM blocks, `Authorization: Bearer …` and `NAME=value` with KEY/TOKEN/SECRET/PASSWORD become `[hidden]`.
-  Call it once in `Notifier.send_sync` over the title, body, Telegram text and webhook body.
-  Check: a table test with one invented sample per pattern and plain text unchanged; a test through `send_sync` with a fake client.
-  [Plan](docs/t3code-review-4.md#tl-18)
-  Recommended: claude-code, opus, medium
 - [ ] [TL-19] Telegram opens the exact chat; approvals close
+  Add `thread_id` to chat notice payloads; link the exact chat (`chat_approvals.thread_href`) in the text and as an "Open chat" button, only when `BATON_PUBLIC_URL` is https and not localhost.
+  Keep Telegram's `message_id` per approval; when answered on the page, pressed, expired or cancelled, `editMessageText` with no buttons and "Answered on the page, 14:03" / "Allowed once, 14:03" / "Expired".
+  Check: fake-Telegram tests: keyboard with and without a public address; a page answer gives one `editMessageText` for that id; a second press says it was answered.
   [Plan](docs/t3code-review-4.md#tl-19)
   Recommended: claude-code, opus, high
 - [ ] [TL-20] Cold-cache chip and quota left in chat
@@ -145,9 +142,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-18: `baton/secret_scrub.py` (`scrub`), called once in `Notifier.send_sync` over title, body and Telegram HTML; `tests/test_secret_scrub.py`.
 - 2026-12-20 (claude-code): TL-17: `Template.only_if`/`weekly_cap`, `RecurringTasks.run_now`, table `recurring_runs`, `fold_no_changes`, `TaskChecks.run_in_folder`, `POST /tasks/recurring/{id}/run`; `tests/test_tl17_recurring_conditions.py`.
 - 2026-12-20 (claude-code): TL-16: `baton/recurring.py` (`RecurringTasks`, table `recurring_templates`, `Task.recurring`), "recurring tasks" minute step, `/tasks/recurring` (`routes/recurring.py`, `recurring.html`); `tests/test_tl16_recurring.py`.
 - 2026-12-20 (claude): TL-21 and TL-22 join the second T3 Code batch.
 - 2026-12-20 (claude-code): TL-15: `baton/task_checks.py` (`TaskChecks`, `task-checks/<id>.json`), `POST /tasks/{id}/checks`, "Your checks" in `task.html`; `tests/test_tl15_task_checks.py`.
 - 2026-12-20 (claude-code): TL-14: `NotificationPreferences.approval_minutes`, `set_permission_timeout` on `AgentChats` and `LocalHarnessManager`, "Valid until" in `format_permission`/`format_question`; `tests/test_tl14_approval_time.py`.
-- 2026-12-20 (claude-code): TL-13: `baton/restart_continue.py` (after `recover()` in `web.py`), `submit_batch(start=False)`, cancel step in `Runner.cancel`, `next_step.continued_as`, `/machines/restart-continue`, `notify_interrupted(…, continued)`; `tests/test_tl13_restart_continue.py`.

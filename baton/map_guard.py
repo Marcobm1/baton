@@ -30,6 +30,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+from .github import through_blips
 from .status import TASKS_ARCHIVE, archive_path, archived_tasks, uses_archive
 from .status_check import _file_lines, vanished_tasks
 from .status_compact import TASKS_HEADER, _ensure_newline, _ensure_pointer, _insert_under_group
@@ -351,7 +352,14 @@ class MapGuard:
         """Merge the repair PR once its checks pass. (merged, why not)."""
         start = time.monotonic()
         while True:
-            c = self.github.checks(repo, pr["sha"])
+            try:   # TL-05: a blip (a 502, a rate limit) is retried before it gives up
+                c, paused = through_blips(lambda: self.github.checks(repo, pr["sha"]), time.sleep,
+                                          self.ci_poll, note=lambda text: log(f"== Map guard: {text}"),
+                                          rate=getattr(self.github, "rate", None))
+            except Exception as exc:  # left open; the alert names the PR
+                log(f"!! Map guard: could not read the checks of {pr['url']} ({type(exc).__name__})")
+                return False, f"GitHub did not show its checks: {str(exc)[:200]}"
+            start += paused
             waited = time.monotonic() - start
             if c["failed"]:
                 return False, "its checks failed on GitHub: " + ", ".join(sorted(set(c["failed"]))[:5])

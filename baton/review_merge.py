@@ -12,7 +12,7 @@ from typing import Callable
 
 from .agents import AGENTS, REVIEW_PROMPT, REVIEWED_AGENTS, extract_summary, review_start_note
 from .git_lock import GitLockTimeout
-from .github import GitHubError
+from .github import GitHubError, through_blips
 from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, parse_rating, review_verdict
@@ -98,9 +98,25 @@ def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = Fal
                  and not flaky.retried(task.repo, sha))
     rerun: dict | None = None        # what the one re-run (GN-173) found, once asked
     stale: set[str] = set()          # failed check runs the re-run replaces
-    while True:
+    blipped: list[str] = []
+
+    def read_checks():
         runner._check_cancelled(task)
-        c = runner.github.checks(task.repo, sha)
+        return runner.github.checks(task.repo, sha)
+
+    def note(text: str) -> None:
+        blipped.append(text)
+        step(text)
+
+    while True:
+        # TL-05: a 502, a timeout or a rate limit is retried (15, 30, 60 s) before it
+        # ends the wait; time GitHub kept background reads paused does not count.
+        c, paused = through_blips(read_checks, lambda s: _sleep(cancel_ev, s), runner.ci_poll,
+                                  note=note, rate=getattr(runner.github, "rate", None))
+        start += paused
+        if blipped:
+            blipped.clear()
+            step(f"Waiting for the repository's tests on GitHub ({sha[:7]})")
         waited = time.monotonic() - start
         failed, pending = c["failed"], c["pending"]
         ids = set(c.get("failed_ids") or ())
@@ -143,10 +159,15 @@ def wait_for_tests(runner, task: Task, sha: str, step, *, must_exist: bool = Fal
 
 
 def _pause(runner, cancel_ev) -> None:
+    _sleep(cancel_ev, runner.ci_poll)
+
+
+def _sleep(cancel_ev, seconds: float) -> None:
+    """Wait, waking at once when the task is cancelled."""
     if cancel_ev is not None:
-        cancel_ev.wait(runner.ci_poll)
+        cancel_ev.wait(seconds)
     else:
-        time.sleep(runner.ci_poll)
+        time.sleep(seconds)
 
 
 def _rerun_once(runner, task: Task, sha: str, names: str, step) -> dict | None:

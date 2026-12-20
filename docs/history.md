@@ -910,6 +910,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-20 (baton status compact)
 
 ### Log
+- 2026-12-20 (claude-code): TL-19: `thread_id` in chat/approval notices, `Notifier.chat_link`/`open_chat_row`/`permission_settled`, `TelegramApprovals.sent`/`settle` (`editMessageText`), `AgentChats(on_permission_done=…)`; `tests/test_tl19_telegram_close.py`.
 - 2026-12-20 (claude-code): TL-18: `baton/secret_scrub.py` (`scrub`), called once in `Notifier.send_sync` over title, body and Telegram HTML; `tests/test_secret_scrub.py`.
 - 2026-12-20 (claude-code): TL-17: `Template.only_if`/`weekly_cap`, `RecurringTasks.run_now`, table `recurring_runs`, `fold_no_changes`, `TaskChecks.run_in_folder`, `POST /tasks/recurring/{id}/run`; `tests/test_tl17_recurring_conditions.py`.
 - 2026-12-20 (claude-code): TL-16: `baton/recurring.py` (`RecurringTasks`, table `recurring_templates`, `Task.recurring`), "recurring tasks" minute step, `/tasks/recurring` (`routes/recurring.py`, `recurring.html`); `tests/test_tl16_recurring.py`.

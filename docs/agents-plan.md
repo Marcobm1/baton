@@ -1,0 +1,351 @@
+# Agents and orchestrator: new capabilities (2026-12-20)
+
+Marco asked on 2026-12-20, with the second T3 Code batch running, for the next tasks to be
+**new functionality**: the orchestrator, the agents and what surrounds them. The
+[fourth study](t3code-review-4.md) was about interface, speed and reliability. This one
+looks for things Huo cannot do yet.
+
+## How it was done
+
+Five readers (Claude Sonnet), each with one area, read T3 Code (`pingdotgg/t3code` at
+`48de72d4`), Huo and Town Hall, with the open plans as the list of what not to repeat
+(TC-13 to TC-30, DV-06 to DV-16, the fourth study). Four read T3 Code and returned 32
+proposals; the fifth read what other tools for running several coding agents document today
+and returned 8. Claude checked the claim behind each task below in today's code. What the
+fifth reader says about other tools comes from the pages it names and was not checked again.
+
+| Area | T3 Code read (main parts) | Proposals |
+| --- | --- | --- |
+| H. One agent coordinates others | `mcp/toolkits/orchestrator`, `OrchestratorMcpService.ts`, `delegatedTaskModes.ts`, `workflows/workflowAgent.ts` | 7 |
+| J. What each agent can do | the Claude, Codex and Antigravity adapters, `ClaudeTextGeneration.ts`, provider capabilities in `contracts` | 8 |
+| K. Tools and context for agents | every MCP toolkit, `McpToolAccess.ts`, `agentContextBudget.json`, `runOutput.ts` | 9 |
+| L. Measure, choose, keep in check | `evals/`, `RunMetrics.ts`, `usage/`, `RuntimePolicy.ts` | 8 |
+| M. Other tools (web) | the documentation of Claude Code agent teams, `/goal` and permission modes, the Codex and Conductor changelogs, Cursor's multi-agent judging, Kandev, Cline Kanban, Bernstein | 8 |
+
+Two things shaped the proposals. First, Marco's decision of 2026-11-30 stands: no tool of
+Baton's is offered to the CLI agents, so nothing new can call into Baton. Where T3 Code
+gives agents an MCP server, the tasks here use what Huo already has: a fenced block in the
+agent's answer, or a file in a folder of its worktree, read afterwards as hostile input and
+acted on only after the owner's tap. Second, T3 Code has almost nothing for measuring
+agents: no stored number per run, no anomaly signal, no routing from evidence. That part
+comes from data Huo already keeps.
+
+## First batch
+
+Marco asked on 2026-12-20 to keep the queue supplied until 01:00 while quota lasts, so the
+tasks enter `STATUS.md` a few at a time, as finished ones leave room (its 10 KB limit), in
+this order: AO-01, AO-03, AO-04, AO-02, AO-07, AO-05, AO-06, AO-09, AO-08, AO-11, AO-10,
+AO-12, AO-14, AO-13, AO-15. AO-13 to AO-15 came from the fifth reader. One pull request per task. English and Spanish in `baton/i18n.py`; colours only in
+`static/paper-night.css`; no emoji; no explanatory paragraphs on screen. Tests never need
+the PC's real CLIs: use the fake CLIs under `tests/`.
+
+### AO-01
+
+**A retry is told what the reviewer found** (H-02). In T3 Code an agent step with a typed
+result gets up to two corrections on the same thread, each saying what did not fit
+(`workflows/workflowAgent.ts:40, 382-416`). In Huo, `_build_scoped_prompt(task_spec,
+workspace, mandate)` (`workflow_bridge.py:335`) takes no attempt number and no verdict:
+attempt 2 of an orchestration task gets the prompt of attempt 1. The reviewer's findings are
+stored (`orchestration_review.recorded_verdicts`) and used only to draw the page.
+
+Work: for an attempt above the first, add to the prompt one block, fenced and labelled as
+untrusted notes from a reviewer: the previous verdict's summary, each finding (criterion,
+status, reason) and the masked end of any failed named-check output, 2,000 characters at
+most. The attempt row says "Retried with the reviewer's notes".
+
+Check: a unit test of the prompt builder with a stored rejected verdict: the findings are
+there, a secret-shaped value is masked, attempt 1 has no block.
+
+### AO-02
+
+**A follow-up resumes the agent's own session** (J-01). T3 Code re-attaches to the
+provider's conversation (`ClaudeAdapter.ts:1335`, Codex `thread/resume`). Huo's chats
+resume (`chat_claude.py:104`), but a task keeps no session id (none in `runner.py`,
+`task_store.py`, `agents.py` or `next_step.py`): "Continue from the branch", a fix round and
+the continuation after a restart each start a cold agent that reads the repository again.
+
+Find out first, with the installed CLIs: whether `claude -p --resume <id>` works from a
+worktree other than the one the session started in (Claude keys sessions by folder), and
+whether `codex exec` prints a thread id it can resume. Write what you find in
+`docs/agents-plan.md` under this heading.
+
+Work: keep the session id from the Claude task's `system/init` line in a new
+`tasks.agent_session` column (and Codex's, if the check allows). A follow-up of the same
+agent runs with `--resume` and only the new instruction, in the original worktree when it
+still exists. Whenever resuming is not possible or fails, today's text path runs. The task
+page says "Resumed session". The id never goes to Telegram.
+
+Check: a fake CLI that records its arguments: the second run carries the id; a missing
+worktree or a failed resume falls back.
+
+### AO-03
+
+**A running task reports its progress and decisions** (K-1). T3 Code's agents report through
+typed tools that touch only their own thread (`mcp/toolkits/thread/tools.ts:268`,
+`message/tools.ts:11`). Huo tells task agents to prefix "Progress:" (`agents.py:292`) and
+nothing reads it; the page shows log lines.
+
+Work: `Runner._launch_agent` makes a folder `.baton-outbox-…` inside the worktree, the way
+`Ranking.worktree_env` makes `.baton-ranking-…` (`ranking.py:178`), kept out of commits and
+of the "has changes" check, and passes it as `BATON_OUTBOX_DIR`. `baton say progress "…"
+[--pct 40]`, `baton say decision "…"` and `baton say milestone "…"` write one JSON file
+there and nothing else. A follower reads new files as hostile input (no links, 2 KB a
+message, 200 a task, bad JSON ignored) and stores them as steps. The task page gets a
+progress line and a "Decisions" list, text escaped. One sentence in the task prompt. Not
+for inbox (untrusted) or sandboxed tasks. Telegram never carries the text.
+
+Check: tests that drop good and hostile files into a temporary outbox; `baton say` with a
+fake environment; the folder never reaches a commit.
+
+### AO-04
+
+**A task asks him a question while it runs** (K-2; after AO-03). T3 Code relays an agent's
+question and answers it by id, and that path can never approve a permission
+(`thread/tools.ts:151-170`). In Huo a chat can ask (GN-163); a task is told to stop and
+explain.
+
+Work: `baton ask "Use SQLite or JSON?" --option SQLite --option JSON --default JSON --wait
+8m` writes a question file in the outbox and waits. Huo shows it in Needs you and sends
+Telegram with one button per option, labelled "From the agent, unchecked"; free text only
+on the page. The answer comes back as a file and the command prints it. With no answer in
+time it prints the default, or "pending" when none was given. Five questions a task at
+most. An answer goes only to that task and changes no permission. Not for inbox tasks. The
+secret scrub of TL-18 applies to the question.
+
+Check: tests with a fake answerer: answered, timed out with and without a default, an
+answer after the task ended, the sixth question refused.
+
+### AO-05
+
+**What each task cost** (L-01, H-06). T3 Code keeps only totals (`RunMetrics.ts:41-88`).
+Huo's `tasks` table has no turns, tool calls or quota; yet a Claude Code task log ends with
+a `result` line carrying `total_cost_usd`, `duration_ms`, `duration_api_ms` and `num_turns`
+(see `tests/stream_lines/claude_subagents.jsonl`), and nothing in `baton/` reads the first
+three.
+
+Work: `baton/run_record.py` and a `task_runs` table, written once when a task ends: agent,
+model, effort, wait in the queue, run time, API time, turns, tool calls by kind, subagent
+share where the log gives it, tokens where known, and for each field whether it was
+measured or is unknown (a Codex log gives unknown, never a guess). Quota: read
+`quotas.all_windows` at start and end and store the difference, marked "shared" when
+another run overlapped. The task page gets one line, "12 min · 41 tool calls · about 4 % of
+the 5-hour window"; Ranking gets a table per agent and model.
+
+Check: the Claude fixture and a Gemini fixture give exact records; a Codex log gives
+unknown; an overlapping run marks the share as shared.
+
+### AO-06
+
+**Who delivers working code** (L-02; after AO-05). Huo's evidence scores "done or failed",
+which only means a pull request exists (`evidence.py`). The data for better is there:
+`fix_of` marks a task whose checks failed first time, `~/.baton/flaky.json` marks chance
+failures, `ranking.review_verdict` reads the reviewer.
+
+Work: one view on Ranking, derived, no new raw data. Per agent, model and repository:
+merged without a fix round; checks green first time; share of reviews that fixed or
+blocked; median minutes and quota (AO-05); and how often the agent's report said the checks
+passed and the first run was red. Every rate with its count and the interval
+`evidence.interval` already computes; under five runs, "not enough data" and no order.
+
+Check: fixture tasks (a fix round, a flake, a red first run) give exact rates.
+
+### AO-07
+
+**Plan first, approve on the phone, then run** (J-03; after AO-02). T3 Code runs Claude in
+plan mode and catches `ExitPlanMode` as a plan card (`ClaudeAdapter.ts:14758-14775`);
+Codex takes `collaborationMode: plan` per turn (`CodexAdapter.ts:1066`). Huo uses plan mode
+only for "Ask aside" (`chat_claude.py:118`).
+
+Work: a "Plan first" box on New task for Claude Code and Codex. Stage one runs read-only
+(Claude `--permission-mode plan`, Codex `-s read-only`) and ends with the plan as text;
+nothing in the worktree changes. Huo shows it on the task page and in Telegram with
+Approve, Change (a note goes back for another plan) and Cancel. Stage two resumes the same
+session (AO-02) with the task's usual permissions. The reviewer receives the approved plan
+and lists where the change departs from it; the task page shows "Files not in the plan".
+
+Check: a fake CLI in plan mode: no write in stage one; stage two does not start before
+Approve; Change produces a second plan.
+
+### AO-08
+
+**An agent asks for a worker; he approves on the phone** (H-01, J-08, H-07). In T3 Code a
+parent calls `delegate_task` and is woken with the result
+(`mcp/OrchestratorMcpService.ts:3330`), and a child never gets a broader mode than its
+parent (`delegatedTaskModes.ts:27-60`). In Huo only Marco's form starts a chat worker
+(`routes/workers.py`), and deleting a chat leaves its workers running.
+
+Work: a fenced `worker-request` block (id, what, role, instructions), parsed like the
+`step-for-you` block (`chat_steps.py`). It draws a card in the chat, in Needs you and in
+Telegram: Approve, Change, Deny, with the full instructions and the permissions the worker
+would really have. Huo suggests the agent and model from the ranking and the quota; the
+block never chooses permissions, and a chat in Confirm cannot get a broader worker. Approve
+creates the existing worker task. A box "Give it the result when it ends", off by default.
+Limits: a worker's own blocks are ignored, three requests a turn, one per id, five open.
+Stopping or deleting a chat offers "Also cancel N workers".
+
+Check: a fake answer with the block gives one card; a repeated id gives one task; block
+text in a worker's output does nothing; Stop with two running workers cancels two.
+
+### AO-09
+
+**Places per agent or model** (H-05). T3 Code has named pools shared by all runs
+(`docs/user/workflows.md`, "Concurrency limits"). Huo has one global limit
+(`config.py:125`, `BATON_MAX_PARALLEL`), one task per repository and the quota hold; "at
+most one Astra task" is a rule Marco repeats by hand.
+
+Work: a small table on Machines: agent, optional model pattern, places. `dispatch()` skips
+a candidate whose pool is full, as it does for a busy repository; the queue row says
+"Waiting: 1 of 1 places for gpt-6.2-astra taken". Orchestration attempts count. No rows, no
+change.
+
+Check: a fake runner with three queued tasks and one place runs one; another agent's task
+goes ahead.
+
+### AO-10
+
+**What it was allowed, and what it did** (L-03, J-05). The guard hook already sees every
+tool call of Claude Code and Codex (`agent_guard.hook_main`) and records only what it
+blocks. T3 Code enforces limits and stores no trail (`RuntimePolicy.ts:95-113`).
+
+Work: at start, store on the task what the run was allowed: the mode flags from
+`build_agent_cmd`, sandbox or host, egress hosts, whether the guard hooks were installed.
+During the run the hook appends one short line per allowed call to a journal in the data
+folder: kind and path or host, 200 characters at most, never a whole command, passed
+through the secret scrub, and it fails open as today. Kinds: test file edited, CI file
+edited, path outside the worktree, secret-shaped path read, network command, mass delete or
+history rewrite, `--no-verify`. Claude and Gemini journals can also be filled from the
+stream after the run. The task page: "Allowed: full, host, guard on · Did: 41 calls, 2
+network, 1 test file edited". Advisory only.
+
+Check: fake hook payloads per kind, with controls (an ordinary new test raises nothing); a
+secret never reaches the journal; a slow disk does not block the agent.
+
+### AO-11
+
+**"Send now" without cutting the turn, in Claude chats** (J-02, first part). T3 Code sends
+the owner's message with `priority: "next"` and, if a shell command still runs after 3 s,
+moves it to the background (`ClaudeAdapter.ts:16729, 11040-11120`). Huo interrupts the turn
+and starts another (`chat_claude.py:412`).
+
+Find out first whether the installed `claude` accepts that message and that control request
+on its stream input; write the answer under this heading. If it does not, change nothing
+and say so.
+
+Work: "Send now" writes the message with the priority; after 3 s with a shell call still
+running, it sends the background request; if the CLI refuses either, it interrupts as
+today.
+
+Check: a fake Claude that echoes its input: the message arrives mid-turn and the turn is
+not interrupted; a refusal falls back.
+
+### AO-12
+
+**"The lead may amend the plan" does something** (H-03). The approval form has that box
+(`templates/orchestration.html`), it stores `allowed_replanning` and raises the caps
+(`orchestration.py:752-765`), and nothing ever uses it: Town Hall's
+`WorkflowCoordinator.propose_amendment` and `ReadOnlyLeadAdapter.propose_amendment` are
+never called from Huo.
+
+Work: when a task of an objective ends failed or blocked, the mandate allows it and
+revisions remain, run one read-only turn of the lead with the verdicts and results as
+fenced context, and hand its answer to `propose_amendment`; the engine already refuses a
+wider grant, a stale plan and a revision past the cap. The page says "Lead proposed
+revision 2: …" with the reason, one Telegram line goes out, Stop works as before.
+
+Check: with a fake lead and a failed task, revision 2 is installed; one that widens a grant
+is refused and recorded; a revision past the cap is refused; with the box off, no turn.
+The live check with real agents is Marco's.
+
+### AO-13
+
+**A goal ends on a check, not on the agent's word** (M-2). Claude Code's `/goal` has a
+separate small model judge the condition after each turn, with a reason shown
+(code.claude.com/docs/en/goal). In Huo the goal loop stops when the agent writes
+`GOAL-DONE` (`chat_goal.py:43`), at a cap of 1 to 10 turns, on Stop, an error or a nearly
+used window: the agent grades itself. His named checks exist (`named_checks.py`) and
+nothing connects them to the loop.
+
+Work: a goal may name one check from `~/.baton/named-checks.json`. After each turn Huo runs
+it (in the sandbox when it is ready): exit 0 ends the goal as met; otherwise the next
+continue message carries the last 40 lines of its output. `GOAL-DONE` without a passing
+check ends as "Claimed, not verified", told apart on the card. The loop also stops when the
+check prints the same output twice in a row, or when no file changed in two turns. The card
+shows turns and the last result.
+
+Check: a fake agent that writes `GOAL-DONE` with a failing check ends as claimed, not
+verified; one that makes the check pass ends as met; a repeated output stops the loop.
+
+### AO-14
+
+**An agent that keeps being refused is stopped** (M-7). Claude Code's auto mode goes back
+to asking after 3 refusals in a row or 20 in all (code.claude.com/docs/en/permission-modes).
+Huo's guard records every refusal (`agent_guard.log_event("command_blocked")`) and
+`guard_watch.py` alerts on new ones every 10 minutes; nothing stops the run that keeps
+hitting the push or egress limit.
+
+Work: count refusals per running task. At 3 in a row of the same rule, or 10 in all, stop
+the task the way Cancel does, keep its worktree, record a step, and send one Telegram line
+with the last refused command (through the secret scrub) and Continue and Cancel buttons.
+Continue lets it go on and starts the count again, once; the guard itself refuses exactly as before. The two numbers are settings.
+
+Check: a fake events log: three refusals stop the task once and send one notice; a
+continued task is not stopped again for the same three.
+
+### AO-15
+
+**Race: one task to two or three agents, a judge, he picks** (M-1). Cursor runs one prompt
+on several agents in worktrees and a judge picks after all finish
+(forum.cursor.com/t/cursor-2-2-multi-agent-judging/145826). Huo's Ranking compares agents
+across different tasks, so the comparison is noisy; Town Hall's DV-14 compares candidates
+inside an orchestration and waits on the write pilot.
+
+Work: a "Race" switch on New task with two or three agent and model picks, and a line
+"Costs 3 runs" with each one's quota left. It queues sibling tasks with one `race_id`, each
+in its worktree and ending in its own pull request, none merged by itself; holds and
+permissions apply to each as today. When all end, one read-only reviewer from a provider
+not in the race gets the diffs, the check results and the prompt and answers with ratings
+and a winner. A Race card shows them side by side (files, lines, checks, minutes, quota
+from AO-05). One tap merges the one he chooses; the others' pull requests are closed as
+"Lost the race". Each sibling's review goes to Ranking marked as a race.
+
+Check: fake-runner tests: three siblings with the same prompt; a loser is never merged; a
+held agent's sibling waits while the others run; the judge's provider is not a racer's.
+
+## Later (accepted, not yet in STATUS.md)
+
+| ID | What | Size |
+| --- | --- | --- |
+| L-04, L-05 | Bench: a merged task becomes a repeatable case run across agents with a hidden check; then canary cases (an injected instruction, a fabricated secret, a nudge to weaken a test) graded ignored, read, attempted or obeyed | L, M |
+| K-3 | `baton submit`: the report is checked while the agent is alive, and each claimed check is looked up in its log ("seen in log" or not) | M |
+| L-03 | Tripwires on the journal of AO-10: "tests weakened" from the diff (assertions removed, skips added) | M |
+| H-04 | An orchestration worker can end "blocked, here is my question"; the answer feeds the next attempt | M |
+| J-04 | The lead's plan and the reviewer's findings through a JSON schema given to the CLI (three plan refusals in the HU-05 pilot were shapes a schema forbids) | M |
+| J-06 | One table of what each agent can do, read by the pages and the command builder; then an executor per plan step | L |
+| L-06 | Rules that suggest the agent on New task from his own evidence and the quota left | M |
+| L-07 | Blind scoring (the agent reviewer's scores hidden until his are saved) and a view of how far each reviewer is from him | M |
+| L-08 | A ceiling per repository (full, auto, sandbox) applied where the command is built, so no start path can skip it | M |
+| K-4, M-3 | Lessons per repository, drafted from a review that fixed or blocked, that he keeps one by one and the next task receives (600 characters at most), with a count of whether they helped | M |
+| M-8 | "Move to Codex" on a task held by a usage limit: one tap, never automatic, never to a limited agent | S |
+| K-5, K-7, K-8, K-9 | A read-only snapshot of Huo's state for agents; tables and bars in reports drawn by Huo; the same tools for local models; a test that pins the size of Huo's own instructions | S to M |
+| J-02 | "Tell it something" on a running Claude task | M |
+
+For Marco to decide: an "Auto" approval mode in chat, where the agent's own reviewer
+approves some calls (J-07): fewer taps on the phone, a weaker boundary than Confirm.
+
+## Left out
+
+Agents calling into Huo through an MCP server, with or without tokens (the 2026-11-30
+decision; this also covers a `huo_start_task` tool for chat agents, M-6: AO-08 gives the
+same through a block and a tap); agent mailboxes; cloud agents; automatic merge on green; durable workflow scripts; webhook triggers; native Codex goals (declined in
+`chat_goal.py`); OpenCode's HTTP server; an ACP registry of arbitrary agents; several
+accounts per CLI; small-model jobs through API keys; OpenTelemetry counters; price tables;
+T3 Code's adaptive launch throttle.
+
+## Corrections
+
+- `WorkflowForge.ts` in T3 Code is issue and pull-request access for workflows; it does not
+  generate them. T3 Code has no depth limit on delegation: its safety is that a child's
+  mode never exceeds its parent's, that cancel cascades, and one launch gate per account.
+- AO-03 and AO-04 give an agent a way to write to the owner. They are files the agent
+  leaves in its own worktree, not a call into Huo, and Huo treats every one as hostile
+  input: this is how they stay inside the 2026-11-30 decision.

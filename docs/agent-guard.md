@@ -163,6 +163,18 @@ For a legitimate push to another remote, the owner adds the line to
 command himself in a terminal. There is deliberately no environment variable to
 switch the guard off: an injected instruction could set it.
 
+### The task journal (AO-10, 2026-12-20)
+
+When Baton starts a task's agent it sets `BATON_JOURNAL` and `BATON_JOURNAL_ROOT`; the
+same hook then appends one line per call it **lets through** to that task's journal in
+Baton's data folder (refusals still go to `events.log` only). A line holds the tool, the
+kinds it matched and one path or host, never a whole command, scrubbed with
+`secret_scrub.py`, which `baton guard install --agents` copies beside the hook. Writing
+it never takes the agent more than half a second and can't fail a call. The Claude Code
+matcher includes `Read` for this (Read is never refused). Rerun
+`baton guard install --agents` after updating Baton so the installed copy has the journal.
+Details: [agents-plan.md#ao-10](agents-plan.md#ao-10).
+
 ## Decisions
 
 - **2026-12-09 (Marco, on Claude's recommendation): Confirm's container leaves the

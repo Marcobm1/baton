@@ -665,6 +665,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "plan" not in cols:
         # AO-07: its plans and the owner's decision (JSON, `task_plan.py`; "" = none yet).
         conn.execute("ALTER TABLE tasks ADD COLUMN plan TEXT NOT NULL DEFAULT ''")
+    if "allowed" not in cols:
+        # AO-10: what its latest agent run was allowed (JSON, `run_trail.py`; "" = not recorded).
+        conn.execute("ALTER TABLE tasks ADD COLUMN allowed TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
                  "WHERE recurring != ''")
     rt_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_templates)")}

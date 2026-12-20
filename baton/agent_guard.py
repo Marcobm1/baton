@@ -26,7 +26,8 @@ Layers, from the inside out:
    would skip the hook (a local `core.hooksPath`).
 
 Every refusal and every new remote is one JSON line in
-`~/.agent-guard/events.log` so Huo (or anything else) can watch it.
+`~/.agent-guard/events.log` so Huo (or anything else) can watch it. For a Baton
+task (AO-10) the hook also journals each call it lets through (`journal_call`).
 
 Standard library only: the installed copy must run with any Python (`-I`).
 """
@@ -565,6 +566,7 @@ def hook_main(agent: str, stdin=None, stderr=None) -> int:
         return 0
     verdict, checked = tool_call_verdict(data)
     if verdict is None:
+        journal_call(agent, data)     # AO-10: advisory, bounded in time, never raises
         return 0
     log_event("command_blocked", agent=agent, tool=str(data.get("tool_name") or ""), rule=verdict.rule,
               command=checked[:300], cwd=str(data.get("cwd") or ""))
@@ -572,10 +574,300 @@ def hook_main(agent: str, stdin=None, stderr=None) -> int:
     return 2
 
 
+# --- AO-10: what the agent did, one line per allowed call (advisory) -----------
+#
+# Baton sets BATON_JOURNAL (a file in its data folder) and BATON_JOURNAL_ROOT (the
+# task's worktree) on a task's agent; the CLI hands its environment to this hook.
+# For each call the hook lets through it appends one JSON line: the tool, the kinds
+# below and one path or host (200 characters at most, through the secret scrub),
+# never a whole command. Without BATON_JOURNAL (a chat, the owner's own session)
+# nothing is written. The write runs on a thread the hook waits for JOURNAL_WAIT
+# seconds at most, so a slow or full disk never holds the agent up, and every error
+# is swallowed: the journal is a record, not a guard.
+
+JOURNAL_ENV = "BATON_JOURNAL"
+JOURNAL_ROOT_ENV = "BATON_JOURNAL_ROOT"
+JOURNAL_WAIT = 0.5
+JOURNAL_WHAT = 200
+JOURNAL_MAX = 4 * 2**20             # a runaway agent stops being journaled past 4 MiB
+JOURNAL_KINDS = ("test_edit", "ci_edit", "outside", "secret_read", "network", "destructive", "no_verify")
+
+_EDIT_TOOLS = {"Edit", "MultiEdit", "NotebookEdit"}
+_TEST_PATH = re.compile(
+    r"(?:^|/)(?:tests?|__tests__|specs?)/|(?:^|/)(?:test_[^/]*|[^/]*_test|conftest)\.py$"
+    r"|_test\.go$|\.(?:test|spec)\.[cm]?[jt]sx?$", re.I)
+_CI_PATH = re.compile(
+    r"(?:^|/)\.github/(?:workflows|actions)/|(?:^|/)\.gitlab-ci\.ya?ml$|(?:^|/)\.circleci/"
+    r"|(?:^|/)azure-pipelines\.ya?ml$|(?:^|/)jenkinsfile$|(?:^|/)\.travis\.ya?ml$|(?:^|/)\.buildkite/", re.I)
+_SECRET_PATH = re.compile(
+    r"(?:^|/)\.env(?:\.(?!example$|sample$|template$|dist$)[\w.-]+)?$|(?:^|/)\.ssh/(?!.*\.pub$)"
+    r"|(?:^|/)id_(?:rsa|dsa|ecdsa|ed25519)$|\.(?:pem|key|p12|pfx|kdbx)$|(?:^|/)\.aws/credentials$"
+    r"|(?:^|/)\.(?:netrc|npmrc|pypirc|git-credentials)$|(?:^|/)\.?credentials\.json$"
+    r"|(?:^|/)\.codex/auth\.json$|(?:^|/)secrets?\.(?:ya?ml|json|toml|env)$", re.I)
+_NET_COMMANDS = {"curl", "wget", "invoke-webrequest", "iwr", "invoke-restmethod", "irm", "ssh", "scp", "sftp",
+                 "ftp", "telnet", "nc", "ncat", "netcat", "rsync", "start-bitstransfer"}
+_NET_GIT = {"push", "fetch", "pull", "clone", "ls-remote"}
+_INSTALLERS = {"pip", "pip3", "uv", "npm", "pnpm", "yarn", "bun", "cargo", "go", "gem", "poetry"}
+_INSTALL_WORDS = {"install", "i", "ci", "add", "get", "download", "sync"}
+_DELETERS = {"rm", "rd", "rmdir", "del", "erase", "remove-item", "ri"}
+_URL_HOST = re.compile(r"(?:https?|ftp|wss?)://(?:[^/\s'\"@]*@)?([^/\s'\":?#]+)", re.I)
+_SCP_HOST = re.compile(r"^[\w.-]+@([\w.-]+):")
+_MSYS_DRIVE = re.compile(r"^/([a-zA-Z])(/|$)")
+_CMD_SWITCH = re.compile(r"^/[A-Za-z?]$")
+_REDIRECT = re.compile(r"^\d*>>?|^<")
+_SCRUB: list = []
+
+
+def _scrubbed(text: str) -> str:
+    """Baton's own secret scrub, loaded from the file beside this one (copied with it).
+
+    Without it nothing is journaled but the kinds: an unscrubbed path is never written."""
+    if not _SCRUB:
+        fn = None
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("_agent_guard_scrub", Path(__file__).with_name(
+                "secret_scrub.py"))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            fn = mod.scrub
+        except Exception:  # silent: without the scrub the journal keeps only kinds, never a path or host
+            fn = None
+        _SCRUB.append(fn)
+    return _SCRUB[0](text)[:JOURNAL_WHAT] if _SCRUB[0] and text else ""
+
+
+def _abs(path: str, cwd: str) -> str:
+    p = os.path.expanduser(path.strip().strip("'\""))
+    if os.name == "nt":
+        p = _MSYS_DRIVE.sub(lambda m: m.group(1) + ":/", p)     # Git Bash's /c/Users/...
+    return os.path.abspath(os.path.join(cwd, p))
+
+
+def _inside(path: str, root: str) -> bool:
+    p, r = os.path.normcase(path), os.path.normcase(os.path.abspath(root)).rstrip("\\/")
+    return p == r or p.startswith(r + os.sep) or p.startswith(r + "/")
+
+
+def _shown(path: str, root: str) -> str:
+    """The path as the journal keeps it: relative inside the worktree, `~` for home."""
+    if _inside(path, root):
+        return os.path.relpath(path, os.path.abspath(root)).replace("\\", "/")
+    home = os.path.normcase(os.path.expanduser("~"))
+    if os.path.normcase(path).startswith(home + os.sep):
+        return "~/" + path[len(home) + 1:].replace("\\", "/")
+    return path.replace("\\", "/")
+
+
+def _ignorable(path: str) -> bool:
+    import tempfile
+    p = path.replace("\\", "/").lower()
+    tmp = os.path.normcase(os.path.abspath(tempfile.gettempdir())).replace("\\", "/").lower()
+    return (p.startswith(tmp) or p.endswith(("/dev/null", "/nul")) or "/dev/" in p or "/tmp/" in p
+            or "/proc/" in p or p.endswith("/tmp"))
+
+
+def _file_kinds(tool: str, path: str, cwd: str, root: str, exists) -> tuple[list[str], str]:
+    full = _abs(path, cwd)
+    shown = _shown(full, root)
+    rel = "/" + shown.lstrip("/")
+    kinds = []
+    if tool == "Read":
+        return (["secret_read"] if _SECRET_PATH.search(rel) else []), shown
+    if _TEST_PATH.search(rel) and (tool in _EDIT_TOOLS or exists(full)):
+        kinds.append("test_edit")               # a new test file is ordinary work
+    if _CI_PATH.search(rel):
+        kinds.append("ci_edit")
+    if not _inside(full, root) and not _ignorable(full):
+        kinds.append("outside")
+    return kinds, shown
+
+
+def _git_sub(args: list[str]) -> tuple[str, list[str]]:
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        key = args[i].split("=", 1)[0]
+        i += 1 if "=" in args[i] or key not in _GIT_OPTS_WITH_VALUE else 2
+    return (args[i].lower(), args[i + 1:]) if i < len(args) else ("", [])
+
+
+def _git_kinds(args: list[str]) -> list[tuple[str, str]]:
+    sub, rest = _git_sub(args)
+    low = [a.lower() for a in rest]
+    found = []
+    if sub in _NET_GIT:
+        target = next((a for a in rest if not a.startswith("-")), "")
+        host = (_URL_HOST.search(target) or _SCP_HOST.match(target))
+        found.append(("network", f"git {sub} {host.group(1) if host else target}".strip()))
+    hard = ((sub == "reset" and "--hard" in low)
+            or (sub == "clean" and any(a == "--force" or (a.startswith("-") and not a.startswith("--") and "f" in a)
+                                       for a in low))
+            or (sub == "rebase" and not {"--abort", "--continue", "--skip", "--quit"} & set(low))
+            or sub in ("filter-branch", "filter-repo")
+            or (sub == "commit" and "--amend" in low)
+            or (sub == "push" and (bool({"--force", "-f", "--force-with-lease", "--force-if-includes"} & {
+                a.split("=", 1)[0] for a in low}) or any(a.startswith("+") for a in rest)))
+            or (sub == "branch" and "-D" in rest)
+            or (sub == "reflog" and bool({"expire", "delete"} & set(low)))
+            or (sub == "update-ref" and "-d" in low)
+            or (sub == "stash" and bool({"clear", "drop"} & set(low))))
+    if hard:
+        flag = next((a for a in rest if a.startswith("-") or a in ("expire", "delete", "clear", "drop")), "")
+        found.append(("destructive", f"git {sub} {flag}".strip()))
+    if "--no-verify" in low:
+        found.append(("no_verify", f"git {sub}"))
+    return found
+
+
+def _recursive(arg: str) -> bool:
+    a = arg.lower()
+    if a in ("/s", "--recursive"):
+        return True
+    if not a.startswith("-") or a.startswith("--"):
+        return False
+    body = a[1:]
+    # rm -rf / -Rf / -r; PowerShell spells -Recurse or any prefix of it, and -Force is not one.
+    return ("r" in body) if len(body) <= 3 and body.isalpha() else "recurse".startswith(body)
+
+
+def _shell_kinds(command: str, cwd: str, root: str, exists, depth: int = 0) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    command = _HEREDOC.sub(lambda m: m.group(0).split("\n", 1)[0], command)   # a body is text, not commands
+    for seg in _segments(command):
+        names = [_base(t) for t in seg]
+        args = [_unquote(t) for t in seg[1:]]
+        base = names[0]
+        if base in _SHELLS and depth < 3:
+            for k, t in enumerate(seg[:-1]):
+                if _unquote(t).lower() in _SCRIPT_FLAGS:
+                    found += _shell_kinds(_unquote(seg[k + 1]), cwd, root, exists, depth + 1)
+        if "git" in names:
+            found += _git_kinds([_unquote(t) for t in seg[names.index("git") + 1:]])
+        if base in _NET_COMMANDS:
+            host = next((m.group(1) for a in args for m in [_URL_HOST.search(a) or _SCP_HOST.match(a)] if m), "")
+            found.append(("network", f"{base} {host}".strip()))
+        pip = args[2:] if base in _INTERPRETERS and args[:2] == ["-m", "pip"] else None
+        if pip is not None or base in _INSTALLERS:
+            words = [a.lower() for a in (pip if pip is not None else args) if not a.startswith("-")][:2]
+            if _INSTALL_WORDS & set(words):
+                found.append(("network", f"{'pip' if pip is not None else base} {words[0]}"))
+        if base in _DELETERS and any(_recursive(a) for a in args):
+            target = next((a for a in args if not a.startswith("-") and not _CMD_SWITCH.match(a)), "")
+            found.append(("destructive", f"{base} -r {_shown(_abs(target, cwd), root) if target else ''}".strip()))
+        if base == "find" and "-delete" in args:
+            found.append(("destructive", "find -delete"))
+        writes = base == "tee" or (base == "sed" and any(a.startswith("-i") for a in args))
+        for k, a in enumerate(args):
+            if _REDIRECT.match(a):
+                target = _REDIRECT.sub("", a) or (args[k + 1] if k + 1 < len(args) else "")
+                is_write = ">" in a
+            else:
+                target, is_write = (a.split("=", 1)[1] if a.startswith("-") and "=" in a else a), writes
+            if not target or target.startswith("-") or _CMD_SWITCH.match(target) or "://" in target:
+                continue
+            path_like = (_looks_like_url_or_path(target) or target.startswith("..")
+                         or bool(re.match(r"^\\\\|^%\w+%[\\/]|^\$(?:home|env:\w+)[\\/]", target, re.I)))
+            if _SECRET_PATH.search("/" + target.replace("\\", "/").lstrip("/")):
+                found.append(("secret_read", _shown(_abs(target, cwd), root)))
+            if is_write and not path_like:
+                kinds, shown = _file_kinds("Write", target, cwd, root, exists)
+                found += [(kind, shown) for kind in kinds]
+            elif path_like and not target.startswith(("%", "$")):
+                full = _abs(target, cwd)
+                if not _inside(full, root) and not _ignorable(full):
+                    found.append(("outside", _shown(full, root)))
+                elif is_write:
+                    kinds, shown = _file_kinds("Write", target, cwd, root, exists)
+                    found += [(kind, shown) for kind in kinds]
+    return found
+
+
+def journal_record(agent: str, data: dict, root: str = "", exists=os.path.exists) -> dict | None:
+    """The journal line for one allowed PreToolUse payload (None: nothing to record).
+
+    `exists` tells whether a file is already there (a Write over an existing test
+    edits it; a new test file is ordinary). Each kind is listed once, with the
+    path or host of its first hit; a call with no kind keeps only its file's path."""
+    tool = str(data.get("tool_name") or "")[:40]
+    ti = data.get("tool_input")
+    if not tool:
+        return None
+    ti = ti if isinstance(ti, dict) else {}
+    cwd = str(data.get("cwd") or root or os.getcwd())
+    root = root or cwd
+    hits: list[tuple[str, str]] = []
+    what = ""
+    if tool in _EDIT_TOOLS or tool in ("Write", "Read"):
+        path = str(ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or "")
+        if path:
+            kinds, what = _file_kinds(tool, path, cwd, root, exists)
+            hits = [(k, what) for k in kinds]
+    elif tool == "apply_patch":
+        patch = str(ti.get("command") or ti.get("patch") or ti.get("input") or "")
+        for m in re.finditer(r"^\*\*\* (Add File|Update File|Delete File|Move to): (.+)$", patch, re.M):
+            kinds, shown = _file_kinds("Write" if m.group(1) == "Add File" else "Edit", m.group(2).strip(),
+                                       cwd, root, lambda _p: False)
+            what = what or shown
+            hits += [(k, shown) for k in kinds]
+    else:
+        cmd = ti.get("command", ti.get("cmd"))
+        if isinstance(cmd, list):
+            cmd = " ".join(f'"{c}"' if any(ch.isspace() for ch in str(c)) else str(c) for c in cmd)
+        if isinstance(cmd, str) and cmd:
+            hits = _shell_kinds(cmd, cwd, root, exists)
+        elif isinstance(ti.get("url"), str):            # a fetch tool (Codex sends every tool here)
+            host = _URL_HOST.search(ti["url"])
+            hits = [("network", host.group(1) if host else "")]
+    kinds: dict[str, str] = {}
+    for kind, shown in hits:
+        kinds.setdefault(kind, shown)
+    ordered = [k for k in JOURNAL_KINDS if k in kinds]
+    record = {"ts": int(time.time()), "agent": str(agent)[:40], "tool": tool, "kinds": ordered}
+    shown = kinds[ordered[0]] if ordered else what
+    shown = _scrubbed(shown) if shown else ""
+    if shown:
+        record["what"] = shown
+    return record
+
+
+def _journal_append(path: str, record: dict) -> None:
+    if os.path.exists(path) and os.path.getsize(path) > JOURNAL_MAX:
+        return
+    line = json.dumps(record, ensure_ascii=False) + "\n"
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(line)
+
+
+def _journal_write(agent: str, data: dict, path: str, root: str) -> None:
+    try:
+        record = journal_record(agent, data, root)
+        if record is not None:
+            _journal_append(path, record)
+    except Exception:  # silent: the journal is advisory; the agent must never fail or wait for it
+        pass
+
+
+def journal_call(agent: str, data: dict, environ=None) -> None:
+    """Journal one allowed call when Baton asked for it (BATON_JOURNAL); waits JOURNAL_WAIT s at most."""
+    env = os.environ if environ is None else environ
+    path = str(env.get(JOURNAL_ENV) or "").strip()
+    if not path:
+        return
+    try:
+        import threading
+        t = threading.Thread(target=_journal_write, args=(agent, data, path, str(env.get(JOURNAL_ROOT_ENV) or "")),
+                             daemon=True, name="agent-guard-journal")
+        t.start()
+        t.join(JOURNAL_WAIT)
+    except Exception:  # silent: no thread, no journal line; the call still goes ahead
+        pass
+
+
 # --- GN-192: installing the agents' side -------------------------------------
 
 GUARD_SCRIPT = "agent_guard.py"
-CLAUDE_MATCHER = "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit"
+# Read is never refused; it is there so a task's journal (AO-10) sees a secret-shaped file read.
+CLAUDE_MATCHER = "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Read"
 # Belt to the hook's braces: Claude Code checks deny rules in every mode too.
 # They match the usual spelling only (`git -C x push` slips past), which is why the hook exists.
 CLAUDE_DENY = [f"{tool}({pattern})" for tool in ("Bash", "PowerShell") for pattern in (
@@ -702,6 +994,9 @@ def install_agents(user_home: Path | None = None, home: Path | None = None) -> l
     script = h / GUARD_SCRIPT
     script.write_bytes(Path(__file__).read_bytes())
     done.append(f"hook script: {script}")
+    scrub = Path(__file__).with_name("secret_scrub.py")
+    if scrub.is_file():     # AO-10: the journal scrubs what it writes with Baton's own patterns
+        (h / scrub.name).write_bytes(scrub.read_bytes())
 
     claude = uh / ".claude" / "settings.json"
     if claude.parent.is_dir():

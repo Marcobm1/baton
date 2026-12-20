@@ -424,6 +424,8 @@ to these IDs; agents do not need to read it.
   [Plan](docs/agents-plan.md#ao-03)
 - [x] [AO-04] 2026-12-20 A task asks him a question while it runs
   [Plan](docs/agents-plan.md#ao-04)
+- [x] [AO-02] 2026-12-20 A follow-up resumes the agent's own session
+  [Plan](docs/agents-plan.md#ao-02)
 - [x] [AO-05] 2026-12-20 What each task cost
 - [x] [AO-06] 2026-12-20 Who delivers working code (after: AO-05)
   [Plan](docs/agents-plan.md#ao-06)

@@ -638,6 +638,7 @@
     syncComposer();
     context = info ? info.context || null : null;
     renderContext();
+    if (!info) setCache(null); else setCache(info.cache);
     renderGoal(info ? info.goal : null);
   }
   // A new model or effort for a running conversation (GN-46). It is asked between
@@ -720,6 +721,7 @@
     busy = on;
     syncSend();
     renderContext();
+    renderCold();
     // The model and effort chips open and close with the turn (GN-46).
     if (was !== on) syncComposer();
   }
@@ -863,6 +865,114 @@
     first.focus();
     return true;
   }
+
+  // ------------------------------------------------------- cold cache (TL-20)
+  // Claude keeps a conversation in its prompt cache for a while after each answer
+  // (`ttl`: 1 h or 5 min). Past it, a long conversation is read again at full price,
+  // so beside Send: "May be cold · 240k tokens · Compact first / Keep". The server
+  // counts how long is left (`left_s`), so this clock is never compared with its.
+  // Never automatic: both buttons are the owner's tap.
+  var coldChip = $("[data-cold-chip]"), cache = null, coldTimer = 0, coldKept = false;
+  function setCache(c) {
+    if (!c || !c.ttl) {
+      if (c === null) { clearTimeout(coldTimer); cache = null; renderCold(); }
+      return;                       // an agent that does not say keeps what is known
+    }
+    var coldAt = Date.now() + (c.left_s == null ? c.ttl : c.left_s) * 1000;
+    // The same answer seen again (lock() runs often): keep "Keep".
+    if (cache && cache.used === (c.used || 0) && cache.ttl === c.ttl && Math.abs(cache.coldAt - coldAt) < 5000) return;
+    clearTimeout(coldTimer);
+    cache = { used: c.used || 0, ttl: c.ttl, coldAt: coldAt };
+    coldKept = false;
+    var wait = coldAt - Date.now();
+    if (wait > 0) coldTimer = setTimeout(renderCold, Math.min(wait + 500, 2147483000));
+    renderCold();
+  }
+  function isCold() {
+    return !!(cache && cache.used >= (T.cold_from || 200000) && Date.now() >= cache.coldAt);
+  }
+  function renderCold() {
+    if (!coldChip) return;
+    var show = isCold() && !coldKept && !busy && !changing && !goalTurns;
+    coldChip.hidden = !show;
+    if (!show) return;
+    var said = T.cold_text.replace("{tokens}", BC.formatTokens(cache.used));
+    $("[data-cold-text]").textContent = said;
+    coldChip.setAttribute("aria-label", said);
+    coldChip.title = T.cold_help.replace("{ttl}", cache.ttl >= 3600 ? T.cold_ttl_long : T.cold_ttl_short);
+  }
+  // "Keep": the message goes as written, and the 80 % question is not asked on top.
+  function keepCold() {
+    coldKept = true;
+    renderCold();
+    var pct = contextPct();
+    if (pct >= 80) declinedBand = Math.max(declinedBand, pct >= 90 ? 90 : 80);
+    if (hasDraft()) ask(); else text.focus();
+  }
+  // "Compact first": the agent compacts (starting it again for a closed chat), then the
+  // draft waits in the queue and goes right after, as with "Compact first, then send".
+  async function compactCold() {
+    if (busy || attachments.busy()) return;
+    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs();
+    coldKept = true;
+    closeChoice();
+    setBusy(true);
+    try {
+      await ensureChat();
+      if (!(chat.context && chat.context.can_compact)) {
+        // This agent cannot compact now: nothing is lost, the message goes as written.
+        setBusy(false);
+        if (content || imgs.length || docs.length) ask();
+        return;
+      }
+      await api("/api/agents/" + encodeURIComponent(chat.id) + "/compact");
+      listen();
+      if (content || imgs.length || docs.length) enqueue(content, imgs, docs);
+    } catch (e) {
+      var s = log.querySelector(".ag-starting"); if (s) s.remove();
+      note("warn", T.error + " " + e.message);
+      if (e.status === 404) { forget(); lock(null); }
+      setBusy(false);
+    }
+  }
+  if (coldChip) {
+    coldChip.querySelector("[data-cold-keep]").addEventListener("click", keepCold);
+    coldChip.querySelector("[data-cold-compact]").addEventListener("click", compactCold);
+  }
+
+  // ------------------------------------------------------- quota chip (TL-20)
+  // Beside the agent and model: "62 % left · resets 14:00" for this chat's quota,
+  // the window with the least left; its age when the reading is old, and the warning
+  // style from 90 % used. The server picks the window; the time is written here, in
+  // this device's clock.
+  var quotaChip = $("[data-quota-chip]"), quotaAsk = 0;
+  function resetClock(at) {
+    var d = new Date(at * 1000), now = new Date(), lang = document.documentElement.lang || undefined;
+    var time = d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    return d.toDateString() === now.toDateString() ? time
+      : d.toLocaleDateString(lang, { weekday: "short" }) + " " + time;
+  }
+  function renderQuota(q) {
+    if (!quotaChip) return;
+    quotaChip.hidden = !q;
+    if (!q) return;
+    var parts = [q.exhausted ? T.quota_exhausted : T.qchip_left.replace("{pct}", q.left)];
+    if (q.resets_at) parts.push(T.qchip_resets.replace("{time}", resetClock(q.resets_at)));
+    if (q.age) parts.push(T.qchip_read.replace("{age}", q.age));
+    quotaChip.textContent = parts.join(" · ");
+    quotaChip.classList.toggle("is-bad", !!q.exhausted);
+    quotaChip.classList.toggle("is-warn", !!q.warn && !q.exhausted);
+    quotaChip.title = T.qchip_title.replace("{window}", (T.qchip_kinds || {})[q.kind] || q.kind || "");
+  }
+  function refreshQuota() {
+    if (!quotaChip) return;
+    var n = ++quotaAsk, model = chat ? chat.model : (modelSel.value || "");
+    fetch("/api/chat-quota?agent=" + encodeURIComponent(agent) + "&model=" + encodeURIComponent(model), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (n === quotaAsk) renderQuota(d && d.chip); })
+      .catch(function () {});
+  }
+  modelSel.addEventListener("change", refreshQuota);
 
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
@@ -1222,6 +1332,8 @@
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
+    // TL-20: the last answer's prompt cache, live or saved with the thread.
+    setCache(th.cache || null);
     // The plan saved with the thread; a running agent's own copy is newer.
     planView.set(th.live && th.live.alive && (th.live.plan || []).length ? th.live.plan : th.plan);
     // Its agent is still running (a reload, or the same thread on another
@@ -1408,6 +1520,8 @@
     } else if (ev.type === "done") {
       stopCurrentThink();
       finishCurrent();
+      // TL-20: this answer refreshed the prompt cache; it lives `cache_ttl` from now.
+      if (ev.cache_ttl) setCache({ used: ev.cache_used, ttl: ev.cache_ttl, left_s: ev.cache_ttl });
       // GN-164: the answer that ended this turn can be forked while it is the last one.
       // After the answer is painted, so it sits after Copy and Quote as on a saved answer.
       if (current && current.text && threadId) {
@@ -1458,6 +1572,7 @@
         setBusy(false);
         setStatus("");
         sidebar.refresh(threadId);
+        refreshQuota();            // TL-20: the turn may have moved the quota
       },
       onError: function (e, stream) {
         fetch("/api/agents/" + encodeURIComponent(id), { cache: "no-store" }).then(function (r) {
@@ -1617,7 +1732,11 @@
         }).catch(function () { if (!threadId) drafts.switchTo(draftKey("")); });
     }
   }
+  refreshQuota();
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && chat && !source) listen();
+    if (document.hidden) return;
+    if (chat && !source) listen();
+    refreshQuota();
+    renderCold();                  // a timer may have slept with the phone
   });
 })();

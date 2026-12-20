@@ -463,6 +463,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 used = claude_request_tokens(message.get("usage"))
                 if used:
                     self.set_context(used)
+                    self.note_cache(message.get("usage"))      # TL-20: how long its cache lives
             for block in message.get("content") or []:
                 if not isinstance(block, dict):
                     continue
@@ -507,7 +508,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             elif not self._saw_text and isinstance(res_text, str) and res_text:
                 self._saw_text = True
                 self.emit("text", text=res_text)
-            self.emit("done", reason="cancelled" if self._cancelled else "end_turn")
+            # TL-20: the time of this answer and the cache's lifetime ride on `done`.
+            self.emit("done", reason="cancelled" if self._cancelled else "end_turn", **self.cache_answered())
             self._turn_done.set()
 
     def _tool_use(self, block: dict) -> None:

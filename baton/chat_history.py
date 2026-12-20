@@ -97,6 +97,24 @@ def _plan_from_db(raw: str) -> list[dict[str, str]]:
         return []
 
 
+def _whole(value: Any) -> int:
+    return max(0, int(value)) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+
+def _when(value: Any) -> float:
+    return round(float(value), 1) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
+def _cache_from_db(raw: str) -> dict[str, Any]:
+    """The saved cache figures (TL-20), or zeros when none or unreadable."""
+    try:
+        value = json.loads(raw) if raw else {}
+    except ValueError:
+        value = {}
+    value = value if isinstance(value, dict) else {}
+    return {"used": _whole(value.get("used")), "ttl": _whole(value.get("ttl")), "at": _when(value.get("at"))}
+
+
 class ChatHistory:
     """Thread-safe CRUD for persistent chat threads and messages in baton.sqlite3."""
 
@@ -132,8 +150,9 @@ class ChatHistory:
                        LIMIT ?""",
                     (limit,),
                 ).fetchall()
-        # The plan is for an open thread; the list does not carry it.
-        return [{k: (bool(v) if k == "failed" else v) for k, v in dict(r).items() if k != "plan"} for r in rows]
+        # The plan and the cache are for an open thread; the list does not carry them.
+        return [{k: (bool(v) if k == "failed" else v) for k, v in dict(r).items() if k not in ("plan", "cache")}
+                for r in rows]
 
     def get_thread(self, thread_id: str) -> dict[str, Any] | None:
         tid = (thread_id or "").strip()
@@ -153,7 +172,16 @@ class ChatHistory:
         out = dict(row)
         out["messages"] = [{**dict(m), "tools": _tools_from_db(m["tools"])} for m in msgs]
         out["plan"] = _plan_from_db(out.get("plan") or "")
+        out["cache"] = _cache_from_db(out.get("cache") or "")
         return out
+
+    def set_cache(self, thread_id: str, used: Any, ttl: Any, at: Any) -> bool:
+        """TL-20: remember the last answer's prompt cache (tokens, lifetime, time). Like
+        the plan, it is not activity: the thread keeps its place in the list."""
+        raw = json.dumps({"used": _whole(used), "ttl": _whole(ttl), "at": _when(at)})
+        with db.connect(self.data_dir) as conn:
+            cur = conn.execute("UPDATE chat_threads SET cache = ? WHERE id = ?", (raw, thread_id))
+            return cur.rowcount > 0
 
     def set_plan(self, thread_id: str, entries: Any) -> bool:
         """Save the agent's latest plan with the thread. It does not count as activity,

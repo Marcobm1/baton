@@ -321,6 +321,13 @@ def main() -> None:
                             if k.upper().startswith("BATON_") or k.upper() in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"))
             reply = "leaked: " + (", ".join(leaked) if leaked else "none")
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
+        elif text == "huge":
+            # TL-20: a long conversation on a subscription, whose cache lives an hour.
+            send({"type": "assistant", "message": {
+                "content": [{"type": "text", "text": "Echo: huge"}],
+                "usage": {"input_tokens": 3, "cache_read_input_tokens": 230000, "cache_creation_input_tokens": 400,
+                          "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 400},
+                          "output_tokens": 97}}})
         else:
             # A subagent's request has its own context: it must not move the meter.
             send({"type": "assistant", "parent_tool_use_id": "toolu_sub",

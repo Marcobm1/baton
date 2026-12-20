@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Huo makes the map fit before it opens the PR
 updated: 2026-12-20
-updated_by: claude-code
+updated_by: claude
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -44,6 +44,7 @@ links:
   Recommended: claude-code, opus, medium
 - [ ] [AO-13] A goal ends on a check, not on the agent's word
   [Plan](docs/agents-plan.md#ao-13)
+  Recommended: claude-code, opus, high
   Recommended: claude-code, opus, high
 ### Workspace improvements (WS)
 - [ ] [WS-10] Review execution signals on consented real cases (after: WS-09)

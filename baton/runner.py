@@ -62,6 +62,8 @@ from .agents import (
     build_agent_cmd,
     build_folder_prompt,
     build_prompt,
+    build_resume_cmd,
+    build_resume_prompt,
     cached_opencode_models as cached_opencode_models,
     extract_summary as extract_summary,
     find_opencode as find_opencode,
@@ -70,7 +72,7 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, preflight,
+from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, preflight,
                quota_hold, run_record, subagents, usage_limits)
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
@@ -687,6 +689,10 @@ class Runner:
                         continue
                     old.status, old.message = "failed", INTERRUPTED_MESSAGE
                     old.finished_at = old.finished_at or time.time()
+                    if not old.agent_session and old.agent in agent_session.AGENTS:
+                        # AO-02: its run never reached the end, where the id is kept.
+                        log = agent_session.read_ends(self.store.log_path(old.id))
+                        old.agent_session = agent_session.find(old.agent, log)
                     self.store.save(old)
                     interrupted.append(old)
                 else:
@@ -1068,6 +1074,35 @@ class Runner:
     def _folder_prompt(self, task: Task) -> str:
         return build_folder_prompt(task, self.folders().get(task.repo, ""))
 
+    def _resume_cmd(self, task: Task, wt: Path, session_id: str) -> list[str]:
+        """AO-02: the agent's command that resumes `session_id` in `wt` (its process folder)."""
+        return build_resume_cmd(task, session_id, claude_bin=find_claude, codex_bin=find_codex)
+
+    def _resume_prompt(self, task: Task, wt: Path) -> str:
+        """AO-02: the short prompt of a resumed session: the rules and only the new instruction."""
+        try:
+            choices = self.model_choices()
+        except Exception as exc:  # never let model discovery stop a task
+            choices = ""
+            self._log(task, f"== Could not list models to recommend for the next task ({type(exc).__name__})")
+        say = outbox.say_command() if outbox.allowed(task) else ""
+        return build_resume_prompt(task, wt, agent_session.instruction(task.details), choices=choices,
+                                   owner_tag=self.owner_tag, say=say)
+
+    def _session_to_resume(self, task: Task) -> tuple[Task, str] | None:
+        """AO-02: (the earlier task, its agent's session id) when this run may resume it."""
+        pid = agent_session.parent_id(task)
+        if not pid:
+            return None
+        try:
+            parent = self.store.get(pid)
+        except Exception as exc:  # the task runs as before, from its whole prompt
+            self._log(task, f"!! Could not read the earlier task's session ({type(exc).__name__})")
+            return None
+        if not agent_session.can_resume(task, parent):
+            return None
+        return parent, parent.agent_session
+
     # --------------------------------------------------------- execution loop
     def _run_agent(self, task: Task, cwd: Path, step, prompt: str | None = None) -> subprocess.Popen:
         """Run the task's agent in `cwd` until it ends; its report goes to task.summary.
@@ -1077,6 +1112,18 @@ class Runner:
         instead (GN-207), on a copy of `cwd` whose changes come back after a clean exit."""
         if not task.policy_key and inbox_sandbox.uses_sandbox(task):
             return self._run_in_inbox_sandbox(task, cwd, step, prompt)
+        resume = self._session_to_resume(task) if prompt is None else None
+        if resume is not None:
+            # AO-02: the same agent goes on in its own session with only the new instruction.
+            parent, session_id = resume
+            task.resumed_from, task.agent_session = parent.id, session_id
+            step(f"Resuming {AGENTS.get(task.agent, task.agent)}'s session of task {parent.id}")
+            proc = self._launch_agent(task, cwd, step, resume=session_id)
+            if proc.returncode == 0 or not agent_session.refused(task.agent, self._outputs.get(task.id, "")):
+                return proc
+            task.resumed_from = task.agent_session = ""
+            step("The earlier session could not be resumed; running the agent with the whole task")
+            self._check_cancelled(task)
         return self._launch_agent(task, cwd, step, prompt)
 
     def _run_in_inbox_sandbox(self, task: Task, wt: Path, step, prompt: str | None) -> subprocess.Popen:
@@ -1115,8 +1162,10 @@ class Runner:
                 self._log(task, f"!! The sandbox copy was not removed ({type(exc).__name__})")
 
     def _launch_agent(self, task: Task, cwd: Path, step, prompt: str | None = None, *,
-                      sandbox: tuple[inbox_sandbox.SandboxRun, str] | None = None) -> subprocess.Popen:
-        """Start the agent's process (or container) in `cwd` and wait for it to end."""
+                      sandbox: tuple[inbox_sandbox.SandboxRun, str] | None = None,
+                      resume: str = "") -> subprocess.Popen:
+        """Start the agent's process (or container) in `cwd` and wait for it to end.
+        `resume` (AO-02): the session id it goes on with, given only the new instruction."""
         folder = is_folder_task(task)
         managed = bool(task.policy_key)
         if task.agent == "local" and not task.model and self.local_model:
@@ -1151,13 +1200,18 @@ class Runner:
             if prompt is not None:
                 self._prompt_overrides[task.id] = prompt
             try:
-                # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
-                # it as an argument, and their stdin is closed so they never wait.
-                stdin_text = ("" if task.agent in ("opencode", "gemini")
-                              else self._folder_prompt(task) if folder else self._prompt(task))
-                # Built before taking the lock: the prompt lists the models, which may
-                # run `opencode models` / `agy models` when their cache has expired.
-                cmd = self._agent_cmd(task, cwd)
+                if resume:
+                    # AO-02: Claude and Codex only; the short prompt goes on stdin.
+                    stdin_text = self._resume_prompt(task, cwd)
+                    cmd = self._resume_cmd(task, cwd, resume)
+                else:
+                    # Claude and Codex read the prompt from stdin; OpenCode and Gemini get
+                    # it as an argument, and their stdin is closed so they never wait.
+                    stdin_text = ("" if task.agent in ("opencode", "gemini")
+                                  else self._folder_prompt(task) if folder else self._prompt(task))
+                    # Built before taking the lock: the prompt lists the models, which may
+                    # run `opencode models` / `agy models` when their cache has expired.
+                    cmd = self._agent_cmd(task, cwd)
                 if task.agent == "claude-code":
                     cmd = subagents.claude_stream_cmd(cmd)   # GN-228: its subagents show in the stream
             finally:
@@ -1243,6 +1297,12 @@ class Runner:
         output = self._read_output(log_path, start,
                                    16 * 2**20 if task.agent in ("gemini", "claude-code") else 65536)
         self._outputs[task.id] = output[-65536:]       # GN-226: read if the run ends on an error
+        if not managed and sandbox is None and not folder and task.agent in agent_session.AGENTS:
+            # AO-02: the id the CLI printed, for a follow-up that resumes this session. Its
+            # header (Codex) is at the start of the run, past the tail read above.
+            found = agent_session.find(task.agent, agent_session.read_ends(log_path, start) + "\n" + output)
+            if found and (prompt is None or resume):
+                task.agent_session = found
         self._tally_output(task, output)
         if task.agent == "gemini":
             model, result = agy_events(output)

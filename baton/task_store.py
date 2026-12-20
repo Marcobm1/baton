@@ -162,6 +162,11 @@ class Task:
     # "answered" | "expired" | "ended"), "answer", "answered_at", "via" ("page" | "telegram")}.
     # Hostile input, already cleaned.
     questions: list[dict] = field(default_factory=list)
+    # AO-02: the session id its agent's CLI printed (Claude Code, Codex), so a follow-up
+    # can resume it (`agent_session.py`); "" = none. Only ever passed to that CLI.
+    agent_session: str = ""
+    # AO-02: the task whose session this run resumed ("" = it started from the whole prompt).
+    resumed_from: str = ""
 
     @property
     def finished(self) -> bool:
@@ -273,6 +278,8 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         recurring=(row["recurring"] if "recurring" in row.keys() else "") or "",
         reports=_json_list(row["reports"] if "reports" in row.keys() else ""),
         questions=_json_list(row["questions"] if "questions" in row.keys() else ""),
+        agent_session=(row["agent_session"] if "agent_session" in row.keys() else "") or "",
+        resumed_from=(row["resumed_from"] if "resumed_from" in row.keys() else "") or "",
     )
 
 
@@ -280,8 +287,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions, agent_session, resumed_from
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -328,7 +335,9 @@ ON CONFLICT(id) DO UPDATE SET
     pr_closed = excluded.pr_closed,
     recurring = excluded.recurring,
     reports = excluded.reports,
-    questions = excluded.questions"""
+    questions = excluded.questions,
+    agent_session = excluded.agent_session,
+    resumed_from = excluded.resumed_from"""
 
 
 class TaskStore:
@@ -655,6 +664,8 @@ class TaskStore:
             task.recurring,
             json.dumps(task.reports) if task.reports else "",
             json.dumps(task.questions) if task.questions else "",
+            task.agent_session,
+            task.resumed_from,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

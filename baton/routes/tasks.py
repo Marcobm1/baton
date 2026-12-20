@@ -14,7 +14,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import next_step, oversight, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
+from .. import next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, task_card, task_defaults, task_filter
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
 from ..artifacts import parse_structured_report, resolve_artifact_path
@@ -502,6 +502,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         timing=task_card.timing(task, now, log_mtime), now=now,
         stale_after=task_card.STALE_AFTER, merge_result=_merge_result(ctx, request, task),
         named_checks=named,
+        agent_progress=outbox.progress_line(task.reports), agent_decisions=outbox.decisions(task.reports),
     )
 
 
@@ -660,7 +661,9 @@ def _task_snapshot(ctx: AppContext, task: Task, mtime: float | None, progress: s
         "started_at": task.started_at,
         "activity_at": task_card.last_activity(task, mtime, time.time())
         if task.status == "running" else None,
-        "progress": progress,
+        # AO-03: what the agent said with `baton say` comes before a "Progress:" line in its log.
+        "progress": outbox.progress_line(task.reports) or progress,
+        "agent_decisions": outbox.decisions(task.reports),
         "steps": list(task.steps),
         "can_cancel": ctx.runner.can_cancel(task.id),
     }

@@ -353,6 +353,22 @@ def cmd_rate(args) -> int:
     return 0
 
 
+def cmd_say(args) -> int:
+    """AO-03: one report from a running task's agent, written to its outbox."""
+    from . import outbox
+
+    try:
+        outbox.write(args.kind, " ".join(args.text), args.pct)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    except OSError as exc:
+        print(f"Could not write the report ({type(exc).__name__}).", file=sys.stderr)
+        return 1
+    print(f"Reported {args.kind} to Baton.")
+    return 0
+
+
 def cmd_statusline(args) -> int:
     from .statusline import main
 
@@ -591,6 +607,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--rework", type=int, required=True, help="10 means usable as delivered")
     p.add_argument("--comment", default="", help="optional explanation, up to 500 characters")
     p.set_defaults(fn=cmd_rate)
+
+    p = sub.add_parser("say", help="from inside a Baton task: report progress, a decision or a milestone")
+    p.add_argument("kind", choices=["progress", "decision", "milestone"])
+    p.add_argument("text", nargs="+", help="one line for the owner")
+    p.add_argument("--pct", type=int, default=None, help="progress only: how far along, 0-100")
+    p.set_defaults(fn=cmd_say)
 
     p = sub.add_parser("statusline", help="Claude Code status line command (records quota)")
     p.set_defaults(fn=cmd_statusline)

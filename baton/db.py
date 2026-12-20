@@ -591,6 +591,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "recurring" not in cols:
         # TL-16: the recurring template that queued the task ("" for other tasks).
         conn.execute("ALTER TABLE tasks ADD COLUMN recurring TEXT NOT NULL DEFAULT ''")
+    if "reports" not in cols:
+        # AO-03: what the agent reported with `baton say` while it ran (JSON list; "" = none).
+        conn.execute("ALTER TABLE tasks ADD COLUMN reports TEXT NOT NULL DEFAULT ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
                  "WHERE recurring != ''")
     rt_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_templates)")}

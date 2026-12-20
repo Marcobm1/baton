@@ -598,6 +598,7 @@ baton quotas                                   quota windows as JSON
 baton ping [claude|codex|all]                  refresh quota readings now (spends a little quota)
 baton statusline                               Claude Code status line command
 baton delegate -m MODEL [--write|--web] TASK   give a subtask to an OpenCode model
+baton say progress|decision|milestone TEXT    inside a task: report to the owner (docs/agents-plan.md#ao-03)
 ```
 
 See [cross-project task map reviews](docs/map-upkeep.md#on-demand-cross-project-review-gn-69)

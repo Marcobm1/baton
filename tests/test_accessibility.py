@@ -419,6 +419,8 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
             page.goto("http://testserver/tasks/t-art")
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
             page.locator("[data-lightbox-src]").first.click()
+            # TL-04: the dialog enters at scale .98; measure the button once it has landed.
+            page.locator("#artifact-lightbox").evaluate("d => Promise.all(d.getAnimations().map((a) => a.finished))")
             lb_close = box(page.locator("[data-lb-close]"))
             assert lb_close["h"] >= 44 and lb_close["w"] >= 44, lb_close
             page.keyboard.press("Escape")

@@ -12,6 +12,7 @@
   --fs-lg: 1rem; --fs-xl: 1.2rem; --fs-2xl: 1.5rem; --fs-3xl: 1.85rem;
   --fs-field: 16px;   /* form fields on touch: below 16 px iOS zooms the page */
   --side-w: 220px; --tab-h: 60px;
+  --ease-drawer: cubic-bezier(.32, .72, 0, 1);   /* overlays: quick start, soft landing (TL-04) */
 }
 
 /* ------------------------------------------------------------------ base */
@@ -1455,3 +1456,67 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden
 #jump-list a:hover { background:var(--panel-2); }
 #jump-list span, #jump-list small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 #jump-list small { margin-left:auto; color:var(--muted); max-width:47%; flex-shrink:0; }
+
+/* -------------------------------------------- overlays that move (TL-04) */
+/* Every <dialog> enters in 200 ms (opacity and scale .98; a phone sheet slides up 1 rem
+   instead) and leaves in 150 ms; the "Later" menu only fades, so what is under the finger
+   never moves, and the phone "More" sheet slides up. @starting-style gives the first
+   frame its values; transition-behavior: allow-discrete keeps `display` (and a modal's
+   place in the top layer, `overlay`) until the fade is over, so a closing dialog is
+   still drawn while it fades. The duration of the state being entered wins, so
+   the open rule sets 200 ms and the closed one 150 ms. Only with motion allowed: under
+   reduced motion they appear and vanish at once, as before. A browser without
+   @starting-style just shows them (docs/design.md#overlays-that-move-tl-04-2026-12-20). */
+dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog, dialog::backdrop, .snooze-menu {
+    transition-property: opacity, transform, overlay, display; transition-duration: .15s;
+    transition-timing-function: var(--ease-drawer); transition-behavior: allow-discrete; }
+  dialog { opacity: 0; transform: scale(.98); }
+  dialog::backdrop { opacity: 0; }
+  dialog[open], dialog[open]::backdrop, .snooze-menu:not([hidden]) { opacity: 1; transition-duration: .2s; }
+  dialog[open] { transform: none; }
+  /* The menu keeps its box while it fades out, but a tap during the fade goes through. */
+  .snooze-menu[hidden] { opacity: 0; pointer-events: none; }
+  @starting-style {
+    dialog[open] { opacity: 0; transform: scale(.98); }
+    .snooze-menu:not([hidden]) { opacity: 0; }
+    dialog[open]::backdrop { opacity: 0; }
+  }
+  /* <details> shows its content without a style change @starting-style could catch: a
+     keyframe runs when [open] arrives. It closes at once, like every <details>. */
+  .tab-more[open] .tab-more-sheet { animation: huo-sheet-up .2s var(--ease-drawer); }
+  @keyframes huo-sheet-up { from { opacity: 0; transform: translateY(1rem); } }
+}
+/* Phones: a dialog is a sheet from the bottom, full width, clear of the home indicator.
+   Learn's search and the task map's panel already fill the screen; a picture stays
+   centred. --sheet-pad is the dialog's own bottom padding (1 rem unless it says). */
+@media (max-width: 639px) {
+  dialog:not(.learn-search, .tm-mdp, .lightbox) { width: 100%; max-width: 100%; margin: auto 0 0;
+    border-bottom-width: 0; border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: calc(var(--sheet-pad, 1rem) + env(safe-area-inset-bottom)); }
+  /* Ctrl+K: a fixed height, so the field stays put while the results change under it. Its
+     own rule is an id, stronger than the one above, so it says the sheet's shape again. */
+  #workspace-jump { width: 100%; height: min(36rem, 85dvh); margin: auto 0 0; border-bottom-width: 0;
+    border-radius: var(--radius) var(--radius) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  #workspace-jump[open] { display: flex; flex-direction: column; }
+  #jump-list { flex: 1 1 auto; min-height: 0; max-height: none; }
+}
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  dialog:not([open], .learn-search, .tm-mdp, .lightbox) { transform: translateY(1rem); }
+  @starting-style { dialog[open]:not(.learn-search, .tm-mdp, .lightbox) { transform: translateY(1rem); } }
+}
+
+/* Finish (TL-04): fewer lone last words, scrollbars in the page's colours, figures that
+   do not jiggle as they change, and a focus ring that survives Windows' contrast themes. */
+:root { scrollbar-color: var(--outline) transparent; }
+/* The longhand: `text-wrap` would also reset white-space: nowrap inherited from a parent. */
+:where(h1, h2, h3, h4, p, li, dd, blockquote, figcaption) { text-wrap-style: pretty; }
+:where(time, .badge, .pill, .tab-badge, .nav-badge, .needs-new) { font-variant-numeric: tabular-nums; }
+/* Forced colours drop box-shadows and repaint borders, so a focus drawn with them vanishes
+   (fields, Learn's search field): a system-coloured outline instead, over every such rule. */
+@media (forced-colors: active) {
+  :root.paper-night :focus-visible, :root.paper-night input:focus, :root.paper-night select:focus,
+  :root.paper-night textarea:focus {
+    outline: 2px solid Highlight !important; outline-offset: 2px; }
+}

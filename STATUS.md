@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: A running task reports progress and decisions
+next: A task asks him a question while it runs
 updated: 2026-12-20
-updated_by: claude
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -16,19 +16,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: A running task's agent reports with `baton say progress|decision|milestone`; Huo reads its outbox as hostile input and the task page shows the progress line and "Decisions" ([docs](docs/agents-plan.md#ao-03)).
 - 2026-12-20: A retried orchestration attempt gets the last reviewer's notes (summary, findings, masked end of failed checks, 2,000 characters) in one fenced untrusted block; its row says "Retried with the reviewer's notes" ([docs](docs/agents-plan.md#ao-01)).
 - 2026-12-20: Commits and PRs carry the agent's Summary, Changes (and Checks in the PR) plus "Code +80 −10 · Tests +120", without local paths; the prompt folds under `<details>`. Failed checks link to their job and "Show the end of the log" loads it on demand ([docs](docs/t3code-review-4.md#tl-22)).
-- 2026-12-20: A running task's page shows "4 files · +60 −9 so far" and a folding file list, read from its own worktree at most every 15 s and only while the page is in front ([docs](docs/live-changes.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Agents and orchestrator (AO)
-- [ ] [AO-03] A running task reports progress and decisions
-  Agents write `baton say progress|decision|milestone "…"` files to a `.baton-outbox-…` folder in their worktree (`BATON_OUTBOX_DIR`, never committed); Huo reads them as hostile input and the task page shows progress and "Decisions".
-  Check: tests with good and hostile outbox files, `baton say` with a fake environment, the folder never reaches a commit.
-  [Plan](docs/agents-plan.md#ao-03)
-  Recommended: claude-code, opus, high
 - [ ] [AO-04] A task asks him a question while it runs (after: AO-03)
+  `baton ask "…" --option A --option B --default B --wait 8m` writes a question into the AO-03 outbox (`baton/outbox.py`) and waits for an answer file; Huo shows it in Needs you and on Telegram. Five a task, never a permission.
+  Check: tests with a fake answerer: answered, timed out with and without a default, an answer after the task ended, the sixth question refused.
   [Plan](docs/agents-plan.md#ao-04)
   Recommended: claude-code, opus, high
 - [ ] [AO-02] A follow-up resumes the agent's own session
@@ -148,9 +145,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): AO-03: `baton/outbox.py` (`session`, `Follower`, `write`, `clean_text`), `baton say`, `tasks.reports`, progress line and "Decisions" on the task page; `tests/test_ao03_outbox.py`.
 - 2026-12-20 (claude-code): AO-01: `baton/retry_notes.py` (`notes_text`, `block`, `previous_notes`), `_build_scoped_prompt(..., reviewer_notes)`, `PolicyExecutionBridge.review_verdicts`/`_notes_for`, `host_attempts.reviewer_notes`; `tests/test_ao01_retry_notes.py`.
 - 2026-12-20 (claude): AO-02, AO-07, AO-05, AO-06 enter the map.
 - 2026-12-20 (claude-code): TL-22: `baton/commit_text.py` (`commit_message`, `pr_body`, `size_line`, `strip_local_paths`), `failed_links` in `Hub.pull_state`, `GET /tasks/{id}/failed-logs`, `static/failed-logs.js`; `tests/test_tl22_commit_text.py`.
 - 2026-12-20 (claude-code): TL-21: `baton/live_changes.py` (`LiveChanges`, `read`, `parse`), `changes` in `/api/tasks/{id}/events`, `#task-changes` in `task.html`; `tests/test_tl21_live_changes.py`.
 - 2026-12-20 (claude): agents and orchestrator plan (five readers); first AO tasks in the map.
-- 2026-12-20 (claude-code): TL-20: `ContextState.note_cache`/`cache_answered`/`cache_state`, cache on Claude's `done` and in `chat_threads.cache`, `baton/chat_quota.py`, `GET /api/chat-quota`, two composer chips; `tests/test_tl20_cold_cache.py`.

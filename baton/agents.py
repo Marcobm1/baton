@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from .outbox import prompt_rule
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .project_detail import DEFAULT_OWNER_TAG, normalize_owner_tag
 from .task_models import catalog
@@ -289,13 +290,15 @@ Rules:
 - If the task is unclear, needs secrets, or would need anything destructive or
   outside this folder, stop and explain why instead of doing it.
 - {docker_rule}
-- Prefix progress updates with "Progress:".
+- {progress_rule}
 - {summary_request}
 
 Task: {title}
 
 {details}
 """
+
+PROGRESS_RULE = 'Prefix progress updates with "Progress:".'
 
 
 FOLDER_SUMMARY_REQUEST = (
@@ -407,8 +410,10 @@ def review_start_note(task: Task) -> str:
             f" `git diff origin/{task.start_from}...HEAD`.")
 
 
-def build_prompt(task: Task, *, choices: str = "", owner_tag: str = DEFAULT_OWNER_TAG) -> str:
+def build_prompt(task: Task, *, choices: str = "", owner_tag: str = DEFAULT_OWNER_TAG, say: str = "") -> str:
+    """`say`: how the agent runs `baton` when its task has an outbox (AO-03), else ""."""
     return PROMPT.format(
+        progress_rule=prompt_rule(say) if say else PROGRESS_RULE,
         repo=task.repo,
         branch=task.branch,
         base=task.base,

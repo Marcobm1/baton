@@ -70,8 +70,8 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, preflight, quota_hold,
-               subagents, usage_limits)
+from . import (attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, outbox, preflight,
+               quota_hold, subagents, usage_limits)
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
 from .egress import EgressGateway
@@ -241,6 +241,7 @@ class Runner:
         self.on_subagents: Callable[[Task, dict], None] | None = None
         self.subagent_threshold: Callable[[], int] = lambda: subagents.DEFAULT_THRESHOLD
         self.subagent_poll = 1.0                    # seconds between looks at the log
+        self.outbox_poll = outbox.INTERVAL          # AO-03: seconds between looks at the outbox
 
     def _egress_gateway(self) -> EgressGateway:
         bridge_gateway = getattr(self.policy_bridge, "egress_gateway", None)
@@ -1056,7 +1057,9 @@ class Runner:
         except Exception as exc:  # never let model discovery stop a task
             choices = ""
             self._log(task, f"== Could not list models to recommend for the next task ({type(exc).__name__})")
-        return build_prompt(task, choices=choices, owner_tag=self.owner_tag)
+        # AO-03: one sentence on `baton say`, only for a task that gets an outbox.
+        say = outbox.say_command() if outbox.allowed(task) else ""
+        return build_prompt(task, choices=choices, owner_tag=self.owner_tag, say=say)
 
     def _folder_prompt(self, task: Task) -> str:
         return build_folder_prompt(task, self.folders().get(task.repo, ""))
@@ -1157,6 +1160,8 @@ class Runner:
                 self._prompt_overrides.pop(task.id, None)
             # A work folder is the owner's own: nothing of Baton's is created in it.
             delegations = nullcontext(env) if folder else Ranking(self.store.dir).worktree_env(env, cwd, task.agent)
+            if outbox.allowed(task):
+                delegations = self._with_outbox(delegations, task, cwd)
         # Popen (not run) so that cancel() can reach the process while it works.
         group = {} if os.name == "nt" else {"start_new_session": True}
         log_path = self.store.log_path(task.id)
@@ -1248,6 +1253,13 @@ class Runner:
             # Claude Code's stream-json (GN-228) is read as text; other agents' output is text.
             task.summary = extract_summary(format_task_log(task.agent, output))
         return proc
+
+    @contextmanager
+    def _with_outbox(self, inner, task: Task, cwd: Path):
+        """AO-03: the agent's `baton say` folder in its worktree, read while it runs."""
+        with inner as env, outbox.session(env, cwd, task, self.store.save, lambda text: self._log(task, text),
+                                          interval=self.outbox_poll) as env:
+            yield env
 
     def _subagent_notice(self, task: Task, kind: str, record: dict) -> None:
         """GN-228: hand a subagent notice to notify.py, with the agent's quota readings."""

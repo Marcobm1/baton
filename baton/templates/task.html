@@ -227,7 +227,8 @@
       {%- if timing.activity %}<span id="task-idle"{% if timing.stale %} class="stale-text" title="{{ t.stale_help }}"{% endif %}>{{ t.last_step_ago|format((now - timing.activity)|short_dur) }}</span>{% endif -%}
     </p>
     <p><strong>{{ t.last_step }}</strong> · <span id="task-last-step">{{ task.steps|last or t.no_step }}</span></p>
-    <p id="task-progress">{{ report.progress|truncate(240) if report.progress else t.no_progress }}</p>
+    {% set progress = agent_progress or report.progress %}
+    <p id="task-progress">{{ progress|truncate(240) if progress else t.no_progress }}</p>
     {# TL-21: what the agent has changed so far, read from its worktree while this page is open
        (static/task-live.js fills it from the stream's "changes"). #}
     <details id="task-changes" class="task-changes" hidden
@@ -262,6 +263,14 @@
     {% if report.reason %}<p>{{ t.oc_cli_reason if task.agent == 'opencode' else (t.codex_cli_reason if task.agent == 'codex' else t.cli_reason) }} · {{ report.reason }}</p>{% endif %}
     {% if not task.summary and report.summary %}<p><strong>{{ t.agent_summary }}</strong> · {{ report.summary|truncate(240) }}</p>{% endif %}
     {% if report.checks and not task.summary %}<p><strong>{{ t.checks }}</strong> · {{ report.checks|truncate(240) }}</p>{% endif %}
+  {% endif %}
+
+  {# AO-03: the decisions its agent reported with `baton say`; static/task-live.js adds new ones. #}
+  {% if agent_decisions or task.status == 'running' %}
+  <section id="task-decisions" class="task-decisions" aria-labelledby="decisions-title"{% if not agent_decisions %} hidden{% endif %}>
+    <h3 id="decisions-title">{{ t.decisions }} <small class="muted">· {{ t.from_agent_unchecked }}</small></h3>
+    <ul class="small" data-decisions-list>{% for d in agent_decisions %}<li><time>{{ d.at }}</time> {{ d.text }}</li>{% endfor %}</ul>
+  </section>
   {% endif %}
 
   {% if task.status not in ['queued', 'running'] and (task.summary or report_error or (task.issue_number and not task.finished_at)) %}

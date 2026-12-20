@@ -346,6 +346,24 @@
     }
   }
 
+  // AO-03: the decisions the agent reported with `baton say` (already cleaned on the
+  // server; shown as text, never as HTML).
+  const decisionsEl = document.getElementById("task-decisions");
+  const decisionsList = decisionsEl && decisionsEl.querySelector("[data-decisions-list]");
+  function updateDecisions(items) {
+    if (!decisionsList || !Array.isArray(items)) return;
+    decisionsList.textContent = "";
+    for (const d of items) {
+      const li = document.createElement("li");
+      const at = document.createElement("time");
+      at.textContent = String(d.at || "");
+      li.appendChild(at);
+      li.appendChild(document.createTextNode(" " + String(d.text || "")));
+      decisionsList.appendChild(li);
+    }
+    decisionsEl.hidden = !items.length;
+  }
+
   // TL-21: "4 files · +60 −9 so far" and a folding list, from the stream's "changes"
   // (read on the server from the task's own worktree, at most every 15 s).
   const changesEl = document.getElementById("task-changes");
@@ -429,6 +447,7 @@
       if (!document.hidden) renderTiming();
     }
     updateSteps(data.steps);
+    if ("agent_decisions" in data) updateDecisions(data.agent_decisions);
     if ("changes" in data) updateChanges(data.changes);
     if (updateLog && data.log_patch) updateLog(data.log_patch);
     if (typeof data.can_cancel === "boolean") {

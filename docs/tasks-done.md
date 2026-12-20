@@ -420,3 +420,5 @@ to these IDs; agents do not need to read it.
 
 ### Agents and orchestrator (AO)
 - [x] [AO-01] 2026-12-20 A retry is told what the reviewer found
+- [x] [AO-03] 2026-12-20 A running task reports progress and decisions
+  [Plan](docs/agents-plan.md#ao-03)

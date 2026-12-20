@@ -111,6 +111,30 @@ for inbox (untrusted) or sandboxed tasks. Telegram never carries the text.
 Check: tests that drop good and hostile files into a temporary outbox; `baton say` with a
 fake environment; the folder never reaches a commit.
 
+Done (2026-12-20, claude-code). `baton/outbox.py`. `Runner._launch_agent` wraps the plain
+local run (never a work folder, an inbox task or a managed one: `outbox.allowed`) in
+`outbox.session`: `tempfile.mkdtemp(prefix=".baton-outbox-")` inside the worktree with a
+`.gitignore` of `*`, `BATON_OUTBOX_DIR` added after `agent_env()` stripped every `BATON_*`,
+and a `Follower` thread that looks every 2 s and once more when the agent ends; then the folder
+is removed (what cannot go keeps its `.gitignore`; a folder the agent swapped for a link loses
+the link only, never its target). `baton say` writes `<ns>-<hex>.json` under a temporary name
+and renames it, so a half file is never read. The follower takes only plain files with that
+name, 4 KB at most, valid UTF-8 JSON with a known kind; the text becomes one line (control and
+format characters, such as a right-to-left override, become spaces), links become "[link
+removed]", `secret_scrub.scrub` masks secret shapes, 2,000 bytes at most; 200 reports a task,
+1,000 files before it stops looking, a folder replaced by a link is not followed. Bad files are
+counted and named once in the task log. Baton's clock dates each report, never the file's.
+
+Reports live in a new `tasks.reports` column (JSON), not in `steps`, by design: the Telegram
+notice of a failed task quotes its last step, and a separate field keeps the agent's text out
+of it and out of the step list, where it could pass for Baton's own words. The page's progress
+line takes the latest progress or milestone ("40 % · text") before a `Progress:` line in the
+log; "Decisions · from the agent, unchecked" lists the decisions (Jinja escapes them; the live
+stream sends `agent_decisions`, drawn with `textContent`). The prompt's "Prefix progress
+updates" line becomes one sentence naming the launcher next to Baton's Python (`baton.exe` in
+its venv, else `python -m baton`), only for tasks that get an outbox. Tests:
+`tests/test_ao03_outbox.py`, with a real run whose fake agent calls the real CLI.
+
 ### AO-04
 
 **A task asks him a question while it runs** (K-2; after AO-03). T3 Code relays an agent's

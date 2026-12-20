@@ -153,6 +153,10 @@ class Task:
     pr_closed: bool = False
     # TL-16: the id of the recurring template that queued it ("" for other tasks).
     recurring: str = ""
+    # AO-03: what its agent reported with `baton say` while it ran (`outbox.py`): a list of
+    # {"kind" ("progress" | "decision" | "milestone"), "text", "pct" (progress only, optional),
+    # "at" (Baton's clock)}. Hostile input, already cleaned; never sent to Telegram.
+    reports: list[dict] = field(default_factory=list)
 
     @property
     def finished(self) -> bool:
@@ -186,6 +190,15 @@ def _json_dict(raw: str | None) -> dict:
         logging.getLogger(__name__).warning("A task's saved usage-limit stop is not valid JSON")
         return {}
     return value if isinstance(value, dict) else {}
+
+
+def _json_list(raw: str | None) -> list:
+    try:
+        value = json.loads(raw) if raw else []
+    except ValueError:
+        logging.getLogger(__name__).warning("A task's saved agent reports are not valid JSON")
+        return []
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
 
 
 def _task_from_row(row: sqlite3.Row) -> Task:
@@ -253,6 +266,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         subagents=_json_dict(row["subagents"] if "subagents" in row.keys() else ""),
         pr_closed=bool(row["pr_closed"]) if "pr_closed" in row.keys() else False,
         recurring=(row["recurring"] if "recurring" in row.keys() else "") or "",
+        reports=_json_list(row["reports"] if "reports" in row.keys() else ""),
     )
 
 
@@ -260,8 +274,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -306,7 +320,8 @@ ON CONFLICT(id) DO UPDATE SET
     limit_stop = excluded.limit_stop,
     subagents = excluded.subagents,
     pr_closed = excluded.pr_closed,
-    recurring = excluded.recurring"""
+    recurring = excluded.recurring,
+    reports = excluded.reports"""
 
 
 class TaskStore:
@@ -628,6 +643,7 @@ class TaskStore:
             json.dumps(task.subagents) if task.subagents else "",
             1 if task.pr_closed else 0,
             task.recurring,
+            json.dumps(task.reports) if task.reports else "",
         )
         conn.execute(_UPSERT_SQL, params)
         try:

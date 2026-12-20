@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Read answers from the top; big pastes as documents"
+next: "Toasts that wait, Undo, tab state"
 updated: 2026-12-20
-updated_by: claude
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -16,16 +16,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-20: The owner's message goes to the top on send and the answer is read from its start (⋯ "Keep my message at the top"); a paste over 8,000 characters becomes a `pasted-N.txt` document; a counter from 90 % of 20,000 ([docs](docs/t3code-review-4.md#tl-11)).
 - 2026-12-20: Boot check after a self-update: a smoke step builds the new app first; `baton watchdog` rolls back, restarts and sends one Telegram line if the new commit never answers ([docs](docs/self-update.md#boot-check-and-rollback-after-the-restart-tl-10-2026-12-20)).
 - 2026-12-20: After a restart, a task waiting on its open PR goes on with checks, review and merge (no agent); an interrupted parent's chain waits for "Continue from the branch" instead of being cancelled ([docs](docs/auto-merge.md#after-a-restart-finish-the-work-tl-09-2026-12-20)).
-- 2026-12-20: Needs you counts only pull requests still open: every minute up to 5 unsettled PRs are read; merged sets `merged`, closed sets `pr_closed`, neither counts or is read again ([docs](docs/auto-merge.md#pull-requests-that-settle-by-themselves-gn-229-2026-12-20)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Level with T3 Code (TL)
-- [ ] [TL-11] Read answers from the top; big pastes as documents
-  [Plan](docs/t3code-review-4.md#tl-11)
-  Recommended: claude-code, opus, high
 - [ ] [TL-12] Toasts that wait, Undo, tab state
   [Plan](docs/t3code-review-4.md#tl-12)
   Recommended: claude-code, opus, medium
@@ -157,9 +154,9 @@ links:
 - 2026-12-13 (Marco): Learn gets its own look, Paper and Night, and the rest of Huo follows; progress shows seen and demonstrated ([docs](docs/learn-redesign.md)).
 
 ## Log
+- 2026-12-20 (claude-code): TL-11: `createScroller().sent()` with a spacer (`.chat-anchor-room`), `bindCharCount`, `createAttachments().addText` (paste over 8,000), `data-keep-top` in the ⋯ menu; fake Claude `long`; `tests/test_tl11_read_from_top_browser.py`.
 - 2026-12-20 (claude): second T3 Code batch, TL-11 to TL-20.
 - 2026-12-20 (claude-code): TL-10: `SelfUpdate.smoke()` (`SMOKE_SCRIPT`), `restart(boot_check=…)`, `start_watchdog` and `baton watchdog` (`baton/watchdog.py`, stdlib only; `stale_git_pins` moved there); `tests/test_tl10_boot_check.py`.
 - 2026-12-20 (claude-code): TL-09: `Runner._resumable`/`_resume_pr` (threads started by `dispatch()`), `_merge_published` shared with `_run`, `INTERRUPTED_PARENT_WAIT` in the chain rule, `submit_batch` moves dependents to the continuation; `tests/test_tl09_resume_after_restart.py`.
 - 2026-12-20 (claude-code): GN-229: `LeftOpenWatch.settle_pulls`, `Hub.pr_settle_state`, `pr_closed` column with `TaskStore.unsettled_pulls`/`settle_pull`; closed PRs leave the badge, Projects, the PR filter and the left-open sync; `tests/test_gn229_settle_pulls.py`.
 - 2026-12-20 (claude-code): TL-06: `v3` session tokens carry the first sign-in; `renew_session_token` in the auth middleware (not after a route set the cookie); login hint; `tests/test_tl06_sliding_sign_in.py`.
-- 2026-12-20 (claude-code): TL-07: `static/stream.js` `BatonStream`, `baton/sse.py` `PING` in the chat, task, map, orchestration and Town Hall streams; six scripts moved; `tests/test_tl07_stream.py`.

@@ -311,6 +311,11 @@ def main() -> None:
             known = "```step-for-you" in args.append_system_prompt
             reply = STEP_REPLY.format(what=text.split(" ", 1)[1]) if known else "No step format."
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
+        elif text == "long":
+            # TL-11: an answer much longer than a phone's screen, in a few pieces.
+            for part in range(3):
+                chunk = "\n\n".join(f"Paragraph {part * 20 + n} of the long answer." for n in range(1, 21))
+                send({"type": "assistant", "message": {"content": [{"type": "text", "text": chunk + "\n\n"}]}})
         elif text == "env":
             leaked = sorted(k for k in os.environ
                             if k.upper().startswith("BATON_") or k.upper() in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"))

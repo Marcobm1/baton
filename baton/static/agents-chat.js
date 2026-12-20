@@ -30,6 +30,9 @@
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
   var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, onChange: function () { syncSend(); } });
+  // TL-11: "n / 20,000" from 90 % of what the server takes; past it the text can go as a document.
+  var charCount = BC.bindCharCount(text, $("[data-char-count]"), {
+    max: T.max_prompt_chars, T: T, toDocument: function (value) { return attachments.addText(value); } });
   var sandboxReady = root.dataset.sandboxReady === "1";
   // What is typed here survives a reload and follows the conversation (GN-107).
   var drafts = window.BatonDrafts ? window.BatonDrafts.field(text, { before: form }) : { switchTo: function () {}, rekey: function () {}, drop: function () {} };
@@ -866,6 +869,7 @@
   function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
+    if (charCount) charCount();
   }
 
   // ------------------------------------------------------------- queue
@@ -1101,6 +1105,7 @@
     lastOwnText = "";
     toolsView.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
+    scroller.release();
     empty.hidden = false;
     after = 0; current = null;
     attachments.clear();
@@ -1335,8 +1340,9 @@
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
-      userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step);
-      setStatus(T.thinking); scroller.follow(true); return;
+      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step);
+      // TL-11: his message at the top, the answer read from its first line.
+      setStatus(T.thinking); scroller.sent(sentBox); return;
     } else if (ev.type === "queue") {
       renderQueue(ev); return;
     } else if (ev.type === "text") {

@@ -454,6 +454,10 @@
     }
   }
 
+  function lastOwnBubble() {
+    var own = log.querySelectorAll(".msg-user");
+    return own.length ? own[own.length - 1] : null;
+  }
   function bubble(role, idx) {
     var el;
     if (role === "assistant") {
@@ -646,7 +650,7 @@
     var thinkTimer = el._bubble.thinkTimer;
     var toolsView = BC.createToolsView(el._bubble.tools, { T: T });
     fill(el, m, false);
-    scroller.follow(true);
+    scroller.sent(lastOwnBubble(), lastOwnBubble);      // TL-11: the answer read from its top
     busy = new AbortController();
     activeRunId = "";
     setBusy(true);
@@ -668,7 +672,7 @@
       toolsView = BC.createToolsView(el._bubble.tools, { T: T });
       fill(el, m, false);
       setStatus(T.thinking);
-      scroller.follow(true);
+      scroller.sent(lastOwnBubble(), lastOwnBubble);
     }
 
     function schedulePaint() {
@@ -850,7 +854,7 @@
     var el = bubble("assistant");
     var thinkTimer = el._bubble.thinkTimer;
     fill(el, m, false);
-    scroller.follow(true);
+    scroller.sent(lastOwnBubble(), lastOwnBubble);      // TL-11: the answer read from its top
     busy = new AbortController();
     setBusy(true);
     setStatus(T.thinking);

@@ -733,6 +733,9 @@ STRINGS = {
         "limit_err_time": "{app} does not know when the limit resets, so it cannot send at the reset.",
         "limit_err_not_limit": "This conversation did not stop on a usage limit.",
         "chat_scroll_bottom": "Jump to latest message",
+        # TL-11: the answer read from its top; a big paste becomes a document.
+        "chat_keep_top": "Keep my message at the top", "chat_paste_insert": "Insert as text",
+        "chat_paste_as_doc": "As a document",
         "chat_to_task": "Convert to task", "open_in_chat": "Open in chat",
         "chat_more_actions": "Conversation actions",
         "chat_locked": "Locked for this conversation",
@@ -2422,6 +2425,8 @@ STRINGS = {
         "limit_err_time": "{app} no sabe cuándo se restablece el límite, así que no puede enviar en ese momento.",
         "limit_err_not_limit": "Esta conversación no se detuvo por un límite de uso.",
         "chat_scroll_bottom": "Ir al último mensaje",
+        "chat_keep_top": "Mantener mi mensaje arriba", "chat_paste_insert": "Insertar como texto",
+        "chat_paste_as_doc": "Como documento",
         "chat_to_task": "Convertir en tarea", "open_in_chat": "Abrir en Chat",
         "chat_more_actions": "Acciones de la conversación",
         "chat_locked": "Fijado para esta conversación",

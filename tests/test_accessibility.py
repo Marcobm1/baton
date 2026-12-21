@@ -392,7 +392,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
             # Chat page at 360 px: header controls, drawer, overflow menu, composer chips & popover.
             page.goto(f"http://testserver/chat?agent=gemini&thread={thread_id}")
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
-            for sel in (".chat .sidebar-toggle", ".chat-new-icon", ".chat-menu-trigger", "[data-attach-btn]", "[data-send]"):
+            for sel in (".chat .sidebar-toggle", ".wb-toggle", ".chat-menu-trigger", "[data-attach-btn]", "[data-send]"):
                 b = box(page.locator(sel))
                 assert b["h"] >= 44 and b["w"] >= 44, (sel, b)
             page.locator("[data-chat-options]").click()

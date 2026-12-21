@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: One conversation through delivery, first slice
+next: Go back to before a message
 updated: 2026-12-21
 updated_by: claude-code
 open_source: true
@@ -17,16 +17,19 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: HX-20: a side panel in the chat with the folder's changes and files, as T3 Code has ([docs](docs/workbench.md)).
 - 2026-12-21: HX-16: long chats open in under half the time ([measures](docs/huo-2-handoff.md#hx-16--long-chats)).
 - 2026-12-21: HX-15: the title of a new chat names its folder and changes it ([docs](docs/huo-2-handoff.md#hx-15--where-a-new-chat-will-run)).
-- 2026-12-21: HX-12: a chat that waits for a permission or an answer counts on Chat and pops up on any page ([docs](docs/huo-2-handoff.md#hx-12--chat-approvals-in-needs-you)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-04] One conversation through delivery, first slice
-  [Scope](docs/huo-2.md#hx-04--one-conversation-through-delivery).
+- [ ] [HX-22] Go back to before a message
+  [The workbench](docs/workbench.md).
   Recommended: claude-code, opus, high
+- [ ] [HX-21] Commit, push and PR from the panel
+- [ ] [HX-23] A terminal in the folder
+- [ ] [HX-04] One conversation through delivery
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -150,9 +153,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): HX-20: `workbench.py`, its routes and page. Closed #343, #345 and #346 with Marco's OK; he wants the chat as close to T3 Code as it can be.
 - 2026-12-21 (claude-code): HX-16: diff ends, `content-visibility`, list signature, no redraw on reasoning; ideas of #346.
 - 2026-12-21 (claude-code): HX-15: `sayWhere` in `agents-chat.js`; shorter queue help, "Trabajo" in the Spanish menu.
 - 2026-12-21 (claude-code): HX-12: `chat_approvals.needs_items`, one badge per place, `HuoNeeds.viewing`; the "Later" menu fix of #343.
 - 2026-12-21 (claude-code): HX-13: `.has-thread`, `also` in a composer chip, `answerAction`.
 - 2026-12-21 (claude-code): a chat deleted just before leaving the page came back; the service worker now takes page loads only, and the next chat page finishes a dropped delete.
-- 2026-12-21 (claude-code): HX-10, 11 and 14 in one change: one actions menu per row, `pinned_at`/`archived_at`, `total`/`archived` in the list API.

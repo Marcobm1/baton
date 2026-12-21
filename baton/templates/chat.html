@@ -4,6 +4,7 @@
 {# No automatic reload here: it would wipe a conversation in progress. #}
 {% block refresh %}{% endblock %}
 {% block styles %}
+<link rel="stylesheet" href="/static/workbench.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">{% endblock %}
 {% macro agent_select() %}
       <label><span class="label">{{ t.ag_agent }}</span>
@@ -82,6 +83,7 @@
           </div>
         </div>
         <div class="chat-topbar-actions">
+          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }} (Ctrl+Alt+B)"><span class="wb-stats" data-panel-count hidden></span>{{ icon('panel') }}</button>{% endif %}
           {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
@@ -344,9 +346,16 @@
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+    {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
+    <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>
+  {% if is_agent and can_chat %}
+  {# HX-20: the side panel. Empty until it is opened (static/workbench.js). #}
+  <div class="wb-backdrop" data-panel-backdrop></div>
+  <aside id="workbench" class="workbench" data-workbench aria-label="{{ t.wb_panel }}" hidden></aside>
+  {% endif %}
 </div>
 {% endblock %}

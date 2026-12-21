@@ -1008,6 +1008,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 
 ### Log
+- 2026-12-21 (claude-code): HX-10, 11 and 14 in one change: one actions menu per row, `pinned_at`/`archived_at`, `total`/`archived` in the list API.
 - 2026-12-21 (claude-code): HX-09b: `chat_reviewed.py`, `/api/chat-threads/{id}/handoff`, stamp and request id on Continue in, the Handoff view; a mode change before the first message keeps its handoff; plan of what is left.
 - 2026-12-21 (codex): merged #434 and #435. HX-09 review draft, clipboard checks and idle test fix.
 - 2026-12-21 (codex): HX-03, project history, T3 attribution, handoff and follow-ups.

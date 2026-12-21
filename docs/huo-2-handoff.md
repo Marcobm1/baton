@@ -7,7 +7,8 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 ## First five minutes
 
 1. Read main and the open pull requests. HX-01 to HX-03 and HX-09 to HX-16 are
-   done; do not reopen their old branches. Next are HX-04 to HX-08, one slice each.
+   done; do not reopen their old branches. Next are HX-20 to HX-25
+   ([the workbench](workbench.md)), then HX-04 to HX-08, one slice each.
 2. Compare STATUS.md with current main and keep the independent AO queue intact.
    Preserve other agents' changes, including archived task IDs.
 3. Take the first unfinished line of [What is left, in order](huo-2.md#what-is-left-in-order-2026-12-21).

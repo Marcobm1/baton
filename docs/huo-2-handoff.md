@@ -6,27 +6,25 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 
 ## First five minutes
 
-1. Check main and the open PRs from `codex/huo2-spaces` and
-   `codex/huo2-history`. Resolve their current state on GitHub. The second
-   branch starts from the first. Never merge the second into the first
-   by mistake. After the first lands, reconcile the second with main and
-   inspect the diff for duplicate navigation changes before retargeting it.
-2. Review [the plan](huo-2.md) and the HX group in STATUS.md. Keep the
-   independent AO queue intact. Compare STATUS.md with current main and
-   preserve other agents' changes, including archived task IDs.
-3. Reproduce the checks below. The owner reviews visual changes before
-   integration. Only the initial quieter composer was approved at this edit.
-4. Next implement HX-09, the reviewed handoff described below. Keep its UI
-   in the existing review panel. Then continue the HX-03 follow-ups.
-   Check the live queue first in case priorities have changed.
+1. Read main and the PR for `codex/huo2-handoff`. Verify its current
+   checks and review status. The approved HX-01 through HX-03 changes
+   are already on main. Do not reopen or merge their old branches.
+2. Compare STATUS.md with current main and keep the independent AO queue
+   intact. Preserve other agents' changes, including archived task IDs.
+3. Review [the plan](huo-2.md) and HX-09 below. Next implement a destination
+   and exact payload preview in the existing Continue in flow. Test with
+   fake agents first. Leave the quota monitor and the default route alone.
+4. The owner reviews visual changes before integration. Read current reviews
+   before deciding whether the new handoff slice is approved.
 
 ## Delivery record
 
 | Slice | Evidence | Scope and caveats |
 | --- | --- | --- |
 | HX-01 | [#433](https://github.com/Marcobm1/baton/pull/433), merged as `285786bf` | All four GitHub checks passed. Secondary composer controls and prompt ideas fold away. Active goals, warnings and permissions remain visible. |
-| HX-02 | [#434](https://github.com/Marcobm1/baton/pull/434), head at handoff `94a65409` | Draft at last edit. Workspace, Projects, optional Learn and System. Preserve / as the landing page. Phone keeps Projects, Chat and Tasks plus More. Shared picker in Chat and Learn, except focused reading. |
-| HX-03 | [History branch](https://github.com/Marcobm1/baton/tree/codex/huo2-history) based on `94a65409` | By date stays the default. By project groups the loaded list by folder_key. Per-device preference, per-page expansion. Missing key goes to No project. Search shows all loaded matches. No changes to agent sessions. |
+| HX-02 | [#434](https://github.com/Marcobm1/baton/pull/434), merged as `3a2c8f4d` | All four checks passed. Workspace, Projects, optional Learn and System. Preserve / as the landing page. Phone keeps Projects, Chat and Tasks plus More. Shared picker in Chat and Learn, except focused reading. |
+| HX-03 | [#435](https://github.com/Marcobm1/baton/pull/435), merged as `ad99de20` | By date stays the default. By project groups the loaded list by folder_key. Per-device preference, per-page expansion. Missing key goes to No project. Search shows all loaded matches. No changes to agent sessions. |
+| HX-09a | `codex/huo2-handoff` from `ad99de20` | Editable review only. Check PR status before continuing. |
 
 ### Why these choices matter
 
@@ -64,13 +62,27 @@ Use a scratch data directory and fake providers. No credentials or real runs.
   HX-02 had 131 passes and an opt-in run-bar failure after mocked cancellation,
   also reproduced on unmodified #432. Initial Linux CI caught the places
   collision and task report selectors. All 22 focused checks passed locally
-  after the fix. Recheck CI on the corrected SHA. HX-03 ended with 71 passes.
+  after the fix. Both corrected PR heads passed CI. HX-03 ended with 71 passes.
   Leaving the page during a pending delete timed out once and also on #432.
   Keep these flaky cases separate from the desktop and phone sign-off.
 - No sanctioned production deployment or real provider check was part of this
   work. Record CI status and any real-device checks separately.
 
 ## HX-09 | Reviewed handoff
+
+First slice on the handoff branch. Only pinned and picked messages become
+excerpts. The project and branch come from display badges, not verified Git
+state. Unknown fields stay unverified. Edited text survives switching tabs
+inside the dialog and is discarded on close. Rebuilding replaces manual edits
+only after confirmation. A changed redaction requires another copy click.
+Redaction is best effort. No automatic transfer or server storage was added.
+The regular Continue in path still sends its own bounded transcript.
+
+Local result: 27 passed across test_workspace_daily.py, test_gn166_continue_in.py,
+test_spaces_browser.py and test_ui_no_emoji.py with browser smoke enabled and
+the isolated network fallback above. The idle test now dispatches a real
+message event to the EventSource mock so addEventListener receives it.
+Repeat on the latest SHA. Check empty threads, manual edits and both languages.
 
 The existing chat menu opens baton/static/chat-review.js (handoff), an
 editable excerpt and copy action. Continue in uses agents-chat.js, the

@@ -139,7 +139,9 @@ Only mark an implementation complete when the linked PR contains its checks.
 
 ### HX-09 | Reviewed handoff between agents
 
-- [ ] Extend the existing editable handoff and Continue in flow with
+- [x] Prepare an editable, selected-only excerpt draft with explicit
+  unverified fields. Keep edits while the review dialog stays open.
+- [ ] Extend Continue in with
   verifiable state, remaining work and an exact scope preview. See the
   [implementation sequence and tests](huo-2-handoff.md#hx-09--reviewed-handoff).
   Run this before HX-10. Preserve normal continuation and keep HX-05

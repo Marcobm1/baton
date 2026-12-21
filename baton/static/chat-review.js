@@ -110,30 +110,66 @@ export function review() {
       element(list,"p",m.text,"review-text");
     }
   }
+  // This draft belongs to this dialog only. Continue in keeps its own transcript path.
+  let editedHandoff = null;
   function handoff() {
     reset();
-    element(panel,"p",t("Revisa los fragmentos. Completa los datos que faltan y elimina información privada antes de copiar.",
-      "Check the excerpts, fill in missing facts and remove private information before copying."),"small muted");
+    const unknown = t("Sin verificar","Unverified");
+    const folder = root.querySelector("[data-chat-folder-badge]")?.textContent.trim();
+    const branch = root.querySelector("[data-chat-branch-badge]")?.textContent.trim();
+    const selected = messages.filter(m => pins.includes(m.key) || picked.has(m));
+    const excerpts = selected.map(m => {
+      const text = clean(m.text);
+      const by = m.user ? t("Usuario","User") : root.dataset.agent;
+      return "[" + (m.i + 1) + " · " + by + "] " + text.slice(0,800) + (text.length > 800 ? "…" : "");
+    });
+    const initial = [
+      t("Fragmentos sin verificar","Unverified excerpts") + " (" + selected.length + ")\n" +
+        excerpts.join("\n\n"),
+      t("Objetivo y última instrucción","Goal and latest instruction") + "\n" + unknown,
+      t("Proyecto","Project") + " · " + (folder || unknown),
+      t("Rama","Branch") + " · " + (branch || unknown) + "\nSHA · " + unknown,
+      t("Decisiones aprobadas","Approved decisions") + "\n" + unknown,
+      t("Archivos modificados y PR","Changed files and PR") + "\n" + unknown,
+      t("Pruebas, resultados y evidencias","Checks, results and evidence") + "\n" + unknown,
+      t("Fallos y preguntas abiertas","Failures and open questions") + "\n" + unknown,
+      t("Pendientes por orden","Remaining work in order") + "\n1. " + unknown,
+      t("Siguiente acción y cómo verificarla","Next action and acceptance check") + "\n" + unknown,
+    ].join("\n\n");
+    const generated = clean(initial);
+    element(panel,"p",t("Solo se incluyen mensajes fijados o seleccionados en el índice. Revisa los datos privados antes de copiar.",
+      "Only pinned or selected messages from the outline are included. Review private data before copying."),"small muted");
     const draft = element(panel,"textarea");
     draft.rows = 13;
     draft.setAttribute("aria-label",t("Relevo editable","Editable handoff"));
-    const goal = messages.find(m=>m.user)?.text || "";
-    const tail = messages.filter(m=>!m.user).at(-1)?.text || "";
-    const branch = root.querySelector("[data-chat-branch-badge]")?.textContent.trim();
-    const selected = messages.filter(m => pins.includes(m.key) || picked.has(m)).map(m=>m.text.slice(0,800));
-    draft.value = [t("Objetivo","Goal") + "\n" + clean(goal).slice(0,900),
-      t("Rama y commit","Branch and commit") + "\n" + (branch || "—") + " / SHA …",
-      t("Decisiones y contexto seleccionado","Decisions and selected context") + "\n" + clean(selected.join("\n")),
-      t("Última respuesta · verificar","Last reply · verify") + "\n" + clean(tail).slice(-1800),
-      t("Archivos modificados","Changed files"),t("Pruebas y resultados","Checks and results"),
-      t("Errores y riesgos","Failures and risks"),t("Trabajo pendiente","Remaining work")].join("\n\n");
-    action(panel,t("Copiar relevo revisado","Copy reviewed handoff"),async () => {
-      draft.value = clean(draft.value);
-      try { await navigator.clipboard.writeText(draft.value); message.textContent = t("Copiado","Copied"); }
+    draft.value = editedHandoff ?? generated;
+    const actions = element(panel,"div","","daily-tabs");
+    action(actions,t("Copiar relevo revisado","Copy reviewed handoff"),async () => {
+      const checked = clean(draft.value);
+      if (checked !== draft.value) {
+        editedHandoff = draft.value = checked;
+        message.textContent = t("Se han ocultado posibles secretos. Revisa y vuelve a copiar.",
+          "Possible secrets removed. Review and copy again.");
+        return;
+      }
+      try { await navigator.clipboard.writeText(checked); message.textContent = t("Copiado","Copied"); }
       catch { draft.select(); message.textContent = t("Usa Ctrl + C","Press Ctrl + C"); }
     });
-    message.textContent = t("No se envía nada. Comprueba el texto y los permisos del agente de destino.",
-      "Nothing is sent. Check the text and the destination agent's permissions.");
+    const rebuild = action(actions,t("Regenerar","Rebuild"),() => {
+      if (!window.confirm(t("¿Reemplazar tus cambios con la selección actual?",
+                            "Replace your edits with the current selection?"))) return;
+      editedHandoff = null;
+      handoff();
+    });
+    rebuild.hidden = editedHandoff === null;
+    draft.oninput = () => {
+      editedHandoff = draft.value;
+      rebuild.hidden = false;
+      message.textContent = t("Borrador temporal. Se pierde al cerrar.","Temporary draft. Closing discards it.");
+    };
+    message.textContent = editedHandoff === null ?
+      t("No se envía nada. Completa los campos sin verificar.","Nothing is sent. Fill in unverified fields.") :
+      t("Se conservan tus cambios. Regenera para actualizar los fragmentos.","Edits kept. Rebuild to refresh excerpts.");
   }
   function transfer() {
     reset();

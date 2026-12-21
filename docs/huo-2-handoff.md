@@ -160,6 +160,16 @@ before the tap arrived late. It closes now only when its button really moved.
 
 Tests: `tests/test_hx12_chat_needs.py`.
 
+## HX-15 | Where a new chat will run
+
+The title of an empty agent chat is "Start a conversation in <folder>", with the branch under
+it. The folder is a button that opens the same list as the composer's chip, so there is one
+choice and two ways to it. The local chat keeps its plain title: it has no folder.
+Tests: `tests/test_hx15_where.py`.
+
+Also here: the group of the menu says "Trabajo" in Spanish, and the long sentence about
+dragging the queue on Tasks is now its tooltip.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

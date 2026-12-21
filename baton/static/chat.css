@@ -1066,3 +1066,14 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .has-thread .chat-topbar-meta > :not([data-chat-folder-badge]) { display: none; }
   .has-thread .chat-topbar-meta .chat-meta-chip { max-width: 100%; padding: 0; border: 0; background: none; }
 }
+
+/* HX-15: the folder of a new chat, inside its title. */
+.empty-title .empty-where { display: inline-flex; align-items: center; gap: .15em; max-width: 100%; padding: 0 .1em; border: 0; border-radius: 0; background: none;
+  font: inherit; letter-spacing: inherit; color: var(--accent-text); cursor: pointer; overflow-wrap: anywhere; text-align: left; }
+.empty-where span { text-decoration: underline 2px color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: .22em; }
+.empty-where:hover span { text-decoration-color: var(--accent); }
+.empty-where .icon { flex: none; width: .7em; height: .7em; }
+.empty-branch { display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-family: var(--mono); }
+.empty-branch[hidden] { display: none; }
+.empty-branch .icon { width: .9rem; height: .9rem; }
+@media (pointer: coarse) { .empty-title .empty-where { min-height: 44px; } }

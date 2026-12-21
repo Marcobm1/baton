@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: A new chat says where it will run
+next: Long chats, no redraw of what did not change
 updated: 2026-12-21
 updated_by: claude-code
 open_source: true
@@ -17,17 +17,15 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: HX-15: the title of a new chat names its folder and changes it ([docs](docs/huo-2-handoff.md#hx-15--where-a-new-chat-will-run)).
 - 2026-12-21: HX-12: a chat that waits for a permission or an answer counts on Chat and pops up on any page ([docs](docs/huo-2-handoff.md#hx-12--chat-approvals-in-needs-you)).
 - 2026-12-21: HX-13: phone composer of one row, effort beside the model, quieter answers ([docs](docs/huo-2-handoff.md#hx-13--composer-and-answers)).
-- 2026-12-21: HX-10, HX-11 and HX-14: pin, archive, older conversations and states in words ([docs](docs/huo-2-handoff.md#hx-10-hx-11-hx-14--the-list-of-conversations)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-15] A new chat says where it will run
-  [Order and reasons](docs/huo-2.md#what-is-left-in-order-2026-12-21).
-  Recommended: claude-code, opus, high
 - [ ] [HX-16] Long chats: no redraw of what did not change
+  [Order and reasons](docs/huo-2.md#what-is-left-in-order-2026-12-21).
   Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
@@ -152,9 +150,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): HX-15: `sayWhere` in `agents-chat.js`; shorter queue help, "Trabajo" in the Spanish menu.
 - 2026-12-21 (claude-code): HX-12: `chat_approvals.needs_items`, one badge per place, `HuoNeeds.viewing`; the "Later" menu fix of #343.
 - 2026-12-21 (claude-code): HX-13: `.has-thread`, `also` in a composer chip, `answerAction`.
 - 2026-12-21 (claude-code): a chat deleted just before leaving the page came back; the service worker now takes page loads only, and the next chat page finishes a dropped delete.
 - 2026-12-21 (claude-code): HX-10, 11 and 14 in one change: one actions menu per row, `pinned_at`/`archived_at`, `total`/`archived` in the list API.
 - 2026-12-21 (claude-code): HX-09b: `chat_reviewed.py`, `/api/chat-threads/{id}/handoff`, stamp and request id on Continue in, the Handoff view; a mode change before the first message keeps its handoff; plan of what is left.
-- 2026-12-21 (codex): merged #434 and #435. HX-09 review draft, clipboard checks and idle test fix.

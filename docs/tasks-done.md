@@ -460,3 +460,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-10] 2026-12-21 Pin and archive conversations
 - [x] [HX-13] 2026-12-21 One-row phone composer, quieter answers
 - [x] [HX-12] 2026-12-21 Chat approvals in Needs you
+- [x] [HX-15] 2026-12-21 A new chat says where it will run

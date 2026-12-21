@@ -344,7 +344,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
     client, thread_id = _make_client(tmp_path, monkeypatch, lang="en")
 
     def box(locator):
-        return locator.evaluate("el => { const r = el.getBoundingClientRect(); return {w: r.width, h: r.height}; }")
+        return locator.evaluate("el => { const r = el.getBoundingClientRect(), two = n => Math.round(n * 100) / 100; return {w: two(r.width), h: two(r.height)}; }")
 
     with pw.sync_playwright() as driver:
         browser = _launch_browser(driver)

@@ -113,7 +113,7 @@
 {% if active %}
 <section><h3>{{ t.right_now }} <small class="muted">({{ active|length }})</small></h3>
 {% if queue %}
-{% if queue|length > 1 %}<p class="muted small queue-help">{{ t.queue_drag_help }}</p>{% endif %}
+{% if queue|length > 1 %}<p class="muted small queue-help" title="{{ t.queue_drag_help }}">{{ t.queue_drag }}</p>{% endif %}
 <div class="queue-tools" id="queue-tools" data-version="{{ queue_version }}" data-csrf="{{ csrf }}"
      data-error="{{ t.queue_error }}"
      data-drop-chain="{{ t.queue_drop_chain }}" data-drop-priority="{{ t.queue_drop_priority }}"

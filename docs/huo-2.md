@@ -157,7 +157,7 @@ is one pull request; struck out is done. The first unfinished ones go to STATUS.
 | ~~HX-14~~ | The row says "Working" or "Needs you" in words, those chats come first, a failure he opened stops shouting, the list refreshes when he comes back | Today the state is an 8 px dot with a tooltip a finger cannot open |
 | ~~HX-12~~ | Chat approvals in Needs you, and a mark on the closed sidebar | `/api/needs` knows tasks and worker requests, not chats |
 | ~~HX-11~~ | Older conversations past the first 60, and counts that are true | `list_threads` has a limit and no next page |
-| HX-15 | A new chat says where it will run, and lets him change it there | On a phone the folder is hidden until he opens a control |
+| ~~HX-15~~ | A new chat says where it will run, and lets him change it there | On a phone the folder is hidden until he opens a control |
 | HX-16 | Long chats: newest messages first, no redraw of what did not change | Three ideas of #346 never reached main |
 | HX-04 to HX-08 | As described above | Larger; each needs its own slices first |
 

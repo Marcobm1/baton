@@ -190,7 +190,10 @@ const panel = {
     if (id && !this.tabs.includes(id)) this.tabs.push(id);
     this.active = id;
     this.draw();
-    for (const [key, part] of this.live) part.box.hidden = key !== id;
+    for (const [key, part] of this.live) {
+      if (key !== id && !part.box.hidden) part.hide?.();
+      part.box.hidden = key !== id;
+    }
     this.body.querySelector(".wb-start")?.remove();
     if (!id) { this.offer(); return; }
     let part = this.live.get(id);
@@ -241,6 +244,7 @@ const panel = {
   },
   close(back) {
     this.root.hidden = true;
+    this.live.get(this.active)?.hide?.();
     this.shell.classList.remove("has-panel", "wb-max");
     document.dispatchEvent(new CustomEvent("huo:panel", {detail: false}));
     if (back) document.querySelector("[data-panel-toggle]")?.focus();
@@ -365,6 +369,27 @@ function toggle(name, label, on, change) {
   button.setAttribute("aria-pressed", String(on));
   return button;
 }
+
+// --------------------------------------------------------------- Terminal
+// HX-23: xterm.js is big, so it loads the first time a terminal is asked for.
+export function terminalModule() {
+  const here = new URL(import.meta.url);
+  return import(new URL("workbench-terminal.js" + here.search, here).href)
+    .then(module => module.ready({make, iconButton, failure, addToMessage, t, version: here.search}));
+}
+if (document.querySelector("[data-terminal-toggle]")) surface("terminal", {title: t("terminal"), icon: "terminal", mount(body) {
+  let view = null, shown = false;
+  terminalModule().then(({mount}) => {
+    view = mount(body, panel.folder);
+    if (shown) view.show();
+  }).catch(error => body.append(failure(t("failed"))) || console.warn("Terminal failed to load:", error?.name));
+  return {
+    show() { shown = true; view?.show(); },
+    hide() { shown = false; view?.hide(); },
+    refresh(moved) { if (moved) view?.moved(); },
+    close() { view?.hide(); },
+  };
+}});
 
 // ---------------------------------------------------------------- Changes
 surface("changes", {title: t("changes"), icon: "diff", mount(body) {

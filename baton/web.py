@@ -18,6 +18,7 @@ import asyncio
 import contextlib
 import hashlib
 import logging
+import mimetypes
 import re
 import time
 from pathlib import Path
@@ -80,6 +81,7 @@ from .self_update import SelfUpdate
 from .task_inbox import TaskInbox
 from .task_models import catalog
 from .telegram_approvals import TelegramApprovals
+from .terminals import Terminals
 from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
@@ -251,6 +253,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     chat_history = ChatHistory(settings.data_dir)
     # HX-22: how a chat's folder was before and after each turn, to go back to one.
     checkpoints = agent_chats.checkpoints = Checkpoints(settings.data_dir)
+    terminals = Terminals()
     # GN-139: Allow once / Deny from the Telegram reminder (outbound long polling only).
     telegram_approvals = None
     if settings.telegram_approvals and notifier.telegram_ready:
@@ -338,6 +341,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         folders=lambda: {"folder:" + work_folder_slug(name): Path(raw).expanduser()
                          for name, raw in settings.work_folders},
     )
+    runner.add_update_guard(terminals.in_use)     # HX-23: an update ends them
     worktree_cleanup = WorktreeCleanup(store, runner.repos, list(runner.folders().values()))
     runner.inbox_sandbox.image = settings.agents_sandbox_image   # GN-207
     # GN-202: issues from the GitHub task inbox start only after Allow on Telegram.
@@ -568,6 +572,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         shift_left=ShiftLeftLog(settings.data_dir),
         chat_history=chat_history,
         checkpoints=checkpoints,
+        terminals=terminals,
         townhall=townhall_svc,
         orchestration=orchestration,
         ranking=ranking,
@@ -728,6 +733,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if telegram_approvals is not None:
             await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
+        await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
         await asyncio.to_thread(agent_chats.close_all)   # no OpenCode left behind
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)
@@ -747,6 +753,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.state.task_inbox = task_inbox
     # TL-01: a browser that meets a refusal gets a page of Huo's, not {"detail": ...}.
     error_pages.install(app)
+    mimetypes.add_type("text/javascript", ".mjs")    # Windows' registry may say otherwise
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # Text responses travel compressed (CSS and JS shrink ~4x); compresslevel=5 cuts CPU
     # ~3x vs level 9 with <2% size difference. Starlette leaves SSE streams uncompressed.

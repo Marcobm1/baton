@@ -17,6 +17,7 @@
     "box-on": '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8 12.5l3 3 5-6"/>',
     "edit": '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     "branch": '<circle cx="7" cy="5.5" r="2"/><circle cx="7" cy="18.5" r="2"/><circle cx="17" cy="8" r="2"/><path d="M7 7.5v9M17 10c0 4-10 2.5-10 6.5"/>',
+    "terminal": '<path d="M5 7l5 5-5 5M12.5 17H19"/>',
     "commit": '<circle cx="12" cy="12" r="3.5"/><path d="M2.5 12h6M15.5 12h6"/>',
     "push": '<path d="M12 20V9M7 13.5L12 8.5l5 5M5 4h14"/>',
     "pull": '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',

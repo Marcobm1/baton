@@ -37,6 +37,7 @@ from ..notify import Notifier
 from ..ping import Scheduler, fetch_gemini_quota
 from ..ranking import Ranking
 from ..task_store import Task, TaskStore
+from ..terminals import Terminals
 from ..townhall_bridge import TownHallService
 from ..worktree_cleanup import WorktreeCleanup
 
@@ -69,6 +70,7 @@ class AppContext:
     shift_left: ShiftLeftLog   # SL: every SHIFT-LEFT line read, in <data dir>/shift-left.json
     chat_history: ChatHistory
     checkpoints: Checkpoints
+    terminals: Terminals
     townhall: TownHallService
     ranking: Ranking
     runner: Any
@@ -181,6 +183,11 @@ class AppContext:
             secure=self.is_https(request),
             path="/",
         )
+
+    @property
+    def terminal_ready(self) -> bool:
+        """HX-23: a terminal is a shell of this computer, so it needs the access key."""
+        return self.auth_enabled and self.settings.terminal
 
     def check_post(self, request: Request, token: str) -> None:
         if not secrets.compare_digest(token or "", self.csrf_token):

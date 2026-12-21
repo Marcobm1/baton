@@ -152,6 +152,7 @@ class Settings:
     # Optional access key to protect the web UI and API against local privilege
     # escalation on 127.0.0.1. Stripped from all agent subprocesses by agent_env().
     access_key: str = field(default="", repr=False)
+    terminal: bool = True        # HX-23: terminals in the chat; they also need access_key
     # Docker image used for isolated Agents chat ("All permissions" mode).
     sandbox_image: str = "baton-opencode-sandbox:latest"
     agents_sandbox_image: str = "baton-agents-sandbox:latest"
@@ -256,6 +257,7 @@ class Settings:
                              or Path.home() / ".local" / "share" / "opencode" / "opencode.db"),
             opencode_go_key=os.environ.get("BATON_OPENCODE_GO_KEY", "").strip(),
             access_key=os.environ.get("BATON_ACCESS_KEY", "").strip(),
+            terminal=os.environ.get("BATON_TERMINAL", "1") != "0",
             sandbox_image=os.environ.get("BATON_SANDBOX_IMAGE", "baton-opencode-sandbox:latest").strip(),
             agents_sandbox_image=os.environ.get("BATON_AGENTS_SANDBOX_IMAGE", "baton-agents-sandbox:latest").strip(),
             telegram_bot_token=os.environ.get("BATON_TELEGRAM_BOT_TOKEN", "").strip(),

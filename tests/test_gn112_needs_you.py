@@ -31,7 +31,7 @@ def _fill(store):
 
 def _badges(page):
     """The two Tasks badges (sidebar, tab bar) as (classes, hidden, count)."""
-    found = re.findall(r'<span class="([^"]*needs-badge)" data-needs-badge title="[^"]*"( hidden)?>(\d+)</span>', page)
+    found = re.findall(r'<span class="([^"]*needs-badge)" data-needs-badge="tasks" title="[^"]*"( hidden)?>(\d+)</span>', page)
     return [(cls, bool(hidden), int(n)) for cls, hidden, n in found]
 
 
@@ -165,7 +165,7 @@ def test_seen_state_at_360px(tmp_path, monkeypatch, theme, lang):
             base = f"http://127.0.0.1:{sock.getsockname()[1]}"
             page.goto(base + "/tasks")
             expect = pw.expect
-            tab = page.locator(".tab-bar .needs-badge")
+            tab = page.locator(".tab-bar [data-needs-badge=tasks]")
             expect(tab).to_have_text("3")
             expect(tab).to_be_visible()
             bar = page.locator("[data-needs-bar]")
@@ -179,19 +179,19 @@ def test_seen_state_at_360px(tmp_path, monkeypatch, theme, lang):
 
             # Opening a task counts as seeing it.
             page.goto(base + "/tasks/openpr")
-            expect(page.locator(".tab-bar .needs-badge")).to_have_text("2")
+            expect(page.locator(".tab-bar [data-needs-badge=tasks]")).to_have_text("2")
             page.goto(base + "/tasks")
             expect(page.locator(".task-card.is-new")).to_have_count(2)
             assert "is-new" not in (page.locator('[data-needs-key="openpr:pr"]').get_attribute("class") or "")
 
             # "Mark all seen": the badge and the bar go, the rows still say "Your turn"; it survives a reload.
             page.locator("[data-needs-mark-all]").click()
-            expect(page.locator(".tab-bar .needs-badge")).to_be_hidden()
+            expect(page.locator(".tab-bar [data-needs-badge=tasks]")).to_be_hidden()
             expect(bar).to_be_hidden()
             expect(page.locator(".task-card.is-new")).to_have_count(0)
-            expect(page.locator(".tab-bar a[data-needs-label]")).to_have_attribute("aria-label", t["tasks_nav"])
+            expect(page.locator(".tab-bar a[data-needs-for=tasks]")).to_have_attribute("aria-label", t["tasks_nav"])
             page.reload()
-            expect(page.locator(".tab-bar .needs-badge")).to_be_hidden()
+            expect(page.locator(".tab-bar [data-needs-badge=tasks]")).to_be_hidden()
             expect(page.locator(".st-turn")).to_have_count(3)
             page.screenshot(path=visual.ARTIFACTS / f"needs-you-seen-360-{theme}-{lang}.png")
 
@@ -199,7 +199,7 @@ def test_seen_state_at_360px(tmp_path, monkeypatch, theme, lang):
             runner.store.save(_task("third", title="Fix the footer", status="done", finished_at=time.time(),
                                     pr_url="https://github.com/u/demo/pull/11"))
             page.goto(base + "/")
-            expect(page.locator(".tab-bar .needs-badge")).to_have_text("1")
+            expect(page.locator(".tab-bar [data-needs-badge=tasks]")).to_have_text("1")
         finally:
             context.close()
             browser.close()

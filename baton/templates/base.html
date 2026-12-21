@@ -147,12 +147,16 @@
           aria-label="{{ t.live_retry }}" title="{{ t.live_retry }}">{{ icon('reload') }}</button>
 </div>
 {%- endmacro %}
-{# GN-112: the "Needs you" count on the Tasks link (sidebar and phone tab bar). #}
-{% macro needs_badge(cls) -%}
-<span class="{{ cls }} needs-badge" data-needs-badge title="{{ t.needs_you_badge|format(needs_keys|length) }}"{% if not needs_keys %} hidden{% endif %}>{{ needs_keys|length }}</span>
+{# GN-112: the "Needs you" count on the Tasks link (sidebar and phone tab bar). HX-12: what
+   waits in a conversation ("chat-<id>:...") counts on Chat, the place where he answers it. #}
+{% set needs_ns = namespace(chat=0) %}
+{% for k in needs_keys %}{% if k[:5] == 'chat-' %}{% set needs_ns.chat = needs_ns.chat + 1 %}{% endif %}{% endfor %}
+{% set needs_n = {'chat': needs_ns.chat, 'tasks': needs_keys|length - needs_ns.chat} %}
+{% macro needs_badge(cls, key) -%}
+<span class="{{ cls }} needs-badge" data-needs-badge="{{ key }}" title="{{ t.needs_you_badge|format(needs_n[key]) }}"{% if not needs_n[key] %} hidden{% endif %}>{{ needs_n[key] }}</span>
 {%- endmacro %}
 {% macro needs_label(key, label) -%}
-{{ label }}{% if key == 'tasks' and needs_keys %}, {{ t.needs_you_badge|format(needs_keys|length) }}{% endif %}
+{{ label }}{% if needs_n.get(key) %}, {{ t.needs_you_badge|format(needs_n[key]) }}{% endif %}
 {%- endmacro %}
 {# One set of destinations for the sidebar, phone and standalone screens. #}
 {% set current = 'recurring' if recurring_page else nav %}
@@ -172,7 +176,7 @@
 {% set alert_n = active_alerts_count() if active_alerts_count is defined and nav != 'learn' and not standalone_chat else 0 %}
 {% macro space_links(items) -%}
   {% for key, href, label in items %}
-  <a href="{{ href }}" title="{{ label }}" aria-label="{{ needs_label(key, label) }}"{% if key == 'tasks' %} data-needs-label="{{ label }}"{% endif %}{% if current == key %} aria-current="page"{% endif %}>{{ icon(key) }}<span class="side-text">{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}{% if key == 'tasks' %}{{ needs_badge('nav-badge') }}{% endif %}</a>
+  <a href="{{ href }}" title="{{ label }}" aria-label="{{ needs_label(key, label) }}"{% if key in needs_n %} data-needs-label="{{ label }}" data-needs-for="{{ key }}"{% endif %}{% if current == key %} aria-current="page"{% endif %}>{{ icon(key) }}<span class="side-text">{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}{% if key in needs_n %}{{ needs_badge('nav-badge', key) }}{% endif %}</a>
   {% endfor %}
 {%- endmacro %}
 {% macro space_group(key, caption, items) -%}
@@ -261,7 +265,7 @@
   {% if nav != 'learn' and not standalone_chat %}
   <nav class="tab-bar" aria-label="{{ t.nav_panel }}">
     {% for key, href, label in sections if key in tab_keys %}
-    <a href="{{ href }}" {% if key == 'tasks' %}aria-label="{{ needs_label(key, label) }}" data-needs-label="{{ label }}" {% endif %}{% if current == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key == 'tasks' %}{{ needs_badge('tab-badge') }}{% endif %}</a>
+    <a href="{{ href }}" {% if key in needs_n %}aria-label="{{ needs_label(key, label) }}" data-needs-label="{{ label }}" data-needs-for="{{ key }}" {% endif %}{% if current == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key in needs_n %}{{ needs_badge('tab-badge', key) }}{% endif %}</a>
     {% endfor %}
     <details class="tab-more" data-tab-more>
       <summary aria-haspopup="menu" aria-expanded="false" aria-controls="tab-more-sheet"{% if current in sections|map(attribute=0)|reject('in', tab_keys)|list %} aria-current="page"{% endif %}>{{ icon('more') }}<span>{{ t.nav_more }}</span>{% if alert_n %}<span class="tab-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</summary>

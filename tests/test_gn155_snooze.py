@@ -194,7 +194,7 @@ def test_later_and_next_at_360px(tmp_path, monkeypatch, theme, lang):
             base = f"http://127.0.0.1:{sock.getsockname()[1]}"
             expect = pw.expect
             page.goto(base + "/tasks")
-            badge = page.locator(".tab-bar .needs-badge")
+            badge = page.locator(".tab-bar [data-needs-badge=tasks]")
             expect(badge).to_have_text("2")
             row = page.locator('[data-snooze-key="openpr:pr"]')
             later = row.locator("[data-snooze-open]")

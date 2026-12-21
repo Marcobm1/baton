@@ -16,7 +16,9 @@ listed the same way, with `kind` "question" instead of "approval".
 
 from __future__ import annotations
 
+import re
 import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlencode
 
@@ -58,6 +60,7 @@ def pending(chats: list[Any], now: float | None = None) -> list[dict]:
             items.append({
                 "chat_id": chat.id,
                 "id": pid,
+                "thread_id": thread_id,
                 "kind": "question" if asked.get("type") == "question" else "approval",
                 "agent": chat.agent,
                 "agent_label": AGENT_LABELS.get(chat.agent, chat.agent),
@@ -70,6 +73,19 @@ def pending(chats: list[Any], now: float | None = None) -> list[dict]:
                     chat.id, pid, urlencode({"agent": chat.agent, "thread": thread_id})),
             })
     return sorted(items, key=lambda item: item["since"])
+
+
+def needs_items(chats: list[Any], titles: Callable[[list[str]], dict[str, str]],
+                labels: dict[str, str]) -> list[dict[str, str]]:
+    """The same questions as "Needs you" items ({key, href, title}), the longest waiting first
+    (HX-12). The title is the conversation's name and never the command: read-only tokens and
+    a toast over any page show it. An answer, here or on Telegram, empties `pending` and with
+    it the item, so nothing can be resolved twice."""
+    asked = pending(chats)
+    names = titles([x["thread_id"] for x in asked if x["thread_id"]]) if asked else {}
+    return [{"key": re.sub(r"\s", "_", f"chat-{x['thread_id'] or x['chat_id']}:ask-{x['id']}"),
+             "href": x["href"],
+             "title": f"{labels[x['kind']]}: {names.get(x['thread_id']) or x['agent_label']}"} for x in asked]
 
 
 def state(chat: Any | None, permission_id: str, now: float | None = None) -> str:

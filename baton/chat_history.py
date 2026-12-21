@@ -396,6 +396,16 @@ class ChatHistory:
             )
         return self.get_thread(thread_id)
 
+    def titles(self, thread_ids: list[str]) -> dict[str, str]:
+        """The names of some conversations, without reading their messages."""
+        ids = list(dict.fromkeys(thread_ids))[:200]
+        if not ids:
+            return {}
+        with db.connect(self.data_dir) as conn:
+            rows = conn.execute(
+                f"SELECT id, title FROM chat_threads WHERE id IN ({','.join('?' * len(ids))})", ids).fetchall()
+        return {row["id"]: row["title"] or "" for row in rows}
+
     def rename_thread(self, thread_id: str, title: str) -> bool:
         clean = _clip_title(title)
         if not clean:

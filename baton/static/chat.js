@@ -968,8 +968,8 @@
     labels: { locked: T.locked, filterModels: T.filter_models },
     chips: [
       { id: "agent", title: T.lbl_agent, select: agentSel, label: function () { return selectedLabel(agentSel); }, isLocked: function () { return !!busy; } },
-      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return selectedLabel(modelSel); }, isLocked: function () { return !!busy; } },
-      { id: "effort", title: T.lbl_effort, select: effortSel, label: function () { return selectedLabel(effortSel); }, isLocked: function () { return !!busy; } },
+      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return selectedLabel(modelSel); }, isLocked: function () { return !!busy; },
+        also: { title: T.lbl_effort, select: effortSel, label: function () { return selectedLabel(effortSel); }, isHidden: function () { return false; } } },
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () { return harnessOn() ? T.lh_on : T.lh_off; },

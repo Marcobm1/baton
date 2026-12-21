@@ -333,7 +333,7 @@ def test_ui3_composer_control_centre_chips_and_readable_names(tmp_path, monkeypa
         html = client.get(path).text
         assert 'data-composer-bar' in html, path
         assert 'data-cc-popover' in html, path
-        for chip in ("agent", "model", "effort", "folder", "mode"):
+        for chip in ("agent", "model", "folder", "mode"):
             assert f'data-cc-chip="{chip}"' in html, (path, chip)
         assert 'class="composer-native" hidden' in html, path
 

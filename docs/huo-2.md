@@ -153,7 +153,7 @@ is one pull request; struck out is done. The first unfinished ones go to STATUS.
 | ID | What | Why it comes here |
 | --- | --- | --- |
 | ~~HX-10~~ | Pin and archive conversations, with Undo; one actions menu per row in both views | Delete is the only way to clear the list, and on a phone every row carries three 44 px buttons |
-| HX-13 | A phone composer of one row at rest, model and effort in one control, actions of older answers out of the way | The composer takes a quarter of a phone's screen before a word is typed |
+| ~~HX-13~~ | A phone composer of one row at rest, model and effort in one control, actions of older answers out of the way | The composer takes a quarter of a phone's screen before a word is typed |
 | ~~HX-14~~ | The row says "Working" or "Needs you" in words, those chats come first, a failure he opened stops shouting, the list refreshes when he comes back | Today the state is an 8 px dot with a tooltip a finger cannot open |
 | HX-12 | Chat approvals in Needs you, and a mark on the closed sidebar | `/api/needs` knows tasks and worker requests, not chats |
 | ~~HX-11~~ | Older conversations past the first 60, and counts that are true | `list_threads` has a limit and no next page |

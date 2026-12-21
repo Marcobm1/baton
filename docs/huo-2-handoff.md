@@ -23,7 +23,7 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 | HX-03 | [#435](https://github.com/Marcobm1/baton/pull/435), merged as `ad99de20` | By date stays the default. By project groups the loaded list by folder_key. Per-device preference, per-page expansion. Missing key goes to No project. Search shows all loaded matches. No changes to agent sessions. |
 | HX-09a | [#436](https://github.com/Marcobm1/baton/pull/436), commit `561a522` | Editable review only. Its commit is in the HX-09b branch. |
 | HX-09b | [#437](https://github.com/Marcobm1/baton/pull/437) | Facts, choice of agent, exact preview, one new chat. Fake agents only; not tried with two real ones. |
-| HX-10, HX-11, HX-14 | `claude/hx-10-pin-archive` | Pin, archive, older conversations and states in words, in one change: they are the same rows of the same list. |
+| HX-10, HX-11, HX-14 | [#438](https://github.com/Marcobm1/baton/pull/438) | Pin, archive, older conversations and states in words, in one change: they are the same rows of the same list. |
 
 ### Why these choices matter
 
@@ -121,6 +121,22 @@ Data: `pinned_at` and `archived_at` in `chat_threads` (added to an older databas
 They are times and not yes/no, so the archive can show the last archived first; the
 pinned are ordered by their last message, like the rest.
 Changing them is not activity: `updated_at` stays. Tests: `tests/test_hx10_pin_archive.py`.
+
+## HX-13 | Composer and answers
+
+- **One row on a phone once the chat has started**: attach, model, permissions, options and
+  send. Who answers and in which folder cannot change any more, so they wait in Options and
+  the folder is also written under the title. A new chat shows them, in a row of their own.
+- **Permissions never fold away.** "Confirm" stays in the row, and a wider mode in red or
+  amber may take a second row so that it is read whole.
+- **The effort is part of the model**: one chip ("Opus 5.6 · High") and one popover, the
+  models above and the efforts below. The default effort is not written in the chip.
+- **Actions of an answer** are an icon and a word. The last answer keeps them in sight. The
+  older ones show icons, and with a mouse only when he points at the answer or reaches it
+  with the keyboard. On a touch screen each one measures at least 44 px.
+
+Code: `renderAlso` and `answerAction` in `chat-common.js`, `.has-thread` (set with the
+title of the chat) and the end of `chat.css`. Tests: `tests/test_hx13_composer.py`.
 
 ## Update protocol
 

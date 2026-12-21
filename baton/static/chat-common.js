@@ -1359,6 +1359,7 @@ SOFTWARE.
 
     function setThread(id, title) {
       state.threadId = id || "";
+      root.classList.toggle("has-thread", !!state.threadId);   // HX-13: a started chat needs a shorter composer
       if (title !== undefined) state.title = title || "";
       else if (!state.threadId) state.title = "";
       if (titleEl) {
@@ -2041,6 +2042,30 @@ SOFTWARE.
       }
     }
 
+    // HX-13: a second, short choice of the same popover (the effort, under the models).
+    function renderAlso(also) {
+      var foot = mk("div", "cc-pop-foot");
+      foot.setAttribute("role", "group");
+      foot.setAttribute("aria-label", also.title);
+      foot.appendChild(mk("span", "cc-pop-title", also.title));
+      var row = foot.appendChild(mk("div", "cc-pop-tabs"));
+      Array.from(also.select.options).forEach(function (opt) {
+        var active = opt.value === also.select.value;
+        var b = mk("button", "cc-pop-tab" + (active ? " is-active" : ""), (opt.textContent || "").trim());
+        b.type = "button";
+        b.disabled = !!opt.disabled;
+        b.setAttribute("aria-pressed", String(active));
+        b.addEventListener("click", function () {
+          also.select.value = opt.value;
+          also.select.dispatchEvent(new Event("change", { bubbles: true }));
+          close(true);
+          sync();
+        });
+        row.appendChild(b);
+      });
+      popover.appendChild(foot);
+    }
+
     function focusInsidePopover() {
       if (!popover) return;
       var target = popover.querySelector(".cc-pop-search") ||
@@ -2074,6 +2099,7 @@ SOFTWARE.
       } else if (cfg.select) {
         renderSelectList(body, cfg, cfg.select, cfg.selectExtra ? cfg.selectExtra() : null);
       }
+      if (cfg.also && !cfg.also.isHidden()) renderAlso(cfg.also);
       popover.hidden = false;
       positionPopover(btn);
       focusInsidePopover();
@@ -2100,6 +2126,8 @@ SOFTWARE.
         btn.innerHTML = "";
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
+        var more = cfg.also && !cfg.also.isHidden() ? cfg.also.label() : "";
+        if (more) btn.appendChild(mk("span", "cc-chip-also", "· " + more));
         var caret = btn.appendChild(mk("span", "cc-chip-caret"));
         if (!locked) caret.appendChild(icon("down"));
         btn.title = locked ? ((cfg.title || "") + " · " + (labels.locked || "Locked")) : (cfg.title || text);
@@ -2275,18 +2303,28 @@ SOFTWARE.
     if (send) send.addEventListener("mousedown", function (e) { e.preventDefault(); });
   }
 
+  // An action under an answer (HX-13): an icon and its word. A phone and the older answers
+  // show the icon alone; the name stays for a screen reader and in the tooltip.
+  function answerAction(iconName, label, title) {
+    var btn = el("button", "msg-act");
+    btn.type = "button";
+    btn.title = title || label;
+    btn.setAttribute("aria-label", label);
+    btn.append(icon(iconName), el("span", "msg-act-word", label));
+    return btn;
+  }
   function attachCopyButton(metaEl, getText, T) {
     if (!metaEl || metaEl.querySelector("[data-msg-copy]")) return;
     var copyLabel = (T && T.copy) || "Copy";
     var copiedLabel = (T && T.copied) || "Copied";
-    var btn = el("button", "", copyLabel);
-    btn.type = "button";
+    var btn = answerAction("copy", copyLabel);
+    function show(name, label) { btn.replaceChildren(icon(name), el("span", "msg-act-word", label)); btn.setAttribute("aria-label", label); }
     btn.setAttribute("data-msg-copy", "");
     btn.addEventListener("click", function () {
       window.BatonNotify.copy(getText() || "").then(function (ok) {
         if (!ok) { window.BatonNotify.toast((T && T.copy_failed) || window.BatonNotify.strings.failed, { kind: "bad" }); return; }
-        btn.textContent = copiedLabel;
-        setTimeout(function () { btn.textContent = copyLabel; }, 1400);
+        show("check", copiedLabel);
+        setTimeout(function () { show("copy", copyLabel); }, 1400);
       });
     });
     metaEl.appendChild(btn);
@@ -2310,8 +2348,7 @@ SOFTWARE.
   }
   function attachQuoteButton(metaEl, getText, T) {
     if (!metaEl || metaEl.querySelector("[data-msg-quote]")) return;
-    var btn = el("button", "", (T && T.quote) || "Quote");
-    btn.type = "button";
+    var btn = answerAction("quote", (T && T.quote) || "Quote");
     btn.setAttribute("data-msg-quote", "");
     btn.addEventListener("click", function () {
       var box = document.querySelector("[data-text]");
@@ -3528,6 +3565,7 @@ SOFTWARE.
     bindAutosize: bindAutosize,
     bindComposerKeys: bindComposerKeys,
     setSendState: setSendState,
+    answerAction: answerAction,
     attachCopyButton: attachCopyButton,
     attachQuoteButton: attachQuoteButton,
     foldLong: foldLong,

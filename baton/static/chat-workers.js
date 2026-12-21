@@ -334,7 +334,11 @@
     }
     function attach(metaEl, getText) {
       if (!metaEl || metaEl.querySelector(".worker-launch")) return;
-      metaEl.appendChild(button(getText, "msg-worker"));
+      var b = button(getText, "msg-worker msg-act");
+      b.prepend(window.HuoIcon.el("person"));
+      b.lastChild.replaceWith(el("span", "msg-act-word", T.worker_btn || "Worker"));
+      b.setAttribute("aria-label", T.worker_btn || "Worker");
+      metaEl.appendChild(b);
     }
     function field(labelText, input) {
       var wrap = el("label", "worker-field");

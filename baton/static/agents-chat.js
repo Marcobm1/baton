@@ -217,9 +217,7 @@
   }
   function attachFork(metaEl, id) {
     if (!metaEl || metaEl.querySelector("[data-msg-fork]")) return null;
-    var btn = el("button", "", T.fork_btn);
-    btn.type = "button";
-    btn.title = T.fork_btn_title;
+    var btn = BC.answerAction("branch", T.fork_btn, T.fork_btn_title);
     btn.setAttribute("data-msg-fork", id ? String(id) : "");
     btn.addEventListener("click", function () {
       btn.disabled = true;
@@ -1130,8 +1128,8 @@
     labels: { locked: T.locked, filterModels: T.filter_models },
     chips: [
       { id: "agent", title: T.lbl_agent, select: agentSel, label: function () { return selectedLabel(agentSel); }, isLocked: function () { return !!chat; } },
-      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs() }; } },
-      { id: "effort", title: T.lbl_effort, select: effortSel, label: function () { return selectedLabel(effortSel); }, isHidden: function () { return effortSel.options.length <= 1; }, isLocked: function () { return !!chat && (busy || changing); } },
+      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs() }; },
+        also: { title: T.lbl_effort, select: effortSel, label: function () { return effortSel.value && effortSel.value !== "default" ? selectedLabel(effortSel) : ""; }, isHidden: function () { return effortSel.options.length <= 1; } } },
       { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; } },
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",

@@ -1015,3 +1015,54 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 
 .thread-folder .thread-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* HX-13: the effort goes with the model, in its chip and under its list. */
+.cc-chip-also { flex: none; white-space: nowrap; opacity: .8; margin-inline-start: -.05rem; }
+.cc-pop-foot { flex: none; display: grid; gap: .4rem; padding: .55rem .6rem; border-top: 1px solid var(--line); background: var(--panel-2); }
+.cc-pop-foot .cc-pop-tabs { padding: 0; border: 0; }
+[data-chat-options] .icon:last-child { display: none; transform: none; width: 1.05rem; height: 1.05rem; }
+
+/* HX-13: actions under an answer. The last answer keeps them in sight; the older ones show
+   an icon each, and with a mouse only when he points at the answer. */
+.msg-meta .msg-act { display: inline-flex; align-items: center; gap: .35rem; }
+.msg-meta .msg-act:first-of-type { margin-inline-start: -.5rem; }
+.msg-act .icon { width: 1rem; height: 1rem; }
+.msg-assistant:has(~ .msg-assistant) .msg-act-word { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .msg-assistant:has(~ .msg-assistant) .msg-act { opacity: 0; transition: opacity .12s ease; }
+  .msg-assistant:is(:hover, :focus-within) .msg-act { opacity: 1; }
+}
+@media (pointer: coarse) {
+  .msg-meta .msg-act { min-width: 44px; min-height: 44px; justify-content: center; margin-block: -.4rem; }
+  .msg-meta .msg-act:first-of-type { margin-inline-start: -.65rem; }
+}
+@media (max-width: 720px) {
+  .msg-assistant .msg-meta { gap: 0; }
+  .msg-assistant .msg-meta > span:not(:empty) { margin-inline-end: .55rem; }
+  .msg-act:is([data-msg-copy], [data-msg-quote]) .msg-act-word { display: none; }
+  /* One row at rest once the chat has started: attach, model, permissions, options, send.
+     Who answers and in which folder no longer change, so they wait in Options; the folder is
+     also under the title. A warning may take a second row: it has to be read whole. */
+  [data-chat-options] .cc-chip-label, [data-chat-options] .icon { display: none; }
+  [data-chat-options] .icon:last-child { display: block; }
+  .chat .composer-chips [data-chat-options] { min-width: 44px; justify-content: center; }
+  .has-thread .composer:has([data-chat-options][aria-expanded="false"]) .composer-chips :is([data-cc-chip="agent"], [data-cc-chip="folder"]) { display: none; }
+  .has-thread .composer:has([data-chat-options][aria-expanded="false"]) .composer-chips:not(:has(.is-warn, .is-bad)) { flex-wrap: nowrap; }
+  .chat.has-thread .composer-chips .cc-chip-model { flex: 0 1 auto; min-width: 0; max-width: none; }
+  .chat .composer-chips [data-chat-options] { order: 2; }
+  .composer-chips :is([data-cc-chip="model"], [data-cc-chip="mode"]) .cc-chip-caret, .has-thread .composer-chips .cc-chip-caret { display: none; }
+  .composer-chips .cc-chip { gap: .2rem; }
+  .has-thread .composer:has([data-chat-options][aria-expanded="false"]) .composer-bar { align-items: center; }
+  /* A new chat first says who and where; the row under it is the one that stays. */
+  .chat:not(.has-thread) .composer-chips::before { content: ""; flex-basis: 100%; order: 1; }
+  .chat:not(.has-thread) .composer-chips :is([data-cc-chip="agent"], [data-cc-chip="folder"]) { order: 0; }
+  .chat:not(.has-thread) .composer-chips :is([data-attach-btn], [data-cc-chip="model"], [data-cc-chip="mode"], [data-cc-chip="loop"], [data-chat-options]) { order: 2; }
+}
+@media (max-width: 599px) {
+  .has-thread .chat-topbar-main { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); gap: 0; align-content: center; }
+  .has-thread .chat-topbar-main > * { grid-row: 1 / 3; margin-inline-end: .5rem; }
+  .has-thread .chat-topbar-main > :is(.chat-topbar-title, .rename-input) { grid-area: 1 / 4; margin: 0; }
+  .has-thread .chat-topbar-meta { grid-area: 2 / 4; display: flex; margin: 0; }
+  .has-thread .chat-topbar-meta > :not([data-chat-folder-badge]) { display: none; }
+  .has-thread .chat-topbar-meta .chat-meta-chip { max-width: 100%; padding: 0; border: 0; background: none; }
+}

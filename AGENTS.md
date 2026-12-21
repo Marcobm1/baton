@@ -96,6 +96,13 @@ of truth for where the project stands.
   over 300 characters.
 - Never put secrets, tokens, passwords or personal data in `STATUS.md`.
 
+## Huo 2.0 continuity
+
+For HX work, read [the current handoff](docs/huo-2-handoff.md) and
+[roadmap](docs/huo-2.md) after STATUS.md. Update the handoff with the
+verified change, open work, dependencies and next check in the same PR.
+Keep STATUS.md authoritative and distinguish branch work from merged work.
+
 ## Subtasks with `baton delegate`
 
 You may give bounded subtasks (summaries, searches, test drafts, second

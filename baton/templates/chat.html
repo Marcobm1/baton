@@ -43,7 +43,17 @@
       <button type="button" class="btn ghost small chat-new-wide" data-sidebar-new>{{ icon('plus') }} {{ t.chat_new }}</button>
       <input type="search" class="thread-search" data-thread-search placeholder="{{ t.chat_search }}" aria-label="{{ t.chat_search }}">
     </div>
-    <h2 class="chat-recents">{{ t.chat_history }}</h2>
+    <div class="history-heading">
+      <h2 class="chat-recents">{{ t.chat_history }}</h2>
+      <select data-history-view aria-label="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}"
+              data-actions="{{ 'Acciones' if lang == 'es' else 'Actions' }}"
+              data-unassigned="{{ 'Sin proyecto' if lang == 'es' else 'No project' }}"
+              data-more="{{ 'Ver {n} más' if lang == 'es' else 'Show {n} more' }}"
+              data-less="{{ 'Ver menos' if lang == 'es' else 'Show less' }}">
+        <option value="date">{{ 'Por fecha' if lang == 'es' else 'By date' }}</option>
+        <option value="project">{{ 'Por proyecto' if lang == 'es' else 'By project' }}</option>
+      </select>
+    </div>
     <div class="thread-list" data-thread-list>
       {% if not threads %}
       <div class="thread-empty">

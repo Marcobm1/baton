@@ -1,5 +1,7 @@
 # Huo 2.0 | Workspace and navigation
 
+[Current handoff and checks](huo-2-handoff.md)
+
 Owner request, 2026-12-21. Keep the existing FastAPI app, routes, permissions
 and execution engines. Use the thread-first workflow in [T3 Code](https://t3.codes/docs/thread-sidebar)
 as a reference. STATUS.md owns the active queue. Promote the next small item
@@ -63,9 +65,13 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 
 ### HX-03 | Threads and attention
 
-- [ ] Group history by project with pinned and archived threads, search and
-  an unassigned group. Reuse the current thread store and undo behaviour.
-- [ ] One inbox for approvals, questions, failures and completed reviews.
+- [x] Group loaded history by folder with search, an unassigned group,
+  recent previews and a date view. Keep the original thread store.
+- [ ] HX-10: add pinning and archiving with undo. Test across reloads
+  and make archived threads discoverable without loading every message.
+- [ ] HX-11: check pagination for more than 60 threads before showing
+  project-wide totals. Verify counts with a 100-thread fixture.
+- [ ] HX-12: one inbox for approvals, questions, failures and completed reviews.
   Deduplicate by source and event ID. Resolve the same request on Telegram
   and the web once. Show a short reason and a direct link.
 - Verify two projects with identical titles, 100 threads, a lost connection
@@ -129,3 +135,12 @@ chat layout, settings, accessibility and chat browser suites. Compare 360,
 390 and 1280 px. Record failures separately from unavailable infrastructure.
 Only mark an implementation complete when the linked PR contains its checks.
 
+
+
+### HX-09 | Reviewed handoff between agents
+
+- [ ] Extend the existing editable handoff and Continue in flow with
+  verifiable state, remaining work and an exact scope preview. See the
+  [implementation sequence and tests](huo-2-handoff.md#hx-09--reviewed-handoff).
+  Run this before HX-10. Preserve normal continuation and keep HX-05
+  quota-based suggestions separate from the transfer itself.

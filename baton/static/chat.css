@@ -962,3 +962,32 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .chat .composer-chips [data-cc-chip="loop"] { order: 1; }
   .chat-options { max-height: 24dvh; overflow-y: auto; }
 }
+
+/* HX-03: a local view of the same history, including search results. */
+.history-heading { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
+.history-heading .chat-recents { margin: 0 .45rem; }
+.history-heading select { width: auto; min-width: 0; max-width: 64%; background: transparent;
+  font-size: var(--fs-sm); color: var(--muted); border-color: transparent; padding: .35rem; }
+.history-heading select:hover { border-color: var(--line); }
+.thread-folder { flex: none; min-width: 0; }
+.thread-folder > summary { display: flex; align-items: center; padding: .45rem; cursor: pointer;
+  font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
+.thread-folder > summary span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread-folder > summary small { margin-left: auto; padding-left: .5rem; color: var(--muted); }
+.thread-folder:not([open]):has([data-state]) > summary small { color: var(--accent-text); text-decoration: underline; }
+.thread-folder .thread-item[hidden] { display: none; }
+.thread-folder .thread-item { margin-left: .5rem; }
+.thread-more { display: block; margin-left: .8rem; font-size: var(--fs-sm); padding: .35rem .5rem;
+  color: var(--muted); background: transparent; border: 0; cursor: pointer; }
+.thread-more:hover, .thread-folder > summary:hover { background: var(--panel-2); color: var(--ink); }
+@media (max-width: 959px), (pointer: coarse) {
+  .history-heading select, .thread-folder > summary, .thread-more { min-height: 44px; }
+}
+
+.thread-folder .thread-item { flex-wrap: wrap; }
+.thread-folder .thread-item .thread-meta { padding-right: 0; }
+.thread-folder .thread-item .thread-actions { position: static; flex-basis: 100%; justify-content: flex-end; opacity: 1; }
+.thread-folder .thread-actions[hidden] { display: none; }
+.thread-folder .thread-options { flex: none; }
+.thread-folder .thread-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

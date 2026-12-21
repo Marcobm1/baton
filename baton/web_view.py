@@ -30,6 +30,7 @@ from urllib.parse import urlsplit
 import psutil
 
 from .ping import _NO_WINDOW, agent_env
+from .sse import Bell
 
 log = logging.getLogger(__name__)
 
@@ -289,7 +290,7 @@ class Page:
         self.frame, self.drawn, self.turn, self._ack = "", 0, 0, None
         self.closed = False
         self._size: tuple[Any, ...] = ()
-        self._more = threading.Condition()
+        self._more, self.bell = threading.Condition(), Bell()
         self.target = browser.call("Target.createTarget", {"url": "about:blank"})["targetId"]
         self.session = browser.call("Target.attachToTarget", {"targetId": self.target, "flatten": True})["sessionId"]
         browser.listeners[self.session] = self._event
@@ -327,8 +328,12 @@ class Page:
                 self._send("Page.handleJavaScriptDialog", {"accept": params.get("type") in ("alert", "beforeunload")})
             else:
                 return
-            self.turn += 1
-            self._more.notify_all()
+            self._changed()
+
+    def _changed(self) -> None:
+        self.turn += 1
+        self._more.notify_all()
+        self.bell.ring()
 
     # ---------------------------------------------------------------- looking
     def next(self, turn: int, wait: float) -> tuple[int, dict[str, Any]]:
@@ -369,8 +374,7 @@ class Page:
     def go(self, url: str) -> None:
         with self._more:
             self.url, self.loading, self.failed = url, True, ""
-            self.turn += 1
-            self._more.notify_all()
+            self._changed()
         # The answer comes when the server answers; the page is told by its events, not by this.
         self._send("Page.navigate", {"url": url})
 
@@ -406,9 +410,14 @@ class Page:
                 self._send("Input.dispatchMouseEvent", {**press, "type": "mousePressed", "buttons": 1})
             if do == "down":
                 return {}
-            # Answered once the page has dealt with it, so what follows is asked after it.
-            self._call("Input.dispatchMouseEvent", {**press, "type": "mouseReleased"})
-            return {"typing": self._typing()}
+            try:
+                # Answered once the page has dealt with it, so what follows is asked after it.
+                self._call("Input.dispatchMouseEvent", {**press, "type": "mouseReleased"})
+                return {"typing": self._typing()}
+            except WebError as exc:
+                if exc.key != "web_failed":
+                    raise
+                return {"typing": False}         # what he pressed led to another page, and this one is gone
         if do == "text":
             text = event.get("text")
             if not isinstance(text, str) or len(text) > MAX_TEXT:
@@ -454,7 +463,7 @@ class Page:
     def ended(self) -> None:
         with self._more:
             self.closed = True
-            self._more.notify_all()
+            self._changed()
 
     def close(self) -> None:
         self.browser.listeners.pop(self.session, None)

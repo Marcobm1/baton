@@ -75,22 +75,24 @@ async def terminal_events(request: Request, terminal_id: str, after: int = Query
 
     async def stream():
         position = after
-        while not await request.is_disconnected():
-            # Signing the other devices out also ends what they are looking at.
-            if not verify_session_token(request.cookies.get(COOKIE_NAME), ctx.access_key,
-                                        generation=ctx.session_generation):
-                return
-            start, text, ended = await asyncio.to_thread(terminal.since, position, PING_SECONDS)
-            if text or start != position:
-                data = {"text": text, "old": start < known, "reset": start != position}
-                position = start + len(text)
-                yield f"id: {position}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-                await asyncio.sleep(.012)        # a program that prints a lot sends fewer, bigger pieces
-            elif ended:
-                yield f"event: end\ndata: {json.dumps({'code': terminal.code})}\n\n"
-                return
-            else:
-                yield PING
+        with terminal.bell.listen() as ear:
+            while not await request.is_disconnected():
+                # Signing the other devices out also ends what they are looking at.
+                if not verify_session_token(request.cookies.get(COOKIE_NAME), ctx.access_key,
+                                            generation=ctx.session_generation):
+                    return
+                ear.clear()
+                start, text, ended = terminal.since(position, 0)
+                if text or start != position:
+                    data = {"text": text, "old": start < known, "reset": start != position}
+                    position = start + len(text)
+                    yield f"id: {position}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+                    await asyncio.sleep(.012)    # a program that prints a lot sends fewer, bigger pieces
+                elif ended:
+                    yield f"event: end\ndata: {json.dumps({'code': terminal.code})}\n\n"
+                    return
+                elif not await ear.wait(PING_SECONDS):
+                    yield PING
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

@@ -8,6 +8,7 @@ import os
 import threading
 import time
 from collections import namedtuple
+from concurrent.futures import ThreadPoolExecutor
 
 import psutil
 import pytest
@@ -162,6 +163,19 @@ def test_a_page_is_seen_and_used(browser_here, site):
         views.get(page.id)
 
 
+def test_a_press_that_leaves_the_page_is_not_a_failure(browser_here, site, monkeypatch):
+    views = WebViews()
+    try:
+        page = views.open(str(site[0]), 390, 700, 1, True)
+        Watch(page).until(lambda w: w.frame and not w.data["loading"])
+        call = page._call
+        monkeypatch.setattr(page, "_call", lambda method, params=None: call("Runtime.nothing") if method == "Runtime.evaluate"
+                            else call(method, params))
+        assert page.act({"do": "tap", "x": 40, "y": 160}) == {"typing": False}
+    finally:
+        views.close_all()
+
+
 def test_what_nobody_looks_at_closes(browser_here, site, monkeypatch):
     views = WebViews()
     try:
@@ -234,3 +248,29 @@ def test_he_uses_a_page_of_the_pc_from_the_chat(chromium, browser_here, site, tm
         finally:
             context.close()
             views.close_all()
+
+
+def test_a_stream_that_waits_holds_no_thread():
+    import asyncio
+
+    from baton.sse import Bell
+
+    async def run():
+        bell, heard = Bell(), []
+
+        async def stream(n):
+            with bell.listen() as ear:
+                heard.append((n, await ear.wait(20)))
+
+        many = [asyncio.create_task(stream(n)) for n in range(100)]
+        await asyncio.sleep(.05)
+        before = threading.active_count()
+        await asyncio.to_thread(bell.ring)                                     # from another thread, as the readers do
+        await asyncio.wait_for(asyncio.gather(*many), 10)
+        with bell.listen() as ear:
+            assert not await ear.wait(.01)
+        return before, heard, bell._ears
+
+    with ThreadPoolExecutor(1) as other:         # Playwright's own loop may be running in this thread
+        before, heard, left = other.submit(asyncio.run, run()).result(30)
+    assert len(heard) == 100 and all(rang for _, rang in heard) and not left and before < 50

@@ -61,19 +61,22 @@ async def web_events(request: Request, page_id: str, ctx: AppContext = CTX):
 
     async def stream():
         turn = 0
-        while not await request.is_disconnected():
-            if ctx.auth_enabled and not verify_session_token(
-                    request.cookies.get(COOKIE_NAME), ctx.access_key, generation=ctx.session_generation):
-                return
-            now, data = await asyncio.to_thread(page.next, turn, PING_SECONDS)
-            if now == turn and not data["closed"]:
-                yield PING
-                continue
-            turn = now
-            yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
-            if data["closed"]:
-                return
-            await asyncio.sleep(.05)             # at most twenty pictures a second
+        with page.bell.listen() as ear:
+            while not await request.is_disconnected():
+                if ctx.auth_enabled and not verify_session_token(
+                        request.cookies.get(COOKIE_NAME), ctx.access_key, generation=ctx.session_generation):
+                    return
+                ear.clear()
+                now, data = page.next(turn, 0)
+                if now == turn and not data["closed"]:
+                    if not await ear.wait(PING_SECONDS):
+                        yield PING
+                    continue
+                turn = now
+                yield f"data: {json.dumps(data, ensure_ascii=False)}\n\n"
+                if data["closed"]:
+                    return
+                await asyncio.sleep(.05)         # at most twenty pictures a second
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})

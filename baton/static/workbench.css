@@ -134,3 +134,43 @@ button.wb-n:is(:hover, :focus-visible) { color: var(--accent-text); background: 
   .wb-bar > .wb-path { flex: 1 1 60%; }
   .has-thread .wb-toggle + .chat-new-icon { display: none; }   /* the list has it too */
 }
+
+/* The Git button and its question (HX-21). */
+.wb-actions { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 2.75rem; padding: .3rem .6rem;
+  border-bottom: 1px solid var(--line); }
+.wb-actions[hidden], .wb-actions:empty { display: none; }
+.wb-branch { display: flex; align-items: center; gap: .4rem; min-width: 0; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
+.wb-branch .icon { flex: none; width: 1rem; height: 1rem; }
+.wb-branch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.wb-count { font: 600 var(--fs-xs)/1 var(--mono); }
+.wb-pull { display: inline-flex; align-items: center; gap: .2rem; }
+.wb-git { flex: none; display: flex; position: relative; }
+.wb-git-main { white-space: nowrap; }
+.wb-git-main .icon, .wb-git-more summary .icon { width: .95rem; height: .95rem; }
+.wb-git.is-split .wb-git-main { border-start-end-radius: 0; border-end-end-radius: 0; }
+.wb-git-more > summary { list-style: none; height: 100%; padding-inline: .4rem; border-start-start-radius: 0; border-end-start-radius: 0;
+  border-inline-start: 1px solid color-mix(in srgb, var(--on-accent, var(--panel)) 40%, transparent); cursor: pointer; }
+.wb-git-more > summary::-webkit-details-marker { display: none; }
+.wb-git-menu { position: absolute; z-index: 5; top: calc(100% + .3rem); right: 0; min-width: 14rem; padding: .3rem; display: grid;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); box-shadow: var(--shadow); }
+.wb-doing { font-size: var(--fs-sm); color: var(--muted); }
+.wb-dialog[open] { display: flex; flex-direction: column; gap: .7rem; padding: 1rem; }
+.wb-dialog h3, .wb-dialog p { margin: 0; }
+.wb-dialog .worker-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
+.wb-warn { font-size: var(--fs-sm); color: var(--warn); }
+.wb-pick { min-height: 3rem; max-height: 15rem; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.wb-pick > p { padding: .5rem .6rem; }
+.wb-pick-row, .wb-pick-all { display: flex; align-items: center; gap: .55rem; min-height: 2.2rem; padding: 0 .6rem; margin: 0; font-size: var(--fs-sm); cursor: pointer; }
+.wb-pick-row + .wb-pick-row { border-top: 1px solid var(--line); }
+.wb-pick-row .icon { flex: none; width: .9rem; height: .9rem; color: var(--muted); }
+.wb-pick-all { min-height: 1.6rem; }
+.wb-dialog input[type="checkbox"] { flex: none; width: 1rem; height: 1rem; margin: 0; }
+.wb-pick-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-family: var(--mono); font-size: var(--fs-xs); }
+.wb-message { width: 100%; resize: vertical; }
+@media (max-width: 1099px) {
+  .wb-git-main, .wb-git-more > summary, .wb-pick-row, .wb-pick-all, .wb-dialog .btn { min-height: 44px; }
+  .wb-git-more > summary { min-width: 40px; justify-content: center; }
+}
+@media (max-width: 599px) { .wb-dialog .worker-dialog-actions .btn { flex: 1 1 100%; justify-content: center; } }
+details.wb-git-more > summary::before, details.wb-git-more > summary::after { content: none; }
+.wb-dialog .btn:disabled { opacity: .5; cursor: not-allowed; }

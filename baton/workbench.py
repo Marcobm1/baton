@@ -51,12 +51,14 @@ MAX_IMAGE = 8_000_000
 # Never executed: the owner did not write this repository's config, nor the hooks in it (even
 # storing a name runs one).
 SAFE = ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "-c", "core.pager=cat",
-        "-c", "diff.external=", "-c", "diff.trustExitCode=false", "-c", "log.showSignature=false", "-c", "core.hooksPath=/dev/null"]
+        "-c", "diff.external=", "-c", "diff.trustExitCode=false", "-c", "log.showSignature=false",
+        "-c", "core.hooksPath=/dev/null"]
 # Keys that make git run a command while it adds, commits, checks out or pushes.
 PLANTED = re.compile(
     r"^(filter\..*\.(clean|smudge|process)|core\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|askpass|worktree)"
     r"|include\.path|includeif\..*|diff\..*\.(command|textconv)|merge\..*\.driver|credential\..*|gpg\..*program"
-    r"|gpg\.program|remote\..*\.(uploadpack|receivepack|proxy)|url\..*|alias\..*|sequence\.editor|protocol\..*)$",
+    r"|gpg\.program|remote\..*\.(uploadpack|receivepack|proxy)|url\..*|alias\..*|sequence\.editor|protocol\..*"
+    r"|extensions\.worktreeconfig)$",        # a second config file this list would not see
     re.IGNORECASE)
 LFS = re.compile(r"^filter\.lfs\.(clean|smudge|process)$", re.IGNORECASE)
 
@@ -155,7 +157,8 @@ def changes(folder: Path, scope: str = "working", base: str = "", to: str = "") 
     status = "" if to else git(folder, ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"])
     found = live_changes.parse(numstat, status, folder, limit=MAX_FILES)
     files = [{"path": f["path"], "ins": f["ins"], "del": f["del"], "binary": f["binary"],
-              "kind": "added" if f["new"] else kinds.get(f["path"], "modified"), "new": f["new"]}
+              "kind": "added" if f["new"] else kinds.get(f["path"], "modified"), "new": f["new"],
+              "locked": secret(f["path"])}
              for f in sorted(found["paths"], key=lambda f: f["path"].lower())]
     return {"git": True, "scope": scope, "base": name, "branch": branch(folder), "files": files,
             "count": found["files"], "ins": found["insertions"], "del": found["deletions"], "more": found["more"]}

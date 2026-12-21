@@ -391,13 +391,21 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     view.wrap = on; save(WRAP, on); list.classList.toggle("no-wrap", !on);
   });
   bar.append(scope, total, make("span", "wb-gap"), iconButton("reload", t("refresh"), () => load()), all, split, wrap);
-  const extra = make("div", "wb-actions");       // HX-21 puts the Git button here
+  const extra = make("div", "wb-actions");
+  let git = null;
+  // HX-21: the Git button, in its own file; without it the changes are still read.
+  const here = new URL(import.meta.url);
+  import(new URL("workbench-git.js" + here.search, here).href).then(({gitBar}) => {
+    git = gitBar(extra, {make, iconButton, ask, stats, t, folder: panel.folder, changed: () => load(false)});
+    git.look();
+  }).catch(error => console.warn("Git button failed to load:", error?.name));
   body.append(bar, extra, list);
   list.classList.toggle("no-wrap", !view.wrap);
   scope.addEventListener("change", () => { save("scope", scope.value); open.clear(); load(); });
 
-  async function load() {
+  async function load(state = true) {
     const mine = ++turn;
+    if (state) git?.look();
     list.setAttribute("aria-busy", "true");
     try {
       const next = await ask("changes", which());
@@ -407,7 +415,7 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
       else for (const card of cards.values()) card.reload?.();
       document.dispatchEvent(new CustomEvent("huo:changes", {detail: data}));
     } catch (error) {
-      if (mine === turn) { data = null; list.replaceChildren(failure(error.message, load)); }
+      if (mine === turn) { data = null; list.replaceChildren(failure(error.message, () => load())); }
     } finally { if (mine === turn) list.removeAttribute("aria-busy"); }
   }
   function draw() {
@@ -468,7 +476,6 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
   return {
     show() { if (!data) load(); },
     refresh(moved) { if (moved) { open.clear(); data = null; } load(); },
-    extra,
   };
 }});
 

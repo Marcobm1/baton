@@ -9,7 +9,7 @@ colours stay: they are Huo's own, chosen by him.
 | --- | --- | --- | --- |
 | HX-20 | A side panel with tabs: the folder's changes and its files | Right panel, Diff and Files | Done |
 | HX-22 | Go back to before a message: the conversation, and the files if he wants | "Edit from here" | Done |
-| HX-21 | Commit, push and pull request from the panel | Git actions | |
+| HX-21 | Commit, push, pull and pull request from the panel | Git actions | Done |
 | HX-23 | A terminal in the folder | Terminal drawer | |
 | HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | |
 | HX-25 | "/" for commands and "@" for files in the message | Composer menus | |
@@ -73,3 +73,38 @@ joined a turn already running. If the files change while he decides, he is asked
 
 Changes has "Latest turn" with the same pictures. Code: `baton/checkpoints.py`, the `rewind` routes
 in `baton/routes/chat.py`, `editFrom` in `agents-chat.js`. Tests: `tests/test_hx22_go_back.py`.
+
+## The Git button (HX-21)
+
+Over the list of Changes: the branch, how far it is from GitHub, its open pull request, and one
+button that says what comes next, with the rest in its menu.
+
+| The folder | The button |
+| --- | --- |
+| Has changes | Commit, push & PR; without the PR on the main branch or when one is open |
+| Has commits to send | Push & create PR, or Push |
+| Is sent, without a pull request | Create PR |
+| Is behind GitHub | Pull, only forward (never a merge commit) |
+| Is behind and ahead | Nothing: the agent joins them |
+
+- **A commit always asks first**, with its files ticked, the lines of each and the message. Empty,
+  Huo writes it: the first two models of the plain-report queue with quota left, without tools,
+  see the chosen files' lines (secret-shaped strings hidden) and the latest subjects, for the
+  language and style. If neither answers, it says which files changed.
+- **On the main branch** the question says so and offers a new branch; a push there asks too.
+- The steps run on the PC, so a closed page does not stop them, one action at a time in a folder.
+  If the push fails after the commit, the commit stays and the button offers the push.
+
+T3 Code commits everything at the first press; Huo asks, because several of his repositories are
+public and the button is one tap away on a phone.
+
+**Safety.** The push carries his GitHub login and the folder is one an agent writes in, so Huo
+refuses, before the commit, a repository whose own config runs commands or changes where or how it
+sends (another push address, a proxy, other credentials), one whose `origin` is not the repository
+Huo knows it as, and one with its own pre-push hook (Git LFS's is fine). It pushes to the branch of
+the same name, never forced, through the computer's hook (agent-guard). No other hook runs, a
+`pre-commit` included. Files that hold keys by their name cannot be ticked.
+
+Code: `baton/git_actions.py`, `baton/commit_writer.py`, `GET` and `POST /api/workbench/git`,
+`static/workbench-git.js`. Tests: `tests/test_hx21_git_actions.py`. Not tried yet: his GitHub
+login on Windows and a real model writing the message.

@@ -211,7 +211,8 @@ def _bin(agent: str) -> str | None:
     return {"claude-code": find_claude, "codex": find_codex, "opencode": find_opencode}[agent]()
 
 
-def command(entry: QueueEntry, exe: str, folder: Path, lang: str) -> list[str]:
+def command(entry: QueueEntry, exe: str, folder: Path, lang: str,
+            instructions: Callable[[str], str] | None = None) -> list[str]:
     """The argv, never parsed by a shell. Claude Code and Codex read the report on stdin."""
     if entry.agent == "claude-code":
         return [exe, "-p", "--model", entry.model, "--max-turns", "1", "--tools", "",
@@ -221,8 +222,9 @@ def command(entry: QueueEntry, exe: str, folder: Path, lang: str) -> list[str]:
                 "--color", "never", "-m", entry.model, "-c", 'model_reasoning_effort="low"',
                 "-o", str(folder / "answer.txt"), "-"]
     return [exe, "run", "--standalone", "--auto", "--agent", "baton-helper", "-m", entry.model,
-            "--archived", "--title", "Plain Telegram report", "--file", str(folder / "report.txt"),
-            prompt(lang, "the attached file report.txt")]
+            "--archived", "--title", "Commit text" if instructions else "Plain Telegram report",
+            "--file", str(folder / "report.txt"),
+            (instructions or (lambda where: prompt(lang, where)))("the attached file report.txt")]
 
 
 def _opencode_env() -> dict[str, str]:
@@ -238,8 +240,12 @@ def _opencode_env() -> dict[str, str]:
     return env
 
 
-def run_model(entry: QueueEntry, report: str, *, lang: str, timeout: int = TIMEOUT) -> str:
-    """Ask one model for the rewrite. Returns its answer or raises RewriteError."""
+def run_model(entry: QueueEntry, report: str, *, lang: str, timeout: int = TIMEOUT,
+              instructions: Callable[[str], str] | None = None) -> str:
+    """Ask one model for the rewrite. Returns its answer or raises RewriteError.
+
+    `instructions(where)` replaces the rewrite's prompt for another short text made the same
+    way, without tools (HX-21: the commit message)."""
     from .ping import _NO_WINDOW, agent_env
 
     exe = _bin(entry.agent)
@@ -250,13 +256,14 @@ def run_model(entry: QueueEntry, report: str, *, lang: str, timeout: int = TIMEO
         raise RewriteError("OpenCode is only a .cmd wrapper here (install the native executable)")
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        argv = command(entry, exe, folder, lang)
+        argv = command(entry, exe, folder, lang, instructions)
         stdin: str | None = None
         if entry.agent == "opencode":
             (folder / "report.txt").write_text(report, encoding="utf-8")
             env = _opencode_env()
         else:
-            stdin = prompt(lang, "<report> below") + f"\n\n<report>\n{report}\n</report>\n"
+            told = (instructions or (lambda where: prompt(lang, where)))("<report> below")
+            stdin = told + f"\n\n<report>\n{report}\n</report>\n"
             env = agent_env()
         try:
             result = subprocess.run(
@@ -362,7 +369,7 @@ class PlainReports:
         return queue
 
     # -------------------------------------------------------------- rewrite
-    def _skip_reason(self, entry: QueueEntry) -> str:
+    def skip_reason(self, entry: QueueEntry) -> str:
         if self.quota_left is None:
             return ""
         try:
@@ -387,7 +394,7 @@ class PlainReports:
             runner = self._runner or run_model
             errors: list[str] = []
             for entry in self.queue:
-                reason = self._skip_reason(entry)
+                reason = self.skip_reason(entry)
                 if not reason:
                     try:
                         answer = mask(runner(entry, report, lang=lang, timeout=self.timeout))

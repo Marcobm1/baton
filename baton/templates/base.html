@@ -150,12 +150,12 @@
 {% set current = 'recurring' if recurring_page else nav %}
 {% set workspace = [('chat', '/chat', t.chat_nav), ('tasks', '/tasks', t.tasks_nav),
                     ('townhall', '/townhall', t.townhall_nav)] %}
-{% set places = [('projects', '/', t.projects)] %}
-{% if learn_in_nav is defined and learn_in_nav() %}{% set places = places + [('learn', '/learn', t.learn_nav)] %}{% endif %}
+{% set nav_places = [('projects', '/', t.projects)] %}
+{% if learn_in_nav is defined and learn_in_nav() %}{% set nav_places = nav_places + [('learn', '/learn', t.learn_nav)] %}{% endif %}
 {% set system_pages = [('quotas', '/quotas', t.quotas), ('models', '/models', t.models_nav),
                        ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking),
                        ('recurring', '/tasks/recurring', t.rt_nav)] %}
-{% set sections = places + workspace + system_pages %}
+{% set sections = nav_places + workspace + system_pages %}
 {% set system_label = 'Sistema' if lang == 'es' else 'System' %}
 {% set spaces_label = 'Espacios' if lang == 'es' else 'Spaces' %}
 {% set tab_keys = ['projects', 'chat', 'tasks'] %}
@@ -178,7 +178,7 @@
 {%- endmacro %}
 {% macro spaces() -%}
   {{ space_group('workspace', 'Workspace', workspace) }}
-  {{ space_links(places) }}
+  {{ space_links(nav_places) }}
   {{ space_group('system', system_label, system_pages) }}
 {%- endmacro %}
 {% macro space_button(cls) -%}

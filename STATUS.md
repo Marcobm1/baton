@@ -149,7 +149,7 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
-- 2026-12-21 (codex): HX-02, shared space navigation and draft return tests.
+- 2026-12-21 (codex): HX-02, shared space navigation and draft return tests. Keep machine places separate and scope task report assertions to main.
 - 2026-12-21 (codex): HX-01, [roadmap](docs/huo-2.md), chat disclosures and browser checks.
 - 2026-12-21 (claude-code): shift left of the "no emoji" rule: `tests/test_ui_no_emoji.py`, three emoji on /machines and /tasks/new replaced by the `warn` icon or a label; UI rules in `AGENTS.md`.
 - 2026-12-21 (claude-code): AO-13: `baton/goal_check.py`, `chat_goal` `CHECK_NOW` and `_goal_judge`, queue runs the check between turns, `goal_check` on `/prompt`, goal popover and card, `goal_claimed` Telegram line; `tests/test_ao13_goal_check.py`.

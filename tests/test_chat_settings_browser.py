@@ -80,10 +80,12 @@ def test_model_and_effort_change_between_turns(chromium, codex_server, layout, w
         pick("model", "Astra")
         ask()
         expect(page.locator(".msg-assistant").last).to_contain_text("Using gpt-6.2-astra at medium")
-        expect(page.locator('[data-cc-chip="effort"]')).to_be_enabled()
+        expect(page.locator('[data-cc-chip="model"]')).to_be_enabled()
 
-        page.locator("[data-chat-options]").click()
-        pick("effort", "Alto")
+        page.locator('[data-cc-chip="model"]').click()              # HX-13: the effort is under the models
+        page.locator(".cc-pop-foot .cc-pop-tab", has_text="Alto").first.click()
+        expect(page.locator("[data-cc-popover]")).to_be_hidden()
+        expect(page.locator('[data-cc-chip="model"]')).to_contain_text("· Alto")
         line = page.locator(".ag-settings").last
         expect(line).to_contain_text("A partir de aquí: Astra · esfuerzo Alto")
         pick("model", "Sol")
@@ -97,7 +99,7 @@ def test_model_and_effort_change_between_turns(chromium, codex_server, layout, w
         page.reload()
         expect(page.locator(".ag-settings")).to_have_count(2)
         expect(page.locator('[data-cc-chip="model"]')).to_contain_text("Sol")
-        expect(page.locator('[data-cc-chip="effort"]')).to_contain_text("Alto")
+        expect(page.locator('[data-cc-chip="model"]')).to_contain_text("Alto")
     finally:
         context.close()
 

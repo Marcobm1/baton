@@ -280,8 +280,8 @@
                 <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}" hidden></button>
                 <button type="button" class="cc-chip" data-cc-chip="loop" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.loop }}" hidden></button>
                 {% endif %}
-                <button type="button" class="cc-chip" data-chat-options aria-expanded="false" aria-controls="chat-options">
-                  {{ 'Opciones' if lang == 'es' else 'Options' }} {{ icon('right') }}
+                <button type="button" class="cc-chip" data-chat-options aria-expanded="false" aria-controls="chat-options" aria-label="{{ 'Opciones' if lang == 'es' else 'Options' }}">
+                  <span class="cc-chip-label">{{ 'Opciones' if lang == 'es' else 'Options' }}</span> {{ icon('right') }}{{ icon('sliders') }}
                 </button>
               </div>
               {% if is_agent %}
@@ -298,7 +298,6 @@
               </div>
             </div>
             <div id="chat-options" class="chat-options">
-                <button type="button" class="cc-chip" data-cc-chip="effort" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_effort }}"></button>
                 {% if is_agent %}
                 {# TL-20: what is left of this chat's quota; filled by the page from /api/chat-quota. #}
                 <a class="cc-chip cc-quota" href="/quotas" data-quota-chip hidden></a>

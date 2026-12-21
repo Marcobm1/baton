@@ -33,6 +33,15 @@ def _until(what, seconds=20):
     raise AssertionError("it did not happen")
 
 
+def _quiet(terminal, seconds=1.0):
+    """Wait for the prompt: PowerShell drops what is typed while it deals with a Ctrl+C."""
+    last, since = terminal.end, time.time()
+    while time.time() - since < seconds:
+        time.sleep(.05)
+        if terminal.end != last:
+            last, since = terminal.end, time.time()
+
+
 def _screen(terminal):
     return terminal.since(0, 0)[1]
 
@@ -78,9 +87,13 @@ def test_ctrl_c_stops_a_program_and_closing_stops_all_it_started(every, tmp_path
     first = _until(pid_after(0))
     terminal.write("\x03")
     _until(lambda: not psutil.pid_exists(first))
+    _quiet(terminal)
     at = terminal.end
     terminal.write(run + ENTER)
-    second = _until(pid_after(at))
+    try:
+        second = _until(pid_after(at))
+    except AssertionError as exc:
+        raise AssertionError(repr(_screen(terminal)[-1500:])) from exc
     assert not terminal.ended and every.in_use()
     every.close(terminal.id)
     _until(lambda: not psutil.pid_exists(second))

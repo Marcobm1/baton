@@ -118,6 +118,50 @@ def test_leaving_the_page_finishes_the_delete(chromium, chat_server):
         context.close()
 
 
+def test_leaving_with_the_service_worker_in_control_finishes_the_delete(chromium, chat_server):
+    """In daily use every page is controlled by the worker; a request of a closing page died with it."""
+    browser, expect = chromium
+    url, thread_id = chat_server
+    context = _context(browser, "desktop")
+    try:
+        page = context.new_page()
+        assert page.goto(f"{url}&thread={thread_id}").ok
+        page.wait_for_function("!!navigator.serviceWorker.controller")
+        _from_menu(page, "Delete")
+        expect(page.locator("[data-notify]")).to_be_visible()
+        other = context.new_page()
+        assert other.goto(url.split("/chat")[0] + "/notes").ok         # not a chat: it finishes nothing
+        page.goto("about:blank")
+        _wait_threads(other, "threads.length === 0", 3000)
+    finally:
+        context.close()
+
+
+def test_a_delete_the_browser_dropped_is_finished_by_the_next_chat_page(chromium, chat_server):
+    browser, expect = chromium
+    url, thread_id = chat_server
+    context = _context(browser, "desktop")
+    try:
+        page = context.new_page()
+        assert page.goto(f"{url}&thread={thread_id}").ok
+        page.route("**/api/chat-threads/*", lambda r: r.abort() if r.request.method == "DELETE" else r.continue_())
+        _from_menu(page, "Delete")
+        expect(page.locator("[data-notify]")).to_be_visible()
+        page.evaluate("window.addEventListener('pagehide', e => e.stopImmediatePropagation(), true)")
+        left = page.evaluate("localStorage.getItem('huo-chat-delete')")
+        page.goto("about:blank")
+        page.unroute("**/api/chat-threads/*")
+        other = context.new_page()
+        assert other.goto(url).ok
+        other.evaluate("v => localStorage.setItem('huo-chat-delete', v)", left)
+        assert other.reload().ok
+        expect(other.locator(".thread-item")).to_have_count(0)
+        _wait_threads(other, "threads.length === 0", 9000)
+        other.wait_for_function("localStorage.getItem('huo-chat-delete') === null")
+    finally:
+        context.close()
+
+
 @pytest.mark.parametrize("layout", ["desktop", "phone"])
 def test_rename_in_place_from_the_history_and_the_header(chromium, chat_server, layout):
     browser, expect = chromium

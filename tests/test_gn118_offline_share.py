@@ -111,6 +111,7 @@ def test_service_worker_is_served_from_the_root_and_without_a_session(make_clien
 
 def test_service_worker_never_stores_anything(make_client):
     js = make_client(lang="en").get("/sw.js").text
+    assert "addRoutes" in js          # only pages go through it: a closing page can still send
     page = _embedded_page(js)
     worker = js.replace(json.dumps(page), "")
     # It may delete caches (clean-up), never open or fill one.

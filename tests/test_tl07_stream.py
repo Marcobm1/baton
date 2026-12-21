@@ -237,7 +237,7 @@ def test_every_page_opens_its_stream_through_the_helper():
             users.append(path.name)
     assert users == ["agents-chat.js", "orchestration.js", "task-live.js", "task-map.js",
                      "townhall.js",
-                      "workbench-terminal.js", "workspace-events.js"]
+                      "workbench-terminal.js", "workbench-web.js", "workspace-events.js"]
     base = (ROOT / "baton" / "templates" / "base.html").read_text(encoding="utf-8")
     # After live.js (which wraps EventSource to show the connection dot), before the pages' scripts.
     assert base.index("/static/live.js") < base.index("/static/stream.js") < base.index("/static/workspace-events.js")

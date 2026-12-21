@@ -58,6 +58,14 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
   new MutationObserver(repaint).observe(document.documentElement, {attributes: true, attributeFilter: ["class", "data-theme"]});
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
 
+  // "localhost" is the PC: from another device it opens in the web view (HX-24).
+  function openLink(link) {
+    if (!/^https?:/i.test(link)) return;
+    const near = host => /^(localhost|.*\.localhost|127\.[\d.]+|0\.0\.0\.0|\[::1?\])$/.test(host);
+    if (near(new URL(link).hostname) && !near(location.hostname)) document.dispatchEvent(new CustomEvent("huo:web", {detail: link}));
+    else window.open(link, "_blank", "noopener,noreferrer");
+  }
+
   // ------------------------------------------------------------ one terminal
   function screen(info, mine, {ctrl, selected, ended}) {
     const host = make("div", "wb-term");
@@ -65,7 +73,7 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
       minimumContrastRatio: 4.5, cursorBlink: true, macOptionIsMeta: true, allowProposedApi: false, overviewRuler: {width: 8}});
     const fit = new FitAddon();
     term.loadAddon(fit);
-    term.loadAddon(new WebLinksAddon((event, link) => { if (/^https?:/i.test(link)) window.open(link, "_blank", "noopener,noreferrer"); }));
+    term.loadAddon(new WebLinksAddon((event, link) => openLink(link)));
     let stream = null, position = 0, replaying = 0, waiting = "", sending = false, drawn = false, size = "", timer = 0, over = false;
 
     // One request at a time and in order; what he types meanwhile goes in the next one.

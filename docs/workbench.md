@@ -11,7 +11,7 @@ colours stay: they are Huo's own, chosen by him.
 | HX-22 | Go back to before a message: the conversation, and the files if he wants | "Edit from here" | Done |
 | HX-21 | Commit, push, pull and pull request from the panel | Git actions | Done |
 | HX-23 | Terminals in the folder | Terminal drawer | Done |
-| HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | |
+| HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | Done |
 | HX-25 | "/" for commands and "@" for files in the message | Composer menus | Done |
 
 ## The panel (HX-20)
@@ -158,3 +158,31 @@ Differences with T3 Code: "@" does not list other conversations.
 
 Code: `baton/chat_commands.py`, `static/composer-menu.js`. Tests: `tests/test_hx25_composer_menu.py`.
 Not tried with a real Claude Code or Codex.
+
+## A page of the PC (HX-24)
+
+On the phone, `localhost:5173` is the phone. The Web tab of the panel shows the page as the PC sees
+it, and he uses it from there: taps, scroll, the keyboard. It lists the development servers that
+are listening, the ones started in the conversation's folder first, and takes any address or just
+a port. The size can be the panel's, a phone's, a tablet's or a desktop's. The camera button puts
+what he sees in the message as an image. A `localhost` link pressed in the terminal from another
+device opens here.
+
+**How.** The PC opens the page in its own browser (Edge, which comes with Windows, or Chrome or
+Chromium), without a window, and Huo sends its picture and returns what he does. A frame or a proxy
+would be simpler and would break sites: their web sockets, cookies and absolute addresses assume
+they are at `localhost`. The next picture is drawn when the last one was taken, so a slow
+connection gets fewer, never a queue of old ones.
+
+**Safety.**
+
+- The browser is driven through two pipes only Huo holds (`--remote-debugging-pipe`), not a port
+  another program of the PC could use.
+- It has an empty profile, deleted at the end: none of his sessions, no extension, no downloads.
+- Only `http` and `https`. Only his session. It ends five minutes after nobody looks, and with Huo.
+
+`BATON_BROWSER_BIN` names another browser. Differences with T3 Code: one page per tab of the panel,
+no copying text from the page, no recording, no marking an element for the agent.
+
+Code: `baton/web_view.py`, `baton/routes/web_view.py`, `static/workbench-web.js`. Tests:
+`tests/test_hx24_web_view.py`, with a real browser where there is one.

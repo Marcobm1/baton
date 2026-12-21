@@ -28,6 +28,7 @@
     ["resume", "retomar session sesion", "undo", press('[data-cc-chip="resume"]')],
     ["changes", "cambios diff git commit push pr", "diff", () => window.HuoPanel && {click: () => window.HuoPanel.open("changes")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
+    ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],
   ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name), sign: "/"}));
 

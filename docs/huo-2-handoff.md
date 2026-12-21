@@ -6,9 +6,9 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 
 ## First five minutes
 
-1. Read main and the open pull requests. HX-01 to HX-03 and HX-09 to HX-16 are
-   done; do not reopen their old branches. HX-20 to HX-23 and HX-25 too. Next is HX-24
-   ([the workbench](workbench.md)), then HX-04 to HX-08, one slice each.
+1. Read main and the open pull requests. HX-01 to HX-03, HX-09 to HX-16 and HX-20 to
+   HX-25 ([the workbench](workbench.md)) are done; do not reopen their old branches.
+   Next are HX-04 to HX-08, one slice each.
 2. Compare STATUS.md with current main and keep the independent AO queue intact.
    Preserve other agents' changes, including archived task IDs.
 3. Take the first unfinished line of [What is left, in order](huo-2.md#what-is-left-in-order-2026-12-21).
@@ -35,6 +35,7 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 | HX-21 | [#446](https://github.com/Marcobm1/baton/pull/446) | Commit, push, pull and PR from the panel. |
 | HX-23 | [#447](https://github.com/Marcobm1/baton/pull/447) | Terminals of the PC in the chat. |
 | HX-25 | [#448](https://github.com/Marcobm1/baton/pull/448) | "/" and "@" in the message box. |
+| HX-24 | [#449](https://github.com/Marcobm1/baton/pull/449) | A page of the PC in the panel, from any device. |
 
 ### Why these choices matter
 

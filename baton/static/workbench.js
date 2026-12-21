@@ -371,9 +371,11 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
   const bar = make("div", "wb-bar"), list = make("div", "wb-list");
   const scope = make("select", "wb-scope");
   scope.setAttribute("aria-label", t("changes"));
-  const scopes = [["working", t("scope_working")], ["branch", t("scope_branch")]];
+  const scopes = [["working", t("scope_working")], ["turn", t("scope_turn")], ["branch", t("scope_branch")]];
   scope.append(...scopes.map(([value, name]) => new Option(name, value)));
-  scope.value = saved("scope", "working") === "branch" ? "branch" : "working";
+  scope.value = saved("scope", "working");
+  if (!scope.value) scope.value = "working";
+  const which = () => ({folder: panel.folder(), scope: scope.value, thread: window.HuoThread?.() || ""});
   const total = make("span", "wb-total");
   const open = new Set(), cards = new Map();
   let data = null, turn = 0;
@@ -395,10 +397,10 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
   scope.addEventListener("change", () => { save("scope", scope.value); open.clear(); load(); });
 
   async function load() {
-    const mine = ++turn, folder = panel.folder();
+    const mine = ++turn;
     list.setAttribute("aria-busy", "true");
     try {
-      const next = await ask("changes", {folder, scope: scope.value});
+      const next = await ask("changes", which());
       if (mine !== turn) return;
       // The same answer keeps the page as he left it: open files, the scroll, a comment.
       if (JSON.stringify(next) !== JSON.stringify(data)) { data = next; cards.clear(); draw(); }
@@ -442,7 +444,7 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     async function fill() {
       if (!inner.childElementCount) inner.replaceChildren(make("p", "wb-note", "…"));
       try {
-        const got = await ask("patch", {folder: panel.folder(), path: file.path, scope: scope.value});
+        const got = await ask("patch", {...which(), path: file.path});
         if (inner.querySelector(".wb-comment textarea")?.value.trim()) return;
         inner.replaceChildren(got.binary ? make("p", "wb-note", t("binary"))
           : got.rows.length ? drawRows(got.rows, file.path) : make("p", "wb-note", t("empty_file")));

@@ -22,6 +22,7 @@ from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
                     read_session_token)
 from ..background import Steps
+from ..checkpoints import Checkpoints
 from ..chat_history import ChatHistory
 from ..chat_reviewed import Once
 from ..config import Settings, work_folder_slug
@@ -67,6 +68,7 @@ class AppContext:
     notes: Notes
     shift_left: ShiftLeftLog   # SL: every SHIFT-LEFT line read, in <data dir>/shift-left.json
     chat_history: ChatHistory
+    checkpoints: Checkpoints
     townhall: TownHallService
     ranking: Ranking
     runner: Any

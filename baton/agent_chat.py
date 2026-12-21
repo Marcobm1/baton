@@ -759,6 +759,7 @@ class AgentChats:
         self.on_answer: Callable[[Any, str], Any] | None = None
         # SL: the SHIFT-LEFT lines of each answer, read when its turn ends (`shift_left.py`).
         self.on_shift_left: Callable[[Any, str], Any] | None = None
+        self.checkpoints: Any = None            # HX-22, set by web.py
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
         self.on_permission_done = on_permission_done
         self.permission_notify_after = max(0.0, float(permission_notify_after))
@@ -789,6 +790,8 @@ class AgentChats:
         worker_requests.attach(chat, lambda c, text: self.on_answer and self.on_answer(c, text))
         worker_requests.attach(chat, lambda c, text: self.on_shift_left and self.on_shift_left(c, text),
                                marker="shift-left")
+        if self.checkpoints is not None and not getattr(chat, "read_only", False) and hasattr(chat, "_turn"):
+            self.checkpoints.attach(chat)       # HX-22: the folder before and after each turn
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""

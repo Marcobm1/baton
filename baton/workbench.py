@@ -48,9 +48,10 @@ IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gi
           ".webp": "image/webp"}
 MAX_IMAGE = 8_000_000
 
-# Never executed by a read: the page's owner did not write this repository's config.
+# Never executed: the owner did not write this repository's config, nor the hooks in it (even
+# storing a name runs one).
 SAFE = ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "-c", "core.pager=cat",
-        "-c", "diff.external=", "-c", "diff.trustExitCode=false", "-c", "log.showSignature=false"]
+        "-c", "diff.external=", "-c", "diff.trustExitCode=false", "-c", "log.showSignature=false", "-c", "core.hooksPath=/dev/null"]
 # Keys that make git run a command while it adds, commits, checks out or pushes.
 PLANTED = re.compile(
     r"^(filter\..*\.(clean|smudge|process)|core\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|askpass|worktree)"

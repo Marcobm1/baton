@@ -64,8 +64,8 @@
   });
 
   // ------------------------------------------------------------ helpers
-  function api(path, body) {
-    return fetch(path, {
+  function api(path, body, method) {
+    return fetch(path, method === "GET" ? { cache: "no-store" } : {
       method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
       body: JSON.stringify(body || {})
     }).then(function (r) {
@@ -167,7 +167,8 @@
   });
   // A saved link between the two chats: "<agent> <thread id> <title>". Returns the agent's name.
   // GN-164: a fork's links have the same shape ("Forked from: <title> →").
-  var LINK_TEXT = { "continued-from": "cont_from", "continued-to": "cont_to", "forked-from": "fork_from", "forked-to": "fork_to" };
+  var LINK_TEXT = { "continued-from": "cont_from", "continued-to": "cont_to", "forked-from": "fork_from", "forked-to": "fork_to",
+    "rewound-from": "rw_link" };
   function linkLine(m) {
     var parts = (m.content || "").split(" ");
     var other = parts[0] || "", tid = parts[1] || "", title = parts.slice(2).join(" ");
@@ -585,6 +586,7 @@
   }
   var agentSel = $("[data-agent-switch]");
   // HX-20: the side panel follows this chat's folder; `wait` joins several steps in one look.
+  window.HuoThread = function () { return threadId; };
   function folderMoved(wait) { document.dispatchEvent(new CustomEvent("huo:folder", { detail: { wait: wait || 0 } })); }
   var composer = null;
   function syncComposer() { if (composer) composer.sync(); }
@@ -834,7 +836,105 @@
     var bodyEl = el("div", "msg-body", shown);
     box.appendChild(bodyEl);
     if (!auto) BC.foldLong(bodyEl, shown, T);
+    if (!auto) {
+      var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
+      BC.attachCopyButton(meta, function () { return textShown; }, T);
+      var back = BC.answerAction("edit", T.rw_btn);
+      back.setAttribute("data-msg-rewind", "");
+      back.addEventListener("click", function () { editFrom(box, textShown, back); });
+      meta.appendChild(back);
+    }
     return box;
+  }
+
+  // ------------------------------------------------------ edit from here (HX-22)
+  // The chat goes on from before one of his messages, whose text returns to the box. What it
+  // would do to the files is asked first and shown by name; nothing changes before he picks.
+  function messageId(box, shown) {
+    if (box.dataset.messageId) return Promise.resolve(box.dataset.messageId);
+    // A message of this visit has no id on the page: find it by its place from the end.
+    var own = Array.prototype.filter.call(log.querySelectorAll(".msg-user:not(.msg-auto)"), function () { return true; });
+    var fromEnd = own.length - own.indexOf(box);
+    return api("/api/chat-threads/" + encodeURIComponent(threadId), null, "GET").then(function (th) {
+      var saved = (th.messages || []).filter(function (m) { return m.role === "user" && (!m.meta || m.meta === "goal"); });
+      var hit = saved[saved.length - fromEnd];
+      if (!hit || String(hit.content).trim() !== String(shown).trim()) throw new Error(T.error);
+      return (box.dataset.messageId = String(hit.id));
+    });
+  }
+  function fileList(title, paths) {
+    var box = el("div", "rw-files");
+    box.appendChild(el("p", "", title.replace("{n}", paths.length)));
+    var list = box.appendChild(el("ul"));
+    paths.slice(0, 8).forEach(function (p) { list.appendChild(el("li", "", p)); });
+    if (paths.length > 8) list.appendChild(el("li", "muted", T.rw_more.replace("{n}", paths.length - 8)));
+    return box;
+  }
+  function editFrom(box, shown, opener) {
+    if (!threadId) return;
+    var dialog = el("dialog", "worker-dialog rw-dialog"), plan = null, id = "";
+    var head = el("h3", "", T.rw_title), files = el("div", "rw-plan"), actions = el("div", "worker-dialog-actions");
+    head.id = "rw-title";
+    dialog.setAttribute("aria-labelledby", head.id);
+    files.setAttribute("role", "status");
+    files.appendChild(el("p", "muted small", T.rw_loading));
+    var no = el("button", "btn ghost", T.rw_cancel), only = el("button", "btn ghost", T.rw_only), all = el("button", "btn", T.rw_files);
+    [no, only, all].forEach(function (b) { b.type = "button"; actions.appendChild(b); });
+    only.disabled = true;
+    all.hidden = true;
+    dialog.append(head, el("p", "", T.rw_body), files, actions);
+    no.addEventListener("click", function () { dialog.close(); });
+    dialog.addEventListener("close", function () { dialog.remove(); if (opener.isConnected) opener.focus(); });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    no.focus();
+    function wrong(e) { files.replaceChildren(el("p", "warn", (e && e.message) || T.error)); }
+    function look() {
+      return messageId(box, shown).then(function (found) {
+        id = found;
+        return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/rewind?message=" + encodeURIComponent(id), null, "GET");
+      }).then(function (got) {
+        plan = got;
+        only.disabled = false;
+        files.replaceChildren();
+        if (got.why) { files.appendChild(el("p", "muted small", got.why)); return; }
+        if (got.back.length) files.appendChild(fileList(T.rw_back, got.back));
+        if (got.removed.length) files.appendChild(fileList(T.rw_removed, got.removed));
+        if (got.kept.length) files.appendChild(fileList(T.rw_kept, got.kept));
+        all.hidden = !(got.back.length + got.removed.length);
+        if (all.hidden && !got.kept.length) files.appendChild(el("p", "muted small", T.rw_same));
+      });
+    }
+    function go(withFiles) {
+      [only, all].forEach(function (b) { b.disabled = true; });
+      api("/api/chat-threads/" + encodeURIComponent(threadId) + "/rewind", { message: id, stamp: withFiles ? plan.stamp : "" })
+        .then(function (res) {
+          window.BatonDrafts.stash(draftKey(res.thread), res.text);
+          try { sessionStorage.setItem("huo-rewound", JSON.stringify({ thread: res.thread, undo: res.undo, files: res.files })); }
+          catch (e) { /* silent: without the message there is no Undo, the chat is in Archived */ }
+          window.location.href = res.href;
+        }).catch(function (e) {
+          all.disabled = false;
+          // The files moved while he read: the new plan takes the place of the old one.
+          look().then(function () { files.prepend(el("p", "warn", e.message)); }).catch(wrong);
+        });
+    }
+    only.addEventListener("click", function () { go(false); });
+    all.addEventListener("click", function () { go(true); });
+    look().catch(wrong);
+  }
+  // On the page it leads to: say what happened, with Undo while he has not written.
+  function tellRewound() {
+    var done = null;
+    try { done = JSON.parse(sessionStorage.getItem("huo-rewound") || "null"); sessionStorage.removeItem("huo-rewound"); }
+    catch (e) { return; }
+    if (!done || done.thread !== threadId || !window.BatonNotify) return;
+    var said = !done.files ? T.rw_done : done.files === 1 ? T.rw_done_one : T.rw_done_files.replace("{n}", done.files);
+    window.BatonNotify.toast(said, { kind: "info", ms: 20000, action: { label: T.undo, onClick: function () {
+      api("/api/chat-threads/" + encodeURIComponent(done.thread) + "/rewind/undo", { undo: done.undo })
+        .then(function (res) { window.location.href = res.href; })
+        .catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+    } } });
   }
 
   // ------------------------------------------------------------ context
@@ -1356,6 +1456,7 @@
     var hasNote = false;                       // HX-09
     var cameFrom = "", wroteHere = false;      // GN-166: a chat that carries another on
     var forkWaits = false, forkNative = false; // GN-164: a fork before its first message
+    var backHere = false;                      // HX-22: the chat went back and waits for his message
     // GN-165: one fold per saved turn, from the owner's message to the last answer.
     var savedTurn = null, turnFrom = 0, turnTo = 0;
     function foldSavedTurn() {
@@ -1381,15 +1482,16 @@
         reviewedCard(m.content, !all.some(function (x) { return x.role === "user"; }));
         return;
       }
-      if (m.role === "system" && (m.meta === "forked-from" || m.meta === "forked-to")) {
+      if (m.role === "system" && (m.meta === "forked-from" || m.meta === "forked-to" || m.meta === "rewound-from")) {
         linkLine(m);
+        if (m.meta === "rewound-from") backHere = true;
         if (m.meta === "forked-from") forkWaits = true;
         return;
       }
       if (m.role === "system" && m.meta === "fork-session") { forkNative = true; return; }
       if (m.role === "user") {
         wroteHere = true;
-        forkWaits = false;
+        forkWaits = backHere = false;
         // A goal's automatic message was saved as "<n>/<max>".
         var auto = m.meta === "goal-continue" ? (m.content || "").split("/") : null;
         // The answer to a step was saved as "step-<outcome>:<id>" with the step's name.
@@ -1398,7 +1500,7 @@
         else if (stepped) {
           BC.settleStep(log, stepped[2], stepped[1], T);
           userMessage(m.content || "", "", 0, 0, stepped[1]);
-        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "");
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "").dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
         if (workers.renderSaved(m)) return;
@@ -1440,6 +1542,7 @@
     });
     foldSavedTurn();
     if (cameFrom && !wroteHere) note("muted small cont-first", (hasNote ? T.rev_first : T.cont_first).replace("{agent}", cameFrom));
+    if (backHere) note("muted small cont-first", T.rw_first);
     if (forkWaits) note("muted small cont-first", T.fork_first + (forkNative ? " " + T.fork_native : ""));
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
@@ -1849,6 +1952,7 @@
   notes.refresh(folderSel.value);
   if (boot.active_thread && boot.active_thread.agent === agent) {
     renderSavedThread(boot.active_thread);
+    tellRewound();
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}

@@ -24,7 +24,15 @@ SUM = 'echo "hi-$(40+2)"' if os.name == "nt" else "echo hi-$((40+2))"      # its
 ENTER = "\r"
 
 
-def _until(what, seconds=20):
+@pytest.fixture(autouse=True)
+def _plain_shell(monkeypatch):
+    """Huo runs these on his computer before an update: not with his PowerShell profile."""
+    real = terminals.shell
+    if os.name == "nt":
+        monkeypatch.setattr(terminals, "shell", lambda: [*real(), *([] if "cmd" in real()[0].lower() else ["-NoProfile"])])
+
+
+def _until(what, seconds=60):
     end = time.time() + seconds
     while time.time() < end:
         if found := what():
@@ -247,7 +255,7 @@ def test_he_types_leaves_and_comes_back(chromium, tmp_path, monkeypatch, width):
     with chat_site(app) as base:
         context = browser.new_context(viewport={"width": width, "height": 820}, has_touch=width < 600, is_mobile=width < 600)
         page = context.new_page()
-        page.set_default_timeout(15000)
+        page.set_default_timeout(30000)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         try:

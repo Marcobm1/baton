@@ -51,7 +51,7 @@ def test_colours_live_only_in_the_token_file():
     # and every template uses var(--…); the pieces that cannot (theme-color tags, the
     # manifest, the offline page) read the file through pwa.mode_colours().
     for name in sorted(p.name for p in STATIC.glob("*.css")):
-        if name == "paper-night.css":
+        if name == "paper-night.css" or name.startswith("xterm-"):   # xterm.js's own file, unchanged (HX-23)
             continue
         css = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
         assert not HEX.findall(css), (name, HEX.findall(css))

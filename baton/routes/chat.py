@@ -404,6 +404,7 @@ async def chat_page(
         selected_folder=folder, linked_prompt=linked_prompt, linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
+        terminal_ready=ctx.terminal_ready,
     )
 
 

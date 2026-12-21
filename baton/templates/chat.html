@@ -83,7 +83,8 @@
           </div>
         </div>
         <div class="chat-topbar-actions">
-          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }} (Ctrl+Alt+B)"><span class="wb-stats" data-panel-count hidden></span>{{ icon('panel') }}</button>{% endif %}
+          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }} (Ctrl+Alt+B)"><span class="wb-stats" data-panel-count hidden></span>{{ icon('panel') }}</button>{% if terminal_ready %}
+          <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }} (Ctrl+J)">{{ icon('terminal') }}</button>{% endif %}{% endif %}
           {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
@@ -342,6 +343,7 @@
       </div>
       {% endif %}
     </section>
+    {% if is_agent and can_chat and terminal_ready %}<section class="wb-drawer" data-terminal-drawer aria-label="{{ t.wb_terminal }}" hidden></section>{% endif %}
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>

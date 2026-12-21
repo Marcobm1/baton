@@ -999,6 +999,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-21 (baton status compact)
 
 ### Done recently
+- 2026-12-21: HX-20: a side panel in the chat with the folder's changes and files, as T3 Code has ([docs](docs/workbench.md)).
 - 2026-12-21: HX-16: long chats open in under half the time ([measures](docs/huo-2-handoff.md#hx-16--long-chats)).
 - 2026-12-21: [Huo 2.0](docs/huo-2.md) starts with a quieter chat composer and optional prompt ideas.
 - 2026-12-21: A goal ends on a check: a goal may name one of his named checks; a pass ends it as met, `GOAL-DONE` without one as "Claimed, not verified"; the same output twice or no file changed in two turns stop it ([docs](docs/agents-plan.md#ao-13)).
@@ -1009,6 +1010,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 
 ### Log
+- 2026-12-21 (claude-code): HX-12: `chat_approvals.needs_items`, one badge per place, `HuoNeeds.viewing`; the "Later" menu fix of #343.
 - 2026-12-21 (claude-code): HX-13: `.has-thread`, `also` in a composer chip, `answerAction`.
 - 2026-12-21 (claude-code): a chat deleted just before leaving the page came back; the service worker now takes page loads only, and the next chat page finishes a dropped delete.
 - 2026-12-21 (claude-code): HX-10, 11 and 14 in one change: one actions menu per row, `pinned_at`/`archived_at`, `total`/`archived` in the list API.

@@ -466,3 +466,4 @@ to these IDs; agents do not need to read it.
   Recommended: claude-code, opus, high
 - [x] [HX-21] Commit, push and PR from the panel
   [The workbench](docs/workbench.md).
+- [x] [HX-23] A terminal in the folder

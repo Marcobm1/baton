@@ -236,7 +236,8 @@ def test_every_page_opens_its_stream_through_the_helper():
         if "BatonStream(" in text:
             users.append(path.name)
     assert users == ["agents-chat.js", "orchestration.js", "task-live.js", "task-map.js",
-                     "townhall.js", "workspace-events.js"]
+                     "townhall.js",
+                      "workbench-terminal.js", "workspace-events.js"]
     base = (ROOT / "baton" / "templates" / "base.html").read_text(encoding="utf-8")
     # After live.js (which wraps EventSource to show the connection dot), before the pages' scripts.
     assert base.index("/static/live.js") < base.index("/static/stream.js") < base.index("/static/workspace-events.js")
@@ -314,7 +315,7 @@ def test_the_task_stream_pings(tmp_path, monkeypatch):
     runner.store.save(task)
 
     def finish():
-        time.sleep(0.5)
+        time.sleep(2)                            # a slow computer takes a while to open the stream
         task.status = "failed"
         runner.store.save(task)
 

@@ -174,3 +174,29 @@ button.wb-n:is(:hover, :focus-visible) { color: var(--accent-text); background: 
 @media (max-width: 599px) { .wb-dialog .worker-dialog-actions .btn { flex: 1 1 100%; justify-content: center; } }
 details.wb-git-more > summary::before, details.wb-git-more > summary::after { content: none; }
 .wb-dialog .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* The terminals (HX-23): under the conversation from 1100 px on, a tab of the panel below that. */
+.wb-drawer { flex: none; position: relative; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--line); background: var(--bg); }
+.wb-drawer[hidden] { display: none; }
+@media (max-width: 1099px) { .wb-drawer { display: none; } }
+.wb-drawer-grip { position: absolute; inset: -4px 0 auto; height: 8px; z-index: 3; cursor: row-resize; touch-action: none; }
+.wb-drawer-grip:hover, .wb-drawer-grip:focus-visible { background: linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat; }
+.wb-term-bar { min-height: 2.5rem; }
+.wb-term-bar .is-over { opacity: .6; }
+.wb-term-stage { flex: 1; min-height: 0; position: relative; display: flex; }
+.wb-term { flex: 1; min-width: 0; min-height: 0; padding: .4rem 0 .3rem .7rem; overflow: hidden; }
+.wb-term[hidden] { display: none; }
+.wb-term .xterm { height: 100%; }
+.wb-term .xterm .xterm-viewport, .wb-term .xterm .xterm-scrollable-element { background: transparent !important; }
+.wb-term-over { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .4rem .7rem;
+  border-top: 1px solid var(--line); background: var(--panel); font-size: var(--fs-sm); color: var(--muted); }
+.wb-term-over[hidden] { display: none; }
+.wb-term-pick { position: absolute; z-index: 6; right: 1.2rem; top: .5rem; }
+.wb-term-empty { margin: auto; }
+.wb-keys { flex: none; display: flex; gap: .3rem; padding: .35rem .5rem; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line);
+  padding-bottom: max(.35rem, env(safe-area-inset-bottom)); }
+.wb-key { flex: 1 0 auto; min-width: 42px; min-height: 42px; padding: 0 .55rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--panel); color: var(--ink); font: 600 var(--fs-sm)/1 var(--mono); }
+.wb-key:hover { background: var(--panel); }
+.wb-key:active { background: var(--panel-2); }
+.wb-key[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }

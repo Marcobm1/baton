@@ -70,3 +70,24 @@ character outside it (say a Greek letter in a formula) is drawn with the fallbac
 font of the stack (Georgia, the system sans, the system monospace), never as a
 missing box. To update: download again the same way, check the character map,
 replace the files and this table.
+
+## xterm.js for the terminal (HX-23, 2026-12-21)
+
+The chat's terminal is drawn by [xterm.js](https://github.com/xtermjs/xterm.js) (MIT, the text is
+in `baton/static/xterm-LICENSE.txt`), the one VS Code uses. T3 Code draws its own with another
+engine; writing one is not worth it. Four files of the published npm packages, unchanged, loaded
+only when a terminal opens (345 KB, no CDN). `tests/test_hx23_terminal.py` checks the hashes.
+
+| File | npm package | File in the package | sha256 |
+|---|---|---|---|
+| `xterm-6.0.0.mjs` | `@xterm/xterm@6.0.0` | `lib/xterm.mjs` | `b336ec65a086c056d4804b3d4c2347da5663d3f23c3f25be866467bd8857ad59` |
+| `xterm-6.0.0.css` | `@xterm/xterm@6.0.0` | `css/xterm.css` | `854a7c0fb70e8b1a083c16797ab827299fb18744f5ad34f227b48337e33293c6` |
+| `xterm-addon-fit-0.11.0.mjs` | `@xterm/addon-fit@0.11.0` | `lib/addon-fit.mjs` | `2d87e1bddc73be9111de8beee5370c3bb7aac9c94e18e6f245f02ca741ef1769` |
+| `xterm-addon-web-links-0.12.0.mjs` | `@xterm/addon-web-links@0.12.0` | `lib/addon-web-links.mjs` | `cce9cc1905c4d369dfa70ef0ed1eea12700754818a6c480d1fd94895dddd1a25` |
+
+To update: `npm pack` the new versions, copy the same files under their new names, change them in
+`workbench-terminal.js` and here.
+
+**pywinpty 3.1.2** (MIT), only on Windows, is how Python opens a pseudo-terminal there (ConPTY);
+Jupyter and Spyder use it. It ships Microsoft's `OpenConsole.exe` and `conpty.dll`. Linux and
+macOS need nothing: Python has `pty`.

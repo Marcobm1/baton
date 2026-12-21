@@ -75,4 +75,36 @@
   changed(300);
   try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
   window.HuoPanel = {open};
+
+  // HX-23: Ctrl+J opens the terminals under the chat, or in the panel when there is no room.
+  const terminal = document.querySelector("[data-terminal-toggle]"), drawer = document.querySelector("[data-terminal-drawer]");
+  if (!terminal) return;
+  let view = null, opening = false;
+  const drawerKey = "huo-terminal-open";
+  async function terminals(focus = true) {
+    if (!wide()) return open("terminal");
+    if (opening) return;
+    if (view?.isOpen()) return view.hide();
+    opening = true;
+    try {
+      const tools = await import(url);
+      view ||= (await tools.terminalModule()).drawer(drawer, where, on => {
+        terminal.setAttribute("aria-expanded", String(on));
+        try { localStorage.setItem(drawerKey, on ? "1" : "0"); } catch { /* This page only. */ }
+        if (!on) document.querySelector("[data-chat-root] [data-text]")?.focus();
+      });
+      view.open(focus);
+    } catch (error) {
+      console.warn("Terminal failed to load:", error?.name);
+      window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
+    } finally { opening = false; }
+  }
+  terminal.addEventListener("click", () => terminals());
+  document.addEventListener("keydown", event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.code !== "KeyJ") return;
+    event.preventDefault();
+    terminals();
+  });
+  folder.addEventListener("change", () => view?.moved());
+  try { if (wide() && localStorage.getItem(drawerKey) === "1") terminals(false); } catch { /* Closed. */ }
 })();

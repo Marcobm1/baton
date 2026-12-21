@@ -916,6 +916,8 @@
       chip.addEventListener("click", function () {
         var box = document.querySelector("[data-text]");
         if (!box || box.disabled) return;
+        var ideas = chip.closest("details");
+        if (ideas) ideas.open = false;
         box.value = chip.dataset.suggest || chip.textContent || "";
         box.dispatchEvent(new Event("input"));
         box.focus();
@@ -1601,6 +1603,21 @@
     var popover = root.querySelector("[data-cc-popover]");
     var chips = opts.chips || [];
     var labels = opts.labels || {};
+    var options = root.querySelector("[data-chat-options]");
+    if (options) {
+      options.addEventListener("click", function () {
+        options.setAttribute("aria-expanded", options.getAttribute("aria-expanded") !== "true" ? "true" : "false");
+      });
+      form.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape" || openId || event.defaultPrevented ||
+            options.getAttribute("aria-expanded") !== "true" ||
+            !event.target.closest("#chat-options, [data-chat-options]")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        options.setAttribute("aria-expanded", "false");
+        options.focus();
+      });
+    }
     var chipEls = {};
     var openId = "";
 

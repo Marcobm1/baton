@@ -230,12 +230,15 @@
             <div class="chat-empty" data-empty data-empty-state="chat">
               <span class="empty-icon" aria-hidden="true"><img src="/static/huo-icon.svg?v={{ css_v }}" width="48" height="48" alt=""></span>
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
-              <p class="empty-body">{{ empty_text }}</p>
-              <div class="chat-suggests">
-                {% for sug in suggestions %}
-                <button type="button" class="suggest-chip" data-suggest="{{ sug }}"><span>{{ sug }}</span> {{ icon('right') }}</button>
-                {% endfor %}
-              </div>
+              <details class="chat-ideas">
+                <summary>{{ 'Ideas para empezar' if lang == 'es' else 'Prompt ideas' }}</summary>
+                <p class="empty-body">{{ empty_text }}</p>
+                <div class="chat-suggests">
+                  {% for sug in suggestions %}
+                  <button type="button" class="suggest-chip" data-suggest="{{ sug }}"><span>{{ sug }}</span> {{ icon('right') }}</button>
+                  {% endfor %}
+                </div>
+              </details>
             </div>
           </div>
           {% endif %}
@@ -258,24 +261,17 @@
                 <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">{{ icon('plus') }}</button>
                 <button type="button" class="cc-chip" data-cc-chip="agent" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_agent }}"></button>
                 <button type="button" class="cc-chip cc-chip-model" data-cc-chip="model" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_model }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="effort" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_effort }}"></button>
                 {% if is_agent %}
-                {# TL-20: what is left of this chat's quota; filled by the page from /api/chat-quota. #}
-                <a class="cc-chip cc-quota" href="/quotas" data-quota-chip hidden></a>
                 <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_mode }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="goal" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.goal }}"></button>
-                {# SL: one click asks the agent to shift left the last correction (docs/shift-left.md). #}
-                <button type="button" class="cc-chip cc-sl-chip" data-shift-left title="{{ t.sl_button_title }}"><span class="cc-chip-label">{{ t.sl_button }}</span></button>
-                {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_resume }}"></button>{% endif %}
                 {% else %}
                 <button type="button" class="cc-chip" data-cc-chip="mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.lh_mode }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="folder" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_folder }}" hidden></button>
                 <button type="button" class="cc-chip" data-cc-chip="loop" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.loop }}" hidden></button>
-                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
-                <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_preset }}"></button>
                 {% endif %}
+                <button type="button" class="cc-chip" data-chat-options aria-expanded="false" aria-controls="chat-options">
+                  {{ 'Opciones' if lang == 'es' else 'Options' }} {{ icon('right') }}
+                </button>
               </div>
               {% if is_agent %}
               {# TL-20: a long conversation whose prompt cache has expired. Never automatic. #}
@@ -289,6 +285,21 @@
                 {% if is_agent %}<span class="cc-count" data-char-count hidden aria-live="polite"></span>{% endif %}
                 <button type="submit" class="btn cc-send" data-send aria-label="{{ t.chat_send }}" title="{{ t.chat_send }}"><span class="cc-send-icon" aria-hidden="true">{{ icon('send') }}</span><span class="cc-send-text">{{ t.chat_send }}</span></button>
               </div>
+            </div>
+            <div id="chat-options" class="chat-options">
+                <button type="button" class="cc-chip" data-cc-chip="effort" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_effort }}"></button>
+                {% if is_agent %}
+                {# TL-20: what is left of this chat's quota; filled by the page from /api/chat-quota. #}
+                <a class="cc-chip cc-quota" href="/quotas" data-quota-chip hidden></a>
+                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
+                <button type="button" class="cc-chip" data-cc-chip="goal" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.goal }}"></button>
+                {# SL: one click asks the agent to shift left the last correction (docs/shift-left.md). #}
+                <button type="button" class="cc-chip cc-sl-chip" data-shift-left title="{{ t.sl_button_title }}"><span class="cc-chip-label">{{ t.sl_button }}</span></button>
+                {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_resume }}"></button>{% endif %}
+                {% else %}
+                <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
+                <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_preset }}"></button>
+                {% endif %}
             </div>
             <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog"></div>
           </form>

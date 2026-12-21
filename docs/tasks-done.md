@@ -451,3 +451,6 @@ to these IDs; agents do not need to read it.
 
 ### Shift left (SL)
 - [x] [SL-01] 2026-12-20 Shift left in Huo: button, cards and log
+
+### Huo 2.0 (HX)
+- [x] [HX-01] 2026-12-21 Simplify chat controls and prompt ideas

@@ -38,6 +38,18 @@ Baton is a small FastAPI app (`baton/`) plus a CLI. Read `README.md` first.
   (the exception type; never a secret), or carries `# silent: <reason>` on the
   `except` line. `tests/test_silent_failures.py` checks it.
 
+## User interface (Marco's rules)
+
+- No emoji on the page: use the drawn icons (`icon()` in templates, `HuoIcon`
+  in scripts). Plain text marks (check, cross, star, arrows) are fine.
+  `tests/test_ui_no_emoji.py` checks `baton/i18n.py`, `baton/templates` and
+  `baton/static`. Telegram messages are out of its scope.
+- Keep it professional and plain: nothing that is not needed, and no long
+  text explaining what Marco already knows. A short label, a `title` or a
+  link to the docs instead (2026-11-29).
+- Every screen works in both themes, Papel (light) and Noche (dark): use the
+  colour variables of `style.css` in new work, not fixed colours (2026-12-13).
+
 ## Project status (Baton)
 
 This repository is tracked with Baton itself. `STATUS.md` is the single source

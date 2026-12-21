@@ -35,8 +35,9 @@
       {% if a.kind not in unsnoozable_kinds and not a.snoozed_until %}
       <form method="post" action="/machines/alerts/{{ a.id }}/snooze" class="alert-snooze" aria-label="{{ t.al_snooze }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
+        <span class="small">{{ t.al_snooze_label }}</span>
         {% for choice in snooze_choices %}
-        <button type="submit" name="duration" value="{{ choice }}" class="btn ghost small" title="{{ t.al_snooze }}">🔕 {{ t['al_snooze_' ~ choice] }}</button>
+        <button type="submit" name="duration" value="{{ choice }}" class="btn ghost small" title="{{ t.al_snooze }}">{{ t['al_snooze_' ~ choice] }}</button>
         {% endfor %}
       </form>
       {% endif %}
@@ -82,7 +83,7 @@
       · {% if guard.last_checked_at %}{{ t.guard_checked.format(time=guard.last_checked_at|when) }}{% else %}{{ t.guard_not_yet }}{% endif %}
     </p>
     {% for p in guard.problems %}
-    <p class="small" data-guard-problem>⚠️ {{ t['guard_problem_' ~ p.kind] }} <code>{{ p.detail }}</code></p>
+    <p class="small" data-guard-problem>{{ icon('warn') }} {{ t['guard_problem_' ~ p.kind] }} <code>{{ p.detail }}</code></p>
     {% endfor %}
   </section>
   {% endif %}

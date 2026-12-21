@@ -128,7 +128,7 @@ class PromptQueue:
             self._queue_changed()
             self._deliver(item)
             return "started"
-        if self.steer(item["text"]):
+        if not getattr(self, "_goal_checking", False) and self.steer(item["text"]):
             with self.cond:
                 if item in self.queue:
                     self.queue.remove(item)
@@ -137,8 +137,14 @@ class PromptQueue:
             return "steered"
         with self.cond:
             self._send_next = item_id
-        self.cancel()
+        self._interrupt()
         return "interrupting"
+
+    def _interrupt(self) -> None:
+        """Cancel the running turn. Between two turns, while a goal's check runs (AO-13),
+        there is none: the check ends by itself and the turn's end follows."""
+        if not getattr(self, "_goal_checking", False):
+            self.cancel()
 
     def steer(self, text: str) -> bool:
         """Give `text` to the turn that is running. False when this agent cannot."""
@@ -157,7 +163,7 @@ class PromptQueue:
             if self.busy and self.queue:
                 self.queue_held = True
             self._send_next = ""
-        self.cancel()
+        self._interrupt()
         if self.queue_held:
             self._queue_changed()
 
@@ -209,14 +215,20 @@ class PromptQueue:
             # A goal may send one automatic message, but never ahead of the owner's own.
             goal = getattr(self, "_goal_after_turn", None)
             from_goal = goal(bool(self.queue) or item is not None) if goal is not None else None
+            # AO-13: the goal's check runs first; `busy` stays set and this runs again after it.
+            checking = bool(from_goal and from_goal.get("check_now"))
+            if checking:
+                from_goal = None
             if item is None:
                 item = from_goal
-            if item is None:
+            if item is None and not checking:
                 self.busy = False
             self.cond.notify_all()
         if self.queue or (item is not None and item is not from_goal):
             self._queue_changed()
-        if item is not None:
+        if checking:
+            threading.Thread(target=self._goal_check_then_finish, name="goal-check", daemon=True).start()
+        elif item is not None:
             self._deliver(item)
 
     def _deliver(self, item: dict) -> None:

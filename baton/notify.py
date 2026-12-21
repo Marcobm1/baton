@@ -1215,6 +1215,7 @@ class Notifier:
             "turn": ("Turno terminado", "Turn finished"),
             "goal_done": ("Objetivo cumplido", "Goal met"),
             "goal_blocked": ("Objetivo detenido", "Goal stopped"),
+            "goal_claimed": ("Objetivo dicho, no verificado", "Goal claimed, not verified"),
             "limit": ("Límite de uso", "Usage limit"),
         }
         label = names.get(kind, names["turn"])[0 if es else 1]
@@ -1238,7 +1239,7 @@ class Notifier:
             return
         prefs = self.preferences
         kind = str(info.get("kind") or "turn")
-        bad = kind in ("goal_blocked", "limit")
+        bad = kind in ("goal_blocked", "goal_claimed", "limit")
         if not prefs.chats or not prefs.allows_task("failed" if bad else "done", str(info.get("repo") or "")):
             return
         title, body = self.format_chat(info)

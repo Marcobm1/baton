@@ -592,6 +592,10 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-goal-label { font-weight: 620; color: var(--ink); }
 .cc-goal-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cc-goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cc-goal-check { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cc-goal-check.is-good { color: var(--ok); }
+.cc-goal-check.is-bad { color: var(--bad); }
+.cc-goal-pop-head { margin: .55rem .2rem .2rem; font-weight: 620; color: var(--ink); }
 .cc-goal-end { flex: none; font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--panel);
                border: 1px solid var(--line); border-radius: 999px; padding: .25rem .7rem; cursor: pointer; }
 .cc-goal-end:hover:not(:disabled) { border-color: var(--warn); }

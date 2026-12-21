@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: A goal ends on a check, not on the agent's word
+next: Race between agents, with a judge
 updated: 2026-12-21
 updated_by: claude-code
 open_source: true
@@ -16,9 +16,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: A goal ends on a check: a goal may name one of his named checks; a pass ends it as met, `GOAL-DONE` without one as "Claimed, not verified"; the same output twice or no file changed in two turns stop it ([docs](docs/agents-plan.md#ao-13)).
 - 2026-12-21: An agent that keeps being refused is stopped: 3 refusals of one rule in a row or 10 in all stop the run, the worktree stays; Continue (once) or Cancel on Telegram and the page ([docs](docs/agents-plan.md#ao-14)).
 - 2026-12-21: The lead may amend the plan: a failed task gets one read-only lead turn; Town Hall installs or refuses its revision; page line and one Telegram line ([docs](docs/agents-plan.md#ao-12)).
-- 2026-12-20: Huo makes the map fit: a `STATUS.md` the task left over the limits is compacted in the worktree and committed with it, also after his own merge of main; a map that cannot fit gets one line on the task's page ([docs](docs/agents-plan.md#ao-26)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -37,9 +37,9 @@ links:
   [Plan](docs/agents-plan.md#ao-12)
 - [ ] [AO-32] (Marco) Live check: agent-guard stops a real task (after: AO-14)
   [Plan](docs/agents-plan.md#ao-14)
-- [ ] [AO-13] A goal ends on a check, not on the agent's word
-  Ends on a named check; `GOAL-DONE` alone is "Claimed, not verified".
-  [Plan](docs/agents-plan.md#ao-13)
+- [ ] [AO-33] (Marco) Live check: a goal on a named check (after: AO-13)
+- [ ] [AO-15] Race between agents, with a judge
+  Work, check: [Plan](docs/agents-plan.md#ao-15)
   Recommended: claude-code, opus, high
 ### Shift left (SL)
 - [ ] [SL-02] (Marco) Live check: Shift left and Apply a global rule in a chat
@@ -146,9 +146,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): AO-13: `baton/goal_check.py`, `chat_goal` `CHECK_NOW` and `_goal_judge`, queue runs the check between turns, `goal_check` on `/prompt`, goal popover and card, `goal_claimed` Telegram line; `tests/test_ao13_goal_check.py`.
 - 2026-12-21 (claude-code): AO-14: `baton/guard_stop.py`, `Runner._run_agent` stop and wait, `guard_decide`, `Notifier.notify_guard_stop`, Telegram `g:` buttons, `/tasks/{id}/guard`, `BATON_GUARD_STOP_*`; `tests/test_ao14_guard_stop.py`.
 - 2026-12-21 (claude-code): AO-12: `baton/plan_amendment.py`, `HoldingCoordinator`, `OrchestrationService._amend`, `Notifier.notify_plan_amendment`; `tests/test_ao12_plan_amendment.py`.
 - 2026-12-20 (claude-code): AO-26: `baton/map_fit.py`, `Runner._fit_maps` before the commit, `sync_with_base` compacts after merging main (also a clean merge); `tests/test_ao26_map_fit.py`.
 - 2026-12-20 (claude-code): SL-01: `shift_left.py`, `routes/shift_left.py`, `shift-left.js`, chat chip, /notes list, `Runner._note_shift_left`; `tests/test_sl_*.py`.
 - 2026-12-20 (claude-code): AO-10: `baton/run_trail.py`, `tasks.allowed`, `agent_guard.journal_call` (`BATON_JOURNAL`), matcher + `Read`, `Runner._note_allowed`; `tests/test_ao10_run_trail.py`.
-- 2026-12-20 (claude): AO-14, AO-13 enter the map.

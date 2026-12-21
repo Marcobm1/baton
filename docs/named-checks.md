@@ -162,3 +162,13 @@ request is still open and its worktree is still on this computer. It is
 - One check at a time per task. It runs in the background; while it runs the
   page reloads every 5 seconds and the buttons are disabled. A restart forgets a
   run in progress (no result is written).
+
+## From a chat goal (AO-13, 2026-12-21)
+
+A chat goal may end on one check listed for the chat's folder (its key is the
+workspace key here: `owner/repo`, `folder:<slug>` or `scratch`). After each
+turn it runs the same way as above (sandbox when ready, otherwise this
+computer); exit code 0 ends the goal as met, and `GOAL-DONE` without a pass
+ends it as "Claimed, not verified". Only the name leaves the page, and the file
+is read again at each run. The result is shown on the goal card, not stored.
+Details: [agents-plan.md#ao-13](agents-plan.md#ao-13).

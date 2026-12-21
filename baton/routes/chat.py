@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_steps, chat_workers, db, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import VALID_AGENTS
@@ -393,11 +393,15 @@ async def chat_page(
                 if ag_id != agent and finder():
                     alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
     chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
+    # AO-13: the named checks a goal may end on, by chat folder (names only).
+    goal_checks = await asyncio.to_thread(
+        goal_check.checks_by_folder, ctx.settings.data_dir, [f["key"] for f in oc["folders"]]
+    ) if is_agent and oc["available"] else {}
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
         selected_folder=folder, linked_prompt=linked_prompt, linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js,
-        approval=approval, container_confirm=container_confirm,
+        approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
     )
 
 
@@ -522,7 +526,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
                 "goal_end_done", "goal_end_blocked", "goal_end_cap", "goal_end_message", "goal_end_stopped",
                 "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed",
-                "goal_end_step")},
+                "goal_end_step",
+                # AO-13: a goal that ends on a named check.
+                "goal_check_title", "goal_check_none", "goal_check_help", "goal_chip_check", "goal_check_running",
+                "goal_check_waiting", "goal_check_pass", "goal_check_fail", "goal_check_error",
+                "goal_end_met", "goal_end_claimed", "goal_end_same_output", "goal_end_no_change")},
             # Workers launched from the chat (CH-07).
             **{key: t[key] for key in (
                 "worker_btn", "worker_btn_help", "worker_form_title", "worker_where_repo", "worker_where_folder",
@@ -1022,6 +1030,14 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     if cap and (chat.busy or chat.queue_state()["items"]):
         # Refused before anything is saved: a goal is never queued.
         raise _agent_error(ctx, GoalError("goal_err_busy"))
+    # AO-13: a goal may end on one of the owner's named checks for this folder. The page
+    # sends only the name; what it runs is read from his file at each run.
+    check_name = body.get("goal_check") or ""
+    folder_key = getattr(chat, "_notes_folder", ("", ""))[0]
+    if check_name and (not cap or not isinstance(check_name, str) or check_name not in
+                       await asyncio.to_thread(goal_check.checks_for, ctx.settings.data_dir, folder_key)):
+        raise HTTPException(400, ctx.t["goal_err_check"])
+    baseline = await asyncio.to_thread(goal_check.fingerprint, chat.folder) if check_name else None
     attached_paths: list[Path] = []
     if raw_images:
         try:
@@ -1053,7 +1069,11 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         saved_note = "\n".join(filter(None, [saved_note, *(f"[{d.name}]" for d in documents)]))
     try:
         if cap:
-            chat.start_goal(goal_rules(prompt_text, cap), note=saved_note, cap=cap)
+            if check_name:
+                chat.goal_check = goal_check.runner(ctx.task_checks, ctx.settings.data_dir, folder_key, chat.folder)
+                chat.goal_files = lambda folder=chat.folder: goal_check.fingerprint(folder)
+            chat.start_goal(goal_rules(prompt_text, cap, check_name), note=saved_note, cap=cap,
+                            check=check_name, files=baseline)
             outcome = "started"
         else:
             # Starts a turn, or waits in the conversation's queue while one is running.

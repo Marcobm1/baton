@@ -738,6 +738,20 @@
   // turn that did not meet it, up to a cap. The page picks the cap for the
   // next message, shows the count, and can end it.
   var goalTurns = 0;      // the cap chosen for the next message; 0 is an ordinary message
+  var goalCheck = "";     // AO-13: the owner's named check the goal ends on ("" = the agent's word)
+  // The checks the owner listed for the chosen folder (names only, from the page).
+  function goalChecks() {
+    var all = (boot && boot.goal_checks) || {};
+    return (folderSel && all[folderSel.value]) || [];
+  }
+  function goalResultText(goal) {
+    var name = goal.check, r = goal.result;
+    if (goal.checking) return T.goal_check_running.replace("{name}", name);
+    if (!r) return T.goal_check_waiting.replace("{name}", name);
+    var key = r.outcome === "pass" ? "goal_check_pass" : r.outcome === "fail" ? "goal_check_fail" : "goal_check_error";
+    return T[key].replace("{name}", name).replace("{turn}", r.turn)
+      .replace("{code}", r.exit_code === null || r.exit_code === undefined ? "-" : r.exit_code);
+  }
   function renderGoal(goal) {
     var box = $("[data-goal]");
     if (!box) return;
@@ -748,6 +762,10 @@
     box.appendChild(el("span", "cc-goal-label", T.goal));
     box.appendChild(el("span", "cc-goal-count", T.goal_count.replace("{n}", goal.used).replace("{max}", goal.max)));
     box.appendChild(el("span", "cc-goal-text", goal.objective));
+    if (goal.check) {
+      var r = goal.result, tone = goal.checking || !r ? "" : r.outcome === "pass" ? " is-good" : " is-bad";
+      box.appendChild(el("span", "cc-goal-check" + tone, goalResultText(goal)));
+    }
     var end = el("button", "cc-goal-end", T.goal_end_btn);
     end.type = "button";
     end.addEventListener("click", function () {
@@ -1170,7 +1188,11 @@
       },
       {
         id: "goal", title: T.goal,
-        label: function () { return goalTurns ? T.goal_chip_on.replace("{n}", goalTurns) : T.goal_chip_off; },
+        label: function () {
+          if (!goalTurns) return T.goal_chip_off;
+          return goalCheck ? T.goal_chip_check.replace("{n}", goalTurns).replace("{check}", goalCheck)
+            : T.goal_chip_on.replace("{n}", goalTurns);
+        },
         tone: function () { return goalTurns ? "warn" : ""; },
         renderPopover: function (body, close) {
           [0, 1, 3, 5, 10].forEach(function (n) {
@@ -1193,6 +1215,29 @@
             body.appendChild(row);
           });
           body.appendChild(el("p", "cc-pop-note muted small", T.goal_help));
+          // AO-13: end the goal on one of the owner's checks for this folder, not on the agent's word.
+          var names = goalChecks();
+          if (goalCheck && names.indexOf(goalCheck) < 0) goalCheck = "";
+          if (!goalTurns || !names.length) return;
+          body.appendChild(el("p", "cc-goal-pop-head", T.goal_check_title));
+          [""].concat(names).forEach(function (name) {
+            var active = goalCheck === name;
+            var row = el("button", "cc-pop-mode" + (active ? " is-active" : ""));
+            row.type = "button";
+            if (active) row.setAttribute("aria-current", "true");
+            var top = el("span", "cc-pop-mode-head");
+            top.appendChild(el("span", "cc-pop-mode-title", name || T.goal_check_none));
+            if (active && window.HuoIcon) top.appendChild(el("span", "cc-pop-check")).appendChild(window.HuoIcon.el("check"));
+            row.appendChild(top);
+            row.addEventListener("click", function () {
+              goalCheck = name;
+              syncComposer();
+              close(false);
+              if (!text.disabled) text.focus();
+            });
+            body.appendChild(row);
+          });
+          body.appendChild(el("p", "cc-pop-note muted small", T.goal_check_help));
         }
       },
       { id: "resume", title: T.lbl_resume, select: resumeSel, label: function () { return selectedLabel(resumeSel); }, isHidden: function () { return !resumeSel; }, isLocked: function () { return !!chat; } }
@@ -1671,8 +1716,10 @@
     try {
       await ensureChat();
       await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", {
-        text: content, images: imgs, documents: docs, notes: notes.include(), goal: goalTurns || undefined });
+        text: content, images: imgs, documents: docs, notes: notes.include(), goal: goalTurns || undefined,
+        goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined });
       goalTurns = 0;          // one message, one goal: the next message is ordinary again
+      goalCheck = "";
       syncComposer();
       text.value = "";
       attachments.clear();

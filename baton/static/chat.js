@@ -420,6 +420,7 @@
     agent: "local",
     activeId: (boot.active_thread && boot.active_thread.id) || "",
     initialThreads: boot.threads || [],
+    T: T,
     labels: {
       empty: T.history_empty,
       emptyHint: T.history_empty_hint,

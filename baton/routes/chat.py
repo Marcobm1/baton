@@ -29,7 +29,7 @@ from ..learn_pages import part_for_chat
 from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
-from ..chat_history import VALID_AGENTS
+from ..chat_history import MAX_LISTED, VALID_AGENTS
 from ..chat_limit import LimitError
 from ..chat_plan import normalize as normalize_plan
 from ..background import secret_values
@@ -251,25 +251,24 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
     return thread
 
 
-def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "") -> list[dict]:
+def _live_state(ctx: AppContext, thread_id: str) -> str:
+    """"approval" or "running" while the conversation's agent waits for him or works, else ""."""
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if chat is None:
+        return ""
+    return "approval" if chat.pending else "running" if chat.busy else ""
+
+
+def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False) -> list[dict]:
     """The saved conversations, each with what it is doing now (GN-114).
 
     `state` is "approval" (a live agent waits for the owner), "running" (a live agent is
     in a turn), "failed" (its last turn ended in an error and nobody wrote since) or "".
     Only agent threads can be live on the server; a local model's turn lives in the page.
     """
-    threads = ctx.chat_history.list_threads(limit=limit, query=query)
+    threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived)
     for thread in threads:
-        chat = ctx.agent_chats.for_thread(thread["id"])
-        if chat is not None and chat.pending:
-            state = "approval"
-        elif chat is not None and chat.busy:
-            state = "running"
-        elif thread.get("failed"):
-            state = "failed"
-        else:
-            state = ""
-        thread["state"] = state
+        thread["state"] = _live_state(ctx, thread["id"]) or ("failed" if thread.get("failed") else "")
     return threads
 
 
@@ -426,7 +425,9 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         # GN-114: time and state in the conversation list.
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
-            "state_failed", "state_unread", "mark_unread", "time_now", "time_min", "time_hour", "time_day")},
+            "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed",
+            "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
+            "older", "archived_empty", "archived_tag", "row_menu", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
         "img_refused": t["img_refused"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
@@ -578,9 +579,14 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
 # ------------------------------------------------------- Persistent threads API
 
 @router.get("/api/chat-threads")
-async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=200), ctx: AppContext = CTX):
-    threads = await asyncio.to_thread(_list_threads, ctx, limit=limit, query=q)
-    return JSONResponse({"threads": threads})
+async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=MAX_LISTED), archived: bool = False,
+                            ctx: AppContext = CTX):
+    """The saved conversations. `total` counts all of this view, `archived` the put-away ones,
+    so the page can say how many it is not showing (HX-10, HX-11)."""
+    threads = await asyncio.to_thread(_list_threads, ctx, limit=limit, query=q, archived=archived)
+    counts = await asyncio.to_thread(ctx.chat_history.count_threads)
+    return JSONResponse({"threads": threads, "archived": counts["archived"],
+                         "total": counts["archived" if archived else "kept"]})
 
 
 @router.post("/api/chat-threads")
@@ -819,6 +825,16 @@ async def chat_threads_fork(request: Request, thread_id: str, ctx: AppContext = 
 async def chat_threads_rename(request: Request, thread_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
+    place = {k: body[k] for k in ("pinned", "archived") if k in body}
+    if place:
+        # HX-10: pin or archive, or undo it.
+        if not all(isinstance(v, bool) for v in place.values()):
+            raise HTTPException(400, "pinned and archived are true or false.")
+        if place.get("archived") and _live_state(ctx, thread_id):
+            raise HTTPException(409, ctx.t["chat_archive_busy"])
+        if not await asyncio.to_thread(lambda: ctx.chat_history.set_place(thread_id, **place)):
+            raise HTTPException(404, "Unknown thread")
+        return JSONResponse({"ok": True, **place})
     title = str(body.get("title") or "").strip()
     if not title:
         raise HTTPException(400, "Title is required.")

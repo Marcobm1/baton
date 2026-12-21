@@ -609,7 +609,7 @@ SOFTWARE.
 
     var csrf = opts.csrf || "";
     var currentAgent = opts.agent || "local";
-    var labels = opts.labels || {};
+    var labels = opts.labels || {}, T = opts.T || {};
     var activeId = opts.activeId || "";
     var timer = null;
     var lastThreads = [];
@@ -692,6 +692,8 @@ SOFTWARE.
       return "earlier";
     }
     var GROUP_LABEL = { today: ["groupToday", "Today"], yesterday: ["groupYesterday", "Yesterday"], earlier: ["groupEarlier", "Earlier"] };
+    // HX-14: a state is read, not guessed from a dot. It takes the place of the time.
+    var WORD = { running: "word_running", approval: "word_approval", failed: "word_failed" };
     var STATE_LABEL = { running: ["stateRunning", "Running"], approval: ["stateApproval", "Waiting for your approval"],
                         failed: ["stateFailed", "Failed"], unread: ["stateUnread", "New reply"] };
     // "New reply" (GN-157), per device: id -> seconds when this device last saw the chat
@@ -727,7 +729,11 @@ SOFTWARE.
       writeSeen(seen);
     }
     var localState = {};      // id -> state the page itself knows (a local model's turn runs in the page)
-    function stateOf(th) { return localState[th.id] || th.state || ""; }
+    // A failure he has opened since is no longer news (HX-14); the chat itself still shows it.
+    function stateOf(th, seen) {
+      var state = localState[th.id] || th.state || "";
+      return state === "failed" && seen[th.id] >= th.updated_at ? "" : state;
+    }
 
     var grouping = document.querySelector("[data-history-view]");
     var viewKey = "huo-history-view";
@@ -737,9 +743,97 @@ SOFTWARE.
         if (localStorage.getItem(viewKey) === "project") grouping.value = "project";
       } catch (e) { /* silent: no storage, use the chronological view */ }
       grouping.addEventListener("change", function () {
-        try { localStorage.setItem(viewKey, grouping.value); }
-        catch (e) { /* silent: keep this choice for the current page */ }
-        render(lastThreads);
+        // The archived ones are a place to visit, not a view to come back to (HX-10).
+        if (!showArchived()) {
+          try { localStorage.setItem(viewKey, grouping.value); }
+          catch (e) { /* silent: keep this choice for the current page */ }
+        }
+        shown = PAGE;
+        refresh();
+      });
+    }
+    function showArchived() { return !!grouping && grouping.value === "archived"; }
+    var PAGE = 60, shown = PAGE, total = 0;     // HX-11: how many are asked for, how many there are
+
+    // ---- One actions menu for every row (HX-10) ----
+    var rowMenu = document.createElement("div"), menuFrom = null;
+    rowMenu.className = "row-menu";
+    rowMenu.id = "row-menu";
+    rowMenu.setAttribute("role", "menu");
+    rowMenu.setAttribute("popover", "auto");
+    document.body.appendChild(rowMenu);
+    rowMenu.addEventListener("toggle", function (ev) {
+      if (ev.newState === "open") return;
+      if (menuFrom) menuFrom.setAttribute("aria-expanded", "false");
+      var had = rowMenu.contains(document.activeElement) || document.activeElement === document.body;
+      if (had && menuFrom && menuFrom.isConnected) menuFrom.focus({ preventScroll: true });
+      menuFrom = null;
+    });
+    rowMenu.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {      // only the menu closes, not the drawer behind it
+        ev.preventDefault();
+        ev.stopPropagation();
+        rowMenu.hidePopover();
+        return;
+      }
+      if (["ArrowDown", "ArrowUp", "Home", "End"].indexOf(ev.key) < 0) return;
+      ev.preventDefault();
+      var items = Array.from(rowMenu.children), i = items.indexOf(document.activeElement);
+      var next = ev.key === "Home" ? 0 : ev.key === "End" ? items.length - 1
+        : (i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+      items[next].focus();
+    });
+    // `items` are [label, icon, action, danger].
+    function openRowMenu(button, name, items) {
+      rowMenu.innerHTML = "";
+      rowMenu.setAttribute("aria-label", (T.row_menu || "Actions") + ": " + name);
+      items.forEach(function (it) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.setAttribute("role", "menuitem");
+        b.tabIndex = -1;
+        if (it[3]) b.className = "danger";
+        b.appendChild(icon(it[1]));
+        b.appendChild(document.createTextNode(it[0]));
+        b.addEventListener("click", function () {
+          var from = menuFrom;
+          rowMenu.hidePopover();
+          menuFrom = from;
+          it[2]();
+          menuFrom = null;
+        });
+        rowMenu.appendChild(b);
+      });
+      menuFrom = button;
+      rowMenu.showPopover();
+      button.setAttribute("aria-expanded", "true");
+      // Under the button, or above it when there is no room; always inside the window.
+      var r = button.getBoundingClientRect(), h = rowMenu.offsetHeight, w = rowMenu.offsetWidth;
+      var top = r.bottom + 4 + h > window.innerHeight - 8 ? r.top - h - 4 : r.bottom + 4;
+      rowMenu.style.top = Math.max(8, top) + "px";
+      rowMenu.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + "px";
+      rowMenu.firstChild.focus({ preventScroll: true });
+    }
+    // Pin or archive; the row moves at once when the server has saved it.
+    function place(th, change) {
+      return fetch("/api/chat-threads/" + encodeURIComponent(th.id), {
+        method: "PATCH", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
+        body: JSON.stringify(change)
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "");
+          return refresh();
+        });
+      }).then(function () { return true; }, function (e) {
+        showUndoBar((e && e.message) || T.place_failed || "Could not save the change.", "", true);
+        return false;
+      });
+    }
+    function archive(th) {
+      place(th, { archived: true }).then(function (ok) {
+        if (ok) showUndoBar(T.archived_done || "Conversation archived.", labels.undo || "Undo", false, function () {
+          place(th, { archived: false, pinned: !!th.pinned });
+        });
       });
     }
 
@@ -806,6 +900,13 @@ SOFTWARE.
     }
 
     function render(threads) {
+      var scroll = listEl.scrollTop;
+      draw(threads);
+      listEl.scrollTop = scroll;
+      markToggle();
+    }
+    function draw(threads) {
+      if (rowMenu.matches(":popover-open")) rowMenu.hidePopover();
       listEl.innerHTML = "";
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id]; });
@@ -815,7 +916,8 @@ SOFTWARE.
         var q = searchEl ? searchEl.value.trim() : "";
         var msg = document.createElement("p");
         msg.className = "muted small";
-        msg.textContent = q ? (labels.searchEmpty || "No matching conversations.") : (labels.empty || "No conversations yet.");
+        msg.textContent = q ? (labels.searchEmpty || "No matching conversations.")
+          : showArchived() ? (T.archived_empty || "Nothing archived.") : (labels.empty || "No conversations yet.");
         box.appendChild(msg);
         if (q) {
           var clearBtn = document.createElement("button");
@@ -828,7 +930,7 @@ SOFTWARE.
             searchEl.focus();
           });
           box.appendChild(clearBtn);
-        } else if (labels.emptyHint) {
+        } else if (labels.emptyHint && !showArchived()) {
           var hint = document.createElement("p");
           hint.className = "muted small thread-empty-hint";
           hint.textContent = labels.emptyHint;
@@ -839,9 +941,9 @@ SOFTWARE.
       }
       var seenMap = readSeen();
       var byProject = grouping && grouping.value === "project";
-      function appendThread(th, target) {
+      function appendThread(th, target, lifted) {
         if (th.id === activeId) { markSeen(th, false); seenMap = readSeen(); }
-        var state = stateOf(th);
+        var state = stateOf(th, seenMap);
         if (!state && isUnread(th, seenMap)) state = "unread";
         var item = document.createElement("div");
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
@@ -869,13 +971,20 @@ SOFTWARE.
         top.appendChild(title);
         var when = document.createElement("time");
         when.className = "thread-time small muted";
-        when.textContent = relTime(th.updated_at);
+        when.textContent = WORD[state] ? T[WORD[state]] || STATE_LABEL[state][1] : relTime(th.updated_at);
+        if (WORD[state]) when.dataset.state = state;
         if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
         top.appendChild(when);
         var meta = document.createElement("span");
         meta.className = "thread-meta small muted";
-        var sub = [shortAgent(th.agent), byProject ? th.model : (th.folder_label || th.model)].filter(Boolean).join(" · ");
+        var sub = [shortAgent(th.agent), byProject && !lifted ? th.model : (th.folder_label || th.model)].filter(Boolean).join(" · ");
         meta.textContent = sub;
+        if (th.archived && !showArchived()) meta.textContent += " · " + (T.archived_tag || "Archived");   // found by a search
+        if (th.pinned && lifted !== "pinned") {
+          var pin = icon("pin");
+          pin.classList.add("thread-pin");
+          top.insertBefore(pin, when);
+        }
         link.appendChild(top);
         link.appendChild(meta);
         link.addEventListener("click", function (ev) {
@@ -889,16 +998,7 @@ SOFTWARE.
           }
         });
 
-        var actions = document.createElement("div");
-        actions.className = "thread-actions";
-        var ren = document.createElement("button");
-        ren.type = "button";
-        ren.className = "thread-act";
-        ren.title = labels.rename || "Rename";
-        ren.setAttribute("aria-label", ren.title);
-        ren.appendChild(icon("edit"));
-        ren.addEventListener("click", function (ev) {
-          ev.stopPropagation();
+        function rename() {
           renameInPlace(link, th.title || "", {
             label: labels.renameLabel || labels.rename || "Rename",
             onSave: function (cleanTitle) {
@@ -915,16 +1015,8 @@ SOFTWARE.
               });
             }
           });
-        });
-
-        var del = document.createElement("button");
-        del.type = "button";
-        del.className = "thread-act danger";
-        del.title = labels.del || "Delete";
-        del.setAttribute("aria-label", del.title);
-        del.appendChild(icon("x"));
-        del.addEventListener("click", function (ev) {
-          ev.stopPropagation();
+        }
+        function remove() {
           var wasActive = th.id === activeId;
           deleteWithUndo({
             id: th.id, csrf: csrf, labels: labels,
@@ -940,70 +1032,97 @@ SOFTWARE.
               if (wasActive) location.href = link.href;
             }
           });
-        });
-
-        var mark = document.createElement("button");
-        mark.type = "button";
-        mark.className = "thread-act";
-        mark.title = labels.markUnread || "Mark unread";
-        mark.setAttribute("aria-label", mark.title);
-        mark.appendChild(icon("box"));
-        mark.addEventListener("click", function (ev) {
-          ev.stopPropagation();
+        }
+        function markUnread() {
           var seen = readSeen();
           seen[th.id] = -1;
           writeSeen(seen);
           render(lastThreads);
-        });
-
-        actions.appendChild(mark);
-        actions.appendChild(ren);
-        actions.appendChild(del);
-        item.appendChild(link);
-        if (byProject) {
-          var toggle = document.createElement("button");
-          toggle.type = "button";
-          toggle.className = "thread-act thread-options";
-          toggle.title = grouping.dataset.actions + ": " + title.textContent;
-          toggle.setAttribute("aria-label", toggle.title);
-          toggle.setAttribute("aria-expanded", "false");
-          toggle.appendChild(icon("more"));
-          actions.hidden = true;
-          toggle.addEventListener("click", function () {
-            actions.hidden = !actions.hidden;
-            toggle.setAttribute("aria-expanded", String(!actions.hidden));
-          });
-          item.addEventListener("keydown", function (event) {
-            if (event.key !== "Escape" || actions.hidden || event.target.matches("input")) return;
-            event.preventDefault();
-            event.stopPropagation();
-            actions.hidden = true;
-            toggle.setAttribute("aria-expanded", "false");
-            toggle.focus();
-          });
-          item.appendChild(toggle);
         }
-        item.appendChild(actions);
+        var more = document.createElement("button");
+        more.type = "button";
+        more.className = "thread-act";
+        more.title = (T.row_menu || "Actions") + ": " + title.textContent;
+        more.setAttribute("aria-label", more.title);
+        more.setAttribute("aria-haspopup", "menu");
+        more.setAttribute("aria-expanded", "false");
+        more.setAttribute("aria-controls", "row-menu");
+        more.appendChild(icon("more"));
+        function openMenu() {
+          openRowMenu(more, title.textContent, [
+            th.archived ? [T.unarchive || "Back to history", "undo", function () { place(th, { archived: false }); }]
+              : [th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", "pin", function () { place(th, { pinned: !th.pinned }); }],
+            [labels.markUnread || "Mark unread", "unread", markUnread],
+            [labels.rename || "Rename", "edit", rename],
+            th.archived ? null : [T.archive || "Archive", "archive", function () { archive(th); }],
+            [labels.del || "Delete", "trash", remove, true]
+          ].filter(Boolean));
+        }
+        more.addEventListener("click", function (ev) { ev.stopPropagation(); openMenu(); });
+        item.addEventListener("contextmenu", function (ev) {
+          if (ev.shiftKey || ev.target.closest("input")) return;    // Shift + right button: the browser's own menu
+          ev.preventDefault();
+          openMenu();
+        });
+        item.appendChild(link);
+        item.appendChild(more);
         target.appendChild(item);
         return item;
       }
-      if (byProject) {
-        renderProjects(threads, appendThread);
-        return;
+      function heading(group, text) {
+        var head = document.createElement("div");
+        head.className = "thread-group";
+        head.dataset.group = group;
+        head.textContent = text;
+        listEl.appendChild(head);
       }
-      var lastGroup = "";
-      threads.forEach(function (th) {
-        var group = dayGroup(th.updated_at);
-        if (group !== lastGroup) {
-          lastGroup = group;
-          var head = document.createElement("div");
-          head.className = "thread-group";
-          head.dataset.group = group;
-          head.textContent = labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1];
-          listEl.appendChild(head);
-        }
-        appendThread(th, listEl);
+      // What waits for him first, then what he pinned (HX-14, HX-10). A chat is in one place only.
+      var rest = threads, searching = !!(searchEl && searchEl.value.trim());
+      function lift(group, text, test) {
+        var picked = rest.filter(test);
+        if (!picked.length) return;
+        rest = rest.filter(function (th) { return picked.indexOf(th) < 0; });
+        heading(group, text);
+        picked.forEach(function (th) { appendThread(th, listEl, group); });
+      }
+      if (!searching && !showArchived()) {
+        lift("needs", T.group_needs || "Needs you", function (th) {
+          var state = stateOf(th, seenMap);
+          return state === "approval" || (state === "failed" && th.id !== activeId);
+        });
+        lift("pinned", T.group_pinned || "Pinned", function (th) { return th.pinned; });
+      }
+      if (byProject) renderProjects(rest, appendThread);
+      else {
+        var lastGroup = "";
+        rest.forEach(function (th) {
+          var group = dayGroup(th.updated_at);
+          if (group !== lastGroup) {
+            lastGroup = group;
+            heading(group, labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1]);
+          }
+          appendThread(th, listEl);
+        });
+      }
+      var left = searching ? 0 : total - lastThreads.length;
+      if (left > 0) {
+        var older = document.createElement("button");
+        older.type = "button";
+        older.className = "thread-more";
+        older.textContent = (T.older || "Show older ({n})").replace("{n}", left);
+        older.addEventListener("click", function () { older.disabled = true; shown += PAGE; refresh(); });
+        listEl.appendChild(older);
+      }
+    }
+    // HX-14: with the list closed, its button says that a chat waits, failed or answered.
+    function markToggle() {
+      var seen = readSeen();
+      var news = lastThreads.some(function (th) {
+        if (th.id === activeId || th.archived) return false;
+        var state = stateOf(th, seen);
+        return state === "approval" || state === "failed" || (!state && isUnread(th, seen));
       });
+      toggleBtns.forEach(function (b) { b.classList.toggle("has-news", news); });
     }
 
     function markActive() {
@@ -1021,11 +1140,12 @@ SOFTWARE.
     function refresh(nextActiveId) {
       if (typeof nextActiveId === "string") activeId = nextActiveId;
       var q = searchEl ? searchEl.value.trim() : "";
-      var url = "/api/chat-threads" + (q ? "?q=" + encodeURIComponent(q) : "");
+      var url = "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "");
       return fetch(url, { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
           if (!d || !Array.isArray(d.threads)) return;
+          total = Number(d.total) || 0;
           render(d.threads);
           if (activeId && opts.onActiveMeta) {
             var match = d.threads.find(function (t) { return t.id === activeId; });
@@ -1056,21 +1176,24 @@ SOFTWARE.
     });
 
     if (Array.isArray(opts.initialThreads)) render(opts.initialThreads);
+    if (lastThreads.length >= PAGE) refresh();     // how many older ones there are
     // A delete started, was undone or went through (here or from the header menu).
     document.addEventListener("baton-threads-changed", function () { refresh(); });
 
     // While some conversation is busy, keep the dots and times fresh. Never redraw the list
-    // under a name being typed, in a hidden tab, or while a delete waits for its Undo.
+    // under a name being typed or an open menu, in a hidden tab, or while a delete waits for its Undo.
+    function still() {
+      return document.hidden || pendingDelete || listEl.querySelector(".rename-input") || rowMenu.matches(":popover-open");
+    }
     var POLL_MS = 5000;
     setInterval(function () {
-      if (document.hidden || pendingDelete || listEl.querySelector(".rename-input")) return;
+      if (still()) return;
       if (lastThreads.some(function (th) { return th.state === "running" || th.state === "approval"; })) refresh();
     }, POLL_MS);
-    // The times drift while the page stays open: redraw once a minute (same guards).
-    setInterval(function () {
-      if (document.hidden || pendingDelete || listEl.querySelector(".rename-input")) return;
-      render(lastThreads);
-    }, 60000);
+    // Once a minute, and when he comes back to the page: another device may have started or
+    // finished something (HX-14), and the times drift.
+    setInterval(function () { if (!still()) refresh(); }, 60000);
+    document.addEventListener("visibilitychange", function () { if (!still()) refresh(); });
 
     return {
       refresh: refresh,

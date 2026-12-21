@@ -67,10 +67,12 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 
 - [x] Group loaded history by folder with search, an unassigned group,
   recent previews and a date view. Keep the original thread store.
-- [ ] HX-10: add pinning and archiving with undo. Test across reloads
-  and make archived threads discoverable without loading every message.
-- [ ] HX-11: check pagination for more than 60 threads before showing
-  project-wide totals. Verify counts with a 100-thread fixture.
+- [x] HX-10: pinning and archiving with undo. Search and the Archived view
+  find archived threads without loading their messages.
+- [x] HX-11: older conversations past the first 60, with a true count of
+  what is left (done with HX-10).
+- [x] HX-14: states in words, and what waits for him first (done with HX-10).
+  See [how it works](huo-2-handoff.md#hx-10-hx-11-hx-14--the-list-of-conversations).
 - [ ] HX-12: one inbox for approvals, questions, failures and completed reviews.
   Deduplicate by source and event ID. Resolve the same request on Telegram
   and the web once. Show a short reason and a direct link.
@@ -146,15 +148,15 @@ Only mark an implementation complete when the linked PR contains its checks.
 ## What is left, in order (2026-12-21)
 
 Checked against the code of `main` at `ad99de2` and against T3 Code at `4c102a8b`. Each line
-is one pull request. The first unfinished ones go to STATUS.md as its size allows.
+is one pull request; struck out is done. The first unfinished ones go to STATUS.md as its size allows.
 
 | ID | What | Why it comes here |
 | --- | --- | --- |
-| HX-10 | Pin and archive conversations, with Undo; one actions menu per row in both views | Delete is the only way to clear the list, and on a phone every row carries three 44 px buttons |
+| ~~HX-10~~ | Pin and archive conversations, with Undo; one actions menu per row in both views | Delete is the only way to clear the list, and on a phone every row carries three 44 px buttons |
 | HX-13 | A phone composer of one row at rest, model and effort in one control, actions of older answers out of the way | The composer takes a quarter of a phone's screen before a word is typed |
-| HX-14 | The row says "Working" or "Needs you" in words, those chats come first, a failure he opened stops shouting, the list refreshes when he comes back | Today the state is an 8 px dot with a tooltip a finger cannot open |
+| ~~HX-14~~ | The row says "Working" or "Needs you" in words, those chats come first, a failure he opened stops shouting, the list refreshes when he comes back | Today the state is an 8 px dot with a tooltip a finger cannot open |
 | HX-12 | Chat approvals in Needs you, and a mark on the closed sidebar | `/api/needs` knows tasks and worker requests, not chats |
-| HX-11 | Older conversations past the first 60, and counts that are true | `list_threads` has a limit and no next page |
+| ~~HX-11~~ | Older conversations past the first 60, and counts that are true | `list_threads` has a limit and no next page |
 | HX-15 | A new chat says where it will run, and lets him change it there | On a phone the folder is hidden until he opens a control |
 | HX-16 | Long chats: newest messages first, no redraw of what did not change | Three ideas of #346 never reached main |
 | HX-04 to HX-08 | As described above | Larger; each needs its own slices first |

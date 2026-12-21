@@ -190,7 +190,7 @@ def recent(ctx: AppContext, limit: int = 40) -> list[dict[str, Any]]:
     titles: dict[str, str] = {}
     if any(e.get("source") == "chat" for e in entries):
         # A chat's title as it is now (it is often named after the first turn).
-        titles = {t["id"]: str(t.get("title") or "") for t in ctx.chat_history.list_threads(limit=200)}
+        titles = {t["id"]: str(t.get("title") or "") for t in ctx.chat_history.list_threads(limit=200, archived=None)}
     out = []
     for entry in reversed(entries):
         item = ctx.shift_left.view(entry)

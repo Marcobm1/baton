@@ -15,7 +15,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .chat-recents { font-size: var(--fs-md); font-weight: 600; color: var(--muted); margin: .65rem .45rem 0; }
 .chat-sidebar .chat-new-wide { justify-content: flex-start; background: var(--panel); min-height: 2.45rem; }
 .chat-sidebar .thread-search { background: transparent; padding: .55rem .65rem; }
-.chat-sidebar .thread-item { padding: .55rem .5rem; }
+.chat-sidebar .thread-item { padding: .42rem .3rem .42rem .5rem; }
 .chat-sidebar .thread-title { font-weight: 500; }
 .chat-sidebar .thread-item.is-active { border-color: transparent; }
 .chat .chat-topbar { border: 0; }
@@ -68,13 +68,21 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
                text-decoration: none; color: inherit; }
 .thread-title { font-size: var(--fs-md); font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .thread-meta { font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.thread-actions { display: flex; gap: .15rem; opacity: .75; }
-.thread-item:hover .thread-actions, .thread-item.is-active .thread-actions { opacity: 1; }
 .thread-act { border: 0; background: transparent; color: var(--muted); cursor: pointer;
-              padding: .18rem .32rem; border-radius: var(--radius-xs); font-size: var(--fs-sm); line-height: 1; }
-.thread-act:hover { background: var(--panel); color: var(--ink); filter: none; }
-.thread-actions .thread-act.danger { background: transparent; color: var(--muted); }
-.thread-actions .thread-act.danger:hover { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--bad); filter: none; }
+              display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; padding: 0;
+              border-radius: var(--radius-xs); line-height: 1; }
+.thread-act:hover, .thread-act[aria-expanded="true"] { background: var(--panel); color: var(--ink); filter: none; }
+.thread-pin { flex: none; width: .85rem; height: .85rem; color: var(--faint); }
+/* HX-10: the one actions menu of the list, in the top layer so nothing clips it. */
+.row-menu { position: fixed; inset: auto; margin: 0; min-width: 13rem; padding: .3rem; background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--radius-button); box-shadow: 0 8px 28px color-mix(in srgb, var(--ink) 14%, transparent); }
+.row-menu button { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 2.25rem; padding: .35rem .6rem;
+  font: inherit; font-size: var(--fs-md); text-align: left; color: var(--ink); background: none; border: 0;
+  border-radius: var(--radius-sm); cursor: pointer; }
+.row-menu button .icon { width: 1rem; height: 1rem; color: var(--muted); }
+.row-menu button:hover, .row-menu button:focus-visible { background: var(--panel-2); }
+.row-menu button.danger, .row-menu button.danger .icon { color: var(--bad); }
+.row-menu button.danger { border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-sm) var(--radius-sm); margin-top: .25rem; }
 
 @media (min-width: 960px) {
   .chat-shell { grid-template-columns: clamp(264px, 22vw, 320px) minmax(0, 1fr); align-items: stretch; }
@@ -91,10 +99,11 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
         display: flex; flex-direction: column; gap: 0; position: relative; overflow: hidden; }
 
 @media (hover: hover) and (min-width: 960px) {
-  .thread-item { position: relative; }
-  .thread-item .thread-meta { padding-right: 5.25rem; }
-  .thread-item .thread-actions { position: absolute; right: .4rem; bottom: .4rem; }
-  .thread-item:not(:hover):not(:focus-within) .thread-actions { opacity: 0; }
+  /* The button waits for the pointer or the keyboard and takes the place of the time. */
+  .chat-sidebar .thread-item { position: relative; padding-right: .5rem; }
+  .thread-item .thread-act { position: absolute; top: .3rem; right: .3rem; }
+  .thread-item:not(:hover):not(:focus-within) .thread-act:not([aria-expanded="true"]) { opacity: 0; }
+  .thread-item:is(:hover, :focus-within) .thread-time { visibility: hidden; }
 }
 @media (max-width: 959px) {
   .chat-exit { width: 44px; height: 44px; flex: none; }
@@ -853,7 +862,8 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .chat-menu-pop .chat-menu-item { min-height: 44px; }
   .chat-new-wide { min-height: 44px; }
   .thread-link { min-height: 44px; justify-content: center; }
-  .thread-act { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; padding: 0; }
+  .thread-act { width: 44px; height: 44px; margin: -.3rem -.2rem -.3rem 0; }
+  .row-menu button { min-height: 44px; }
   .cc-chip { height: auto; min-height: 44px; }
   .cc-icon-chip { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; }
   .cc-send { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
@@ -870,6 +880,15 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .thread-top { display: flex; align-items: center; gap: .4rem; min-width: 0; }
 .thread-top .thread-title { flex: 1; min-width: 0; }
 .thread-time { flex: none; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.thread-time[data-state] { font-weight: 600; }
+.thread-time[data-state="running"] { color: var(--accent-text); }
+.thread-time[data-state="approval"] { color: var(--warn); }
+.thread-time[data-state="failed"] { color: var(--bad); }
+.sidebar-toggle { position: relative; }
+.sidebar-toggle.has-news::before { content: ""; position: absolute; top: .25rem; right: .25rem; width: .5rem; height: .5rem;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.chat-shell.sidebar-open .has-news::before { display: none; }
+@media (min-width: 960px) { .chat-shell:not(.history-folded) .has-news::before { display: none; } }
 .thread-dot { flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); }
 .thread-dot[data-state="running"] { animation: thread-pulse 1.4s ease-in-out infinite; }
 .thread-dot[data-state="approval"] { background: var(--warn); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warn) 30%, transparent); }
@@ -994,10 +1013,5 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .history-heading select, .thread-folder > summary, .thread-more { min-height: 44px; }
 }
 
-.thread-folder .thread-item { flex-wrap: wrap; }
-.thread-folder .thread-item .thread-meta { padding-right: 0; }
-.thread-folder .thread-item .thread-actions { position: static; flex-basis: 100%; justify-content: flex-end; opacity: 1; }
-.thread-folder .thread-actions[hidden] { display: none; }
-.thread-folder .thread-options { flex: none; }
 .thread-folder .thread-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box;
   -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

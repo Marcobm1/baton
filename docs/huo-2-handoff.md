@@ -62,8 +62,10 @@ Use a scratch data directory and fake providers. No credentials or real runs.
   also reproduced on unmodified #432. Initial Linux CI caught the places
   collision and task report selectors. All 22 focused checks passed locally
   after the fix. Both corrected PR heads passed CI. HX-03 ended with 71 passes.
-  Leaving the page during a pending delete timed out once and also on #432.
-  Keep these flaky cases separate from the desktop and phone sign-off.
+  Leaving the page during a pending delete timed out once and also on #432: it was
+  a real loss, not the test. The offline page's service worker took every request and one
+  sent while a page closes died with it, so the deleted chat came back. Fixed after HX-10
+  (`baton/pwa.py`, `noteDelete` in `chat-common.js`). Keep the other flaky cases separate from the desktop and phone sign-off.
 - No sanctioned production deployment or real provider check was part of this
   work. Record CI status and any real-device checks separately.
 

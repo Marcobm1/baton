@@ -152,9 +152,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): a chat deleted just before leaving the page came back; the service worker now takes page loads only, and the next chat page finishes a dropped delete.
 - 2026-12-21 (claude-code): HX-10, 11 and 14 in one change: one actions menu per row, `pinned_at`/`archived_at`, `total`/`archived` in the list API.
 - 2026-12-21 (claude-code): HX-09b: `chat_reviewed.py`, `/api/chat-threads/{id}/handoff`, stamp and request id on Continue in, the Handoff view; a mode change before the first message keeps its handoff; plan of what is left.
 - 2026-12-21 (codex): merged #434 and #435. HX-09 review draft, clipboard checks and idle test fix.
 - 2026-12-21 (codex): HX-03, project history, T3 attribution, handoff and follow-ups.
 - 2026-12-21 (codex): HX-02, shared space navigation and draft return tests. Keep machine places separate and scope task report assertions to main.
-- 2026-12-21 (codex): HX-01, [roadmap](docs/huo-2.md), chat disclosures and browser checks.

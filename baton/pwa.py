@@ -144,7 +144,17 @@ function offline() {
   });
 }
 
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (event) => {
+  // Only pages need this worker. Without this, every request goes through it, and one sent
+  // while a page closes (the last delete, a draft) dies with the page. Chrome and Edge know
+  // addRoutes; elsewhere it changes nothing.
+  if (event.addRoutes) {
+    event.waitUntil(event.addRoutes({
+      condition: { not: { requestMode: "navigate" } }, source: "network",
+    }).catch(() => {}));
+  }
+  self.skipWaiting();
+});
 self.addEventListener("activate", (event) => {
   // Clear anything a cache might hold (this worker never writes one).
   event.waitUntil(

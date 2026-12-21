@@ -448,6 +448,34 @@ SOFTWARE.
     });
   }
 
+  // Some browsers drop what a closing page sends (Safari and Firefox with a service worker), and
+  // the chat he deleted came back. So a delete in its five seconds is also noted on this device,
+  // and the next chat page finishes it. A tab that still offers Undo is waited for.
+  var LEFT_KEY = "huo-chat-delete";
+  function noteDelete(id, workers) {
+    try {
+      if (id) localStorage.setItem(LEFT_KEY, JSON.stringify({ id: id, workers: !!workers, at: Date.now() }));
+      else localStorage.removeItem(LEFT_KEY);
+    } catch (e) { /* silent: private mode; the delete goes out as the page closes, as before */ }
+  }
+  function notedDelete() {
+    try { return JSON.parse(localStorage.getItem(LEFT_KEY) || "null"); } catch (e) { return null; }
+  }
+  function finishNotedDelete(csrf) {
+    var left = notedDelete();
+    if (!left || !left.id) return;
+    hiddenThreads[left.id] = true;
+    setTimeout(function () {
+      var now = notedDelete();
+      if (!now || now.id !== left.id) { delete hiddenThreads[left.id]; threadsChanged(); return; }   // undone or done there
+      sendDelete(left.id, csrf, false, left.workers).catch(function () { return null; }).then(function () {
+        noteDelete("");
+        delete hiddenThreads[left.id];
+        threadsChanged();
+      });
+    }, Math.max(0, Math.min(UNDO_MS, left.at + UNDO_MS - Date.now())) + 1000);
+  }
+
   // AO-08: before Stop or Delete, a conversation with unfinished workers offers
   // "Also cancel N workers" (off by default: a worker's work goes on unless he ticks it).
   // Resolves {go, workers}; with no unfinished worker it resolves at once, asking nothing.
@@ -531,6 +559,7 @@ SOFTWARE.
       done = true;
       clearTimeout(timer);
       if (pendingDelete === entry) pendingDelete = null;
+      noteDelete("");
       delete hiddenThreads[o.id];
       if (o.onUndo) o.onUndo();
       threadsChanged();
@@ -543,6 +572,7 @@ SOFTWARE.
         if (pendingDelete === entry) pendingDelete = null;
         if (!leaving) ui.close();
         sendDelete(o.id, o.csrf, leaving, workers).then(function (r) {
+          noteDelete("");
           if (!r.ok) throw new Error("status " + r.status);
           delete hiddenThreads[o.id];
           if (o.onDeleted) o.onDeleted();
@@ -555,6 +585,7 @@ SOFTWARE.
       }
     };
     pendingDelete = entry;
+    noteDelete(o.id, workers);
     hiddenThreads[o.id] = true;
     timer = setTimeout(function () { entry.commit(false); }, UNDO_MS);
     if (o.onHide) o.onHide();
@@ -608,6 +639,7 @@ SOFTWARE.
     if (!shell || !listEl) return { refresh: function () {}, setActive: function () {}, closeDrawer: function () {} };
 
     var csrf = opts.csrf || "";
+    finishNotedDelete(csrf);
     var currentAgent = opts.agent || "local";
     var labels = opts.labels || {}, T = opts.T || {};
     var activeId = opts.activeId || "";

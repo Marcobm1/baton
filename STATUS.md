@@ -63,7 +63,7 @@ links:
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   [Checks](docs/task-notes.md#gn-106)
 - [ ] [GN-182] (Marco) Live check per agent: sibling folders, an approved command, a child process, a junction (after: GN-179, GN-180, GN-181)
-- [ ] [GN-213] (Marco) Decide: queue local tasks during a self-update verification instead of answering 503 (after: GN-212)
+- [ ] [GN-213] (Marco) Decide: queue local tasks during a self-update check instead of a 503 (after: GN-212)
   [Checks](docs/task-notes.md#gn-213)
 ### Agent security (SE)
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
@@ -72,7 +72,7 @@ links:
 - [ ] [GN-214] Forbid other sites from framing Huo
   [Checks](docs/task-notes.md#gn-214)
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-211] (Marco) Live check: an inbox issue, Allow on Telegram, Claude Code in the Docker sandbox, PR left open (after: GN-207)
+- [ ] [GN-211] (Marco) Live check: inbox issue, Allow on Telegram, Claude Code in the sandbox, PR left open (after: GN-207)
   [Checks](docs/task-notes.md#gn-211)
 ### Learn section (LE)
 - [ ] [LE-17] (Marco) Live check: run his course's blocks in the sandbox with Docker up (after: LE-07)

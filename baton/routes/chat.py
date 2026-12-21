@@ -1234,13 +1234,16 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         f"[Attached document: {p}]" for p in doc_paths]
     prompt_text = f"{clean}\n\n" + "\n".join(refs) if refs else clean
     prompt_text = prompt_text.strip()
-    first = not getattr(chat, "_notes_sent", True)
+    # HX-25: an agent's own command works only at the very start of the message, so what goes
+    # before his first one (notes, an earlier conversation) waits for the next.
+    command = not cap and chat.is_command(clean) if hasattr(chat, "is_command") else False
+    first = not getattr(chat, "_notes_sent", True) and not command
     if first and body.get("notes") is not False:
         # Only what the owner saved himself is in the block; the page shows his message without it.
         key, label = getattr(chat, "_notes_folder", ("", ""))
         block = await asyncio.to_thread(ctx.notes.block, key, label)
         prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
-    carry = getattr(chat, "_carry", "")
+    carry = "" if command else getattr(chat, "_carry", "")
     if carry:
         # A new session after a change of mode (GN-46): what was said before, once.
         prompt_text = f"{carry}\n\n{prompt_text}"
@@ -1263,8 +1266,9 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
             outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths) + len(doc_paths))
     except (ChatError, QueueError, GoalError) as exc:
         raise _agent_error(ctx, exc) from exc
-    chat._notes_sent = True       # with the notes or, if the owner turned them off, without: never later
-    chat._carry = ""
+    if not command:
+        chat._notes_sent = True   # with the notes or, if the owner turned them off, without: never later
+        chat._carry = ""
     tid = getattr(chat, "_thread_id", "")
     if tid and outcome == "started":
         await asyncio.to_thread(

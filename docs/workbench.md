@@ -12,7 +12,7 @@ colours stay: they are Huo's own, chosen by him.
 | HX-21 | Commit, push, pull and pull request from the panel | Git actions | Done |
 | HX-23 | Terminals in the folder | Terminal drawer | Done |
 | HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | |
-| HX-25 | "/" for commands and "@" for files in the message | Composer menus | |
+| HX-25 | "/" for commands and "@" for files in the message | Composer menus | Done |
 
 ## The panel (HX-20)
 
@@ -137,3 +137,24 @@ Differences with T3 Code: no split view inside the drawer, no saved "Run" script
 
 Code: `baton/terminals.py`, `baton/routes/terminals.py`, `static/workbench-terminal.js`. Tests:
 `tests/test_hx23_terminal.py`, with a real shell on Linux and on Windows.
+
+## "/" and "@" in the message (HX-25)
+
+- **"/" at the start** lists what Huo can do in this chat (model, folder, mode, new, compact, fork,
+  aside, continue with another agent, handoff, goal, notes, changes, files, terminal) and then the
+  agent's own commands and skills. One of Huo's presses the button that already does it, so there
+  is one way of doing each thing and one that is not possible now is not listed. One of the
+  agent's is written in the message, which he completes and sends.
+- **"@"** lists the files and folders of the conversation's folder and writes the path.
+- Up and Down, Enter or Tab to pick, Escape to go on writing. If nothing matches, Enter sends.
+
+The agent's list comes from the agent: `commands` in Claude Code's answer to `initialize`, Codex's
+`skills/list` (written `$name`) and `available_commands_update` of OpenCode and Gemini. The last
+one of each agent in each folder is kept, so it appears from the second conversation on. An agent
+runs its command only at the very start of the message, so the notes that go before his first
+message wait for the next one.
+
+Differences with T3 Code: "@" does not list other conversations.
+
+Code: `baton/chat_commands.py`, `static/composer-menu.js`. Tests: `tests/test_hx25_composer_menu.py`.
+Not tried with a real Claude Code or Codex.

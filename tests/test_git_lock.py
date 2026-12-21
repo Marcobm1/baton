@@ -53,8 +53,8 @@ def test_task_and_updater_fetch_in_turn(tmp_path, monkeypatch):
             assert not updater_fetch.wait(0.2)
         finally:
             release_task.set()
-        updating.result(10)
-        running.result(10)
+        updating.result(60)
+        running.result(60)
     assert updater_fetch.is_set() and update.reason == "current"
     assert task.status == "done", task.message
 

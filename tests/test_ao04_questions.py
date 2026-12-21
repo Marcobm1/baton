@@ -97,7 +97,9 @@ def test_timed_out_with_a_default_and_without_one(tmp_path, quick):
         assert task_questions.ask("Which?", ["A", "B"], "B", 0.4, folder=env[outbox.ENV]) == ("default", "B")
         assert task_questions.ask("Free?", [], "", 0.4, folder=env[outbox.ENV]) == ("pending", "")
         assert time.monotonic() - started < 3
-        time.sleep(0.1)
+        end = time.time() + 10                     # a slow computer sees the second one later
+        while [q["state"] for q in task.questions] != ["expired", "expired"] and time.time() < end:
+            time.sleep(0.02)
         assert [q["state"] for q in task.questions] == ["expired", "expired"]
         late = task_questions.answer(task.id, task.questions[0]["id"], "A")
     assert late == task_questions.CLOSED

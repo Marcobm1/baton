@@ -49,6 +49,7 @@ from .agent_chat import (
 )
 from . import worker_requests
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
+from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_context import ContextState
 from .chat_plan import PlanState
@@ -128,7 +129,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange):
+class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -280,6 +281,19 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
             self.emit("notice", key="ag_resumed", session=sid[:12])
         elif forked:
             self.emit("notice", key="ag_forked", session=self.resume_id[:12])
+        if not self.read_only:
+            threading.Thread(target=self._ask_skills, daemon=True).start()     # the chat does not wait for it
+
+    def _ask_skills(self) -> None:
+        """HX-25: the skills Codex finds for this folder (`skills/list`), for the "/" menu."""
+        try:
+            res = self.client.request("skills/list", {"cwds": [self.session_cwd or str(self.folder)]}, SETTINGS_TIMEOUT)
+        except AcpError as exc:
+            _log.info("Codex did not list its skills (%s)", type(exc).__name__)
+            return
+        found = res.get("data") if isinstance(res, dict) else None
+        self.offer_commands([skill for entry in found or [] if isinstance(entry, dict)
+                             for skill in entry.get("skills") or []])
 
     # ----------------------------------------------------------- settings
     def _apply_settings(self, model: str, effort: str) -> dict:

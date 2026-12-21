@@ -259,6 +259,9 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
                        padding: .55rem .65rem .45rem; box-shadow: var(--shadow);
                        transition: border-color .15s ease; }
 .chat-input.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); }
+/* The box itself is what lights up; a second ring inside it said the same thing twice. */
+.chat-input.composer:has(textarea:focus) { border-color: var(--accent); }
+:root.paper-night .chat-input.composer textarea:focus { outline: 0; box-shadow: none; }
 .chat-input.composer .attach-bar { border: 0; padding: .1rem .15rem .25rem; background: transparent; }
 .chat-input.composer textarea { width: 100%; min-width: 0; min-height: 2.2rem; max-height: 12rem;
                                 resize: none; border: 0; outline: 0; background: transparent;

@@ -204,6 +204,9 @@ def main() -> None:
                             "claude_code_version": "2.1.331",
                             "current_permission_mode": pmode,
                             "account": {"email": "SECRET_CLAUDE_EMAIL@example.com"},
+                            "commands": [
+                                {"name": "ship", "description": "Test,\n commit and open the PR", "argumentHint": ""},
+                                {"name": "clear", "description": "Clear"}, {"name": "bad name"}, "odd"],
                         },
                     },
                 })

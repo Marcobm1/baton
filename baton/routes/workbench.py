@@ -17,7 +17,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import git_actions, workbench
+from .. import chat_commands, git_actions, workbench
+from ..agent_chat import CHAT_AGENTS
 from ..commit_writer import Writer
 from ..github import GitHubError
 from ..workbench import WorkbenchError
@@ -86,9 +87,20 @@ async def files(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
 
 
 @router.get("/api/workbench/search")
-async def search(folder: str = FOLDER, q: str = Query("", max_length=200), ctx: AppContext = CTX):
+async def search(folder: str = FOLDER, q: str = Query("", max_length=200), folders: bool = False,
+                 ctx: AppContext = CTX):
     where = await folder_of(ctx, folder)
-    return private({"files": await answer(ctx, names.search, where, q)})
+    return private({"files": await answer(ctx, names.search, where, q, 40, folders)})
+
+
+@router.get("/api/workbench/commands")
+async def commands(folder: str = FOLDER, agent: str = Query("", max_length=40), ctx: AppContext = CTX):
+    """HX-25: the commands and skills this agent last said it has in this folder."""
+    if agent not in CHAT_AGENTS:
+        raise HTTPException(404, ctx.t["wb_err_path"])
+    await folder_of(ctx, folder)
+    found = await asyncio.to_thread(chat_commands.kept, ctx.settings.data_dir, agent, folder)
+    return private({"sign": "$" if agent == "codex" else "/", "commands": found})
 
 
 @router.get("/api/workbench/file")

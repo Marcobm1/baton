@@ -1,0 +1,188 @@
+// HX-25: "/" and "@" in the message box, as T3 Code has them. "/" at the start lists what Huo
+// can do here (each one presses the button that already does it) and the agent's own commands
+// and skills; "@" lists the files and folders of the conversation's folder.
+(() => {
+  const box = document.querySelector("[data-chat-root] [data-text]"), form = box?.form;
+  const folder = document.querySelector("[data-oc-folder]"), root = document.querySelector("[data-chat-root]");
+  const strings = JSON.parse(document.getElementById("wb-strings")?.textContent || "null");
+  if (!box || !form || !folder || !strings) return;
+  const t = key => strings["wb_" + key] || key;
+  const agent = root.dataset.agent;
+
+  // name, more words that find it, icon, the button that does it.
+  const press = selector => () => document.querySelector(selector);
+  const last = selector => () => [...document.querySelectorAll(selector)].at(-1);
+  const OWN = [
+    ["model", "modelo effort esfuerzo", "sliders", press('[data-cc-chip="model"]')],
+    ["agent", "agente claude codex", "person", press('[data-cc-chip="agent"]')],
+    ["folder", "carpeta project proyecto", "folder", press('[data-cc-chip="folder"]')],
+    ["mode", "permisos permissions confirm", "check", press('[data-cc-chip="mode"]')],
+    ["new", "clear limpiar nueva", "plus", press("[data-new]")],
+    ["compact", "compactar context contexto", "archive", press("[data-ctx-compact]")],
+    ["fork", "bifurcar branch", "branch", last("[data-msg-fork]")],
+    ["aside", "btw side aparte", "quote", press("[data-ask-aside]")],
+    ["continue", "seguir otro agente", "right", press("[data-continue-in]")],
+    ["handoff", "relevo review", "send", press("[data-chat-review]")],
+    ["goal", "objetivo", "pin", press('[data-cc-chip="goal"]')],
+    ["notes", "notas", "edit", press('[data-cc-chip="notes"]')],
+    ["resume", "retomar session sesion", "undo", press('[data-cc-chip="resume"]')],
+    ["changes", "cambios diff git commit push pr", "diff", () => window.HuoPanel && {click: () => window.HuoPanel.open("changes")}],
+    ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
+    ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],
+  ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name), sign: "/"}));
+
+  const list = document.createElement("div");
+  list.id = "composer-menu";
+  list.className = "composer-menu";
+  list.setAttribute("role", "listbox");
+  list.hidden = true;
+  form.append(list);
+  box.setAttribute("aria-autocomplete", "list");
+  box.setAttribute("aria-controls", list.id);
+
+  let items = [], at = 0, open = null, closed = "", turn = 0, timer = 0;
+  let offered = {key: "", commands: [], sign: "/"};
+
+  // What he is writing right before the caret: {kind, query, from}.
+  function trigger() {
+    if (box.disabled || box.selectionStart !== box.selectionEnd) return null;
+    const before = box.value.slice(0, box.selectionStart);
+    const found = before.match(/(^|\s)([/@$])([^\s/@][^\s@]*|)$/);
+    if (!found) return null;
+    const from = before.length - found[3].length - 1, sign = found[2];
+    if (sign === "$" && agent !== "codex") return null;
+    return {kind: sign === "@" ? "file" : "command", sign, query: found[3].toLowerCase(), from, first: from === 0};
+  }
+
+  async function theirs() {
+    const key = folder.value;
+    if (offered.key === key) return offered.commands;
+    offered = {key, commands: [], sign: "/"};
+    try {
+      const response = await fetch("/api/workbench/commands?" + new URLSearchParams({folder: key, agent}), {cache: "no-store"});
+      if (!response.ok) return [];
+      const got = await response.json();
+      if (offered.key === key) offered = {key, sign: got.sign, commands: got.commands.map(c => ({...c, sign: got.sign, icon: "at", theirs: true}))};
+    } catch { offered.key = ""; /* silent: Huo's own are listed; the next "/" asks again */ }
+    return offered.commands;
+  }
+  function matching(all, query) {
+    const rank = c => {
+      const name = c.name.toLowerCase();
+      if (name.startsWith(query)) return 0;
+      if (name.includes(query)) return 1;
+      return (c.words || "").split(" ").some(w => w.startsWith(query)) ? 2 : -1;
+    };
+    return all.map((c, i) => [rank(c), i, c]).filter(r => r[0] >= 0).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(r => r[2]);
+  }
+  // A button that is not there now (no conversation yet, no terminal) is not offered.
+  const usable = c => { const el = c.find(); return el && !el.hidden && !el.disabled; };
+
+  function look() {
+    const now = trigger();
+    clearTimeout(timer);
+    if (!now) { closed = ""; hide(); return; }
+    const mark = now.sign + now.from;
+    if (closed === mark) return;                         // he pressed Escape on this one
+    if (closed) closed = "";
+    const mine = ++turn;
+    open = now;
+    if (now.kind === "command") {
+      const own = now.first && now.sign === "/" ? OWN.filter(usable) : [];
+      const draw = () => show([...matching(own, now.query), ...matching(offered.commands, now.query)], t("cmd_none"));
+      if (offered.key === folder.value) draw(); else { if (own.length) draw(); theirs().then(() => { if (mine === turn && open) draw(); }); }
+      return;
+    }
+    timer = setTimeout(async () => {
+      try {
+        const response = await fetch("/api/workbench/search?" + new URLSearchParams({folder: folder.value, q: now.query, folders: "1"}), {cache: "no-store"});
+        const data = await response.json();
+        if (mine !== turn || !open) return;
+        if (!response.ok) { hide(); return; }
+        show(data.files.slice(0, 20).map(path => ({path, icon: path.endsWith("/") ? "folder" : "file"})), t("nothing"));
+      } catch { if (mine === turn) hide(); /* silent: he goes on writing the name himself */ }
+    }, items.length ? 90 : 0);
+  }
+  function show(next, none) {
+    items = next;
+    at = 0;
+    list.hidden = false;
+    list.replaceChildren(...items.map((item, i) => {
+      const row = document.createElement("div");
+      row.id = "composer-menu-" + i;
+      row.className = "composer-menu-row";
+      row.setAttribute("role", "option");
+      const name = document.createElement("span"), about = document.createElement("span");
+      name.className = "composer-menu-name";
+      about.className = "composer-menu-about";
+      if (item.path) {
+        const bare = item.path.replace(/\/$/, ""), cut = bare.lastIndexOf("/") + 1;
+        name.textContent = bare.slice(cut);
+        about.textContent = bare.slice(0, cut).replace(/\/$/, "");
+      } else {
+        name.textContent = item.sign + item.name;
+        about.textContent = item.about;
+      }
+      row.append(window.HuoIcon.el(item.icon), name, about);
+      row.addEventListener("pointerdown", event => event.preventDefault());        // the box keeps the focus
+      row.addEventListener("click", () => choose(item));
+      row.addEventListener("pointermove", event => { if (event.pointerType === "mouse" && at !== i) mark(i); });
+      return row;
+    }));
+    if (!items.length) {
+      const row = document.createElement("div");
+      row.className = "composer-menu-none";
+      row.textContent = none;
+      list.append(row);
+    }
+    mark(0);
+  }
+  function mark(i) {
+    at = i;
+    list.querySelectorAll("[role=option]").forEach((row, n) => row.setAttribute("aria-selected", String(n === at)));
+    const row = list.children[at];
+    if (!items.length) { box.removeAttribute("aria-activedescendant"); return; }
+    box.setAttribute("aria-activedescendant", row.id);
+    row.scrollIntoView({block: "nearest"});
+  }
+  function hide() {
+    turn++;
+    open = null;
+    items = [];
+    if (list.hidden) return;
+    list.hidden = true;
+    list.replaceChildren();
+    box.removeAttribute("aria-activedescendant");
+  }
+  function write(text) {
+    box.setRangeText(text, open.from, box.selectionStart, "end");
+    hide();
+    box.dispatchEvent(new Event("input", {bubbles: true}));
+  }
+  function choose(item) {
+    if (item.path) { write((/\s/.test(item.path) ? `@"${item.path}"` : "@" + item.path) + " "); return; }
+    if (item.theirs) { write(item.sign + item.name + " "); return; }
+    write("");
+    item.find()?.click();
+  }
+
+  box.addEventListener("input", look);
+  box.addEventListener("click", look);
+  box.addEventListener("blur", hide);
+  folder.addEventListener("change", hide);
+  document.addEventListener("selectionchange", () => {
+    if (open && document.activeElement === box && (trigger()?.from ?? -1) !== open.from) hide();
+  });
+  // Before the box's own Enter, which would send the message.
+  form.addEventListener("keydown", event => {
+    if (event.target !== box || list.hidden || event.isComposing) return;
+    const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    const pick = (event.key === "Enter" || event.key === "Tab") && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (event.key === "Escape") { closed = open.sign + open.from; hide(); }
+    else if (step && items.length) mark((at + step + items.length) % items.length);
+    else if (pick && items.length) choose(items[at]);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+})();

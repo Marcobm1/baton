@@ -999,6 +999,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-21 (baton status compact)
 
 ### Done recently
+- 2026-12-21: HX-22: go back to before a message, with the files the agent changed if he wants ([docs](docs/workbench.md#going-back-hx-22)).
 - 2026-12-21: HX-20: a side panel in the chat with the folder's changes and files, as T3 Code has ([docs](docs/workbench.md)).
 - 2026-12-21: HX-16: long chats open in under half the time ([measures](docs/huo-2-handoff.md#hx-16--long-chats)).
 - 2026-12-21: [Huo 2.0](docs/huo-2.md) starts with a quieter chat composer and optional prompt ideas.
@@ -1010,6 +1011,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 
 ### Log
+- 2026-12-21 (claude-code): HX-15: `sayWhere` in `agents-chat.js`; shorter queue help, "Trabajo" in the Spanish menu.
 - 2026-12-21 (claude-code): HX-12: `chat_approvals.needs_items`, one badge per place, `HuoNeeds.viewing`; the "Later" menu fix of #343.
 - 2026-12-21 (claude-code): HX-13: `.has-thread`, `also` in a composer chip, `answerAction`.
 - 2026-12-21 (claude-code): a chat deleted just before leaving the page came back; the service worker now takes page loads only, and the next chat page finishes a dropped delete.

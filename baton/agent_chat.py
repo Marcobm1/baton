@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__
+from . import __version__, chat_commands
 from .ping import _NO_WINDOW, agent_env, find_agy
 from .proc import attach_job, close_job, kill_tree
 from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, find_opencode
@@ -67,6 +67,7 @@ from .chat_approvals import AGENT_LABELS
 from .egress import EgressError, EgressGateway, EgressRoute, confirm_hosts
 from .chat_documents import is_own_upload
 from .chat_goal import GoalState
+from .chat_commands import OfferedCommands
 from .chat_context import COMPACT_COMMAND, ContextState
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
@@ -345,7 +346,7 @@ class Permission:
 
 
 @dataclass
-class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange):
+class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands):
     # ACP has no system prompt: how to hand the owner a step (CH-06) goes at the end of
     # the first message of a new session instead.
     steps_in_prompt = True
@@ -593,6 +594,7 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange)
         elif kind == "available_commands_update":
             listed = u.get("availableCommands")
             self.commands = {str(c.get("name")) for c in listed if isinstance(c, dict)} if isinstance(listed, list) else set()
+            self.offer_commands(listed)
 
     def _plan_tool_call(self, u: dict) -> bool:
         """Gemini keeps its plan with a tool call instead of a `plan` update. Read the
@@ -779,6 +781,11 @@ class AgentChats:
         """A goal stops when the agent's quota window is nearly used up (CH-05)."""
         if self.quota_left is not None:
             chat.goal_quota = lambda: self.quota_left(chat.agent, chat.model)
+
+    def _keep_commands(self, chat: Any, agent: str, folder_key: str) -> None:
+        """HX-25: the agent's own commands and skills, kept for the "/" menu."""
+        if self.data_dir is not None and folder_key:
+            chat.on_commands = lambda items: chat_commands.keep(self.data_dir, agent, folder_key, items)
 
     def _attach_chat_notifier(self, chat: Any) -> None:
         """One Telegram line when a long turn, a goal or the usage limit ends (GN-158),
@@ -1180,6 +1187,7 @@ class AgentChats:
             chat.egress_route = route
             chat.open_web = open_web and isolated
             if not aside:
+                self._keep_commands(chat, agent, folder_key)
                 # An aside asks nobody anything and its turns are not the chat's: no Telegram.
                 self._attach_permission_notifier(chat)
                 self._attach_chat_notifier(chat)

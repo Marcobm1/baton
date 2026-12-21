@@ -376,13 +376,15 @@ class Names:
                 break
         return out[:MAX_NAMES]
 
-    def search(self, folder: Path, query: str, limit: int = 40) -> list[str]:
-        """Names that hold the letters of `query` in order; the closest first."""
+    def search(self, folder: Path, query: str, limit: int = 40, folders: bool = False) -> list[str]:
+        """Names that hold the letters of `query` in order; the closest first. A folder ends in "/"."""
         q = query.strip().lower().replace("\\", "/")[:200]
         names = self.all(folder)
+        if folders:
+            names = [*names, *{n[:i + 1] for n in names for i, c in enumerate(n) if c == "/"}]
         if not q:
-            return sorted(names, key=lambda n: (n.count("/"), n.lower()))[:limit]
-        scored = [(s, n) for n in names if (s := score(n.lower(), q)) is not None]
+            return sorted(names, key=lambda n: (n.rstrip("/").count("/"), n.lower()))[:limit]
+        scored = [(s, n) for n in names if (s := score(n.rstrip("/").lower(), q)) is not None]
         return [n for _s, n in sorted(scored, key=lambda x: (x[0], len(x[1]), x[1]))[:limit]]
 
 

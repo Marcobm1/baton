@@ -121,6 +121,10 @@ def main() -> None:
             thread_settings["model"] = params.get("model") or thread_settings["model"]
             send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id},
                   "model": thread_settings["model"], "reasoningEffort": thread_settings["effort"]}})
+        elif method == "skills/list":
+            send({"jsonrpc": "2.0", "id": rid, "result": {"data": [{"cwd": params["cwds"][0], "errors": [], "skills": [
+                {"name": "review-docs", "description": "Long", "shortDescription": "Reads the docs", "enabled": True},
+                {"name": "off", "description": "Switched off", "enabled": False}]}]}})
         elif method == "model/list":
             send({"jsonrpc": "2.0", "id": rid, "result": {"data": [
                 {"id": "gpt-6.2-astra", "model": "gpt-6.2-astra", "defaultReasoningEffort": "low"},

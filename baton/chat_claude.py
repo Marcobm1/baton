@@ -53,6 +53,7 @@ from .agent_chat import (
 )
 from .chat_documents import is_own_upload
 from . import chat_fork, chat_questions, worker_requests
+from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
@@ -259,7 +260,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange):
+class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -355,6 +356,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         pmode = str(resp.get("current_permission_mode") or "")
         if pmode in _BYPASS_MODES and not (self.mode == "full" and self.isolated):
             raise AcpError(f"Claude Code kept unsafe permission mode '{pmode}'.")
+        self.offer_commands(resp.get("commands"))
         if self.resume_id and (self.fork or self.read_only):
             # A fork (GN-164) gets its own session id with its first answer; the
             # original session is not this conversation's and is never recorded here.

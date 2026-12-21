@@ -589,6 +589,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_OPENCODE_DB` | `~/.local/share/opencode/opencode.db` | OpenCode's database (tokens spent; read-only). |
 | `BATON_OPENCODE_GO_KEY` | — | Optional: your OpenCode Go key, used to read quota for the dashboard and Huo admission. Type it yourself. |
 | `BATON_ACCESS_KEY` | — | Optional (recommended when running local agents): locks the web UI and API behind a 30-day signed `HttpOnly` session cookie so local processes on `127.0.0.1` cannot call Baton endpoints. `/healthz` stays open. |
+| `BATON_BROWSER_BIN` | Edge, Chrome or Chromium | Browser that opens a page of this computer for the chat's Web tab ([docs](docs/workbench.md#a-page-of-the-pc-hx-24)). |
 | `BATON_TERMINAL` | `1` | Terminals of this computer in the chat ([docs](docs/workbench.md#the-terminal-hx-23)); they also need `BATON_ACCESS_KEY`. `0` turns them off. |
 | `BATON_TELEGRAM_BOT_TOKEN`, `BATON_TELEGRAM_CHAT_ID` | — | Optional Telegram Bot credentials for machine alerts and finished/failed task notices. |
 | `BATON_TELEGRAM_APPROVALS` | `1` | Allow once / Deny buttons on Telegram approval reminders, read by outbound long polling ([docs](docs/telegram-approvals.md)). `0` = reminder only. |

@@ -28,6 +28,7 @@ from typing import Any
 import psutil
 
 from .ping import agent_env
+from .sse import Bell
 
 log = logging.getLogger(__name__)
 
@@ -218,7 +219,7 @@ class Terminal:
         self.ended = False
         self._chunks: list[str] = []
         self._start = self.end = 0
-        self._more = threading.Condition()
+        self._more, self.bell = threading.Condition(), Bell()
         self._sizing, self._freed = threading.Lock(), False
         self._writes: queue.Queue[str | None] = queue.Queue(MAX_QUEUED)
         try:
@@ -243,6 +244,7 @@ class Terminal:
                 while self.end - self._start > MAX_KEPT and len(self._chunks) > 1:
                     self._start += len(self._chunks.pop(0))
                 self._more.notify_all()
+            self.bell.ring()
         self._finish()
         with self._sizing:
             self._freed = True
@@ -267,6 +269,7 @@ class Terminal:
         with self._more:
             self.ended = True
             self._more.notify_all()
+        self.bell.ring()
 
     def since(self, position: int, wait: float) -> tuple[int, str, bool]:
         """(where the text starts, the text, whether it ended). A position it no longer has
@@ -323,6 +326,8 @@ class Terminals:
         with self._lock:
             if sum(not t.ended for t in self._all.values()) >= MAX_TERMINALS:
                 raise TerminalError("term_many")
+            for old in sorted((t for t in self._all.values() if t.ended), key=lambda t: t.created)[:-MAX_TERMINALS]:
+                del self._all[old.id]            # what they printed is not kept for ever
             used = {t.number for t in self._all.values() if t.folder_key == key}
             number = next(n for n in range(1, len(used) + 2) if n not in used)
             terminal = Terminal(key, folder, number, cols, rows, self._open)

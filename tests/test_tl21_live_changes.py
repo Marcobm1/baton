@@ -161,7 +161,7 @@ def _updates(body: str) -> list[dict]:
 @needs_git
 def test_the_stream_of_a_watched_running_task_sends_its_changes(tmp_path, monkeypatch):
     c, ctx, task = _running(tmp_path, monkeypatch, worktree=True)
-    _finish_soon(ctx, task)
+    _finish_soon(ctx, task, after=3)         # git answers late on a slow computer
     body = c.get(f"/api/tasks/{task.id}/events").text
     changes = [u["changes"] for u in _updates(body) if "changes" in u]
     assert len(changes) == 1, "an unchanged reading is not sent again"

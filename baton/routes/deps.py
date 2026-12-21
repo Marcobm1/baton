@@ -39,6 +39,7 @@ from ..ranking import Ranking
 from ..task_store import Task, TaskStore
 from ..terminals import Terminals
 from ..townhall_bridge import TownHallService
+from ..web_view import WebViews
 from ..worktree_cleanup import WorktreeCleanup
 
 _log = logging.getLogger(__name__)
@@ -71,6 +72,7 @@ class AppContext:
     chat_history: ChatHistory
     checkpoints: Checkpoints
     terminals: Terminals
+    web_views: WebViews
     townhall: TownHallService
     ranking: Ranking
     runner: Any

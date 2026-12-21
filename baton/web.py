@@ -82,6 +82,7 @@ from .task_inbox import TaskInbox
 from .task_models import catalog
 from .telegram_approvals import TelegramApprovals
 from .terminals import Terminals
+from .web_view import WebViews
 from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
@@ -254,6 +255,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # HX-22: how a chat's folder was before and after each turn, to go back to one.
     checkpoints = agent_chats.checkpoints = Checkpoints(settings.data_dir)
     terminals = Terminals()
+    web_views = WebViews()
     # GN-139: Allow once / Deny from the Telegram reminder (outbound long polling only).
     telegram_approvals = None
     if settings.telegram_approvals and notifier.telegram_ready:
@@ -573,6 +575,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         chat_history=chat_history,
         checkpoints=checkpoints,
         terminals=terminals,
+        web_views=web_views,
         townhall=townhall_svc,
         orchestration=orchestration,
         ranking=ranking,
@@ -734,6 +737,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
         await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
+        await asyncio.to_thread(web_views.close_all)     # nor the browser behind the web view
         await asyncio.to_thread(agent_chats.close_all)   # no OpenCode left behind
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)

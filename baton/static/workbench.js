@@ -22,14 +22,16 @@ export function iconButton(name, label, run) {
   if (run) button.addEventListener("click", run);
   return button;
 }
-export async function ask(path, values, options = {}) {
-  const query = new URLSearchParams(values);
-  const response = await fetch("/api/workbench/" + path + "?" + query,
-    {credentials: "same-origin", cache: "no-store", ...options});
+async function answer(url, options) {
+  const response = await fetch(url, {credentials: "same-origin", cache: "no-store", ...options});
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : t("failed"));
+  if (!response.ok) throw Object.assign(new Error(typeof data.detail === "string" ? data.detail : t("failed")), {status: response.status});
   return data;
 }
+export const ask = (path, values, options = {}, group = "workbench") =>
+  answer("/api/" + group + "/" + path + "?" + new URLSearchParams(values), options);
+ask.post = (path, body, csrf) => answer("/api/" + path, {method: "POST", body: JSON.stringify(body),
+  headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf}});
 function saved(key, fallback) {
   try { return JSON.parse(localStorage.getItem("huo-panel-" + key)) ?? fallback; } catch { return fallback; }
 }
@@ -390,6 +392,25 @@ if (document.querySelector("[data-terminal-toggle]")) surface("terminal", {title
     close() { view?.hide(); },
   };
 }});
+
+// --------------------------------------------------------------- Web view
+// HX-24: a page of the PC. Its file loads the first time.
+let webAsked = "";
+surface("web", {title: t("web"), icon: "globe", mount(body) {
+  let view = null, shown = false;
+  const here = new URL(import.meta.url);
+  import(new URL("workbench-web.js" + here.search, here).href).then(({mount}) => {
+    view = mount(body, {make, iconButton, failure, ask, t, folder: panel.folder, sheet: () => panel.sheet(), close: () => panel.close()});
+    if (shown) view.show(webAsked);
+    webAsked = "";
+  }).catch(error => body.append(failure(t("failed"))) || console.warn("Web view failed to load:", error?.name));
+  return {
+    show() { shown = true; view?.show(webAsked); if (view) webAsked = ""; },
+    hide() { shown = false; view?.hide(); },
+    close() { view?.close(); },
+  };
+}});
+document.addEventListener("huo:web", event => { webAsked = event.detail; window.HuoPanel.open("web"); });
 
 // ---------------------------------------------------------------- Changes
 surface("changes", {title: t("changes"), icon: "diff", mount(body) {

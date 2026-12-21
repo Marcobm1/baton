@@ -1,3 +1,26 @@
+/*! Project grouping adapted from T3 Code (pingdotgg/t3code, b379a187).
+MIT License
+
+Copyright (c) 2026 T3 Tools Inc.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
 // Shared by local model chat and agents chat:
 //  - Safe Markdown (code blocks with copy bar, tables, blockquotes, rules, lists, inline formatting)
 //  - Sticky auto-scroll with floating jump-to-bottom button
@@ -706,6 +729,82 @@
     var localState = {};      // id -> state the page itself knows (a local model's turn runs in the page)
     function stateOf(th) { return localState[th.id] || th.state || ""; }
 
+    var grouping = document.querySelector("[data-history-view]");
+    var viewKey = "huo-history-view";
+    var folded = new Set(), expanded = new Set();
+    if (grouping) {
+      try {
+        if (localStorage.getItem(viewKey) === "project") grouping.value = "project";
+      } catch (e) { /* silent: no storage, use the chronological view */ }
+      grouping.addEventListener("change", function () {
+        try { localStorage.setItem(viewKey, grouping.value); }
+        catch (e) { /* silent: keep this choice for the current page */ }
+        render(lastThreads);
+      });
+    }
+
+    // Adapted from T3 Code, apps/web/src/components/Sidebar.logic.ts,
+    // groupSidebarThreadsByProject. Huo has one folder key per thread.
+    function groupSidebarThreadsByProject(threads) {
+      var folderByProject = new Map();
+      for (var thread of threads) {
+        var key = thread.folder_key || "";
+        if (!folderByProject.has(key)) {
+          folderByProject.set(key, { key: key, threads: [],
+            label: key ? (thread.folder_label || key) : grouping.dataset.unassigned });
+        }
+        folderByProject.get(key).threads.push(thread);
+      }
+      return Array.from(folderByProject.values());
+    }
+
+    function renderProjects(threads, appendThread) {
+      var searching = !!(searchEl && searchEl.value.trim());
+      var folders = groupSidebarThreadsByProject(threads);
+      var names = new Set(), duplicates = new Set();
+      folders.forEach(function (folder) {
+        if (names.has(folder.label)) duplicates.add(folder.label);
+        names.add(folder.label);
+      });
+      folders.forEach(function (folder) {
+        var key = folder.key;
+        var section = document.createElement("details");
+        section.className = "thread-folder";
+        section.open = searching || !folded.has(key);
+        section.addEventListener("toggle", function () {
+          if (searching || !section.isConnected) return;
+          if (section.open) folded.delete(key); else folded.add(key);
+        });
+        var header = section.appendChild(document.createElement("summary"));
+        var name = header.appendChild(document.createElement("span"));
+        name.textContent = duplicates.has(folder.label) && key ? key : folder.label;
+        name.title = key || folder.label;
+        header.appendChild(document.createElement("small")).textContent = folder.threads.length;
+        var extra = [];
+        folder.threads.forEach(function (th, index) {
+          var row = appendThread(th, section);
+          if (!searching && index >= 3 && !row.dataset.state && th.id !== activeId) extra.push(row);
+        });
+        if (extra.length) {
+          var more = section.appendChild(document.createElement("button"));
+          more.type = "button";
+          more.className = "thread-more";
+          function updatePreview() {
+            var show = expanded.has(key);
+            more.setAttribute("aria-expanded", String(show));
+            more.textContent = show ? grouping.dataset.less : grouping.dataset.more.replace("{n}", extra.length);
+            extra.forEach(function (row) { row.hidden = !show; });
+          }
+          more.addEventListener("click", function () {
+            if (expanded.has(key)) expanded.delete(key); else expanded.add(key);
+            updatePreview();
+          });
+          updatePreview();
+        }
+        listEl.appendChild(section);
+      });
+    }
+
     function render(threads) {
       listEl.innerHTML = "";
       lastThreads = threads || [];
@@ -738,19 +837,10 @@
         listEl.appendChild(box);
         return;
       }
-      var lastGroup = "";
       var seenMap = readSeen();
-      threads.forEach(function (th) {
+      var byProject = grouping && grouping.value === "project";
+      function appendThread(th, target) {
         if (th.id === activeId) { markSeen(th, false); seenMap = readSeen(); }
-        var group = dayGroup(th.updated_at);
-        if (group !== lastGroup) {
-          lastGroup = group;
-          var head = document.createElement("div");
-          head.className = "thread-group";
-          head.dataset.group = group;
-          head.textContent = labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1];
-          listEl.appendChild(head);
-        }
         var state = stateOf(th);
         if (!state && isUnread(th, seenMap)) state = "unread";
         var item = document.createElement("div");
@@ -784,7 +874,7 @@
         top.appendChild(when);
         var meta = document.createElement("span");
         meta.className = "thread-meta small muted";
-        var sub = [shortAgent(th.agent), th.folder_label || th.model].filter(Boolean).join(" · ");
+        var sub = [shortAgent(th.agent), byProject ? th.model : (th.folder_label || th.model)].filter(Boolean).join(" · ");
         meta.textContent = sub;
         link.appendChild(top);
         link.appendChild(meta);
@@ -870,8 +960,49 @@
         actions.appendChild(ren);
         actions.appendChild(del);
         item.appendChild(link);
+        if (byProject) {
+          var toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "thread-act thread-options";
+          toggle.title = grouping.dataset.actions + ": " + title.textContent;
+          toggle.setAttribute("aria-label", toggle.title);
+          toggle.setAttribute("aria-expanded", "false");
+          toggle.appendChild(icon("more"));
+          actions.hidden = true;
+          toggle.addEventListener("click", function () {
+            actions.hidden = !actions.hidden;
+            toggle.setAttribute("aria-expanded", String(!actions.hidden));
+          });
+          item.addEventListener("keydown", function (event) {
+            if (event.key !== "Escape" || actions.hidden || event.target.matches("input")) return;
+            event.preventDefault();
+            event.stopPropagation();
+            actions.hidden = true;
+            toggle.setAttribute("aria-expanded", "false");
+            toggle.focus();
+          });
+          item.appendChild(toggle);
+        }
         item.appendChild(actions);
-        listEl.appendChild(item);
+        target.appendChild(item);
+        return item;
+      }
+      if (byProject) {
+        renderProjects(threads, appendThread);
+        return;
+      }
+      var lastGroup = "";
+      threads.forEach(function (th) {
+        var group = dayGroup(th.updated_at);
+        if (group !== lastGroup) {
+          lastGroup = group;
+          var head = document.createElement("div");
+          head.className = "thread-group";
+          head.dataset.group = group;
+          head.textContent = labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1];
+          listEl.appendChild(head);
+        }
+        appendThread(th, listEl);
       });
     }
 

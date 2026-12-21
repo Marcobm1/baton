@@ -149,3 +149,47 @@ def test_chat_options_keep_draft_and_scope(chromium, server, width):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:
         page.close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_project_history(chromium, server, width):
+    browser, expect = chromium
+    base, history = server
+    for i in range(5):
+        history.create_thread(agent="codex", folder_key="one/demo", folder_label="Demo", title=f"Panel {i}")
+    history.create_thread(agent="gemini", folder_key="two/demo", folder_label="Demo", title="Panel 0")
+    history.create_thread(agent="local", title="Unassigned")
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    try:
+        assert page.goto(base + "/chat?agent=codex").ok
+        if width < 960:
+            page.locator("[data-sidebar-toggle]").click()
+        view = page.locator("[data-history-view]")
+        expect(view).to_have_value("date")
+        view.select_option("project")
+        expect(page.locator(".thread-folder")).to_have_count(3)
+        expect(page.locator(".thread-folder summary span")).to_have_text(["Sin proyecto", "two/demo", "one/demo"])
+        group = page.locator(".thread-folder").last
+        rows = group.locator(".thread-item:visible")
+        expect(rows).to_have_count(3)
+        options = rows.first.locator(".thread-options")
+        options.click()
+        expect(rows.first.locator(".thread-actions")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(options).to_be_focused()
+        expect(rows.first.locator(".thread-actions")).to_be_hidden()
+        group.locator(".thread-more").click()
+        expect(rows).to_have_count(5)
+        group.locator("summary").click()
+        expect(rows).to_have_count(0)
+        page.locator("[data-thread-search]").fill("Panel 0")
+        expect(page.locator(".thread-item:visible")).to_have_count(2)
+        page.reload()
+        expect(view).to_have_value("project")
+        if width < 960:
+            page.locator("[data-sidebar-toggle]").click()
+        view.select_option("date")
+        expect(page.locator(".thread-item")).to_have_count(7)
+        expect(page.locator(".thread-folder")).to_have_count(0)
+    finally:
+        page.close()

@@ -586,6 +586,23 @@
   var agentSel = $("[data-agent-switch]");
   var composer = null;
   function syncComposer() { if (composer) composer.sync(); }
+  // HX-15: a new chat says where it will run, in its title, and that word changes it.
+  var whereBtn = $("[data-empty-folder]"), whereBranch = $("[data-empty-branch]");
+  function sayWhere() {
+    if (!whereBtn) return;
+    var option = folderSel.options[folderSel.selectedIndex], branch = option ? option.dataset.branch : "";
+    whereBtn.replaceChildren(el("span", "", shortFolder(folderSel)), window.HuoIcon.el("down"));
+    whereBranch.hidden = !branch;
+    whereBranch.replaceChildren(window.HuoIcon.el("branch"), " " + (branch || ""));
+  }
+  if (whereBtn) {
+    folderSel.addEventListener("change", sayWhere);
+    whereBtn.addEventListener("click", function (ev) {
+      ev.stopPropagation();          // the click that opens the list would also close it
+      composer.open("folder");
+    });
+    sayWhere();
+  }
   function catalogTabs() {
     var tabs = [];
     buttons.forEach(function (button, key) {
@@ -1298,6 +1315,7 @@
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
     scroller.release();
     empty.hidden = false;
+    sayWhere();
     after = 0; current = null;
     attachments.clear();
     text.disabled = send.disabled = false;

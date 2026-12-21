@@ -240,7 +240,14 @@
           <div class="chat-log" data-log aria-live="polite">
             <div class="chat-empty" data-empty data-empty-state="chat">
               <span class="empty-icon" aria-hidden="true"><img src="/static/huo-icon.svg?v={{ css_v }}" width="48" height="48" alt=""></span>
+              {% if is_agent %}
+              {# HX-15: where it will run is part of the question; pressing it changes it. #}
+              {% set before, after = t.empty_chat_where.split('{folder}') %}
+              <h3 class="empty-title">{{ before }}<button type="button" class="empty-where" data-empty-folder title="{{ t.empty_chat_change }}">…</button>{{ after }}</h3>
+              <p class="empty-branch small muted" data-empty-branch hidden></p>
+              {% else %}
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
+              {% endif %}
               <details class="chat-ideas">
                 <summary>{{ 'Ideas para empezar' if lang == 'es' else 'Prompt ideas' }}</summary>
                 <p class="empty-body">{{ empty_text }}</p>

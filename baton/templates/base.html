@@ -189,7 +189,7 @@
   </details>
 {%- endmacro %}
 {% macro spaces() -%}
-  {{ space_group('workspace', 'Workspace', workspace) }}
+  {{ space_group('workspace', 'Trabajo' if lang == 'es' else 'Workspace', workspace) }}
   {{ space_links(nav_places) }}
   {{ space_group('system', system_label, system_pages) }}
 {%- endmacro %}

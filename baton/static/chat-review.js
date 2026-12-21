@@ -25,7 +25,7 @@ function fingerprint(text) {
   for (const char of text) n = (Math.imul(n,31) + char.codePointAt(0)) >>> 0;
   return n.toString(36);
 }
-export function review() {
+export function review(options = {}) {
   const root = document.querySelector("[data-chat-root]");
   const input = root.querySelector("[data-text]");
   const thread = new URL(location.href).searchParams.get("thread");
@@ -110,66 +110,155 @@ export function review() {
       element(list,"p",m.text,"review-text");
     }
   }
-  // This draft belongs to this dialog only. Continue in keeps its own transcript path.
-  let editedHandoff = null;
+  // HX-09: the handoff. He edits it, sees the exact text the next agent will read, and only
+  // then makes the new chat. The draft stays in this tab until then.
+  const draftKey = "huo-handoff:" + thread;
+  let draftText = null, target = options.agent || "", facts = null, targets = null;
+  try { if (thread) draftText = sessionStorage.getItem(draftKey); } catch { /* In memory only. */ }
+  function keepDraft(value) {
+    draftText = value;
+    try {
+      if (!thread) return;
+      if (value === null) sessionStorage.removeItem(draftKey); else sessionStorage.setItem(draftKey,value);
+    } catch { /* In memory only. */ }
+  }
+  const call = async (path,body) => {
+    const r = await fetch("/api/chat-threads/" + encodeURIComponent(thread) + path, body ? {method:"POST",
+      headers:{"Content-Type":"application/json","X-Baton-CSRF":root.dataset.csrf},body:JSON.stringify(body)} : {cache:"no-store"});
+    const data = await r.json().catch(() => ({}));
+    if (r.ok) return data;
+    const detail = data.detail && typeof data.detail === "object" ? data.detail : {message:data.detail};
+    throw Object.assign(new Error(detail.message || "HTTP " + r.status),{detail});
+  };
+  const agentName = id => targets?.find(x => x.agent === id)?.label || id;
+  const excerpt = m => {
+    const text = clean(m.text), by = m.user ? t("Yo","Me") : root.dataset.agent;
+    return "[" + (m.i+1) + " · " + by + "] " + text.slice(0,800) + (text.length > 800 ? "…" : "");
+  };
+  const HEADINGS = [t("Objetivo y última instrucción","Goal and latest instruction"),
+    t("Decisiones aprobadas","Approved decisions"), t("Pruebas y resultados","Checks and results"),
+    t("Fallos y preguntas abiertas","Failures and open questions"), t("Pendiente, por orden","Remaining work, in order"),
+    t("Siguiente paso y cómo comprobarlo","Next step and how to check it")];
+  function template() {
+    const selected = messages.filter(m => pins.includes(m.key) || picked.has(m));
+    return HEADINGS.map(h => "## " + h + "\n\n").join("\n") +
+      (selected.length ? "\n## " + t("Fragmentos","Excerpts") + "\n" + selected.map(excerpt).join("\n\n") : "");
+  }
+  // A heading with nothing under it says nothing: it does not go.
+  const filled = text => text.split(/^(?=## )/m).filter(part => !/^## [^\n]*\n*$/.test(part)).join("")
+    .replace(/\n{3,}/g,"\n\n").trim();
+  function factsLine(parent) {
+    const line = element(parent,"p","","handoff-facts small");
+    if (!facts) { line.textContent = t("Mirando la carpeta…","Checking the folder…"); return; }
+    if (!facts.sha) { line.textContent = t("Sin repositorio: Huo no puede comprobar rama ni commit.","No repository: Huo cannot check a branch or commit."); return; }
+    element(line,"span",t("Comprobado por Huo","Checked by Huo"),"muted");
+    element(line,"code",(facts.branch || "HEAD") + " · " + facts.sha.slice(0,8));
+    if (!facts.count) element(line,"span",t("todo confirmado","all committed"),"muted");
+    else {
+      const files = element(line,"details");
+      element(files,"summary",facts.count + (facts.count === 1 ? t(" archivo sin confirmar"," file not committed") : t(" archivos sin confirmar"," files not committed")));
+      element(files,"pre",facts.files.join("\n") + (facts.count > facts.files.length ? "\n…" : ""));
+    }
+  }
+  async function loadHandoff() {
+    try {
+      const [seen,list] = await Promise.all([call("/handoff"),call("/continue")]);
+      facts = seen.facts || {}; targets = list.targets || [];
+      if (!targets.some(x => x.agent === target)) target = targets[0]?.agent || "";
+    } catch (e) { facts = facts || {}; targets = targets || []; message.textContent = e.message; }
+  }
   function handoff() {
     reset();
-    const unknown = t("Sin verificar","Unverified");
-    const folder = root.querySelector("[data-chat-folder-badge]")?.textContent.trim();
-    const branch = root.querySelector("[data-chat-branch-badge]")?.textContent.trim();
-    const selected = messages.filter(m => pins.includes(m.key) || picked.has(m));
-    const excerpts = selected.map(m => {
-      const text = clean(m.text);
-      const by = m.user ? t("Usuario","User") : root.dataset.agent;
-      return "[" + (m.i + 1) + " · " + by + "] " + text.slice(0,800) + (text.length > 800 ? "…" : "");
-    });
-    const initial = [
-      t("Fragmentos sin verificar","Unverified excerpts") + " (" + selected.length + ")\n" +
-        excerpts.join("\n\n"),
-      t("Objetivo y última instrucción","Goal and latest instruction") + "\n" + unknown,
-      t("Proyecto","Project") + " · " + (folder || unknown),
-      t("Rama","Branch") + " · " + (branch || unknown) + "\nSHA · " + unknown,
-      t("Decisiones aprobadas","Approved decisions") + "\n" + unknown,
-      t("Archivos modificados y PR","Changed files and PR") + "\n" + unknown,
-      t("Pruebas, resultados y evidencias","Checks, results and evidence") + "\n" + unknown,
-      t("Fallos y preguntas abiertas","Failures and open questions") + "\n" + unknown,
-      t("Pendientes por orden","Remaining work in order") + "\n1. " + unknown,
-      t("Siguiente acción y cómo verificarla","Next action and acceptance check") + "\n" + unknown,
-    ].join("\n\n");
-    const generated = clean(initial);
-    element(panel,"p",t("Solo se incluyen mensajes fijados o seleccionados en el índice. Revisa los datos privados antes de copiar.",
-      "Only pinned or selected messages from the outline are included. Review private data before copying."),"small muted");
+    if (!thread) { message.textContent = t("Abre un chat guardado.","Open a saved chat."); return; }
+    const head = element(panel,"div");
+    factsLine(head);
     const draft = element(panel,"textarea");
-    draft.rows = 13;
+    draft.rows = 12;
     draft.setAttribute("aria-label",t("Relevo editable","Editable handoff"));
-    draft.value = editedHandoff ?? generated;
-    const actions = element(panel,"div","","daily-tabs");
-    action(actions,t("Copiar relevo revisado","Copy reviewed handoff"),async () => {
-      const checked = clean(draft.value);
-      if (checked !== draft.value) {
-        editedHandoff = draft.value = checked;
-        message.textContent = t("Se han ocultado posibles secretos. Revisa y vuelve a copiar.",
-          "Possible secrets removed. Review and copy again.");
+    draft.value = draftText ?? template();
+    draft.oninput = () => keepDraft(draft.value);
+    const extra = element(panel,"div","","daily-tabs handoff-add");
+    element(extra,"span",t("Añadir","Add"),"small muted");
+    const own = messages.filter(m => m.user), theirs = messages.filter(m => !m.user);
+    const insert = (label,m) => m && action(extra,label,() => {
+      draft.value = draft.value.trimEnd() + "\n\n" + excerpt(m);
+      keepDraft(draft.value);
+      draft.scrollTop = draft.scrollHeight;
+    });
+    insert(t("Mi primer mensaje","My first message"),own[0]);
+    if (own.length > 1) insert(t("Mi último mensaje","My latest message"),own.at(-1));
+    insert(t("Su última respuesta","Its latest answer"),theirs.at(-1));
+    if (draftText !== null) action(extra,t("Empezar de nuevo","Start over"),() => { keepDraft(null); handoff(); });
+    const to = element(panel,"div","","handoff-to");
+    to.setAttribute("role","radiogroup");
+    to.setAttribute("aria-label",t("Continuar en","Continue in"));
+    const foot = element(panel,"div","","daily-tabs");
+    const go = action(foot,t("Ver lo que se enviará","See what will be sent"),() => preview(draft.value));
+    go.className = "btn small";
+    action(foot,t("Copiar","Copy"),async () => {
+      const checked = clean(filled(draft.value));
+      if (checked !== filled(draft.value)) {
+        draft.value = checked; keepDraft(checked);
+        message.textContent = t("Algo parecía un secreto y ahora está oculto. Léelo otra vez.","Something looked like a secret and is now hidden. Read it again.");
         return;
       }
       try { await navigator.clipboard.writeText(checked); message.textContent = t("Copiado","Copied"); }
       catch { draft.select(); message.textContent = t("Usa Ctrl + C","Press Ctrl + C"); }
     });
-    const rebuild = action(actions,t("Regenerar","Rebuild"),() => {
-      if (!window.confirm(t("¿Reemplazar tus cambios con la selección actual?",
-                            "Replace your edits with the current selection?"))) return;
-      editedHandoff = null;
-      handoff();
+    function drawTargets() {
+      to.replaceChildren();
+      go.disabled = !target;
+      for (const x of targets || []) {
+        const b = action(to,"",() => { target = x.agent; drawTargets(); to.querySelector("[aria-checked=true]").focus(); });
+        b.className = "handoff-agent"; b.dataset.agent = x.agent;
+        b.setAttribute("role","radio"); b.setAttribute("aria-checked",String(x.agent === target));
+        element(b,"span",x.label);
+        if (x.left != null) element(b,"span",Math.round(x.left) + " %","small muted");
+      }
+      if (targets && !targets.length) element(to,"p",t("Ningún otro agente puede seguir aquí. Puedes copiarlo.","No other agent can go on here. You can copy it."),"small muted");
+    }
+    drawTargets();
+    if (!targets) loadHandoff().then(() => {
+      if (!head.isConnected) return;
+      head.replaceChildren(); factsLine(head); drawTargets();
     });
-    rebuild.hidden = editedHandoff === null;
-    draft.oninput = () => {
-      editedHandoff = draft.value;
-      rebuild.hidden = false;
-      message.textContent = t("Borrador temporal. Se pierde al cerrar.","Temporary draft. Closing discards it.");
-    };
-    message.textContent = editedHandoff === null ?
-      t("No se envía nada. Completa los campos sin verificar.","Nothing is sent. Fill in unverified fields.") :
-      t("Se conservan tus cambios. Regenera para actualizar los fragmentos.","Edits kept. Rebuild to refresh excerpts.");
+  }
+  async function preview(text) {
+    keepDraft(text);
+    const note = filled(text);
+    message.textContent = "";
+    let shown;
+    try { shown = await call("/handoff",{agent:target,note}); }
+    catch (e) {
+      if (e.detail.text) { keepDraft(e.detail.text); handoff(); }
+      message.textContent = e.message; return;
+    }
+    confirmStep(note,shown,"");
+  }
+  function confirmStep(note,shown,warning) {
+    reset();
+    message.textContent = warning;
+    const title = element(panel,"h4",t("Esto es lo que leerá ","This is what will be read by ") + agentName(target));
+    title.tabIndex = -1;
+    const payload = element(panel,"pre",shown.payload,"handoff-payload");
+    payload.tabIndex = 0;
+    element(panel,"p",t("Va delante de tu primer mensaje. Nada más de esta conversación.","It goes before your first message. Nothing else from this conversation."),"small muted");
+    const foot = element(panel,"div","","daily-tabs");
+    const request = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
+    const make = action(foot,t("Crear chat en ","Start chat in ") + agentName(target),async () => {
+      make.disabled = true;
+      try {
+        const made = await call("/continue",{agent:target,note,stamp:shown.stamp,request});
+        keepDraft(null);
+        location.href = made.href;
+      } catch (e) {
+        if (e.detail.payload) { confirmStep(note,e.detail,e.message); return; }
+        make.disabled = false; message.textContent = e.message;
+      }
+    });
+    make.className = "btn small";
+    action(foot,t("Volver a editar","Back to editing"),handoff);
+    title.focus();
   }
   function transfer() {
     reset();
@@ -207,12 +296,16 @@ export function review() {
     action(bar,t("Recuperar","Retrieve"),()=>send("take"));
     action(bar,t("Retirar","Withdraw"),()=>send("clear"));
   }
-  action(tabs,t("Índice","Outline"),outline);
-  action(tabs,t("Lectura","Read"),reading);
-  action(tabs,t("Relevo","Handoff"),handoff);
-  action(tabs,t("Borrador","Draft"),transfer);
+  tabs.classList.add("review-tabs");
+  function openTab(name) {
+    for (const b of tabs.children) b.setAttribute("aria-pressed",String(b.dataset.tab === name));
+    ({outline,reading,handoff,transfer})[name]();
+  }
+  for (const [name,label] of [["outline",t("Índice","Outline")],["reading",t("Lectura","Read")],
+                              ["handoff",t("Relevo","Handoff")],["transfer",t("Borrador","Draft")]])
+    action(tabs,label,() => openTab(name)).dataset.tab = name;
   dialog.addEventListener("close",()=>{ dialog.remove(); root.querySelector("[data-chat-menu] summary")?.focus(); });
   dialog.showModal();
-  outline();
+  openTab(options.tab || "outline");
   if (!messages.length) close.focus();
 }

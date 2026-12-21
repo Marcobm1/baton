@@ -15,11 +15,16 @@
     }
     return build.outdated();
   }
-  button.onclick = async () => {
+  button.onclick = () => {
     const menu = button.closest("details");
     menu.open = false;
     menu.querySelector("summary").setAttribute("aria-expanded", "false");
-    try { (await import(url)).review(); }
+    open();
+  };
+  // HX-09: "Continue in" opens the same dialog on its handoff, for the agent he picked.
+  document.addEventListener("huo:handoff", event => open({tab: "handoff", agent: event.detail?.agent}));
+  async function open(options) {
+    try { (await import(url)).review(options); }
     catch (err) {
       console.warn("Conversation tools failed to load:", err?.name);
       if (await outdated()) {
@@ -30,5 +35,5 @@
       window.BatonNotify?.toast(es ?
         "No se pudo abrir la conversación" : "Could not open conversation tools", {kind: "bad"});
     }
-  };
+  }
 })();

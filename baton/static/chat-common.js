@@ -3294,10 +3294,26 @@ SOFTWARE.
     close.addEventListener("click", function () { box.remove(); if (opts.onClose) opts.onClose(); });
     head.appendChild(close);
     var help = el("p", "small muted continue-help", T.cont_help || "");
+    // HX-09: the whole conversation, or a handoff he reviews first (chat-review.js).
+    var reviewed = false, how = el("div", "seg continue-how");
+    if (T.cont_reviewed && opts.review) {
+      how.setAttribute("role", "group");
+      [[T.cont_all, false], [T.cont_reviewed, true]].forEach(function (choice) {
+        var b = el("button", "", choice[0]);
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(choice[1] === reviewed));
+        b.addEventListener("click", function () {
+          reviewed = choice[1];
+          how.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+          help.hidden = reviewed;
+        });
+        how.appendChild(b);
+      });
+    } else how.hidden = true;
     var list = el("div", "continue-list");
     var status = el("p", "small muted continue-status", T.cont_loading || "");
     status.setAttribute("role", "status");
-    [head, help, list, status].forEach(function (n) { box.appendChild(n); });
+    [head, how, help, list, status].forEach(function (n) { box.appendChild(n); });
     function say(text, bad) {
       status.textContent = text || "";
       status.hidden = !text;
@@ -3313,6 +3329,7 @@ SOFTWARE.
         b.appendChild(el("span", "small muted continue-left", t.left != null
           ? (T.limit_left || "").replace("{pct}", Math.round(t.left)) : T.cont_no_reading || ""));
         b.addEventListener("click", function () {
+          if (reviewed) { box.remove(); opts.review(t.agent); return; }
           list.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
           say("");
           opts.go(t.agent).catch(function (e) {

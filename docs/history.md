@@ -1008,6 +1008,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 
 ### Log
+- 2026-12-21 (claude-code): AO-13: `baton/goal_check.py`, `chat_goal` `CHECK_NOW` and `_goal_judge`, queue runs the check between turns, `goal_check` on `/prompt`, goal popover and card, `goal_claimed` Telegram line; `tests/test_ao13_goal_check.py`.
 - 2026-12-21 (claude-code): AO-14: `baton/guard_stop.py`, `Runner._run_agent` stop and wait, `guard_decide`, `Notifier.notify_guard_stop`, Telegram `g:` buttons, `/tasks/{id}/guard`, `BATON_GUARD_STOP_*`; `tests/test_ao14_guard_stop.py`.
 - 2026-12-21 (claude-code): AO-12: `baton/plan_amendment.py`, `HoldingCoordinator`, `OrchestrationService._amend`, `Notifier.notify_plan_amendment`; `tests/test_ao12_plan_amendment.py`.
 - 2026-12-20 (claude-code): AO-26: `baton/map_fit.py`, `Runner._fit_maps` before the commit, `sync_with_base` compacts after merging main (also a clean merge); `tests/test_ao26_map_fit.py`.

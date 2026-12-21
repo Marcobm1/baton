@@ -1,21 +1,18 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-21 by Codex. Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-21 by Claude Code (Codex wrote it first). Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
 ## First five minutes
 
-1. Read main and the PR for `codex/huo2-handoff`. Verify its current
-   checks and review status. The approved HX-01 through HX-03 changes
-   are already on main. Do not reopen or merge their old branches.
-2. Compare STATUS.md with current main and keep the independent AO queue
-   intact. Preserve other agents' changes, including archived task IDs.
-3. Review [the plan](huo-2.md) and HX-09 below. Next implement a destination
-   and exact payload preview in the existing Continue in flow. Test with
-   fake agents first. Leave the quota monitor and the default route alone.
-4. The owner reviews visual changes before integration. Read current reviews
-   before deciding whether the new handoff slice is approved.
+1. Read main and the open pull requests. HX-01 to HX-03 and HX-09 are done; do not
+   reopen their old branches.
+2. Compare STATUS.md with current main and keep the independent AO queue intact.
+   Preserve other agents' changes, including archived task IDs.
+3. Take the first unfinished line of [What is left, in order](huo-2.md#what-is-left-in-order-2026-12-21).
+4. Capture the page before and after, in Paper and Night, at 390 and 1440 px, with
+   invented data. Put what changed on screen in the pull request.
 
 ## Delivery record
 
@@ -24,7 +21,8 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 | HX-01 | [#433](https://github.com/Marcobm1/baton/pull/433), merged as `285786bf` | All four GitHub checks passed. Secondary composer controls and prompt ideas fold away. Active goals, warnings and permissions remain visible. |
 | HX-02 | [#434](https://github.com/Marcobm1/baton/pull/434), merged as `3a2c8f4d` | All four checks passed. Workspace, Projects, optional Learn and System. Preserve / as the landing page. Phone keeps Projects, Chat and Tasks plus More. Shared picker in Chat and Learn, except focused reading. |
 | HX-03 | [#435](https://github.com/Marcobm1/baton/pull/435), merged as `ad99de20` | By date stays the default. By project groups the loaded list by folder_key. Per-device preference, per-page expansion. Missing key goes to No project. Search shows all loaded matches. No changes to agent sessions. |
-| HX-09a | `codex/huo2-handoff` from `ad99de20` | Editable review only. Check PR status before continuing. |
+| HX-09a | [#436](https://github.com/Marcobm1/baton/pull/436), commit `561a522` | Editable review only. Its commit is in the HX-09b branch. |
+| HX-09b | `claude/hx-09-reviewed-transfer` | Facts, choice of agent, exact preview, one new chat. Fake agents only; not tried with two real ones. |
 
 ### Why these choices matter
 
@@ -70,41 +68,35 @@ Use a scratch data directory and fake providers. No credentials or real runs.
 
 ## HX-09 | Reviewed handoff
 
-First slice on the handoff branch. Only pinned and picked messages become
-excerpts. The project and branch come from display badges, not verified Git
-state. Unknown fields stay unverified. Edited text survives switching tabs
-inside the dialog and is discarded on close. Rebuilding replaces manual edits
-only after confirmation. A changed redaction requires another copy click.
-Redaction is best effort. No automatic transfer or server storage was added.
-The regular Continue in path still sends its own bounded transcript.
+"Continue in…" now offers two ways: the whole conversation (GN-166, unchanged) or a
+handoff he reviews. The second opens the conversation dialog on its Handoff view.
 
-Local result: 27 passed across test_workspace_daily.py, test_gn166_continue_in.py,
-test_spaces_browser.py and test_ui_no_emoji.py with browser smoke enabled and
-the isolated network fallback above. The idle test now dispatches a real
-message event to the EventSource mock so addEventListener receives it.
-Repeat on the latest SHA. Check empty threads, manual edits and both languages.
+1. **Edit.** Headings to fill in, plus the messages he pinned or picked; buttons add his
+   first or latest message or the last answer. A heading left empty does not go. Above the
+   text, what Huo read from Git in the chat's folder: branch, commit, files not committed.
+   The draft stays in this tab (`sessionStorage`) until the new chat is made.
+2. **Preview.** `POST /api/chat-threads/{id}/handoff` returns the exact block the next agent
+   will read, and a stamp of it. Nothing is saved. Text that looks like a secret comes back
+   masked and he reads it again: Huo never changes the text behind his back.
+3. **Confirm.** `POST …/continue` with the text and the stamp makes the chat. If the folder
+   changed since the preview the stamp differs, and he gets the new preview (409) instead of a
+   chat. A repeated press with the same request id opens the chat the first one made.
+4. **Send.** Still his: the block goes before his first message, once, and the conversation
+   does not. If the folder moved in between, the page says so and so does the block.
 
-The existing chat menu opens baton/static/chat-review.js (handoff), an
-editable excerpt and copy action. Continue in uses agents-chat.js, the
-chat-threads continue route and baton/chat_handover.py. It transfers bounded
-conversation text. Do not invent a second transfer mechanism.
+Why a stamp and not only a text: the block also holds the branch, the commit and the files,
+which can change while he reads. Comparing the whole text is what makes "you saw exactly
+this" true. Why not send at once: the model, the effort and the permissions are chosen in the
+new chat, as for any other.
 
-1. Extend the editable review with objective and latest instruction, project,
-   branch and checked SHA, accepted decisions, changed files, tests with
-   evidence, failures, open questions, ordered remaining tasks and the next
-   action with its acceptance check. Show unknown fields as unknown. Do not
-   describe model claims as checked results.
-2. Preview the exact selected material and destination before transfer.
-   Exclude secrets, unselected messages, unrelated projects and raw logs.
-   Make selection explicit for independent reviews. No automatic dispatch,
-   inherited grants or silent transcript appended to a reviewed-only transfer.
-3. On resume compare the current branch and SHA with the saved snapshot.
-   Flag stale references and read the actual STATUS.md. Preserve the existing
-   normal Continue in flow for users who choose it.
-4. Test with two fake agents, a moved branch, a secret-shaped fake token, no
-   repository, a long history, an aborted transfer and duplicate submission.
-   Verify the exact payload, zero sends before confirmation and one new
-   destination thread. Add EN/ES and mobile keyboard checks.
+Code: `baton/chat_reviewed.py`, the routes in `baton/routes/chat.py`, `chat-review.js`
+(dialog), `createContinueCard` in `chat-common.js`, `reviewedCard` in `agents-chat.js`.
+Tests: `tests/test_hx09_reviewed_handoff.py`, `test_planner_and_chat_review`.
+
+Also fixed: changing the permission mode before the first message lost what that message was
+going to carry, in both ways of continuing.
+
+Not done: a check with two real agents.
 
 ## Update protocol
 

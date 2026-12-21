@@ -149,6 +149,7 @@
           .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "HTTP " + r.status); return j.targets || []; }); });
       },
       go: function (target) { return continueIn(target, text.value.trim()); },
+      review: function (target) { document.dispatchEvent(new CustomEvent("huo:handoff", { detail: { agent: target } })); },
       onClose: function () { text.focus(); }
     });
     add(card.el);
@@ -178,6 +179,30 @@
     line.appendChild(a);
     add(line);
     return label;
+  }
+
+  // HX-09: the handoff he reviewed, kept with the chat it started. Before his first message
+  // it also says when the folder is no longer the one he reviewed.
+  function reviewedCard(content, waiting) {
+    var data = {};
+    try { data = JSON.parse(content || "{}") || {}; } catch (e) { return; }
+    var seen = data.facts || {}, card = el("details", "handoff-card"), sum = el("summary", "", T.rev_note);
+    if (seen.sha) sum.appendChild(el("code", "", (seen.branch || "HEAD") + " · " + seen.sha.slice(0, 8)));
+    card.appendChild(sum);
+    card.appendChild(el("pre", "", String(data.note || "")));
+    add(card);
+    if (!waiting || !seen.sha) return;
+    var line = el("p", "warn handoff-moved");
+    line.hidden = true;
+    card.after(line);
+    fetch("/api/chat-threads/" + encodeURIComponent(threadId) + "/handoff", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (now) {
+        if (!now || !now.moved) return;
+        var f = now.facts || {};
+        line.textContent = T.rev_moved.replace("{now}", f.sha ? (f.branch || "HEAD") + " · " + f.sha.slice(0, 8) : "—");
+        line.hidden = false;
+      }).catch(function () { /* silent: the agent is told anyway when he sends */ });
   }
 
   // ------------------------------------------------------ fork from here (GN-164)
@@ -1307,6 +1332,7 @@
     syncComposer();
     notes.refresh(folderSel.value);
     var savedLimit = null;
+    var hasNote = false;                       // HX-09
     var cameFrom = "", wroteHere = false;      // GN-166: a chat that carries another on
     var forkWaits = false, forkNative = false; // GN-164: a fork before its first message
     // GN-165: one fold per saved turn, from the owner's message to the last answer.
@@ -1327,6 +1353,11 @@
       if (m.role === "system" && (m.meta === "continued-from" || m.meta === "continued-to")) {
         var who = linkLine(m);
         if (m.meta === "continued-from") cameFrom = who;
+        return;
+      }
+      if (m.role === "system" && m.meta === "continued-note") {
+        hasNote = true;
+        reviewedCard(m.content, !all.some(function (x) { return x.role === "user"; }));
         return;
       }
       if (m.role === "system" && (m.meta === "forked-from" || m.meta === "forked-to")) {
@@ -1387,7 +1418,7 @@
       }
     });
     foldSavedTurn();
-    if (cameFrom && !wroteHere) note("muted small cont-first", T.cont_first.replace("{agent}", cameFrom));
+    if (cameFrom && !wroteHere) note("muted small cont-first", (hasNote ? T.rev_first : T.cont_first).replace("{agent}", cameFrom));
     if (forkWaits) note("muted small cont-first", T.fork_first + (forkNative ? " " + T.fork_native : ""));
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));

@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import VALID_AGENTS
@@ -45,6 +45,7 @@ from .deps import CTX, AppContext
 from . import workers as workers_routes
 
 router = APIRouter()
+_SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META})   # only the server writes them
 _log = logging.getLogger(__name__)
 
 _MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
@@ -514,7 +515,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             # GN-166: "Continue in…" and "Compact first, then send".
             **{key: t[key] for key in (
                 "cont_menu", "cont_title", "cont_loading", "cont_none", "cont_no_reading", "cont_help",
-                "cont_from", "cont_to", "cont_first", "ctx_send_title", "ctx_send_compact", "ctx_send_anyway",
+                "cont_from", "cont_to", "cont_first", "cont_all", "cont_reviewed", "rev_first", "rev_note", "rev_moved", "ctx_send_title", "ctx_send_compact", "ctx_send_anyway",
                 "ctx_send_cancel", "ctx_send_help")},
             # GN-164: "Fork from here" and "Ask aside".
             **{key: t[key] for key in (
@@ -616,6 +617,8 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
     if isinstance(body.get("replace"), list):
+        if any(isinstance(m, dict) and m.get("meta") in _SERVER_METAS for m in body["replace"]):
+            raise HTTPException(400, "The links between chats are written by the server.")
         updated = await asyncio.to_thread(
             ctx.chat_history.replace_messages,
             thread_id,
@@ -644,9 +647,10 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         # Only the server writes a worker's lines (CH-07): one written here would
         # stand in for the real result, which is then never saved.
         raise HTTPException(400, "A worker's lines are written by the server.")
-    if meta in chat_continue.METAS:
-        # The links between a chat and the one that carries it on (GN-166): one written
-        # here could point a new chat's first message at any other conversation.
+    if meta in _SERVER_METAS:
+        # The links between a chat and the one that carries it on (GN-166), and the handoff he
+        # reviewed (HX-09): one written here could point a new chat's first message at any
+        # other conversation, or stand in for a text he never saw.
         raise HTTPException(400, "The links between chats are written by the server.")
     if meta in chat_fork.METAS:
         # A fork's links and the session it forks (GN-164): the same, and one written here
@@ -679,10 +683,42 @@ async def chat_threads_continue_targets(thread_id: str, ctx: AppContext = CTX):
 @router.post("/api/chat-threads/{thread_id}/continue")
 async def chat_threads_continue(request: Request, thread_id: str, ctx: AppContext = CTX):
     """GN-166: "Continue in…": a new thread for another agent in the same folder, linked
-    both ways. Nothing is sent: the owner's first message there carries the conversation."""
+    both ways. Nothing is sent: the owner's first message there carries the conversation, or,
+    with `note`, only the handoff he reviewed (HX-09)."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
     target = str(body.get("agent") or "")
+    source, folder = await _continue_source(ctx, thread_id, target)
+    reviewed = None
+    if "note" in body:
+        # HX-09: only what he read goes. `stamp` is the preview he confirmed; when the folder
+        # or the text differ now, he gets the new preview instead of a new chat.
+        reviewed = await _reviewed_payload(ctx, source, folder, body.get("note"))
+        if str(body.get("stamp") or "") != reviewed["stamp"]:
+            raise HTTPException(409, {"message": ctx.t["rev_err_moved"], **reviewed["view"]})
+    title = source.get("title") or ""
+
+    def make() -> dict:
+        history = ctx.chat_history
+        created = history.create_thread(agent=target, folder_key=source["folder_key"],
+                                        folder_label=source.get("folder_label") or "", title=title)
+        history.append_message(created["id"], "system", chat_continue.link_text(source["agent"], source["id"], title),
+                               meta=chat_continue.FROM_META)
+        if reviewed:
+            history.append_message(created["id"], "system", chat_reviewed.pack(reviewed["note"], reviewed["facts"]),
+                                   meta=chat_reviewed.NOTE_META)
+        history.append_message(source["id"], "system", chat_continue.link_text(target, created["id"], title),
+                               meta=chat_continue.TO_META)
+        return {"thread": created["id"], "agent": target, "href": f"/chat?agent={target}&thread={created['id']}"}
+
+    # A second press with the same request id opens the chat the first one made.
+    once = str(body.get("request") or "")[:80]
+    key = f"{thread_id}:{target}:{once}" if once else ""
+    return JSONResponse(await asyncio.to_thread(ctx.continue_once.run, key, make), status_code=201)
+
+
+async def _continue_source(ctx: AppContext, thread_id: str, target: str) -> tuple[dict, dict]:
+    """(the saved chat, its folder) when `target` can carry it on; an HTTP error when not."""
     source = await asyncio.to_thread(_load_thread, ctx, thread_id)
     try:
         chat_continue.check(source, target, CHAT_AGENTS)
@@ -691,22 +727,51 @@ async def chat_threads_continue(request: Request, thread_id: str, ctx: AppContex
     source = source or {}           # check() refused a missing one
     if (await asyncio.to_thread(_agent_availability, ctx)).get(target):
         raise HTTPException(409, ctx.t["cont_err_missing"])
-    folders = {f["key"] for f in await asyncio.to_thread(ctx.chat_folders)}
-    if source["folder_key"] not in folders:
+    folder = await _chat_folder(ctx, source["folder_key"])
+    if folder is None:
         raise HTTPException(409, ctx.t["ag_err_folder"])
-    created = await asyncio.to_thread(
-        ctx.chat_history.create_thread, agent=target, folder_key=source["folder_key"],
-        folder_label=source.get("folder_label") or "", title=source.get("title") or "",
-    )
-    title = source.get("title") or ""
-    await asyncio.to_thread(
-        ctx.chat_history.append_message, created["id"], "system",
-        chat_continue.link_text(source["agent"], source["id"], title), meta=chat_continue.FROM_META)
-    await asyncio.to_thread(
-        ctx.chat_history.append_message, source["id"], "system",
-        chat_continue.link_text(target, created["id"], title), meta=chat_continue.TO_META)
-    href = f"/chat?agent={target}&thread={created['id']}"
-    return JSONResponse({"thread": created["id"], "agent": target, "href": href}, status_code=201)
+    return source, folder
+
+
+async def _chat_folder(ctx: AppContext, key: str) -> dict | None:
+    return next((f for f in await asyncio.to_thread(ctx.chat_folders) if f["key"] == key), None)
+
+
+async def _reviewed_payload(ctx: AppContext, source: dict, folder: dict, note: Any) -> dict:
+    """The exact block the next agent would read, with its stamp (HX-09)."""
+    try:
+        text = chat_reviewed.check_note(note)
+    except ContinueError as exc:
+        # `text` is the note with the secret masked, for him to read again.
+        raise HTTPException(422, {"message": ctx.t[exc.key], "text": exc.detail}) from exc
+    seen = await asyncio.to_thread(chat_reviewed.facts, folder["path"])
+    payload = chat_reviewed.block(text, AGENTS.get(source["agent"], source["agent"]), folder["label"], seen)
+    stamp = chat_reviewed.stamp(payload)
+    return {"note": text, "facts": seen, "stamp": stamp, "view": {"payload": payload, "stamp": stamp}}
+
+
+@router.get("/api/chat-threads/{thread_id}/handoff")
+async def chat_threads_handoff(thread_id: str, ctx: AppContext = CTX):
+    """HX-09: what Baton can check about the chat's folder now, and, in a chat that waits for
+    its first message with a reviewed handoff, whether the folder moved since the review."""
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    if thread is None:
+        raise HTTPException(404, "Unknown thread")
+    folder = await _chat_folder(ctx, thread.get("folder_key") or "")
+    now = await asyncio.to_thread(chat_reviewed.facts, folder["path"] if folder else None)
+    waiting = chat_reviewed.saved(thread)
+    return JSONResponse({"facts": now, "moved": bool(waiting and chat_reviewed.moved(waiting["facts"], now))},
+                        headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/chat-threads/{thread_id}/handoff")
+async def chat_threads_handoff_preview(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-09: the exact text a reviewed handoff would put before his first message in the
+    new chat. Nothing is saved or sent."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    source, folder = await _continue_source(ctx, thread_id, str(body.get("agent") or ""))
+    return JSONResponse((await _reviewed_payload(ctx, source, folder, body.get("note")))["view"])
 
 
 @router.post("/api/chat-threads/{thread_id}/fork")
@@ -948,7 +1013,13 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         # with its first message, read now so it holds everything said up to here.
         link = chat_continue.source_link(existing)
         source = await asyncio.to_thread(_load_thread, ctx, link["thread"]) if link else None
-        if source:
+        reviewed = chat_reviewed.saved(existing)
+        if source and reviewed:
+            # HX-09: the handoff he reviewed goes instead, checked against the folder as it is now.
+            now = await asyncio.to_thread(chat_reviewed.facts, folder["path"])
+            chat._carry = chat_reviewed.block(reviewed["note"], AGENTS.get(source["agent"], source["agent"]),
+                                              folder["label"], reviewed["facts"], now)
+        elif source:
             chat._carry = chat_handover.handoff(
                 source.get("messages") or [], AGENTS.get(source["agent"], source["agent"]), folder["label"])
         if forking and not fork_from:
@@ -1404,8 +1475,11 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     # does, and the conversation so far.
     new._notes_folder = (folder_key, folder_label)
     new._notes_sent = False
+    # Before his first message there is nothing said yet: what that message was going to
+    # carry (another agent's chat, a reviewed handoff) still goes with it.
     new._carry = chat_handover.transcript(
-        (thread or {}).get("messages") or [], chat_handover.place(chat.mode, was_open), chat_handover.place(mode, open_web))
+        (thread or {}).get("messages") or [], chat_handover.place(chat.mode, was_open),
+        chat_handover.place(mode, open_web)) or getattr(chat, "_carry", "")
     if mode != chat.mode:
         new.emit("mode", before=chat.mode, mode=mode)
     if bool(getattr(new, "open_web", False)) != was_open:

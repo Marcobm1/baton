@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Race between agents, with a judge
+next: Pin and archive conversations
 updated: 2026-12-21
-updated_by: codex
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -17,12 +17,18 @@ links:
 ---
 
 ## Done recently
-- 2026-12-21: HX-09 first slice, selected excerpts and an editable handoff. Transfer pending.
+- 2026-12-21: HX-09: continue in another agent with a handoff he reviews: Git facts, exact preview, one new chat ([docs](docs/huo-2-handoff.md#hx-09--reviewed-handoff)).
 - 2026-12-21: HX-03, optional project history and [handoff](docs/huo-2-handoff.md).
 - 2026-12-21: [HX-02](docs/huo-2.md#hx-02--four-spaces) groups navigation into four spaces.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Huo 2.0 (HX)
+- [ ] [HX-10] Pin and archive conversations (after: HX-09)
+  [Order and reasons](docs/huo-2.md#what-is-left-in-order-2026-12-21).
+  Recommended: claude-code, opus, high
+- [ ] [HX-13] One-row phone composer and quieter answers (after: HX-10)
+  Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -41,10 +47,6 @@ links:
 - [ ] [AO-15] Race between agents, with a judge
   Work, check: [Plan](docs/agents-plan.md#ao-15)
   Recommended: claude-code, opus, high
-### Huo 2.0 (HX)
-- [ ] [HX-09] Add reviewed handoff between agents (after: HX-03)
-  Preview destination and payload. [Checks](docs/huo-2-handoff.md#hx-09--reviewed-handoff).
-  Recommended: codex, gpt-6.2-sol, high
 ### Shift left (SL)
 - [ ] [SL-02] (Marco) Live check: Shift left and Apply a global rule in a chat
 ### Workspace improvements (WS)
@@ -150,9 +152,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): HX-09b: `chat_reviewed.py`, `/api/chat-threads/{id}/handoff`, stamp and request id on Continue in, the Handoff view; a mode change before the first message keeps its handoff; plan of what is left.
 - 2026-12-21 (codex): merged #434 and #435. HX-09 review draft, clipboard checks and idle test fix.
 - 2026-12-21 (codex): HX-03, project history, T3 attribution, handoff and follow-ups.
 - 2026-12-21 (codex): HX-02, shared space navigation and draft return tests. Keep machine places separate and scope task report assertions to main.
 - 2026-12-21 (codex): HX-01, [roadmap](docs/huo-2.md), chat disclosures and browser checks.
 - 2026-12-21 (claude-code): shift left of the "no emoji" rule: `tests/test_ui_no_emoji.py`, three emoji on /machines and /tasks/new replaced by the `warn` icon or a label; UI rules in `AGENTS.md`.
-- 2026-12-21 (claude-code): AO-13: `baton/goal_check.py`, `chat_goal` `CHECK_NOW` and `_goal_judge`, queue runs the check between turns, `goal_check` on `/prompt`, goal popover and card, `goal_claimed` Telegram line; `tests/test_ao13_goal_check.py`.

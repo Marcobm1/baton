@@ -139,10 +139,29 @@ Only mark an implementation complete when the linked PR contains its checks.
 
 ### HX-09 | Reviewed handoff between agents
 
-- [x] Prepare an editable, selected-only excerpt draft with explicit
-  unverified fields. Keep edits while the review dialog stays open.
-- [ ] Extend Continue in with
-  verifiable state, remaining work and an exact scope preview. See the
-  [implementation sequence and tests](huo-2-handoff.md#hx-09--reviewed-handoff).
-  Run this before HX-10. Preserve normal continuation and keep HX-05
-  quota-based suggestions separate from the transfer itself.
+- [x] Editable draft with pinned or picked messages only (HX-09a).
+- [x] Facts read from Git, choice of agent, preview of the exact text and one
+  confirmed new chat (HX-09b). See [how it works](huo-2-handoff.md#hx-09--reviewed-handoff).
+
+## What is left, in order (2026-12-21)
+
+Checked against the code of `main` at `ad99de2` and against T3 Code at `4c102a8b`. Each line
+is one pull request. The first unfinished ones go to STATUS.md as its size allows.
+
+| ID | What | Why it comes here |
+| --- | --- | --- |
+| HX-10 | Pin and archive conversations, with Undo; one actions menu per row in both views | Delete is the only way to clear the list, and on a phone every row carries three 44 px buttons |
+| HX-13 | A phone composer of one row at rest, model and effort in one control, actions of older answers out of the way | The composer takes a quarter of a phone's screen before a word is typed |
+| HX-14 | The row says "Working" or "Needs you" in words, those chats come first, a failure he opened stops shouting, the list refreshes when he comes back | Today the state is an 8 px dot with a tooltip a finger cannot open |
+| HX-12 | Chat approvals in Needs you, and a mark on the closed sidebar | `/api/needs` knows tasks and worker requests, not chats |
+| HX-11 | Older conversations past the first 60, and counts that are true | `list_threads` has a limit and no next page |
+| HX-15 | A new chat says where it will run, and lets him change it there | On a phone the folder is hidden until he opens a control |
+| HX-16 | Long chats: newest messages first, no redraw of what did not change | Three ideas of #346 never reached main |
+| HX-04 to HX-08 | As described above | Larger; each needs its own slices first |
+
+Built already, though the sections above ask for it: fork at a message (HX-06, GN-164),
+a board of a project's tasks (HX-08, the map) and the review queue of Learn (HX-08).
+
+T3 Code features that stay out, decided in [the fourth pass](t3code-review-4.md#left-out)
+and not reopened here: terminal, web preview, checkpoints with revert, slash menu, custom
+themes, device pairing. They are the owner's call if "the same functions" should mean those too.

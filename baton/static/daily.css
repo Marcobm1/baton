@@ -58,3 +58,31 @@
 .ws-tools select { width:100%; }
 .ws-tools p { white-space:pre-wrap; }
 @media (max-width:560px) { .review-compare { grid-template-columns:1fr; } }
+
+/* The dialog's four views: one is always open, and it shows which. */
+.review-tabs { display:inline-flex; flex-wrap:nowrap; max-width:100%; gap:0; padding:3px; border:1px solid var(--line); border-radius:999px; }
+.review-tabs .btn { border:0; background:none; color:var(--muted); border-radius:999px; min-height:2.1rem; }
+.review-tabs .btn[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-text); }
+
+/* HX-09: the reviewed handoff (chat-review.js). */
+.handoff-facts { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .7rem; margin:.2rem 0; }
+.handoff-facts details { min-width:0; }
+.handoff-facts summary { cursor:pointer; color:var(--accent-text); }
+.handoff-facts pre { margin:.3rem 0 0; max-height:9rem; overflow:auto; font-size:var(--fs-xs); }
+.handoff-add { margin-top:0; justify-content:flex-start; gap:.35rem; }
+.handoff-to { display:flex; flex-wrap:wrap; gap:.4rem; margin:.4rem 0 .8rem; }
+.handoff-agent { display:inline-flex; align-items:center; gap:.5rem; min-height:2.4rem; padding:.3rem .8rem; font:inherit;
+  font-size:var(--fs-md); font-weight:500; color:var(--ink); background:none; border:1px solid var(--line);
+  border-radius:var(--radius-button); cursor:pointer; }
+.handoff-agent:hover { background:var(--panel-2); }
+.handoff-agent[aria-checked=true] { background:var(--accent-soft); border-color:var(--accent); color:var(--accent-text); }
+.handoff-agent[aria-checked=true] .muted { color:inherit; }
+.handoff-payload { white-space:pre-wrap; overflow-wrap:anywhere; max-height:50dvh; overflow:auto; margin:.6rem 0;
+  padding:.8rem .9rem; font-size:var(--fs-sm); line-height:1.55; background:var(--panel-2); color:var(--ink); border-radius:var(--radius-sm); }
+.chat-review h4 { margin:.2rem 0 0; }
+.chat-review h4:focus { outline:none; }
+@media (max-width:560px) {
+  .handoff-agent { flex:1 1 40%; min-height:44px; justify-content:space-between; }
+  .review-tabs { display:flex; }
+  .review-tabs .btn { flex:1; min-height:40px; padding-inline:.4rem; }
+}

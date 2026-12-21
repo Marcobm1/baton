@@ -192,7 +192,9 @@ def test_planner_and_chat_review(chromium, tmp_path, monkeypatch):
         draft = panel.locator("textarea").input_value()
         assert "Question 57" in draft and "must_disappear" not in draft
         assert "Answer 59" not in draft and "Question 59" not in draft
-        assert "Next action and acceptance check" in draft and "SHA · Unverified" in draft
+        assert "## Next step and how to check it" in draft
+        # The chat's folder is not a repository: Huo says it checked nothing.
+        expect(panel.locator(".handoff-facts")).to_contain_text("No repository")
         page.evaluate("""() => {
             window.copies = [];
             Object.defineProperty(navigator, "clipboard", {value: {writeText: async t => window.copies.push(t)}});
@@ -203,7 +205,7 @@ def test_planner_and_chat_review(chromium, tmp_path, monkeypatch):
         panel.get_by_text("Handoff", exact=True).click()
         expect(editor).to_have_value("Verify the branch first")
         editor.fill("Next step\npassword=must_disappear")
-        copy = panel.get_by_text("Copy reviewed handoff", exact=True)
+        copy = panel.get_by_text("Copy", exact=True)
         copy.click()
         expect(editor).to_have_value("Next step\n[redacted]")
         assert page.evaluate("window.copies") == []

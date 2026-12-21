@@ -40,6 +40,14 @@ same evening from the "Later" table). AO-13 to AO-15 came from the fifth reader.
 `static/paper-night.css`; no emoji; no explanatory paragraphs on screen. Tests never need
 the PC's real CLIs: use the fake CLIs under `tests/`.
 
+State at 01:00 on 2026-12-21, when the launching stopped: merged AO-01 to AO-12 (all but the
+ones below), AO-24 and AO-26; AO-14 and AO-13 were launched and still running. Not launched
+yet, in this order: AO-40, AO-23, AO-30, AO-15, AO-16, AO-19, AO-20, AO-17, AO-21, AO-22,
+AO-18. The tasks' agents took AO-25, AO-27, AO-28, AO-29 and AO-31 for Marco's live checks
+in `STATUS.md`, so the tasks written here later are numbered AO-30 and AO-40. AO-23, AO-24,
+AO-26, AO-30 and AO-40 are faults found that evening while the queue ran (PRs #413, #414,
+#417, #427).
+
 ### AO-01
 
 **A retry is told what the reviewer found** (H-02). In T3 Code an agent step with a typed
@@ -912,6 +920,34 @@ page shows it. Fix the test by fixing the clock, not by retrying.
 Check: the test passes two hundred times in a row with the clock frozen at a minute's last
 second and stepped across it; the ETag is the same for two renders whose visible text is
 the same.
+
+### AO-40
+
+**Timing tests that fail on a slow Windows runner.** On the night of 2026-12-20 GitHub's
+Windows runner took 13 to 21 minutes for the suite (about 12 on a normal day), and one test
+failed in almost every run, a different one each time, on task PRs and on `main` alike:
+- `tests/test_workspace_speed.py::test_refresh_returns_just_the_region_and_revalidates[/tasks-tasks-live]`
+  (200 where 304 is expected; also once on Linux, see AO-30);
+- `tests/test_phase2.py::test_cancel_works_during_ci_wait` (asserts the cancel took under 5 s; it took 9.5);
+- `tests/test_gn116_usage_limit.py::test_send_at_reset_sends_the_last_message_again_once_and_it_is_saved` (409 where 202 is expected);
+- `tests/test_ao10_run_trail.py::test_the_installed_copy_journals_standalone` (`IndexError`: the journal had no line yet);
+- `tests/test_ao04_questions.py::test_timed_out_with_a_default_and_without_one` (one question still `pending`).
+Evidence: `main` at `8e691ca`, `fda1e56` and `5fd3b67`; PR #427 (AO-26), two attempts, two
+different tests. Each red run leaves the task's PR open and queues a fix round for a fault
+the agent did not make (#427 was merged by hand after reading both logs).
+
+Work, in two parts. (1) The tests: each one waits on real time. Give them the clock or the
+event they wait for (a frozen or stepped clock, a wait on the file or the state with a
+generous ceiling) and no assertion on how long something took. Run each fifty times under
+load (`pytest -n 4` plus a busy loop) before and after and write the counts in the PR.
+(2) Huo: when a task's checks fail, and the failed tests are also failing or flaky on the
+base branch (it can read the base's last runs with the checks it already reads), the
+message says so ("also failing on main: …") and no fix round is queued for those; the PR
+waits for him, with a "Run the checks again" button.
+
+Check: the five tests pass fifty times under load; a fixture PR whose only failure is a
+test that also failed on the base's last run queues no fix round and shows the message; a
+failure that is new still gets its fix round.
 
 ## Later (accepted, not yet in STATUS.md)
 

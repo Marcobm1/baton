@@ -24,7 +24,7 @@ names = workbench.Names()
 
 FOLDER = Query("", max_length=300)
 PATH = Query("", max_length=1000)
-SCOPES = ("working", "branch")
+SCOPES = ("working", "branch", "turn")
 
 
 async def folder_of(ctx: AppContext, key: str) -> Path:
@@ -48,22 +48,29 @@ def private(data: Any) -> JSONResponse:
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
-def _scope(ctx: AppContext, scope: str) -> str:
+async def _scope(ctx: AppContext, scope: str, thread: str) -> tuple[str, str, str]:
+    """(scope, base, to) for the readers: the latest turn of a chat is two pictures (HX-22)."""
     if scope not in SCOPES:
         raise HTTPException(400, ctx.t["wb_err_path"])
-    return scope
+    if scope != "turn":
+        return scope, "", ""
+    turn = await asyncio.to_thread(ctx.checkpoints.last, thread) if thread else None
+    if turn is None:
+        raise HTTPException(404, ctx.t["wb_err_turn"])
+    return scope, turn["before"], turn["after"]
 
 
 @router.get("/api/workbench/changes")
-async def changes(folder: str = FOLDER, scope: str = "working", ctx: AppContext = CTX):
+async def changes(folder: str = FOLDER, scope: str = "working", thread: str = "", ctx: AppContext = CTX):
     path = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.changes, path, _scope(ctx, scope)))
+    return private(await answer(ctx, workbench.changes, path, *await _scope(ctx, scope, thread)))
 
 
 @router.get("/api/workbench/patch")
-async def patch(folder: str = FOLDER, path: str = PATH, scope: str = "working", ctx: AppContext = CTX):
+async def patch(folder: str = FOLDER, path: str = PATH, scope: str = "working", thread: str = "",
+                ctx: AppContext = CTX):
     where = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.patch, where, path, _scope(ctx, scope)))
+    return private(await answer(ctx, workbench.patch, where, path, *await _scope(ctx, scope, thread)))
 
 
 @router.get("/api/workbench/files")

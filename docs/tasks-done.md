@@ -462,3 +462,5 @@ to these IDs; agents do not need to read it.
 - [x] [HX-12] 2026-12-21 Chat approvals in Needs you
 - [x] [HX-15] 2026-12-21 A new chat says where it will run
 - [x] [HX-16] 2026-12-21 Long chats: no redraw of what did not change
+- [x] [HX-22] 2026-12-21 Go back to before a message
+  Recommended: claude-code, opus, high

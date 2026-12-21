@@ -50,6 +50,7 @@ from .auth import (
     safe_next_path,
     stable_token,
 )
+from .checkpoints import Checkpoints
 from .chat_history import ChatHistory
 from .config import Settings, work_folder_slug
 from .github import Hub
@@ -248,6 +249,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     agent_chats.set_permission_timeout(approval_seconds)
     local_harness.set_permission_timeout(approval_seconds)
     chat_history = ChatHistory(settings.data_dir)
+    # HX-22: how a chat's folder was before and after each turn, to go back to one.
+    checkpoints = agent_chats.checkpoints = Checkpoints(settings.data_dir)
     # GN-139: Allow once / Deny from the Telegram reminder (outbound long polling only).
     telegram_approvals = None
     if settings.telegram_approvals and notifier.telegram_ready:
@@ -564,6 +567,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         notes=Notes(settings.data_dir),
         shift_left=ShiftLeftLog(settings.data_dir),
         chat_history=chat_history,
+        checkpoints=checkpoints,
         townhall=townhall_svc,
         orchestration=orchestration,
         ranking=ranking,
@@ -624,6 +628,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             recent_samples_fn=lambda mid: machines.recent_samples(mid, hours=24.0, limit=120),
         )
 
+    pruned = {"at": -86400.0}
+
     def _quota_tick():
         # Once a minute. Each step runs on its own: a failed usage refresh must
         # not skip the scheduler or the Town Hall schedules, and it is logged.
@@ -636,6 +642,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Docker engine", docker_watch.tick)
         steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
+        if time.monotonic() - pruned["at"] > 86400:
+            pruned["at"] = time.monotonic()
+            steps.run("chat checkpoints", lambda: checkpoints.prune([Path(f["path"]) for f in ctx.chat_folders()]))
         if task_inbox is not None:
             steps.run("task inbox", task_inbox.tick)
         if scheduler.enabled:

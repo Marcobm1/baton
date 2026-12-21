@@ -50,7 +50,8 @@ from . import chat_continue
 FROM_META = "forked-from"
 TO_META = "forked-to"
 SESSION_META = "fork-session"
-METAS = (FROM_META, TO_META, SESSION_META)
+BACK_META = "rewound-from"      # HX-22: the chat goes on from before one of his messages
+METAS = (FROM_META, TO_META, SESSION_META, BACK_META)
 NATIVE_AGENTS = ("claude-code", "codex")
 ASIDE_AGENTS = NATIVE_AGENTS
 FORK_SUFFIX = " (fork)"
@@ -116,6 +117,18 @@ def native_session(source: dict[str, Any], until: int, busy: bool) -> str:
     return str(source.get("session_id") or "")
 
 
+def before_message(source: dict[str, Any] | None, message_id: Any, chat_agents: tuple[str, ...]) -> int:
+    """HX-22: the index of one of his own messages, to go back to before it."""
+    if source is None:
+        raise ForkError("fork_err_thread")
+    if source.get("agent") not in chat_agents or not source.get("folder_key"):
+        raise ForkError("fork_err_source")
+    for index, m in enumerate(source.get("messages") or []):
+        if str(m.get("id")) == str(message_id) and m.get("role") == "user" and m.get("meta") in ("", "goal"):
+            return index
+    raise ForkError("rw_err_message")
+
+
 def title(source_title: str) -> str:
     base = " ".join(str(source_title or "").split())
     base = base[:chat_continue.MAX_TITLE - len(FORK_SUFFIX)]
@@ -134,7 +147,7 @@ def pending(thread: dict[str, Any] | None) -> dict[str, str] | None:
     for m in thread.get("messages") or []:
         if m.get("role") == "system" and m.get("meta") == SESSION_META:
             session = str(m.get("content") or "").strip()
-        elif m.get("role") == "system" and m.get("meta") == FROM_META:
+        elif m.get("role") == "system" and m.get("meta") in (FROM_META, BACK_META):
             link = chat_continue.parse_link(str(m.get("content") or ""))
         elif link is not None and m.get("role") == "user":
             return None
@@ -147,7 +160,7 @@ def before_link(thread: dict[str, Any]) -> list[dict[str, Any]]:
     """The copied messages of a fork: what comes before its link line."""
     out: list[dict[str, Any]] = []
     for m in thread.get("messages") or []:
-        if m.get("role") == "system" and m.get("meta") == FROM_META:
+        if m.get("role") == "system" and m.get("meta") in (FROM_META, BACK_META):
             break
         out.append(m)
     return out

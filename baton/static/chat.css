@@ -1086,3 +1086,22 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .chat-log > .msg-assistant:has(~ .msg-assistant ~ .msg-assistant) { content-visibility: auto; contain-intrinsic-size: auto 240px;
     padding-inline: .7rem; margin-inline: -.7rem; max-width: calc(100% + 1.4rem); }
 }
+
+/* HX-22: his own messages can be copied and edited from there. */
+.msg-user-meta .msg-act-word { display: none; }
+.msg-user { position: relative; }
+.msg-user-meta { position: absolute; right: .2rem; top: 100%; margin: 0; gap: 0; }
+.msg-user:has(.msg-user-meta) { margin-bottom: 1.6rem; }
+.msg-meta.msg-user-meta .msg-act, .msg-meta.msg-user-meta .msg-act:first-of-type { margin-inline: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .msg-user-meta .msg-act { opacity: 0; transition: opacity .12s ease; }
+  .msg-user:is(:hover, :focus-within) .msg-act { opacity: 1; }
+}
+@media (pointer: coarse) { .msg-meta.msg-user-meta .msg-act { margin-block: -.35rem; } }
+.rw-dialog { width: min(41rem, calc(100vw - 1.5rem)); padding: 1.2rem; --sheet-pad: 1.2rem; overflow: auto; }
+.rw-dialog h3 { margin: 0 0 .6rem; font-size: var(--fs-lg); }
+.rw-dialog p { margin: 0 0 .6rem; }
+.rw-plan { min-height: 3rem; }
+.rw-files ul { margin: 0 0 .9rem; padding-left: 1.1rem; font: 400 var(--fs-sm)/1.6 var(--mono); overflow-wrap: anywhere; }
+.rw-dialog .worker-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
+@media (max-width: 599px) { .rw-dialog .worker-dialog-actions .btn { flex: 1 1 100%; justify-content: center; min-height: 44px; } }

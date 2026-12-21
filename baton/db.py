@@ -337,6 +337,18 @@ _SCHEMA_SQL = (
         tools TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id ASC)",
+    # HX-22: each turn of a chat, with git's picture of its folder before and after it.
+    """CREATE TABLE IF NOT EXISTS chat_turns (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+        started_at REAL NOT NULL,
+        ended_at REAL NOT NULL DEFAULT 0,
+        branch TEXT NOT NULL DEFAULT '',
+        before TEXT NOT NULL DEFAULT '',
+        after TEXT NOT NULL DEFAULT '',
+        why TEXT NOT NULL DEFAULT ''
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_chat_turns_thread ON chat_turns(thread_id, id)",
     # AO-08: a worker a chat's agent asked for, waiting on the owner (one row per id).
     """CREATE TABLE IF NOT EXISTS worker_requests (
         thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,

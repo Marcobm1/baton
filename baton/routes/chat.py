@@ -37,6 +37,7 @@ from ..chat_queue import QueueError
 from ..local_harness import ToolError, run_harness_stream
 from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_data_url
 from ..chat_settings import SettingsError
+from ..workbench import WorkbenchError
 from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import opencode_groups, readable_model_name
 from ..sse import PING
@@ -521,6 +522,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "ctx_send_cancel", "ctx_send_help")},
             # GN-164: "Fork from here" and "Ask aside".
             **{key: t[key] for key in (
+                "rw_btn", "rw_title", "rw_body", "rw_only", "rw_files", "rw_back", "rw_removed", "rw_kept", "rw_same",
+                "rw_cancel", "rw_loading", "rw_more", "rw_done", "rw_done_files", "rw_done_one", "rw_undone", "rw_link", "rw_first",
                 "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked",
                 "aside_menu", "aside_title", "aside_help", "aside_placeholder", "aside_send", "aside_add",
                 "aside_close", "aside_starting", "aside_quote", "aside_declined", "aside_err_none")},
@@ -822,6 +825,90 @@ async def chat_threads_fork(request: Request, thread_id: str, ctx: AppContext = 
                         status_code=201)
 
 
+async def _rewind_source(ctx: AppContext, thread_id: str, message: Any) -> tuple[dict, int, Path]:
+    """HX-22: the chat, where his message is in it, and its folder."""
+    source = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    try:
+        at = chat_fork.before_message(source, message, CHAT_AGENTS)
+    except ForkError as exc:
+        raise _agent_error(ctx, exc, 404) from exc
+    source = source or {}           # before_message() refused a missing one
+    folder = await _chat_folder(ctx, source["folder_key"])
+    if folder is None:
+        raise HTTPException(409, ctx.t["ag_err_folder"])
+    live = ctx.agent_chats.for_thread(source["id"])
+    if live and (live.busy or live.queue_state()["items"]):
+        raise HTTPException(409, ctx.t["rw_err_busy"])
+    return source, at, Path(folder["path"])
+
+
+def _plan_view(ctx: AppContext, plan: dict) -> dict:
+    if plan.get("why"):
+        return {"why": ctx.t["rw_why_" + (plan["why"] if "rw_why_" + plan["why"] in ctx.t else "git")]}
+    return {k: plan[k] for k in ("back", "removed", "kept", "stamp")}
+
+
+@router.get("/api/chat-threads/{thread_id}/rewind")
+async def chat_threads_rewind_plan(thread_id: str, message: int, ctx: AppContext = CTX):
+    """HX-22: what "Edit from here" would do to the files. Changes nothing."""
+    source, _at, folder = await _rewind_source(ctx, thread_id, message)
+    plan = await asyncio.to_thread(ctx.checkpoints.plan, source, message, folder)
+    return JSONResponse(_plan_view(ctx, plan), headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/chat-threads/{thread_id}/rewind")
+async def chat_threads_rewind(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-22: the chat goes on from before one of his messages, in a new thread with the same
+    name; this one is archived with everything it had. With `stamp`, the files the agent
+    changed since go back as the plan he saw said. Nothing is sent to the agent."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    source, at, folder = await _rewind_source(ctx, thread_id, body.get("message"))
+    said = source["messages"][at]
+    done = {"undo": "", "back": [], "removed": []}
+    if body.get("stamp"):
+        try:
+            done = await asyncio.to_thread(ctx.checkpoints.restore, source, said["id"], folder, str(body["stamp"]))
+        except WorkbenchError as exc:
+            raise HTTPException(exc.status, ctx.t.get("wb_err_" + exc.key, exc.key)) from exc
+    created = await asyncio.to_thread(
+        ctx.chat_history.create_thread, agent=source["agent"], model=source.get("model") or "",
+        effort=source.get("effort") or "", folder_key=source["folder_key"],
+        folder_label=source.get("folder_label") or "", mode=source.get("mode") or "confirm",
+        title=source.get("title") or "")
+    await asyncio.to_thread(ctx.chat_history.replace_messages, created["id"],
+                            chat_fork.copied(source["messages"], at - 1) if at else [])
+    await asyncio.to_thread(
+        ctx.chat_history.append_message, created["id"], "system",
+        chat_continue.link_text(source["agent"], source["id"], source.get("title") or ""), meta=chat_fork.BACK_META)
+    live = ctx.agent_chats.for_thread(source["id"])
+    if live:
+        await asyncio.to_thread(ctx.agent_chats.close, live.id)
+    await asyncio.to_thread(ctx.chat_history.set_place, source["id"], archived=True)
+    return JSONResponse({"thread": created["id"], "text": said["content"], "undo": done["undo"],
+                         "files": len(done["back"]) + len(done["removed"]),
+                         "href": f"/chat?agent={source['agent']}&thread={created['id']}"}, status_code=201)
+
+
+@router.post("/api/chat-threads/{thread_id}/rewind/undo")
+async def chat_threads_rewind_undo(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-22: back to the chat `thread_id` went back from, while nothing was written here."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    link = chat_fork.pending(thread)
+    if thread is None or link is None or thread["messages"][-1].get("meta") != chat_fork.BACK_META:
+        raise HTTPException(409, ctx.t["wb_err_undo"])
+    if body.get("undo"):
+        try:
+            await asyncio.to_thread(ctx.checkpoints.undo, str(body["undo"]))
+        except WorkbenchError as exc:
+            raise HTTPException(exc.status, ctx.t.get("wb_err_" + exc.key, exc.key)) from exc
+    await asyncio.to_thread(ctx.chat_history.set_place, link["thread"], archived=False)
+    await asyncio.to_thread(ctx.chat_history.delete_thread, thread_id)
+    return JSONResponse({"href": f"/chat?agent={link['agent']}&thread={link['thread']}"})
+
+
 @router.patch("/api/chat-threads/{thread_id}")
 async def chat_threads_rename(request: Request, thread_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
@@ -851,7 +938,14 @@ async def chat_threads_delete(request: Request, thread_id: str, workers: bool = 
     # AO-08: "Also cancel N workers"; and its waiting requests' Telegram messages close.
     cancelled = await workers_routes.cancel_workers(ctx, thread_id) if workers else 0
     await workers_routes.forget_requests(ctx, thread_id)
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    folder = await _chat_folder(ctx, thread.get("folder_key") or "") if thread else None
     ok = await asyncio.to_thread(ctx.chat_history.delete_thread, thread_id)
+    if thread and thread["agent"] in CHAT_AGENTS:
+        try:                    # HX-22: the pictures of its folder go with it
+            await asyncio.to_thread(ctx.checkpoints.forget, thread_id, Path(folder["path"]) if folder else None)
+        except WorkbenchError as exc:
+            _log.warning("Could not remove the checkpoints of a deleted chat (%s)", exc.key)
     if not ok:
         raise HTTPException(404, "Unknown thread")
     return JSONResponse({"ok": True, "workers_cancelled": cancelled})

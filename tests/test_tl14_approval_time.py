@@ -116,10 +116,10 @@ def test_saving_the_setting_times_the_next_approval(env, monkeypatch):  # noqa: 
 
     # The timer of a new approval uses the chosen value, and the card gets its end time.
     cid = create(env).json()["id"]
+    before = time.time()                       # the approval may be asked while say() returns
     chat = say(env, cid, "write a.txt timed")
-    before = time.time()
     perm = pending_permission(chat)
-    assert 3590 < perm["expires"] - before <= 3600
+    assert before + 3600 <= perm["expires"] <= time.time() + 3600
     assert chat.pending[perm["id"]].timer.interval == 3600
     env["client"].post(f"/api/agents/{cid}/permission", json={"id": perm["id"], "allow": False},
                        headers=env["headers"])

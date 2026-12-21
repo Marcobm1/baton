@@ -7,7 +7,7 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 ## First five minutes
 
 1. Read main and the open pull requests. HX-01 to HX-03 and HX-09 to HX-16 are
-   done; do not reopen their old branches. Next are HX-20 to HX-25
+   done; do not reopen their old branches. HX-20 to HX-22 too. Next are HX-23 to HX-25
    ([the workbench](workbench.md)), then HX-04 to HX-08, one slice each.
 2. Compare STATUS.md with current main and keep the independent AO queue intact.
    Preserve other agents' changes, including archived task IDs.
@@ -30,6 +30,9 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 | HX-12 | [#441](https://github.com/Marcobm1/baton/pull/441) | Chat approvals and questions in Needs you, counted on Chat. Not tried with a real agent waiting. |
 | HX-15 | [#442](https://github.com/Marcobm1/baton/pull/442) | The title of a new chat names its folder and changes it. |
 | HX-16 | [#443](https://github.com/Marcobm1/baton/pull/443) | Long chats: measured before and after. |
+| HX-20 | [#444](https://github.com/Marcobm1/baton/pull/444) | Side panel: changes and files. |
+| HX-22 | [#445](https://github.com/Marcobm1/baton/pull/445) | Go back to before a message, files too. |
+| HX-21 | [#446](https://github.com/Marcobm1/baton/pull/446) | Commit, push, pull and PR from the panel. |
 
 ### Why these choices matter
 

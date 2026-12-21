@@ -464,3 +464,5 @@ to these IDs; agents do not need to read it.
 - [x] [HX-16] 2026-12-21 Long chats: no redraw of what did not change
 - [x] [HX-22] 2026-12-21 Go back to before a message
   Recommended: claude-code, opus, high
+- [x] [HX-21] Commit, push and PR from the panel
+  [The workbench](docs/workbench.md).

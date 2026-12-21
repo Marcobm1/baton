@@ -1,26 +1,32 @@
 """HX-20: the chat's side panel asks here for the folder's changes and files.
 
 The page names a folder by its key, one of `ctx.chat_folders()`; a path of the disk never
-comes from it. Read only: nothing here writes, and every answer is for the owner's session
-(the read-only tokens have their own short list of paths).
+comes from it. Only `POST …/git` writes (HX-21: commit, push, pull, pull request), and every
+answer is for the owner's session (the read-only tokens have their own short list of paths).
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+import httpx
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import workbench
+from .. import git_actions, workbench
+from ..commit_writer import Writer
+from ..github import GitHubError
 from ..workbench import WorkbenchError
 from .deps import CTX, AppContext
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 names = workbench.Names()
+actions = git_actions.Actions()
 
 FOLDER = Query("", max_length=300)
 PATH = Query("", max_length=1000)
@@ -98,3 +104,84 @@ async def image(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
     return FileResponse(target, media_type=mime, headers={
         "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
         "Content-Security-Policy": "default-src 'none'; sandbox"})
+
+
+# ------------------------------------------------------------------ git (HX-21)
+
+def error_text(ctx: AppContext, exc: WorkbenchError) -> str:
+    text = ctx.t.get("wb_err_" + exc.key, exc.key)
+    return f"{text} {exc.detail}" if exc.key in ("git", "pr") and exc.detail else text
+
+
+async def _git_state(ctx: AppContext, folder: str, path: Path) -> dict[str, Any]:
+    found = await answer(ctx, git_actions.state, path)
+    pull = None
+    if found.get("repo") and found["branch"] and not found["is_main"]:
+        for p in await ctx.hub.open_pulls(found["repo"]):
+            if p.get("head") == found["branch"] and not p.get("fork"):
+                pull = {"number": p["number"], "url": f"https://github.com/{found['repo']}/pull/{p['number']}"}
+    offer = git_actions.offer(found, pull)
+    return {**found, "pull": pull, "next": offer["main"], "why": offer["why"], "can": offer["can"],
+            "doing": actions.doing(path)}
+
+
+@router.get("/api/workbench/git")
+async def git_state(folder: str = FOLDER, ctx: AppContext = CTX):
+    """What the Git button offers for this folder. Reads only."""
+    return private(await _git_state(ctx, folder, await folder_of(ctx, folder)))
+
+
+@router.post("/api/workbench/git")
+async def git_action(request: Request, ctx: AppContext = CTX):
+    """One of the button's actions, by the owner's click. The answer says what was done, also
+    when a later step failed; the page that asked may be gone by then."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    key, action, message = str(body.get("folder") or ""), str(body.get("action") or ""), body.get("message") or ""
+    paths = body.get("paths") or []
+    if not isinstance(message, str) or not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    path = await folder_of(ctx, key)
+    if action == "fetch":
+        # The page asks by itself: without a connection the state is simply the last known one.
+        known, reason = [], ""
+        try:
+            await asyncio.to_thread(git_actions.check, path, key, True)
+            await asyncio.to_thread(git_actions.fetch, path)
+            known = ["fetch"]
+        except WorkbenchError as exc:
+            log.info("Git actions: nothing was fetched (%s)", exc.key)
+            reason = exc.key
+        return private({"done": known, "why": reason, "state": await _git_state(ctx, key, path)})
+    if body.get("all") is True:
+        paths = await answer(ctx, git_actions.every_file, path)
+    plain = ctx.notifier.plain
+    writer = Writer(lambda: plain.queue, plain.skip_reason)
+
+    def open_pull(where: Path) -> dict[str, Any]:
+        found = git_actions.state(where)
+        try:
+            base = ctx.hub.default_branch(found["repo"])
+            title, text = writer.pull(where, base)
+            url = ctx.hub.open_pr(found["repo"], found["branch"], base, title, text, draft=False)
+        except (GitHubError, httpx.HTTPError) as exc:
+            log.warning("Git actions: the pull request was not opened (%s)", type(exc).__name__)
+            raise WorkbenchError("pr", 502, str(exc) if isinstance(exc, GitHubError) else "") from exc
+        ctx.hub.invalidate_pulls(found["repo"])
+        return {"url": url}
+
+    def run() -> dict[str, Any]:
+        return actions.run(path, key, action, paths=paths, message=message, branch=body.get("branch") is True,
+                           write_message=writer.message, open_pull=open_pull)
+
+    done = await answer(ctx, run)
+    error = done.pop("error", None)
+    if error is not None:
+        done["detail"] = error_text(ctx, error)
+        return JSONResponse(done, status_code=error.status, headers={"Cache-Control": "no-store"})
+    return private({**done, "state": await _git_state(ctx, key, path)})

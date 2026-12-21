@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Commit, push and PR from the panel
+next: A terminal in the folder
 updated: 2026-12-21
 updated_by: claude-code
 open_source: true
@@ -17,15 +17,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: HX-21: commit, push, pull and PR from the panel, with the message written if he leaves it empty ([docs](docs/workbench.md#the-git-button-hx-21)).
 - 2026-12-21: HX-22: go back to before a message, with the files the agent changed if he wants ([docs](docs/workbench.md#going-back-hx-22)).
 - 2026-12-21: HX-20: a side panel in the chat with the folder's changes and files, as T3 Code has ([docs](docs/workbench.md)).
-- 2026-12-21: HX-16: long chats open in under half the time ([measures](docs/huo-2-handoff.md#hx-16--long-chats)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-21] Commit, push and PR from the panel
-  [The workbench](docs/workbench.md).
 - [ ] [HX-23] A terminal in the folder
 - [ ] [HX-04] One conversation through delivery
 ### Agents and orchestrator (AO)
@@ -151,9 +149,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): HX-21: `git_actions.py`, `commit_writer.py`, `workbench-git.js`; the small-model runner takes other instructions.
 - 2026-12-21 (claude-code): HX-22: `checkpoints.py`, table `chat_turns`, `rewind` routes, "Latest turn" in Changes.
 - 2026-12-21 (claude-code): HX-20: `workbench.py`, its routes and page. Closed #343, #345 and #346 with Marco's OK; he wants the chat as close to T3 Code as it can be.
 - 2026-12-21 (claude-code): HX-16: diff ends, `content-visibility`, list signature, no redraw on reasoning; ideas of #346.
 - 2026-12-21 (claude-code): HX-15: `sayWhere` in `agents-chat.js`; shorter queue help, "Trabajo" in the Spanish menu.
 - 2026-12-21 (claude-code): HX-12: `chat_approvals.needs_items`, one badge per place, `HuoNeeds.viewing`; the "Later" menu fix of #343.
-- 2026-12-21 (claude-code): HX-13: `.has-thread`, `also` in a composer chip, `answerAction`.

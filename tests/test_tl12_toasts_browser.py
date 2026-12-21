@@ -117,7 +117,7 @@ def test_undo_after_later_dismiss_and_mark_all_seen(chromium, served):  # noqa: 
 
         # Mark all seen: the "new for you" bar goes, Undo brings it and the badge back.
         bar = page.locator("[data-needs-bar]")
-        badge = page.locator("[data-needs-badge]").first
+        badge = page.locator("[data-needs-badge=tasks]").first
         expect(bar).to_be_visible()
         page.locator("[data-needs-mark-all]").click()
         expect(bar).to_be_hidden()

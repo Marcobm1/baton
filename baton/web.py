@@ -32,7 +32,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, alert_snooze, api_tokens, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
+from . import (__version__, alert_snooze, api_tokens, chat_approvals, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
@@ -517,14 +517,18 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             state._needs_you_waiting = waiting
         return waiting
 
+    needs_labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
+
     def _requests_for(ctx) -> list:
-        """AO-08: the worker requests that wait on him, read once per request like the tasks."""
+        """AO-08, HX-12: what waits on him in the chats, read once per request like the tasks."""
         req = ctx.get("request")
         state = getattr(req, "state", None)
         cached = getattr(state, "_needs_you_requests", None) if state is not None else None
         if cached is not None:
             return cached
-        items = worker_requests.needs_items(settings.data_dir, t["wreq_needs"])
+        # HX-12: a chat's approval or question runs out, so it goes first.
+        items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, needs_labels)
+                 + worker_requests.needs_items(settings.data_dir, t["wreq_needs"]))
         if state is not None:
             state._needs_you_requests = items
         return items
@@ -533,7 +537,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         lambda ctx: task_card.needs_owner_keys(_waiting_for(ctx)) + [x["key"] for x in _requests_for(ctx)])
     templates.env.globals["needs_owner_key"] = task_card.needs_owner_key
     templates.env.globals["needs_you_next"] = pass_context(
-        lambda ctx, exclude_id="": task_card.next_for_you(_waiting_for(ctx), exclude_id) + _requests_for(ctx)[:3])
+        lambda ctx, exclude_id="": _requests_for(ctx)[:3] + task_card.next_for_you(_waiting_for(ctx), exclude_id))
     static_v = templates.env.globals["css_v"]
     # LE-02: the Learn section, only when BATON_LEARNING_DIR is set and its course loads.
     learning = CourseCache(settings.learning_dir)

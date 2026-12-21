@@ -24,6 +24,11 @@ AO-08 adds a worker a chat's agent asked for, while it waits for Approve, Change
 Deny: `chat-<thread id>:worker-<request id>`, linking to the chat
 (`worker_requests.needs_items`). It leaves the list once it is decided.
 
+HX-12 adds a chat that waits for a permission or an answer:
+`chat-<thread id>:ask-<request id>` (`chat_approvals.needs_items`). Every key that starts
+with `chat-` counts on the Chat link and the rest on Tasks, so each badge is on the place
+where he can act.
+
 ## Seen state
 
 Seen keys live in the browser's `localStorage` (`baton-needs-seen`), not on the

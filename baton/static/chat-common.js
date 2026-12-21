@@ -643,6 +643,13 @@ SOFTWARE.
     var currentAgent = opts.agent || "local";
     var labels = opts.labels || {}, T = opts.T || {};
     var activeId = opts.activeId || "";
+    // HX-12: what this conversation asks is on screen, so "Needs you" leaves it out.
+    // needs-you.js loads later: it reads the variable the first time.
+    function tellViewing() {
+      window.HuoViewing = activeId;
+      if (window.HuoNeeds) window.HuoNeeds.viewing(activeId);
+    }
+    tellViewing();
     var timer = null;
     var lastThreads = [];
     var opener = null;
@@ -1170,7 +1177,7 @@ SOFTWARE.
     }
 
     function refresh(nextActiveId) {
-      if (typeof nextActiveId === "string") activeId = nextActiveId;
+      if (typeof nextActiveId === "string") { activeId = nextActiveId; tellViewing(); }
       var q = searchEl ? searchEl.value.trim() : "";
       var url = "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "");
       return fetch(url, { cache: "no-store" })
@@ -1237,6 +1244,7 @@ SOFTWARE.
       },
       setActive: function (id) {
         activeId = id || "";
+        tellViewing();
         // Opening a chat reads it, even one marked unread by hand.
         var th = lastThreads.find(function (t) { return t.id === activeId; });
         if (th) { markSeen(th, true); render(lastThreads); } else markActive();

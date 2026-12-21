@@ -14,7 +14,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (guard_stop, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail, task_card,
+from .. import (chat_approvals, guard_stop, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail, task_card,
                task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
@@ -618,6 +618,10 @@ async def needs_you(ctx: AppContext = CTX):
     Read only and small: the badge's keys plus each item's title and link. The page polls
     it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
     items = task_card.next_for_you(await asyncio.to_thread(ctx.store.maybe_waiting_on_owner), limit=50)
+    # HX-12: a chat that asks for a permission or an answer; it expires, so it goes first.
+    items = chat_approvals.needs_items(
+        ctx.agent_chats.open_chats(), ctx.chat_history.titles,
+        {"approval": ctx.t["needs_ask_approval"], "question": ctx.t["needs_ask_question"]}) + items
     # AO-08: a worker a chat's agent asked for waits on him too.
     items += await asyncio.to_thread(worker_requests.needs_items, ctx.store.dir, ctx.t["wreq_needs"])
     return JSONResponse({"keys": [x["key"] for x in items], "items": items},

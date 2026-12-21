@@ -138,6 +138,28 @@ Changing them is not activity: `updated_at` stays. Tests: `tests/test_hx10_pin_a
 Code: `renderAlso` and `answerAction` in `chat-common.js`, `.has-thread` (set with the
 title of the chat) and the end of `chat.css`. Tests: `tests/test_hx13_composer.py`.
 
+## HX-12 | Chat approvals in Needs you
+
+A chat that waits for a permission or an answer is now an item of `GET /api/needs`, so it
+counts in the badge and in the page title, pops up on any page and reaches the read-only
+token of a Telegram assistant. Before, only the projects page and Telegram said so.
+
+- **It counts on Chat, not on Tasks.** A key that starts with `chat-` (also a worker a chat
+  asks for) goes to the badge of the place where he answers it. The bar on Tasks and its
+  "Mark all seen" speak only of tasks.
+- **Quiet while he looks at it.** What the open conversation asks is on screen, so it neither
+  counts nor pops up until he leaves that conversation (`HuoNeeds.viewing`).
+- **One source.** The item is read from the live conversation's `pending` map, the same one
+  the projects page and Telegram use. An answer anywhere empties it, so it cannot be answered
+  twice, and an expired one is not listed. Its link checks again before showing the buttons.
+- **The name, never the command.** The title is the conversation's name: a toast and a
+  read-only token must not carry what the agent wants to run.
+
+Also here, from Codex's #343: the "Later" menu closed at once on a phone when a scroll from
+before the tap arrived late. It closes now only when its button really moved.
+
+Tests: `tests/test_hx12_chat_needs.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

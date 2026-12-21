@@ -4,7 +4,8 @@
 // (task_card.needs_owner_key, the same test as the rows' "Your turn"). This script
 // keeps the keys already seen in localStorage and shows only the others:
 //
-//   [data-needs-badge]       the count on the Tasks link (sidebar and phone tab bar)
+//   [data-needs-badge]       the count on the Tasks and the Chat links (sidebar and phone tab
+//                            bar); HX-12: a key "chat-<id>:..." counts on Chat, the rest on Tasks
 //   [data-needs-label]       the link's accessible name, "Tasks, Needs you: 2"
 //   [data-needs-bar]         "/tasks: 2 new for you · Mark all seen"
 //   [data-needs-key]         a "Your turn" row; its "New" mark shows until it is seen
@@ -60,6 +61,12 @@
   }
 
   function keys() { return (shell.dataset.needsYou || "").split(" ").filter(Boolean); }
+
+  // HX-12: which link a key counts on, and the conversation on screen: what it asks is in
+  // front of him, so it neither counts nor pops up until he leaves it.
+  function scopeOf(key) { return key.indexOf("chat-") === 0 ? "chat" : "tasks"; }
+  var viewing = window.HuoViewing || "";
+  function inView(key) { return !!viewing && key.indexOf("chat-" + viewing + ":") === 0; }
 
   function readSeen() {
     try {
@@ -119,6 +126,7 @@
 
   var menu = document.getElementById("snooze-menu");
   var menuFor = null;      // the button that opened the menu
+  var menuAt = null;       // where that button was then
   var menuKey = "";        // the key it puts off (the button may be swapped while the menu is open)
   var expandedAttention = false;
   var openLists = {};      // which "Snoozed (N)" folds are open, by list name (survives live swaps)
@@ -159,11 +167,12 @@
     menu.hidden = false;
     // Fixed under the button (above it when there is no room), kept inside the window.
     var r = button.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    menuAt = r;
     var top = r.bottom + 4 + h > window.innerHeight - 8 ? r.top - h - 4 : r.bottom + 4;
     menu.style.top = Math.max(8, top) + "px";
     menu.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + "px";
     var first = menu.querySelector("[data-snooze-for]:not([hidden])");
-    if (first) first.focus();
+    if (first) first.focus({ preventScroll: true });
   }
 
   function snooze(key, how) {
@@ -285,10 +294,12 @@
     paint();
   }
   // TL-12: "Mark all seen" says so, with Undo: the keys it marked count again.
-  function markAllSeen() {
+  // From the bar on Tasks only what that page lists; from Ctrl+K everything.
+  function markAllSeen(scope) {
     var before = readSeen();
-    var fresh = keys().filter(function (k) { return before.indexOf(k) < 0; });
-    markSeen(keys());
+    var all = keys().filter(function (k) { return !scope || scopeOf(k) === scope; });
+    var fresh = all.filter(function (k) { return before.indexOf(k) < 0; });
+    markSeen(all);
     if (!fresh.length || !window.BatonNotify) return;
     window.BatonNotify.undo(shell.dataset.needsMarked || "", function () {
       writeSeen(readSeen().filter(function (k) { return fresh.indexOf(k) < 0; }));
@@ -300,29 +311,32 @@
   window.HuoNeeds = {
     unseen: function () {
       var seen = readSeen(), map = readSnooze();
-      return keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map); }).length;
+      return keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map) && !inView(k); }).length;
     },
-    markAll: markAllSeen
+    markAll: function () { markAllSeen(); },
+    viewing: function (threadId) { if (viewing !== (threadId || "")) { viewing = threadId || ""; paint(); } }
   };
 
   function paint() {
     var seen = readSeen(), map = readSnooze();
-    var unseen = keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map); });
-    var n = unseen.length;
-    var label = fmt(shell.dataset.needsFmt, n);
+    var unseen = keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map) && !inView(k); });
+    var n = unseen.length, on = { chat: 0, tasks: 0 };
+    unseen.forEach(function (k) { on[scopeOf(k)]++; });
     document.querySelectorAll("[data-needs-badge]").forEach(function (el) {
-      if (el.textContent !== String(n)) el.textContent = String(n);
-      el.title = label;
-      el.hidden = n === 0;
+      var here = on[el.dataset.needsBadge];
+      if (el.textContent !== String(here)) el.textContent = String(here);
+      el.title = fmt(shell.dataset.needsFmt, here);
+      el.hidden = here === 0;
       el.dataset.counted = "";
     });
     document.querySelectorAll("[data-needs-label]").forEach(function (el) {
-      el.setAttribute("aria-label", n ? el.dataset.needsLabel + ", " + label : el.dataset.needsLabel);
+      var here = on[el.dataset.needsFor];
+      el.setAttribute("aria-label", here ? el.dataset.needsLabel + ", " + fmt(shell.dataset.needsFmt, here) : el.dataset.needsLabel);
     });
     document.querySelectorAll("[data-needs-bar]").forEach(function (bar) {
-      bar.hidden = n === 0;
+      bar.hidden = on.tasks === 0;
       var text = bar.querySelector("[data-needs-count]");
-      if (text) text.textContent = n === 1 && text.dataset.one ? text.dataset.one : fmt(text.dataset.fmt, n);
+      if (text) text.textContent = on.tasks === 1 && text.dataset.one ? text.dataset.one : fmt(text.dataset.fmt, on.tasks);
     });
     document.querySelectorAll("[data-needs-key]").forEach(function (row) {
       var fresh = unseen.indexOf(row.dataset.needsKey) >= 0;
@@ -347,7 +361,7 @@
     items.forEach(function (x) {
       if (known[x.key]) return;
       known[x.key] = true;
-      if (seen.indexOf(x.key) < 0 && !isSnoozed(x.key, map)) fresh.push(x);
+      if (seen.indexOf(x.key) < 0 && !isSnoozed(x.key, map) && !inView(x.key)) fresh.push(x);
     });
     if (!fresh.length || !window.BatonNotify) return;
     var first = fresh[0];
@@ -374,7 +388,7 @@
   var streaming = false, lastPoll = 0;
   document.addEventListener("huo:change", function (event) {
     streaming = event.detail !== "down";
-    if (event.detail === "tasks" || event.detail === "ready") {
+    if (["tasks", "approvals", "ready"].indexOf(event.detail) >= 0) {
       lastPoll = Date.now();
       poll();
     }
@@ -476,7 +490,7 @@
       paint();
       return;
     }
-    if (target.closest("[data-needs-mark-all]")) { markAllSeen(); return; }
+    if (target.closest("[data-needs-mark-all]")) { markAllSeen("tasks"); return; }
     var link = target.closest("a[href]");
     var row = link && link.closest("[data-needs-key]");
     if (row) markSeen([row.dataset.needsKey]);
@@ -502,7 +516,13 @@
     var next = items[(i + (event.key === "ArrowDown" ? 1 : items.length - 1)) % items.length];
     if (next) { next.focus(); event.preventDefault(); }
   });
-  window.addEventListener("scroll", function () { closeMenu(false); }, true);
+  // Only when the button moved under the menu: a scroll from before the tap can arrive after
+  // the menu opened and closed it at once (from Codex's #343).
+  window.addEventListener("scroll", function () {
+    if (!menuFor || !menuAt) return;
+    var now = menuFor.getBoundingClientRect();
+    if (now.top !== menuAt.top || now.left !== menuAt.left) closeMenu(false);
+  }, true);
   window.addEventListener("resize", function () { closeMenu(false); });
   // A snooze that runs out while the page is open: the item comes back within a minute.
   setInterval(paint, 60000);

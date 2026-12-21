@@ -938,9 +938,20 @@ SOFTWARE.
       });
     }
 
+    // HX-16: the list asks the server often and nearly always gets the same answer. Then the
+    // rows stay as they are, with the focus and the menu that he had open on them.
+    var drawnAs = "";
     function render(threads) {
       var scroll = listEl.scrollTop;
+      var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
+        localState, readSeen(), Object.keys(hiddenThreads), Array.from(folded), Array.from(expanded),
+        (threads || []).map(function (th) { return relTime(th.updated_at) + dayGroup(th.updated_at); })]);
+      if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
+        lastThreads = threads || [];
+        return;
+      }
       draw(threads);
+      drawnAs = now;
       listEl.scrollTop = scroll;
       markToggle();
     }
@@ -1717,8 +1728,25 @@ SOFTWARE.
 
   // Shared LCS diff renderer used by Agents chat and local model tool harness.
   function diffLines(oldText, newText) {
-    var a = (oldText || "").split("\n"), b = (newText || "").split("\n"), out = [];
+    var a = (oldText || "").split("\n"), b = (newText || "").split("\n");
     if (oldText == null || oldText === "") return b.map(function (l) { return ["+", l]; });
+    // HX-16: the table below costs lines x lines, and most of a changed file is the same. The
+    // equal lines at both ends need no table; only what lies between them is compared.
+    var start = 0, end = 0, least = Math.min(a.length, b.length);
+    while (start < least && a[start] === b[start]) start++;
+    while (end < least - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+    if (start || end) {
+      var same = function (l) { return [" ", l]; }, tail = a.slice(a.length - end).map(same);
+      return a.slice(0, start).map(same)
+        .concat(diffMiddle(a.slice(start, a.length - end), b.slice(start, b.length - end)), tail);
+    }
+    return diffMiddle(a, b);
+  }
+  function diffMiddle(a, b) {
+    var out = [];
+    if (!a.length || !b.length) {
+      return a.map(function (l) { return ["-", l]; }).concat(b.map(function (l) { return ["+", l]; }));
+    }
     if (a.length * b.length > 250000) {
       return a.map(function (l) { return ["-", l]; }).concat(b.map(function (l) { return ["+", l]; }));
     }
@@ -3561,7 +3589,7 @@ SOFTWARE.
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
     initSidebar: initSidebar, initHeader: initHeader,
     initComposerControls: initComposerControls,
-    createAttachments: createAttachments, diffBlock: diffBlock,
+    createAttachments: createAttachments, diffBlock: diffBlock, diffLines: diffLines,
     bindCharCount: bindCharCount, keepTop: keepTop, setKeepTop: setKeepTop,
     documentBlock: documentBlock, splitDocuments: splitDocuments,
     registerPendingPerm: registerPendingPerm,

@@ -102,11 +102,13 @@ def test_send_now_joins_the_running_loop(chromium, queue_server, layout, theme):
         failures = contrast_failures(page, "queue")
         ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=ARTIFACTS / f"local-queue-{layout}-{theme}.png", animations="disabled")
-        item.get_by_role("button", name="Enviar ahora").click()
-        expect(page.locator(".cc-queue-item.is-steering")).to_contain_text("Entra en la siguiente ronda")
-        # The turn went on: his message sits between the two parts of the answer.
-        expect(page.locator(".msg-assistant .msg-body").last).to_have_text("answer to: Answer in one word.",
-                                                                          timeout=15_000)
+        # The page saves the turn when it ends: a reload before that would find nothing.
+        with page.expect_response(lambda r: r.url.endswith("/messages") and r.request.method == "POST"):
+            item.get_by_role("button", name="Enviar ahora").click()
+            expect(page.locator(".cc-queue-item.is-steering")).to_contain_text("Entra en la siguiente ronda")
+            # The turn went on: his message sits between the two parts of the answer.
+            expect(page.locator(".msg-assistant .msg-body").last).to_have_text("answer to: Answer in one word.",
+                                                                              timeout=15_000)
         expect(page.locator(".cc-queue")).to_be_hidden()
         users = page.locator(".msg-user .msg-body")
         expect(users).to_have_count(2)

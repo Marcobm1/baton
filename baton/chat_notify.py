@@ -10,6 +10,8 @@ import threading
 import time
 from typing import Any, Callable
 
+from .claude_live import grown
+
 LONG_TURN_SECONDS = 120.0
 # Goal endings that need the owner; "message" (he wrote) and "closed" (he left) do not.
 _GOAL_QUIET = frozenset({"message", "closed"})
@@ -51,7 +53,7 @@ def _lock(chat: Any) -> threading.Lock:
 
 def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
            *, clock: Callable[[], float] = time.time, long_turn: float = LONG_TURN_SECONDS) -> None:
-    state: dict[str, Any] = {"start": None, "limit": False, "text": ""}
+    state: dict[str, Any] = {"start": None, "limit": False, "text": "", "step": False}
     orig = chat.emit
 
     def info(kind: str, text: str, seconds: float = 0.0) -> dict[str, Any]:
@@ -71,9 +73,13 @@ def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
         orig(event_type, **data)
         if event_type == "user":
             if state["start"] is None:
-                state.update(start=clock(), limit=False, text="")
+                state.update(start=clock(), limit=False, text="", step=False)
         elif event_type == "text":
-            state["text"] = str(data.get("text") or "")   # the last piece is the answer's end
+            # The last thing it said, which comes in pieces (HX-31): from the last step on.
+            state["text"] = grown("" if state["step"] else state["text"], data)
+            state["step"] = False
+        elif event_type == "tool":
+            state["step"] = True
         elif event_type == "error" and data.get("limit"):
             state["limit"] = True
             fire(info("limit", str(data.get("text") or "")))

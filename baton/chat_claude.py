@@ -59,6 +59,7 @@ from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, 
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
+from .claude_live import LiveAnswer
 from .ping import _NO_WINDOW, find_claude
 from .proc import attach_job, close_job, kill_tree
 from .sandbox import stop_container
@@ -100,6 +101,8 @@ def claude_chat_command(
         "--verbose",
         # AO-11: each message Baton writes comes back with its uuid once Claude takes it.
         "--replay-user-messages",
+        # HX-31: the answer while it is written (claude_live.py), not each block when it ends.
+        "--include-partial-messages",
     ]
     if mode == "full" and not aside:
         # Full mode asks nothing, but a question for the owner (GN-163) still comes over
@@ -296,6 +299,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self.client: _ClaudeProcess | None = None
         self._turn_done = threading.Event()
         self._saw_text = False
+        self._live = LiveAnswer(self._say, room=lambda: len(self.events) < MAX_EVENTS // 2)
         self._cancelled = False
         self._title = ""
         self._queue_init()
@@ -312,6 +316,9 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._cut_for_steer = False
 
     # ------------------------------------------------------------ events
+    def _say(self, event_type: str, /, **data) -> None:
+        self.emit(event_type, **data)       # by name: notifications and cards wrap `emit` later
+
     def emit(self, event_type: str, /, **data) -> None:
         with self.cond:
             if len(self.events) < MAX_EVENTS:
@@ -541,6 +548,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.cond.notify_all()
         self._turn_done.set()
         self._resolve_all("cancelled")
+        self._live.flush()
         if was:
             self.emit("error", text=("Claude Code stopped. " + stderr).strip()[:1500])
             self.emit("closed")
@@ -562,6 +570,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 meta = msg.get("compact_metadata") if isinstance(msg.get("compact_metadata"), dict) else {}
                 self.set_context(meta.get("post_tokens"))
                 self._compacted(meta.get("pre_tokens"), meta.get("post_tokens"))
+        elif mtype == "stream_event":
+            self._saw_text = self._live.feed(msg) or self._saw_text
         elif mtype == "assistant":
             message = msg.get("message") if isinstance(msg.get("message"), dict) else {}
             if not msg.get("parent_tool_use_id"):
@@ -571,6 +581,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 if used:
                     self.set_context(used)
                     self.note_cache(message.get("usage"))      # TL-20: how long its cache lives
+                say = self._live.finish
+            else:
+                def say(kind: str, text: str) -> None:      # a subagent's words were never streamed
+                    self.emit(kind, text=text)
             for block in message.get("content") or []:
                 if not isinstance(block, dict):
                     continue
@@ -578,12 +592,12 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 if btype == "thinking":
                     thought = str(block.get("thinking") or block.get("text") or "")
                     if thought:
-                        self.emit("thought", text=thought)
+                        say("thought", thought)
                 elif btype == "text":
                     txt = str(block.get("text") or "")
                     if txt:
                         self._saw_text = True
-                        self.emit("text", text=txt)
+                        say("text", txt)
                 elif btype == "tool_use":
                     self._tool_use(block)
         elif mtype == "user":
@@ -612,6 +626,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 follow_up = bool(self._steering) and self.alive
                 if not follow_up:
                     self._turn_open = False
+            self._live.flush()
             is_err = bool(msg.get("is_error")) or msg.get("subtype") not in (None, "success")
             res_text = msg.get("result")
             if is_err and (self._cancelled or self._cut_for_steer):

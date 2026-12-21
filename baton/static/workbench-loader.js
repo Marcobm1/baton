@@ -1,0 +1,78 @@
+// HX-20: the button that opens the chat's side panel, and the count of changed lines on it.
+// The panel itself (workbench.js) is loaded the first time it opens.
+(() => {
+  const button = document.querySelector("[data-panel-toggle]");
+  const folder = document.querySelector("[data-oc-folder]");
+  if (!button || !folder) return;
+  const url = document.currentScript.src.replace("workbench-loader.js", "workbench.js");
+  const count = button.querySelector("[data-panel-count]");
+  const backdrop = document.querySelector("[data-panel-backdrop]");
+  const key = "huo-panel-open";
+  let panel = null, timer = 0, asked = "", turn = 0;
+  const where = () => folder.value;
+  const wide = () => matchMedia("(min-width: 1100px)").matches;
+
+  async function open(tab) {
+    try {
+      if (!panel) ({panel} = await import(url));
+      panel.build(where);
+      panel.show(tab);
+    } catch (error) {
+      console.warn("Side panel failed to load:", error?.name);
+      window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
+    }
+  }
+  const isOpen = () => button.getAttribute("aria-expanded") === "true";
+  document.addEventListener("huo:panel", event => {
+    button.setAttribute("aria-expanded", String(event.detail));
+    // Only a panel beside the chat comes back by itself; a sheet would cover the conversation.
+    try { if (wide()) localStorage.setItem(key, event.detail ? "1" : "0"); } catch { /* This page only. */ }
+  });
+  button.addEventListener("click", () => isOpen() ? panel.close() : open());
+  backdrop?.addEventListener("click", () => panel?.close(true));
+  document.addEventListener("keydown", event => {
+    if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.code !== "KeyB") return;
+    event.preventDefault();
+    if (isOpen()) panel.close(true); else open();
+  });
+
+  // The count follows the folder: when the chat opens, when he picks another folder and when
+  // the agent ends a step that may have written.
+  function paint(data) {
+    const strings = [data?.ins ? "+" + data.ins : "", data?.del ? "−" + data.del : ""];
+    count.replaceChildren(...["wb-ins", "wb-del"].map((cls, i) => {
+      const part = document.createElement("span");
+      part.className = cls;
+      part.textContent = strings[i];
+      return part;
+    }));
+    count.hidden = !strings.some(Boolean);
+  }
+  document.addEventListener("huo:changes", event => { if (event.detail.scope === "working") paint(event.detail); });
+  async function look() {
+    if (document.hidden || !where()) return;
+    const mine = ++turn;
+    try {
+      const response = await fetch("/api/workbench/changes?" + new URLSearchParams({folder: where()}),
+        {credentials: "same-origin", cache: "no-store"});
+      const data = response.ok ? await response.json() : null;
+      if (mine === turn) paint(data);
+    } catch { /* silent: the count is an extra; the panel says what failed */ }
+  }
+  function changed(wait) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const moved = asked !== where();
+      asked = where();
+      if (moved) paint(null);
+      if (panel && isOpen()) panel.refresh(moved);
+      else { look(); if (panel && moved) panel.refresh(true); }
+    }, wait);
+  }
+  folder.addEventListener("change", () => changed(0));
+  document.addEventListener("huo:folder", event => changed(event.detail?.wait ?? 0));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) changed(400); });
+  changed(300);
+  try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
+  window.HuoPanel = {open};
+})();

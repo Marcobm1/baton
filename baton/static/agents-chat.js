@@ -584,6 +584,8 @@
     header.setContext(label, branch);
   }
   var agentSel = $("[data-agent-switch]");
+  // HX-20: the side panel follows this chat's folder; `wait` joins several steps in one look.
+  function folderMoved(wait) { document.dispatchEvent(new CustomEvent("huo:folder", { detail: { wait: wait || 0 } })); }
   var composer = null;
   function syncComposer() { if (composer) composer.sync(); }
   // HX-15: a new chat says where it will run, in its title, and that word changes it.
@@ -655,6 +657,7 @@
     if (confirmRadio) confirmRadio.disabled = false;
     root.classList.toggle("is-started", !!info);
     if (fixed) fixed.hidden = !info;
+    folderMoved();
     if (info) {
       restoreModel(info.model);
       modelSel.value = info.model;
@@ -1324,6 +1327,7 @@
     workers.reset();
     setBusy(false);
     lock(null);
+    folderMoved();
     sidebar.setActive("");
   }
 
@@ -1343,6 +1347,7 @@
     if (resumeSel && th.session_id && resumeSel.querySelector('option[value="' + CSS.escape(th.session_id) + '"]')) {
       resumeSel.value = th.session_id;
     }
+    folderMoved();
     updateFullMode();
     syncHeaderContext();
     syncComposer();
@@ -1582,6 +1587,7 @@
       stopCurrentThink();
       toolsView.onTool(ev);
       var st = ev.status || "pending";
+      if (st === "completed" && !["read", "search", "fetch", "think"].includes(ev.kind)) folderMoved(1500);
       if (st === "in_progress" || st === "pending") setStatus((ev.kind || "tool") + ": " + (ev.title || ev.name || ""));
     } else if (ev.type === "permission") {
       stopCurrentThink();
@@ -1637,6 +1643,7 @@
     } else if (ev.type === "done") {
       stopCurrentThink();
       finishCurrent();
+      folderMoved(200);
       // TL-20: this answer refreshed the prompt cache; it lives `cache_ttl` from now.
       if (ev.cache_ttl) setCache({ used: ev.cache_used, ttl: ev.cache_ttl, left_s: ev.cache_ttl });
       // GN-164: the answer that ended this turn can be forked while it is the last one.

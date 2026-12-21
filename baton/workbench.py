@@ -1,0 +1,401 @@
+"""HX-20: what the chat's side panel reads from the conversation's folder.
+
+The panel shows two things beside the conversation: the changes in its folder and its files.
+Everything here only reads, runs on the owner's computer and answers to his session alone.
+
+- **Changes**: git tells which files differ and one file's patch is read when it is opened.
+  Scopes: `working` (not committed yet, new files included) and `branch` (everything since the
+  branch left the main one). Other scopes give their own base (`base=`): one turn, HX-22.
+- **Files**: one directory at a time, a search by name and one file's text.
+
+Two things a folder an agent writes in must never do to the computer that reads it:
+
+- **Run something.** Git executes commands named in a repository's own config (a file monitor,
+  an external diff, a text converter, a filter). `git()` switches off the ones a read can
+  reach, and `planted()` names the rest, for the callers that write (HX-21, HX-22).
+- **Lead outside.** `inside()` resolves links and junctions and refuses a path that ends out of
+  the folder. Files that hold keys by their name are listed but never opened.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import subprocess
+import threading
+import time
+from collections.abc import Iterable
+from pathlib import Path
+from typing import Any
+
+from . import live_changes
+from .folder_changes import SKIP_DIRS
+from .ping import _NO_WINDOW, agent_env
+
+log = logging.getLogger(__name__)
+
+GIT_TIMEOUT = 20.0
+MAX_FILES = 400              # changed files listed; the counts are always complete
+MAX_ROWS = 3000              # lines of one patch
+MAX_TEXT = 400_000           # bytes of a file the page shows
+MAX_ENTRIES = 1000           # of one directory
+MAX_NAMES = 40_000           # names a search looks at
+WALK_SECONDS = 2.5           # a folder without git is walked for this long at most
+NAMES_FRESH = 10.0
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+          ".webp": "image/webp"}
+MAX_IMAGE = 8_000_000
+
+# Never executed by a read: the page's owner did not write this repository's config.
+SAFE = ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "-c", "core.pager=cat",
+        "-c", "diff.external=", "-c", "diff.trustExitCode=false", "-c", "log.showSignature=false"]
+# Keys that make git run a command while it adds, commits, checks out or pushes.
+PLANTED = re.compile(
+    r"^(filter\..*\.(clean|smudge|process)|core\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|askpass|worktree)"
+    r"|include\.path|includeif\..*|diff\..*\.(command|textconv)|merge\..*\.driver|credential\..*|gpg\..*program"
+    r"|gpg\.program|remote\..*\.(uploadpack|receivepack|proxy)|url\..*|alias\..*|sequence\.editor|protocol\..*)$",
+    re.IGNORECASE)
+LFS = re.compile(r"^filter\.lfs\.(clean|smudge|process)$", re.IGNORECASE)
+
+SECRET_NAMES = re.compile(
+    r"^(\.env(\..+)?|.*\.(pem|key|pfx|p12|kdbx|ppk)|id_(rsa|dsa|ecdsa|ed25519)|\.netrc|_netrc|\.npmrc|\.pypirc"
+    r"|\.git-credentials|credentials(\.json)?|auth\.json|\.credentials\.json|secrets?\.(json|ya?ml|toml))$",
+    re.IGNORECASE)
+SECRET_OK = re.compile(r"\.(example|sample|template|dist)$", re.IGNORECASE)
+
+
+class WorkbenchError(Exception):
+    """`key` names the page's text (`wb_err_<key>`)."""
+
+    def __init__(self, key: str, status: int = 400, detail: str = ""):
+        super().__init__(key)
+        self.key, self.status, self.detail = key, status, detail
+
+
+def git(folder: Path, args: list[str], *, env: dict[str, str] | None = None, data: str | None = None,
+        timeout: float = GIT_TIMEOUT, ok: Iterable[int] = (0,)) -> str:
+    """Run git in `folder` with nothing of the repository's own to execute. WorkbenchError "git"."""
+    run_env = {**agent_env(), "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", **(env or {})}
+    try:
+        r = subprocess.run(["git", *SAFE, "-C", str(folder), *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=timeout, env=run_env,
+                           **({"input": data} if data is not None else {"stdin": subprocess.DEVNULL}), **_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.info("Workbench: git %s could not run (%s)", args[0], type(exc).__name__)
+        raise WorkbenchError("git", 502, type(exc).__name__) from exc
+    if r.returncode not in tuple(ok):
+        log.info("Workbench: git %s exited with %s", args[0], r.returncode)
+        raise WorkbenchError("git", 502, (r.stderr or "").strip()[-600:])
+    return r.stdout
+
+
+def is_repo(folder: Path) -> bool:
+    return (folder / ".git").exists()
+
+
+def planted(folder: Path) -> list[str]:
+    """Names in the repository's own config that would make git run something. Git LFS, by its
+    usual command, is not one: `git lfs install --local` writes it."""
+    out = git(folder, ["config", "--local", "--no-includes", "--list", "-z"], ok=(0, 1))
+    found = []
+    for record in out.split("\0"):
+        name, _, value = record.partition("\n")
+        if not PLANTED.match(name):
+            continue
+        if LFS.match(name) and value.strip().startswith("git-lfs "):
+            continue
+        found.append(name)
+    return sorted(set(found))
+
+
+# ------------------------------------------------------------------ changes
+
+def head(folder: Path) -> str:
+    return git(folder, ["rev-parse", "--verify", "-q", "HEAD"], ok=(0, 1)).strip()
+
+
+def main_branch(folder: Path) -> str:
+    """The branch this one will go to: what `origin` calls its default, or main or master."""
+    ref = git(folder, ["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], ok=(0, 1)).strip()
+    for name in (ref, "origin/main", "origin/master", "main", "master"):
+        if name and git(folder, ["rev-parse", "--verify", "-q", name + "^{commit}"], ok=(0, 1)).strip():
+            return name
+    return ""
+
+
+def base_of(folder: Path, scope: str) -> tuple[str, str]:
+    """(commit to compare with, the name of what it came from)."""
+    here = head(folder)
+    if not here:
+        return EMPTY_TREE, ""
+    if scope != "branch":
+        return "HEAD", ""
+    main = main_branch(folder)
+    if not main:
+        return "HEAD", ""
+    fork = git(folder, ["merge-base", "HEAD", main], ok=(0, 1)).strip()
+    return fork or "HEAD", main
+
+
+def changes(folder: Path, scope: str = "working", base: str = "", to: str = "") -> dict[str, Any]:
+    """What differs in the folder. With `to` the two commits are compared and the folder as it
+    is now plays no part (a past turn)."""
+    if not is_repo(folder):
+        return {"git": False, "files": [], "count": 0, "ins": 0, "del": 0, "more": 0}
+    name = ""
+    if not base:
+        base, name = base_of(folder, scope)
+    pair = [base, *([to] if to else [])]
+    diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "-z"]
+    numstat = git(folder, [*diff, "--numstat", *pair, "--"])
+    kinds = _kinds(git(folder, [*diff, "--name-status", *pair, "--"]))
+    status = "" if to else git(folder, ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"])
+    found = live_changes.parse(numstat, status, folder, limit=MAX_FILES)
+    files = [{"path": f["path"], "ins": f["ins"], "del": f["del"], "binary": f["binary"],
+              "kind": "added" if f["new"] else kinds.get(f["path"], "modified"), "new": f["new"]}
+             for f in sorted(found["paths"], key=lambda f: f["path"].lower())]
+    return {"git": True, "scope": scope, "base": name, "branch": branch(folder), "files": files,
+            "count": found["files"], "ins": found["insertions"], "del": found["deletions"], "more": found["more"]}
+
+
+def branch(folder: Path) -> str:
+    return git(folder, ["branch", "--show-current"], ok=(0, 1, 128)).strip()
+
+
+def _kinds(name_status: str) -> dict[str, str]:
+    records = name_status.split("\0")
+    words = {"A": "added", "D": "deleted"}
+    return {path: words.get(code[:1], "modified") for code, path in zip(records[::2], records[1::2], strict=False)}
+
+
+HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$")
+
+
+def patch(folder: Path, path: str, scope: str = "working", base: str = "", to: str = "") -> dict[str, Any]:
+    """One file's lines: [kind, old number, new number, text], kind "+", "-", " " or "@"."""
+    if not is_repo(folder):
+        raise WorkbenchError("no_git", 404)
+    clean(path)
+    if not base:
+        base, _name = base_of(folder, scope)
+    if secret(path):
+        raise WorkbenchError("secret", 403)
+    out = git(folder, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "-U3", base,
+                       *([to] if to else []), "--", ":(literal)" + path])
+    if not out and not to:
+        return _new_file(folder, path)
+    return _rows(out)
+
+
+def _rows(diff: str) -> dict[str, Any]:
+    rows: list[list[Any]] = []
+    old = new = 0
+    started = False
+    for line in diff.split("\n"):
+        m = HUNK.match(line)
+        if m:
+            started, old, new = True, int(m.group(1)), int(m.group(2))
+            rows.append(["@", None, None, m.group(3)[:200]])
+        elif not started:
+            if line.startswith("Binary files "):
+                return {"rows": [], "binary": True, "cut": False}
+        elif line.startswith("+"):
+            rows.append(["+", None, new, line[1:]])
+            new += 1
+        elif line.startswith("-"):
+            rows.append(["-", old, None, line[1:]])
+            old += 1
+        elif line.startswith(" "):
+            rows.append([" ", old, new, line[1:]])
+            old, new = old + 1, new + 1
+        if len(rows) > MAX_ROWS:
+            return {"rows": rows[:MAX_ROWS], "binary": False, "cut": True}
+    return {"rows": rows, "binary": False, "cut": False}
+
+
+def _new_file(folder: Path, path: str) -> dict[str, Any]:
+    """A file git does not know yet is all new lines."""
+    target = inside(folder, path)
+    if not target.is_file():
+        return {"rows": [], "binary": False, "cut": False}
+    text = _text(target)
+    if text is None:
+        return {"rows": [], "binary": True, "cut": False}
+    lines = text[0].split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    rows = [["+", None, n, line] for n, line in enumerate(lines[:MAX_ROWS], 1)]
+    return {"rows": rows, "binary": False, "cut": text[1] or len(lines) > MAX_ROWS}
+
+
+# ------------------------------------------------------------------ files
+
+def clean(rel: str) -> str:
+    """A path of the page, relative and with "/" only. WorkbenchError "path" otherwise."""
+    rel = str(rel or "").strip("/")
+    parts = rel.split("/") if rel else []
+    if len(rel) > 1000 or "\0" in rel or "\\" in rel or any(p in ("", ".", "..") or ":" in p for p in parts):
+        raise WorkbenchError("path")
+    if any(p.lower() == ".git" for p in parts):
+        raise WorkbenchError("path")
+    return rel
+
+
+def inside(folder: Path, rel: str) -> Path:
+    """The real file behind a path of the page, or WorkbenchError when it is out of the folder."""
+    rel = clean(rel)
+    root = os.path.realpath(folder)
+    real = os.path.realpath(os.path.join(root, *rel.split("/")) if rel else root)
+    if os.path.normcase(real) != os.path.normcase(root):
+        try:
+            if os.path.commonpath([os.path.normcase(root), os.path.normcase(real)]) != os.path.normcase(root):
+                raise WorkbenchError("path", 403)
+        except ValueError as exc:            # another drive
+            raise WorkbenchError("path", 403) from exc
+        # A link to a file with keys, or into .git, is judged by where it ends.
+        clean(os.path.relpath(real, root).replace(os.sep, "/"))
+    return Path(real)
+
+
+def secret(path: str) -> bool:
+    name = path.rsplit("/", 1)[-1]
+    return bool(SECRET_NAMES.match(name)) and not SECRET_OK.search(name)
+
+
+def _text(target: Path) -> tuple[str, bool] | None:
+    """(text, cut), or None for a binary file."""
+    try:
+        with open(target, "rb") as f:
+            data = f.read(MAX_TEXT + 1)
+    except OSError as exc:
+        raise WorkbenchError("read", 404) from exc
+    if b"\0" in data[:8000]:
+        return None
+    return data[:MAX_TEXT].decode("utf-8", "replace").replace("\r\n", "\n"), len(data) > MAX_TEXT
+
+
+def read_file(folder: Path, rel: str) -> dict[str, Any]:
+    target = inside(folder, rel)
+    if not target.is_file():
+        raise WorkbenchError("gone", 404)
+    if secret(rel) or secret(target.name):
+        raise WorkbenchError("secret", 403)
+    size = target.stat().st_size
+    if target.suffix.lower() in IMAGES:
+        return {"path": rel, "kind": "image", "size": size, "text": "", "cut": size > MAX_IMAGE}
+    text = _text(target)
+    if text is None:
+        return {"path": rel, "kind": "binary", "size": size, "text": "", "cut": False}
+    return {"path": rel, "kind": "text", "size": size, "text": text[0], "cut": text[1]}
+
+
+def image(folder: Path, rel: str) -> tuple[Path, str]:
+    target = inside(folder, rel)
+    mime = IMAGES.get(target.suffix.lower())
+    if not mime or not target.is_file() or secret(rel) or target.stat().st_size > MAX_IMAGE:
+        raise WorkbenchError("gone", 404)
+    return target, mime
+
+
+def list_dir(folder: Path, rel: str = "") -> dict[str, Any]:
+    """One directory: folders first, then files. What git ignores is marked, not hidden."""
+    target = inside(folder, rel)
+    dirs, files = [], []
+    try:
+        with os.scandir(target) as entries:
+            for entry in entries:
+                if entry.name.lower() == ".git":
+                    continue
+                try:
+                    (dirs if entry.is_dir() else files).append(entry.name)
+                except OSError:
+                    continue            # gone between the listing and the question
+                if len(dirs) + len(files) >= MAX_ENTRIES:
+                    break
+    except OSError as exc:
+        raise WorkbenchError("gone", 404) from exc
+    prefix = clean(rel) + "/" if rel else ""
+    names = [prefix + d + "/" for d in dirs] + [prefix + f for f in files]
+    ignored = _ignored(folder, names)
+    key = str.lower
+    return {"path": clean(rel), "more": len(names) >= MAX_ENTRIES, "entries": [
+        *({"name": d, "dir": True, "ignored": d in SKIP_DIRS or prefix + d + "/" in ignored} for d in sorted(dirs, key=key)),
+        *({"name": f, "dir": False, "ignored": prefix + f in ignored, "secret": secret(f)} for f in sorted(files, key=key))]}
+
+
+def _ignored(folder: Path, names: list[str]) -> set[str]:
+    if not names or not is_repo(folder):
+        return set()
+    try:
+        out = git(folder, ["check-ignore", "-z", "--stdin"], data="\0".join(names), ok=(0, 1))
+    except WorkbenchError:
+        return set()
+    return set(filter(None, out.split("\0")))
+
+
+class Names:
+    """The names of a folder's files, for a search and for "@": read at most every 10 s."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._kept: dict[str, tuple[float, list[str]]] = {}
+
+    def all(self, folder: Path) -> list[str]:
+        key, now = str(folder), time.monotonic()
+        with self._lock:
+            kept = self._kept.get(key)
+        if kept and now - kept[0] < NAMES_FRESH:
+            return kept[1]
+        names = self._git(folder) if is_repo(folder) else self._walk(folder)
+        with self._lock:
+            self._kept[key] = (now, names)
+            while len(self._kept) > 8:
+                self._kept.pop(next(iter(self._kept)))
+        return names
+
+    @staticmethod
+    def _git(folder: Path) -> list[str]:
+        out = git(folder, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        return list(dict.fromkeys(filter(None, out.split("\0"))))[:MAX_NAMES]
+
+    @staticmethod
+    def _walk(folder: Path) -> list[str]:
+        out: list[str] = []
+        until = time.monotonic() + WALK_SECONDS
+        for root, dirs, files in os.walk(folder):
+            dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS and not d.startswith("."))
+            rel = os.path.relpath(root, folder).replace(os.sep, "/")
+            out.extend(f if rel == "." else f"{rel}/{f}" for f in sorted(files))
+            if len(out) >= MAX_NAMES or time.monotonic() > until:
+                break
+        return out[:MAX_NAMES]
+
+    def search(self, folder: Path, query: str, limit: int = 40) -> list[str]:
+        """Names that hold the letters of `query` in order; the closest first."""
+        q = query.strip().lower().replace("\\", "/")[:200]
+        names = self.all(folder)
+        if not q:
+            return sorted(names, key=lambda n: (n.count("/"), n.lower()))[:limit]
+        scored = [(s, n) for n in names if (s := score(n.lower(), q)) is not None]
+        return [n for _s, n in sorted(scored, key=lambda x: (x[0], len(x[1]), x[1]))[:limit]]
+
+
+def score(name: str, q: str) -> int | None:
+    """Lower is closer: the file's own name first, then the path, then scattered letters."""
+    base = name.rsplit("/", 1)[-1]
+    if base == q:
+        return 0
+    if base.startswith(q):
+        return 1
+    if q in base:
+        return 2
+    if q in name:
+        return 3
+    at = -1
+    for ch in q:
+        at = name.find(ch, at + 1)
+        if at < 0:
+            return None
+    return 10 + at

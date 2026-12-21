@@ -81,7 +81,7 @@ def _new_file_lines(path: Path) -> tuple[int, bool]:
     return data.count(b"\n") + (1 if data and not data.endswith(b"\n") else 0), False
 
 
-def parse(numstat: str, status: str, wt: Path | None = None) -> dict:
+def parse(numstat: str, status: str, wt: Path | None = None, limit: int = MAX_PATHS) -> dict:
     """Combine the two outputs into "N files · +a −d" and the list of files.
 
     `numstat` is `diff --numstat -z --no-renames`: records `ins<TAB>del<TAB>path`
@@ -96,7 +96,7 @@ def parse(numstat: str, status: str, wt: Path | None = None) -> dict:
         files += 1
         insertions += entry["ins"]
         deletions += entry["del"]
-        if len(paths) < MAX_PATHS:
+        if len(paths) < limit:
             paths.append(entry)
 
     seen: set[str] = set()

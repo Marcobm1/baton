@@ -164,6 +164,7 @@ is one pull request; struck out is done. The first unfinished ones go to STATUS.
 Built already, though the sections above ask for it: fork at a message (HX-06, GN-164),
 a board of a project's tasks (HX-08, the map) and the review queue of Learn (HX-08).
 
-T3 Code features that stay out, decided in [the fourth pass](t3code-review-4.md#left-out)
-and not reopened here: terminal, web preview, checkpoints with revert, slash menu, custom
-themes, device pairing. They are the owner's call if "the same functions" should mean those too.
+The terminal, the web view, going back and the "/" menu, left out in
+[the fourth pass](t3code-review-4.md#left-out), are in since Marco's decision of 2026-12-21:
+HX-20 to HX-25 in [the workbench](workbench.md). They go before HX-04 to HX-08. Custom themes
+and device pairing stay out.

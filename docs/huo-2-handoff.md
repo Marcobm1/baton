@@ -22,7 +22,8 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 | HX-02 | [#434](https://github.com/Marcobm1/baton/pull/434), merged as `3a2c8f4d` | All four checks passed. Workspace, Projects, optional Learn and System. Preserve / as the landing page. Phone keeps Projects, Chat and Tasks plus More. Shared picker in Chat and Learn, except focused reading. |
 | HX-03 | [#435](https://github.com/Marcobm1/baton/pull/435), merged as `ad99de20` | By date stays the default. By project groups the loaded list by folder_key. Per-device preference, per-page expansion. Missing key goes to No project. Search shows all loaded matches. No changes to agent sessions. |
 | HX-09a | [#436](https://github.com/Marcobm1/baton/pull/436), commit `561a522` | Editable review only. Its commit is in the HX-09b branch. |
-| HX-09b | `claude/hx-09-reviewed-transfer` | Facts, choice of agent, exact preview, one new chat. Fake agents only; not tried with two real ones. |
+| HX-09b | [#437](https://github.com/Marcobm1/baton/pull/437) | Facts, choice of agent, exact preview, one new chat. Fake agents only; not tried with two real ones. |
+| HX-10, HX-11, HX-14 | `claude/hx-10-pin-archive` | Pin, archive, older conversations and states in words, in one change: they are the same rows of the same list. |
 
 ### Why these choices matter
 
@@ -35,7 +36,7 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
   Keep the MIT notice with the adapted code. Folder labels are display text,
   never identity. Huo has no cross-environment project map in this view.
 - Project previews show three recent threads plus the active thread and
-  threads with state. The count covers the current API page (default 60).
+  threads with state. The count covers the loaded threads (60, then "Show older").
   Keep actions accessible from the row menu. The server still owns rename,
   delete, undo and conversation state. No project data goes into view preferences.
 
@@ -97,6 +98,27 @@ Also fixed: changing the permission mode before the first message lost what that
 going to carry, in both ways of continuing.
 
 Not done: a check with two real agents.
+
+## HX-10, HX-11, HX-14 | The list of conversations
+
+- **One menu per row.** The three dots, or a right click, open Pin, Mark as unread, Rename,
+  Archive and Delete. There is one menu in the page (`#row-menu`), filled for the row that
+  opened it, so sixty rows do not carry three hundred buttons.
+- **Pin** keeps a chat at the top in every view. **Archive** takes it out of the list and
+  offers Undo; it does not touch the messages or the session. Search finds archived chats and
+  says so. Writing in one brings it back. A chat that is working or asks for permission
+  cannot be archived (409): it would hide a question.
+- **What waits for him comes first**: a permission to answer, or a failure he has not
+  opened. Opening the failure ends its warning; the red mark in the chat stays.
+- **States are words** ("Working", "Needs you", "Failed") in the place of the time. Below
+  960 px a dot on the button that opens the list says there is something in it.
+- **Older conversations**: the API answers `total` and `archived`, and "Show older (n)" asks
+  for sixty more. The list also refreshes when he comes back to the page.
+
+Data: `pinned_at` and `archived_at` in `chat_threads` (added to an older database at start).
+They are times and not yes/no, so the archive can show the last archived first; the
+pinned are ordered by their last message, like the rest.
+Changing them is not activity: `updated_at` stays. Tests: `tests/test_hx10_pin_archive.py`.
 
 ## Update protocol
 

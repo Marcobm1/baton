@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Pin and archive conversations
+next: One-row phone composer, quieter answers
 updated: 2026-12-21
 updated_by: claude-code
 open_source: true
@@ -17,17 +17,17 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: HX-10, HX-11 and HX-14: pin, archive, older conversations and states in words ([docs](docs/huo-2-handoff.md#hx-10-hx-11-hx-14--the-list-of-conversations)).
 - 2026-12-21: HX-09: continue in another agent with a handoff he reviews: Git facts, exact preview, one new chat ([docs](docs/huo-2-handoff.md#hx-09--reviewed-handoff)).
 - 2026-12-21: HX-03, optional project history and [handoff](docs/huo-2-handoff.md).
-- 2026-12-21: [HX-02](docs/huo-2.md#hx-02--four-spaces) groups navigation into four spaces.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-10] Pin and archive conversations
+- [ ] [HX-13] One-row phone composer, quieter answers
   [Order and reasons](docs/huo-2.md#what-is-left-in-order-2026-12-21).
   Recommended: claude-code, opus, high
-- [ ] [HX-13] One-row phone composer, quieter answers
+- [ ] [HX-12] Chat approvals in Needs you
   Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
@@ -152,9 +152,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): HX-10, 11 and 14 in one change: one actions menu per row, `pinned_at`/`archived_at`, `total`/`archived` in the list API.
 - 2026-12-21 (claude-code): HX-09b: `chat_reviewed.py`, `/api/chat-threads/{id}/handoff`, stamp and request id on Continue in, the Handoff view; a mode change before the first message keeps its handoff; plan of what is left.
 - 2026-12-21 (codex): merged #434 and #435. HX-09 review draft, clipboard checks and idle test fix.
 - 2026-12-21 (codex): HX-03, project history, T3 attribution, handoff and follow-ups.
 - 2026-12-21 (codex): HX-02, shared space navigation and draft return tests. Keep machine places separate and scope task report assertions to main.
 - 2026-12-21 (codex): HX-01, [roadmap](docs/huo-2.md), chat disclosures and browser checks.
-- 2026-12-21 (claude-code): shift left of the "no emoji" rule: `tests/test_ui_no_emoji.py`, three emoji on /machines and /tasks/new replaced by the `warn` icon or a label; UI rules in `AGENTS.md`.

@@ -321,7 +321,9 @@ _SCHEMA_SQL = (
         updated_at REAL NOT NULL,
         plan TEXT NOT NULL DEFAULT '',
         failed INTEGER NOT NULL DEFAULT 0,
-        cache TEXT NOT NULL DEFAULT ''
+        cache TEXT NOT NULL DEFAULT '',
+        pinned_at REAL NOT NULL DEFAULT 0,
+        archived_at REAL NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -707,6 +709,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # TL-20: the last answer's prompt cache ({"used", "ttl", "at"} as JSON), so a chat he
         # returns to after its agent was closed can still say "May be cold".
         conn.execute("ALTER TABLE chat_threads ADD COLUMN cache TEXT NOT NULL DEFAULT ''")
+    for column in ("pinned_at", "archived_at"):
+        if thread_cols and column not in thread_cols:
+            # HX-10: when he pinned or archived the conversation (0 = not).
+            conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} REAL NOT NULL DEFAULT 0")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_status_created ON tasks(status, created_at DESC)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_policy_key ON tasks(policy_key) WHERE policy_key != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_chat_thread ON tasks(chat_thread_id, created_at) "

@@ -457,3 +457,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-02] 2026-12-21 Group navigation into four spaces (after: HX-01)
 - [x] [HX-03] 2026-12-21 Group chat threads by project (after: HX-02)
 - [x] [HX-09] 2026-12-21 Add reviewed handoff between agents (after: HX-03)
+- [x] [HX-10] 2026-12-21 Pin and archive conversations

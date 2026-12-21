@@ -15,6 +15,14 @@ chromium = visual.chromium
 chat_server = visual.chat_server      # the agents chat, with a fake Gemini and one saved conversation
 queue_server = local.queue_server     # the local chat, with a fake model server
 
+
+def _from_menu(page, name):
+    """An action of the only conversation in the list, from its menu (HX-10)."""
+    row = page.locator(".thread-item")
+    row.hover()
+    row.locator(".thread-act").click()
+    page.locator("#row-menu").get_by_role("menuitem", name=name, exact=True).click()
+
 pytestmark = pytest.mark.skipif(
     os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Set BATON_VISUAL_SMOKE=1 to run chat visual checks"
 )
@@ -66,7 +74,7 @@ def test_delete_waits_five_seconds_and_can_be_undone(chromium, chat_server, layo
         item = page.locator(".thread-item")
         expect(item).to_have_count(1)
 
-        item.get_by_role("button", name="Delete").click()
+        _from_menu(page, "Delete")
         bar = page.locator("[data-notify]")
         expect(bar).to_be_visible()
         expect(bar).to_contain_text("deleted")
@@ -84,7 +92,7 @@ def test_delete_waits_five_seconds_and_can_be_undone(chromium, chat_server, layo
         assert page.evaluate(THREADS + ".length)") == 1
 
         # Without Undo the delete goes through after five seconds.
-        page.locator(".thread-item").get_by_role("button", name="Delete").click()
+        _from_menu(page, "Delete")
         expect(page.locator("[data-notify]")).to_be_visible()
         _wait_threads(page, "threads.length === 0")
         expect(page.locator("[data-notify]")).to_have_count(0)
@@ -100,7 +108,7 @@ def test_leaving_the_page_finishes_the_delete(chromium, chat_server):
     try:
         page = context.new_page()
         assert page.goto(f"{url}&thread={thread_id}").ok
-        page.locator(".thread-item").get_by_role("button", name="Delete").click()
+        _from_menu(page, "Delete")
         expect(page.locator("[data-notify]")).to_be_visible()
         other = context.new_page()
         assert other.goto(url).ok
@@ -121,7 +129,7 @@ def test_rename_in_place_from_the_history_and_the_header(chromium, chat_server, 
         assert page.goto(f"{url}&thread={thread_id}").ok
         _open_history(page, layout)
         item = page.locator(".thread-item")
-        item.get_by_role("button", name="Rename").click()
+        _from_menu(page, "Rename")
         field = page.locator(".thread-item .rename-input")
         expect(field).to_be_focused()
         expect(field).to_have_value("Update the preview settings")
@@ -130,7 +138,7 @@ def test_rename_in_place_from_the_history_and_the_header(chromium, chat_server, 
         expect(page.locator(".thread-item .rename-input")).to_have_count(0)
         expect(item.locator(".thread-title")).to_have_text("Update the preview settings")
 
-        item.get_by_role("button", name="Rename").click()
+        _from_menu(page, "Rename")
         field = page.locator(".thread-item .rename-input")
         field.fill("Preview timeout")
         ARTIFACTS.mkdir(exist_ok=True)

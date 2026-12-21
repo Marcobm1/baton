@@ -47,7 +47,7 @@ def _serve_fake_list(page, agent):
         _thread(4, agent, "Plan the release", start - 3 * 86400, ""),
     ]
     body = json.dumps({"threads": threads})
-    page.route("**/api/chat-threads", lambda route: route.fulfill(
+    page.route("**/api/chat-threads?*", lambda route: route.fulfill(
         status=200, content_type="application/json", body=body))
     page.evaluate("document.dispatchEvent(new CustomEvent('baton-threads-changed'))")
 
@@ -60,22 +60,23 @@ def _check_list(page, expect, layout, agent, shot):
     expect(items).to_have_count(4)
 
     groups = page.locator(".thread-group")
-    assert [g.get_attribute("data-group") for g in groups.all()] == ["today", "yesterday", "earlier"]
+    assert [g.get_attribute("data-group") for g in groups.all()] == ["needs", "today", "earlier"]
     for g in groups.all():
         assert g.inner_text().strip()
-    # Today holds the two fresh ones, in order; the others fall to their own group.
+    # What waits for him or failed comes first (HX-14); the others are in their day.
     assert page.locator(".thread-group[data-group=today] ~ .thread-item").first.get_attribute("data-thread-id") == "t1"
 
-    assert [i.get_attribute("data-state") for i in items.all()] == ["running", "approval", "failed", None]
+    assert [i.get_attribute("data-state") for i in items.all()] == ["approval", "failed", "running", None]
     for n, state in ((1, "running"), (2, "approval"), (3, "failed")):
         dot = page.locator(f".thread-item[data-thread-id=t{n}] .thread-dot")
         expect(dot).to_have_attribute("data-state", state)
         assert dot.get_attribute("aria-label")                    # the state is also said in words
     expect(page.locator(".thread-item[data-thread-id=t4] .thread-dot")).to_have_count(0)
 
-    times = [page.locator(f".thread-item[data-thread-id=t{n}] .thread-time").inner_text() for n in (1, 2, 3, 4)]
-    assert times[0] == times[1] and not any(ch.isdigit() for ch in times[0])    # "now", in the page's language
-    assert any(ch.isdigit() for ch in times[2]) and any(ch.isdigit() for ch in times[3])   # "1h" / "3 d"
+    # The state in a word takes the place of the time.
+    words = [page.locator(f".thread-item[data-thread-id=t{n}] .thread-time").inner_text() for n in (1, 2, 3, 4)]
+    assert len(set(words[:3])) == 3 and not any(ch.isdigit() for ch in "".join(words[:3]))
+    assert any(ch.isdigit() for ch in words[3])                                 # "3 d"
 
     # Nothing overflows the row, even with a long title and a dot and a time beside it.
     overflow = page.evaluate("""() => Array.from(document.querySelectorAll('.thread-item'))

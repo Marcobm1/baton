@@ -24,6 +24,10 @@
     "up": '<path d="M6 14.5l6-6 6 6"/>',
     "right": '<path d="M9.5 6l6 6-6 6"/>',
     "send": '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    "pin": '<path d="M9 4h6l-1 6 3.5 3.5h-11L10 10z"/><path d="M12 13.5V20"/>',
+    "archive": '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/>',
+    "trash": '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v5.5M14 10.5v5.5"/>',
+    "unread": '<path d="M12.5 5.5H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V13"/><circle cx="18.5" cy="6.5" r="2.5" fill="currentColor" stroke="none"/>',
     "stop": '<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>'
   };
 

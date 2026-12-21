@@ -21,6 +21,7 @@ VALID_AGENTS = ("local", "opencode", "gemini", "claude-code", "codex")
 VALID_ROLES = ("user", "assistant", "system")
 MAX_TITLE_CHARS = 120
 MAX_CONTENT_CHARS = 200_000
+MAX_LISTED = 1000             # conversations in one answer of the list (HX-11)
 MAX_REASONING_CHARS = 200_000
 MAX_META_CHARS = 300
 MAX_MESSAGES_PER_REPLACE = 200
@@ -121,38 +122,67 @@ class ChatHistory:
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir)
 
-    def list_threads(self, *, limit: int = 60, query: str = "") -> list[dict[str, Any]]:
-        limit = max(1, min(int(limit), 200))
+    def list_threads(self, *, limit: int = 60, query: str = "", archived: bool | None = False) -> list[dict[str, Any]]:
+        """The conversations, pinned ones first and then the latest (HX-10).
+
+        `archived` False leaves the archived ones out, True gives only those, None gives both.
+        A search looks in both whatever it says: he archived it, he did not lose it."""
+        limit = max(1, min(int(limit), MAX_LISTED))
         q = (query or "").strip().lower()
+        where, args = [], []
+        if q:
+            where.append("(lower(t.title) LIKE ? OR lower(t.model) LIKE ?"
+                         " OR lower(t.folder_label) LIKE ? OR lower(t.agent) LIKE ?)")
+            args += [f"%{q}%"] * 4
+        elif archived is not None:
+            where.append("t.archived_at > 0" if archived else "t.archived_at = 0")
+        order = "t.archived_at DESC" if archived and not q else "t.pinned_at > 0 DESC, t.updated_at DESC"
         with db.connect(self.data_dir) as conn:
-            if q:
-                like = f"%{q}%"
-                rows = conn.execute(
-                    """SELECT t.*,
-                              (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count,
-                              (SELECT MAX(m.created_at) FROM chat_messages m
-                               WHERE m.thread_id = t.id AND m.role = 'assistant') AS answered_at
-                       FROM chat_threads t
-                       WHERE lower(t.title) LIKE ? OR lower(t.model) LIKE ?
-                             OR lower(t.folder_label) LIKE ? OR lower(t.agent) LIKE ?
-                       ORDER BY t.updated_at DESC
-                       LIMIT ?""",
-                    (like, like, like, like, limit),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    """SELECT t.*,
-                              (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count,
-                              (SELECT MAX(m.created_at) FROM chat_messages m
-                               WHERE m.thread_id = t.id AND m.role = 'assistant') AS answered_at
-                       FROM chat_threads t
-                       ORDER BY t.updated_at DESC
-                       LIMIT ?""",
-                    (limit,),
-                ).fetchall()
+            rows = conn.execute(
+                f"""SELECT t.*,
+                           (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count,
+                           (SELECT MAX(m.created_at) FROM chat_messages m
+                            WHERE m.thread_id = t.id AND m.role = 'assistant') AS answered_at
+                    FROM chat_threads t
+                    {"WHERE " + " AND ".join(where) if where else ""}
+                    ORDER BY {order}
+                    LIMIT ?""",
+                (*args, limit),
+            ).fetchall()
         # The plan and the cache are for an open thread; the list does not carry them.
-        return [{k: (bool(v) if k == "failed" else v) for k, v in dict(r).items() if k not in ("plan", "cache")}
-                for r in rows]
+        out = []
+        for r in rows:
+            item = {k: (bool(v) if k == "failed" else v) for k, v in dict(r).items()
+                    if k not in ("plan", "cache", "pinned_at", "archived_at")}
+            item["pinned"], item["archived"] = r["pinned_at"] > 0, r["archived_at"] > 0
+            out.append(item)
+        return out
+
+    def count_threads(self) -> dict[str, int]:
+        """How many conversations are kept: {"kept": not archived, "archived": archived}."""
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT COALESCE(SUM(archived_at = 0), 0), COALESCE(SUM(archived_at > 0), 0)"
+                               " FROM chat_threads").fetchone()
+        return {"kept": int(row[0]), "archived": int(row[1])}
+
+    def set_place(self, thread_id: str, *, pinned: bool | None = None, archived: bool | None = None) -> bool:
+        """Pin or archive a conversation, or undo it (HX-10). Neither is activity: the time
+        and the order of the others stay. Archiving takes the pin off."""
+        now = time.time()
+        sets, args = [], []
+        if archived is not None:
+            sets.append("archived_at = ?")
+            args.append(now if archived else 0)
+            if archived:
+                pinned = False
+        if pinned is not None:
+            sets.append("pinned_at = ?")
+            args.append(now if pinned else 0)
+        if not sets:
+            return False
+        with db.connect(self.data_dir) as conn:
+            cur = conn.execute(f"UPDATE chat_threads SET {', '.join(sets)} WHERE id = ?", (*args, thread_id))
+            return cur.rowcount > 0
 
     def get_thread(self, thread_id: str) -> dict[str, Any] | None:
         tid = (thread_id or "").strip()
@@ -282,10 +312,12 @@ class ChatHistory:
             if not new_title and role == "user" and clean_content.strip():
                 new_title = _clip_title(clean_content.splitlines()[0])
             # Writing again ends an earlier failure: the thread is no longer "failed" (GN-114).
+            # It also brings an archived one back to the list (HX-10).
             conn.execute(
                 "UPDATE chat_threads SET title = ?, updated_at = ?,"
-                " failed = CASE WHEN ? = 'user' THEN 0 ELSE failed END WHERE id = ?",
-                (new_title, now, role, thread_id),
+                " failed = CASE WHEN ? = 'user' THEN 0 ELSE failed END,"
+                " archived_at = CASE WHEN ? = 'user' THEN 0 ELSE archived_at END WHERE id = ?",
+                (new_title, now, role, role, thread_id),
             )
             msg_id = cur.lastrowid
         return {

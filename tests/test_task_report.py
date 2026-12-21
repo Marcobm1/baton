@@ -22,7 +22,8 @@ def detail(tmp_path):
         store.log_path(task.id).write_text(output, encoding="utf-8")
         response = client.get("/tasks/old")
         assert response.status_code == 200
-        return response.text
+        # The sidebar has its own disclosures before the report.
+        return response.text.split("<main>", 1)[1].split("</main>", 1)[0]
     return render
 
 
@@ -101,7 +102,7 @@ def test_opencode_go_insufficient_balance_error_and_suggestion(tmp_path, monkeyp
                     message="The agent stopped with exit code 1; see the log.")
         store.save(task)
         store.log_path(task.id).write_text(log, encoding="utf-8")
-        overview = unescape(client.get("/tasks/oc-fail").text.split("<details")[0])
+        overview = unescape(client.get("/tasks/oc-fail").text.split("<main>", 1)[1].split("<details", 1)[0])
         assert expected_msg in overview
         assert expected_sug in overview
         assert error_line in overview

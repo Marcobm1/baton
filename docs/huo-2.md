@@ -32,21 +32,34 @@ agent features or changing the order of its live checks.
   inputs, event handlers, history and agent sessions.
 - [x] Cover opening, choosing a suggestion, preserving a draft and closing
   by keyboard at desktop and phone widths.
-- [ ] Review the preview before switching navigation. Check real long model
+- [x] Review the preview before switching navigation.
+- [ ] Check real long model
   names, the mobile keyboard, active goals and offline recovery on device.
 
 ### HX-02 | Four spaces
 
-- [ ] Replace the flat global menu with a compact switcher. Workspace groups
+- [x] Replace the flat global menu with a compact switcher. Workspace groups
   Chat, Tasks and Team. Projects keeps the map and backlog. Learn stays
   independent and optional. System groups quotas, models, machines, ranking,
-  recurring jobs and settings. Give each space its own local navigation.
-- [ ] Keep direct URLs, the current chat sidebar and global search. Preserve
-  the current landing page until the new switcher has been checked. Offer
+  and recurring jobs. Give each space its own local navigation.
+- [x] Keep direct URLs, the current chat sidebar and global search. Preserve
+  the current landing page until the new switcher has been checked.
+- [ ] Offer
   Workspace as the default later with a saved choice and a return path.
 - Verify every existing destination is reachable with keyboard and touch,
   including when Learn is disabled. Switching from an unsent draft and back
   must restore it to the correct thread.
+
+The workspace and system menus share one open slot. The current section
+opens automatically, and a dot marks a collapsed group with pending action.
+On phones the three frequent destinations stay on the tab bar and More
+contains the rest. The grid button in Chat and Learn opens the same list
+without a second sidebar. Reading mode keeps its existing back control.
+The existing button on Tasks still links to recurring jobs.
+
+Browser regression: run tests/test_spaces_browser.py with BATON_VISUAL_SMOKE=1.
+Use fake Codex and the bundled course, with and without Learn enabled. Exercise
+keyboard focus, the current section, a draft round trip and narrow widths.
 
 ### HX-03 | Threads and attention
 

@@ -29,6 +29,7 @@
         <img src="/static/huo-icon.svg?v={{ css_v }}" width="24" height="24" alt="">
         {{ title }}
       </a>
+      {{ space_button('chat-space') }}
       <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}">{{ icon('search') }}</button>
       {{ conn_status('sidebar') }}
       <button type="button" class="theme-cycle" data-theme-cycle
@@ -61,7 +62,7 @@
         <div class="chat-topbar-main">
           <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
           {{ conn_status('mobile') }}
-          <a class="chat-exit" href="/" aria-label="{{ t.projects }}" title="{{ t.projects }}">{{ icon('projects') }}</a>
+          {{ space_button('chat-exit') }}
           <h2 class="chat-topbar-title" data-chat-title>{{ active_thread.title if active_thread and active_thread.title else t.chat_new }}</h2>
           <div class="chat-topbar-meta">
             <span class="chat-meta-chip" data-chat-folder-badge hidden></span>

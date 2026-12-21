@@ -16,9 +16,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: [HX-02](docs/huo-2.md#hx-02--four-spaces) groups navigation into four spaces.
 - 2026-12-21: [Huo 2.0](docs/huo-2.md) starts with a quieter chat composer and optional prompt ideas.
 - 2026-12-21: A goal ends on a check: a goal may name one of his named checks; a pass ends it as met, `GOAL-DONE` without one as "Claimed, not verified"; the same output twice or no file changed in two turns stop it ([docs](docs/agents-plan.md#ao-13)).
-- 2026-12-21: An agent that keeps being refused is stopped: 3 refusals of one rule in a row or 10 in all stop the run, the worktree stays; Continue (once) or Cancel on Telegram and the page ([docs](docs/agents-plan.md#ao-14)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -41,8 +41,8 @@ links:
   Work, check: [Plan](docs/agents-plan.md#ao-15)
   Recommended: claude-code, opus, high
 ### Huo 2.0 (HX)
-- [ ] [HX-02] Group navigation into four spaces (after: HX-01)
-  Work and checks in [HX-02](docs/huo-2.md#hx-02--four-spaces).
+- [ ] [HX-03] Group chat threads by project (after: HX-02)
+  [Work and checks](docs/huo-2.md#hx-03--threads-and-attention).
   Recommended: codex, gpt-6.2-sol, high
 ### Shift left (SL)
 - [ ] [SL-02] (Marco) Live check: Shift left and Apply a global rule in a chat
@@ -149,9 +149,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (codex): HX-02, shared space navigation and draft return tests. Keep machine places separate and scope task report assertions to main.
 - 2026-12-21 (codex): HX-01, [roadmap](docs/huo-2.md), chat disclosures and browser checks.
 - 2026-12-21 (claude-code): shift left of the "no emoji" rule: `tests/test_ui_no_emoji.py`, three emoji on /machines and /tasks/new replaced by the `warn` icon or a label; UI rules in `AGENTS.md`.
 - 2026-12-21 (claude-code): AO-13: `baton/goal_check.py`, `chat_goal` `CHECK_NOW` and `_goal_judge`, queue runs the check between turns, `goal_check` on `/prompt`, goal popover and card, `goal_claimed` Telegram line; `tests/test_ao13_goal_check.py`.
 - 2026-12-21 (claude-code): AO-14: `baton/guard_stop.py`, `Runner._run_agent` stop and wait, `guard_decide`, `Notifier.notify_guard_stop`, Telegram `g:` buttons, `/tasks/{id}/guard`, `BATON_GUARD_STOP_*`; `tests/test_ao14_guard_stop.py`.
 - 2026-12-21 (claude-code): AO-12: `baton/plan_amendment.py`, `HoldingCoordinator`, `OrchestrationService._amend`, `Notifier.notify_plan_amendment`; `tests/test_ao12_plan_amendment.py`.
-- 2026-12-20 (claude-code): AO-26: `baton/map_fit.py`, `Runner._fit_maps` before the commit, `sync_with_base` compacts after merging main (also a clean merge); `tests/test_ao26_map_fit.py`.

@@ -454,3 +454,4 @@ to these IDs; agents do not need to read it.
 
 ### Huo 2.0 (HX)
 - [x] [HX-01] 2026-12-21 Simplify chat controls and prompt ideas
+- [x] [HX-02] 2026-12-21 Group navigation into four spaces (after: HX-01)

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set recurring_page = true %}
 {% block title %}{{ t.rt_title }} · {{ title }}{% endblock %}
 {% block mobile_loc -%}
   <a class="mobile-loc-parent" href="/tasks">{{ t.tasks_nav }}</a>

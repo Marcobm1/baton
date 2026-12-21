@@ -114,10 +114,10 @@ html:not(.js) .side-toggle { display: none; }
   :root[data-sidebar="collapsed"] .sidebar .side-text,
   :root[data-sidebar="collapsed"] .sidebar .side-meta,
   :root[data-sidebar="collapsed"] .sidebar .theme-switch { display: none; }
-  :root[data-sidebar="collapsed"] .side-nav { width: 100%; align-items: center; gap: .2rem; }
-  :root[data-sidebar="collapsed"] .side-nav a { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: var(--radius-sm); }
-  :root[data-sidebar="collapsed"] .side-nav a[aria-current="page"]::before { left: -9px; top: .45rem; bottom: .45rem; }
-  :root[data-sidebar="collapsed"] .side-nav a .nav-badge { position: absolute; top: 2px; right: 2px; margin: 0;
+  :root[data-sidebar="collapsed"] .sidebar .side-nav { width: 100%; align-items: center; gap: .2rem; }
+  :root[data-sidebar="collapsed"] .sidebar .side-nav a { width: 38px; height: 38px; padding: 0; justify-content: center; border-radius: var(--radius-sm); }
+  :root[data-sidebar="collapsed"] .sidebar .side-nav a[aria-current="page"]::before { left: -9px; top: .45rem; bottom: .45rem; }
+  :root[data-sidebar="collapsed"] .sidebar .side-nav a .nav-badge { position: absolute; top: 2px; right: 2px; margin: 0;
     min-width: 15px; height: 15px; padding: 0 3px; font-size: var(--fs-xs); line-height: 15px; text-align: center; }
   :root[data-sidebar="collapsed"] .side-foot { width: 100%; display: flex; flex-direction: column; align-items: center; gap: .45rem; }
   :root[data-sidebar="collapsed"] .side-theme-cycle { display: grid; width: 36px; height: 36px; border-radius: var(--radius-sm);
@@ -1339,21 +1339,21 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 /* One disclosure chevron for every <details>, drawn with borders (no text glyph).
    Opt-outs have their own look: the phone "More" sheet, the chat menu, the quick
    rate button, the mode help bubble and the chat tool rows. */
-details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details) > summary {
+details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details, .space-group) > summary {
   list-style: none; }
-details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details) > summary::-webkit-details-marker {
+details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details, .space-group) > summary::-webkit-details-marker {
   display: none; }
-details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details) > summary::before {
+details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details, .space-group) > summary::before {
   content: ""; flex: none; display: inline-block; width: .42em; height: .42em; margin-right: .55em; vertical-align: .12em;
   border: solid var(--faint); border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .15s ease; }
-details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details) > summary::before {
+details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .ag-tool-group, .project-details, .space-group) > summary::before {
   transform: rotate(45deg); }
 /* Animated open where the browser can animate to `auto`; elsewhere it just opens. */
 @supports (interpolate-size: allow-keywords) {
   :root { interpolate-size: allow-keywords; }
-  details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info)::details-content { block-size: 0; overflow: clip;
+  details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .space-group)::details-content { block-size: 0; overflow: clip;
     transition: block-size .2s ease, content-visibility .2s allow-discrete; }
-  details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info)::details-content { block-size: auto; }
+  details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .space-group)::details-content { block-size: auto; }
 }
 /* Pulses stop while the tab is hidden (theme.js sets data-tab-hidden). */
 html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden] .tm-s-running .tm-badge::before {
@@ -1583,4 +1583,46 @@ dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
   :root.paper-night :focus-visible, :root.paper-night input:focus, :root.paper-night select:focus,
   :root.paper-night textarea:focus {
     outline: 2px solid Highlight !important; outline-offset: 2px; }
+}
+
+/* HX-02. Standalone chat and Learn share the same destinations as the rail. */
+.space-group > summary {
+  position: relative; display: flex; align-items: center; gap: .65rem; min-height: 41px;
+  padding: .46rem .65rem; cursor: pointer; list-style: none; color: var(--muted);
+  font-size: var(--fs-base); font-weight: 500; border-radius: var(--radius-sm);
+}
+.space-group > summary::-webkit-details-marker { display: none; }
+.space-group > summary:hover { background: var(--panel-2); color: var(--ink); }
+.space-group[open] > summary { color: var(--ink); }
+.space-arrow { display: flex; margin-left: auto; }
+.space-arrow .icon { width: .9rem; }
+.space-group:not([open]) .space-arrow { transform: rotate(-90deg); }
+.space-group:not([open]):has([aria-current="page"]) > summary { color: var(--accent-text); background: var(--accent-soft); }
+.space-group:not([open]):has([data-needs-badge]:not([hidden]), [data-alert-badge]) > summary::after {
+  content: ""; position: absolute; top: .45rem; right: .35rem; padding: .22rem;
+  border-radius: 50%; background: var(--accent);
+}
+.side-nav .space-group > a { padding-inline-start: 1.65rem; font-size: var(--fs-sm); }
+:root[data-sidebar="collapsed"] .sidebar .space-arrow { display: none; }
+:root[data-sidebar="collapsed"] .sidebar .space-group > summary {
+  padding: 0; width: 38px; min-height: 38px; justify-content: center;
+}
+.space-trigger { align-items: center; justify-content: center; background: transparent;
+  color: var(--muted); border: none; border-radius: var(--radius-sm); padding: 0; cursor: pointer; }
+.space-trigger:hover { color: var(--ink); background: var(--panel-2); }
+.space-trigger.chat-space { display: inline-flex; height: 2rem; width: 2rem; }
+.space-trigger.learn-spaces { display: inline-flex; height: 44px; width: 44px; }
+.space-picker { inset: 3.6rem auto auto 1rem; margin: 0; padding: .5rem; width: min(17rem, 100vw - 2rem);
+  max-height: calc(100dvh - 5rem); overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: var(--shadow); border: 1px solid var(--line); background: var(--panel);
+  border-radius: var(--radius); color: var(--ink); }
+.space-picker:not(:popover-open) { display: none; }
+.page-learn .space-picker { left: auto; right: 1rem; }
+.space-picker a, .space-picker summary { min-height: 44px; }
+.tab-more-sheet { max-height: calc(100dvh - 7rem); overflow-y: auto; }
+.space-caption { border-top: 1px solid var(--line); margin: .25rem .55rem 0;
+  padding: .55rem 0 .1rem; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+@media (max-width: 959px) {
+  .space-trigger.chat-space { display: none; }
+  .learn-shell .learn-top:not(.is-reading) .learn-to-huo { display: none; }
 }

@@ -6,6 +6,7 @@ With more conversations than fit, the composer went below the screen, the list
 had nothing to scroll and the welcome text moved as conversations were deleted
 (seen on Marco's PC, 2026-11-30).
 """
+from contextlib import contextmanager
 import os
 import socket
 from threading import Thread
@@ -33,13 +34,19 @@ def server(tmp_path, monkeypatch):
                                   chat_scratch=str(tmp_path / "scratch")))
     ctx = app.state.ctx
     monkeypatch.setattr(ctx.models, "overview", lambda lang: {"models": []})
+    with chat_site(app) as base:
+        yield base, ctx.chat_history
+
+
+@contextmanager
+def chat_site(app):
     server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         worker = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
         worker.start()
         try:
-            yield f"http://127.0.0.1:{port}", ctx.chat_history
+            yield f"http://127.0.0.1:{port}"
         finally:
             server.should_exit = True
             worker.join(timeout=10)

@@ -71,6 +71,7 @@
         </div>
       </div>
       {% if reading %}<button type="button" class="learn-focus-button" data-learn-focus aria-pressed="false">{{ t.learn_focus }}</button>{% endif %}
+      {% if not reading %}{{ space_button('learn-spaces') }}{% endif %}
       <a class="learn-to-huo" href="/">{{ t.learn_back_to_app }}</a>
     </div>
   </div>

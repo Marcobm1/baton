@@ -1884,7 +1884,7 @@
           return;
         }
         if (ev.defaultPrevented) return;
-        if (document.querySelector("[data-chat-shell].sidebar-open, [data-chat-menu][open], dialog[open]")) return;
+        if (document.querySelector("[data-chat-shell].sidebar-open, [data-chat-menu][open], dialog[open], #space-picker:popover-open")) return;
         if (opts.isBusy && opts.isBusy() && opts.onCancel) {
           ev.preventDefault();
           opts.onCancel();

@@ -1,0 +1,79 @@
+"""HX-02: the same destinations across full-page chat, Learn and the shell."""
+import pytest
+
+from baton import github, web
+from baton.config import Settings
+import test_chat_layout_browser as layout
+from test_learn_pages import EXAMPLE
+
+chromium = layout.chromium
+pytestmark = layout.pytestmark
+
+
+@pytest.fixture(params=[False, True])
+def spaces(request, tmp_path, monkeypatch):
+    async def load(self, force=False):
+        return [], []
+
+    monkeypatch.setattr(github.Hub, "load", load)
+    monkeypatch.setattr(web, "find_codex", lambda: "fake-codex")
+    monkeypatch.setattr(web, "catalog", lambda agent: {"astra": {"label": "Astra", "efforts": ["low"]}}
+                        if agent == "codex" else {})
+    settings = Settings(data_dir=tmp_path / "data", self_update=False, lang="es",
+                        learning_dir=str(EXAMPLE) if request.param else "",
+                        chat_scratch=str(tmp_path / "scratch"))
+    app = web.create_app(settings)
+    monkeypatch.setattr(app.state.ctx.models, "overview", lambda lang: {"models": []})
+    with layout.chat_site(app) as base:
+        yield base, request.param
+
+
+@pytest.mark.parametrize("width", [360, 1280])
+def test_spaces_and_return_to_draft(chromium, spaces, width):
+    browser, expect = chromium
+    base, learn = spaces
+    page = browser.new_page(viewport={"width": width, "height": 720})
+    try:
+        assert page.goto(base + "/chat?agent=codex").ok
+        draft = page.locator("[data-text]")
+        draft.fill("Keep this draft")
+        switch = page.locator('[popovertarget="space-picker"]:visible')
+        switch.focus()
+        page.keyboard.press("Enter")
+        picker = page.locator("#space-picker")
+        expect(picker).to_be_visible()
+        expect(picker.locator('a[href="/learn"]')).to_have_count(int(learn))
+        page.keyboard.press("Escape")
+        expect(picker).to_be_hidden()
+        expect(switch).to_be_focused()
+        switch.click()
+        picker.locator('a[href="/tasks"]').click()
+        expect(page).to_have_url(base + "/tasks")
+        menu = page.locator("#side-nav" if width > 900 else ".tab-bar")
+        expect(menu.locator('a[href="/tasks"]')).to_have_attribute("aria-current", "page")
+        expect(menu.locator('a[href="/quotas"]')).to_be_hidden()
+        if width > 900:
+            menu.locator('[data-space="system"] summary').focus()
+            page.keyboard.press("Enter")
+            expect(menu.locator('a[href="/townhall"]')).to_be_hidden()
+        else:
+            menu.locator("[data-tab-more] summary").click()
+        for link in ("quotas", "machines", "ranking", "models", "tasks/recurring"):
+            expect(menu.locator(f'a[href="/{link}"]')).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.go_back()
+        expect(draft).to_have_value("Keep this draft")
+        assert page.goto(base + "/tasks/recurring").ok
+        recurring = menu.locator('a[href="/tasks/recurring"]')
+        expect(recurring).to_have_attribute("aria-current", "page")
+        if width > 900:
+            expect(recurring).to_be_visible()
+            page.locator(".side-toggle").click()
+            expect(recurring).to_be_in_viewport()
+        if learn:
+            assert page.goto(base + "/learn").ok
+            switch.click()
+            expect(picker.locator('a[href="/learn"]')).to_have_attribute("aria-current", "page")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        page.close()

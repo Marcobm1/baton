@@ -1,32 +1,28 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-21 by Codex. Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-21 by Claude Code (Codex wrote it first). Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
 ## First five minutes
 
-1. Check main and the open PRs from `codex/huo2-spaces` and
-   `codex/huo2-history`. Resolve their current state on GitHub. The second
-   branch starts from the first. Never merge the second into the first
-   by mistake. After the first lands, reconcile the second with main and
-   inspect the diff for duplicate navigation changes before retargeting it.
-2. Review [the plan](huo-2.md) and the HX group in STATUS.md. Keep the
-   independent AO queue intact. Compare STATUS.md with current main and
-   preserve other agents' changes, including archived task IDs.
-3. Reproduce the checks below. The owner reviews visual changes before
-   integration. Only the initial quieter composer was approved at this edit.
-4. Next implement HX-09, the reviewed handoff described below. Keep its UI
-   in the existing review panel. Then continue the HX-03 follow-ups.
-   Check the live queue first in case priorities have changed.
+1. Read main and the open pull requests. HX-01 to HX-03 and HX-09 are done; do not
+   reopen their old branches.
+2. Compare STATUS.md with current main and keep the independent AO queue intact.
+   Preserve other agents' changes, including archived task IDs.
+3. Take the first unfinished line of [What is left, in order](huo-2.md#what-is-left-in-order-2026-12-21).
+4. Capture the page before and after, in Paper and Night, at 390 and 1440 px, with
+   invented data. Put what changed on screen in the pull request.
 
 ## Delivery record
 
 | Slice | Evidence | Scope and caveats |
 | --- | --- | --- |
 | HX-01 | [#433](https://github.com/Marcobm1/baton/pull/433), merged as `285786bf` | All four GitHub checks passed. Secondary composer controls and prompt ideas fold away. Active goals, warnings and permissions remain visible. |
-| HX-02 | [#434](https://github.com/Marcobm1/baton/pull/434), head at handoff `94a65409` | Draft at last edit. Workspace, Projects, optional Learn and System. Preserve / as the landing page. Phone keeps Projects, Chat and Tasks plus More. Shared picker in Chat and Learn, except focused reading. |
-| HX-03 | [History branch](https://github.com/Marcobm1/baton/tree/codex/huo2-history) based on `94a65409` | By date stays the default. By project groups the loaded list by folder_key. Per-device preference, per-page expansion. Missing key goes to No project. Search shows all loaded matches. No changes to agent sessions. |
+| HX-02 | [#434](https://github.com/Marcobm1/baton/pull/434), merged as `3a2c8f4d` | All four checks passed. Workspace, Projects, optional Learn and System. Preserve / as the landing page. Phone keeps Projects, Chat and Tasks plus More. Shared picker in Chat and Learn, except focused reading. |
+| HX-03 | [#435](https://github.com/Marcobm1/baton/pull/435), merged as `ad99de20` | By date stays the default. By project groups the loaded list by folder_key. Per-device preference, per-page expansion. Missing key goes to No project. Search shows all loaded matches. No changes to agent sessions. |
+| HX-09a | [#436](https://github.com/Marcobm1/baton/pull/436), commit `561a522` | Editable review only. Its commit is in the HX-09b branch. |
+| HX-09b | `claude/hx-09-reviewed-transfer` | Facts, choice of agent, exact preview, one new chat. Fake agents only; not tried with two real ones. |
 
 ### Why these choices matter
 
@@ -64,7 +60,7 @@ Use a scratch data directory and fake providers. No credentials or real runs.
   HX-02 had 131 passes and an opt-in run-bar failure after mocked cancellation,
   also reproduced on unmodified #432. Initial Linux CI caught the places
   collision and task report selectors. All 22 focused checks passed locally
-  after the fix. Recheck CI on the corrected SHA. HX-03 ended with 71 passes.
+  after the fix. Both corrected PR heads passed CI. HX-03 ended with 71 passes.
   Leaving the page during a pending delete timed out once and also on #432.
   Keep these flaky cases separate from the desktop and phone sign-off.
 - No sanctioned production deployment or real provider check was part of this
@@ -72,27 +68,35 @@ Use a scratch data directory and fake providers. No credentials or real runs.
 
 ## HX-09 | Reviewed handoff
 
-The existing chat menu opens baton/static/chat-review.js (handoff), an
-editable excerpt and copy action. Continue in uses agents-chat.js, the
-chat-threads continue route and baton/chat_handover.py. It transfers bounded
-conversation text. Do not invent a second transfer mechanism.
+"Continue in…" now offers two ways: the whole conversation (GN-166, unchanged) or a
+handoff he reviews. The second opens the conversation dialog on its Handoff view.
 
-1. Extend the editable review with objective and latest instruction, project,
-   branch and checked SHA, accepted decisions, changed files, tests with
-   evidence, failures, open questions, ordered remaining tasks and the next
-   action with its acceptance check. Show unknown fields as unknown. Do not
-   describe model claims as checked results.
-2. Preview the exact selected material and destination before transfer.
-   Exclude secrets, unselected messages, unrelated projects and raw logs.
-   Make selection explicit for independent reviews. No automatic dispatch,
-   inherited grants or silent transcript appended to a reviewed-only transfer.
-3. On resume compare the current branch and SHA with the saved snapshot.
-   Flag stale references and read the actual STATUS.md. Preserve the existing
-   normal Continue in flow for users who choose it.
-4. Test with two fake agents, a moved branch, a secret-shaped fake token, no
-   repository, a long history, an aborted transfer and duplicate submission.
-   Verify the exact payload, zero sends before confirmation and one new
-   destination thread. Add EN/ES and mobile keyboard checks.
+1. **Edit.** Headings to fill in, plus the messages he pinned or picked; buttons add his
+   first or latest message or the last answer. A heading left empty does not go. Above the
+   text, what Huo read from Git in the chat's folder: branch, commit, files not committed.
+   The draft stays in this tab (`sessionStorage`) until the new chat is made.
+2. **Preview.** `POST /api/chat-threads/{id}/handoff` returns the exact block the next agent
+   will read, and a stamp of it. Nothing is saved. Text that looks like a secret comes back
+   masked and he reads it again: Huo never changes the text behind his back.
+3. **Confirm.** `POST …/continue` with the text and the stamp makes the chat. If the folder
+   changed since the preview the stamp differs, and he gets the new preview (409) instead of a
+   chat. A repeated press with the same request id opens the chat the first one made.
+4. **Send.** Still his: the block goes before his first message, once, and the conversation
+   does not. If the folder moved in between, the page says so and so does the block.
+
+Why a stamp and not only a text: the block also holds the branch, the commit and the files,
+which can change while he reads. Comparing the whole text is what makes "you saw exactly
+this" true. Why not send at once: the model, the effort and the permissions are chosen in the
+new chat, as for any other.
+
+Code: `baton/chat_reviewed.py`, the routes in `baton/routes/chat.py`, `chat-review.js`
+(dialog), `createContinueCard` in `chat-common.js`, `reviewedCard` in `agents-chat.js`.
+Tests: `tests/test_hx09_reviewed_handoff.py`, `test_planner_and_chat_review`.
+
+Also fixed: changing the permission mode before the first message lost what that message was
+going to carry, in both ways of continuing.
+
+Not done: a check with two real agents.
 
 ## Update protocol
 

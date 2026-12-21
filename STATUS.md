@@ -3,9 +3,9 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Race between agents, with a judge
+next: Pin and archive conversations
 updated: 2026-12-21
-updated_by: codex
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -17,12 +17,18 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: HX-09: continue in another agent with a handoff he reviews: Git facts, exact preview, one new chat ([docs](docs/huo-2-handoff.md#hx-09--reviewed-handoff)).
 - 2026-12-21: HX-03, optional project history and [handoff](docs/huo-2-handoff.md).
 - 2026-12-21: [HX-02](docs/huo-2.md#hx-02--four-spaces) groups navigation into four spaces.
-- 2026-12-21: [Huo 2.0](docs/huo-2.md) starts with a quieter chat composer and optional prompt ideas.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Huo 2.0 (HX)
+- [ ] [HX-10] Pin and archive conversations
+  [Order and reasons](docs/huo-2.md#what-is-left-in-order-2026-12-21).
+  Recommended: claude-code, opus, high
+- [ ] [HX-13] One-row phone composer, quieter answers
+  Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -41,10 +47,6 @@ links:
 - [ ] [AO-15] Race between agents, with a judge
   Work, check: [Plan](docs/agents-plan.md#ao-15)
   Recommended: claude-code, opus, high
-### Huo 2.0 (HX)
-- [ ] [HX-09] Add reviewed handoff between agents (after: HX-03)
-  [Work and checks](docs/huo-2-handoff.md#hx-09--reviewed-handoff).
-  Recommended: codex, gpt-6.2-sol, high
 ### Shift left (SL)
 - [ ] [SL-02] (Marco) Live check: Shift left and Apply a global rule in a chat
 ### Workspace improvements (WS)
@@ -52,7 +54,7 @@ links:
   Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
   Recommended: codex, gpt-6.2-sol, high
 ### Ideas from Orca and T3 Code (OR)
-- [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
+- [ ] [GN-95] (Marco) Run the four-agent read-only orchestration review with Claude (after: GN-93, GN-92)
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [ ] [GN-137] (Marco) Live check: OpenCode as worker and as reviewer in one read-only objective (after: GN-135, GN-136)
   [Checks](docs/task-notes.md#gn-137)
@@ -60,8 +62,8 @@ links:
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   [Checks](docs/task-notes.md#gn-106)
-- [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
-- [ ] [GN-213] (Marco) Decide: queue local tasks during a self-update verification instead of answering 503 (after: GN-212)
+- [ ] [GN-182] (Marco) Live check per agent: sibling folders, an approved command, a child process, a junction (after: GN-179, GN-180, GN-181)
+- [ ] [GN-213] (Marco) Decide: queue local tasks during a self-update check instead of a 503 (after: GN-212)
   [Checks](docs/task-notes.md#gn-213)
 ### Agent security (SE)
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
@@ -70,7 +72,7 @@ links:
 - [ ] [GN-214] Forbid other sites from framing Huo
   [Checks](docs/task-notes.md#gn-214)
   Recommended: claude-code, sonnet, medium
-- [ ] [GN-211] (Marco) Live check: an inbox issue, Allow on Telegram, Claude Code in the Docker sandbox, PR left open (after: GN-207)
+- [ ] [GN-211] (Marco) Live check: inbox issue, Allow on Telegram, Claude Code in the sandbox, PR left open (after: GN-207)
   [Checks](docs/task-notes.md#gn-211)
 ### Learn section (LE)
 - [ ] [LE-17] (Marco) Live check: run his course's blocks in the sandbox with Docker up (after: LE-07)
@@ -150,9 +152,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (claude-code): HX-09b: `chat_reviewed.py`, `/api/chat-threads/{id}/handoff`, stamp and request id on Continue in, the Handoff view; a mode change before the first message keeps its handoff; plan of what is left.
+- 2026-12-21 (codex): merged #434 and #435. HX-09 review draft, clipboard checks and idle test fix.
 - 2026-12-21 (codex): HX-03, project history, T3 attribution, handoff and follow-ups.
 - 2026-12-21 (codex): HX-02, shared space navigation and draft return tests. Keep machine places separate and scope task report assertions to main.
 - 2026-12-21 (codex): HX-01, [roadmap](docs/huo-2.md), chat disclosures and browser checks.
 - 2026-12-21 (claude-code): shift left of the "no emoji" rule: `tests/test_ui_no_emoji.py`, three emoji on /machines and /tasks/new replaced by the `warn` icon or a label; UI rules in `AGENTS.md`.
-- 2026-12-21 (claude-code): AO-13: `baton/goal_check.py`, `chat_goal` `CHECK_NOW` and `_goal_judge`, queue runs the check between turns, `goal_check` on `/prompt`, goal popover and card, `goal_claimed` Telegram line; `tests/test_ao13_goal_check.py`.
-- 2026-12-21 (claude-code): AO-14: `baton/guard_stop.py`, `Runner._run_agent` stop and wait, `guard_decide`, `Notifier.notify_guard_stop`, Telegram `g:` buttons, `/tasks/{id}/guard`, `BATON_GUARD_STOP_*`; `tests/test_ao14_guard_stop.py`.

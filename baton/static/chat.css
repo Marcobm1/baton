@@ -725,6 +725,16 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .continue-list { display: flex; flex-wrap: wrap; gap: .4rem; }
 .continue-target { min-height: 2.1rem; display: inline-flex; flex-direction: column; align-items: flex-start;
   gap: .1rem; text-align: left; }
+/* HX-09: whole conversation or a reviewed handoff; and that handoff in the chat it started. */
+.continue-how { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.continue-how[hidden] { display: none; }
+.continue-how button { font: inherit; font-size: var(--fs-sm); font-weight: 500; color: var(--muted); background: none; border: 0;
+  border-radius: 999px; padding: .3rem .75rem; min-height: 1.9rem; cursor: pointer; }
+.continue-how button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.handoff-card { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); margin: .5rem 0; min-width: 0; }
+.handoff-card summary { cursor: pointer; padding: .55rem .75rem; font-size: var(--fs-md); font-weight: 600; }
+.handoff-card summary code { font-weight: 400; margin-left: .6rem; }
+.handoff-card pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: .2rem .9rem .8rem; font-size: var(--fs-sm); line-height: 1.55; }
 .cont-link { margin: .35rem 0; }
 .cont-link a { overflow-wrap: anywhere; }
 .ctx-choice { border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--line)); border-left: 3px solid var(--warn);

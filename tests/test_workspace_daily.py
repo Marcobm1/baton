@@ -191,6 +191,26 @@ def test_planner_and_chat_review(chromium, tmp_path, monkeypatch):
         panel.get_by_text("Handoff", exact=True).click()
         draft = panel.locator("textarea").input_value()
         assert "Question 57" in draft and "must_disappear" not in draft
+        assert "Answer 59" not in draft and "Question 59" not in draft
+        assert "## Next step and how to check it" in draft
+        # The chat's folder is not a repository: Huo says it checked nothing.
+        expect(panel.locator(".handoff-facts")).to_contain_text("No repository")
+        page.evaluate("""() => {
+            window.copies = [];
+            Object.defineProperty(navigator, "clipboard", {value: {writeText: async t => window.copies.push(t)}});
+        }""")
+        editor = panel.locator("textarea")
+        editor.fill("Verify the branch first")
+        panel.get_by_text("Outline", exact=True).click()
+        panel.get_by_text("Handoff", exact=True).click()
+        expect(editor).to_have_value("Verify the branch first")
+        editor.fill("Next step\npassword=must_disappear")
+        copy = panel.get_by_text("Copy", exact=True)
+        copy.click()
+        expect(editor).to_have_value("Next step\n[redacted]")
+        assert page.evaluate("window.copies") == []
+        copy.click()
+        assert page.evaluate("window.copies") == [editor.input_value()]
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert not errors
     finally:
@@ -216,7 +236,7 @@ def test_idle_request_budget(chromium, tmp_path, monkeypatch):
                 page.add_init_script("""window.EventSource = class extends EventTarget {
                     constructor() {
                         super();
-                        window.beat = data => this.onmessage(new MessageEvent('message', {data}));
+                        window.beat = data => this.dispatchEvent(new MessageEvent('message', {data}));
                     }
                     close() {}
                 }""" if enabled else "window.EventSource = undefined")

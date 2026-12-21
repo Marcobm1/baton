@@ -74,7 +74,7 @@
         <span class="c-title">{{ agents[key] }}{% if key == initial.agent == "local" and initial.model %} · {{ initial.model }}{% endif %}</span>
         <span class="small muted">{% if why %}{{ why }}{% else %}{{ t['agent_help_' ~ key|replace('-', '_')] }}{% endif %}</span>
         {% set q = quota_line.get(key) %}
-        {% if q %}<span class="small quota-line quota-{{ q.state }}" data-quota-agent="{{ key }}">{% if q.state != 'ok' %}<strong>⚠</strong> {% endif %}{{ q.text }}</span>
+        {% if q %}<span class="small quota-line quota-{{ q.state }}" data-quota-agent="{{ key }}">{% if q.state != 'ok' %}{{ icon('warn') }} {% endif %}{{ q.text }}</span>
         {% if q.switch %}<button type="button" class="btn ghost small quota-switch" data-switch-to="local:{{ q.switch }}">{{ q.switch_label }}</button>{% endif %}{% endif %}
       </label>
       {% endfor %}

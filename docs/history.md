@@ -1004,6 +1004,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 
 ### Log
+- 2026-12-20 (claude-code): AO-10: `baton/run_trail.py`, `tasks.allowed`, `agent_guard.journal_call` (`BATON_JOURNAL`), matcher + `Read`, `Runner._note_allowed`; `tests/test_ao10_run_trail.py`.
 - 2026-12-20 (claude): AO-14, AO-13 enter the map.
 - 2026-12-20 (claude-code): AO-11: `ClaudeChat.steer` (`priority: "next"`, `background_tasks` probe and move, `_steering` keeps the turn open until the echo), `--replay-user-messages`, Stop withdraws with `cancel_async_message`; fake Claude as 2.1.330; `tests/test_ao11_send_now_claude.py`.
 - 2026-12-20 (claude-code): AO-08: `baton/worker_requests.py`, `worker_requests` table, `routes/workers.py` (`decide`, `answered`, `hand_back`, `cancel_workers`), Telegram `w:` buttons, Needs you items, chat card; `tests/test_ao08_worker_requests*.py`.

@@ -24,10 +24,10 @@ links:
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-10] Pin and archive conversations (after: HX-09)
+- [ ] [HX-10] Pin and archive conversations
   [Order and reasons](docs/huo-2.md#what-is-left-in-order-2026-12-21).
   Recommended: claude-code, opus, high
-- [ ] [HX-13] One-row phone composer and quieter answers (after: HX-10)
+- [ ] [HX-13] One-row phone composer, quieter answers
   Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
@@ -54,7 +54,7 @@ links:
   Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
   Recommended: codex, gpt-6.2-sol, high
 ### Ideas from Orca and T3 Code (OR)
-- [ ] [GN-95] (Marco) With Claude, run the four-agent read-only orchestration review (after: GN-93, GN-92)
+- [ ] [GN-95] (Marco) Run the four-agent read-only orchestration review with Claude (after: GN-93, GN-92)
 ### Orchestration fixes from the HU-05 pilot (HP)
 - [ ] [GN-137] (Marco) Live check: OpenCode as worker and as reviewer in one read-only objective (after: GN-135, GN-136)
   [Checks](docs/task-notes.md#gn-137)
@@ -62,7 +62,7 @@ links:
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   [Checks](docs/task-notes.md#gn-106)
-- [ ] [GN-182] (Marco) Live check per agent: two sibling folders, an approved command and a child process, a junction (after: GN-179, GN-180, GN-181)
+- [ ] [GN-182] (Marco) Live check per agent: sibling folders, an approved command, a child process, a junction (after: GN-179, GN-180, GN-181)
 - [ ] [GN-213] (Marco) Decide: queue local tasks during a self-update verification instead of answering 503 (after: GN-212)
   [Checks](docs/task-notes.md#gn-213)
 ### Agent security (SE)

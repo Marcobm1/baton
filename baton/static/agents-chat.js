@@ -1530,7 +1530,15 @@
     m.queued = true;
     requestAnimationFrame(function () {
       m.queued = false;
-      if (m.thought) { m.bubble.think.hidden = false; m.bubble.thinkText.textContent = m.thought; }
+      if (m.thought && m.shownThought !== m.thought) {
+        m.bubble.think.hidden = false;
+        m.bubble.thinkText.textContent = m.shownThought = m.thought;
+      }
+      // HX-16: a piece of reasoning does not change the answer: drawing it again would throw
+      // away the buttons and the cards in it (idea of Codex's #346).
+      if (m.shownText === m.text && m.shownFinal === !!m.final) { scroller.follow(false); return; }
+      m.shownText = m.text;
+      m.shownFinal = !!m.final;
       // A line the agent wrote as a proposed note becomes a card, not text.
       var parts = notes.split(slText(m.text));
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.

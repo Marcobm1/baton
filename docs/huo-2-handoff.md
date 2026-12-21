@@ -6,8 +6,8 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 
 ## First five minutes
 
-1. Read main and the open pull requests. HX-01 to HX-03 and HX-09 are done; do not
-   reopen their old branches.
+1. Read main and the open pull requests. HX-01 to HX-03 and HX-09 to HX-16 are
+   done; do not reopen their old branches. Next are HX-04 to HX-08, one slice each.
 2. Compare STATUS.md with current main and keep the independent AO queue intact.
    Preserve other agents' changes, including archived task IDs.
 3. Take the first unfinished line of [What is left, in order](huo-2.md#what-is-left-in-order-2026-12-21).
@@ -24,6 +24,11 @@ the last edit. Check the actual branch heads, reviews and CI before acting.
 | HX-09a | [#436](https://github.com/Marcobm1/baton/pull/436), commit `561a522` | Editable review only. Its commit is in the HX-09b branch. |
 | HX-09b | [#437](https://github.com/Marcobm1/baton/pull/437) | Facts, choice of agent, exact preview, one new chat. Fake agents only; not tried with two real ones. |
 | HX-10, HX-11, HX-14 | [#438](https://github.com/Marcobm1/baton/pull/438) | Pin, archive, older conversations and states in words, in one change: they are the same rows of the same list. |
+| Delete on leaving | [#439](https://github.com/Marcobm1/baton/pull/439) | A deleted chat came back when he left the page at once. |
+| HX-13 | [#440](https://github.com/Marcobm1/baton/pull/440) | One-row phone composer, effort beside the model, quieter answers. |
+| HX-12 | [#441](https://github.com/Marcobm1/baton/pull/441) | Chat approvals and questions in Needs you, counted on Chat. Not tried with a real agent waiting. |
+| HX-15 | [#442](https://github.com/Marcobm1/baton/pull/442) | The title of a new chat names its folder and changes it. |
+| HX-16 | [#443](https://github.com/Marcobm1/baton/pull/443) | Long chats: measured before and after. |
 
 ### Why these choices matter
 
@@ -169,6 +174,24 @@ Tests: `tests/test_hx15_where.py`.
 
 Also here: the group of the menu says "Trabajo" in Spanish, and the long sentence about
 dragging the queue on Tasks is now its tooltip.
+
+## HX-16 | Long chats
+
+Measured on a chat of 150 turns with a changed file of 450 lines in each, on a processor
+slowed down four times: the page was blocked for 2.2 s while opening on a phone, and now
+0.8 s; a line added to the last answer took 42 ms and now takes 17 ms.
+
+- **Diffs** compare only what lies between the equal lines at both ends of a file. The table
+  they need costs lines by lines, and nearly all of a changed file is the same.
+- **Answers off screen are not drawn** (`content-visibility`), except the last two, whose
+  heights the page needs to follow an answer. Only where the browser keeps the reading place
+  while heights settle.
+- **The list of chats** compares what it is about to draw with what is drawn, and does nothing
+  if it is the same: the focus and the pointer stay on their row.
+- **A piece of reasoning** no longer draws the answer again, with its buttons and cards.
+
+The first, third and fourth are ideas of Codex's #346, written again on the current code.
+Tests: `tests/test_hx16_long_chats.py`. "Newest messages first" was not needed after this.
 
 ## Update protocol
 

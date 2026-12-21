@@ -1077,3 +1077,12 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .empty-branch[hidden] { display: none; }
 .empty-branch .icon { width: .9rem; height: .9rem; }
 @media (pointer: coarse) { .empty-title .empty-where { min-height: 44px; } }
+
+/* HX-16: the browser skips drawing the answers that are off screen. It opens a long chat in half
+   the time. The last two are always drawn: the end of the chat is where he reads and where the
+   page follows an answer, so its heights must be real. Painting stops at the box, so the box grows by what its actions stick out. Only
+   where the browser holds the reading place while heights settle (overflow-anchor). */
+@supports (overflow-anchor: auto) {
+  .chat-log > .msg-assistant:has(~ .msg-assistant ~ .msg-assistant) { content-visibility: auto; contain-intrinsic-size: auto 240px;
+    padding-inline: .7rem; margin-inline: -.7rem; max-width: calc(100% + 1.4rem); }
+}

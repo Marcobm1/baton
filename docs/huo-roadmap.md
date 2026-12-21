@@ -1,6 +1,6 @@
 # Huo workspace roadmap — 12 December 2026
 
-Keep Grafito, FastAPI, Jinja and browser JavaScript. Work in small, testable changes.
+Keep the Paper and Night themes, FastAPI, Jinja and browser JavaScript. Work in small, testable changes.
 STATUS.md tracks the current handoff. This document keeps the broader plan.
 Existing owner decisions about publication, agent permissions and live tests stand.
 

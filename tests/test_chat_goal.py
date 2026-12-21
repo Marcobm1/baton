@@ -60,7 +60,8 @@ def test_the_cap_is_respected_and_every_automatic_message_is_counted_and_shown(e
     made = goal(client, headers, cid, "Ordena la carpeta", cap=3)
     # (The fake answers at once, so some automatic messages may already be counted.)
     assert {**made["goal"], "used": 0, "state": "active", "reason": "", "detail": ""} == {
-        "objective": "Ordena la carpeta", "max": 3, "used": 0, "state": "active", "reason": "", "detail": ""}
+        "objective": "Ordena la carpeta", "max": 3, "used": 0, "state": "active", "reason": "", "detail": "",
+        "check": "", "checking": False, "result": None}
     _wait(lambda: not chat.busy)
     events = _events(client, cid)
     users = [e for e in events if e["type"] == "user"]

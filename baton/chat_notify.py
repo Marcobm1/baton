@@ -88,7 +88,11 @@ def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
             reason = str(data.get("reason") or "")
             if reason in _GOAL_QUIET or (reason == "error" and state["limit"]):
                 return
-            kind = "goal_done" if reason == "done" else "goal_blocked"
-            fire(info(kind, str(data.get("detail") or data.get("objective") or ""), 0.0) | {"reason": reason})
+            # AO-13: met by its check, or only claimed by the agent, with the check's name.
+            kind = {"done": "goal_done", "met": "goal_done", "claimed": "goal_claimed"}.get(reason, "goal_blocked")
+            text = str(data.get("detail") or data.get("objective") or "")
+            if reason in ("met", "claimed"):
+                text = f"{data.get('objective') or ''} ({data.get('detail') or ''})".strip()
+            fire(info(kind, text, 0.0) | {"reason": reason})
 
     chat.emit = emit

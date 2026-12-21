@@ -637,6 +637,29 @@ shows turns and the last result.
 Check: a fake agent that writes `GOAL-DONE` with a failing check ends as claimed, not
 verified; one that makes the check pass ends as met; a repeated output stops the loop.
 
+Done (2026-12-21, claude-code). `baton/goal_check.py` holds the parts that need no chat;
+the loop stays in `chat_goal.py`. The goal popover lists, after the turn cap, the checks the
+owner set up for the chat's folder (the folder key is the workspace key of
+`named-checks.json`: `owner/repo`, `folder:<slug>` or `scratch`); the page sends only the
+name, the route refuses one the file does not list, and each run reads the file again
+(`goal_check.runner`), so an edit counts. It runs through `TaskChecks.run_in_folder`, the
+same as a recurring task's condition: the Docker sandbox when ready (read-only, no network),
+otherwise this computer with the agents' environment. A turn that would go on, or that says
+`GOAL-DONE`, is not judged at once: `_goal_after_turn` answers `CHECK_NOW`, the queue keeps
+`busy` and runs the check on its own thread, then ends the turn again with the result. Order:
+pass ends as `met`; `GOAL-DONE` without a pass as `claimed` ("Claimed, not verified", and a
+Telegram line of its own counted as a failure); the same output twice in a row as
+`same_output` (durations and clock times do not count as different, counts do); two turns in
+a row with the same folder fingerprint (path, size, mtime of every file, without `.git`,
+`node_modules`, `.venv` and tool caches; none above 20,000 files) as `no_change`. Otherwise
+the next continue message carries the last 40 lines (4,000 characters at most) of the output,
+masked by `secret_scrub` and fenced as untrusted. `GOAL-BLOCKED`, a step, an unanswered
+approval and a message of the owner's still end the goal before any check runs. While the
+check runs, what he writes waits in the queue and ends the goal; Stop ends it and cancels
+nothing (no turn is running), and the check finishes within its own time limit. Goals with
+no check behave as before. The card shows the check and its last result with the turn
+number. Tests: `tests/test_ao13_goal_check.py`.
+
 ### AO-14
 
 **An agent that keeps being refused is stopped** (M-7). Claude Code's auto mode goes back

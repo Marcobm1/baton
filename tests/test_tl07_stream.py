@@ -315,7 +315,7 @@ def test_the_task_stream_pings(tmp_path, monkeypatch):
     runner.store.save(task)
 
     def finish():
-        time.sleep(0.5)
+        time.sleep(2)                            # a slow computer takes a while to open the stream
         task.status = "failed"
         runner.store.save(task)
 

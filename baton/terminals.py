@@ -77,19 +77,19 @@ class PosixPty:
 
         self.master, slave = pty.openpty()
         name = os.ttyname(slave)
-        self._slave, self._lock = [slave], threading.Lock()      # kept open until the shell has it
         self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
         self.resize(cols, rows)
         try:
-            # A session leader without a terminal takes the first one it opens.
+            # A session leader without a terminal takes the first one it opens. It has the shell's
+            # side from the start: with nobody on it, a read of ours would say it ended.
             self.proc = subprocess.Popen(
                 ["/bin/sh", "-c", 'exec <"$0" >"$0" 2>&1; exec "$@"', name, *argv], cwd=folder,
-                env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                start_new_session=True, close_fds=True)
+                env=env, stdin=slave, stdout=slave, stderr=slave, start_new_session=True, close_fds=True)
         except OSError:
-            self.done()
             os.close(self.master)
             raise
+        finally:
+            os.close(slave)
         self.pid = self.proc.pid
 
     def read(self) -> str | None:
@@ -98,7 +98,6 @@ class PosixPty:
             data = os.read(self.master, 65_536)
         except OSError:                          # EIO: nobody holds the other side any more
             return None
-        self.done()
         return self._decoder.decode(data) if data else None
 
     def write(self, text: str) -> None:
@@ -117,10 +116,7 @@ class PosixPty:
         return self.proc.poll()
 
     def done(self) -> None:
-        """Let go of Huo's own end of the shell's side, so a read ends when the shell does."""
-        with self._lock:
-            while self._slave:
-                os.close(self._slave.pop())
+        """Nothing to let go of: a read ends when the last process on the other side does."""
 
     def free(self) -> None:
         os.close(self.master)

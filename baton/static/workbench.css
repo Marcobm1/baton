@@ -184,9 +184,10 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .wb-term-bar { min-height: 2.5rem; }
 .wb-term-bar .is-over { opacity: .6; }
 .wb-term-stage { flex: 1; min-height: 0; position: relative; display: flex; }
-.wb-term { flex: 1; min-width: 0; min-height: 0; padding: .4rem 0 .3rem .7rem; overflow: hidden; }
+.wb-term { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
 .wb-term[hidden] { display: none; }
-.wb-term .xterm { height: 100%; }
+/* The margin goes here: its size in columns is worked out from this box, not from the one around it. */
+.wb-term .xterm { height: 100%; box-sizing: border-box; padding: .4rem 0 .3rem .7rem; }
 .wb-term .xterm .xterm-viewport, .wb-term .xterm .xterm-scrollable-element { background: transparent !important; }
 .wb-term-over { position: absolute; inset: auto 0 0; display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .4rem .7rem;
   border-top: 1px solid var(--line); background: var(--panel); font-size: var(--fs-sm); color: var(--muted); }

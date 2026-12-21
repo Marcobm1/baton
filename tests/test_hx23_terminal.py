@@ -267,6 +267,9 @@ def test_he_types_leaves_and_comes_back(chromium, tmp_path, monkeypatch, width):
             page.keyboard.press("Enter")
             expect(rows).to_contain_text("hi-42")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            # The last column is inside: the margin counts when the width is turned into columns.
+            assert page.evaluate("document.querySelector('.xterm-screen').getBoundingClientRect().right"
+                                 " <= document.querySelector('.wb-term').getBoundingClientRect().right")
             if width < 600:
                 page.locator(".wb-key", has_text="^C").tap()
                 expect(rows).to_contain_text("^C" if os.name != "nt" else "hi-42")

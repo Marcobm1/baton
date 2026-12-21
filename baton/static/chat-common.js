@@ -708,6 +708,38 @@ SOFTWARE.
       });
     }
 
+    // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
+    function dressRow(th, link, top, when, title, meta) {
+      var where = document.createElement("span"), mono = document.createElement("span"), project = document.createElement("span");
+      var full = th.folder_label || shortAgent(th.agent), name = full.split("/").pop();
+      where.className = "thread-where";
+      mono.className = "thread-mono";
+      mono.setAttribute("aria-hidden", "true");
+      mono.textContent = name.slice(0, 2).toUpperCase();
+      mono.dataset.hue = Array.from(name).reduce(function (sum, c) { return sum + c.charCodeAt(0); }, 0) % 5;
+      project.className = "thread-project";
+      project.textContent = name;
+      project.title = full;
+      where.append(mono, project);
+      Array.from(top.children).forEach(function (el) { if (el !== title) where.appendChild(el); });
+      meta.replaceChildren();
+      var folder = document.querySelector("[data-oc-folder]");
+      var option = folder && Array.from(folder.options).find(function (o) { return o.value === th.folder_key; });
+      var left = document.createElement("span");
+      left.className = "thread-branch";
+      if (option && option.dataset.branch) left.append(icon("branch"), option.dataset.branch);
+      else left.textContent = th.archived && !showArchived() ? (T.archived_tag || "Archived") : "";
+      meta.appendChild(left);
+      var logo = document.createElement("span");
+      logo.className = "agent-logo";
+      logo.dataset.agent = th.agent;
+      logo.title = shortAgent(th.agent) + (th.model ? " · " + th.model : "");
+      logo.setAttribute("role", "img");
+      logo.setAttribute("aria-label", logo.title);
+      meta.appendChild(logo);
+      link.append(where, title, meta);
+    }
+
     function shortAgent(ag) {
       return { local: "Local", opencode: "OC", gemini: "Gemini", "claude-code": "Claude", codex: "Codex" }[ag] || ag;
     }
@@ -1035,8 +1067,8 @@ SOFTWARE.
           pin.classList.add("thread-pin");
           top.insertBefore(pin, when);
         }
-        link.appendChild(top);
-        link.appendChild(meta);
+        if (document.documentElement.dataset.look) dressRow(th, link, top, when, title, meta);
+        else { link.appendChild(top); link.appendChild(meta); }
         link.addEventListener("click", function (ev) {
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();

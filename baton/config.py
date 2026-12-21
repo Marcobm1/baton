@@ -115,6 +115,10 @@ class Settings:
     local_root: str = ""
     local_paths: str = ""
     task_timeout_minutes: int = 60
+    # AO-14: stop a local task's agent after this many agent-guard refusals of the
+    # same rule in a row, or in all during one run (0 = that limit is off).
+    guard_stop_in_a_row: int = 3
+    guard_stop_in_all: int = 10
     local_model: str = ""
     local_provider: str = "ollama"
     git_name: str = "Baton"
@@ -229,6 +233,8 @@ class Settings:
             local_root=os.environ.get("BATON_LOCAL_ROOT", ""),
             local_paths=os.environ.get("BATON_LOCAL_PATHS", ""),
             task_timeout_minutes=int(os.environ.get("BATON_TASK_TIMEOUT_MINUTES", "60") or 60),
+            guard_stop_in_a_row=max(0, int(os.environ.get("BATON_GUARD_STOP_IN_A_ROW", "3") or 3)),
+            guard_stop_in_all=max(0, int(os.environ.get("BATON_GUARD_STOP_IN_ALL", "10") or 10)),
             local_model=os.environ.get("BATON_LOCAL_MODEL", ""),
             local_provider=os.environ.get("BATON_LOCAL_PROVIDER", "ollama"),
             git_name=os.environ.get("BATON_GIT_NAME", "Baton"),

@@ -285,6 +285,17 @@
   {# AO-07: "Plan first": the agent's plan (escaped Markdown), and his Approve, Change or
      Cancel while it waits. Each form names its round, so an old page cannot approve a newer
      plan. static/task-live.js reloads the page when a plan arrives or is decided. #}
+  {# AO-14: agent-guard kept refusing the agent; the run is stopped and waits for him. #}
+  {% if guard_waiting and task.status == 'running' %}
+  <section id="task-guard" class="task-plan" aria-labelledby="guard-title">
+    <h3 id="guard-title">{{ t.guard_stop_title }}</h3>
+    <form method="post" action="/tasks/{{ task.id|urlencode }}/guard" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" name="action" value="continue">{{ t.guard_stop_continue }}</button>
+      <button type="submit" name="action" value="cancel" class="ghost">{{ t.guard_stop_cancel }}</button>
+    </form>
+  </section>
+  {% endif %}
   {% if plan_view %}
   <section id="task-plan" class="task-plan" aria-labelledby="plan-title">
     <h3 id="plan-title">{{ t.plan_title }}{% if plan_view.round > 1 %} {{ plan_view.round }}{% endif %} <small class="muted">· {{ t.from_agent_unchecked }}</small></h3>

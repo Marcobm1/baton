@@ -645,6 +645,27 @@ Continue lets it go on and starts the count again, once; the guard itself refuse
 Check: a fake events log: three refusals stop the task once and send one notice; a
 continued task is not stopped again for the same three.
 
+Done (2026-12-21, claude-code). `baton/guard_stop.py` holds the logic: `Count` reads
+events.log lines and keeps only the refusals from the run's own folder (`cwd` of a
+`command_blocked` line, `repo` of a `push_blocked` one, so the pre-push hook counts too);
+"in a row" means consecutive refusals of that task with the same rule (`push` for the
+pre-push hook), since allowed calls are not in that log. `Follower` reads the log from its
+size at the agent's start, so older lines (and the three that caused a stop) never count
+again. `Runner._launch_agent` starts one for every run on this computer (worktree or work
+folder); runs in a container are not counted, their guard writes inside the container. At
+the limit the follower kills the process tree as Cancel does and `_launch_agent` raises
+`GuardStopped`; `Runner._run_agent` records the step, keeps the worktree, sends one notice
+(`Notifier.notify_guard_stop`: the count, the last refused command through the secret
+scrub, Continue and Cancel; `TelegramApprovals.guard_buttons`, `g:` tokens) and waits up to
+4 hours (`guard_stop.WAIT_S`). The task page shows "Continue once" and Cancel
+(`POST /tasks/{id}/guard`). Continue resumes the agent's own session (Claude Code, Codex)
+with a note that the refused actions stay refused, or runs the whole prompt plus that
+note; it is used once per task, so a second stop ends the task as failed. Cancel is the
+ordinary Cancel; no answer fails the task, and what changed stays in the worktree. A
+"Plan first" task stopped before its plan was approved is never continued (it would run
+unapproved). Settings: `BATON_GUARD_STOP_IN_A_ROW` (3) and `BATON_GUARD_STOP_IN_ALL` (10),
+0 turns one off. Tests: `tests/test_ao14_guard_stop.py`. The guard itself is unchanged.
+
 ### AO-15
 
 **Race: one task to two or three agents, a judge, he picks** (M-1). Cursor runs one prompt

@@ -72,8 +72,8 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (agent_session, attempt_workspace, commit_text, fix_round, folder_changes, inbox_sandbox, map_fit,
-               outbox, places,
+from . import (agent_guard, agent_session, attempt_workspace, commit_text, fix_round, folder_changes,
+               guard_stop, inbox_sandbox, map_fit, outbox, places,
                preflight, quota_hold, run_record, run_trail, shift_left, subagents, task_plan, usage_limits)
 from .egress import provider_hosts
 from .artifacts import collect_worktree_artifacts
@@ -154,6 +154,14 @@ class LimitStopped(RuntimeError):
 
 class PlanNotApproved(RuntimeError):
     """AO-07: the plan waited its time without an answer; nothing ran past stage one."""
+
+
+class GuardStopped(Exception):
+    """AO-14: Baton stopped the agent because agent-guard kept refusing its calls."""
+
+    def __init__(self, stop: dict) -> None:
+        super().__init__(guard_stop.step_text(stop))
+        self.stop = stop
 
 
 class LocalRepos(_BaseLocalRepos):
@@ -260,6 +268,16 @@ class Runner:
         self.plan_wait = task_plan.WAIT_S
         self.plan_poll = task_plan.POLL
         self.on_plan: Callable[[Task, dict, str], None] | None = None
+        # AO-14: stop a run agent-guard keeps refusing (`guard_stop.py`); 0 turns a limit off.
+        self.guard_in_a_row = guard_stop.IN_A_ROW
+        self.guard_in_all = guard_stop.IN_ALL
+        self.guard_poll = guard_stop.POLL
+        self.guard_wait = guard_stop.WAIT_S
+        self.guard_desk = guard_stop.Desk()
+        self._guard_stops: dict[str, dict] = {}     # task id -> the stop its follower just made
+        self._guard_continued: set[str] = set()     # tasks whose one Continue is used
+        # (task, stop) for Telegram, with "can_continue" and "deadline"; never raises into the run.
+        self.on_guard_stop: Callable[[Task, dict], None] | None = None
 
     def _egress_gateway(self) -> EgressGateway:
         bridge_gateway = getattr(self.policy_bridge, "egress_gateway", None)
@@ -1257,6 +1275,93 @@ class Runner:
 
     # --------------------------------------------------------- execution loop
     def _run_agent(self, task: Task, cwd: Path, step, prompt: str | None = None) -> subprocess.Popen:
+        """`_run_agent_once`, and AO-14's stop when agent-guard keeps refusing the agent:
+        the task waits for Continue (once per task: the agent goes on, told why) or Cancel."""
+        try:
+            return self._run_agent_once(task, cwd, step, prompt)
+        except GuardStopped as exc:
+            stop = exc.stop
+        step(guard_stop.step_text(stop))
+        # A plan-first task stopped before its plan was approved never goes on unapproved.
+        in_stage_one = prompt is None and task_plan.applies(task) and task.plan.get("state") != task_plan.APPROVED
+        if in_stage_one or task.id in self._guard_continued:
+            self._guard_event(task, stop, can_continue=False)
+            raise RuntimeError(self._guard_failure(stop))
+        self._guard_continued.add(task.id)
+        via = self._wait_for_guard(task, stop)
+        step(guard_stop.CONTINUE_STEP + (" (Telegram)" if via == "telegram" else ""))
+        task.message = ""
+        note = guard_stop.continue_note(stop)
+        try:
+            session = task.agent_session if task.agent in agent_session.AGENTS else ""
+            if session and agent_session.valid(session):
+                staged = (self._resume_cmd(task, cwd, session), note + "\n\n" + SUMMARY_REQUEST)
+                proc = self._launch_agent(task, cwd, step, staged=staged)
+                if proc.returncode == 0 or not agent_session.refused(task.agent, self._outputs.get(task.id, "")):
+                    return proc
+                step("The session could not be resumed; running the agent with the whole task and the note")
+                self._check_cancelled(task)
+            whole = prompt if prompt is not None else self._prompt(task)
+            return self._launch_agent(task, cwd, step, whole + "\n\n" + note)
+        except GuardStopped as again:
+            step(guard_stop.step_text(again.stop))
+            self._guard_event(task, again.stop, can_continue=False)
+            raise RuntimeError(self._guard_failure(again.stop, again=True)) from None
+
+    @staticmethod
+    def _guard_failure(stop: dict, again: bool = False) -> str:
+        what = f" Last refused: {stop.get('what')}" if stop.get("what") else ""
+        return (("After Continue, agent-guard " if again else "agent-guard ")
+                + f"kept refusing the agent's calls ({guard_stop.why(stop)}), "
+                + "so Baton stopped it. What it changed stays in the worktree." + what)[:500]
+
+    def _guard_event(self, task: Task, stop: dict, *, can_continue: bool, deadline: float = 0.0) -> None:
+        """AO-14: Huo's hook (Telegram) for a stop; a notice never stops the run."""
+        if self.on_guard_stop is None:
+            return
+        try:
+            self.on_guard_stop(task, {**stop, "can_continue": can_continue, "deadline": deadline})
+        except Exception as exc:
+            self._log(task, f"!! Could not send the agent-guard notice ({type(exc).__name__})")
+
+    def _wait_for_guard(self, task: Task, stop: dict) -> str:
+        """AO-14: the agent is stopped and the worktree untouched until the owner answers.
+        Returns where Continue came from; Cancel raises Cancelled, no answer fails the task."""
+        deadline = time.time() + self.guard_wait
+        ev = self._cancel_events.get(task.id)
+        task.message = "Stopped by agent-guard: waiting for Continue or Cancel."
+        self.store.save(task)
+        self.guard_desk.open(task.id)
+        try:
+            self._guard_event(task, stop, can_continue=True, deadline=deadline)
+            while True:
+                self._check_cancelled(task)
+                via = self.guard_desk.take(task.id)
+                if via:
+                    return via
+                left = deadline - time.time()
+                if left <= 0:
+                    hours = self.guard_wait / 3600
+                    raise RuntimeError(self._guard_failure(stop)[:400]
+                                       + f" No answer came in {hours:g} hours.")
+                if ev is not None:
+                    ev.wait(min(self.guard_poll, left))
+                else:
+                    time.sleep(min(self.guard_poll, left))
+        finally:
+            self.guard_desk.close(task.id)
+
+    def guard_decide(self, task_id: str, action: str, *, via: str = "page", wait: float = 30) -> str:
+        """AO-14: the owner's Continue or Cancel on a task agent-guard stopped."""
+        if action not in guard_stop.ACTIONS:
+            return guard_stop.INVALID
+        if action == guard_stop.CANCEL:
+            if not self.guard_desk.waiting(task_id):
+                return guard_stop.GONE
+            return guard_stop.OK if self.cancel(task_id, wait=wait) else guard_stop.GONE
+        return self.guard_desk.decide(task_id, via)
+
+    def _run_agent_once(self, task: Task, cwd: Path, step, prompt: str | None = None) -> subprocess.Popen:
         """Run the task's agent in `cwd` until it ends; its report goes to task.summary.
 
         `prompt` replaces the task's own prompt (a preflight fix round, GN-172).
@@ -1418,6 +1523,18 @@ class Runner:
                         self.policy_bridge.stop_container_fn(name)
                     kill_tree(proc)
                 follower = LogFollower(log_path, start, turn_counter, at_cap).start()
+            guard_follower = None
+            if not in_container and (self.guard_in_a_row or self.guard_in_all):
+                # AO-14: the refusals agent-guard logs for this folder while the agent runs.
+                def guard_stopped(stop: dict, proc=proc) -> None:
+                    with self._lock:
+                        if task.id in self._cancelled or task.id in self._guard_stops:
+                            return
+                        self._guard_stops[task.id] = stop
+                    kill_tree(proc)
+                count = guard_stop.Count(str(cwd), self.guard_in_a_row, self.guard_in_all)
+                guard_follower = guard_stop.Follower(agent_guard.guard_home() / agent_guard.EVENTS_FILE, count,
+                                                     guard_stopped, interval=self.guard_poll).start()
             watch = sub_follower = None
             if not managed and subagents.detects(task.agent):
                 # GN-228: a notice only; it never stops or changes the run.
@@ -1441,6 +1558,8 @@ class Runner:
                     tally.ran(time.monotonic() - ran_from)
                 if follower is not None:
                     follower.finish()
+                if guard_follower is not None:
+                    guard_follower.finish()
                 if sub_follower is not None:
                     try:
                         sub_follower.finish()
@@ -1494,6 +1613,10 @@ class Runner:
             report_text = format_task_log(task.agent, output)
             task.summary = extract_summary(report_text)
             self._note_shift_left(task, report_text)
+        with self._lock:
+            stopped = self._guard_stops.pop(task.id, None)
+        if stopped is not None:
+            raise GuardStopped(stopped)
         return proc
 
     def _note_shift_left(self, task: Task, output: str) -> None:
@@ -2270,6 +2393,8 @@ class Runner:
             self._write_run_record(task)
             with self._lock:
                 self._outputs.pop(task.id, None)
+                self._guard_stops.pop(task.id, None)
+                self._guard_continued.discard(task.id)
                 self._cancelled.discard(task.id)
                 self._cancel_events.pop(task.id, None)
                 self._thermal_stops.discard(task.id)

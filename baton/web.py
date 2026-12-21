@@ -269,6 +269,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             # AO-08: Approve or Deny under a worker a chat's agent asked for.
             on_worker=lambda thread_id, round_id, action: workers_routes.telegram_answer(
                 ctx, thread_id, round_id, action),
+            # AO-14: Continue or Cancel under a task agent-guard stopped.
+            on_guard=lambda task_id, action: runner.guard_decide(task_id, action, via="telegram", wait=10),
         )
         notifier.approvals = telegram_approvals
     townhall_svc = TownHallService(
@@ -421,6 +423,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     runner.on_question = notifier.on_task_question
     # AO-07: a plan to approve goes to Telegram with Approve and Cancel.
     runner.on_plan = notifier.on_task_plan
+    # AO-14: a task agent-guard kept refusing; Continue and Cancel on Telegram.
+    runner.on_guard_stop = notifier.notify_guard_stop
+    runner.guard_in_a_row, runner.guard_in_all = settings.guard_stop_in_a_row, settings.guard_stop_in_all
     runner.subagent_threshold = lambda: notifier.preferences.subagent_threshold
     runner.map_guard.alert = notifier.notify_map_guard   # GN-174
     runner.left_open.alert = notifier.notify_left_open_wait   # GN-175

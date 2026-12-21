@@ -160,6 +160,7 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
     try:
         page = context.new_page()
         assert page.goto(url).ok
+        page.locator(".chat-ideas summary").click()
         expect(page.locator("[data-suggest]").first).to_be_visible()
         failures = contrast_failures(page, "empty")
 
@@ -303,12 +304,15 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator("[data-ctx-meter]")).to_contain_text("Context: 4.7k / 10k · 47%")
         # CH-05: a goal. The chip sets the cap for the next message only; the banner counts the
         # automatic messages; the log says why it ended.
+        page.locator("[data-chat-options]").click()
         chip = page.locator('[data-cc-chip="goal"]')
         expect(chip).to_contain_text("Goal: off")
         chip.click()
         expect(page.locator("[data-cc-popover]")).to_contain_text("Your next message becomes a goal.")
         page.get_by_role("button", name="Up to 3 more turns").click()
         expect(chip).to_contain_text("Goal · 3")
+        page.locator("[data-chat-options]").click()
+        expect(chip).to_be_visible()
         composer.fill("run echo goal")
         send_prompt()
         banner = page.locator("[data-goal]")

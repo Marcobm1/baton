@@ -1,0 +1,118 @@
+# Huo 2.0 | Workspace and navigation
+
+Owner request, 2026-12-21. Keep the existing FastAPI app, routes, permissions
+and execution engines. Use the thread-first workflow in [T3 Code](https://t3.codes/docs/thread-sidebar)
+as a reference. STATUS.md owns the active queue. Promote the next small item
+there when ready. Work in parallel with [AO](agents-plan.md) without duplicating
+agent features or changing the order of its live checks.
+
+## Interaction rules
+
+- Give each screen one main job. Start with the conversation, its target, the
+  active model, permissions and Send. Keep warnings, pending decisions, Stop
+  and active goals visible. Put infrequent settings one action away.
+- At most one optional inspector at a time. Open on demand, restore focus on
+  close and use a full sheet on narrow screens. Never cover the composer with
+  a permanent dashboard. Show counts only when the user can act on them.
+- Use existing theme tokens and drawn icons. Keep Spanish and English labels.
+  Preserve deep links, drafts, scroll position and Back. Do not mix project
+  data or silently carry permissions or private notes into another session.
+- Ship one reversible change per PR. Capture the old and new states with
+  fake data in Papel and Noche, desktop and phone. Check keyboard navigation,
+  touch targets, contrast, long names, empty states and reconnects.
+  Compare time to first interaction and requests against the same fixture.
+  Revert the presentation change independently if it blocks normal work.
+
+## Delivery sequence
+
+### HX-01 | Quiet chat (first slice)
+
+- [x] Collapse prompt ideas and advanced composer controls. Keep the common
+  path visible, including the folder and permission mode. Preserve the same
+  inputs, event handlers, history and agent sessions.
+- [x] Cover opening, choosing a suggestion, preserving a draft and closing
+  by keyboard at desktop and phone widths.
+- [ ] Review the preview before switching navigation. Check real long model
+  names, the mobile keyboard, active goals and offline recovery on device.
+
+### HX-02 | Four spaces
+
+- [ ] Replace the flat global menu with a compact switcher. Workspace groups
+  Chat, Tasks and Team. Projects keeps the map and backlog. Learn stays
+  independent and optional. System groups quotas, models, machines, ranking,
+  recurring jobs and settings. Give each space its own local navigation.
+- [ ] Keep direct URLs, the current chat sidebar and global search. Preserve
+  the current landing page until the new switcher has been checked. Offer
+  Workspace as the default later with a saved choice and a return path.
+- Verify every existing destination is reachable with keyboard and touch,
+  including when Learn is disabled. Switching from an unsent draft and back
+  must restore it to the correct thread.
+
+### HX-03 | Threads and attention
+
+- [ ] Group history by project with pinned and archived threads, search and
+  an unassigned group. Reuse the current thread store and undo behaviour.
+- [ ] One inbox for approvals, questions, failures and completed reviews.
+  Deduplicate by source and event ID. Resolve the same request on Telegram
+  and the web once. Show a short reason and a direct link.
+- Verify two projects with identical titles, 100 threads, a lost connection
+  and an approval already answered on another device.
+
+### HX-04 | One conversation through delivery
+
+- [ ] Link thread, task, objective and run IDs without merging their stores.
+  Start from the existing from_thread flow. Render plan, execution, team
+  and debate as explicit actions, with a scope review before dispatch.
+- [ ] Keep a compact timeline. Open plan, worker graph, changes, files,
+  checks or logs in a single inspector. Start with read-only output.
+  Interactive terminal access requires a separate permissions design.
+- Verify a retry keeps the original evidence, switching tabs never starts
+  a job, and reopening an old task restores its originating conversation.
+
+### HX-05 | Team controls
+
+- [ ] Reuse AO plans, worker requests, checks and replanning. Add saved
+  teams, a dependency view, side questions and an explicit mandate edit.
+  Preserve the director's authority boundaries and independent reviews.
+- [ ] Preview time, concurrency, retries and available usage estimates.
+  Offer a reviewed handoff packet on quota exhaustion. Never infer an
+  exact subscription balance from token totals.
+- Verify changing workers needs explicit context selection, an unavailable
+  provider cannot start a job and a paused run cannot double-dispatch.
+
+### HX-06 | Context and comparison
+
+- [ ] Inspect Huo-supplied context with source, scope and exclusions.
+  Add reusable profiles and project memories with approval and provenance.
+  STATUS.md remains authoritative. Never claim access to hidden provider prompts.
+- [ ] Fork at a message, compare answers blind and continue one branch.
+  Reuse AO-15 judging where applicable. Independent reviewers must receive
+  only the selected evidence, with separate session IDs.
+- Verify excluded notes never reach a fake provider and sibling drafts,
+  verdicts and grants remain isolated.
+
+### HX-07 | Supervision
+
+- [ ] Replay recorded events and link each finding to its evidence.
+  Add an optional independent observer using AO journals and WS signals.
+  Show uncertainty and keep unvalidated findings advisory.
+- Verify a recorded run replays without calling tools, sending messages
+  or starting a model. Redact secrets and keep raw logs private.
+
+### HX-08 | Other spaces and performance
+
+- [ ] Projects: board, list, map, milestones and duplicate suggestions over
+  the same task IDs. Learn: contextual notes, review queue and links to
+  projects. System: usage forecasts, provider health and integrations.
+- [ ] Measure long threads before virtualization, defer unused modules and
+  test reconnects. Evaluate a desktop shell only after measuring the web app.
+- Verify changing views preserves filters and task IDs, Learn can be off,
+  and hidden panels do not poll. Report before/after timings with the fixture.
+
+## Review checklist
+
+Use the repository checks in AGENTS.md plus BATON_VISUAL_SMOKE=1 with the
+chat layout, settings, accessibility and chat browser suites. Compare 360,
+390 and 1280 px. Record failures separately from unavailable infrastructure.
+Only mark an implementation complete when the linked PR contains its checks.
+

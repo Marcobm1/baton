@@ -5,7 +5,7 @@ priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: Race between agents, with a judge
 updated: 2026-12-21
-updated_by: claude-code
+updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -16,9 +16,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-21: [Huo 2.0](docs/huo-2.md) starts with a quieter chat composer and optional prompt ideas.
 - 2026-12-21: A goal ends on a check: a goal may name one of his named checks; a pass ends it as met, `GOAL-DONE` without one as "Claimed, not verified"; the same output twice or no file changed in two turns stop it ([docs](docs/agents-plan.md#ao-13)).
 - 2026-12-21: An agent that keeps being refused is stopped: 3 refusals of one rule in a row or 10 in all stop the run, the worktree stays; Continue (once) or Cancel on Telegram and the page ([docs](docs/agents-plan.md#ao-14)).
-- 2026-12-21: The lead may amend the plan: a failed task gets one read-only lead turn; Town Hall installs or refuses its revision; page line and one Telegram line ([docs](docs/agents-plan.md#ao-12)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -33,7 +33,6 @@ links:
 - [ ] [AO-29] (Marco) Live check: a real Claude Code and Codex task's journal (after: AO-10)
   [Plan](docs/agents-plan.md#ao-10)
 - [ ] [AO-31] (Marco) Live check: the lead amends a real objective's plan (after: AO-12)
-  When an objective's task ends failed or blocked and the mandate allows replanning, run one read-only lead turn and pass its answer to `propose_amendment`. Check: fake lead tests (installed, wider grant refused, past cap refused, box off = no turn).
   [Plan](docs/agents-plan.md#ao-12)
 - [ ] [AO-32] (Marco) Live check: agent-guard stops a real task (after: AO-14)
   [Plan](docs/agents-plan.md#ao-14)
@@ -41,6 +40,10 @@ links:
 - [ ] [AO-15] Race between agents, with a judge
   Work, check: [Plan](docs/agents-plan.md#ao-15)
   Recommended: claude-code, opus, high
+### Huo 2.0 (HX)
+- [ ] [HX-02] Group navigation into four spaces (after: HX-01)
+  Work and checks in [HX-02](docs/huo-2.md#hx-02--four-spaces).
+  Recommended: codex, gpt-6.2-sol, high
 ### Shift left (SL)
 - [ ] [SL-02] (Marco) Live check: Shift left and Apply a global rule in a chat
 ### Workspace improvements (WS)
@@ -146,9 +149,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-21 (codex): HX-01, [roadmap](docs/huo-2.md), chat disclosures and browser checks.
 - 2026-12-21 (claude-code): shift left of the "no emoji" rule: `tests/test_ui_no_emoji.py`, three emoji on /machines and /tasks/new replaced by the `warn` icon or a label; UI rules in `AGENTS.md`.
 - 2026-12-21 (claude-code): AO-13: `baton/goal_check.py`, `chat_goal` `CHECK_NOW` and `_goal_judge`, queue runs the check between turns, `goal_check` on `/prompt`, goal popover and card, `goal_claimed` Telegram line; `tests/test_ao13_goal_check.py`.
 - 2026-12-21 (claude-code): AO-14: `baton/guard_stop.py`, `Runner._run_agent` stop and wait, `guard_decide`, `Notifier.notify_guard_stop`, Telegram `g:` buttons, `/tasks/{id}/guard`, `BATON_GUARD_STOP_*`; `tests/test_ao14_guard_stop.py`.
 - 2026-12-21 (claude-code): AO-12: `baton/plan_amendment.py`, `HoldingCoordinator`, `OrchestrationService._amend`, `Notifier.notify_plan_amendment`; `tests/test_ao12_plan_amendment.py`.
 - 2026-12-20 (claude-code): AO-26: `baton/map_fit.py`, `Runner._fit_maps` before the commit, `sync_with_base` compacts after merging main (also a clean merge); `tests/test_ao26_map_fit.py`.
-- 2026-12-20 (claude-code): SL-01: `shift_left.py`, `routes/shift_left.py`, `shift-left.js`, chat chip, /notes list, `Runner._note_shift_left`; `tests/test_sl_*.py`.

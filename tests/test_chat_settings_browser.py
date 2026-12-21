@@ -33,15 +33,18 @@ def codex_server(tmp_path, monkeypatch):
                                   chat_scratch=str(tmp_path / "scratch")))
     ctx = app.state.ctx
     monkeypatch.setattr(ctx.models, "overview", lambda lang: {"models": []})
-    monkeypatch.setattr(ctx.agent_chats, "sandbox_setup", lambda agent="opencode", *_a, **_kw: [{"step": "start", "command": ""}])
+    missing = [{"step": "start", "command": ""}]
+    monkeypatch.setattr(ctx.agent_chats, "sandbox_setup", lambda *_a, **_kw: missing)
     ctx.agent_chats.codex_command = lambda: [sys.executable, str(FAKE_CODEX)]
+    monkeypatch.setattr(ctx.agent_chats, "agent_sandbox_command",
+                        lambda agent, folder, cname, inner: [sys.executable, str(FAKE_CODEX)])
     server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         worker = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
         worker.start()
         try:
-            yield f"http://127.0.0.1:{port}"
+            yield f"http://127.0.0.1:{port}", missing
         finally:
             ctx.agent_chats.close_all()
             server.should_exit = True
@@ -57,9 +60,14 @@ def test_model_and_effort_change_between_turns(chromium, codex_server, layout, w
                                   has_touch=mobile, color_scheme=theme, reduced_motion="reduce")
     try:
         page = context.new_page()
-        assert page.goto(f"{codex_server}/chat?agent=codex").ok
+        base, missing = codex_server
+        assert page.goto(f"{base}/chat?agent=codex").ok
         # All permissions says what is missing, not just "no".
         expect(page.locator("[data-full-note]")).to_contain_text("abre Docker Desktop")
+
+        # Bring the fake container online for Confirm after checking the setup hint.
+        missing.clear()
+        page.reload()
 
         def ask():
             page.locator("[data-text]").fill("settings?")
@@ -74,6 +82,7 @@ def test_model_and_effort_change_between_turns(chromium, codex_server, layout, w
         expect(page.locator(".msg-assistant").last).to_contain_text("Using gpt-6.2-astra at medium")
         expect(page.locator('[data-cc-chip="effort"]')).to_be_enabled()
 
+        page.locator("[data-chat-options]").click()
         pick("effort", "Alto")
         line = page.locator(".ag-settings").last
         expect(line).to_contain_text("A partir de aquí: Astra · esfuerzo Alto")

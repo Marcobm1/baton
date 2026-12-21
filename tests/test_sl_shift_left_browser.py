@@ -42,6 +42,7 @@ def test_cards_show_the_rule_and_the_diff_and_apply_writes_it(chromium, worker_s
     try:
         page = context.new_page()
         assert page.goto(f"{base}/chat?agent=codex&thread={tid}").ok
+        page.locator("[data-chat-options]").click()
         expect(page.locator("[data-shift-left]")).to_be_visible()
         cards = page.locator(".sl-card")
         expect(cards).to_have_count(3)

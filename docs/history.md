@@ -999,11 +999,13 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-21 (baton status compact)
 
 ### Done recently
+- 2026-12-21: The lead may amend the plan: a failed task gets one read-only lead turn; Town Hall installs or refuses its revision; page line and one Telegram line ([docs](docs/agents-plan.md#ao-12)).
 - 2026-12-20: Huo makes the map fit: a `STATUS.md` the task left over the limits is compacted in the worktree and committed with it, also after his own merge of main; a map that cannot fit gets one line on the task's page ([docs](docs/agents-plan.md#ao-26)).
 - 2026-12-20: Shift left in Huo: a chip asks for it; SHIFT-LEFT lines become cards, a global rule is written only on Apply; a log on /notes flags repeats ([docs](docs/shift-left.md)).
 - 2026-12-20: What it was allowed, and what it did: the task stores its run's permissions; agent-guard's hook journals one scrubbed line per allowed call; the task page sums it ([docs](docs/agents-plan.md#ao-10)).
 
 ### Log
+- 2026-12-20 (claude-code): SL-01: `shift_left.py`, `routes/shift_left.py`, `shift-left.js`, chat chip, /notes list, `Runner._note_shift_left`; `tests/test_sl_*.py`.
 - 2026-12-20 (claude-code): AO-10: `baton/run_trail.py`, `tasks.allowed`, `agent_guard.journal_call` (`BATON_JOURNAL`), matcher + `Read`, `Runner._note_allowed`; `tests/test_ao10_run_trail.py`.
 - 2026-12-20 (claude): AO-14, AO-13 enter the map.
 - 2026-12-20 (claude-code): AO-11: `ClaudeChat.steer` (`priority: "next"`, `background_tasks` probe and move, `_steering` keeps the turn open until the echo), `--replay-user-messages`, Stop withdraws with `cancel_async_message`; fake Claude as 2.1.330; `tests/test_ao11_send_now_claude.py`.

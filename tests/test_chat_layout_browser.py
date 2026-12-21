@@ -109,3 +109,36 @@ def test_chat_owns_the_viewport_and_history_collapses(chromium, server):
         expect(page.locator("[data-form]")).to_be_in_viewport(ratio=1)
     finally:
         page.close()
+
+
+@pytest.mark.parametrize("width", [360, 1280])
+def test_chat_options_keep_draft_and_scope(chromium, server, width):
+    browser, expect = chromium
+    page = browser.new_page(viewport={"width": width, "height": 720})
+    try:
+        assert page.goto(server[0] + "/chat?agent=codex").ok
+        options = page.locator("[data-chat-options]")
+        goal = page.locator('[data-cc-chip="goal"]')
+        draft = page.locator("[data-text]")
+        expect(goal).to_be_hidden()
+        expect(page.locator("[data-suggest]").first).to_be_hidden()
+        page.locator(".chat-ideas summary").click()
+        idea = page.locator("[data-suggest]").first
+        prompt = idea.get_attribute("data-suggest")
+        idea.click()
+        expect(idea).to_be_hidden()
+        expect(draft).to_have_value(prompt)
+        options.click()
+        expect(options).to_have_attribute("aria-expanded", "true")
+        expect(goal).to_be_visible()
+        goal.focus()
+        page.keyboard.press("Escape")
+        expect(options).to_be_focused()
+        expect(goal).to_be_hidden()
+        expect(draft).to_have_value(prompt)
+        for key in ("folder", "mode"):
+            expect(page.locator(f'[data-cc-chip="{key}"]')).to_be_in_viewport(ratio=1)
+        expect(page.locator("[data-send]")).to_be_in_viewport(ratio=1)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        page.close()

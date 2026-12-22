@@ -273,7 +273,7 @@ def test_a_page_from_before_the_copy_goes_on_in_it(site):
     assert _say(site, chat["id"], "hello")
     site["chats"].close(chat["id"])
     saved = site["client"].get(f"/api/chat-threads/{chat['thread_id']}").json()
-    assert saved["copy"] == {k: made[k] for k in ("key", "label", "branch")}
+    assert saved["copy"] == {k: made[k] for k in ("key", "label", "branch")} | {"fork": ""}
     again = _start(site, folder=NAME, thread_id=chat["thread_id"])       # the page did not know the copy
     assert Path(site["chats"].get(again["id"]).folder).parent.name == "copies"
     assert site["app"].state.ctx.chat_history.get_thread(chat["thread_id"])["folder_key"] == made["key"]

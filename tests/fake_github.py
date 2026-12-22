@@ -19,7 +19,8 @@ WHO = {"__typename": "User", "login": ME}
 
 def said(who: str = "ana", body: str = "Looks right.", at: str = "2026-12-21T10:00:00Z", **more: Any) -> dict[str, Any]:
     return {"id": f"IC_{who}_{at[8:10]}{at[11:13]}{at[14:16]}", "author": {"__typename": "Bot" if who.endswith("bot") else "User", "login": who}, "body": body, "createdAt": at,
-            "lastEditedAt": None, "url": "https://github.com/u/demo/pull/7#c", "viewerDidAuthor": who == ME, "isMinimized": False} | more
+            "lastEditedAt": None, "url": "https://github.com/u/demo/pull/7#c", "viewerDidAuthor": who == ME, "authorAssociation": "OWNER" if who == ME else "NONE",
+            "isMinimized": False} | more
 
 
 def run(name: str, ended: str | None = "SUCCESS", **more: Any) -> dict[str, Any]:

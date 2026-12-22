@@ -155,7 +155,7 @@
           {% endfor %}
         </select>
         <select data-oc-folder>
-          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% if f.fork %} data-fork="{{ f.fork }}"{% endif %}{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
         </select>
         {% if oc.sessions %}
         <select data-oc-resume>
@@ -335,7 +335,8 @@
           <button type="button" class="scroll-bottom" data-scroll-bottom hidden aria-label="{{ t.chat_scroll_bottom }}">{{ icon('down') }}</button>
           <div class="cc-plan" data-plan hidden></div>
           {% if is_agent %}<div class="cc-goal" data-goal hidden aria-live="polite"></div>
-          <div class="cc-helpers" data-helpers hidden></div>{% endif %}
+          <div class="cc-helpers" data-helpers hidden></div>
+          <div class="cc-helpers cc-pull" data-pull hidden></div>{% endif %}
           <div class="cc-queue" data-queue hidden aria-live="polite"></div>
           <form class="chat-input composer" data-form>
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
@@ -436,6 +437,8 @@
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent and can_chat %}<script id="pull-strings" type="application/json">{{ pull_strings|tojson }}</script>
+    <script src="/static/chat-pulls.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}

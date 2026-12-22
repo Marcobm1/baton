@@ -910,6 +910,22 @@ Read [pull-requests.md](pull-requests.md): what it does, the rules it keeps, wha
 - **Left out:** see the end of its page. Watching one from a chat and opening one in a copy are HX-67.
 - Tests: `tests/test_hx66_pulls.py`.
 
+## HX-67 | Watch a pull request from a chat; open one in its own copy
+
+Read "Following one from a chat" and "Opening one in a copy of its own" in [pull-requests.md](pull-requests.md).
+
+- `pull_watch.news()` compares a pull request with what the conversation knows; `routes/pull_watch.py` looks from the minute's tick, on the server's loop, and saves
+  before it writes, so a stop in the middle loses a card and never repeats one. A card is a `system` line (`pull-news`, JSON) only the server writes.
+- **The agent is told nothing by default.** With his switch, `for_agent()` says what may start it: never a fork's pull request, never the words of somebody without a
+  place in the repository, 10 messages each time. It goes with what the conversation allows, so in All permissions it pushes without asking.
+- `chat_resend.resume()` opens a closed conversation on its session; it was inside the send at reset, which uses it too.
+- **A copy on a pull request:** `chat_copies.create(..., pull=)`. His commands for a new copy (HX-44) do not start in it. From a fork, `_leave_out` keeps the files that
+  give orders to an agent off the disk where the fork changed them: Claude Code would run the hooks of a committed `.claude/settings.local.json` at its first message.
+- The list of conversations closed any open menu of the page when it drew itself again; now only its own (`HuoMenu.close(within)`).
+- **Not tried:** the real GitHub, and Windows (the sparse checkout and the fetch with his login). Look first at a copy of a pull request of his.
+- **Left out:** following by itself the pull request a chat opens, more than one for each chat, and webhooks (Huo asks; GitHub cannot reach his PC).
+- Tests: `tests/test_hx67_watch_pull.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

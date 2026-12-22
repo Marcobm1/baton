@@ -71,6 +71,7 @@ from .plain_report import PlainReports
 from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
+from .routes import pull_watch as pull_watch_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
 from .routes import workers as workers_routes
@@ -704,6 +705,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
+        steps.run("followed pull requests", lambda: pull_watch_routes.tick(ctx))       # HX-67
         steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
         # those cards fresh even when nobody has the page open (every 5 minutes).

@@ -72,5 +72,7 @@
     var first = box.querySelector("button");
     if (first) first.focus({ preventScroll: true });
   }
-  window.HuoMenu = { open: open, isOpen: function () { return !!box && box.matches(":popover-open"); }, close: function () { if (box && box.matches(":popover-open")) box.hidePopover(); } };
+  window.HuoMenu = { open: open, isOpen: function () { return !!box && box.matches(":popover-open"); }, 
+    // Only one opened from a button in `within`, for a part of the page that draws itself again.
+    close: function (within) { if (box && box.matches(":popover-open") && (!within || within.contains(from))) box.hidePopover(); } };
 })();

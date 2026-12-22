@@ -1,4 +1,4 @@
-"""HX-39: make and delete the copy a conversation works in (`baton/chat_copies.py`)."""
+"""HX-39: make and delete the copy a conversation works in (`baton/chat_copies.py`); HX-67: one on a pull request."""
 
 from __future__ import annotations
 
@@ -12,8 +12,11 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .. import chat_copies, project_commands
+from ..pulls import PullError
 from ..terminals import TerminalError
+from ..workbench import WorkbenchError
 from .deps import CTX, AppContext
+from .pulls import clone_of, private, refusal
 
 _log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/workbench/copies")
@@ -39,6 +42,9 @@ def _lost(ctx: AppContext, left: dict[str, Any]) -> str:
 
 
 def _error(ctx: AppContext, exc: chat_copies.CopyError) -> HTTPException:
+    why = exc.__cause__
+    if exc.key == "git" and isinstance(why, WorkbenchError) and why.key != "git":        # GitHub, or his login
+        return HTTPException(why.status, {"text": ctx.t["wb_err_" + why.key], "ask": False})
     return HTTPException(exc.status, {"text": ctx.t["wb_err_copy_" + exc.key].format(**exc.words), "ask": False})
 
 
@@ -70,6 +76,32 @@ async def copy_make(request: Request, ctx: AppContext = CTX):
         raise _error(ctx, exc) from exc
     return JSONResponse({"key": copy["key"], "label": ctx.copy_label(copy["repo"]), "branch": copy["branch"],
                          "preparing": await asyncio.to_thread(_prepare, ctx, copy)}, status_code=201, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/pull")
+async def copy_of_pull(request: Request, ctx: AppContext = CTX):
+    """HX-67: a copy on the branch of a pull request. His commands for a new copy (`npm install`) do not start
+    in it: they would run what the pull request brings, and opening it runs nothing."""
+    body = await _body(request, ctx)
+    repo, number = str(body.get("repo") or ""), body.get("number")
+    try:
+        if type(number) is not int or repo.count("/") != 1:
+            raise PullError("asked", 400)
+        one = await ctx.pulls.one(repo, number)
+        if one["kind"] != "pr":
+            raise PullError("asked", 400)
+    except PullError as exc:
+        raise refusal(ctx, exc) from exc
+    key = await asyncio.to_thread(clone_of, ctx, one["repo"])
+    if not key:
+        raise HTTPException(409, ctx.t["gh_no_folder"])
+    pull = {k: one[k] for k in ("number", "head", "base", "fork")} | {"open": one["state"] in ("open", "draft")}
+    try:
+        async with _making:
+            copy = await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, ctx.runner.repos.all()[key], "", pull)
+    except chat_copies.CopyError as exc:
+        raise _error(ctx, exc) from exc
+    return private({k: copy[k] for k in ("key", "branch", "fork")}, 201)
 
 
 def _prepare(ctx: AppContext, copy: dict[str, Any]) -> list[dict[str, str]]:

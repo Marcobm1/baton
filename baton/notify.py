@@ -1331,6 +1331,7 @@ class Notifier:
             "goal_blocked": ("Objetivo detenido", "Goal stopped"),
             "goal_claimed": ("Objetivo dicho, no verificado", "Goal claimed, not verified"),
             "limit": ("Límite de uso", "Usage limit"),
+            "pull": ("Pull request", "Pull request"),       # HX-67: the one it follows
         }
         return names.get(kind, names["turn"])[0 if self.lang == "es" else 1]
 

@@ -1,4 +1,4 @@
-# Pull requests and issues (HX-66)
+# Pull requests and issues (HX-66, HX-67)
 
 `/pulls` and `/issues` (in the menu, "Pull requests") list those of every repository; the tab *Pull requests* of the chat's
 panel lists those of the chat's repository. It is one view, `static/pulls.js`, over one reader, `baton/pulls.py`.
@@ -15,6 +15,36 @@ panel lists those of the chat's repository. It is one view, `static/pulls.js`, o
   description, draft or ready, update the branch, run failed checks again, close, open again, merge (merge commit, squash or rebase:
   only what the repository allows), delete the branch; for issues also create, and close as done or as not planned.
 - **Work on this**: opens a chat (`/chat?about=owner/repo#12`) or a task (`/tasks/new?repo=…&issue=3`) with it.
+
+## Following one from a chat (HX-67)
+
+*Work on this > Follow it in this chat*, in the chat's panel. A line over the box says how it is, and what changes comes as a card of the
+conversation: the checks ended (failed, or all green and still so a minute later), a comment or a review of somebody else, conflicts, merged
+or closed. When no page shows the chat it is also a notice like that of a finished answer. One per conversation; it ends with the pull request.
+
+- **The agent is told nothing.** *Ask it to fix this* puts a message in the box, with how the failed logs end and what people wrote as a
+  document. He sends it, or not.
+- **Write to the agent by itself** is off, and turned on for one conversation after reading what it does. Then that message goes without him,
+  with what the conversation allows its agent: for a failed check, a conflict, or the words of an owner, member or collaborator of the repository
+  (in a private one, of anybody). A stranger's words never start it nor go in it, and a pull request from a fork cannot have it, because the log
+  of a check says what its author wants. It waits while the agent works, opens its session again if it was closed (Claude Code and Codex), and
+  stops after 10 messages.
+- Huo looks once a minute while checks run and every two minutes otherwise, one question for each pull request, and not at all when less than
+  the usual reserve of GitHub's hour is left. Five answers in a row that it is not there end it.
+
+Code: `baton/pull_watch.py` (what is news, what may start an agent, table `pull_watches`), `routes/pull_watch.py` (looking and telling),
+`static/chat-pulls.js`.
+
+## Opening one in a copy of its own (HX-67)
+
+*Work on this > In a chat, in a copy of its own* makes a copy of his clone (HX-39, `baton/chat_copies.py`) on its branch and opens a chat there with the pull
+request attached. While it is open and is his repository's, the copy is on that same branch, so what is pushed goes to it. A fork's, or one that
+ended, comes on `huo/pr-N-…`. Asked again, it opens the copy there is.
+
+**Opening it runs nothing of what it brings:** no hooks, no submodules, and not his commands for a new copy (`npm install` would run its
+scripts). From a fork he is told whose code it is first, and what tells an agent what to do or run (`AGENTS.md`, `CLAUDE.md`, `.claude/`,
+`.codex/`, `.opencode/`, `opencode.json`, `.mcp.json`…) is left off the disk where the fork changed it, with git's sparse checkout. After
+that, what an agent or a command does in the copy is as in any folder.
 
 ## Rules it keeps
 
@@ -53,6 +83,6 @@ Without one of them GitHub refuses, and the message says which it was.
 
 Merge queues and stacked pull requests, automatic merging of one, reactions, editing or deleting a comment already sent, choosing
 reviewers, labels or the base branch, a pull request that undoes another, artifacts of Actions, saved views and the guided review: GitHub's
-page is one press away. Avatars are not loaded, because that asks GitHub's servers for each one.
+page is one press away. A chat does not follow the pull request it opens by itself, nor more than one. Avatars are not loaded, because that asks GitHub's servers for each one.
 
-Tests: `tests/test_hx66_pulls.py`, with a GitHub in memory (`tests/fake_github.py`). Nothing contacts the real one.
+Tests: `tests/test_hx66_pulls.py` and `tests/test_hx67_watch_pull.py`, with a GitHub in memory (`tests/fake_github.py`). Nothing contacts the real one.

@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-67: a chat follows a pull request and says when its checks end or somebody writes, with a button to ask for the fix; and one opens in a copy of its own, a fork's too
 - 2026-12-22: HX-66: pull requests and issues of every repository, on a page and in the chat's panel: diffs, checks, comments, reviews and merging with the method he picks
 - 2026-12-22: HX-71: the terminal: several together, find, clear, names, text size, a question before pasting several lines, and which shell opens
-- 2026-12-22: HX-72: search the text of a project's files from the chat: case, whole word, expressions, where to look, and open or quote a line
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -133,9 +133,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-67: baton/pull_watch.py, routes/pull_watch.py, static/chat-pulls.js, table pull_watches; chat_copies.py takes a pull request
 - 2026-12-22 (claude-code): HX-66: baton/pulls.py, routes/pulls.py, static/pulls.js, a tab of the chat's panel; docs/pull-requests.md
 - 2026-12-22 (claude-code): HX-71: workbench-screen.js, workbench-terminal.js, terminals.py, one stream for all, addon-search 0.16.0
 - 2026-12-22 (claude-code): HX-72: text_search.py, text_grep.py, GET /api/workbench/find, workbench-find.js, Ctrl+Shift+F
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
 - 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
-- 2026-12-22 (claude-code): HX-57: `chat_titles.py`, `own_settings.py`, the `chats` topic of the shared stream

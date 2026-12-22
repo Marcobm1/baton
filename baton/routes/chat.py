@@ -27,7 +27,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, pull_watch, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -50,7 +50,7 @@ from .pulls import brought, usual_agent
 from .workbench import here
 
 router = APIRouter()
-_SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META})   # only the server writes them
+_SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META, pull_watch.META})   # only the server writes them
 _log = logging.getLogger(__name__)
 
 _MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
@@ -251,7 +251,7 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
     if thread is not None and repo_key(thread.get("folder_key") or "") != (thread.get("folder_key") or ""):
         # HX-39: its copy, for a page drawn before it was made; false when he deleted it.
         copy = next((c for c in ctx.chat_folders() if c["key"] == thread["folder_key"]), None)
-        thread["copy"] = {k: copy[k] for k in ("key", "label", "branch")} if copy else False
+        thread["copy"] = {k: copy[k] for k in ("key", "label", "branch", "fork")} if copy else False
     if thread is not None:
         # TL-20: the cold-cache figures, from the live agent when it knows them, else from
         # the last answer saved with the thread (its agent is closed after 30 idle minutes).
@@ -440,7 +440,7 @@ async def chat_page(
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
         selected_folder=folder, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
         more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
-        wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")},
+        wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
         card_strings={key: ctx.t[key] for key in ctx.t if key.startswith("cw_") and not key.startswith("cw_scope")},

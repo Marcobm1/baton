@@ -777,7 +777,7 @@ surface("pulls", {title: t("pulls"), icon: "pr", mount(body) {
   sheet.href = new URL("pulls.css" + here.search, here).href;
   if (!document.querySelector(`link[href="${sheet.href}"]`)) document.head.append(sheet);
   import(new URL("pulls.js" + here.search, here).href).then(({mount}) => {
-    view = mount(root, {csrf: document.querySelector("[data-chat-root]").dataset.csrf, folder: panel.folder});
+    view = mount(root, {csrf: document.querySelector("[data-chat-root]").dataset.csrf, folder: panel.folder, follow: window.HuoPulls});
     const asked = panel.take();
     if (asked?.pull) view.open(asked.pull);
     if (!shown) view.hide();

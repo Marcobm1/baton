@@ -513,7 +513,9 @@ _SCHEMA_SQL = (
         repo TEXT NOT NULL,
         branch TEXT NOT NULL,
         start TEXT NOT NULL,
-        created_at REAL NOT NULL
+        created_at REAL NOT NULL,
+        pull INTEGER NOT NULL DEFAULT 0,
+        fork TEXT NOT NULL DEFAULT ''
     )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
@@ -543,6 +545,17 @@ _SCHEMA_SQL = (
         PRIMARY KEY(thread_id, rid)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_worker_requests_state ON worker_requests(state, created_at)",
+    # HX-67: the pull request a conversation follows, and what it knows of it already (`pull_watch.py`).
+    """CREATE TABLE IF NOT EXISTS pull_watches (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        repo TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        seen TEXT NOT NULL,
+        auto INTEGER NOT NULL DEFAULT 0,
+        told INTEGER NOT NULL DEFAULT 0,
+        looked_at REAL NOT NULL,
+        created_at REAL NOT NULL
+    )""",
     # GN-140: a "send at reset" waiting for a usage limit, kept so a Huo restart does not lose it.
     """CREATE TABLE IF NOT EXISTS chat_resends (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -876,6 +889,11 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # GN-178: where a saved session lives, "host" (this computer's profile) or
         # "container" (the agent's sign-in volume). Older rows were Confirm on the host.
         conn.execute("ALTER TABLE chat_sessions ADD COLUMN place TEXT NOT NULL DEFAULT 'host'")
+    copy_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_copies)")}
+    if "pull" not in copy_cols:
+        # HX-67: the pull request a copy was opened for, and the fork its code comes from.
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN pull INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN fork TEXT NOT NULL DEFAULT ''")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")

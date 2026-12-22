@@ -514,3 +514,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-60] 2026-12-22 Writing: kept for later, into the turn, another at once, suggested, and a key noticed
 - [x] [HX-61] 2026-12-22 Subagents, each apart
 - [x] [HX-66] 2026-12-22 Pull requests and issues of every repository
+- [x] [HX-67] 2026-12-22 Watch a pull request from a chat; open one in its own copy

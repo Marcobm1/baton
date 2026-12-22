@@ -26,7 +26,7 @@
     place.hidden = !repo && !isCopy();
     choice.hidden = !repo;
     why.hidden = repo && !wanted();
-    why.textContent = isCopy() ? t("copy_is") : t("copy_why", {branch: one?.dataset.branch || "HEAD"});
+    why.textContent = isCopy() ? one.dataset.fork ? t("copy_fork", {fork: one.dataset.fork}) : t("copy_is") : t("copy_why", {branch: one?.dataset.branch || "HEAD"});
     here.hidden = !isCopy();
     if (item) item.hidden = !isCopy();
   }
@@ -70,6 +70,7 @@
     const one = new Option(copy.label, copy.key);
     one.dataset.branch = copy.branch;
     one.dataset.copy = "";
+    if (copy.fork) one.dataset.fork = copy.fork;
     if (after) after.after(one); else folder.append(one);
   }
 

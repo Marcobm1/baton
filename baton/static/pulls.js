@@ -26,10 +26,10 @@ function menuButton(text, cls, name, items) {
   return node;
 }
 export async function call(path, body, csrf) {
-  const response = await fetch("/api/pulls/" + path, {credentials: "same-origin", cache: "no-store",
+  const response = await fetch(path.startsWith("/") ? path : "/api/pulls/" + path, {credentials: "same-origin", cache: "no-store",
     ...(body ? {method: "POST", body: JSON.stringify(body), headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf}} : {})});
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(typeof data.detail === "string" ? data.detail : t("failed")), {status: response.status});
+  if (!response.ok) throw Object.assign(new Error(typeof data.detail === "string" ? data.detail : data.detail?.text || t("failed")), {status: response.status});
   return data;
 }
 function keep(key, value) {
@@ -499,7 +499,19 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
     const refused = run => local ? () => tell(local, "bad") : run;
     return [{text: t("work_chat"), icon: "chat", run: refused(go(chat({folder: one.folder})))},
       {text: t("work_task"), icon: "tasks", run: refused(go("/tasks/new?" + new URLSearchParams(one.kind === "pr" ? {repo: one.folder, pr: one.number} : {repo: one.folder, issue: one.number})))},
-      ...(follow?.works?.(one, {refused, chat}) || [])];
+      ...(one.kind === "pr" ? [{text: t("work_copy"), icon: "foldergit", run: refused(copy)}] : []), ...(follow?.works(one) || [])];
+  }
+  // HX-67: a chat in a copy of the repository on its branch. The code of a fork is somebody else's: he is told first.
+  function copy() {
+    const make = async () => {
+      const busy = tell(t("copy_making"), "info", {ms: 600000});      // a large repository takes minutes
+      try {
+        const made = await call("/api/workbench/copies/pull", {repo: one.repo, number: one.number}, csrf);
+        location.href = "/chat?" + new URLSearchParams({about: one.repo + "#" + one.number, folder: made.key});
+      } finally { busy.close(); }
+    };
+    if (one.fork) question({title: t("copy_title", {n: one.number}), text: t("copy_text", {fork: one.fork}), yes: t("copy_yes"), run: make});
+    else make().catch(error => tell(error.message, "bad"));
   }
   function actions() {
     const can = one.can, out = [{text: t("copy_link"), icon: "link", run: () => window.BatonNotify.copyAndTell(one.url)}];

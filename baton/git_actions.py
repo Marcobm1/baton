@@ -248,9 +248,9 @@ def push(folder: Path) -> None:
         raise
 
 
-def fetch(folder: Path) -> None:
-    _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", "origin",
-                      "+refs/heads/*:refs/remotes/origin/*"])
+def fetch(folder: Path, *refs: str) -> None:
+    """Every branch of GitHub's, or only these."""
+    _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", "origin", *(refs or ("+refs/heads/*:refs/remotes/origin/*",))])
 
 
 def pull(folder: Path) -> None:

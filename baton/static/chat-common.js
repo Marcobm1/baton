@@ -1330,7 +1330,7 @@ SOFTWARE.
       markToggle();
     }
     function draw(threads) {
-      if (window.HuoMenu) window.HuoMenu.close();
+      if (window.HuoMenu) window.HuoMenu.close(listEl);
       listEl.innerHTML = "";
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });

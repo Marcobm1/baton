@@ -354,7 +354,7 @@ class AppContext:
         ]
         # HX-39: the copies where one conversation works apart, after the folders they came from.
         out.extend({"key": c["key"], "label": self.copy_label(c["repo"]), "path": c["path"],
-                    "branch": _git_branch(c["path"]), "kind": "copy"} for c in chat_copies.every(self.settings.data_dir))
+                    "branch": _git_branch(c["path"]), "kind": "copy", "fork": c["fork"]} for c in chat_copies.every(self.settings.data_dir))
         out.extend(self.work_folders())
         if self.settings.local_ai_folder:
             # The local AI's own folder: a local model writes and runs commands

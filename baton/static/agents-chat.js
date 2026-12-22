@@ -1252,6 +1252,16 @@
       autosize(); syncSend(); text.focus();
     }
   });
+  // HX-67: the pull request this conversation follows.
+  var pulls = BC.createPulls ? BC.createPulls({
+    box: $("[data-pull]"), log: log, csrf: csrf, thread: function () { return threadId; },
+    onInsert: function () { empty.hidden = true; scroller.follow(false); },
+    onGive: function (words, doc) {
+      text.value = text.value.trim() ? text.value.replace(/\s+$/, "") + "\n\n" + words : words;
+      attachments.restore({ documents: [doc] });
+      autosize(); syncSend(); text.focus();
+    }
+  }) : { look: function () {}, renderSaved: function () { return false; } };
   var planView = BC.createPlanView($("[data-plan]"), T, {
     itemAction: function (entry, li) {
       li.appendChild(workers.button(function () { return entry.content; }, "plan-worker", false));
@@ -1650,7 +1660,7 @@
         } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files).dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
-        if (workers.renderSaved(m)) return;
+        if (workers.renderSaved(m) || pulls.renderSaved(m)) return;
         var shifted = /^shift-left:(.+)$/.exec(m.meta || "");
         if (shifted) { slCard(shifted[1]); return; }
         // Where the context was compacted: "<tokens before> <tokens after>".
@@ -2137,7 +2147,13 @@
 
   // -------------------------------------------------------------- events
   var autosize = BC.bindAutosize(text);
-  if (text.value) autosize();                 // HX-66: a link filled it before this listened
+  // HX-66: a link filled it before this listened, and the panel beside it changes how its lines break.
+  var boxWidth = 0;
+  new ResizeObserver(function () {
+    if (text.offsetWidth === boxWidth) return;
+    boxWidth = text.offsetWidth;
+    autosize();
+  }).observe(text);
   text.addEventListener("input", syncSend);
   // Attaching or removing an image changes what the button does, like typing.
   var attachBar = $("[data-attach-bar]");

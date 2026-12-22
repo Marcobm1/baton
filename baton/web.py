@@ -35,7 +35,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_workers, error_pages, keys, next_step, own_settings, project_sources, projects, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -76,7 +76,7 @@ from .reach import Reach
 from .routes import AppContext, register_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import agent_tools as agent_tools_routes
-from .routes import chat_projects as chat_projects_routes
+from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
 from .routes import workers as workers_routes
@@ -105,6 +105,7 @@ from .keep_awake import KeepAwake
 from .learn_correct import Corrector
 from .learn_order import OptionOrder
 from .learn_pages import CourseCache
+from .learn_reminder import LearnReminder
 from .learn_run import LearnRunner
 from .task_checks import TaskChecks
 from .race import Judging, checks as race_checks
@@ -134,7 +135,7 @@ def _static_version() -> str:
     return _STATIC_V
 
 HERE = Path(__file__).parent
-_md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
+_md = maths.enable(MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table"))
 _relative_link = re.compile(r"\]\((?![a-zA-Z][a-zA-Z0-9+.-]*:|#|/)([^)\s]+)\)")
 
 
@@ -499,7 +500,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     notifier.push = WebPush(settings.data_dir, lambda: push_seal(settings.access_key, session_generation.value))
     notifier.chat_title = lambda thread_id: chat_history.titles([thread_id]).get(thread_id, "")
     agent_chats.on_permission_unseen = notifier.notify_unseen
-    # GN-205: Bearer tokens that may only GET the four status endpoints.
+    # GN-205, HX-78: Bearer tokens that may only GET the status endpoints, or only use the conversations.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = strings(settings.lang, settings.title)
     devices = Devices(settings.data_dir)
@@ -682,6 +683,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         login_limiter=LoginRateLimiter(),
         sessions=session_generation,
         api_tokens=read_tokens,
+        outside=outside.Outside(settings.data_dir),
         learning=learning,
         learn_corrector=learn_corrector,
         # LE-07: python run blocks in a Docker container with no network; never on the host.
@@ -710,6 +712,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # HX-76: what each chat is in the middle of, to go on with it after a restart.
     keeper = ctx.chat_keeper = agent_chats.keeper = chat_kept.Keeper(ctx)
     agent_chats.compact_at = lambda: int({"never": "0"}.get(own := own_settings.get(settings.data_dir, "chat_compact"), own))
+    agent_chats.chat_hint = lambda: chat_visuals.hint(settings.data_dir)       # HX-63
     agent_versions.blocked = lambda agent: agent_tools_routes.at_work(ctx, agent)
     agent_versions.prepare = agent_chats.let_go
     agent_versions.updated = lambda agent, ran: agent_tools_routes.changed(ctx, agent, ran)
@@ -719,6 +722,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     agent_chats.on_shift_left = lambda chat, text: shift_left_routes.answered(ctx, chat, text)
 
     agent_chats.on_named = lambda chat, text: ctx.namer.answered(chat, text)      # HX-57
+
+    # LE-19: once a day, what today's session in Learn has for him.
+    ctx.learn_reminder = LearnReminder(notifier, settings.data_dir, lambda: learn_session_routes.waiting(ctx),
+                                       clock=lambda: ctx.learn_clock())
 
     async def update_loop():
         while not updater.restarting:
@@ -767,6 +774,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
         steps.run("old chats", _tidy_chats)
+        steps.run("Learn reminder", ctx.learn_reminder.tick)
         if time.monotonic() - pruned["at"] > 86400:
             pruned["at"] = time.monotonic()
             steps.run("chat checkpoints", lambda: checkpoints.prune([Path(f["path"]) for f in ctx.chat_folders()]))
@@ -938,13 +946,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
         if path == "/api/machines/heartbeat" and request.method == "POST":
             return await call_next(request)
-        # GN-205: anything else that carries a Bearer token is judged by the read-only
-        # API tokens alone: GET on the four status endpoints, and 401 for every other
-        # request (public pages included, never the login redirect: it is a program).
+        # GN-205: anything else that carries a Bearer token is judged by the API tokens
+        # alone: GET on the status endpoints, or the conversations for another agent (HX-78),
+        # each with its own kind of token, and 401 for every other request (public pages
+        # included, never the login redirect: it is a program).
         bearer_scheme, _, bearer = request.headers.get("authorization", "").partition(" ")
         if bearer_scheme.lower() == "bearer":
-            if api_tokens.allows(request.method, path) and await asyncio.to_thread(
-                    read_tokens.verify, bearer.strip()):
+            scopes = api_tokens.scopes_for(request.method, path)
+            if scopes and await asyncio.to_thread(read_tokens.verify, bearer.strip(), scopes):
                 return await call_next(request)
             return JSONResponse({"detail": "Authentication required."}, status_code=401)
         if (path in ("/healthz", "/manifest.webmanifest", "/sw.js") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):

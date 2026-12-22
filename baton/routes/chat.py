@@ -28,10 +28,10 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, projects, pull_watch, quotas, worker_requests
+from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
-from ..chat_history import MAX_LISTED, VALID_AGENTS
+from ..chat_history import BY, MAX_LISTED, VALID_AGENTS
 from ..chat_kept import AFTER_RESTART, CUT, WENT_ON, Said, unsaved, waiting as kept_waiting, writing
 from ..chat_limit import LimitError
 from ..chat_plan import normalize as normalize_plan
@@ -44,6 +44,7 @@ from ..workbench import WorkbenchError
 from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import readable_model_name
 from ..sse import PING
+from . import once
 from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
 from . import workers as workers_routes
@@ -52,7 +53,7 @@ from .pulls import brought, usual_agent
 from .workbench import here
 
 router = APIRouter()
-_SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META, WENT_ON, CUT, pull_watch.META})   # only the server writes them
+_SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META, WENT_ON, CUT, pull_watch.META, outside.STARTED})   # only the server writes them
 _log = logging.getLogger(__name__)
 
 _MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
@@ -97,7 +98,11 @@ def _set_asks(ctx: AppContext, chat, thread: dict | None, level: str) -> None:
 def _keep_asks(ctx: AppContext, chat) -> None:
     tid = getattr(chat, "_thread_id", "")
     if tid:
-        chat_rules.keep(lambda text: ctx.chat_history.set_asks(tid, text), chat)
+        # HX-78: one that asks everything is written down too when that is not what a new one does, or when
+        # another agent started it: opened again, it would take what he chose for new ones.
+        data = ctx.settings.data_dir
+        always = own_settings.get(data, "chat_asks") != "each" or bool(outside.started_by(data, tid))
+        chat_rules.keep(lambda text: ctx.chat_history.set_asks(tid, text), chat, always=always)
 
 
 def _chat_payload(chat) -> dict:
@@ -172,6 +177,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                     meta = "goal-continue" if ev.get("goal") == "continue" else ""
                     if ev.get("step") in chat_steps.OUTCOMES:
                         meta = f"step-{ev['step']}:{ev.get('step_id') or ''}"
+                    if ev.get("by"):                    # HX-78
+                        meta = outside.by_meta(str(ev["by"]))
                     ctx.chat_history.append_message(
                         tid, "user", str(ev.get("note") or ev.get("text") or ""), meta=meta, files=ev.get("files"))
                 # Other user turns are already saved on POST /prompt; advance marker.
@@ -298,7 +305,10 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
     Only agent threads can be live on the server; a local model's turn lives in the page.
     """
     threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived else snoozed)
+    starters = outside.starters(ctx.settings.data_dir)
     for thread in threads:
+        if thread["id"] in starters:
+            thread["by"] = starters[thread["id"]]         # HX-78: another agent asked for it
         thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
         live = ctx.agent_chats.for_thread(thread["id"])
         thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
@@ -451,6 +461,9 @@ async def chat_page(
     if own["chat_enter"] == "line":
         chat_js["kbd_hint"] = ctx.t["chat_kbd_hint_line"]
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
+    chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
+    for part in ("read", "save", "fresh", "outbox"):                                        # HX-83, HX-82
+        chat_js[part] = {k[len(part) + 1:]: v for k, v in ctx.t.items() if k.startswith(part + "_")}
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
@@ -496,11 +509,13 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],
         "code_run": t["chat_code_run"], "code_run_all": t["chat_code_run_all"], "table_copy": t["chat_table_copy"],
         "table_as_table": t["chat_table_as_table"], "table_as_csv": t["chat_table_as_csv"], "table_name": t["chat_table_name"],  # HX-55
+        "table_as_picture": t["chat_table_as_picture"], "table_as_chat": t["chat_table_as_chat"],
         "code_wrap": t["chat_code_wrap"], "code_show_all": t["chat_code_show_all"],  # TL-02
         "regenerate": t["chat_regenerate"], "edit": t["chat_edit"],
         "history_empty": t["chat_history_empty"], "history_empty_hint": t["chat_history_empty_hint"],
         "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],
         "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
+        "by_start": t["chat_by_start"], "by_msg": t["chat_by_msg"],                     # HX-78
         "rename": t["chat_rename"], "del": t["chat_delete"],
         "projects": t["cp_title"], "project_add": t["cp_add"], "project_settings": t["cp_settings_one"],       # HX-68
         # GN-115: delete with Undo, rename in place, Quote, fold long messages, send/queue/stop.
@@ -566,6 +581,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "starting": t["ag_starting" + suffix], "fixed": t["ag_fixed"], "plan": t["ag_plan"],
             "done_reason": t["ag_done_reason"], "closed": t["ag_closed"],
             "ag_effort_missing": t["ag_effort_missing"], "ag_resumed": t["ag_resumed"],
+            "web_agent_on": t["wb_web_agent_on"], "web_agent_off": t["wb_web_agent_off"],
             "full_off": t["ag_full_off"], "full_help": t["ag_full_help"],
             "full_off_agent": t["ag_full_off_agent"], "full_help_agent": t["ag_full_help_agent"],
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],
@@ -738,7 +754,7 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
     if isinstance(body.get("replace"), list):
-        if any(isinstance(m, dict) and m.get("meta") in _SERVER_METAS for m in body["replace"]):
+        if any(isinstance(m, dict) and (m.get("meta") in _SERVER_METAS or str(m.get("meta") or "").startswith(BY)) for m in body["replace"]):
             raise HTTPException(400, "The links between chats are written by the server.")
         updated = await asyncio.to_thread(
             ctx.chat_history.replace_messages,
@@ -768,7 +784,7 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         # Only the server writes a worker's lines (CH-07): one written here would
         # stand in for the real result, which is then never saved.
         raise HTTPException(400, "A worker's lines are written by the server.")
-    if meta in _SERVER_METAS:
+    if meta in _SERVER_METAS or meta.startswith(BY):
         # The links between a chat and the one that carries it on (GN-166), and the handoff he
         # reviewed (HX-09): one written here could point a new chat's first message at any
         # other conversation, or stand in for a text he never saw.
@@ -906,6 +922,28 @@ async def chat_threads_handoff_preview(request: Request, thread_id: str, ctx: Ap
     body = await _json_body(request)
     source, folder = await _continue_source(ctx, thread_id, str(body.get("agent") or ""))
     return JSONResponse((await _reviewed_payload(ctx, source, folder, body.get("note")))["view"])
+
+
+@router.post("/api/chat-threads/{thread_id}/fresh")
+async def chat_threads_fresh(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-83: his "/clear": the agent of this conversation ends and the next message starts a new session, that
+    knows nothing of what was said. The messages stay, above a line."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    live = ctx.agent_chats.for_thread(thread_id)
+    if live and (live.busy or live.queue_state()["items"]) or ctx.chat_keeper is not None and ctx.chat_keeper.going_on(thread_id):
+        raise HTTPException(409, ctx.t["fresh_err_busy"])
+    if live:
+        await asyncio.to_thread(_sync_agent_thread, ctx, live, force_partial=True)
+        live._thread_id = ""                    # whatever it still says is not of this conversation
+        await asyncio.to_thread(ctx.agent_chats.close, live.id)
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    if thread is None or thread["agent"] not in CHAT_AGENTS:
+        raise HTTPException(404, ctx.t["fork_err_thread"])
+    await asyncio.to_thread(ctx.chat_history.start_over, thread_id)
+    await asyncio.to_thread(chat_given.forget, ctx.store.dir, thread_id)
+    if chat_fresh.worth(thread):
+        await asyncio.to_thread(ctx.chat_history.append_message, thread_id, "system", "fresh", meta=chat_fresh.META)
+    return JSONResponse({"ok": True})
 
 
 @router.post("/api/chat-threads/{thread_id}/fork")
@@ -1223,7 +1261,11 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     """Start a conversation. Agent, folder, model, effort and permission
     mode are checked and fixed here, on the server, for its whole life."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
-    body = await _json_body(request)
+    return JSONResponse(_chat_payload(await open_chat(ctx, await _json_body(request))))
+
+
+async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
+    """The live conversation that `body` asks for: a new one (called `title`), or a saved one with its agent again."""
     agent, model = body.get("agent", "opencode"), str(body.get("model") or "")
     effort, mode = str(body.get("effort") or "default"), str(body.get("mode") or "confirm")
     # GN-193: the chat's "Open web" switch, off unless the page sends exactly true.
@@ -1256,7 +1298,8 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     # GN-164: a fork that waits for its first message. Its agent's own session is forked
     # when it was saved and lives where this conversation runs; otherwise the copied
     # messages go with the first message as text.
-    forking = chat_fork.pending(existing) if existing and existing["agent"] == agent and not resume else None
+    over = chat_fresh.waiting(existing)             # HX-83: he started over, so nothing from before goes
+    forking = chat_fork.pending(existing) if existing and existing["agent"] == agent and not resume and not over else None
     fork_from = ""
     if forking and forking["session"] and agent in chat_fork.NATIVE_AGENTS:
         saved_fork = await asyncio.to_thread(ctx.agent_chats.session, agent, forking["session"])
@@ -1336,12 +1379,18 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
             folder_label=folder["label"],
             mode=mode,
             session_id=resume,
+            title=title,
         )
         tid = created["id"]
     _attach_thread(chat, tid)
-    if existing and not resume:
+    if existing and not resume and not over:
         before = await _before(ctx, existing, folder, as_text=bool(forking and not fork_from))
         said = chat_handover.left_copy(existing.get("messages") or [], folder["label"]) if moved else ""
+        if not before and not forking and not said and existing["agent"] == agent:
+            # HX-83: Gemini and OpenCode keep no session to open again, and one of the others can be gone.
+            said = chat_handover.reopened(existing.get("messages") or [], folder["label"])
+            began = await _before(ctx, existing, folder, as_text=False, again=True) if said else None
+            said = f"{began[0]}\n\n{said}" if began and began[0] else said
         if said:
             before = (said, "conversation", "")
         if before:
@@ -1363,14 +1412,14 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     if folder.get("kind") == "folder":
         # Outside a repository there is no branch to go back to: say so once, at the start.
         chat.emit("notice", key="ag_work_folder")
-    return JSONResponse(_chat_payload(chat))
+    return chat
 
 
-async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: bool) -> tuple[str, str, str] | None:
+async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: bool, again: bool = False) -> tuple[str, str, str] | None:
     """(text, kind, where from) of what a chat brings from another one with its first message."""
     # GN-166: a thread made by "Continue in…" takes the other agent's conversation
     # with its first message, read now so it holds everything said up to here.
-    link = chat_continue.source_link(existing)
+    link = (chat_continue.origin if again else chat_continue.source_link)(existing)
     source = await asyncio.to_thread(_load_thread, ctx, link["thread"]) if link else None
     reviewed = chat_reviewed.saved(existing)
     found = None
@@ -1404,16 +1453,16 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
     if thread and existing is None:
         raise HTTPException(404, "Unknown thread")
     waiting = chat_fork.pending(existing)
-    if existing and not waiting and any(m.get("role") == "user" for m in existing.get("messages") or []):
+    if existing and not waiting and any(m.get("role") == "user" for m in chat_fresh.since(existing.get("messages") or [])):
         went = await asyncio.to_thread(chat_given.recorded, ctx.store.dir, thread)
         return JSONResponse({**base, "state": "sent" if went else "unknown", **(went or {"at": 0, "pieces": []})},
                             headers={"Cache-Control": "no-store"})
     chosen = chat_given.Choice(include, tuple(s for s in chat_given.SKIPPABLE if s in skip.split(",")), profile)
     pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, place["key"], place["label"], chosen)
-    before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing else None
+    before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing and not chat_fresh.waiting(existing) else None
     if before and before[0]:
         pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
-    pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent), True))
+    pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent, hint=ctx.agent_chats.chat_hint()), True))
     return JSONResponse({**base, "state": "next", "at": 0, "pieces": [p.view() for p in pieces]},
                         headers={"Cache-Control": "no-store"})
 
@@ -1545,8 +1594,28 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
     body = await _json_body(request)
+    # HX-82: on the move the answer can be lost when the message was not. Sent again, it is the same one.
+    key = once.message_key(str(getattr(chat, "_thread_id", "") or chat_id), body.get("once"))
+    if not key:
+        return await _prompt(ctx, chat, body)
+    async with once.alone(key):
+        if await asyncio.to_thread(once.kept, ctx.store.dir, key):
+            return JSONResponse({**_chat_payload(chat), "queued": False, "steered": False, "again": True}, status_code=202)
+        done = await _prompt(ctx, chat, body)
+        await asyncio.to_thread(once.keep, ctx.store.dir, key, "/chat")
+        return done
+
+
+async def _prompt(ctx: AppContext, chat: Any, body: dict) -> JSONResponse:
     if body.get("step") is not None:
         return await _answer_step(ctx, chat, body.get("step"))
+    outcome = await say(ctx, chat, body)
+    return JSONResponse({**_chat_payload(chat), "queued": outcome in ("queued", "steered"), "steered": outcome == "steered"}, status_code=202)
+
+
+async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "") -> str:
+    """Send a message and save it: "started", "queued" or "steered". `by`: another agent's name (HX-78). Its agent
+    is told so, and it is no command of its own, even if it looks like one."""
     text = body.get("text")
     raw_images, documents, uploads = await asyncio.to_thread(_attached, ctx, body)
     if (not isinstance(text, str) or (not text.strip() and not raw_images and not documents and not uploads)
@@ -1572,11 +1641,12 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     refs = [f"[Attached {kind}: {seen_path(chat, p)}]" for kind, paths in (("image", attached_paths), ("document", doc_paths), ("file", file_paths))
             for p in paths]
     files = [chat_files.entry(p) for p in (*attached_paths, *doc_paths, *file_paths)]
-    prompt_text = f"{clean}\n\n" + "\n".join(refs) if refs else clean
+    given_text = outside.framed(by, clean) if by else clean
+    prompt_text = f"{given_text}\n\n" + "\n".join(refs) if refs else given_text
     prompt_text = prompt_text.strip()
     # HX-25: an agent's own command works only at the very start of the message, so what goes
     # before his first one (notes, an earlier conversation) waits for the next.
-    command = not cap and chat.is_command(clean) if hasattr(chat, "is_command") else False
+    command = not cap and not by and chat.is_command(clean) if hasattr(chat, "is_command") else False
     first = not getattr(chat, "_notes_sent", True) and not command
     given = chat_given.choice(body.get("notes"))
     pieces: list[chat_given.Piece] = []
@@ -1595,7 +1665,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         prompt_text = f"{carry}\n\n{prompt_text}"
     if first and getattr(chat, "steps_in_prompt", False):
         # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
-        prompt_text = f"{prompt_text}\n\n{worker_requests.CHAT_HINT}"
+        prompt_text = f"{prompt_text}\n\n{getattr(chat, 'hint', worker_requests.CHAT_HINT)}"
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents or file_paths:
         named = [d.name for d in documents] + [chat_files.shown_name(p.name) for p in file_paths]
@@ -1612,8 +1682,8 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
             else:
                 # Starts a turn, or waits in the conversation's queue while one is running.
                 waiting = secrets.token_hex(6)
-                outcome = chat.submit(prompt_text, note=saved_note, attachments=len(files),
-                                      flags={"files": files} if files else None, item_id=waiting)
+                flags = {**({"files": files} if files else {}), **({"by": by} if by else {})}
+                outcome = chat.submit(prompt_text, note=saved_note, attachments=len(files), flags=flags or None, item_id=waiting)
                 # HX-60: into the running turn, when he asked for it and the agent takes it without being cut.
                 if outcome == "queued" and body.get("steer") is True and await asyncio.to_thread(chat.queue_steer, waiting):
                     outcome = "steered"
@@ -1625,13 +1695,13 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         tid = getattr(chat, "_thread_id", "")
         if tid and first:
             # HX-06: what went with it, as it was; his notes may change tomorrow.
-            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False)), True))
+            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
             await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
         if tid and outcome == "started":
             await asyncio.to_thread(_sync_agent_thread, ctx, chat)         # what came before it, first
             await asyncio.to_thread(
-                ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "", files=files)
-    return JSONResponse({**_chat_payload(chat), "queued": outcome in ("queued", "steered"), "steered": outcome == "steered"}, status_code=202)
+                ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else outside.by_meta(by) if by else "", files=files)
+    return outcome
 
 
 STEP_ID = re.compile(r"^[a-z0-9]{1,16}(?:-[0-9]{1,3})?$")
@@ -1901,13 +1971,29 @@ async def approval_open(chat_id: str, permission_id: str, agent: str = "", threa
 async def agents_cancel(request: Request, chat_id: str, workers: bool = False, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
-    # Stop also holds the queue: messages written for a turn that was stopped wait for the owner.
-    await asyncio.to_thread(chat.user_stop)
-    await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
+    await stop_turn(ctx, chat)
     # AO-08: "Also cancel N workers" stops the conversation's unfinished workers too.
     tid = getattr(chat, "_thread_id", "")
+    await stop_for_others(ctx, tid)
     cancelled = await workers_routes.cancel_workers(ctx, tid) if workers and tid else 0
     return JSONResponse({"ok": True, "queue": chat.queue_state(), "workers_cancelled": cancelled})
+
+
+async def stop_turn(ctx: AppContext, chat: Any) -> None:
+    """End the turn. It also holds the queue: messages written for a turn that was stopped wait for the owner."""
+    await asyncio.to_thread(chat.user_stop)
+    await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
+
+
+async def stop_for_others(ctx: AppContext, thread_id: str) -> None:
+    """HX-78: his Stop holds for other agents too, here and in what this conversation had started through Huo."""
+    if not thread_id:
+        return
+    for tid in [thread_id, *await asyncio.to_thread(outside.children, ctx.settings.data_dir, thread_id)]:
+        await asyncio.to_thread(ctx.chat_history.stop, tid)
+        chat = ctx.agent_chats.for_thread(tid) if tid != thread_id else None
+        if chat is not None and (chat.busy or chat.queue):
+            await stop_turn(ctx, chat)
 
 
 @router.post("/api/agents/{chat_id}/settings")

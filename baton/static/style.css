@@ -1679,6 +1679,8 @@ dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
 /* HX-43: the folds that end a task's page: the same box, a gap between them. */
 article > details.card { margin: .5rem 0 0; }
 
+/* HX-63: a formula (static/maths.js). Until its library comes it is read as it was written. */
+huo-math[display] { display: block; margin: .65rem 0; }
 /* HX-75: what he chose for this device on /settings (Appearance; theme.js keeps it). The sizes of the
    conversation and of code are the same steps one or two places up or down, inside each of them. */
 :root[data-type-ui="s"] { font-size: 93.75%; } :root[data-type-ui="l"] { font-size: 107.5%; } :root[data-type-ui="xl"] { font-size: 115%; }

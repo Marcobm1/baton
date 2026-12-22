@@ -1043,6 +1043,85 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - `baton/reach.py` asks the `tailscale` program at most once a minute; tests replace `reach.program`.
 - `baton/qr.py` draws any short text (`qr.svg(text, label)`), up to 213 bytes.
 
+## HX-63 | Visuals an agent draws, in a closed frame; formulas
+
+Read [visuals.md](visuals.md): the mark, the wall around a page, what is a formula and what was left out.
+
+- **A mark in the answer** (```` ```html visual <title> ````), not a tool as in T3 Code: nothing new can call into Huo, and it works with every agent.
+  `AgentChats.chat_hint` is the one place that says what Huo adds to an agent's instructions; `chat.hint` is what that chat got.
+- **`HuoFrame.make` is the one way to show a page somebody else wrote.** It is two frames now. The HTML view of HX-56 was one, and a page in it could
+  send itself to another address with what it knew. A test that looks inside goes through both (`frame_locator("iframe")` twice).
+- `drawMd(body, text, live)`: `live` says more is coming, so a block without its end is a quiet place and not a cut one. `huo:grew` tells the
+  scroller that a drawing got its height.
+- **`<huo-math>`** draws itself wherever it is put, by the page (`HuoMaths`) or the server (`maths.enable(md)`). The two have the same rules on purpose: change both, and
+  the list in the test.
+- **Not solved:** on a phone a visual that never ends stops the page until the browser closes it; after the reload it waits for him. On a computer it does not.
+- **Not tried:** a real agent writing one, real Android and iPhone, Firefox and Safari (whether they stop a page from leaving its frame was read, not run).
+- Learn's widgets keep their single frame and still have the hole above; they come from his own repository.
+- Tests: `tests/test_hx63_visuals.py`.
+
+## HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it
+
+Read ["A page of the PC"](workbench.md#a-page-of-the-pc-hx-24-hx-70), above all its Safety, before touching this.
+
+- **Where it goes:** `web_view.outside(url, …, held)` is the one list. He opens any site (never Huo's own port); with an agent on it (`held`), only this
+  computer's addresses. `Fetch.requestPaused` asks it for each document of the page, so links, redirects and forms pass by it too; a popup is closed and
+  opened here. A page out of the back/forward cache asks nothing, so `Page.frameNavigated` looks again and takes the page from the agent.
+- **Pointing:** `web-inside.js` runs in an isolated world (`Page.inside(name, …)`), `workbench-web-pick.js` draws over the picture and cuts it there.
+  Coordinates are always those of what is seen; `zoomed()` turns them into the page's for a press (a page wider than a phone was pressed in the wrong place before).
+- **A note** is `HuoAttach.addNote({kind, text, title, about, image, block})` on both chats. `attachments.words(typed)` is the message with its notes, and
+  `list()` has their pictures: use both wherever a message is taken from the box. `BC.foldNotes` draws the blocks folded in what was sent.
+- **What a page says** goes through `web_log.tidy` or `one_line`, always. While he types in a password field `PageLog.typing` keeps its value in memory to hide it.
+- **Errors:** `why()` turns Chromium's code into one of nine; a new one is a pattern there and its two texts (`wb_web_t_…`, `wb_web_d_…`).
+- **The agent** (`web_agent.py`): a `Driver` joins one page and one live chat. `ClaudeChat.give_web` adds the tools with `mcp_set_servers` and
+  answers `mcp_message` from its own pipe; `take()` ends it from the page, the chat or the browser. Tried with Claude Code 2.1.331 against a pretend API, not with a model.
+- **Decided alone:** with an agent, only this computer's addresses; the permission is for one page and is not kept; recent
+  addresses stay on each device and without what looks like a key.
+- **Left out:** the agent for Codex, OpenCode, Gemini and any container (see the page: they need a door into Huo, HX-69 or HX-78); drawing on the page and
+  changing its styles; recording; profiles that keep a session; several pages at once; the floating view.
+- **Not tried:** Edge on Windows, and a real phone (its keyboard under the box where he writes).
+- Tests: `tests/test_hx70_web_view.py`.
+
+## HX-83 | Reading aloud with a bar, starting over in a conversation, answers as files
+
+Read [reading-aloud.md](reading-aloud.md) before touching any of it.
+
+- **A mistake found on the way:** a Gemini or OpenCode conversation taken up again after closing had lost all it knew, and nothing said so. `chat_handover.reopened` gives it the conversation as text.
+- **`/clear`** is one saved line (`chat_fresh.META`) and `chat_handover._body` starts after it. A new way of giving a conversation to an agent has to go through `_body`, or through `chat_fresh.since`.
+- **Reading** pauses by stopping: the place is the word, kept from `onboundary`. A voice without word marks starts again at the sentence.
+- **Left out:** voices that send the text away; MCP or cloud ones. T3 Code's "proposed plan" card: here an agent's plan is a list of steps, and a written plan is an answer like any other, kept with "Keep as a file".
+- Tests: `tests/test_hx83_reading.py` (the voices are a stand-in: no test hears a real one).
+
+## HX-82 | On the phone: messages that wait for the connection, rows moved with a finger, screen and vibration
+
+Read [on-the-phone.md](on-the-phone.md).
+
+- **`once`** goes with each message to an agent. `agents_prompt` checks it and calls `_prompt`; whoever sends again after a lost answer has to send the same mark.
+- `huo:busy` is an event of both chats: an agent began or ended in front of him.
+- The row is `overflow: clip` while it moves, not `hidden`: in the list, a flex column, `hidden` lets it shrink to nothing.
+- **Left out:** reading conversations without a connection (nothing of his is stored on the phone, on purpose: `pwa.py`), a queue of several messages, and a new task without a connection (its form keeps the draft).
+- Tests: `tests/test_hx82_phone.py`, with the network cut in the browser. Not tried on a real phone.
+
+## HX-78 | Other agents and the terminal in Huo's conversations
+
+Read [outside-agents.md](outside-agents.md): how it is turned on, what holds it and why.
+
+- `baton thread` and `baton mcp` ask the running Huo at `/api/outside/…` with a token of their own (scopes `chats` and `chats-read` of `api_tokens`,
+  checked in the middleware and again in the route, so also without an access key). `routes/outside.caller` (`WHO`) is what refuses: any new route takes it.
+- **One way to open and to write:** `open_chat()` and `say()` came out of the page's own routes in `routes/chat.py`. `say(..., by=name)` marks a message of
+  another agent: framed for the agent, `by:<name>` in the saved message, its name on the page. `chat_history.written_by()` tells it from his; whoever gives a
+  conversation to another agent must use it (`chat_handover` and `chat_mentions` do).
+- **How free it is never comes from the request**: `outside.ceiling()` for one they start, `too_free()` for one they write in.
+- **His Stop** is a date (`chat_threads.stopped_at`) compared with his last message, so writing again is what lifts it; it also stops what that chat had started.
+- **Who is calling** is asked to the system (`diagnostics.opener`: the port, its program, the ones that opened it), not to the caller.
+- The commands say `python -P -m baton`: with `-m` alone a `json.py` of the repository where the agent starts would run.
+- **Fixed on the way:** a chat he had set to ask about everything took his setting for new ones when it was opened again, if that asked less (`chat_rules.keep(always=)`).
+  A page with a closed conversation did not show a turn that somebody else started in it.
+- Left out: remote clients with OAuth (no public address), events (HX-79), archive, rename, change of model, answers with a fixed shape, and answering an agent's question.
+- **Not tried:** a real Claude Code or Codex as client, Windows (the port's program, PowerShell's pipe), and where `agy` and OpenCode read their MCP file. Codex inside Huo should
+  not get these tools because the plan's server has the same name, `huo`: look at that first with a chat "On this computer".
+- Tests: `tests/test_hx78_outside.py`.
+
 ## HX-68 | Projects from the page: add, clone, create, publish; what each one starts with; kept current
 
 Read [chat-projects.md](chat-projects.md).

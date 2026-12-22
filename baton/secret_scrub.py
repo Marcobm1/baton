@@ -30,6 +30,8 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(_B + r"xox[abposr]-[A-Za-z0-9-]{10,}"),
     # Tailscale auth and API keys.
     re.compile(_B + r"tskey-[A-Za-z0-9-]{10,}"),
+    # Huo's own tokens for other programs (`api_tokens.py`).
+    re.compile(_B + r"baton_(?:ro|ch)_[A-Za-z0-9_-]{20,}"),
     # JSON Web Tokens: header.payload.signature, both first parts base64url JSON.
     re.compile(_B + r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
 )

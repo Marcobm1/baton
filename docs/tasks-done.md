@@ -520,7 +520,18 @@ to these IDs; agents do not need to read it.
 - [x] [HX-62] 2026-12-22 What a conversation asks him
 - [x] [HX-65] 2026-12-22 Branches, commits, any earlier turn and another base
 - [x] [HX-76] 2026-12-22 A chat goes on after a restart, after a usage limit, and compacts by itself
+- [x] [HX-70] 2026-12-22 Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it
+- [x] [HX-63] 2026-12-22 Visuals an agent draws, in a closed frame; formulas
 - [x] [HX-75] 2026-12-22 One settings page with search: language, type and widths, logs, processes, charts, storage
 - [x] [HX-81] 2026-12-22 Change the shortcuts; F6 between areas; the missing keys
 - [x] [HX-77] 2026-12-22 Phones: pair with a QR, list and close sessions, how to reach this computer
 - [x] [HX-68] 2026-12-22 Projects from the page: add, clone, create, publish; what each one starts with; kept current
+- [x] [HX-78] 2026-12-22 Other agents and the terminal in Huo's conversations
+- [x] [LE-20] 2026-12-22 Today's session: a few questions with an end (after: LE-09)
+  ([what it asks and why](learning.md#todays-session-le-20-2026-12-22)).
+- [x] [HX-83] 2026-12-22 Reading aloud with a bar, starting over in a conversation, answers as files
+- [x] [LE-19] 2026-12-22 One message a day when today's session is waiting (after: LE-09, LE-20)
+  ([when it speaks](learning.md#a-reminder-a-day-le-19-2026-12-22)).
+- [x] [LE-23] 2026-12-22 Review boxes of 90 and 180 days, and the cards that had left come back (after: LE-09)
+  ([why](learning.md#review-queue-le-09-2026-12-13)).
+- [x] [HX-82] 2026-12-22 On the phone: messages that wait for the connection, rows moved with a finger, screen and vibration

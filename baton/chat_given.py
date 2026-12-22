@@ -78,10 +78,10 @@ def notes_pieces(notes: Notes, folder: str, label: str, chosen: Choice) -> list[
     return out
 
 
-def rules(agent: str, isolated: bool = False) -> str:
-    """The fixed lines that explain Huo's own marks to an agent (steps for him, worker requests, the
-    plan tool). They go with the message or beside it, depending on what each CLI takes."""
-    return "\n\n".join(filter(None, (plan_mcp.HINT if agent == "codex" and not isolated else "", worker_requests.CHAT_HINT)))
+def rules(agent: str, isolated: bool = False, hint: str = worker_requests.CHAT_HINT) -> str:
+    """The fixed lines that explain Huo's own marks to an agent (steps for him, worker requests, what
+    it may draw, the plan tool). They go with the message or beside it, depending on what each CLI takes."""
+    return "\n\n".join(filter(None, (plan_mcp.HINT if agent == "codex" and not isolated else "", hint)))
 
 
 def own_files(folder: Path, agent: str) -> list[str]:
@@ -94,6 +94,12 @@ def record(data_dir: Path, thread_id: str, pieces: list[Piece]) -> None:
     with db.connect(data_dir) as conn:
         conn.execute("INSERT OR IGNORE INTO chat_given (thread_id, at, pieces) VALUES (?, ?, ?)",
                      (thread_id, time.time(), json.dumps(kept, ensure_ascii=False)))
+
+
+def forget(data_dir: Path, thread_id: str) -> None:
+    """HX-83: he started over, so the next message is a first one again."""
+    with db.connect(data_dir) as conn:
+        conn.execute("DELETE FROM chat_given WHERE thread_id = ?", (thread_id,))
 
 
 def recorded(data_dir: Path, thread_id: str) -> dict[str, Any] | None:

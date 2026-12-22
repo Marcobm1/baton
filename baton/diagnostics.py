@@ -84,8 +84,8 @@ def tidy(text: str, home: str) -> str:
 
 # ------------------------------------------------------------------ programs
 
-def _owners(ctx: Any) -> dict[int, dict[str, str]]:
-    """{pid: whose it is} of what each part of Huo has started."""
+def _agents(ctx: Any) -> dict[int, dict[str, str]]:
+    """{pid: whose it is} of the programs of tasks and chats."""
     found: dict[int, dict[str, str]] = {}
     for task_id, proc in list(ctx.runner._procs.items()):
         task = ctx.store.get(task_id)
@@ -97,6 +97,30 @@ def _owners(ctx: Any) -> dict[int, dict[str, str]]:
             thread = ctx.chat_history.get_thread(tid) if tid else None
             found[proc.pid] = {"kind": "chat", "name": (thread or {}).get("title") or chat.folder_label,
                                "href": f"/chat?agent={chat.agent}&thread={tid}" if tid else ""}
+    return found
+
+
+def opener(ctx: Any, port: int) -> tuple[int, dict[str, str]] | None:
+    """HX-78: (pid, whose it is) of the task or chat of Huo that opened, at any depth, the program at the other
+    end of a connection of this computer. Asked to the system, not to the caller. None: nobody of Huo, or it
+    cannot be known (a program that let go of the one that opened it)."""
+    try:
+        me = psutil.Process().pid
+        pid = next((c.pid for c in psutil.net_connections("tcp") if c.laddr and c.laddr.port == port and c.pid and c.pid != me), None)
+        if pid is None:
+            return None
+        caller = psutil.Process(pid)
+        line = [caller.pid, *(p.pid for p in caller.parents())]
+    except psutil.Error as exc:
+        _log.info("The program behind a connection could not be told (%s)", type(exc).__name__)
+        return None
+    agents = _agents(ctx)
+    return next(((pid, agents[pid]) for pid in line if pid in agents), None)
+
+
+def _owners(ctx: Any) -> dict[int, dict[str, str]]:
+    """{pid: whose it is} of what each part of Huo has started."""
+    found = _agents(ctx)
     for row in ctx.models.overview(ctx.settings.lang)["models"]:
         if row.get("pid"):
             found[int(row["pid"])] = {"kind": "model", "name": str(row.get("name") or row.get("id") or ""), "href": "/models"}

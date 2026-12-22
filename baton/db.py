@@ -173,7 +173,7 @@ _SCHEMA_SQL = (
     )""",
     "CREATE INDEX IF NOT EXISTS idx_learn_submissions_item ON learn_submissions(subject, topic, kind, item, attempt)",
     # LE-09: the review queue (learn_review.py), Leitner boxes. kind: question | term
-    # (a term has subject = topic = ''). box 0..4 waits 1, 3, 7, 16, 35 days; 5 = learned.
+    # (a term has subject = topic = ''). box 0..6 waits 1, 3, 7, 16, 35, 90, 180 days; 7 = learned.
     # due is a day in his time zone ('' when learned); seen fingerprints the version he saw.
     """CREATE TABLE IF NOT EXISTS learn_reviews (
         kind TEXT NOT NULL,
@@ -227,6 +227,16 @@ _SCHEMA_SQL = (
         updated_at REAL NOT NULL,
         PRIMARY KEY(subject, topic, part)
     )""",
+    # LE-20: today's session (learn_session.py). items: a JSON list fixed when it starts, each
+    # with its answer once given. day is the day it began in his time zone.
+    """CREATE TABLE IF NOT EXISTS learn_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day TEXT NOT NULL,
+        items TEXT NOT NULL,
+        started_at REAL NOT NULL,
+        finished_at REAL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_sessions_day ON learn_sessions(day)",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,
@@ -406,7 +416,8 @@ _SCHEMA_SQL = (
         pinned_at REAL NOT NULL DEFAULT 0,
         archived_at REAL NOT NULL DEFAULT 0,
         title_by TEXT NOT NULL DEFAULT '',
-        snoozed_until REAL NOT NULL DEFAULT 0
+        snoozed_until REAL NOT NULL DEFAULT 0,
+        stopped_at REAL NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -442,6 +453,17 @@ _SCHEMA_SQL = (
         PRIMARY KEY(kind, ref)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_links_thread ON chat_links(thread_id, created_at)",
+    # HX-78: what other agents started and wrote, for who asked for a conversation and for the limits of an hour (`outside.py`).
+    """CREATE TABLE IF NOT EXISTS chat_outside (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        thread_id TEXT NOT NULL DEFAULT '',
+        who TEXT NOT NULL,
+        token_id TEXT NOT NULL,
+        from_thread TEXT NOT NULL DEFAULT '',
+        at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_chat_outside_thread ON chat_outside(thread_id, kind)",
     # HX-06: what Huo put before the first message of a conversation (`chat_given.py`).
     """CREATE TABLE IF NOT EXISTS chat_given (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -911,6 +933,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if rt_cols and "weekly_cap" not in rt_cols:
         # TL-17: the most tasks a recurring template queues in one week (Monday to Sunday).
         conn.execute("ALTER TABLE recurring_templates ADD COLUMN weekly_cap INTEGER NOT NULL DEFAULT 7")
+    if "session" not in {row[1] for row in conn.execute("PRAGMA table_info(learn_answers)")}:
+        # LE-20: the session a check was answered in (learn_session.py); NULL in its part or the quiz.
+        conn.execute("ALTER TABLE learn_answers ADD COLUMN session INTEGER")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or
@@ -955,7 +980,7 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "asks" not in thread_cols:
         # HX-62: what it no longer asks him, and the place where he allowed it (JSON).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN asks TEXT NOT NULL DEFAULT ''")
-    for column in ("pinned_at", "archived_at", "snoozed_until"):      # HX-58: until when he put it off
+    for column in ("pinned_at", "archived_at", "snoozed_until", "stopped_at"):      # HX-58: until when he put it off; HX-78: when he pressed Stop
         if thread_cols and column not in thread_cols:
             # HX-10: when he pinned or archived the conversation (0 = not).
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} REAL NOT NULL DEFAULT 0")

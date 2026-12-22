@@ -30,6 +30,8 @@ class NotificationPreferences:
     # GN-228: a second subagent notice when a task runs more than this many at once.
     subagent_threshold: int = SUBAGENT_THRESHOLD
     approval_minutes: int = APPROVAL_MINUTES[0]
+    learn: bool = True          # LE-19: once a day, today's session in Learn (only where Learn is set up)
+    learn_at: str = "09:00"     # when, in quiet_zone
 
     def __post_init__(self) -> None:
         if self.task_mode not in TASK_MODES:
@@ -55,6 +57,8 @@ class NotificationPreferences:
             raise ValueError("ntf_invalid_threshold")
         if isinstance(self.approval_minutes, bool) or self.approval_minutes not in APPROVAL_MINUTES:
             raise ValueError("ntf_invalid_approval")
+        if not isinstance(self.learn, bool) or not _CLOCK.fullmatch(self.learn_at):
+            raise ValueError("ntf_invalid_learn")
 
     @property
     def approval_seconds(self) -> float:

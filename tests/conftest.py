@@ -11,6 +11,7 @@ with "quota" whenever his Codex window was under 10 % (GN-98).
 """
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -131,6 +132,33 @@ def _host_at_rest(request, monkeypatch):
                           "net": {"rx_bps": 0.0, "tx_bps": 0.0}, "logins": []}, net
 
     monkeypatch.setattr(machines, "collect_host_metrics", at_rest)
+
+
+def _skipping_symlink(real):
+    """``os.symlink`` that skips the test when Windows refuses the link (error 1314)."""
+    def symlink(*args, **kwargs):
+        try:
+            return real(*args, **kwargs)
+        except OSError as exc:
+            # pytest makes a "current" link for every tmp_path and does without it when it cannot. A skip
+            # there would skip every test on such a PC, and Huo would update itself with nothing tried.
+            caller = sys._getframe(1)
+            while caller and caller.f_globals.get("__name__", "").startswith("pathlib"):
+                caller = caller.f_back
+            ours = not caller or caller.f_globals.get("__name__") != "_pytest.pathlib"
+            if ours and getattr(exc, "winerror", 0) == 1314:
+                pytest.skip("this computer does not let a test make a symbolic link")
+            raise
+
+    return symlink
+
+
+@pytest.fixture(autouse=True)
+def _links_need_a_privilege(monkeypatch):
+    # Windows lets a program make symbolic links only with its Developer Mode, which GitHub's has and the
+    # owner's PC does not: there, what a test says about a link cannot be tried, and it is skipped.
+    if os.name == "nt":
+        monkeypatch.setattr(os, "symlink", _skipping_symlink(os.symlink))
 
 
 @pytest.fixture(autouse=True)

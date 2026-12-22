@@ -6,8 +6,8 @@ content folder, which Baton only reads:
 - ``learn_marks``: a part marked as read at its stop, the reading check or an
   exercise marked as done, with the time.
 - ``learn_answers``: every answer to a check or a quiz question: the options
-  chosen, whether it was right, when, and the quiz attempt it belongs to (none for
-  a check in a part).
+  chosen (none for "I don't know"), whether it was right, when, and the quiz attempt
+  it belongs to (none for a check in a part) or the session it was asked in (LE-20).
 - ``learn_quiz_attempts``: one run through a topic's quiz: its question ids in the
   order asked, start, end and score.
 
@@ -172,12 +172,13 @@ class ProgressStore:
                              (subject, topic, kind, item))
 
     def record_answer(self, subject: str, topic: str, question: str, chosen: list[int], correct: bool,
-                      attempt: int | None = None, at: float | None = None) -> Answer:
+                      attempt: int | None = None, at: float | None = None, session: int | None = None) -> Answer:
         answer = Answer(question, list(chosen), correct, at or self.clock(), attempt)
         with db.connect(self.data_dir) as conn:
-            conn.execute("INSERT INTO learn_answers(subject, topic, question, chosen, correct, answered_at, attempt) "
-                         "VALUES (?,?,?,?,?,?,?)",
-                         (subject, topic, question, json.dumps(answer.chosen), int(correct), answer.at, attempt))
+            conn.execute("INSERT INTO learn_answers(subject, topic, question, chosen, correct, answered_at, attempt, "
+                         "session) VALUES (?,?,?,?,?,?,?,?)",
+                         (subject, topic, question, json.dumps(answer.chosen), int(correct), answer.at, attempt,
+                          session))
         return answer
 
     # the quiz ---------------------------------------------------------------------
@@ -249,7 +250,8 @@ class ProgressStore:
                 touch(row["subject"], row["topic"], row["done_at"])
             for row in conn.execute("SELECT * FROM learn_answers ORDER BY answered_at, id"):
                 snap.last[(row["subject"], row["topic"], row["question"])] = _answer(row)
-                touch(row["subject"], row["topic"], row["answered_at"])
+                if row["session"] is None:      # LE-20: a session asks around; it does not move "Continue"
+                    touch(row["subject"], row["topic"], row["answered_at"])
             for row in conn.execute("SELECT * FROM learn_quiz_attempts ORDER BY started_at, id"):
                 found = _attempt(row)
                 snap.attempts.setdefault((found.subject, found.topic), []).append(found)
@@ -270,12 +272,13 @@ class ProgressStore:
                 snap.marks[(subject, topic, row["kind"], row["item"])] = row["done_at"]
                 touch(row["done_at"])
             for row in conn.execute(
-                "SELECT question, chosen, correct, answered_at, attempt FROM learn_answers "
+                "SELECT question, chosen, correct, answered_at, attempt, session FROM learn_answers "
                 "WHERE subject=? AND topic=? ORDER BY answered_at, id",
                 (subject, topic),
             ):
                 snap.last[(subject, topic, row["question"])] = _answer(row)
-                touch(row["answered_at"])
+                if row["session"] is None:
+                    touch(row["answered_at"])
             for row in conn.execute(
                 "SELECT * FROM learn_quiz_attempts WHERE subject=? AND topic=? ORDER BY started_at, id",
                 (subject, topic),
@@ -293,7 +296,7 @@ class ProgressStore:
                      for r in conn.execute("SELECT * FROM learn_marks ORDER BY done_at")]
             answers = [{"subject": r["subject"], "topic": r["topic"], "question": r["question"],
                         "chosen": _answer(r).chosen, "correct": bool(r["correct"]),
-                        "answered_at": iso(r["answered_at"]), "attempt": r["attempt"]}
+                        "answered_at": iso(r["answered_at"]), "attempt": r["attempt"], "session": r["session"]}
                        for r in conn.execute("SELECT * FROM learn_answers ORDER BY answered_at, id")]
             attempts = [{"id": r["id"], "subject": r["subject"], "topic": r["topic"],
                          "questions": _attempt(r).questions, "started_at": iso(r["started_at"]),

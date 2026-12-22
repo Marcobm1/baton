@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "_learn.html" as L with context %}
+{#- LE-20: today's session (routes/learn_session.py): the start, one question, its answer, the
+    result. Every step is a plain form or link; static/learn.js adds the keys (1 to 9, Enter). -#}
+{% set learn_section = 'home' %}
+{% block refresh %}{% endblock %}
+{% block title %}{{ t.learn_session }} · {{ t.learn_nav }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
+<script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
+{% block main %}
+<section class="learn learn-session" data-learn-session{% if mode != 'start' %} data-learn-study="/learn/study-time"{% endif %}>
+<div class="page-head page-head-back">
+  <a class="back-link" href="/learn">← {{ course.title or t.learn_nav }}</a>
+</div>
+
+{% if mode == 'start' %}
+<header class="learn-head"><h1>{{ t.learn_session }}</h1></header>
+{% if count %}
+<p class="learn-session-title">{{ L.session_size(count) }}</p>
+{{ L.session_start(t.learn_start) }}
+{% else %}
+<p>{{ t.learn_session_none }}</p>
+{% endif %}
+
+{% elif mode == 'end' %}
+<div class="learn-session-end">
+  <h1 class="learn-session-label">{{ t.learn_session_done }}</h1>
+  <p class="learn-session-score">{{ t.learn_session_score|format(result.right, result.total) }}</p>
+  {{ L.session_week(result.week) }}
+  {% if result.misses %}
+  <h2 class="learn-session-back">{{ t.learn_session_back }}</h2>
+  <ul class="learn-misses">
+    {% for miss in result.misses %}<li>{{ miss.prompt }}{{ miss.read }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <div class="learn-session-actions">
+    <a class="btn" href="/learn">{{ t.learn_session_finish }}</a>
+    {% if result.more %}{{ L.session_start(t.learn_session_more, 'btn ghost') }}{% endif %}
+  </div>
+</div>
+
+{% else %}
+<header class="learn-session-head">
+  <h1 class="learn-session-n">{{ t.learn_quiz_question|format(number, total) }}</h1>
+  {% if tag %}<span class="learn-tag">{{ tag }}</span>{% endif %}
+  <ol class="learn-session-bar" aria-hidden="true">{% for n in range(1, total + 1) %}<li{% if n <= answered %} class="is-done"{% elif n == number %} class="is-now"{% endif %}></li>{% endfor %}</ol>
+</header>
+<div class="learn-prose">
+{% if mode == 'term' %}{{ L.term_card(term, '/learn/session/answer', fields) }}{% else %}{{ html }}{% endif %}
+</div>
+{% endif %}
+{{ L.term_data(render) }}
+</section>
+{% endblock %}

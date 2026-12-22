@@ -55,7 +55,8 @@ class PromptQueue:
         with self.cond:
             return {
                 "items": [{"id": q["id"], "text": q["note"], "attachments": q["attachments"],
-                           "step": q.get("flags", {}).get("step", "")} for q in self.queue],
+                           "step": q.get("flags", {}).get("step", ""),
+                           **({"by": q["flags"]["by"]} if q.get("flags", {}).get("by") else {})} for q in self.queue],
                 "held": self.queue_held and bool(self.queue),
             }
 

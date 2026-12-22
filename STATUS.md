@@ -19,8 +19,8 @@ links:
 
 ## Done recently
 - 2026-12-22: HX-68: projects are added, cloned, created and put on GitHub (private by default) from the page; each has its own agent, model, permissions, copy, icon and pin, and can follow GitHub
+- 2026-12-22: HX-78: Claude Code, Codex or a script on this computer can list, read, start, answer, wait for and stop conversations, off until he turns it on ([docs](docs/outside-agents.md))
 - 2026-12-22: HX-77: Settings → Access and security: each signed-in device with its name and last use, signed out by itself; a QR code to add a phone without the key; and the address the others use, asked to Tailscale.
-- 2026-12-22: HX-81: Settings → Keyboard shortcuts: press one and then the new keys; new ones for pinning, archiving, renaming, effort, tabs and the first nine; F6 between areas; Enter can start a line.
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -75,6 +75,10 @@ links:
 - [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
   [Checks](docs/task-notes.md#le-11)
   Recommended: claude-code, sonnet, medium
+- [ ] [LE-21] Read a part by sections: each one a step with its minutes, and an honest place to stop (after: LE-20)
+  [Checks](docs/task-notes.md#le-21)
+- [ ] [LE-22] Python blocks he edits, checked by hidden tests (after: LE-07)
+  [Checks](docs/task-notes.md#le-22)
 ### Team collaboration (TC)
 - [ ] [TC-15] Add execution dashboard (after: TC-10, TC-02)
   [Plan](docs/team-roadmap.md)

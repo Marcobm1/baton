@@ -276,6 +276,7 @@ def page(huo, tmp_path, monkeypatch):  # noqa: F811
         new = state.read_text() != "2.1.330"
         return {"opus": {"label": "Opus 5.6" if new else "Opus 5.5", "efforts": efforts, "fast": True}, "haiku": {"label": "Haiku 5.5", "efforts": []}} if agent == "claude-code" else {}
     monkeypatch.setattr(web, "catalog", catalog)
+    monkeypatch.setattr(runner, "catalog", catalog)     # the queue reads this PC's own Claude Code otherwise
     monkeypatch.setattr(web, "find_agy", lambda: None)
     monkeypatch.setattr(web, "find_opencode", lambda: None)
     for name, found in (("find_claude", "claude"), ("find_codex", "codex"), ("find_agy", None), ("find_opencode", None)):

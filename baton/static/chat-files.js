@@ -149,12 +149,68 @@
     navigator.clipboard.write([new window.ClipboardItem({ "text/html": blob("text/html", clean.outerHTML), "text/plain": blob("text/plain", csv(rows, "\t")) })])
       .then(function () { window.BatonNotify.toast(window.BatonNotify.strings.copied || "Copied", { kind: "ok" }); }, function () { window.BatonNotify.copyAndTell(csv(rows, "\t")); });
   }
+  // HX-83: a chat (WhatsApp, Telegram) has no tables: each row goes as its name and what it says of it.
+  function forChat(rows) {
+    var head = rows[0];
+    return rows.slice(1).map(function (row) {
+      return ["*" + row[0] + "*"].concat(row.slice(1).map(function (c, n) { return c && (head[n + 1] ? head[n + 1] + ": " : "") + c; }).filter(Boolean)).join("\n");
+    }).join("\n\n");
+  }
+  // And as a picture, as it is seen, with the colours of the page.
+  function drawTable(table, rows) {
+    var S = 2, PAD = 12, MOST = 320, LINE = 20, look = getComputedStyle(table), ground = getComputedStyle(document.body), pen = document.createElement("canvas").getContext("2d");
+    var font = function (bold) { return (bold ? "600 " : "400 ") + "14px " + look.fontFamily; };
+    var wrap = function (text, bold) {
+      pen.font = font(bold);
+      return text.split(" ").reduce(function (lines, word) {
+        var last = lines[lines.length - 1], longer = last ? last + " " + word : word;
+        if (last && pen.measureText(longer).width > MOST) lines.push(word); else lines[lines.length - 1] = longer;
+        return lines;
+      }, [""]);
+    };
+    var laid = rows.map(function (row, r) { return row.map(function (c) { return wrap(c, !r); }); });
+    var wide = rows[0].map(function (_, n) { return Math.ceil(Math.max.apply(null, laid.map(function (row, r) { pen.font = font(!r); return Math.max.apply(null, (row[n] || [""]).map(function (l) { return pen.measureText(l).width; })); }))) + PAD * 2; });
+    var tall = laid.map(function (row) { return Math.max.apply(null, row.map(function (c) { return c.length; })) * LINE + PAD; });
+    var sum = function (list) { return list.reduce(function (a, b) { return a + b; }, 0); };
+    pen.canvas.width = (sum(wide) + PAD) * S;
+    pen.canvas.height = (sum(tall) + PAD) * S;
+    pen.scale(S, S);
+    pen.fillStyle = ground.backgroundColor;
+    pen.fillRect(0, 0, pen.canvas.width, pen.canvas.height);
+    pen.textBaseline = "middle";
+    var y = PAD / 2;
+    laid.forEach(function (row, r) {
+      var x = PAD / 2;
+      pen.fillStyle = look.color;
+      pen.font = font(!r);
+      row.forEach(function (lines, n) { lines.forEach(function (l, i) { pen.fillText(l, x + PAD, y + PAD / 2 + LINE * (i + .5)); }); x += wide[n]; });
+      y += tall[r];
+      if (r === laid.length - 1) return;
+      pen.globalAlpha = r ? .15 : .35;
+      pen.fillRect(PAD / 2, y - .5, sum(wide), 1);
+      pen.globalAlpha = 1;
+    });
+    pen.canvas.toBlob(function (blob) {
+      var file = function () {
+        var link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = (T.table_name || "table") + ".png";
+        link.click();
+        setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
+      };
+      if (!blob) return;
+      if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) { file(); return; }
+      navigator.clipboard.write([new window.ClipboardItem({ "image/png": blob })]).then(function () { window.BatonNotify.toast(window.BatonNotify.strings.copied || "Copied", { kind: "ok" }); }, file);
+    });
+  }
   document.addEventListener("click", function (ev) {
     var button = ev.target.closest && ev.target.closest("[data-table-copy]");
     if (!button) return;
     var table = button.closest(".md-table-box").querySelector("table"), rows = cells(table);
     window.HuoMenu.open(button, button.title, [
       { text: T.table_as_table || "For a spreadsheet or a document", icon: "copy", run: function () { copyTable(table, rows); } },
+      { text: T.table_as_picture || "As a picture", icon: "image", run: function () { drawTable(table, rows); } },
+      { text: T.table_as_chat || "For a chat", icon: "chat", run: function () { window.BatonNotify.copyAndTell(forChat(rows)); } },
       { text: "Markdown", icon: "copy", run: function () { window.BatonNotify.copyAndTell(markdown(rows)); } },
       { text: T.table_as_csv || "Download as CSV", icon: "download", run: function () {
         // Excel in Spanish splits by ";", and needs the mark at the start for its accents.

@@ -94,7 +94,7 @@ def _font_table() -> dict[str, str]:
 
 def test_fonts_are_the_files_recorded_with_their_licences():
     table = _font_table()
-    shipped = {p.name for p in FONTS.glob("*.woff2")}
+    shipped = {p.name for p in FONTS.glob("*.woff2") if not p.name.startswith("KaTeX_")}      # those: test_hx63_visuals.py
     assert shipped == set(table) and len(shipped) == 5
     for name, digest in table.items():
         assert hashlib.sha256((FONTS / name).read_bytes()).hexdigest() == digest, name

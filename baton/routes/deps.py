@@ -120,6 +120,7 @@ class AppContext:
     sessions: Any = None        # SessionGeneration (GN-154)
     guard_watch: Any = None     # GuardWatch (GN-194)
     api_tokens: Any = None      # ApiTokenStore (GN-205)
+    outside: Any = None         # outside.Outside (HX-78): the limits of what other agents do with the conversations
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
     learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
     learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox
@@ -138,6 +139,7 @@ class AppContext:
     loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
     # tests replace it to move time.
+    learn_reminder: Any = None   # learn_reminder.LearnReminder (LE-19): one message a day about the session
     learn_clock: Callable[[], float] = time.time
     usage_at: float = 0.0   # when the last reading of the logs into the history ended (HX-73)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked

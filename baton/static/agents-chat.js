@@ -29,6 +29,7 @@
   var scrollBtn = $("[data-scroll-bottom]");
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
+  document.addEventListener("huo:grew", function () { scroller.follow(false); });      // HX-63: a visual got its height
   var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, anyFile: true, maxImages: 10, onChange: function () { syncSend(); } });
   window.HuoAttach = attachments;      // HX-53: the "@" menu adds conversations
   // TL-11: "n / 20,000" from 90 % of what the server takes; past it the text can go as a document.
@@ -67,13 +68,15 @@
   });
 
   // ------------------------------------------------------------ helpers
+  // `once`: it can be sent again, so it does not wait for ever for an answer that will not come (HX-82).
   function api(path, body, method) {
+    var said = JSON.stringify(body || {});
     return fetch(path, method === "GET" ? { cache: "no-store" } : {
       method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
-      body: JSON.stringify(body || {})
+      body: said, signal: body && body.once && AbortSignal.timeout ? AbortSignal.timeout(25000 + said.length / 40) : undefined
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) { var e = new Error(j.detail || "HTTP " + r.status); e.status = r.status; throw e; }
+        if (!r.ok) { var e = new Error(j.detail || "HTTP " + r.status); e.status = r.status; e.away = !r.headers.has("x-huo"); throw e; }
         return j;
       });
     });
@@ -185,6 +188,20 @@
     line.appendChild(a);
     add(line);
     return label;
+  }
+
+  // HX-78: who asked for this conversation: another agent and, when it is in Huo, a link to where it is.
+  function startedLine(content) {
+    var by = {};
+    try { by = JSON.parse(content || "{}") || {}; } catch (e) { return; }
+    var line = el("p", "muted small cont-link by-start");
+    line.append(window.HuoIcon.el("bot"), el("span", "", T.by_start.replace("{who}", by.who || "?")));
+    if (by.thread) {
+      var a = el("a", "", (by.title || T.untitled) + " →");
+      a.href = "/chat?agent=" + encodeURIComponent(by.agent || "") + "&thread=" + encodeURIComponent(by.thread);
+      line.appendChild(a);
+    }
+    add(line);
   }
 
   // HX-09: the handoff he reviewed, kept with the chat it started. Before his first message
@@ -353,7 +370,7 @@
         if (!answer.frame) answer.frame = requestAnimationFrame(function () {
           answer.frame = null;
           if (!answer.el.isConnected) return;
-          BC.drawMd(answer.el, answer.text);
+          BC.drawMd(answer.el, answer.text, true);
           logEl.scrollTop = logEl.scrollHeight;
         });
       } else if (ev.type === "notice" && ev.key === "aside_declined") {
@@ -939,6 +956,7 @@
   function setBusy(on) {
     var was = busy;
     busy = on;
+    if (was !== on) document.dispatchEvent(new CustomEvent("huo:busy", { detail: !!on }));       // HX-82
     if (was !== on) showNow(on);
     // HX-59: it ended while he looks elsewhere. An old turn read again on opening ends at once: no sound.
     if (on && !was) { busyAt = Date.now(); if (window.HuoMore) window.HuoMore.forget(); }
@@ -1009,11 +1027,16 @@
     var names = files.map(function (f) { return "[" + f.name.replace(/\.pdf\.txt$/, ".pdf") + "]"; });
     return value.split("\n").filter(function (line) { return names.indexOf(line) < 0 && !/^\[\d+ image\(s\)\]$/.test(line); }).join("\n").trim();
   }
-  function userMessage(saved, goal, n, max, step, files) {
+  function userMessage(saved, goal, n, max, step, files, by) {
     var textShown = withoutNames(saved, files);
-    var auto = goal === "continue" || !!step;
+    var auto = goal === "continue" || !!step || !!by;
     if (!auto) lastOwnText = textShown;       // what "Switch to" carries to another agent (GN-116)
-    var box = add(el("article", "msg msg-user" + (auto ? " msg-auto" : "")));
+    var box = add(el("article", "msg msg-user" + (by ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
+    if (by) {                                 // HX-78: another agent's, not his: nothing to edit or go back to
+      var who = el("div", "msg-tag");
+      who.append(window.HuoIcon.el("bot"), T.by_msg.replace("{who}", by));
+      box.appendChild(who);
+    }
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
     if (step) box.appendChild(el("div", "msg-tag", T.step_title));
     var shown = goal === "continue" ? T.goal_continue.replace("{n}", n).replace("{max}", max)
@@ -1021,7 +1044,7 @@
     var bodyEl = el("div", "msg-body", shown);
     if (files && files.length) attachments.renderSent(box, files);
     if (shown || !(files && files.length)) box.appendChild(bodyEl);
-    if (!auto) BC.foldLong(bodyEl, shown, T);
+    if (!auto || by) BC.foldLong(bodyEl, by ? shown : BC.foldNotes(bodyEl, shown), T);
     if (!auto) {
       var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
       BC.attachCopyButton(meta, function () { return textShown; }, T);
@@ -1297,7 +1320,7 @@
   // draft waits in the queue and goes right after, as with "Compact first, then send".
   async function compactCold() {
     if (busy || attachments.busy()) return;
-    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs(), files = attachments.files();
+    var content = attachments.words(text.value.trim()), imgs = attachments.list(), docs = attachments.docs(), files = attachments.files();
     coldKept = true;
     closeChoice();
     setBusy(true);
@@ -1367,7 +1390,7 @@
 
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
-  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length || attachments.files().length); }
+  function hasDraft() { return !!(attachments.words(text.value.trim()) || attachments.list().length || attachments.docs().length || attachments.files().length); }
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
     if (charCount) charCount();
@@ -1429,7 +1452,7 @@
     items.forEach(function (item) {
       var row = el("div", "cc-queue-item");
       var shown = item.step ? (item.step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", item.text) : item.text;
-      var body = el("div", "cc-queue-text", shown);
+      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : "") + shown);
       if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
       row.appendChild(body);
       var actions = el("div", "cc-queue-actions");
@@ -1451,7 +1474,7 @@
       });
       // Editing takes the message back to the composer. Its images cannot come back, so no Edit
       // then; nor for the answer to a step, which is not something he wrote.
-      if (!item.attachments && !item.step) button(T.queue_edit, "", function () {
+      if (!item.attachments && !item.step && !item.by) button(T.queue_edit, "", function () {
         return queueApi(item.id, "remove").then(function (res) {
           renderQueue(res.queue);
           text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
@@ -1674,6 +1697,7 @@
     more = false;
     if (source) { source.close(); source = null; }
     closeAside();          // GN-164: a side question belongs to the chat it was asked from
+    if (outbox) outbox.leave();
     liveFork = null;
     // HX-60: one at work goes on in the background, as when he opens another from the list.
     if (chat && !busy && !helpers.running() && stays !== true) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
@@ -1805,6 +1829,7 @@
         if (m.meta === "continued-from") cameFrom = who;
         return;
       }
+      if (m.role === "system" && m.meta === "started-by") { startedLine(m.content); return; }
       if (m.role === "system" && m.meta === "continued-note") {
         hasNote = true;
         reviewedCard(m.content, !all.some(function (x) { return x.role === "user"; }));
@@ -1835,7 +1860,7 @@
         else if (stepped) {
           BC.settleStep(log, stepped[2], stepped[1], T);
           userMessage(m.content || "", "", 0, 0, stepped[1]);
-        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files).dataset.messageId = m.id;
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files, (/^by:(.+)$/.exec(m.meta || "") || [])[1]).dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
         if (workers.renderSaved(m) || pulls.renderSaved(m)) return;
@@ -1843,6 +1868,7 @@
         if (shifted) { slCard(shifted[1]); return; }
         // Where the context was compacted: "<tokens before> <tokens after>".
         var counts = (m.content || "").split(" ");
+        if (m.meta === "fresh") { foldSavedTurn(); toolsView.clear(); if (window.HuoFresh) window.HuoFresh.mark(); }          // HX-83
         if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
         // Why a goal ended: "<reason> <detail>".
         if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
@@ -1900,6 +1926,8 @@
       renderQueue(chat.queue);
       listen();
     }
+    if (outbox) outbox.here(draftKey(threadId), function () { ask(); });
+    if (th.live && th.live.alive) { /* it is listening already */ }
     else if (th.going_on) kept.follow();                     // HX-76: in a moment
     else if ((th.waiting || []).length) renderQueue({ items: th.waiting, held: true });
     if (th.live || log.querySelector(".helper-row")) helpers.look();       // HX-61: how long each took, and who is still at it
@@ -1968,7 +1996,8 @@
       if (th && th.title) header.setTitle(th.title);
       // HX-61: it went on by itself (a subagent in the background ended) after its stream was over.
       // The list may have been asked for before that: the conversation itself says how it is now.
-      if (!(th && th.at_work && chat && !busy && th.id === threadId)) return;
+      if (!(th && th.at_work && !busy && th.id === threadId)) return;
+      if (!chat) { kept.follow(); return; }              // HX-78: its agent was closed, and somebody else's message opened it again
       var its = chat;
       api("/api/agents/" + encodeURIComponent(its.id), null, "GET").then(function (info) {
         if (info.busy && chat === its && !busy) { setBusy(true); listen(); }
@@ -2026,7 +2055,7 @@
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
       // A worker request (AO-08) is drawn as its own card from what the server saved.
       var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
-      BC.drawMd(m.bubble.body, stepped.text);
+      BC.drawMd(m.bubble.body, stepped.text, !m.final);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
       if (m.text) {
@@ -2058,7 +2087,7 @@
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
-      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files);
+      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by);
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;
@@ -2309,10 +2338,17 @@
   }
   var stepOpts = { T: T, onAnswer: answerStep };
 
+  // HX-82: nobody answered: the message stays in the box and goes when Huo is back.
+  var outbox = window.HuoOutbox || null;
+  function waits(e, how) {
+    return !!outbox && outbox.lost(e) && outbox.hold(draftKey(threadId), function () { ask(how); },
+      attachments.list().length + attachments.docs().length + attachments.files().length);
+  }
+
   async function ask(how) {
     var other = !!(how && how.other), next = !!(how && how.next);
     if (window.HuoMore && window.HuoMore.holds()) return;
-    var content = text.value.trim();
+    var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs(), files = attachments.files();
     if ((!content && !imgs.length && !docs.length && !files.length) || attachments.busy()) return;
@@ -2322,14 +2358,17 @@
       else enqueue(content, imgs, docs, files, !!T.steers !== other, next);
       return;
     }
-    if (offerCompact(content, imgs, docs, files)) return;
+    var over = !!(threadId && window.HuoFresh && window.HuoFresh.armed());
+    if (!over && offerCompact(content, imgs, docs, files)) return;
     closeChoice();
     setBusy(true);
     try {
+      if (over) await startOver();
       await ensureChat();
       var said = {
         text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), goal: goalTurns || undefined,
         goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined };
+      if (outbox) said.once = outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length);
       try { await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said); } catch (e) {
         // HX-76: it closed after half an hour of silence, or Huo restarted. It opens again and takes it.
         if (e.status !== 404 || !threadId) throw e;
@@ -2337,6 +2376,7 @@
         await ensureChat();
         await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said);
       }
+      if (outbox) outbox.sent(draftKey(threadId));
       notes.reset();          // HX-06: what he left out, and the profile, were for this conversation
       goalTurns = 0;          // one message, one goal: the next message is ordinary again
       goalCheck = "";
@@ -2351,10 +2391,28 @@
     } catch (e) {
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
+      if (waits(e, how)) { setBusy(false); return; }
       note("warn", T.error + " " + e.message);
       if (e.status === 404) { forget(); lock(null); }
       setBusy(false);
     }
+  }
+
+  // HX-83: "/clear": its agent ends, and the message he is sending is the first of a new session.
+  async function startOver() {
+    var mine = view;
+    await api("/api/chat-threads/" + encodeURIComponent(threadId) + "/fresh");
+    if (mine !== view) throw left();
+    if (source) { source.close(); source = null; }
+    forget();
+    if (resumeSel) resumeSel.value = "";
+    current = null;
+    declinedBand = 0;
+    planView.set([]);
+    setCache(null);
+    retireLimit();
+    toolsView.clear();
+    window.HuoFresh.done();
   }
 
   // The agent is working: the message waits in the conversation's queue.
@@ -2363,15 +2421,17 @@
   function enqueue(content, imgs, docs, files, steer, next) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer,
+      once: outbox ? outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length) : undefined })
       .then(function (res) {
+        if (outbox) outbox.sent(draftKey(threadId));
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);
         if (next) { startAnother(); return; }
         // The turn ended in between and this message started the next one.
         if (!res.queued) { more = !!source; setBusy(true); listen(); }
       })
-      .catch(function (e) { note("warn", T.error + " " + e.message); })
+      .catch(function (e) { if (!waits(e, { next: next })) note("warn", T.error + " " + e.message); })
       .then(function () { enqueueing = false; syncSend(); });
   }
 

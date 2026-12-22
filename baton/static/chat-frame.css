@@ -109,6 +109,10 @@
 .paper-night .chat-column { max-width: calc(var(--chat-w) + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
 .paper-night .chat .chat-log { gap: 1rem; }
 .paper-night .msg-user { max-width: 80%; padding: .5rem .75rem; border: 0; border-radius: var(--radius); background: var(--bubble); font-size: var(--fs-base); line-height: 1.625; box-shadow: none; }
+/* HX-78: what another agent wrote is read as any message, on the side of the questions, with whose it is over it. */
+.paper-night .msg-user.msg-by { border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: var(--fs-base); }
+.msg-by .msg-tag { display: flex; align-items: center; gap: .35rem; margin-bottom: .25rem; font-weight: 500; color: var(--muted); }
+.by-start { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; } :is(.msg-by .msg-tag, .by-start) .icon { flex: none; width: 14px; height: 14px; }
 
 /* A turn's steps fold into one quiet line; while it runs, the line below says for how long. */
 .paper-night .ag-turn-fold { display: flex; align-items: center; gap: .3rem; width: 100%; margin: 0 0 .65rem; padding: .25rem 0 .55rem; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: none; font: 400 var(--fs-base)/1.5 var(--sans); color: var(--muted); }
@@ -178,6 +182,7 @@
   .paper-night .chat-sidebar { width: min(320px, 88vw); }
   .paper-night .chat .chat-topbar { padding: 0 .35rem; }
   .paper-night .chat-topbar :is(.space-trigger) { display: none; }
+  .lk-foot { gap: 0; padding-inline: .35rem; } .lk-foot > * { flex: 0 1 44px; min-width: 0; }
   .lk-icon, .lk-foot .theme-cycle { width: 44px; height: 44px; } .lk-search label { height: 44px; }
   .paper-night .chat-topbar-actions :is(.btn, .chat-menu-trigger), .paper-night .chat .chat-topbar .sidebar-toggle { min-width: 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; }
   .paper-night .composer-chips .cc-chip { height: 44px; min-height: 44px; } .paper-night .composer-chips .cc-icon-chip { min-width: 44px; justify-content: center; }
@@ -450,3 +455,46 @@
 .asks-drop { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .asks-drop:hover { background: var(--panel-2); color: var(--ink); } .asks-drop .icon { width: 15px; height: 15px; }
 @media (pointer: coarse) { .asks-drop { width: 44px; height: 44px; } .ag-perm-always .btn { min-height: 44px; } }
 @media (min-width: 960px) { .paper-night .composer-chips [data-cc-chip="mode"] { max-width: 20rem; } }
+
+/* HX-83: starting over in a conversation: what waits for his next message, and the line it leaves. */
+.fresh-bar, .read-bar { display: flex; align-items: center; gap: .5rem; margin: 0 0 .45rem; padding: .35rem .5rem .35rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: var(--fs-md); }
+.fresh-bar > .icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
+.fresh-bar p { flex: 1; min-width: 0; margin: 0; line-height: 1.4; }
+.fresh-bar strong { font-weight: 550; }
+.fresh-bar p span { color: var(--muted); }
+.fresh-line { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0; color: var(--muted); font-size: var(--fs-sm); }
+.fresh-line::before, .fresh-line::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+/* HX-83: reading aloud. The bar says what it does; the words are coloured where they are. */
+.read-bar { padding-left: .3rem; gap: .25rem; }
+.read-bar > span { flex: 1; min-width: 0; padding-left: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.read-bar button, .fresh-back { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .25rem; min-width: 28px; height: 28px; padding: 0 .4rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.read-bar button[hidden] { display: none; }
+.read-bar button:hover, .fresh-back:hover { background: var(--row-hover); color: var(--ink); }
+.read-bar .icon, .fresh-back .icon { width: 15px; height: 15px; }
+.read-how { font-variant-numeric: tabular-nums; } .read-how .icon { width: 12px; height: 12px; }
+.read-bar .read-jump, .read-bar .read-jump:hover { background: var(--accent-soft); color: var(--accent-text); }
+::highlight(huo-read) { background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+::highlight(huo-read-word) { background-color: color-mix(in srgb, var(--accent) 38%, transparent); }
+[data-reading] .msg-assistant:has([data-msg-read].is-on) .msg-body { cursor: pointer; }
+@media (pointer: coarse) { .read-bar button, .fresh-back { min-width: 44px; height: 40px; } }
+
+/* HX-83: an answer kept as a file. */
+.save-dialog form { display: grid; gap: .75rem; padding: 1.1rem; }
+.save-dialog h3, .save-dialog p { margin: 0; }
+.save-dialog label { display: grid; gap: .3rem; font-size: var(--fs-md); }
+.save-dialog .worker-dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
+
+/* HX-82: a row of the list moved aside with a finger. What it will do is under it, and fills when it is far enough. */
+.thread-item { position: relative; touch-action: pan-y; }
+.thread-item.is-swiping { overflow: clip; }
+.thread-item.is-swiping .thread-link { position: relative; background: var(--sidebar); box-shadow: 0 0 0 1rem var(--sidebar); }
+.thread-item.is-swiping .thread-act { visibility: hidden; }
+.thread-swipe { position: absolute; inset: 0; display: flex; align-items: center; gap: .45rem; padding: 0 1rem; border-radius: inherit; background: var(--row-hover); color: var(--muted); font-size: var(--fs-sm); font-weight: 550; }
+.thread-swipe.is-left { justify-content: flex-end; }
+.thread-swipe.is-sure { background: var(--accent-soft); color: var(--accent-text); }
+.thread-swipe .icon { width: 16px; height: 16px; }
+
+/* HX-82: a message that waits for the connection. */
+.outbox-bar { flex-wrap: wrap; } .outbox-bar p { flex: 1 1 14rem; } .outbox-bar .btn { flex: none; }
+@media (max-width: 599px) { .outbox-bar p { flex-basis: calc(100% - 2rem); } .outbox-bar .btn { flex: 1; justify-content: center; min-height: 44px; } }

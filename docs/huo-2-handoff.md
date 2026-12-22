@@ -728,6 +728,16 @@ without scripts); the form is written as a new task (HX-50) and waits folded onc
 buttons in one row; choosing OpenCode or a CLI shows only its own models (CSS `:has`); and the rules are behind "How they
 work". Nothing changes in when they run. Test: `tests/test_hx52_recurring_page.py`.
 
+## GN-238 | The same form sent twice
+
+T3 Code's C3, for the forms that start work: a new task, a debate and an objective (`routes/once.py`). Each page's form
+carries a mark; a second post with the same mark and the same content waits for the first and goes where that one went,
+with a line that says it was already sent. The same page with anything changed is another send, and a refused one is not
+kept. What was made is remembered for two days (`sent_forms`), so it also covers a restart in between.
+
+A new form that starts work takes `@once.post(router, path)` and a hidden `once` field. Merging is not here: GitHub
+already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

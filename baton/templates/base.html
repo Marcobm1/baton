@@ -297,7 +297,7 @@
 {% endif %}
 
   {% if code_stale() %}<a class="stale-code" href="/machines#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
-  <main>{% endif %}{% block main %}{% endblock %}{% if not live_only %}</main>
+  <main>{% if request is defined and request.query_params.get('already') == '1' %}<div class="notice small" role="status"><div class="notice-body"><p class="notice-text">{{ t.once_already }}</p></div></div>{% endif %}{% endif %}{% block main %}{% endblock %}{% if not live_only %}</main>
 
   {% if standalone_chat or nav == 'learn' %}
   <nav id="space-picker" class="side-nav space-picker" popover="auto" aria-label="{{ spaces_label }}">

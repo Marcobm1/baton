@@ -103,7 +103,7 @@
     </div>
     {% for error in choice_errors %}<p role="alert" class="warn">{{ error }}</p>{% endfor %}
     <form class="th-form" method="post" action="/townhall" data-th-form data-draft="townhall-new">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="once" value="{{ once() }}">
       {% if chat_origin %}<input type="hidden" name="from_thread" value="{{ chat_origin.id }}">{{ m.from_chat(chat_origin, t.cw_scope_debate) }}{% endif %}
 
       <div data-step="0">
@@ -249,7 +249,7 @@
     {% if orch_error %}<div class="orch-flash" role="alert" data-orch-create-error>{{ orch_error }}</div>{% endif %}
     {% if orch_workspaces %}
     <form class="th-form" method="post" action="/townhall/orchestrations" data-draft="orchestration-new"{% if orch_error %} data-draft-failed{% endif %}>
-      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="once" value="{{ once() }}">
       {% if chat_origin %}<input type="hidden" name="from_thread" value="{{ chat_origin.id }}">{{ m.from_chat(chat_origin, t.cw_scope_objective) }}{% endif %}
       <label for="or-goal">{{ t.or_objective }}</label>
       <textarea id="or-goal" name="goal" required maxlength="2000" placeholder="{{ t.or_goal_ph }}">{{ orch_form.goal if orch_form else '' }}</textarea>

@@ -41,6 +41,7 @@ from ..townhall_bridge import (
     total_seconds,
 )
 from ..sse import PING
+from . import once
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -384,7 +385,7 @@ async def townhall_page(request: Request, ctx: AppContext = CTX):
     return await render_townhall(request, ctx)
 
 
-@router.post("/townhall")
+@once.post(router, "/townhall")
 async def townhall_create(
     request: Request,
     csrf: str = Form(""),

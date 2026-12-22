@@ -26,7 +26,7 @@
 {% if work_pr_state == "open" %}<p class="small muted work-pr-note">{{ t.work_pr_open|format(work_pr_url) }}</p>
 {% elif work_pr_state %}{{ m.notice('warn', t['work_pr_' ~ work_pr_state]|format(work_pr_url)) }}{% endif %}
 <form method="post" action="/tasks" class="task-form" data-draft="task-new"{% if followup or status_task_id or work_pr %} data-draft-skip{% endif %}{% if error %} data-draft-failed{% endif %}>
-  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="once" value="{{ once() }}">
   {% if status_task_id %}<input type="hidden" name="status_project_id" value="{{ status_project_id }}"><input type="hidden" name="status_task_id" value="{{ status_task_id }}">{% endif %}
   {% if followup %}<input type="hidden" name="followup" value="{{ followup }}">{% endif %}
   {% if chat_origin %}<input type="hidden" name="from_thread" value="{{ chat_origin.id }}">{{ m.from_chat(chat_origin, t.cw_scope_task) }}{% endif %}

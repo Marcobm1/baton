@@ -122,6 +122,16 @@ object Phone {
         return JSONArray("[$said]").opt(0)?.toString()
     }
 
+    /** Waits until what the page is now is on the glass, and a little more for what it brings in afterwards. */
+    fun painted(page: Page) {
+        Thread.sleep(1500)
+        val done = CountDownLatch(1)
+        run.runOnMainSync {
+            page.view.postVisualStateCallback(1, object : android.webkit.WebView.VisualStateCallback() { override fun onComplete(id: Long) = done.countDown() })
+        }
+        done.await(10, TimeUnit.SECONDS)
+    }
+
     fun screen(run: () -> Unit) = this.run.runOnMainSync(run)
 
     // ------------------------------------------------------------------ the fake Huo

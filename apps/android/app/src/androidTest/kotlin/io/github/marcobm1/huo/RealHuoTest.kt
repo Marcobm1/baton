@@ -43,20 +43,24 @@ class RealHuoTest {
         phone.fresh(address = null)
         phone.start()
         phone.find(By.res(app.packageName, "address"))
+        Thread.sleep(1000)                                  // the bar's letters change colour little by little
         phone.photo("$mode-first-start")
 
         val page = signIn()
         phone.until("the page follows the phone") { phone.js(page, "matchMedia('(prefers-color-scheme: dark)').matches") == (mode == "dark").toString() }
         phone.screen { page.open("/chat") }
         phone.page("/chat")
+        phone.painted(page)
         phone.photo("$mode-new-conversation")
+        assertEquals("the page keeps clear of the line of gestures", "true", phone.js(page, "(() => { const e = document.body.appendChild(document.createElement('i')); " +
+            "e.style.cssText = 'position:fixed;height:env(safe-area-inset-bottom)'; const high = e.getBoundingClientRect().height; e.remove(); return high > 0; })()"))
         phone.js(page, "[...document.querySelectorAll('[data-sidebar-toggle]')].find((b) => b.offsetParent)?.click()")
         Thread.sleep(1200)
         phone.photo("$mode-list")
         val thread = phone.js(page, "document.querySelector('[data-thread-list] .thread-link').getAttribute('href')")!!
         phone.screen { page.open(thread) }
         phone.until("the conversation") { phone.js(page, "document.querySelectorAll('.msg-assistant').length") != "0" }
-        Thread.sleep(1500)
+        phone.painted(page)
         phone.photo("$mode-conversation")
         phone.js(page, "document.querySelector('[data-text]').focus()")
         phone.find(By.clazz("android.widget.EditText")).click()
@@ -82,7 +86,8 @@ class RealHuoTest {
 
     @Test fun the_session_is_kept_when_the_app_closes() {
         signIn()
-        phone.screen { phone.front<MainActivity>()!!.finishAndRemoveTask() }
+        val window = phone.front<MainActivity>()!!
+        phone.screen { window.finishAndRemoveTask() }
         phone.until("it is closed") { phone.resumed() == null }
         phone.start()
         val page = phone.page()
@@ -100,6 +105,7 @@ class RealHuoTest {
         phone.until("the words are in the box") { phone.js(page, "document.querySelector('[data-text]')?.value").orEmpty().contains("and a line") }
         assertTrue(phone.js(page, "document.querySelector('[data-text]').value")!!.startsWith("A page"))
         phone.until("and the file beside them") { phone.js(page, "document.body.innerText").orEmpty().contains("notes.md") }
+        phone.painted(page)
         phone.photo("light-shared")
         app.contentResolver.delete(file, null, null)
     }

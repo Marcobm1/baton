@@ -42,7 +42,7 @@ class FakeHuoTest {
     }
 
     @After fun end() {
-        Updater.on = BuildConfig.UPDATES
+        Updater.forget()
     }
 
     private fun allow() = phone.shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
@@ -240,7 +240,7 @@ class FakeHuoTest {
         val chooser = phone.run.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(one)), true)
         try {
             phone.screen { page.view.evaluateJavascript("document.getElementById('files').scrollIntoView()", null) }
-            phone.find(By.textContains("Choose files")).click()
+            phone.find(By.text(java.util.regex.Pattern.compile(".*choose file.*", java.util.regex.Pattern.CASE_INSENSITIVE))).click()
             phone.until("the page has the file") { phone.js(page, "got.join()") == "given.md:5" }
         } finally {
             phone.run.removeMonitor(chooser)

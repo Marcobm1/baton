@@ -48,7 +48,6 @@ class LastTest {
 
     /** Only asks through the VPN of Tunnel.java; the script reads whether the question went out. */
     @Test fun asks_through_a_vpn() {
-        phone.shell("logcat -c")
         try {
             Socket().use { it.connect(InetSocketAddress("100.100.100.100", 443), 4000) }
         } catch (_: IOException) {

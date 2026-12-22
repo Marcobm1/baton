@@ -87,9 +87,8 @@ outside)
   serve 8790 fake-huo python3 "$here/fake_huo.py" 8790 8791 "$apks/newer.apk"
 
   step "whether a VPN counts as the local network of Android 17"
-  adb root > /dev/null && sleep 3 && timeout 60 adb wait-for-device && wires
   adb shell appops set "$app.test" ACTIVATE_VPN allow
-  adb shell am start-foreground-service "$app.test/io.github.marcobm1.huo.Tunnel" || true
+  adb shell am start "$app.test/io.github.marcobm1.huo.Door"
   sleep 3
   tests LastTest#asks_through_a_vpn vpn || wrong "the question through a VPN was not made"
   adb logcat -d -s HuoTunnel | tee "$out/vpn-log.txt"

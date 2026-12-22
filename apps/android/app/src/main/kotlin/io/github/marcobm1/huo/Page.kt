@@ -115,6 +115,10 @@ class Page(private val activity: MainActivity, val address: Address, private val
 
     val link: String get() = address.link(view.url)
 
+    /** The last page of Huo it was at: what opens again if its process ends. */
+    var last = ""
+        private set
+
     fun close() {
         reply = null
         view.stopLoading()
@@ -160,7 +164,10 @@ class Page(private val activity: MainActivity, val address: Address, private val
             }
         }
 
-        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = screen.moved()
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            address.link(url).let { if (it.isNotEmpty()) last = it }
+            screen.moved()
+        }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return

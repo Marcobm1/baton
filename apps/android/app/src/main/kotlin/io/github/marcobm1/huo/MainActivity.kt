@@ -28,10 +28,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.graphics.Insets
 import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewCompat
 import io.github.marcobm1.huo.core.DeepLink
 import io.github.marcobm1.huo.core.Links
 import io.github.marcobm1.huo.core.Said
@@ -79,17 +81,31 @@ class MainActivity : ComponentActivity(), Screen {
         root.id = R.id.screen
         setContentView(root)
         paint()
-        // The page never goes under the bars, the camera's hole or the keyboard: the message box stays above it.
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val taken = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
-            view.setPadding(taken.left, taken.top, taken.right, taken.bottom)
-            WindowInsetsCompat.CONSUMED
-        }
+        val tells = (WebViewCompat.getCurrentWebViewPackage(this)?.versionName?.substringBefore('.')?.toIntOrNull() ?: 0) >= TELLS_THE_PAGE
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets -> clear(view, insets, tells) }
         onBackPressedDispatcher.addCallback(this, back)
         Updater.listen(told)
         wanted = Links.own(savedInstanceState?.getString(LINK))
         if (savedInstanceState == null) take(intent)
         if (page == null && (store.address != null || !asking)) begin()
+    }
+
+    /**
+     * The page never goes under the bars, the camera's hole or the keyboard: the message box stays above it. But for the
+     * line of gestures at the bottom: Huo's pages keep clear of it by themselves (`env(safe-area-inset-bottom)`), so their
+     * colour reaches the edge. What is taken here goes on as zero, not as "consumed": WebView would keep the last one.
+     */
+    private fun clear(view: View, insets: WindowInsetsCompat, tells: Boolean): WindowInsetsCompat {
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val keys = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val buttons = insets.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom
+        val left = if (tells && keys == 0 && buttons == 0) bars.bottom else 0
+        view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, keys) - left)
+        return WindowInsetsCompat.Builder(insets)
+            .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 0, 0, left))
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.NONE)
+            .setInsets(WindowInsetsCompat.Type.ime(), Insets.NONE)
+            .build()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -287,7 +303,7 @@ class MainActivity : ComponentActivity(), Screen {
         val now = SystemClock.elapsedRealtime()
         val twice = died != 0L && now - died < 30_000
         died = now
-        wanted = if (twice) "/" else old.link.ifEmpty { "/" }
+        wanted = if (twice) "/" else old.last.ifEmpty { "/" }
         begin(load = !twice)
         if (twice) silent(Health.DIED)
     }
@@ -369,6 +385,7 @@ class MainActivity : ComponentActivity(), Screen {
 
     companion object {
         const val LINK = "link"
+        private const val TELLS_THE_PAGE = 136          // the first WebView that tells a page of the phone's edges
 
         /** Another Huo: nothing of the one before stays, neither its session nor its notices. */
         fun change(activity: ComponentActivity, address: io.github.marcobm1.huo.core.Address) {

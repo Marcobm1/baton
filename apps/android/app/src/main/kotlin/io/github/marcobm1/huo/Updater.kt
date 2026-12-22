@@ -44,6 +44,13 @@ object Updater {
     fun listen(run: () -> Unit) { heard.add(run) }
     fun unlisten(run: () -> Unit) { heard.remove(run) }
 
+    /** As when the app starts. */
+    @VisibleForTesting fun forget() {
+        release = null
+        on = BuildConfig.UPDATES
+        now(if (on) State.CURRENT else State.OFF)
+    }
+
     private fun now(state: State, percent: Int = 0, error: String = "") {
         this.state = UpdateState(state, release?.version.orEmpty(), percent, error)
         Work.screen { heard.forEach { it() } }

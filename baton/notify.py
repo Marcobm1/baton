@@ -1173,6 +1173,17 @@ class Notifier:
         body = t["rt_paused_body"].format(title=template.title, reason=t.get(reason, reason))
         self.send_async(f"⏸️ {self.app_name} · {t['rt_paused_title']}", f"{body}\n{self.public_url or LOCAL_URL}/tasks/recurring#tpl-{template.id}", severity="bad")
 
+    def notify_flow(self, run: Any, line: Any) -> None:
+        """Hook for `Flows.on_waits` (HX-80): a run of a workflow asks him something, or it cannot go on alone."""
+        from .flow_runs import ASKING, in_words
+
+        if not self.configured or not self.notify_tasks or not self.preferences.allows_task("failed", ""):
+            return
+        t, asks = strings(self.lang), run.state == ASKING
+        said = str(line.more.get("text") or "")[:400] if asks else in_words(t, run.why)
+        self.send_async(f"{'❓' if asks else '⏸️'} {self.app_name} · {t['fl_told_asks' if asks else 'fl_told_paused']}",
+                        f"{run.name}: {said}\n{self.public_url or LOCAL_URL}/tasks/workflows?run={run.id}", severity="warn" if asks else "bad")
+
     def notify_interrupted(self, tasks: list[Any], continued: dict[str, Any] | None = None) -> None:
         """After a restart, the tasks `Runner.recover()` marked interrupted, in one message,
         with the ones TL-13 continued by itself (`continued`: interrupted id -> continuation)."""

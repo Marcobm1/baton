@@ -22,7 +22,9 @@
   <span class="needs-bar-text" data-needs-count data-one="{{ t.needs_you_one }}" data-fmt="{{ t.needs_you_new }}"></span>
   <button type="button" class="btn ghost small" data-needs-mark-all>{{ icon('check') }} {{ t.needs_mark_all }}</button>
 </div>
-{% if not tasks %}
+{# HX-80: a workflow that waits for him counts on this link too, and here it says which. #}
+{% for one in needs_flows() %}<div class="notice small" data-needs-key="{{ one.key }}"><div class="notice-body"><p class="notice-text"><a href="{{ one.href }}">{{ one.title }}</a></p></div></div>
+{% endfor %}{% if not tasks %}
 <div class="empty-state" data-empty-state="tasks">
   <span class="empty-icon" aria-hidden="true">{{ icon('tasks') }}</span>
   <h3 class="empty-title">{{ t.empty_tasks_title }}</h3>

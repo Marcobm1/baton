@@ -19,8 +19,8 @@ links:
 
 ## Done recently
 - 2026-12-22: LE-26: Readings in Learn: he gives a paper or a post, an agent explains it with quotes checked against its text, and it stays in the log
-- 2026-12-22: HX-88: Links of an answer with their menu, a part of it commented in his message, its Markdown, and each message says whether it is being sent or waits to be read
-- 2026-12-22: HX-87: OpenCode no longer runs the plugins and MCP servers that a folder brings; it still gets its AGENTS.md
+- 2026-12-22: HX-80: Workflows: a chain of steps (agent, saved command, question to him, condition, wait) that survives a restart, asks him, and begins by hand, at a time, when called or from a new issue or pull request
+- 2026-12-22: HX-79: a message or a task can go by itself at several times a day, every so often, once ("Send later") or when a program of yours calls its address
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -142,8 +142,8 @@ links:
 
 ## Log
 - 2026-12-22 (claude-code): LE-26: `learn_source.py`, `learn_log.py`, `routes/learn_log.py`, `learn-log.js`, three tables, `BATON_LEARN_READ_MODEL` and `_EFFORT`, optional `reads_for` in `course.yml`
-- 2026-12-22 (claude-code): HX-88: `static/chat-answers.js`; `chat_queue.py`, `chat-common.js`, `agents-chat.js`; `tests/test_hx88_answers.py`
-- 2026-12-22 (claude-code): HX-87: `agents.OPENCODE_ENV`, `chat_given.folder_piece`; `tests/test_hx87_opencode_folder.py`
-- 2026-12-22 (claude-code): HX-84: `static/capture.js`, `composer-menu.js`; `tests/test_hx84_capture.py`
+- 2026-12-22 (claude-code): HX-80: flows.py, flow_runs.py, routes/flow_steps.py, routes/flows.py, the page and its editor, kind flow and timing opened in Scheduled, docs/workflows.md, tests/test_hx80_flows.py
 - 2026-12-22 (claude-code): HX-79: recurring.py, recurring_when.py, hooks.py, routes/recurring.py, routes/recurring_chat.py, routes/hooks.py, recurring.html, recurring.js, chat-later.js; tests/test_hx79_scheduled.py
 - 2026-12-22 (claude-code): HX-68: baton/projects.py, project_sources.py, routes/chat_projects.py, static/projects.js; docs/chat-projects.md
+- 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.
+- 2026-12-22 (claude-code): HX-81: HX-81: shortcuts that can be changed, new keys, F6 between areas, Enter can start a line.

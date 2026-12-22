@@ -36,6 +36,7 @@ Setting `BATON_ACCESS_KEY` in `.env` enables session-cookie authentication via a
 - **Sign out every other device (GN-154):** see [below](#sign-out-every-other-device-gn-154-2026-12-07).
 - **Read-only API tokens (GN-205):** a request with `Authorization: Bearer` is judged only by the read-only tokens (hash stored, created and revoked on /machines): `GET` on `/api/projects`, `/api/quotas`, `/api/machines` and `/api/alerts`, and `401` for everything else, public routes included. Machine heartbeats keep their own tokens. See [api-tokens.md](api-tokens.md).
 - **The address of a recurring template (HX-79):** `POST /api/hooks/<8 hex digits>`, that path exactly, passes without a session; its route asks for the secret of that template or a signature made with it. Off until he makes the secret. See [recurring-tasks.md](recurring-tasks.md#called-from-outside).
+- **Workflows (HX-80):** data, never code. A step's agent is always in its container, a command is only one he saved, and in a run that began with somebody else's words no command runs without his press (from a fork, never). See [workflows.md](workflows.md#what-holds-it).
 - **Separate login CSRF + Origin check + rate limiter:** `/login` uses its own CSRF token (never exposing the authenticated form CSRF token) and throttles repeated failed attempts (`429 Too Many Requests` after 10 failures within 60 seconds).
 
 ### Why `Tailscale-User-Login` is NOT trusted on `127.0.0.1`

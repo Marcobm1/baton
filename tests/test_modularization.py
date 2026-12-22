@@ -26,7 +26,7 @@ def test_runner_and_web_modular_exports():
     assert callable(review_merge.finish_pr)
     assert callable(review_merge.wait_for_tests)
     assert callable(review_merge.run_review)
-    assert len(routes.ROUTERS) == 37   # Includes the addresses of the scheduled (HX-79), the MCP servers (HX-69), dictation (HX-64), the projects of the chat (HX-68), other agents (HX-78), the devices (HX-77), the settings (HX-75), the daily workspace, pull requests (HX-66) and the one a chat follows (HX-67), the agents of this computer (HX-74), Learn (LE-02), today's session (LE-20), Recurring (TL-16), Shift left (SL), Work (HX-04), Compare (HX-06) Race (AO-15) and Copies (HX-39) routers.
+    assert len(routes.ROUTERS) == 39   # Includes the readings (LE-26), the flows (HX-80), the addresses of the scheduled (HX-79), the MCP servers (HX-69), dictation (HX-64), the projects of the chat (HX-68), other agents (HX-78), the devices (HX-77), the settings (HX-75), the daily workspace, pull requests (HX-66) and the one a chat follows (HX-67), the agents of this computer (HX-74), Learn (LE-02), today's session (LE-20), Recurring (TL-16), Shift left (SL), Work (HX-04), Compare (HX-06) Race (AO-15) and Copies (HX-39) routers.
     assert routes.ROUTERS.count(routes.workspace.router) == 1
 
 

@@ -536,6 +536,7 @@ to these IDs; agents do not need to read it.
   ([why](learning.md#review-queue-le-09-2026-12-13)).
 - [x] [HX-82] 2026-12-22 On the phone: messages that wait for the connection, rows moved with a finger, screen and vibration
 - [x] [HX-79] 2026-12-22 Scheduled: messages to a conversation, every so often, once, and when another program calls
+- [x] [HX-80] 2026-12-22 Workflows he writes
 - [x] [HX-69] 2026-12-22 One list of MCP servers for every agent
 - [x] [HX-85] 2026-12-22 Share files and pictures from another app to a chat or a task
 - [x] [LE-24] 2026-12-22 A helper on each part: explains with the text, hints at what is pending (after: LE-14, LE-08)

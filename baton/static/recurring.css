@@ -1,6 +1,6 @@
 /* HX-52, HX-79: Scheduled. Each one is a row with its switch and its menu, as in T3 Code's settings; the form is the new
    task's box with small buttons under it. What shows in the form comes from the chosen buttons, so it works without scripts. */
-.rt-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; } :is(.rt-head, .recurring-list, .rt-new) { max-width: 56rem; }
+.rt-head { display: flex; align-items: center; gap: .5rem 1rem; } .rt-head > .btn { margin-left: auto; } :is(.rt-head, .recurring-list, .rt-new) { max-width: 56rem; }
 .rt-head .icon, .rt-row .btn .icon { width: 14px; height: 14px; } .recurring-intro { max-width: 46rem; margin: 0 0 .4rem; }
 
 /* ---- the list ---- */
@@ -48,9 +48,11 @@
 .rt-bar { display: flex; gap: .5rem; }
 
 /* What belongs to the other choice is not there. */
-.rt-form:has([name="kind"][value="chat"]:checked) :is(.is-task, option[value="local"]), .rt-form:has([name="kind"][value="task"]:checked) .is-chat { display: none; }
+.rt-form:has([name="kind"][value="chat"]:checked) :is(.is-task, .is-flow, option[value="local"]), .rt-form:has([name="kind"][value="task"]:checked) :is(.is-chat, .is-flow), .rt-form:has([name="kind"][value="flow"]:checked) :is(.is-chat, .is-task, .is-new, .rt-check) { display: none; }
+/* Only a workflow begins when something is opened on GitHub. */
+.rt-form:not(:has([name="kind"][value="flow"]:checked)) .rt-choice label:has([value="opened"]), .rt-form:not(:has([name="timing"][value="opened"]:checked)) .on-opened:not(.on-hook), .rt-form:has([name="timing"][value="opened"]:checked) :is(.is-called, .not-hook) { display: none; }
 .rt-form:not(:has([name="timing"][value="days"]:checked)) .on-days:not(.on-every), .rt-form:not(:has([name="timing"][value="every"]:checked)) .on-every:not(.on-days), .rt-form:not(:has([name="timing"]:is([value="days"], [value="every"]):checked)) .on-days.on-every { display: none; }
-.rt-form:not(:has([name="timing"][value="once"]:checked)) .on-once, .rt-form:has([name="timing"][value="once"]:checked) .not-once, .rt-form:not(:has([name="timing"][value="hook"]:checked)) .on-hook, .rt-form:has([name="timing"][value="hook"]:checked) .not-hook { display: none; }
+.rt-form:not(:has([name="timing"][value="once"]:checked)) .on-once, .rt-form:has([name="timing"][value="once"]:checked) .not-once, .rt-form:not(:has([name="timing"]:is([value="hook"], [value="opened"]):checked)) .on-hook, .rt-form:has([name="timing"][value="hook"]:checked) .not-hook { display: none; }
 /* A conversation that goes on has its own project, agent and model; what it asks matters only when others call. */
 .rt-form:has([name="kind"][value="chat"]:checked):has([name="thread"] option:not([value=""]):checked) .is-new, .rt-form:not(:has([name="timing"][value="hook"]:checked)):has([name="thread"] option:not([value=""]):checked) .rt-asks, .rt-form:not(:has([name="thread"] option:not([value=""]):checked)) .rt-asks .rt-hint { display: none; }
 .rt-form:has([name="agent"] option:not([value="opencode"]):checked) .rt-oc, .rt-form:has([name="agent"] option:is([value="opencode"], [value="local"]):checked) .rt-cli { display: none; }
@@ -61,3 +63,9 @@
   .paper-night main .rt-row :is(input, select) { min-height: 44px; font-size: 16px; } .rt-choice > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .rt-choice span { min-height: 44px; padding: 0 .4rem; text-align: center; } .rt-form .recurring-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); } .recurring-days label { min-width: 0; min-height: 44px; padding: 0; } .rt-x { width: 44px; height: 44px; } .rt-form .rt-on { min-height: 44px; margin-top: 1.3rem; } .recurring-history summary { padding: .7rem 0; }
 }
 @media (prefers-reduced-motion: reduce) { .rt-switch > span, .rt-on input { transition: none; } }
+
+/* ---- the two pages of Scheduled (HX-80) ---- */
+.rt-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm); background: var(--row-hover); }
+.rt-tabs a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 .7rem; border-radius: var(--radius-xs); color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); text-decoration: none; white-space: nowrap; }
+.rt-tabs a:hover { color: var(--ink); } .rt-tabs a[aria-current] { background: var(--raised); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font-weight: 500; }
+@media (max-width: 899px) { .rt-head { flex-wrap: wrap; } .rt-tabs a { min-height: 40px; } }

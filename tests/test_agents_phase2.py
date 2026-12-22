@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 import time
+import traceback
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -36,7 +38,22 @@ def _wait(check, seconds: float = 15.0):
         if check():
             return
         time.sleep(0.03)
-    raise AssertionError("timed out waiting for condition")
+    raise AssertionError("timed out waiting for condition" + _stuck(check))
+
+
+def _stuck(check) -> str:
+    """Where each thread is and what the chats of `check` last said: a wait that fails once in hundreds of runs, and
+    only in CI, leaves nothing else to look at."""
+    names, out = {t.ident: t.name for t in threading.enumerate()}, [""]
+    for ident, frame in sys._current_frames().items():
+        if ident != threading.get_ident():
+            out.append(f"{names.get(ident, ident)}: " + " > ".join(f"{Path(at.filename).name}:{at.lineno} {at.name}" for at in traceback.extract_stack(frame)[-8:]))
+    for cell in getattr(check, "__closure__", None) or ():
+        chat = cell.cell_contents
+        if isinstance(getattr(chat, "events", None), list):
+            out.append(f"chat: busy={getattr(chat, 'busy', None)} alive={getattr(chat, 'alive', None)} queue={getattr(chat, 'queue', None)!r:.300}")
+            out += [f"  {json.dumps(event, default=str)[:300]}" for event in chat.events[-15:]]
+    return "\n".join(out)
 
 
 def _events(client: TestClient, cid: str) -> list[dict]:

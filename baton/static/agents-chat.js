@@ -860,7 +860,7 @@
     context = info ? info.context || null : null;
     renderContext();
     if (!info) setCache(null); else setCache(info.cache);
-    renderGoal(info ? info.goal : null);
+    renderGoal(info ? info.goal : threadId ? goalSeen : null);      // HX-92: its agent closed; the goal waits all the same
   }
   // A new model or effort for a running conversation (GN-46). It is asked between
   // turns; the agent switches and says what is now in force, and the line it adds
@@ -993,9 +993,12 @@
     return T[key].replace("{name}", name).replace("{turn}", r.turn)
       .replace("{code}", r.exit_code === null || r.exit_code === undefined ? "-" : r.exit_code);
   }
+  var goalSeen = null, goalOpen = false;
   function renderGoal(goal) {
     var box = $("[data-goal]");
     if (!box) return;
+    if (!goal || !goalSeen || goal.objective !== goalSeen.objective) goalOpen = false;
+    goalSeen = goal || null;
     // HX-92: one he paused, or that stopped before it was met, stays here to go on with it.
     var active = !!(chat && goal && goal.state === "active"), waits = !!goal && !active && !goal.quiet
       && (goal.state === "paused" || goal.state === "ended" && ["done", "met", "ended"].indexOf(goal.reason) < 0);
@@ -1005,7 +1008,14 @@
     if (box.hidden) return;
     box.appendChild(el("span", "cc-goal-label", active ? T.goal : goal.state === "paused" ? T.goal_paused : T.goal_stopped));
     box.appendChild(el("span", "cc-goal-count", T.goal_count.replace("{n}", goal.used).replace("{max}", goal.max)));
-    box.appendChild(el("span", "cc-goal-text", goal.objective));
+    // A long one is cut: a press shows it whole.
+    var words = el("button", "cc-goal-text");
+    words.appendChild(el("span", "", goal.objective));
+    words.type = "button";
+    words.title = T.goal_whole;
+    words.setAttribute("aria-expanded", String(goalOpen));
+    words.addEventListener("click", function () { goalOpen = !goalOpen; words.setAttribute("aria-expanded", String(goalOpen)); });
+    box.appendChild(words);
     if (goal.check) {
       var r = goal.result, tone = goal.checking || !r ? "" : r.outcome === "pass" ? " is-good" : " is-bad";
       box.appendChild(el("span", "cc-goal-check" + tone, goalResultText(goal)));
@@ -1021,7 +1031,13 @@
     }
     function tell(what) {
       return api(chat ? "/api/agents/" + encodeURIComponent(chat.id) + "/goal/" + what
-        : "/api/agents/threads/" + encodeURIComponent(threadId) + "/goal/stop").then(function (info) { renderGoal(info.goal); });
+        : "/api/agents/threads/" + encodeURIComponent(threadId) + "/goal/stop").then(function (info) { renderGoal(info.goal); })
+        .catch(function (e) {
+          // It closed after half an hour of silence, and nothing here said so.
+          if (e.status !== 404 || !chat || !threadId || what === "pause") throw e;
+          forget();
+          return what === "stop" ? tell(what) : ensureChat().then(function () { return tell(what); });
+        });
     }
     if (active) button(T.goal_pause, function () { return tell("pause"); });
     else button(T.goal_go_on, async function () {

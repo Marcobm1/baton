@@ -214,12 +214,13 @@ class GoalState:
         with self.cond:   # type: ignore[attr-defined]
             if not self._goal_active():
                 return False
-            self.goal["state"] = "paused"
+            self.goal.update(state="paused", checking=False)      # a check that is running ends for nobody
         self._goal_changed()
         return True
 
-    def resume_goal(self) -> None:
-        """Go on with one he paused or that stopped before it was met."""
+    def resume_goal(self, wrap: Callable[[str], str] = str) -> bool:
+        """Go on with one he paused or that stopped before it was met. False: the turn that was running when he
+        paused it still is. `wrap` puts before the message what an agent that has just started must know."""
         with self.cond:   # type: ignore[attr-defined]
             if not self.alive:   # type: ignore[attr-defined]
                 raise GoalError("ag_err_closed")
@@ -230,24 +231,26 @@ class GoalState:
             if not running and (self.busy or self.queue):   # type: ignore[attr-defined]
                 raise GoalError("goal_err_busy")
             before = dict(goal)
-            goal.update(state="active", reason="", detail="", checking=False, used=goal["used"] if running else 1)
+            goal.update(state="active", reason="", detail="", checking=running and self._goal_checking, used=goal["used"] if running else 1)
             self._goal_checked = None
             self._goal_memo = {"output": "", "same": 0, "files": self._goal_memo.get("files"), "idle": 0}
             self._goal_changed()
-        if running:                                  # the turn that was running when he paused it still is
-            return
+        if running:
+            return False
         text = AGAIN.format(objective=goal["objective"]) + continue_text(1, goal["max"])
         try:
-            self.prompt(text, note=f"1/{goal['max']}", goal="continue", n=1, max=goal["max"])   # type: ignore[attr-defined]
+            # `queued`: nobody saves it when it is sent, as with the other automatic ones.
+            self.prompt(wrap(text), note=f"1/{goal['max']}", queued=True, goal="continue", n=1, max=goal["max"])   # type: ignore[attr-defined]
         except RuntimeError:
             self.goal = before
             self._goal_changed()
             raise
+        return True
 
     def clear_goal(self) -> None:
         """He wants no more of it: neither to go on nor to see it."""
         if not self.stop_goal("ended") and self.goal:
-            self.goal.update(state="ended", reason="ended")
+            self.goal.update(state="ended", reason="ended", detail="")
             self.emit("goal", **self.goal, quiet=True)   # type: ignore[attr-defined]
 
     def restore_goal(self, goal: dict[str, Any] | None) -> None:

@@ -571,7 +571,10 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-goal[hidden] { display: none; }
 .cc-goal-label { font-weight: 620; color: var(--ink); }
 .cc-goal-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.cc-goal-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.cc-goal.is-waiting { border-color: var(--line); background: var(--panel); }
+.cc-goal-text { flex: 1; min-width: 0; color: var(--ink); font: inherit; text-align: start; background: none; border: 0; padding: .15rem 0; cursor: pointer; }
+.cc-goal-text > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-goal-text[aria-expanded="true"] > span { white-space: normal; overflow-wrap: anywhere; }
 .cc-goal-check { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cc-goal-check.is-good { color: var(--ok); }
 .cc-goal-check.is-bad { color: var(--bad); }
@@ -857,6 +860,10 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .cc-pop-opt, .cc-pop-mode, .cc-pop-tab { min-height: 44px; }
   .scroll-bottom { min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
   .cc-goal-end, .cc-plan-line { min-height: 44px; }
+  .cc-goal { flex-wrap: wrap; gap: .1rem .55rem; padding-block: .3rem; }
+  .cc-goal-text { flex-basis: 100%; order: 1; min-height: 32px; }
+  .cc-goal-count { margin-inline-end: auto; }
+  .cc-goal-check { order: 2; }
   .attach-doc-insert, .cc-count-doc { min-height: 44px; }
   .worker-form .worker-actions button { min-height: 44px; }
 }

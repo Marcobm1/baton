@@ -658,7 +658,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
                 "goal_end_done", "goal_end_blocked", "goal_end_cap", "goal_end_message", "goal_end_stopped",
                 "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed",
-                "goal_end_step", "goal_paused", "goal_stopped", "goal_pause", "goal_go_on",      # HX-92
+                "goal_end_step", "goal_paused", "goal_stopped", "goal_pause", "goal_go_on", "goal_whole",      # HX-92
                 # AO-13: a goal that ends on a named check.
                 "goal_check_title", "goal_check_none", "goal_check_help", "goal_chip_check", "goal_check_running",
                 "goal_check_waiting", "goal_check_pass", "goal_check_fail", "goal_check_error",
@@ -1628,6 +1628,43 @@ async def _prompt(ctx: AppContext, chat: Any, body: dict) -> JSONResponse:
     return JSONResponse({**_chat_payload(chat), "queued": outcome in ("queued", "steered"), "steered": outcome == "steered"}, status_code=202)
 
 
+async def _with_start(ctx: AppContext, chat: Any, text: str, choice: chat_given.Choice) -> tuple[str, list[chat_given.Piece]]:
+    """`text` with what its agent does not know yet: his notes and the folder's, with the first message of a session, and
+    what was said before it."""
+    first, pieces = not getattr(chat, "_notes_sent", True), []
+    if first:
+        # Only what the owner saved himself is in the block; the page shows his message without it.
+        key, label = getattr(chat, "_notes_folder", ("", ""))
+        block = await asyncio.to_thread(ctx.notes.block, key, label, skip=choice.skip, profile=choice.profile) if choice.notes else ""
+        text = f"{block}\n\n{text}" if block else text
+        pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, choice)
+        said = await asyncio.to_thread(chat_given.folder_piece, Path(chat.folder), chat.agent)
+        if said:
+            pieces.append(said)
+            text = f"{said.text}\n\n{text}"
+    carry = getattr(chat, "_carry", "")
+    if first and carry:
+        pieces.append(chat_given.Piece(chat_given.BEFORE, carry, True, "", getattr(chat, "_carry_from", ""),
+                                       getattr(chat, "_carry_kind", "conversation")))
+    if carry:
+        # A new session after a change of mode (GN-46): what was said before, once.
+        text = f"{carry}\n\n{text}"
+    if first and getattr(chat, "steps_in_prompt", False):
+        # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
+        text = f"{text}\n\n{getattr(chat, 'hint', worker_requests.CHAT_HINT)}"
+    return text, pieces
+
+
+async def _start_went(ctx: AppContext, chat: Any, first: bool, pieces: list[chat_given.Piece]) -> None:
+    """Its agent has it: with the notes or, if the owner turned them off, without, never later."""
+    chat._notes_sent, chat._carry = True, ""
+    tid = getattr(chat, "_thread_id", "")
+    if tid and first:
+        # HX-06: what went with it, as it was; his notes may change tomorrow.
+        pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
+        await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
+
+
 async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: dict | None = None, given: str = "") -> str:
     """Send a message and save it: "started", "queued" or "steered". `by`: another agent's name (HX-78). Its agent
     is told so, and it is no command of its own, even if it looks like one. `sched` (HX-79): the recurring template
@@ -1664,28 +1701,9 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
     # before his first one (notes, an earlier conversation) waits for the next.
     command = not cap and not by and not given and chat.is_command(clean) if hasattr(chat, "is_command") else False
     first = not getattr(chat, "_notes_sent", True) and not command
-    choice = chat_given.choice(body.get("notes"))
     pieces: list[chat_given.Piece] = []
-    if first:
-        # Only what the owner saved himself is in the block; the page shows his message without it.
-        key, label = getattr(chat, "_notes_folder", ("", ""))
-        block = await asyncio.to_thread(ctx.notes.block, key, label, skip=choice.skip, profile=choice.profile) if choice.notes else ""
-        prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
-        pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, choice)
-        said = await asyncio.to_thread(chat_given.folder_piece, Path(chat.folder), chat.agent)
-        if said:
-            pieces.append(said)
-            prompt_text = f"{said.text}\n\n{prompt_text}"
-    carry = "" if command else getattr(chat, "_carry", "")
-    if first and carry:
-        pieces.append(chat_given.Piece(chat_given.BEFORE, carry, True, "", getattr(chat, "_carry_from", ""),
-                                       getattr(chat, "_carry_kind", "conversation")))
-    if carry:
-        # A new session after a change of mode (GN-46): what was said before, once.
-        prompt_text = f"{carry}\n\n{prompt_text}"
-    if first and getattr(chat, "steps_in_prompt", False):
-        # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
-        prompt_text = f"{prompt_text}\n\n{getattr(chat, 'hint', worker_requests.CHAT_HINT)}"
+    if not command:
+        prompt_text, pieces = await _with_start(ctx, chat, prompt_text, chat_given.choice(body.get("notes")))
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents or file_paths:
         named = [d.name for d in documents] + [chat_files.shown_name(p.name) for p in file_paths]
@@ -1710,13 +1728,8 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
         except (ChatError, QueueError, GoalError) as exc:
             raise _agent_error(ctx, exc) from exc
         if not command:
-            chat._notes_sent = True   # with the notes or, if the owner turned them off, without: never later
-            chat._carry = ""
+            await _start_went(ctx, chat, first, pieces)
         tid = getattr(chat, "_thread_id", "")
-        if tid and first:
-            # HX-06: what went with it, as it was; his notes may change tomorrow.
-            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
-            await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
         if tid and outcome == "started":
             await asyncio.to_thread(_sync_agent_thread, ctx, chat)         # what came before it, first
             await asyncio.to_thread(
@@ -2194,6 +2207,7 @@ async def agents_goal_stop(request: Request, chat_id: str, ctx: AppContext = CTX
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
     await asyncio.to_thread(chat.clear_goal)
+    await asyncio.to_thread(_sync_agent_thread, ctx, chat)
     return JSONResponse(_chat_payload(chat))
 
 
@@ -2201,6 +2215,9 @@ async def agents_goal_stop(request: Request, chat_id: str, ctx: AppContext = CTX
 async def thread_goal_stop(request: Request, thread_id: str, ctx: AppContext = CTX):
     """HX-92: he wants no more of a goal whose agent is closed."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if chat is not None:                                  # he opened it again somewhere else
+        return await agents_goal_stop(request, chat.id, ctx)
     await asyncio.to_thread(ctx.chat_history.set_goal, thread_id, "")
     return JSONResponse({"goal": None})
 
@@ -2214,9 +2231,17 @@ async def agents_goal_pause(request: Request, chat_id: str, action: Literal["pau
         chat.goal_check = goal_check.runner(ctx.task_checks, ctx.settings.data_dir, chat._notes_folder[0], chat.folder)
         chat.goal_files = lambda folder=chat.folder: goal_check.fingerprint(folder)
     try:
-        await asyncio.to_thread(chat.pause_goal if action == "pause" else chat.resume_goal)
+        if action == "pause":
+            await asyncio.to_thread(chat.pause_goal)
+        else:
+            # Its agent may have started again since, and know nothing: the message takes what his would.
+            first, mark = not getattr(chat, "_notes_sent", True), "\0"
+            around, pieces = await _with_start(ctx, chat, mark, chat_given.Choice())
+            if await asyncio.to_thread(chat.resume_goal, lambda text: around.replace(mark, text)):
+                await _start_went(ctx, chat, first, pieces)
     except (GoalError, ChatError) as exc:
         raise _agent_error(ctx, exc) from exc
+    await asyncio.to_thread(_sync_agent_thread, ctx, chat)
     return JSONResponse(_chat_payload(chat))
 
 

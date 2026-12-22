@@ -91,7 +91,7 @@ def test_a_switch_is_saved_when_it_is_pressed(chromium, tmp_path, width):
         page.on("pageerror", lambda e: faults.append(str(e)))
         page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/machines")
         row = page.locator("#restart-continue")
-        switch = row.get_by_role("switch", name="Continue interrupted tasks after a restart")
+        switch = row.get_by_role("switch", name="Go on with interrupted tasks and chats after a restart")
         expect(switch).to_be_checked()
         expect(row.locator("[data-save]")).to_be_hidden()
         switch.click()

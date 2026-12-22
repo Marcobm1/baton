@@ -126,6 +126,8 @@ def prompt(sid, text):
         workers_told.append(1)
         text = (text[:told.start()] + text[told.end():]).strip()
     history.append(text)
+    # What was said before goes first (HX-83): the order is what he writes now, the echo is all of it.
+    everything, text = text, re.sub(r"<earlier-conversation>.*</earlier-conversation>\n*", "", text, flags=re.DOTALL)
     words = text.split(" ", 2)
     if text == "/compact":
         return {"stopReason": "end_turn"}
@@ -214,9 +216,9 @@ def prompt(sid, text):
         leaked = sorted(k for k in os.environ if k.startswith("BATON_") or k == "GITHUB_TOKEN")
         say(sid, "leaked: " + (",".join(leaked) or "none"))
     else:
-        previous = history[-2] if len(history) > 1 else "-"
+        previous = re.sub(r"<earlier-conversation>.*</earlier-conversation>\n*", "", history[-2], flags=re.DOTALL) if len(history) > 1 else "-"
         update(sid, sessionUpdate="agent_thought_chunk", content={"type": "text", "text": "hmm"})
-        say(sid, f"turn {len(history)}: {text} (previous: {previous}, model {state['model']},"
+        say(sid, f"turn {len(history)}: {everything} (previous: {previous}, model {state['model']},"
                  f" effort {state[EFFORT]}, mode {state['mode']})")
         wanted = re.search(r"(finish|blocked) in (\d+)", text) if "<goal-rules>" in text else None
         if wanted:

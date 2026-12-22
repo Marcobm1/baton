@@ -154,7 +154,7 @@ def test_reading_aloud_has_a_bar_and_shows_where_it_is(chromium, server, width):
         assert page.evaluate("said[0].text") == "parte al final."
         bar.get_by_role("button", name="Parar la lectura").click()
         expect(bar).to_have_count(0)
-        assert page.evaluate("[CSS.highlights.get('huo-read').size, document.documentElement.hasAttribute('data-reading')]") == [0, False]
+        assert page.evaluate("[CSS.highlights.size, document.documentElement.hasAttribute('data-reading')]") == [0, False]
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.faults == []
     finally:
         context.close()

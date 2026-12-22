@@ -3910,6 +3910,7 @@ STRINGS = {
         "own_chat_tidy_never": "Nunca", "own_chat_tidy_7": "A los 7 días", "own_chat_tidy_14": "A los 14 días",
         "own_chat_tidy_30": "A los 30 días", "own_chat_tidy_90": "A los 90 días",
         "keys_recent": "Conversaciones recientes (mantén Alt)", "keys_key_left": "º",
+        "own_chat_names_hint": "Un modelo pequeño lee el primer mensaje y la primera respuesta y escribe un nombre corto. Usa tus modelos para textos cortos; no toca los que escribes tú.",
         "wreq_result_note": "Resultado del worker: {title}", "wreq_needs": "Petición de worker",
         "needs_ask_approval": "Permiso", "needs_ask_question": "Pregunta",
         "wreq_also_cancel": "Cancelar también %s workers", "wreq_also_cancel_one": "Cancelar también 1 worker",

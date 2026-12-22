@@ -535,3 +535,5 @@ to these IDs; agents do not need to read it.
 - [x] [LE-23] 2026-12-22 Review boxes of 90 and 180 days, and the cards that had left come back (after: LE-09)
   ([why](learning.md#review-queue-le-09-2026-12-13)).
 - [x] [HX-82] 2026-12-22 On the phone: messages that wait for the connection, rows moved with a finger, screen and vibration
+- [x] [LE-24] 2026-12-22 A helper on each part: explains with the text, hints at what is pending (after: LE-14, LE-08)
+  ([what it knows and what is checked](learning.md#the-helper-le-24-2026-12-22)).

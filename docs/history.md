@@ -1037,6 +1037,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: LE-24: a helper on each part in Learn: it explains with the text at hand, gives hints for what is pending, and shows the sentence it leans on
+- 2026-12-22: LE-19 and LE-23: a message a day when today's session in Learn is waiting; what he learned comes back after 90 and 180 days
+- 2026-12-22: LE-20: Learn starts with today's session: five questions in about five minutes, with an end, "I don't know", and where to read each answer
 - 2026-12-22: HX-81: Settings → Keyboard shortcuts: press one and then the new keys; new ones for pinning, archiving, renaming, effort, tabs and the first nine; F6 between areas; Enter can start a line.
 - 2026-12-22: HX-82: A message sent with no connection goes by itself when it is back, and never twice; a conversation is archived or pinned with a swipe; the screen can stay on while an agent works; a short vibration when it ends or needs him
 - 2026-12-22: HX-83: Read aloud has a bar (pause, speed, voice), colours the word it is at and goes on from a pressed one; /clear starts a new session in the same chat; an answer is saved as a file; a table goes as a picture or for a chat
@@ -1126,6 +1129,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): LE-24: `learn_help.py`, `learn-help.js`, table `learn_help`, `BATON_LEARN_HELP_MODEL` and `_EFFORT`, optional `reader` in `course.yml`
+- 2026-12-22 (claude-code): tests: since #514 a PC that may not make links skipped every test, before each self-update too; now only those about links (`_skipping_symlink`)
+- 2026-12-22 (claude-code): LE-19, LE-23: `learn_reminder.py`, `learn` and `learn_at` in the notification preferences, `INTERVALS` up to 180 days
+- 2026-12-22 (claude-code): LE-20: `learn_session.py`, `routes/learn_session.py`, table `learn_sessions`, column `learn_answers.session`; tasks LE-21 to LE-23
+- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
 - 2026-12-22 (claude-code): HX-78: `baton thread`, `baton mcp`, `outside.py`, `routes/outside.py`, tokens with a scope of their own, limits and the section in Settings
 - 2026-12-22 (claude-code): HX-82: chat-outbox.js, chat-swipe.js, phone.js, routes/once.py, docs/on-the-phone.md
 - 2026-12-22 (claude-code): HX-83: chat_fresh.py, chat-read.js, chat-fresh.js, chat-save.js, docs/reading-aloud.md; Gemini and OpenCode remember a conversation that is taken up again

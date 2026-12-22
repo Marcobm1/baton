@@ -1470,6 +1470,7 @@
     threadId = "";
     drafts.switchTo(draftKey(""));
     header.setThread("", "");
+    document.dispatchEvent(new CustomEvent("huo:thread", { detail: { id: "" } }));
     retireLimit();
     closeChoice();
     declinedBand = 0;
@@ -1633,6 +1634,7 @@
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
+    document.dispatchEvent(new CustomEvent("huo:thread", { detail: { id: threadId } }));      // chat-find.js
     // TL-20: the last answer's prompt cache, live or saved with the thread.
     setCache(th.cache || null);
     // The plan saved with the thread; a running agent's own copy is newer.

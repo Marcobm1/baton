@@ -252,3 +252,17 @@
 .saved-only { padding-bottom: 2rem; } .saved-why { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin: 1rem 0; padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .saved-why p { flex: 1 1 18rem; margin: 0; color: var(--muted); } .saved-why .row-actions { flex: none; display: flex; flex-wrap: wrap; gap: .4rem; }
 @media (max-width: 899px) { .saved-why .btn { min-height: 44px; } }
+
+/* HX-36: find in this conversation, over its top right corner. */
+.chat-find-lane { position: relative; z-index: 7; flex: none; height: 0; }
+.chat-find { position: absolute; top: .5rem; right: 1.1rem; display: flex; align-items: center; gap: .1rem; width: min(23rem, calc(100% - 1.6rem)); padding: .25rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow); }
+.chat-find[hidden] { display: none; }
+.chat .chat-find input { flex: 1; min-width: 0; height: 30px; padding: 0 .5rem; border: 0; background: none; box-shadow: none; outline: none; color: var(--ink); font: 400 var(--fs-base)/1.4 var(--sans); }
+.chat-find span[role="status"] { padding: 0 .4rem; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; } .chat-find.is-none span[role="status"] { color: var(--bad); }
+.chat .chat-find button { display: grid; place-items: center; width: 30px; min-height: 30px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); }
+.chat .chat-find button:hover:not(:disabled) { background: var(--row-hover); color: var(--ink); } .chat-find button:disabled { opacity: .4; } .chat-find .icon { width: 16px; height: 16px; }
+::highlight(huo-find) { background-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+::highlight(huo-find-here) { background-color: var(--accent); color: var(--on-accent); }
+.thread-found { overflow: hidden; margin-top: .15rem; font-size: var(--fs-sm); line-height: 1.4; color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.thread-found mark { padding: 0; background: none; color: var(--ink); font-weight: 600; }
+@media (max-width: 899px) { .chat-find { right: .8rem; } .chat .chat-find button { width: 44px; min-height: 44px; } .chat .chat-find input { height: 44px; font-size: 16px; } }

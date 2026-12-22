@@ -477,6 +477,22 @@ moves it. The card at the side no longer says "+0 −0" when nothing changed.
 
 Test: `tests/test_hx35_chat_end_browser.py`.
 
+## HX-36 | Finding what was said
+
+The list only knew titles, and in a long chat there was nothing but the browser's own search.
+
+- **In the list and in Ctrl+K**, a search of three letters or more also looks at what he and the
+  agents wrote, with or without accents (`ChatHistory._said`). Titles go first; then the
+  conversations where it was said, the latest first, each with the words around it. Archived ones
+  too, as before. On 20,000 messages it takes at most a quarter of a second.
+- **Opening one of them** goes to the place, with the find bar open.
+- **The find bar** (`static/chat-find.js`): Ctrl+F, or "Find in this conversation" in the ⋯ menu.
+  Enter and Shift+Enter move, Esc closes. It counts what arrives while it is open without moving
+  him, opens what is folded, and paints with the CSS Custom Highlight API, so the page is not
+  changed. Steps and their output are not searched. In a terminal or the web view, Ctrl+F is theirs.
+
+Tests: `tests/test_hx36_find.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -295,8 +295,8 @@
         const tasks = data.tasks.map(x => ({title: x.title, detail: x.repo + " · " + x.agent,
           href: "/tasks/" + encodeURIComponent(x.id)}));
         const threads = (data.threads || []).map(x => ({
-          title:x.title || x.agent, detail:labels.chat + " · " + x.agent,
-          href:"/chat?" + new URLSearchParams({agent:x.agent,thread:x.id})
+          title:x.title || x.agent, detail:labels.chat + " · " + (x.found ? x.found.text : x.agent),
+          href:"/chat?" + new URLSearchParams({agent:x.agent,thread:x.id}) + (x.found ? "#find=" + encodeURIComponent(x.found.text.slice(x.found.at, x.found.at + x.found.len)) : "")
         }));
         show(unique([...local, ...projects, ...tasks, ...threads, history]), "", q);
       } catch {

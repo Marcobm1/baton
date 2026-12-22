@@ -111,6 +111,7 @@
                   <option value="problems">{{ t.ag_steps_problems }}</option>
                 </select></label>{% endif %}
               <label class="chat-menu-item chat-menu-check"><input type="checkbox" data-keep-top checked> {{ t.chat_keep_top }}</label>
+              <button type="button" class="chat-menu-item" role="menuitem" data-chat-find title="Ctrl+F">{{ t.find_label }}</button>
               <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
               <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
             </div>
@@ -373,6 +374,8 @@
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+    <script id="find-strings" type="application/json">{{ find_strings|tojson }}</script>
+    <script src="/static/chat-find.js?v={{ css_v }}" defer></script>
     {% if not can_chat and active_thread %}<script src="/static/chat-saved.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>

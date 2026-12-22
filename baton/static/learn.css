@@ -589,7 +589,7 @@ details.learn-card-back > summary::before { content: none; }
 .learn-answer-text { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .learn-correction { margin: 14px 0 0; padding: 2px 0 0 14px; border-left: 3px solid var(--accent); }
 .learn-correction-title { margin: 4px 0 2px; font-weight: 600; }
-.learn-correction .learn-prose { font-size: 16px; }
+.learn-correction .learn-prose, .learn-log-record { font-size: 16px; }
 .learn-correction .learn-meta { margin: 6px 0 0; }
 .learn-sub-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 12px 0 0;
   color: var(--text-muted); font-size: 14px; }

@@ -116,6 +116,13 @@
 {% endif %}
 {% endif %}
 
+{% if record %}
+<details class="learn-log-evidence" id="record"{% if not reading.result %} open{% endif %}>
+  <summary>{{ t.learn_log_record }}</summary>
+  <div class="learn-prose learn-log-record">{{ record }}</div>
+</details>
+{% endif %}
+
 <section class="learn-notes" id="note" aria-labelledby="note-title">
   <h2 class="learn-section-title" id="note-title">{{ t.learn_log_note }}</h2>
   <form method="post" action="{{ base }}/note">

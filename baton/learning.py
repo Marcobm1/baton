@@ -1147,6 +1147,7 @@ class _Reader:
             elif kind == "paper":
                 self.choice(entry, "kind", PAPER_KINDS, file, line, required=False)
                 self.choice(entry, "status", PAPER_STATUSES, file, line, required=False)
+                self.inline_refs([self.text(entry, "record", file, line, required=False)], file, line or 1)
             self.choice(entry, "priority", LIBRARY_PRIORITIES, file, line, required=False)
             if len(self.problems) > count or entry_kind is None:
                 continue

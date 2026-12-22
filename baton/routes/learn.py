@@ -632,8 +632,8 @@ def _entry_rows(t: dict[str, str], kind: str, entry: Entry) -> list[dict]:
     """Every field of an entry as written, in its order; known fields get a UI label."""
     rows = []
     for name, value in entry.fields.items():
-        if name == "title" or value is None or value == "" or value == []:
-            continue
+        if name == "title" or value is None or value == "" or value == [] or (kind == "papers" and name == "record"):
+            continue                                           # ``record`` has a section of its own
         label = _value_label(t, kind, name, value)
         rows.append({"name": name, "label": t.get(f"learn_field_{name}", name),
                      "html": escape(label) if label is not None else value_html(value), "lang": ""})
@@ -682,6 +682,7 @@ async def learn_library_entry(list_name: str, entry_id: str, request: Request, c
             log = {row.paper: row for row in log_of(course, await asyncio.to_thread(ctx.learn_log.store.all)) if row.paper}
             for item, entry in zip(items, found, strict=True):
                 row = log.get(entry.id)
+                item["record"] = _renderer(ctx, course).markdown(entry.fields.get("record") or "")
                 item["reading"], item["keep"] = row and row.reading, entry.id if row and not row.reading else ""
                 item["explain"] = web_address(entry.fields.get("url")) if ctx.learn_log.on else ""
     return ctx.page(request, "learn_entry.html", "learn", course=course, kind=kind, items=items,

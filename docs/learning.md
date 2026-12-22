@@ -121,7 +121,8 @@ The others are lists of entries with `id`, `title`, an optional `url` (a book ma
 have none) and free descriptive
 fields (`papers.yml`: `n`, `authors`, `year`, `kind` = `technical` | `policy`,
 `status` = `read` | `reading` | `pending`, `read_on`, `summary`,
-`keywords` = list of `{en, es}`, `tags`, `note`; `resources.yml`: `kind`).
+`keywords` = list of `{en, es}`, `tags`, `note`, and `record`, Markdown with what was worked out
+about it, drawn as a section of its page; `resources.yml`: `kind`).
 `[[paper:id]]`, `[[video:id]]` and `[[tool:id]]` look in their own file; any other
 kind (`[[book:id]]`, `[[course:id]]`…) is an entry of `resources.yml` with that `kind`.
 Unknown fields are kept and shown as plain rows, so a new kind of resource needs
@@ -801,7 +802,8 @@ folder. Numbers go on from the highest. The same document has one entry whatever
 (`address_key`: arXiv's three pages and versions, `www`, tracking parameters), also when `papers.yml` gets
 it later. A paper's page in the library has the button too, and "Status and note" opens its reading
 without explaining it, for what he read before. Something noted for later has no number until
-he starts it.
+he starts it. What an earlier log kept about a reading goes in its `record`: its page here and in the
+library shows it, and it is not in the prompt.
 
 **Explained is not read.** An explanation puts a reading in "Reading now"; "Read" is a button only he
 presses. The page starts with how to read the original and links to it, ends with three questions that

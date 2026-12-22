@@ -265,6 +265,34 @@ def test_a_paper_he_read_before_gets_its_status_and_note_without_an_agent(tmp_pa
     assert post(client, f"{HOME}/paper/nobody").status_code == 404 and post(client, where, csrf="wrong").status_code == 403
 
 
+def test_what_an_earlier_log_kept_is_on_both_pages_and_not_in_the_prompt(tmp_path, course_copy):  # noqa: F811
+    papers = course_copy / "library/papers.yml"
+    before = papers.read_text(encoding="utf-8")
+    papers.write_text(before + """  record: |
+    **Result.** It kept <b>52%</b>. RECORDED-HERE
+
+    **See:** [[paper:numpy-array-programming|1]].
+""", encoding="utf-8")
+    assert not load_course(course_copy).problems
+    client = make_client(tmp_path, course_copy)
+    fake = with_reader(client)
+    page = main_of(client.get("/learn/library/papers/numpy-array-programming").text)
+    section = page[page.index('id="record"'):page.index(EN["learn_cited_by"])]
+    assert "<p><strong>Result.</strong> It kept &lt;b&gt;52%&lt;/b&gt;." in section and "<dt>record</dt>" not in page
+    assert 'href="/learn/library/papers/numpy-array-programming"' in section and ">1</a>" in section
+    post(client, f"{HOME}/paper/numpy-array-programming")
+    page = main_of(client.get(f"{HOME}/1").text)
+    assert '<details class="learn-log-evidence" id="record" open>' in page and "RECORDED-HERE" in page
+    post(client, f"{HOME}/1/explain")
+    page = main_of(client.get(f"{HOME}/1").text)
+    assert '<details class="learn-log-evidence" id="record">' in page and "RECORDED-HERE" in page      # the explanation goes first
+    [(system, user, _, _)] = fake.calls
+    assert "RECORDED-HERE" not in system + user
+
+    papers.write_text(before + "  record: See [[paper:nobody|7]].\n", encoding="utf-8")
+    assert any("nobody" in problem.message for problem in load_course(course_copy).problems)
+
+
 # --- giving one ----------------------------------------------------------------------------
 
 def test_an_address_is_downloaded_explained_checked_and_kept(tmp_path):

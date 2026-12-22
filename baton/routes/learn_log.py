@@ -273,12 +273,13 @@ def _view(ctx: AppContext, course: Course, reading: Reading) -> dict:
     models = _models(ctx)
     used = reading if reading.model else max((r for r in readings if r.model), key=lambda r: r.id, default=None)
     row = next((row for row in rows if row.reading is not None and row.reading.id == reading.id), None)
+    paper = next((p for p in course.library.papers if row is not None and p.id == row.paper), None)
     evidence = result.get("evidence") or []
     asks = [_asked(ctx, render, ask) for ask in reader.store.asks(reading.id)]
     return {
         "reading": reading, "n": row.n if row else reading.n, "web": web_address(reading.url), "state": state,
         "why": t.get(f"learn_log_why_{reason}", ""), "stage": t.get(f"learn_log_stage_{reader.stage(reading)}", ""),
-        "paper": reading.paper if any(p.id == reading.paper for p in course.library.papers) else "",
+        "paper": paper.id if paper else "", "record": render.markdown(paper.fields.get("record") or "") if paper else "",
         "how": render.markdown(result.get("how_to_read") or ""), "facts": [(f["label"], render.inline(f["value"]))
                                                                            for f in result.get("facts") or ()],
         "body": _written(ctx, render, result.get("body") or "", evidence, "quote"), "evidence": evidence,

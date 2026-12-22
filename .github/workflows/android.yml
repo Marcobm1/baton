@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   # Java and the Android SDK come with the runner; Gradle comes by its wrapper, with its sum.
+  # The libraries are kept from one run to the next: Maven's repository turns the runners away when they ask too often.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -29,7 +30,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-check-${{ hashFiles('apps/android/**/*.kts', 'apps/android/gradle.properties') }}
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - run: bash tests/publish_test.sh
       - run: ./gradlew --no-daemon --continue testDebugUnitTest lintDebug
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -50,6 +56,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-apk-${{ hashFiles('apps/android/**/*.kts', 'apps/android/gradle.properties') }}
       - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
       - run: |
           ./gradlew assembleDebug assembleDebugAndroidTest
@@ -107,3 +117,54 @@ jobs:
           name: android-${{ matrix.part }}
           path: results/
           retention-days: 14
+
+  # Only from main, and only with the owner's key (make-key.ps1). Without it, it ends well and says so.
+  release:
+    needs: [check, emulator]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - id: key
+        working-directory: /
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "there=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No release: the repository has no key to sign with. The owner makes it once with apps/android/make-key.ps1"
+          fi
+      - if: steps.key.outputs.there == 'yes'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: steps.key.outputs.there == 'yes'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-apk-${{ hashFiles('apps/android/**/*.kts', 'apps/android/gradle.properties') }}
+      # The configuration cache would leave the password in a file: not here.
+      - if: steps.key.outputs.there == 'yes'
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/huo.p12
+          HUO_RUN: ${{ github.run_number }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          trap 'rm -f "$ANDROID_KEYSTORE_FILE"' EXIT
+          (umask 077; printf %s "$ANDROID_KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_FILE")
+          ./gradlew --no-daemon --no-configuration-cache assembleRelease
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk
+      - if: steps.key.outputs.there == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_number }}
+        run: bash publish.sh app/build/outputs/apk/release/app-release.apk "$RUN"

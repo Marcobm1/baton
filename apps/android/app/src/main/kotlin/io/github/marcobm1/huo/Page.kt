@@ -84,25 +84,25 @@ class Page(private val activity: MainActivity, val address: Address, private val
 
     private fun bridge() {
         val own = setOf(address.origin)
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            Log.w(TAG, "this WebView is too old for the messages of the page: Huo works as in a browser")
-            return
-        }
-        WebViewCompat.addWebMessageListener(view, "HuoShell", own) { _, message, from, main, answer ->
-            if (!main || !address.owns(from.toString())) return@addWebMessageListener
-            val said = Bridge.read(message.data) ?: return@addWebMessageListener
-            if (said == Said.Hello) {
-                reply = answer
-                tell()
-            } else {
-                screen.said(said)
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(view, "HuoShell", own) { _, message, from, main, answer ->
+                val said = if (main && address.owns(from.toString())) Bridge.read(message.data) else null
+                if (said == Said.Hello) {
+                    reply = answer
+                    tell()
+                } else if (said != null) {
+                    screen.said(said)
+                }
             }
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                WebViewCompat.addWebMessageListener(view, "HuoShellSave", own) { _, message, from, main, _ ->
+                    if (main && address.owns(from.toString())) Saver.keep(activity, message.data)
+                }
+                WebViewCompat.addDocumentStartJavaScript(view, Saver.SCRIPT, own)
+            }
+        } else {
+            Log.w(TAG, "this WebView is too old for the messages of the page: Huo works as in a browser")
         }
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
-        WebViewCompat.addWebMessageListener(view, "HuoShellSave", own) { _, message, from, main, _ ->
-            if (main && address.owns(from.toString())) Saver.keep(activity, message.data)
-        }
-        WebViewCompat.addDocumentStartJavaScript(view, Saver.SCRIPT, own)
     }
 
     /** The app's state, to the page that said hello. */

@@ -68,7 +68,7 @@ def test_templates_and_static_files_have_no_emoji():
     bad = []
     for folder in ("templates", "static"):
         for path in sorted((ROOT / folder).rglob("*")):
-            if path.suffix not in PAGE_FILES or not path.is_file():
+            if path.suffix not in PAGE_FILES or not path.is_file() or path.name.startswith("mermaid-"):   # Mermaid's own file (HX-42)
                 continue
             text = _decoded(path.read_text(encoding="utf-8"))
             for number, line in enumerate(text.splitlines(), 1):

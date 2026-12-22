@@ -25,6 +25,7 @@ from ..db import managed_thread_objective
 from ..github import GitHubError, parse_pr_url
 from ..recurring import fold_no_changes
 from ..pr_patch import change_breakdown, parse_review_notes, patch_lines, review_notes_text, valid_sha
+from ..task_card import AGENT_MARKS
 from ..task_models import opencode_groups
 from ..task_checks import CheckRefused
 from ..task_report import format_task_log, task_report
@@ -303,7 +304,7 @@ async def task_new(
         work_pr=work_pr, work_pr_state=work_pr_state,
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
         shared=shared and bool(title or details), ask_in_chat=ask_in_chat, chat_origin=chat_origin,
-        quota_line=quota_line, start_after=start_after,
+        quota_line=quota_line, start_after=start_after, marks=AGENT_MARKS,
         quota_texts={a: q["text"] for a, q in quota_line.items() if q},
         racers=[] if original or work_pr or status_task_id else [a for a in race_routes.RACERS if not available.get(a, "missing")],
         start_after_text=next_step.clock_text(start_after) if start_after else "",

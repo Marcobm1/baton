@@ -86,6 +86,23 @@
   .task-top { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 1.4rem; } .task-top > .page-head { flex: none; margin: 0; } .task-top .next-for-you { min-width: 0; margin: 0; }
   .paper-night .task-top .next-for-you-link { min-height: 32px; padding: 0 .7rem; border: 0; } .paper-night .task-top .next-for-you-link:hover { background: var(--row-hover); }
 }
+/* HX-50: a new task is written as a message in the chat: what to do in one box, and who does it in a line under it. */
+.paper-night .task-form:has(> .task-compose) { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.5rem; max-width: 52rem; padding: 0; border: 0; background: none; box-shadow: none; }
+.task-form > label.wide:has(> select[name="repo"]) { grid-column: 1; max-width: 22rem; } .task-form > .recent-tasks:not([open]) { grid-column: 2; align-self: end; }
+.task-compose { overflow: hidden; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); } .task-compose:focus-within { border-color: var(--focus); }
+.paper-night main .task-compose :is(input, textarea) { border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; resize: vertical; }
+.paper-night main .task-compose input { padding: .85rem 1.1rem .3rem; font: 500 var(--fs-lg)/1.4 var(--sans); } .paper-night main .task-compose textarea { padding: .35rem 1.1rem .9rem; font: 400 var(--fs-base)/1.6 var(--sans); }
+.task-compose .similar-tasks { margin: .2rem 1.1rem .4rem; }
+.task-compose-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.paper-night .task-form .ws-tools { padding: 0; background: none; } .paper-night .task-form :is(.ws-tools, .recent-tasks, .race-box, .inline-help, .cloud) > summary { color: var(--muted); font: 400 var(--fs-md)/1.5 var(--sans); } .paper-night .task-form :is(.ws-tools, .recent-tasks, .race-box, .inline-help, .cloud) > summary:hover { color: var(--ink); }
+.paper-night .task-form .where { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: .5rem 0 0; padding: 0; border: 0; } .paper-night .task-form .where > * { flex: 1 1 100%; min-width: 0; } .paper-night .task-form .where > legend { padding: 0; font: 600 var(--fs-base)/1.5 var(--sans); }
+.paper-night .task-form .where > :is(.task-settings, #oc-settings) { flex: 1 1 24rem; } .paper-night .task-form .where > #priority-settings { flex: 0 1 10rem; max-width: none; margin: .9rem 0; }
+.paper-night .task-form .choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.paper-night .task-form .choices .choice { grid-template-columns: 16px 1fr; align-content: start; gap: 0 .6rem; padding: .65rem .85rem; border-radius: var(--radius-md); }
+.paper-night .task-form .choices .choice > input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; opacity: 0; } .paper-night .task-form .choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.paper-night .task-form .choices :is(.agent-mark, .choice > .icon) { width: 16px; height: 16px; margin-top: .2rem; color: var(--muted); } .paper-night .task-form .choice.off .agent-mark { opacity: .5; }
+.paper-night .task-form .choices :is(.quota-line, .quota-switch) { grid-column: 2; justify-self: start; }
+@media (max-width: 899px) { .paper-night .task-form:has(> .task-compose) { grid-template-columns: minmax(0, 1fr); } .task-form > :is(label.wide:has(> select[name="repo"]), .recent-tasks:not([open])) { grid-column: 1; max-width: none; } .paper-night main .task-compose :is(input, textarea) { font-size: 16px; } .paper-night .task-form .where > #priority-settings { flex-basis: 100%; } }
 .paper-night main .needs-new { width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; font-size: 0; }
 .paper-night .snooze-btn { border-color: transparent; background: none; } .paper-night .snooze-btn:hover { background: var(--row-hover); border-color: transparent; }
 .paper-night .agent-mark { display: inline-block; flex: none; min-width: 0; width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; opacity: 1; vertical-align: -2px; color: var(--muted); font-size: 0; }

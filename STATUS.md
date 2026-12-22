@@ -17,6 +17,7 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-50: a new task is written as a message in the chat, and each agent has its logo
 - 2026-12-22: HX-49: a task's page without a box around it, with one main button and its long parts in rows
 - 2026-12-22: HX-48: Machines in rows by groups, with switches that save when you press them
 - 2026-12-22: HX-47: in Tasks, each one in two lines, and a queued one says when it starts in words
@@ -141,6 +142,7 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-50: `task_new.html`, `.task-compose` in `pages-frame.css`
 - 2026-12-22 (claude-code): HX-49: `task.html` (`.task-top`), `pages-frame.css`
 - 2026-12-22 (claude-code): HX-48: `machines.html`, `.set-row` in `machines.css`
 - 2026-12-22 (claude-code): HX-47: `pages-frame.css` (`#tasks-live`), `next_step.soon`

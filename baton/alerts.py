@@ -52,7 +52,7 @@ def _gpu_apps_text(apps: Any) -> str:
 
 SEVERITY_RANK = {"warn": 1, "bad": 2}
 # GN-194: what agent-guard refused (see guard_watch.py); each is an event, not a condition.
-GUARD_KINDS = frozenset({"guard_push_blocked", "guard_command_blocked", "guard_remote_added"})
+GUARD_KINDS = frozenset({"guard_push_blocked", "guard_command_blocked", "guard_remote_added", "guard_config_added"})
 ONE_SHOT_KINDS = frozenset({"login_unusual"}) | GUARD_KINDS
 # GN-189: a new login must always reach the owner, so it can never be snoozed.
 # The same goes for what agent-guard blocked (GN-194).

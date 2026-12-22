@@ -17,7 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import chat_commands, git_actions, same_computer, workbench
+from .. import chat_commands, git_actions, git_lines, same_computer, workbench
 from ..agent_chat import CHAT_AGENTS
 from ..commit_writer import Writer
 from ..github import GitHubError
@@ -84,7 +84,27 @@ async def editor_path(request: Request, folder: str = FOLDER, path: str = Query(
 @router.get("/api/workbench/changes")
 async def changes(folder: str = FOLDER, scope: str = "working", thread: str = "", ctx: AppContext = CTX):
     path = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.changes, path, *await _scope(ctx, scope, thread)))
+    found = await answer(ctx, workbench.changes, path, *await _scope(ctx, scope, thread))
+    if scope == "working":          # what the page asks for by itself, at the end of each turn too
+        found = {**found, "programs": await answer(ctx, git_lines.look, ctx.settings.data_dir, path)}
+    return private(found)
+
+
+@router.post("/api/workbench/git-lines")
+async def git_lines_answer(request: Request, ctx: AppContext = CTX):
+    """GN-235: what is new in the git config goes, or it is his. Only what the page showed."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    path = await folder_of(ctx, str(body.get("folder") or ""))
+    if not isinstance(body.get("mine"), bool):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    await answer(ctx, lambda: git_lines.answer(ctx.settings.data_dir, path, str(body.get("stamp") or ""), mine=body["mine"]))
+    return private({"ok": True})
 
 
 @router.get("/api/workbench/patch")

@@ -409,6 +409,14 @@ _SCHEMA_SQL = (
         created_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_project_commands_folder ON project_commands(folder)",
+    # GN-235: what makes git run something in each repository, as digests (`git_lines.py`).
+    """CREATE TABLE IF NOT EXISTS git_lines (
+        folder TEXT NOT NULL,
+        line TEXT NOT NULL,
+        state TEXT NOT NULL,                     -- mine, told or agent
+        at REAL NOT NULL,
+        PRIMARY KEY (folder, line)
+    )""",
     # HX-39: a clone of his clone where one conversation works apart (`chat_copies.py`).
     """CREATE TABLE IF NOT EXISTS chat_copies (
         id TEXT PRIMARY KEY,

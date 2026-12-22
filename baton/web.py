@@ -33,7 +33,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
+from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, git_lines, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
@@ -211,7 +211,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     docker_watch = DockerWatch(alerts, lang=settings.lang, app_name=settings.title,
                                enabled=settings.docker_watch)
     guard_watch = GuardWatch(alerts, settings.data_dir, roots=lambda: default_roots(settings),
-                             lang=settings.lang, app_name=settings.title, enabled=settings.guard_watch)
+                             lang=settings.lang, app_name=settings.title, enabled=settings.guard_watch,
+                             lines=lambda: git_lines.watch(settings.data_dir, agent_guard.find_repos(default_roots(settings)), confined_folders))
+
+    def confined_folders() -> set[Path]:
+        return {Path(c.folder).resolve() for c in agent_chats.open_chats() if getattr(c, "isolated", False)}
 
     def chat_quota_left(agent: str, model: str) -> float | None:
         """The least % left among the agent's quota windows, if any is known (for chat goals)."""
@@ -256,6 +260,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     chat_history = ChatHistory(settings.data_dir)
     # HX-22: how a chat's folder was before and after each turn, to go back to one.
     checkpoints = agent_chats.checkpoints = Checkpoints(settings.data_dir)
+    agent_chats.on_git_lines = guard_watch.config_added     # GN-235
     terminals = Terminals()
     web_views = WebViews()
     # GN-139: Allow once / Deny from the Telegram reminder (outbound long polling only).

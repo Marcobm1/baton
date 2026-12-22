@@ -13,6 +13,9 @@ does, on the minute tick:
    /machines and goes to Telegram. Several events in one check are one alert
    that says how many; a later check with new events opens a new alert.
 
+4. it looks at each repository's own git config and hooks (`git_lines.py`,
+   GN-235): something new there that would make git run a program is an alert too.
+
 The read position is kept in `guard-watch.json` in Baton's data folder (the
 guard's own folder is not touched). The first time it runs it starts at the end
 of the log: history from before Huo watched is not announced as new.
@@ -98,6 +101,7 @@ class GuardWatch:
         machine_name: str | None = None,
         every: float = CHECK_EVERY,
         audit: Callable[[list[Path], Path | None], list[dict]] | None = None,
+        lines: Callable[[], list[tuple[Path, list[str]]]] | None = None,
     ):
         self.alerts = alerts
         self.state_path = Path(data_dir) / STATE_FILE
@@ -110,6 +114,7 @@ class GuardWatch:
         self.every = float(every)
         # Looked up at call time so a test can replace `guard_watch.run_audit`.
         self._audit = audit or (lambda roots, gh: run_audit(roots, gh))
+        self._lines = lines
         self._lock = threading.Lock()
         self._last_check = 0.0
         self.last_findings: list[dict] = []
@@ -194,6 +199,13 @@ class GuardWatch:
             sent.append(kind)
         return sent
 
+    def config_added(self, folder: Path, names: list[str], *, now: float | None = None) -> None:
+        """GN-235: something new in a repository would make git run a program (`git_lines.py`)."""
+        if self.enabled:
+            self.alerts.open_event(
+                machine_id=MACHINE_ID, machine_name=self.machine_name, kind="guard_config_added", now=now,
+                message=self.t["guard_config"].format(repo=_clean(Path(folder).name, self.home), names=_clean(", ".join(names), self.home)))
+
     # ------------------------------------------------------------ tick
     def tick(self, *, now: float | None = None) -> list[str]:
         """One check, at most every `every` seconds. Returns the alert kinds raised."""
@@ -213,6 +225,11 @@ class GuardWatch:
         except Exception as exc:
             # The log is still read below: the audit failing must not hide refusals.
             _log.warning("agent-guard audit failed (%s)", type(exc).__name__)
+        try:
+            for folder, names in self._lines() if self._lines else ():
+                self.config_added(folder, names, now=ts)
+        except Exception as exc:
+            _log.warning("Could not look at the git configs (%s)", type(exc).__name__)
         self.last_checked_at = ts
         events, new_offset = self.new_events(offset)
         raised = self.raise_alerts(events, now=ts)

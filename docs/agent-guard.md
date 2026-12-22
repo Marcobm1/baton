@@ -383,6 +383,28 @@ edit of the same length in the second git wrote its index was missing from the p
 
 Tests: `tests/test_gn234_safe_reads.py`.
 
+## What an agent leaves for his next `git` (GN-235, 2026-12-22)
+
+GN-234 covers what Huo reads. A line that an agent wrote in `.git/config`, or a hook in `.git/hooks`, still
+waits for the next `git` of his terminal, his editor or a task. `baton/git_lines.py` tells him.
+
+- **What it looks at:** the lines of the repository's own config that make some git command run a program
+  (filters, pager, aliases, ssh command, credential helper, `include`, `ext::` addresses...) and any hook that is
+  not a sample. What `git lfs install` writes is left out only when it is that text exactly.
+- **What is new:** the first look at a repository learns what is there, and that is his. Later, a new line, a
+  known one with another value or a hook that changed is new. `git_lines` keeps digests, never values.
+- **When:** at the end of each turn of a chat in a container, when that chat closes, and with the audit every
+  10 minutes for every repository. It opens an alert (`guard_config_added`), which cannot be snoozed, and the
+  conversations of that folder show it until he answers: "Remove it" or "It is mine".
+- **Tasks:** only what appeared while a confined agent had the folder stops them. A hooks path that `npm
+  install` set in his terminal, or in a task on this computer, is told and stops nothing.
+- Removing takes exactly the lines he was shown. A hook is renamed to `<name>.removed`, so it can be read.
+
+What it does not see: something an agent planted before the first look, a program of the working tree that his own
+hooks call (`.husky/pre-commit`), which is in Changes like any other file, and the config of a submodule.
+
+Tests: `tests/test_gn235_git_lines.py`.
+
 ## Verification
 
 `tests/test_gn191_agent_guard.py` replays the attack against local bare

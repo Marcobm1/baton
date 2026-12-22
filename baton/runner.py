@@ -72,7 +72,7 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (agent_guard, agent_session, attempt_workspace, commit_text, fix_round, folder_changes,
+from . import (agent_guard, agent_session, attempt_workspace, commit_text, fix_round, folder_changes, git_lines,
                guard_stop, inbox_sandbox, map_fit, outbox, places,
                preflight, quota_hold, run_record, run_trail, shift_left, subagents, task_plan, usage_limits)
 from .egress import provider_hosts
@@ -116,6 +116,7 @@ from .task_store import (
     queue_key as queue_key,
 )
 from .usage import record_gemini
+from .workbench import WorkbenchError
 from .worktree import (
     LocalRepos as _BaseLocalRepos,
     _remote_repo as _remote_repo,
@@ -1049,6 +1050,17 @@ class Runner:
                    check: bool = True) -> str:
         return run_locked(repo_dir, lambda: self._git(cwd or repo_dir, *args, check=check),
                           lambda n: self._log(task, f"Git lock contention: retrying git {args[0]} (attempt {n}/3)"))
+
+    def _check_git_lines(self, repo_dir: Path) -> None:
+        """GN-235: git would run, on this computer, what a confined agent may have left in its config."""
+        try:
+            names = git_lines.stops(self.store.dir, repo_dir)
+        except WorkbenchError:
+            return                      # git says what is wrong with this clone in its next command
+        if names:
+            raise RuntimeError("This repository's git config has something new that runs a program, and it appeared while "
+                               f"an agent worked in its container: {', '.join(names)}. Open a conversation in this "
+                               "repository to remove it or say it is yours.")
 
     def _git(self, cwd: Path, *args: str, check: bool = True) -> str:
         return git_run(cwd, *args, check=check)
@@ -2188,6 +2200,7 @@ class Runner:
             if not repo_dir:
                 raise RuntimeError("No local clone of this repository (check BATON_LOCAL_ROOT).")
             step(f"Local clone: {repo_dir}")
+            self._check_git_lines(repo_dir)
             self._write_git(task, repo_dir, "fetch", "origin", task.base)
             carried = ""
             if task.start_from.startswith(INTERRUPTED_PREFIX):

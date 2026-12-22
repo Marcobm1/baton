@@ -65,7 +65,8 @@ PLANTED = re.compile(
     r"|gpg\.program|remote\..*\.(uploadpack|receivepack|proxy)|url\..*|alias\..*|sequence\.editor|protocol\..*"
     r"|extensions\.worktreeconfig)$",        # a second config file this list would not see
     re.IGNORECASE)
-LFS = re.compile(r"^filter\.lfs\.(clean|smudge|process)$", re.IGNORECASE)
+LFS = re.compile(r"^filter\.lfs\.(clean git-lfs clean -- %f|smudge git-lfs smudge( --skip)? -- %f"
+                 r"|process git-lfs filter-process( --skip)?)$", re.IGNORECASE)
 
 SECRET_NAMES = re.compile(
     r"^(\.env(\..+)?|.*\.(pem|key|pfx|p12|kdbx|ppk)|id_(rsa|dsa|ecdsa|ed25519)|\.netrc|_netrc|\.npmrc|\.pypirc"
@@ -161,6 +162,11 @@ def is_repo(folder: Path) -> bool:
     return (folder / ".git").exists()
 
 
+def is_lfs(name: str, value: str) -> bool:
+    """Exactly what `git lfs install` writes: anything after it would run too."""
+    return bool(LFS.match(f"{name} {value.strip()}"))
+
+
 def planted(folder: Path) -> list[str]:
     """Names in the repository's own config that would make git run something. Git LFS, by its
     usual command, is not one: `git lfs install --local` writes it."""
@@ -170,7 +176,7 @@ def planted(folder: Path) -> list[str]:
         name, _, value = record.partition("\n")
         if not PLANTED.match(name):
             continue
-        if LFS.match(name) and value.strip().startswith("git-lfs "):
+        if is_lfs(name, value):
             continue
         found.append(name)
     return sorted(set(found))

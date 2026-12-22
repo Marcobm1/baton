@@ -107,6 +107,7 @@ class LeftOpenWatch:
                 return state
         elif callable(is_open) and not is_open(task.repo, pr_number(task.pr_url)):
             return "closed"
+        runner._check_git_lines(repo_dir)
         wt = Path(task.worktree) if task.worktree else None
         temp = None
         if wt is None or not wt.exists():

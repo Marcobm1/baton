@@ -67,6 +67,7 @@ from .chat_notes import Notes
 from .shift_left import ShiftLeftLog
 from .user_tools import UserTools
 from .machines import MachineStore
+from .mcp_servers import McpServers
 from .models import LocalModels
 from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
@@ -709,6 +710,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
     runner.add_update_guard(ctx.clones.running)
+    # HX-69: his MCP servers. What a task left of them when the computer stopped goes now.
+    ctx.mcp = McpServers(settings.data_dir, settings.env_file)
+    ctx.mcp.sweep()
+    agent_chats.servers, runner.servers_for = ctx.mcp.give, ctx.mcp.for_task
     # HX-76: what each chat is in the middle of, to go on with it after a restart.
     keeper = ctx.chat_keeper = agent_chats.keeper = chat_kept.Keeper(ctx)
     agent_chats.compact_at = lambda: int({"never": "0"}.get(own := own_settings.get(settings.data_dir, "chat_compact"), own))

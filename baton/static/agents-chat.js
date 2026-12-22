@@ -2154,7 +2154,7 @@
     } else if (ev.type === "asks") {
       asks.set(ev); return;
     } else if (ev.type === "notice") {
-      note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || "").replace("{reason}", ev.reason || "?"));
+      note("muted small", (T[ev.key] || ev.key).replace(/\{(\w+)\}/g, (all, name) => ev[name] || (name === "reason" ? "?" : "")));
     } else if (ev.type === "resend") {
       if (limitCard) { limitCard.settle(ev.state); if (ev.state !== "scheduled" && ev.state !== "cancelled") limitCard = null; }
       return;

@@ -52,6 +52,11 @@ _ASSIGN = re.compile(
 )
 
 
+def known(text: str) -> bool:
+    """Whether `text` has a key of a shape that is recognised by itself, whatever it is called."""
+    return any(pattern.search(text) for pattern in _PATTERNS)
+
+
 def _assign(match: re.Match[str]) -> str:
     value = match.group(2)
     # Quotes may be plain or HTML-escaped (`&quot;` and `&#x27;` are both six characters).

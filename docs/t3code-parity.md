@@ -30,7 +30,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-66 | Pull requests and issues of every repository: diffs, reviews, comments, checks, merge method, close, draft | done |
 | HX-67 | Watch a pull request from a chat; open one in its own copy | done |
 | HX-68 | Projects from the page: add, clone, create, publish; own agent, model, mode and copy; pin, icon; keep them current | done |
-| HX-69 | One list of MCP servers for every agent | |
+| HX-69 | One list of MCP servers for every agent | done |
 | HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it | done |
 | HX-71 | Terminal: search, split, keys, shell | done |
 | HX-72 | Search inside the files of a project | done |

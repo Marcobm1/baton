@@ -10,10 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-def _load_dotenv(path: Path, only: str | None = None) -> bool:
-    """Minimal .env loader: KEY=VALUE lines; later lines in .env win, real env vars never overridden."""
-    if not path.is_file():
-        return False
+def read_dotenv(path: Path) -> dict[str, str]:
+    """What a .env file says now: KEY=VALUE lines, the last one of each name."""
     entries: dict[str, str] = {}
     for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
@@ -25,11 +23,18 @@ def _load_dotenv(path: Path, only: str | None = None) -> bool:
             value = value[1:].split(value[0], 1)[0]
         elif " #" in value:
             value = value.split(" #", 1)[0].rstrip()
-        key = key.strip()
-        if key and (only is None or key == only):
+        if key := key.strip():
             entries[key] = value
-    for key, value in entries.items():
-        os.environ.setdefault(key, value)
+    return entries
+
+
+def _load_dotenv(path: Path, only: str | None = None) -> bool:
+    """Minimal .env loader: later lines in .env win, real env vars never overridden."""
+    if not path.is_file():
+        return False
+    for key, value in read_dotenv(path).items():
+        if only is None or key == only:
+            os.environ.setdefault(key, value)
     return True
 
 

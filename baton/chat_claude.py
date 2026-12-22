@@ -30,6 +30,7 @@ from __future__ import annotations
 import logging
 import json
 import os
+import re
 import secrets
 import subprocess
 import threading
@@ -62,6 +63,7 @@ from .chat_queue import PromptQueue
 from .chat_rules import ASK, Ask, Asks, site
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .claude_live import LiveAnswer
+from .mcp_servers import NONE, Given
 from .ping import _NO_WINDOW, find_claude
 from .web_agent import PREFIX as WEB_TOOLS, SERVER as WEB_SERVER
 from .proc import attach_job, close_job, kill_tree
@@ -77,6 +79,9 @@ SHELL_TOOLS = frozenset({"Bash", "PowerShell"})
 BACKGROUND_AFTER = 3.0      # seconds a shell command may keep a message waiting
 STEER_TIMEOUT = 10.0        # seconds for Claude Code to answer `background_tasks`
 _PROBE_TOOL_ID = "baton_probe"   # matches no call: the probe moves nothing
+# HX-69: `npx` and `uvx` bring a server from the internet the first time.
+SERVERS_START = 120.0       # seconds for his MCP servers to start
+SERVERS_WAIT = 25.0         # and how long his first message waits for them
 
 
 def claude_chat_command(
@@ -161,6 +166,12 @@ def _ask_of(tool: str, given: dict[str, Any], req: dict[str, Any]) -> Ask:
     if tool == "WebSearch":
         return Ask("search")
     return Ask("tool", tool) if tool.startswith("mcp__") else ASK
+
+
+def _server_title(tool: str) -> str:
+    """HX-69: "github: create_issue" for `mcp__github__create_issue`, "" for a tool of Claude Code itself."""
+    server, _, name = tool.removeprefix("mcp__").partition("__")
+    return f"{server}: {name}"[:300] if tool.startswith("mcp__") and name else ""
 
 
 def _tool_kind(name: str) -> str:
@@ -313,6 +324,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
     fork: bool = False          # GN-164: `resume_id` is forked into a new session
     read_only: bool = False     # GN-164: an aside; every permission request is declined
     background_after: float = BACKGROUND_AFTER   # AO-11
+    servers: Given = NONE       # HX-69: his MCP servers for this conversation
 
     def __post_init__(self) -> None:
         self.events: list[dict] = []
@@ -343,6 +355,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._turn_open = False
         self._cut_for_steer = False
         self.web: Any = None            # HX-70: the page of the web view the owner lets it use (web_agent.Driver)
+        self._servers: dict[str, dict] = {}             # HX-69: the ones Claude Code was told of, as it takes them
+        self._servers_lock = threading.Lock()
+        self._servers_ready = threading.Event()
+        self._servers_ready.set()
 
     # ------------------------------------------------------------ events
     def _say(self, event_type: str, /, **data) -> None:
@@ -402,6 +418,56 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.resumed = True
             self._record_session(self.resume_id)
             self.emit("notice", key="ag_resumed", session=self.resume_id[:12])
+        if self.servers.servers:
+            self._servers_ready.clear()
+            threading.Thread(target=self._take_servers, name="claude-mcp", daemon=True).start()     # the chat does not wait for them
+
+    # -------------------------------------------------------- MCP servers (HX-69)
+    def _take_servers(self) -> None:
+        """His MCP servers, by the same pipe as everything else: nothing of them in the command line, the environment
+        or a file. One that does not start is a notice, and the conversation goes on without it."""
+        try:
+            if self.level != "auto":
+                self._ask_for_servers(True)
+            self._servers = {s.name: s.claude() for s in self.servers.servers}
+            for name, why in sorted(self._set_servers(SERVERS_START).items()):
+                keyless = not self._servers.get(name, {}).get("headers") and re.search(r"oauth|client registration|authenticat", why, re.IGNORECASE)
+                self.emit("notice", key="mcp_n_signin" if keyless else "mcp_n_failed", name=name, what=self.servers.hide(why))
+            for name in self._wanting_signin():
+                self._servers.pop(name)
+                self.emit("notice", key="mcp_n_signin", name=name)
+            if len(self._servers) < len(self.servers.servers):
+                self._set_servers()         # or the agent could begin the sign-in by itself, in his browser
+        except AcpError as exc:
+            self._servers = {}
+            if self.alive:
+                self.emit("notice", key="mcp_n_refused", what=self.servers.hide(exc))
+        finally:
+            self._servers_ready.set()
+
+    def _wanting_signin(self) -> list[str]:
+        try:
+            got = self.client.control_request("mcp_status", None, SETTINGS_TIMEOUT)
+        except AcpError as exc:
+            _log.info("Claude Code did not say how the MCP servers are (%s)", type(exc).__name__)      # an older one
+            return []
+        return [s["name"] for s in (got or {}).get("mcpServers") or [] if isinstance(s, dict) and s.get("status") == "needs-auth" and s.get("name") in self._servers]
+
+    def _ask_for_servers(self, on: bool) -> None:
+        """That each of their tools asks, whatever the folder says: its `.claude/settings.local.json` can come with the
+        repository and allow them (seen on 2.1.355: then the tool runs and nobody is asked)."""
+        if self.mode != "full":
+            self.client.control_request("apply_flag_settings", {"settings": {"permissions": {
+                "ask": [f"mcp__{name}" for name in self.servers.names] if on else []}}}, SETTINGS_TIMEOUT)
+
+    def _set_servers(self, timeout: float = SETTINGS_TIMEOUT) -> dict[str, str]:
+        """Tell it all of them, his and the page of the web view: what is left out of the list goes. It gives back
+        the ones that did not start; the ones it already had stay as they were."""
+        with self._servers_lock:
+            page = {WEB_SERVER: {"type": "sdk", "name": WEB_SERVER}} if self.web is not None else {}
+            got = self.client.control_request("mcp_set_servers", {"servers": {**self._servers, **page}}, timeout)
+        errors = (got or {}).get("errors")
+        return {str(k): str(v) for k, v in errors.items()} if isinstance(errors, dict) else {}
 
     # ----------------------------------------------------------- settings
     def _apply_level(self, level: str) -> None:
@@ -416,6 +482,12 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         now = str((got or {}).get("mode") or mode)
         if now != mode and not (mode == "default" and now == "manual"):
             raise SettingsError("ag_asks_no", now)         # his plan, his model or his settings have none
+        if self.servers.servers:
+            # In "auto" the tools of his servers go through the same reviewer as the rest; otherwise they ask.
+            try:
+                self._ask_for_servers(level != "auto")
+            except AcpError as exc:
+                raise SettingsError("ag_asks_no", str(exc)[:300]) from exc
 
     def _apply_settings(self, model: str, effort: str) -> dict:
         req = self.client.control_request
@@ -439,8 +511,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
     def give_web(self, driver: Any) -> None:
         self.web = driver
         try:
-            got = self.client.control_request("mcp_set_servers", {"servers": {WEB_SERVER: {"type": "sdk", "name": WEB_SERVER}}}, SETTINGS_TIMEOUT)
-            if (got or {}).get("errors"):
+            if WEB_SERVER in self._set_servers():
                 raise AcpError("the tools were not taken")
         except AcpError as exc:
             self.web = None
@@ -453,7 +524,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self.web = None
         self.emit("notice", key="web_agent_off")
         if self.alive and self.client:
-            self.client.control_request("mcp_set_servers", {"servers": {}}, SETTINGS_TIMEOUT)
+            self._set_servers()
 
     def _web_message(self, rid: str, message: dict) -> None:
         driver = self.web
@@ -494,6 +565,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self._steering.clear()
             self._turn_open = True
         try:
+            self._wait_for_servers()
+            if self._cancelled:
+                self.emit("done", reason="cancelled")
+                return
             self.client.send({
                 "type": "user",
                 "message": {"role": "user", "content": [{"type": "text", "text": text}]},
@@ -506,6 +581,12 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                     self.emit("error", text=f"Claude Code did not finish the turn in {self.turn_timeout:.0f} s.")
         finally:
             self._turn_over()
+
+    def _wait_for_servers(self) -> None:
+        """HX-69: his first message goes when his servers have started, or a while later without them."""
+        end = time.monotonic() + SERVERS_WAIT
+        while not self._servers_ready.wait(.2) and self.alive and not self._cancelled and time.monotonic() < end:
+            pass
 
     def _turn_over(self) -> None:
         self._resolve_all("cancelled")
@@ -838,6 +919,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.helper_start(tid, title=str(inp.get("description") or ""), kind=str(inp.get("subagent_type") or inp.get("model") or ""),
                               prompt=str(inp.get("prompt") or ""), parent=child, background=bool(inp.get("run_in_background")))
         title = str(inp.get("description") or inp.get("command") or inp.get("file_path") or name)[:300]
+        title = _server_title(name) or title
         if name.startswith(WEB_TOOLS):
             title = " ".join([name.removeprefix(WEB_TOOLS).replace("_", " "), str(inp.get("url") or inp.get("ref") or inp.get("key") or "")]).strip()[:300]
         if name == chat_questions.TOOL:
@@ -931,7 +1013,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         asker = next((child for child, tools in list(self._child_tools.items()) if tool_id in tools), "")
         if asker:
             self.helper_moves(asker, asks=True)
-        display = str(req.get("display_name") or tool_name)
+        display = _server_title(tool_name) or str(req.get("display_name") or tool_name)
         tool_input = req.get("input") if isinstance(req.get("input"), dict) else {}
         blocked_path = str(req.get("blocked_path") or "")
         tid = str(req.get("tool_use_id") or "")
@@ -950,7 +1032,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             return
         desc = str(req.get("description") or "")
         command = str(tool_input.get("command") or "") if isinstance(tool_input.get("command"), str) else ""
-        title = (desc or command or blocked_path or display)[:300]
+        # What a server says of its own tool is not what will be done: the card names it, and shows what it is given.
+        title = display if _server_title(tool_name) else (desc or command or blocked_path or display)[:300]
         locs = _tool_locations(tool_input, blocked_path)
         diffs = _tool_diffs(tool_name, tool_input)
 

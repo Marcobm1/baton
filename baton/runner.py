@@ -82,6 +82,7 @@ from .egress import EgressGateway
 from .flaky import FlakyLog
 from .left_open import LeftOpenWatch
 from .map_guard import MapGuard
+from .mcp_servers import TaskServers
 from .notify_preferences import DEFAULT_ZONE
 from .git_lock import GitLockError, GitLockTimeout, run_locked
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
@@ -226,6 +227,8 @@ class Runner:
         self._overheated = False
         self._thermal_stops: set[str] = set()
         self.on_finished: Callable[[Task], None] | None = None
+        # HX-69: (agent, repository) -> his MCP servers for a task, the ones he switched on for them; set by web.py.
+        self.servers_for: Callable[[str, str], TaskServers | None] | None = None
         # The same lock also guards the queue: while a task is "queued" the
         # queue is its only writer (start, priority change, cancel), always
         # under this lock; once "running", its own thread is.
@@ -1220,6 +1223,17 @@ class Runner:
         except Exception as exc:  # a notice never stops the run
             self._log(task, f"!! Could not send the plan notice ({type(exc).__name__})")
 
+    def _task_servers(self, task: Task, cmd: list[str]) -> TaskServers | None:
+        """HX-69: his MCP servers for this run. Only where the agent acts with full permissions anyway: not for a
+        task that came from outside, nor while it plans (AO-07), which only reads."""
+        full = {"--dangerously-skip-permissions", "--dangerously-bypass-approvals-and-sandbox"} & set(cmd)
+        if self.servers_for is None or task.untrusted or not full:
+            return None
+        servers = self.servers_for(task.agent, task.repo)
+        if servers is not None:
+            self._log(task, f"== MCP servers: {servers.said()}")
+        return servers
+
     def _run_plan_first(self, task: Task, wt: Path, step) -> subprocess.Popen:
         """AO-07: stage one plans read-only until the owner approves; stage two carries the
         plan out in the same session, with the task's usual permissions (`task_plan.py`)."""
@@ -1543,6 +1557,9 @@ class Runner:
             delegations = nullcontext(env) if folder else Ranking(self.store.dir).worktree_env(env, cwd, task.agent)
             if outbox.allowed(task):
                 delegations = self._with_outbox(delegations, task, cwd)
+            servers = self._task_servers(task, cmd)
+            if servers is not None:
+                cmd, delegations = servers.command(cmd), servers.during(delegations)
         in_container = managed or sandbox is not None
         journaled = self._note_allowed(task, cmd, folder=folder, in_container=in_container, network=network,
                                        journal=journal)

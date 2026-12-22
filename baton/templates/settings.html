@@ -164,6 +164,22 @@
     <div class="set-card" id="projects" data-projects></div>
   {% endcall %}
 
+  {# HX-69: mcp-servers.js draws the list, what his agents have, and the form of each one. #}
+  {% call panel('mcp', t.mcp_title) %}
+    <p class="muted small st-note">{{ t.mcp_note }} {{ t.mcp_where }}</p>
+    <div data-mcp="/static/mcp-servers.js?v={{ css_v }}">
+    <div class="set-card mcp-card">
+    <div class="set-row" id="mcp-add"><div class="set-text"><h4>{{ t.mcp_add }}</h4><p>{{ t.mcp_add_hint }}</p></div>
+      <div class="set-control"><button type="button" class="btn small" data-mcp-add disabled>{{ icon('plus') }}{{ t.mcp_add }}</button></div></div>
+    <ul class="mcp-list" data-mcp-list><li class="mcp-note">{{ t.mcp_loading }}</li></ul>
+    </div>
+    <div class="set-card mcp-card">
+    <div class="set-row" id="mcp-found"><div class="set-text"><h4>{{ t.mcp_found }}</h4><p>{{ t.mcp_found_hint }}</p></div></div>
+    <ul class="mcp-list" data-mcp-found><li class="mcp-note">{{ t.mcp_loading }}</li></ul>
+    </div>
+    </div>
+  {% endcall %}
+
   {% call panel('keys', t.keys_title) %}
     <div class="set-card">
     {% for key, kind in own_kinds.items() if kind.group == 'keys' %}{{ own_row(key) }}{% endfor %}

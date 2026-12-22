@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule
+from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, with_servers
 from .ping import _NO_WINDOW
 
 DEFAULT_SANDBOX_IMAGE = "baton-opencode-sandbox:latest"
@@ -515,10 +515,10 @@ def local_provider_config(local_models: list[dict[str, Any]], *,
 
 def sandbox_opencode_config(local_models: list[dict[str, Any]], *,
                             mode: str = "full",
-                            host: str = "host.docker.internal") -> dict[str, Any]:
-    """Inline OpenCode config injected into the isolated container."""
+                            host: str = "host.docker.internal", servers: Sequence[str] = ()) -> dict[str, Any]:
+    """Inline OpenCode config injected into the isolated container. `servers` (HX-69): his MCP servers it was given."""
     agent_name = CHAT_AGENT_FULL if mode == "full" else "baton-chat"
-    rules = FULL_RULES if mode == "full" else None
+    rules = with_servers(FULL_RULES, servers, "allow") if mode == "full" else None
     cfg: dict[str, Any] = {
         "$schema": "https://opencode.ai/config.json",
         "agents": {

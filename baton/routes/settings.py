@@ -26,7 +26,7 @@ router = APIRouter()
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 # (section, its name, its icon), in the order of the page.
-SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("projects", "cp_title", "projects"), ("keys", "keys_title", "keyboard"),
+SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("projects", "cp_title", "projects"), ("mcp", "mcp_title", "plug"), ("keys", "keys_title", "keyboard"),
             ("notices", "set_notices", "bell"), ("access", "set_access", "lock"), ("storage", "st_storage", "disk"),
             ("updates", "st_updates", "reload"), ("diagnostics", "st_diagnostics", "activity"))
 
@@ -40,6 +40,7 @@ _ROWS = (
     ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-still", "look", "st_look_still", ""),
     ("look-awake", "look", "st_look_awake", "st_look_awake_hint"), ("look-buzz", "look", "st_look_buzz", "st_look_buzz_hint"),
     ("agents", "agents", "agv_title", ""), ("projects", "projects", "cp_title", "cp_list_hint"), ("project-add", "projects", "cp_add", "cp_github_hint"),
+    ("mcp-add", "mcp", "mcp_add", "mcp_note"), ("mcp-found", "mcp", "mcp_found", "mcp_found_hint"),
     ("own-notices", "notices", "own_push", "own_push_hint"), ("notify", "notices", "ntf_title", "ntf_quiet_hours"),
     ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"),
     ("outside-connect", "access", "out_connect", "out_connect_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),

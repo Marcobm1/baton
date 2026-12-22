@@ -582,6 +582,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "done_reason": t["ag_done_reason"], "closed": t["ag_closed"],
             "ag_effort_missing": t["ag_effort_missing"], "ag_resumed": t["ag_resumed"],
             "web_agent_on": t["wb_web_agent_on"], "web_agent_off": t["wb_web_agent_off"],
+            **{key: text for key, text in t.items() if key.startswith("mcp_n_")},       # HX-69
             "full_off": t["ag_full_off"], "full_help": t["ag_full_help"],
             "full_off_agent": t["ag_full_off_agent"], "full_help_agent": t["ag_full_help_agent"],
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],

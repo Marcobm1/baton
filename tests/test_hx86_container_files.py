@@ -46,7 +46,7 @@ def test_a_picture_reaches_the_container_and_so_do_the_earlier_ones(env, monkeyp
     env["ready"]()
     chats, given = env["chats"], []
 
-    def wrap(agent, folder, chat_id, inner, *, egress=False, uploads=()):
+    def wrap(agent, folder, chat_id, inner, *, egress=False, uploads=(), hosts=()):
         given.append([p.name for p in uploads])
         assert all(p.is_dir() for p in uploads)            # Docker would not start without them
         return [sys.executable, str(FAKE_CLAUDE), *inner[1:]], f"baton-sandbox-{chat_id}", "/workspace", None

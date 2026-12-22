@@ -108,7 +108,7 @@ options (`git -C dir push …`), and refuses:
 | `git_push_remote` | a push to any remote but `origin` (`git push backup main`, `--repo=backup`) |
 | `git_push_url` | `git push https://…`, `git push ../copy` |
 | `git_config` | `-c core.hooksPath=…`, `remote.<x>.url`, `url.<x>.insteadOf` (a quiet way to re-point origin) |
-| `protected_file` | editing or writing `~/.agent-guard`, `~/.claude/settings*.json`, `~/.codex/{config.toml,hooks.json,rules/}`, `~/.gitconfig` (reading is fine) |
+| `protected_file` | editing or writing `~/.agent-guard`, `~/.claude/settings*.json`, `~/.codex/{config.toml,hooks.json,rules/}`, `~/.gitconfig`, `~/.baton/mcp-servers.json` (reading is fine) |
 | `ioc` | any command naming `gitcopies.com` |
 
 `git push origin <branch>`, `git push`, `git fetch --all --tags` and a commit

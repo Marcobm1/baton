@@ -1142,6 +1142,31 @@ Read [chat-projects.md](chat-projects.md).
 - Not tried on Windows: a clone cancelled half way, and the login of Git Credential Manager in a clone of a private repository.
 - Tests: `tests/test_hx68_projects.py`; "github.com" there is a folder of the disk.
 
+## HX-69 | One list of MCP servers for every agent
+
+**How it works.** `/settings#mcp` keeps one list (`mcp-servers.json` in the data folder, 0600, outside the database). A server is a program of
+this computer or an http(s) address, with its agents, its projects and a switch. When a conversation opens, `mcp_servers.give` decides which it
+gets and each agent takes them its own way, always through its standard input: Claude Code by `mcp_set_servers`, Codex by the `config` of
+`thread/start|resume|fork`, the ACP agents by `session/new`. A task of Claude Code or Codex reads a private file that goes when it ends. His own
+config files and terminals are never touched. The whole of it is in `docs/mcp-servers.md`; the risks, in `docs/security.md`.
+
+**Decisions.**
+- *They ask in every mode that asks.* Claude Code would accept a rule of the repository that allows a server's tools, so Huo adds an `ask` rule
+  for each server, which wins. Codex is told `prompt`, and its question arrives as an `mcpServer/elicitation/request`. OpenCode gets an `ask` rule.
+- *One switch, off, for where nobody is asked*: the tasks and the conversations with All permissions. Two switches would be the same question twice.
+- *In a container only https addresses work*, and their site is let through for that conversation. A program is not there: the page says so and
+  the conversation has a notice.
+- *No value comes back to the page*, so there is no "secret" box to tick. A name in `${NAME}` is shown, since it is not the value. If an
+  address moves to another site, its saved headers are dropped, or they would be sent there.
+- *Keys of Anthropic, OpenAI and Google AI are refused*, by their shape and by the name of the variable.
+- *A server that fails is a notice.* Claude Code's first message waits for them up to 25 s; the others do not wait.
+
+**Checked with the real Claude Code** (2.1.355, no network, an invented API). Codex, OpenCode and Gemini only against their published schema and
+the fake ones of the tests: the first real conversation of each with a server is worth a look.
+
+**Left out.** Signing in to a server with OAuth (it is said when one asks), SSE, MCP Apps, a marketplace, T3 Code's gateway that starts servers on
+demand and its list of tools per conversation, and the servers in the tasks of OpenCode and Gemini.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

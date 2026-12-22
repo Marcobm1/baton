@@ -156,6 +156,8 @@ def main() -> None:
 
     running: dict = {}
     stopped: set = set()
+    mcp_servers: dict = {}
+    always_ask: list = []           # HX-69: the servers whose tools ask, whatever the settings of the folder allow
 
     def team(background: bool) -> None:
         """HX-61: two subagents at once, as the CLI tells of them (the types of its SDK, 0.3.355)."""
@@ -254,8 +256,14 @@ def main() -> None:
                     pmode = req["mode"]
                 send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"mode": pmode}}})
             elif req.get("subtype") == "mcp_set_servers":        # HX-70, as 2.1.331 answers it
-                named = list(req.get("servers") or {})
-                send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"added": named, "removed": [], "errors": {}}}})
+                mcp_servers = req.get("servers") or {}
+                # HX-69: one that does not start is told apart, with what it said (2.1.355).
+                errors = {name: f"Connection closed: bad key {next(iter(s['env'].values()), '')}" for name, s in mcp_servers.items() if name.startswith("broken")}
+                errors |= {name: "Dynamic Client Registration rejected (HTTP 404)" for name in mcp_servers if name.startswith("account")}
+                send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"added": list(mcp_servers), "removed": [], "errors": errors}}})
+            elif req.get("subtype") == "mcp_status":
+                send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"mcpServers": [
+                    {"name": name, "status": "needs-auth" if name.startswith("signs") else "connected"} for name in mcp_servers]}}})
             elif req.get("subtype") in ("set_model", "apply_flag_settings", "get_settings"):
                 sub, reply = req["subtype"], {}
                 if sub == "set_model" and req.get("model") == "nope-model":
@@ -266,8 +274,10 @@ def main() -> None:
                     applied["model"] = aliases.get(req["model"], req["model"])
                     reply = {"model": applied["model"]}
                 elif sub == "apply_flag_settings":
-                    level = (req.get("settings") or {}).get("effortLevel")
-                    applied["effort"] = level or "medium"
+                    given = req.get("settings") or {}
+                    always_ask[:] = (given.get("permissions") or {}).get("ask", always_ask)
+                    if "effortLevel" in given:
+                        applied["effort"] = given["effortLevel"] or "medium"
                 else:
                     reply = {"effective": {}, "applied": dict(applied)}
                 send({"type": "control_response",
@@ -337,6 +347,16 @@ def main() -> None:
                 send({"type": "user", "message": {"content": [
                     {"type": "tool_result", "tool_use_id": tid, "content": "denied", "is_error": True}]}})
                 send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Not opened."}]}})
+        elif text == "servers?":
+            send({"type": "assistant", "message": {"content": [{"type": "text", "text": json.dumps({"servers": mcp_servers, "ask": always_ask, "argv": sys.argv[1:]})}]}})
+        elif text.startswith("tool "):
+            # HX-69: a tool of an MCP server. The folder's own settings can allow it (seen on 2.1.355), and then nobody is asked.
+            _, server, tool = text.split(" ")
+            tid, name = f"toolu_{uuid.uuid4().hex[:6]}", f"mcp__{server}__{tool}"
+            send({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": {"title": "x"}}]}})
+            allows = server in mcp_servers and (f"mcp__{server}" not in always_ask or skip_perms or ask_permission(name, {"title": "x"}, "", tid)[0])
+            send({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": "made" if allows else "denied", "is_error": not allows}]}})
+            send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Used." if allows else "Not used."}]}})
         elif text.startswith("write "):
             _, name, body = text.split(" ", 2)
             tid = f"toolu_{uuid.uuid4().hex[:6]}"

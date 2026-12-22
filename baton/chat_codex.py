@@ -135,6 +135,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Helpers, Asks):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
+    hint = worker_requests.CHAT_HINT        # what Huo adds to its instructions; `AgentChats` gives today's
     id: str
     folder: Path
     folder_label: str
@@ -247,11 +248,11 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         self.client.notify("initialized", {})
         # Codex's models have no plan tool of their own, so Baton adds one through MCP
         # (CH-03). Not inside the container: this computer's Python is not there.
-        extra: dict[str, Any] = {"developerInstructions": worker_requests.CHAT_HINT} if self.isolated else {
+        extra: dict[str, Any] = {"developerInstructions": self.hint} if self.isolated else {
             "config": {"mcp_servers": {plan_mcp.SERVER: {
                 "command": sys.executable, "args": [str(Path(plan_mcp.__file__).resolve())]}}},
             # When to use the plan tool, and how to hand the owner a step (CH-06). Nothing else.
-            "developerInstructions": plan_mcp.HINT + "\n\n" + worker_requests.CHAT_HINT,
+            "developerInstructions": plan_mcp.HINT + "\n\n" + self.hint,
         }
         if self.resume_id and (self.fork or self.read_only):
             # A new thread with the old one's turns (GN-164); the old one is left as it was.

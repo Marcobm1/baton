@@ -117,6 +117,7 @@ const panel = {
       const path = id.slice(5);
       return {title: path.split("/").pop(), icon: "file", hint: path, mount: body => fileView(body, path)};
     }
+    if (id.startsWith("visual:")) return window.HuoVisual?.tab(id.slice(7));       // HX-63: one of this conversation
     return surfaces.get(id);
   },
   width(px) {
@@ -271,7 +272,7 @@ const panel = {
   // The conversation, its folder or its files changed.
   refresh(moved) {
     if (moved) {
-      this.tabs.filter(id => id.startsWith("file:")).forEach(id => {
+      this.tabs.filter(id => /^(?:file|visual):/.test(id)).forEach(id => {
         this.live.get(id)?.box.remove();
         this.live.delete(id);
         this.tabs.splice(this.tabs.indexOf(id), 1);

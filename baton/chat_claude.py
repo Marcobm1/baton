@@ -87,6 +87,7 @@ def claude_chat_command(
     mode: str = "confirm",
     fork: bool = False,
     aside: bool = False,
+    hint: str = worker_requests.CHAT_HINT,
 ) -> list[str] | None:
     """Build the argv for an interactive Claude Code session.
 
@@ -117,7 +118,7 @@ def claude_chat_command(
         "--strict-mcp-config",
         "--setting-sources", "local",
         # How to hand the owner a step it must not do itself (CH-06): a block in the answer.
-        "--append-system-prompt", worker_requests.CHAT_HINT,
+        "--append-system-prompt", hint,
     ])
     if model:
         cmd.extend(["--model", model])

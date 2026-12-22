@@ -32,6 +32,7 @@
   var mkEl = BC.el, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var attachCopyButton = BC.attachCopyButton, createAssistantBubble = BC.createAssistantBubble;
   var scroller = BC.createScroller(scrollBtn, scrollEl);
+  document.addEventListener("huo:grew", function () { scroller.follow(false); });      // HX-63: a visual got its height
   // What is typed here survives a reload and follows the conversation (GN-107).
   var drafts = window.BatonDrafts ? window.BatonDrafts.field(text, { before: form }) : { switchTo: function () {}, rekey: function () {}, drop: function () {} };
   function draftKey(id) { return "chat:local:" + (id || "new"); }
@@ -517,11 +518,11 @@
     // A line the model wrote as a proposed note becomes a card, not text.
     if (m.trace) BC.renderLoop(b, m.trace, T);
     var parts = notes.split(m.content || "");
-    BC.drawMd(b.body, parts.text);
+    var streaming = m.meta === T.thinking || m.meta === T.writing || m.meta === T.lh_running_tools || m.meta === T.lh_waiting_perm;
+    BC.drawMd(b.body, parts.text, streaming);
     notes.renderProposals(b.body, parts.proposals);
     b.metaText.textContent = m.meta || "";
     b.meta.querySelectorAll("button").forEach(function (btn) { btn.remove(); });
-    var streaming = m.meta === T.thinking || m.meta === T.writing || m.meta === T.lh_running_tools || m.meta === T.lh_waiting_perm;
     if (!streaming && m.content) {
       attachCopyButton(b.meta, function () { return m.content; }, T);
       BC.attachQuoteButton(b.meta, function () { return m.content; }, T);

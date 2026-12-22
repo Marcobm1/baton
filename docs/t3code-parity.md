@@ -24,7 +24,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-60 | Drafts kept for later, queue or steer by default, send in the background, suggested next message, warning about a pasted key | done |
 | HX-61 | What each subagent does, apart, with its own list | done |
 | HX-62 | Accept edits, Auto, and "allow in this conversation"; files in an answer to a question | done |
-| HX-63 | Visuals an agent writes, shown in a closed frame; maths | |
+| HX-63 | Visuals an agent writes, shown in a closed frame; maths | done |
 | HX-64 | Dictation, with the voice turned into text on this computer | |
 | HX-65 | Branches: list, switch, create, start a copy from one; commits; any earlier turn; another base | done |
 | HX-66 | Pull requests and issues of every repository: diffs, reviews, comments, checks, merge method, close, draft | done |

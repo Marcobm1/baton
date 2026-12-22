@@ -455,6 +455,7 @@ async def chat_page(
     own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
     chat_js |= {"asks_default": own["chat_asks"], "asks_levels": {mode: chat_rules.levels_for(agent, mode) for mode in MODES}}     # HX-62
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
+    chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
@@ -1425,7 +1426,7 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
     before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing else None
     if before and before[0]:
         pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
-    pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent), True))
+    pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent, hint=ctx.agent_chats.chat_hint()), True))
     return JSONResponse({**base, "state": "next", "at": 0, "pieces": [p.view() for p in pieces]},
                         headers={"Cache-Control": "no-store"})
 
@@ -1607,7 +1608,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         prompt_text = f"{carry}\n\n{prompt_text}"
     if first and getattr(chat, "steps_in_prompt", False):
         # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
-        prompt_text = f"{prompt_text}\n\n{worker_requests.CHAT_HINT}"
+        prompt_text = f"{prompt_text}\n\n{getattr(chat, 'hint', worker_requests.CHAT_HINT)}"
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents or file_paths:
         named = [d.name for d in documents] + [chat_files.shown_name(p.name) for p in file_paths]
@@ -1637,7 +1638,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         tid = getattr(chat, "_thread_id", "")
         if tid and first:
             # HX-06: what went with it, as it was; his notes may change tomorrow.
-            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False)), True))
+            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
             await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
         if tid and outcome == "started":
             await asyncio.to_thread(_sync_agent_thread, ctx, chat)         # what came before it, first

@@ -146,7 +146,7 @@ def test_the_panel_shows_them(chromium, huo, width):  # noqa: F811
             see("datos.csv")
             expect(view.locator("td").first).to_have_text("x;y")
             see("docs/page.html")
-            inside = view.frame_locator("iframe")
+            inside = view.frame_locator("iframe").frame_locator("iframe")          # HX-63: the wall, and the page in it
             expect(inside.locator("h1")).to_have_text("Lista true")
             expect(inside.locator("body")).to_contain_text("cerrada")
 

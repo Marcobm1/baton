@@ -120,6 +120,7 @@ def prompt(sid, text):
     if hint:
         hints.append(1)
         text = (text[:hint.start()] + text[hint.end():]).strip()
+    text = re.sub(r"\n*<huo-visuals>.*?</huo-visuals>", "", text, flags=re.DOTALL)       # HX-63
     told = re.search(r"\n*<huo-workers>.*?</huo-workers>", text, re.DOTALL)
     if told:
         workers_told.append(1)

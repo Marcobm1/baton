@@ -22,7 +22,8 @@
 
   // The matches of `query` in one message, also across bold, links and code.
   function inside(body, query, out) {
-    var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT), nodes = [], text = "", node, last = null;
+    // The code behind a drawing is not in sight (HX-63).
+    var walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT, function (n) { return n.parentElement.closest(".is-drawn > pre") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; }), nodes = [], text = "", node, last = null;
     while ((node = walk.nextNode())) {
       var block = node.parentElement.closest("p, li, td, th, pre, h3, h4, h5, h6, blockquote, .msg-body");
       if (last && block !== last) text += "\n";                 // never across two paragraphs

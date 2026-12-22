@@ -1010,6 +1010,23 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
 - Tests: `tests/test_hx65_branches.py`.
 
+## HX-63 | Visuals an agent draws, in a closed frame; formulas
+
+Read [visuals.md](visuals.md): the mark, the wall around a page, what is a formula and what was left out.
+
+- **A mark in the answer** (```` ```html visual <title> ````), not a tool as in T3 Code: nothing new can call into Huo, and it works with every agent.
+  `AgentChats.chat_hint` is the one place that says what Huo adds to an agent's instructions; `chat.hint` is what that chat got.
+- **`HuoFrame.make` is the one way to show a page somebody else wrote.** It is two frames now. The HTML view of HX-56 was one, and a page in it could
+  send itself to another address with what it knew. A test that looks inside goes through both (`frame_locator("iframe")` twice).
+- `drawMd(body, text, live)`: `live` says more is coming, so a block without its end is a quiet place and not a cut one. `huo:grew` tells the
+  scroller that a drawing got its height.
+- **`<huo-math>`** draws itself wherever it is put, by the page (`HuoMaths`) or the server (`maths.enable(md)`). The two have the same rules on purpose: change both, and
+  the list in the test.
+- **Not solved:** on a phone a visual that never ends stops the page until the browser closes it; after the reload it waits for him. On a computer it does not.
+- **Not tried:** a real agent writing one, real Android and iPhone, Firefox and Safari (whether they stop a page from leaving its frame was read, not run).
+- Learn's widgets keep their single frame and still have the hole above; they come from his own repository.
+- Tests: `tests/test_hx63_visuals.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

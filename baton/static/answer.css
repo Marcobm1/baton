@@ -91,3 +91,50 @@
 .md-table-copy:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--ink); background: var(--panel-2); }
 @media (hover: hover) { .md-table-copy { opacity: 0; transition: opacity .12s ease; } .md-table-box:is(:hover, :focus-within) .md-table-copy, .md-table-copy[aria-expanded="true"] { opacity: 1; } }
 @media (pointer: coarse) { .md-table-copy { width: 40px; height: 40px; } }
+
+/* HX-63: a visual of an answer, on the ground of the conversation: no box, its buttons when he comes near. */
+.code-block.is-drawn[data-visual] { overflow: visible; border: 0; border-radius: 0; background: none; }
+.code-block.is-drawn[data-visual] > .code-head, .code-block:not(.is-drawn) > .visual { display: none; }
+.visual { position: relative; }
+.visual-stage { position: relative; }
+.visual-stage .huo-frame { display: block; width: 100%; min-height: 0; border: 0; background: none; transition: opacity .2s; }
+.visual-stage.is-coming { border-radius: var(--radius-md); background: var(--row-hover); }
+.visual-stage.is-coming .huo-frame { position: absolute; inset: 0 0 auto; opacity: 0; }
+.visual-bar { position: absolute; top: .25rem; right: .25rem; z-index: 1; opacity: 0; transition: opacity .15s; }
+.visual:is(:hover, :focus-within, .is-near) .visual-bar { opacity: 1; }
+.visual-bar .visual-name { display: none; }
+.visual-tools { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--raised) 88%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.visual-btn, .visual-size { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font: 450 var(--fs-sm)/1 var(--sans); cursor: pointer; }
+.visual-btn:is(:hover, :focus-visible), .visual-size:is(:hover, :focus-visible) { background: var(--row-hover); color: var(--ink); }
+.visual-btn:disabled { opacity: .4; cursor: default; }
+.visual-btn .icon { width: 14px; height: 14px; }
+.visual-name { overflow: hidden; color: var(--muted); font-size: var(--fs-sm); text-overflow: ellipsis; white-space: nowrap; }
+.paper-night .visual-note { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .6rem; margin: .25rem 0 0; padding: 0 .5rem; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.paper-night .visual-note[hidden] { display: none; }
+.code-block:not(.is-drawn) > .visual-note { margin: 0; padding: .1rem .75rem .2rem; }
+.paper-night .visual-note :is(a, button) { min-height: 26px; padding: 0; border: 0; background: none; color: var(--info); font: inherit; line-height: 26px; cursor: pointer; }
+.paper-night .visual-note :is(a, button):hover { text-decoration: underline; }
+/* While the agent writes it. */
+.visual-wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; min-height: 9rem; padding: 1rem; border-radius: var(--radius-md); background: var(--row-hover); text-align: center; }
+.visual-wait .icon { width: 18px; height: 18px; color: var(--muted); animation: visual-wait 2s ease-in-out infinite; }
+.visual-wait .visual-name { max-width: 100%; color: var(--ink); font-size: var(--fs-md); }
+.visual-count { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+@keyframes visual-wait { 50% { opacity: .35; } }
+/* Large, over everything. */
+.visual-full { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 1rem; border: 0; background: none; color: var(--ink); }
+.visual-full::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.visual-card { width: min(92vw, 1176px); max-height: calc(100dvh - 8rem); padding: 1rem; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--ground); scrollbar-gutter: stable; scrollbar-width: thin; outline: none; }
+.visual-card .huo-frame { display: block; width: 100%; min-height: 0; border: 0; background: none; }
+.visual-close { align-self: flex-end; margin-right: calc((100% - min(92vw, 1176px)) / 2); }
+.visual-foot { display: flex; align-items: center; justify-content: center; gap: .25rem; max-width: 92vw; padding: .15rem .3rem .15rem .75rem; }
+.visual-foot, .visual-close { border: 1px solid var(--line); border-radius: 999px; background: var(--raised); }
+.visual-foot .visual-name { margin-right: .5rem; } .visual-size { min-width: 48px; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) {
+  .visual-bar { position: static; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding-left: .5rem; opacity: 1; }
+  .visual-bar .visual-name { display: block; min-width: 0; }
+  .visual-tools { flex: none; padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .visual-btn, .visual-size { min-width: 44px; height: 44px; } .visual-btn .icon { width: 17px; height: 17px; }
+  .visual-copy { display: none; }                /* one press further, with its code */
+  .paper-night .visual-note :is(a, button) { min-height: 44px; line-height: 44px; }
+  .visual-full { padding: .5rem; } .visual-card { width: 100%; max-height: calc(100dvh - 8.5rem); padding: .5rem; } .visual-close { margin-right: 0; }
+}

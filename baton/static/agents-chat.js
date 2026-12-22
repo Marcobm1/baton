@@ -29,6 +29,7 @@
   var scrollBtn = $("[data-scroll-bottom]");
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
+  document.addEventListener("huo:grew", function () { scroller.follow(false); });      // HX-63: a visual got its height
   var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, anyFile: true, maxImages: 10, onChange: function () { syncSend(); } });
   window.HuoAttach = attachments;      // HX-53: the "@" menu adds conversations
   // TL-11: "n / 20,000" from 90 % of what the server takes; past it the text can go as a document.
@@ -353,7 +354,7 @@
         if (!answer.frame) answer.frame = requestAnimationFrame(function () {
           answer.frame = null;
           if (!answer.el.isConnected) return;
-          BC.drawMd(answer.el, answer.text);
+          BC.drawMd(answer.el, answer.text, true);
           logEl.scrollTop = logEl.scrollHeight;
         });
       } else if (ev.type === "notice" && ev.key === "aside_declined") {
@@ -1985,7 +1986,7 @@
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
       // A worker request (AO-08) is drawn as its own card from what the server saved.
       var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
-      BC.drawMd(m.bubble.body, stepped.text);
+      BC.drawMd(m.bubble.body, stepped.text, !m.final);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
       if (m.text) {

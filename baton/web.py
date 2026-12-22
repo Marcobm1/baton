@@ -34,7 +34,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, maths, next_step, own_settings, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -131,7 +131,7 @@ def _static_version() -> str:
     return _STATIC_V
 
 HERE = Path(__file__).parent
-_md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
+_md = maths.enable(MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table"))
 _relative_link = re.compile(r"\]\((?![a-zA-Z][a-zA-Z0-9+.-]*:|#|/)([^)\s]+)\)")
 
 
@@ -677,6 +677,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # HX-76: what each chat is in the middle of, to go on with it after a restart.
     keeper = ctx.chat_keeper = agent_chats.keeper = chat_kept.Keeper(ctx)
     agent_chats.compact_at = lambda: int({"never": "0"}.get(own := own_settings.get(settings.data_dir, "chat_compact"), own))
+    agent_chats.chat_hint = lambda: chat_visuals.hint(settings.data_dir)       # HX-63
     agent_versions.blocked = lambda agent: agent_tools_routes.at_work(ctx, agent)
     agent_versions.prepare = agent_chats.let_go
     agent_versions.updated = lambda agent, ran: agent_tools_routes.changed(ctx, agent, ran)

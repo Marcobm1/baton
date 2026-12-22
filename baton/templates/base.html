@@ -56,6 +56,8 @@
   {% if nav != 'learn' and not standalone_chat %}<link rel="stylesheet" href="/static/pages-frame.css?v={{ css_v }}">{% endif %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
+  {# HX-63: formulas, on any page. The library itself comes only when there is one. #}
+  <script src="/static/maths.js?v={{ css_v }}" defer></script>
   {# GN-146: the one toast and the one copy helper (BatonNotify). #}
   <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" data-undo="{{ t.chat_undo }}" defer></script>
   <script src="/static/ago.js?v={{ css_v }}" data-now="{{ t.time_now }}" data-ago="{{ t.time_ago }}" defer></script>

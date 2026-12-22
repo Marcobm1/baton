@@ -1228,6 +1228,20 @@ Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
   Huo opens it in a way that does not trust it. Gemini (agy 1.6.2) ran nothing when it opened; what it does after a message was not tried.
 - Tests: `tests/test_hx87_opencode_folder.py`.
 
+## HX-88 | What he does with an answer, and how each message is
+
+- **Links.** With a mouse, each link of an answer has a menu: in the web view, in the browser, copy. From another
+  device a link to `localhost` opens in the web view, as those of the terminal did. A finger held on a link keeps the phone's own menu.
+- **Comment a part.** The bar over a selection has "Comment": the part goes in his message as one more note (the ones of the web view, HX-70), he writes what he says of it, and a
+  press on it goes back to where it was. For the agent it is a `cite` block under his words.
+- **Its Markdown** is in the menu of "Keep as a file". **Its folder** is in "Copy" of a conversation's menu. **Copy as a link** is under each message he sent.
+- **How his message is.** It is in the conversation as soon as he sends it, and the box keeps it until somebody has it (`sending()`). One slipped into a turn says that it waits
+  until Claude Code reads it (`taken`, from the echo it already gave); the others give no such sign, and nothing is said. A turn that ended because of "Send now" says so (`cutting`).
+- **Long outputs** keep their beginning and, more of it, their end (`_clip_output`): that is where a test says what failed. The box of an output grows by its corner.
+- **Left out:** loading older turns on demand (only what is seen is drawn since HX-16, and that was the slow part); T3 Code's card to link two computers, its messages between
+  threads and its templates, which Huo has no use for.
+- Tests: `tests/test_hx88_answers.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

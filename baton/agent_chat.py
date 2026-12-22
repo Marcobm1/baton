@@ -214,6 +214,14 @@ def _clip(text: str, limit: int = 20000) -> str:
     return text if len(text) <= limit else text[:limit] + f"\n… ({len(text) - limit} more characters)"
 
 
+def _clip_output(text: str, limit: int = 20000) -> str:
+    """HX-88: of a long output, its beginning and, more of it, its end: that is where a test says what failed."""
+    if len(text) <= limit:
+        return text
+    first = limit * 2 // 5
+    return f"{text[:first]}\n… ({len(text) - limit} more characters) …\n{text[first - limit:]}"
+
+
 def _as_text(value: Any) -> str:
     if value is None:
         return ""
@@ -238,7 +246,7 @@ def _content(items: Any) -> tuple[str, list[dict]]:
             inner = item.get("content") or {}
             if isinstance(inner, dict) and inner.get("type") == "text":
                 texts.append(str(inner.get("text", "")))
-    return _clip("\n".join(texts)), diffs[:20]
+    return _clip_output("\n".join(texts)), diffs[:20]
 
 
 class AcpClient:
@@ -658,7 +666,7 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 t["output"] = text or t["output"]
                 t["diffs"] = diffs or t["diffs"]
             if u.get("rawOutput") not in (None, {}, "") and not t["output"]:
-                t["output"] = _clip(_as_text(u["rawOutput"]))
+                t["output"] = _clip_output(_as_text(u["rawOutput"]))
             return dict(t)
 
     def _permission(self, rid: Any, params: dict) -> None:

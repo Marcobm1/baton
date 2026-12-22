@@ -56,6 +56,20 @@
     box.showModal();
     field.setSelectionRange(0, field.value.length - 3);
   }
+  // HX-88: the answer as it was written, in Markdown, in place of how it is drawn.
+  function source(meta, text) {
+    const body = meta.closest(".msg")?.querySelector(".msg-body");
+    if (!body) return null;
+    const raw = body.nextElementSibling?.classList.contains("msg-source") ? body.nextElementSibling : null;
+    return {shown: Boolean(raw), turn() {
+      body.hidden = !raw;
+      if (raw) { raw.remove(); return; }
+      const box = make("pre", "msg-source", text());
+      box.tabIndex = 0;
+      box.setAttribute("aria-label", t("source"));
+      body.after(box);
+    }};
+  }
   window.HuoSave = {attach(meta, text) {
     if (!meta || meta.querySelector("[data-msg-save]")) return;
     const button = window.BatonChat.answerAction("download", t("file"));
@@ -63,8 +77,9 @@
     button.setAttribute("aria-haspopup", "menu");
     button.addEventListener("click", () => {
       const folder = document.querySelector("[data-oc-folder]");
-      if (!folder?.value) { download(text()); return; }
-      window.HuoMenu.open(button, t("file"), [{text: t("download"), icon: "download", run: () => download(text())}, {text: t("in_folder") + "…", icon: "folder", run: () => ask(text(), folder, button)}]);
+      window.HuoMenu.open(button, t("file"), [{text: t("download"), icon: "download", run: () => download(text())},
+        ...(folder?.value ? [{text: t("in_folder") + "…", icon: "folder", run: () => ask(text(), folder, button)}] : []),
+        {text: t("source"), icon: "code", on: source(meta, text)?.shown, run: () => source(meta, text)?.turn()}]);
     });
     meta.append(button);
   }};

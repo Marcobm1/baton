@@ -1532,6 +1532,10 @@ SOFTWARE.
             { text: T.copy_menu || "Copy", icon: "copy", items: [
               { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
               branch ? { text: (T.copy_branch || "Its branch") + ": " + branch, icon: "branch", run: say(branch) } : null,
+              th.folder_key ? { text: T.ans.copy_path, icon: "folder", run: function () {           // HX-88
+                fetch("/api/workbench/path?" + new URLSearchParams({ folder: th.folder_key }), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.path; }); })
+                  .then(function (path) { window.BatonNotify.copyAndTell(path); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+              } } : null,
               { text: T.copy_all || "What was said, in Markdown", icon: "file", run: function () {
                 fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/document", { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.text; }); })
                   .then(function (text) { window.BatonNotify.copyAndTell(text); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
@@ -2154,32 +2158,47 @@ SOFTWARE.
         img.alt = "";
         open.appendChild(img);
         chip.appendChild(open);
-      } else chip.appendChild(icon(one.kind === "web-log" ? "console" : "point"));
-      var said = el(one.text ? "button" : "span", "attach-note-words");
+      } else chip.appendChild(icon(one.icon || (one.kind === "web-log" ? "console" : "point")));
+      var said = el(one.text || one.go ? "button" : "span", "attach-note-words");
       said.appendChild(el("span", "attach-doc-name", one.text || one.title));
       said.appendChild(el("span", "attach-doc-meta", one.text ? one.title + " · " + one.about : one.about));
-      if (one.text) {
-        said.type = "button";
-        said.title = one.text;
-        said.addEventListener("click", function () {
-          var field = el("textarea", "attach-note-edit");
-          field.rows = 2;
-          field.value = one.text;
-          field.setAttribute("aria-label", one.title);
-          function done(keep) { if (!field.isConnected) return; if (keep && field.value.trim()) one.text = field.value.trim(); renderBar(); changed(); }
-          field.addEventListener("blur", function () { done(true); });
-          field.addEventListener("keydown", function (ev) {
-            if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
-            ev.preventDefault();
-            ev.stopPropagation();
-            done(ev.key === "Enter");
-            textarea.focus();
-          });
-          said.replaceWith(field);
-          field.focus();
+      var pen = null;
+      function write() {
+        var field = el("textarea", "attach-note-edit");
+        field.rows = 2;
+        field.value = one.text;
+        field.setAttribute("aria-label", one.edit ? T.ans.cite_say : one.title);
+        if (one.edit) field.placeholder = T.ans.cite_say + "…";
+        function done(keep) { if (!field.isConnected) return; if (keep && (field.value.trim() || one.edit)) one.text = field.value.trim(); renderBar(); changed(); }
+        field.addEventListener("blur", function () { done(true); });
+        field.addEventListener("keydown", function (ev) {
+          if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          done(ev.key === "Enter");
+          textarea.focus();
         });
+        said.replaceWith(field);
+        if (pen) pen.hidden = true;
+        field.focus();
+      }
+      if (one.text || one.go) {
+        said.type = "button";
+        said.title = one.go ? one.about : one.text;
+        said.addEventListener("click", one.go || write);
       }
       chip.appendChild(said);
+      if (one.edit) {             // HX-88
+        pen = el("button", "attach-note-pen");
+        pen.type = "button";
+        pen.setAttribute("aria-label", T.ans.cite_say);
+        pen.title = T.ans.cite_say;
+        pen.appendChild(icon("edit"));
+        pen.addEventListener("click", write);
+        chip.appendChild(pen);
+        chip.classList.add("has-pen");
+        if (one.fresh !== false) { one.fresh = false; setTimeout(write); }        // what he says of it comes next
+      }
       var rm = el("button", "attach-rm");
       rm.type = "button";
       rm.setAttribute("aria-label", T.remove || "Remove");
@@ -3233,12 +3252,12 @@ SOFTWARE.
   var FOLD_CHARS = 900, FOLD_LINES = 12;
   // HX-70: in one of his messages, what was read from a page is one line that opens.
   function foldNotes(body, plain) {
-    var said = /```(web-note|web-log)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
+    var said = /```(web-note|web-log|cite)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
     while ((found = said.exec(plain))) {
       var before = plain.slice(at, found.index).trim(), lines = found[2].split("\n"), box = el("details", "msg-note"), head = el("summary");
       if (before) { parts.appendChild(el("span", "msg-note-said", before)); rest += before + "\n"; }
-      head.appendChild(icon(found[1] === "web-log" ? "console" : "point"));
-      var where = (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
+      head.appendChild(icon({ "web-log": "console", cite: "quote" }[found[1]] || "point"));
+      var where = found[1] === "cite" ? lines.join(" ") : (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
       head.appendChild(el("span", "", where));
       box.appendChild(head);
       box.appendChild(el("pre", "", found[2]));

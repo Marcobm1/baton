@@ -110,6 +110,12 @@ async def editor_path(request: Request, folder: str = FOLDER, path: str = Query(
     return private({"path": str(await answer(ctx, workbench.inside, where, path) if path else where)})
 
 
+@router.get("/api/workbench/path")
+async def folder_path(folder: str = FOLDER, ctx: AppContext = CTX):
+    """HX-88: where the folder of a conversation is, to copy it."""
+    return private({"path": str(await folder_of(ctx, folder))})
+
+
 @router.get("/api/workbench/changes")
 async def changes(folder: str = FOLDER, asked: Compared = COMPARED, spaces: bool = True, ctx: AppContext = CTX):
     path = await folder_of(ctx, folder)

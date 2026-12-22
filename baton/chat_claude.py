@@ -51,6 +51,7 @@ from .agent_chat import (
     Permission,
     _as_text,
     _clip,
+    _clip_output,
 )
 from .chat_documents import own_upload
 from . import chat_fork, chat_questions, claude_own, worker_requests
@@ -700,6 +701,9 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         threading.Thread(target=self._background_shell, args=(uid,), daemon=True).start()
         return True
 
+    def has_unread(self) -> bool:
+        return bool(self._steering)
+
     def _steer_supported(self, client: _ClaudeProcess) -> bool:
         """Whether this Claude Code knows `background_tasks` (and, with it, `priority`).
 
@@ -740,6 +744,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             if not (self.alive and self._turn_open):
                 return
             self._cut_for_steer = True
+        self.emit("notice", key="ag_cut_next")
         self._resolve_all("cancelled")
         self.client.send({
             "type": "control_request",
@@ -859,8 +864,12 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         elif mtype == "user":
             if msg.get("isReplay"):
                 # A message Baton wrote, echoed as Claude takes it (AO-11).
+                uid = str(msg.get("uuid") or "")
                 with self.cond:
-                    self._steering.discard(str(msg.get("uuid") or ""))
+                    taken = uid in self._steering
+                    self._steering.discard(uid)
+                if taken:
+                    self.emit("taken")
             message = msg.get("message") if isinstance(msg.get("message"), dict) else {}
             child = str(msg.get("parent_tool_use_id") or "")
             content = message.get("content")
@@ -963,7 +972,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             })
             t["status"] = status
             if out:
-                t["output"] = _clip(out)
+                t["output"] = _clip_output(out)
             snap = dict(t)
         self._step(child, "tool", **snap)
 

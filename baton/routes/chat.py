@@ -522,6 +522,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
         "by_start": t["chat_by_start"], "by_msg": t["chat_by_msg"],                     # HX-78
         **{k: t["chat_" + k] for k in ("by_timer", "by_hook", "repeat_menu")}, "later": {k[11:]: v for k, v in t.items() if k.startswith("chat_later_")},        # HX-79
+        "ans": {k[4:]: v for k, v in t.items() if k.startswith("ans_")}, "ag_cut_next": t["ans_cut_next"],                # HX-88
         "rename": t["chat_rename"], "del": t["chat_delete"],
         "projects": t["cp_title"], "project_add": t["cp_add"], "project_settings": t["cp_settings_one"],       # HX-68
         # GN-115: delete with Undo, rename in place, Quote, fold long messages, send/queue/stop.

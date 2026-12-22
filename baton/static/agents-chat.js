@@ -229,6 +229,38 @@
     metaEl.appendChild(btn);
     return btn;
   }
+  // HX-06: the same question to two agents. The sheet is loaded when he first asks for it.
+  var compareUrl = document.currentScript.src.replace("agents-chat.js", "workbench-compare.js");
+  function compare(asked) {
+    import(compareUrl).then(function (m) { m.open(asked); })
+      .catch(function () { window.BatonNotify.toast(T.error, { kind: "bad" }); });
+  }
+  function compareFrom(question, before, box) {
+    var words = $("[data-text]");
+    compare({
+      question: question, before: before || "", thread: threadId || "", folder: folderSel.value,
+      mode: (root.querySelector("[data-mode]:checked") || {}).value || "", agent: agent, model: modelSel ? modelSel.value : "",
+      conversation: box ? log.querySelector(".msg-user") !== box : !!log.querySelector(".msg-assistant"),
+      // What was in the box went as the question.
+      onAsked: function () { if (!before && words.value.trim() === question) { words.value = ""; words.dispatchEvent(new Event("input", { bubbles: true })); } }
+    });
+  }
+  var compareBtn = $("[data-compare]");
+  if (compareBtn) compareBtn.addEventListener("click", function () {
+    var menu = compareBtn.closest("details");
+    if (menu) menu.open = false;
+    compareFrom($("[data-text]").value.trim());
+  });
+  // The first line of a chat that an answer started.
+  function comparedLine(id) {
+    var line = el("p", "muted small cont-link", T.cmp_from + " ");
+    var see = el("button", "cmp-see", T.cmp_see);
+    see.type = "button";
+    see.setAttribute("data-compare-saved", id);
+    see.addEventListener("click", function () { compare({ saved: id }); });
+    line.appendChild(see);
+    add(line);
+  }
   // A live answer can only be forked while it is the last one: the next turn takes it away.
   function dropLiveFork() {
     if (liveFork) liveFork.remove();
@@ -863,6 +895,13 @@
       back.setAttribute("data-msg-rewind", "");
       back.addEventListener("click", function () { editFrom(box, textShown, back); });
       meta.appendChild(back);
+      var two = BC.answerAction("columns", T.cmp_btn);
+      two.setAttribute("data-msg-compare", "");
+      two.addEventListener("click", function () {
+        messageId(box, textShown).then(function (id) { compareFrom(textShown, id, box); })
+          .catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+      });
+      meta.appendChild(two);
     }
     return box;
   }
@@ -1533,6 +1572,7 @@
         if (m.meta === "forked-from") forkWaits = true;
         return;
       }
+      if (m.role === "system" && m.meta === "compared") { comparedLine(m.content || ""); forkWaits = true; return; }
       if (m.role === "system" && m.meta === "fork-session") { forkNative = true; return; }
       if (m.role === "user") {
         wroteHere = true;

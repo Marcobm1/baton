@@ -122,20 +122,22 @@ def claude_chat_command(
         cmd.extend(["--effort", effort])
     if resume_id:
         cmd.extend(["--resume", resume_id])
-        cmd.extend(fork_flags(fork, aside))
+    if resume_id or aside:
+        cmd.extend(fork_flags(fork, aside, bool(resume_id)))
     return cmd
 
 
-def fork_flags(fork: bool, aside: bool) -> list[str]:
+def fork_flags(fork: bool, aside: bool, resumed: bool = True) -> list[str]:
     """The flags that fork the resumed session (GN-164), checked on Claude Code 2.1.331.
 
     `--fork-session` gives the resumed conversation a new session id, so the original is
     left as it was. An aside also saves nothing (`--no-session-persistence`, only with
     `-p`) and runs in plan mode, where Claude itself does not change anything; Baton
     declines whatever it still asks (`ClaudeChat.read_only`). The last `--permission-mode`
-    wins, so these can follow a command that already set one."""
+    wins, so these can follow a command that already set one. A side of a comparison (HX-06)
+    is an aside with no session before it (`resumed` False), so there is none to fork."""
     if aside:
-        return ["--fork-session", "--no-session-persistence", "--permission-mode", "plan"]
+        return [*(["--fork-session"] if resumed else []), "--no-session-persistence", "--permission-mode", "plan"]
     return ["--fork-session"] if fork else []
 
 

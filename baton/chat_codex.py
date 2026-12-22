@@ -265,6 +265,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             }
             if self.model:
                 params["model"] = self.model
+            if self.read_only:
+                params["ephemeral"] = True      # one side of a comparison (HX-06): Codex saves nothing of it
             res = req("thread/start", params, START_TIMEOUT)
         # The effort Codex chose itself (its config): what "default" goes back to (GN-46).
         self._default_effort = str(res.get("reasoningEffort") or "") if not self.resumed else ""

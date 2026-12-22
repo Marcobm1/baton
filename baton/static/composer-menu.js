@@ -21,6 +21,7 @@
     ["compact", "compactar context contexto", "archive", press("[data-ctx-compact]")],
     ["fork", "bifurcar branch", "branch", last("[data-msg-fork]")],
     ["aside", "btw side aparte", "quote", press("[data-ask-aside]")],
+    ["compare", "comparar respuestas ciegas blind ab", "columns", press("[data-compare]")],
     ["continue", "seguir otro agente", "right", press("[data-continue-in]")],
     ["handoff", "relevo review", "send", press("[data-chat-review]")],
     ["goal", "objetivo", "pin", press('[data-cc-chip="goal"]')],

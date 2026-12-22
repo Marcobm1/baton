@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -533,6 +533,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked",
                 "aside_menu", "aside_title", "aside_help", "aside_placeholder", "aside_send", "aside_add",
                 "aside_close", "aside_starting", "aside_quote", "aside_declined", "aside_err_none")},
+            **{key: t["wb_" + key] for key in ("cmp_btn", "cmp_from", "cmp_see")},     # HX-06
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -1156,8 +1157,10 @@ async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: boo
         else:
             found = (chat_handover.handoff(source.get("messages") or [], name, folder["label"]), "conversation", title)
     if as_text:
-        # GN-164: the fork's copied messages, up to the answer it was made from.
-        found = (chat_handover.forked(chat_fork.before_link(existing), folder["label"]), "fork", str(existing.get("title") or ""))
+        # GN-164: the fork's copied messages, up to the answer it was made from. HX-06: up to the
+        # answer he chose between two.
+        text = chat_handover.compared if chat_compare.mark(existing) else chat_handover.forked
+        found = (text(chat_fork.before_link(existing), folder["label"]), "fork", str(existing.get("title") or ""))
     return found
 
 

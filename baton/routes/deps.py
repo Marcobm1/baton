@@ -23,6 +23,7 @@ from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, mak
                     read_session_token)
 from ..background import Steps
 from ..checkpoints import Checkpoints
+from ..chat_compare import Compares
 from ..chat_history import ChatHistory
 from ..chat_reviewed import Once
 from ..config import Settings, work_folder_slug
@@ -108,6 +109,7 @@ class AppContext:
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
     recurring: Any = None        # recurring.RecurringTasks (TL-16): templates on Tasks > Recurring
     continue_once: Once = field(default_factory=Once)   # HX-09: one new chat per press of Continue in
+    compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");

@@ -23,6 +23,7 @@ from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, mak
                     read_session_token)
 from ..background import Steps
 from ..checkpoints import Checkpoints
+from ..git_lines import GitLines
 from ..chat_compare import Compares
 from ..chat_history import ChatHistory
 from ..chat_reviewed import Once
@@ -73,6 +74,7 @@ class AppContext:
     shift_left: ShiftLeftLog   # SL: every SHIFT-LEFT line read, in <data dir>/shift-left.json
     chat_history: ChatHistory
     checkpoints: Checkpoints
+    git_lines: GitLines
     terminals: Terminals
     web_views: WebViews
     townhall: TownHallService

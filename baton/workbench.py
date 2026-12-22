@@ -53,15 +53,21 @@ IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gi
           ".webp": "image/webp"}
 MAX_IMAGE = 8_000_000
 
+# GN-236: since git 2.54 a hook can also be a line of the config (`hook.<name>.command`), and
+# `core.hooksPath` does not reach those. A later git has this switch for each event; for 2.54 there is
+# `PLANTED`. Not pre-push: agent-guard's is one, and Huo's push passes through it.
+EVENTS = ("reference-transaction", "post-index-change", "pre-commit", "prepare-commit-msg", "commit-msg", "post-commit",
+          "pre-merge-commit", "post-merge", "post-checkout", "post-rewrite", "pre-auto-gc")
 # Never executed: the owner did not write this repository's config, nor the hooks in it (even
 # storing a name runs one).
 SAFE = ["-c", "core.fsmonitor=false", "-c", "core.quotepath=off", "-c", "core.pager=cat",
         "-c", "diff.external=", "-c", "diff.trustExitCode=false", "-c", "log.showSignature=false",
-        "-c", "core.hooksPath=/dev/null"]
+        "-c", "core.hooksPath=/dev/null", *(part for event in EVENTS for part in ("-c", f"hook.{event}.enabled=false"))]
 # Keys that make git run a command while it adds, commits, checks out or pushes.
 PLANTED = re.compile(
     r"^(filter\..*\.(clean|smudge|process)|core\.(fsmonitor|hookspath|sshcommand|gitproxy|editor|askpass|worktree)"
-    r"|include\.path|includeif\..*|diff\..*\.(command|textconv)|merge\..*\.driver|credential\..*|gpg\..*program"
+    r"|include\.path|includeif\..*|diff\.(external|.*\.(command|textconv))|merge\..*\.driver|credential\..*|gpg\..*program"
+    r"|hook\..*\.(command|event)|gc\.recentobjectshook|gpg\.ssh\.defaultkeycommand"
     r"|gpg\.program|remote\..*\.(uploadpack|receivepack|proxy)|url\..*|alias\..*|sequence\.editor|protocol\..*"
     r"|extensions\.worktreeconfig)$",        # a second config file this list would not see
     re.IGNORECASE)
@@ -104,7 +110,8 @@ def git(folder: Path, args: list[str], *, env: dict[str, str] | None = None, dat
 
 # Values of the repository's config that change how its files compare, and run nothing.
 _PLAIN = re.compile(r"^(core\.(autocrlf|eol|safecrlf|filemode|symlinks|ignorecase|longpaths|precomposeunicode)|filter\.lfs\.clean)$")
-_LFS_CONFIG = '[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n'
+# What it stores goes where the repository keeps it, and what is not there is not asked for.
+_LFS_CONFIG = '[lfs]\n\tstorage = "{}"\n\tskipdownloaderrors = true\n[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n'
 
 
 @contextmanager
@@ -120,13 +127,13 @@ def apart(folder: Path) -> Iterator[dict[str, str]]:
     form, index, objects, exclude = asked[0], *map(Path, asked[1:])
     here = head(folder)
     config = ["[core]", f"\trepositoryformatversion = {0 if form == 'sha1' else 1}", "\tbare = false"]
-    lfs = ""
+    lfs = False
     for record in git(folder, ["config", "--local", "--no-includes", "--list", "-z"], ok=(0, 1)).split("\0"):
         name, _, value = record.partition("\n")
         if not _PLAIN.match(name):
             continue
         if name == "filter.lfs.clean":
-            lfs = _LFS_CONFIG if value.strip().startswith("git-lfs ") else ""
+            lfs = value.strip().startswith("git-lfs ")
         elif re.fullmatch(r"[A-Za-z0-9]{0,12}", value):
             config.append(f"\t{name.removeprefix('core.')} = {value}")
     if form != "sha1":
@@ -136,7 +143,8 @@ def apart(folder: Path) -> Iterator[dict[str, str]]:
         for name in ("refs", "objects", "info"):
             (own / name).mkdir()
         (own / "HEAD").write_text((here or "ref: refs/heads/none") + "\n", encoding="utf-8", newline="\n")
-        (own / "config").write_text("\n".join(config) + "\n" + lfs, encoding="utf-8", newline="\n")
+        store = _LFS_CONFIG.format((objects.parent / "lfs").as_posix()) if lfs else ""
+        (own / "config").write_text("\n".join(config) + "\n" + store, encoding="utf-8", newline="\n")
         try:
             if exclude.is_file():
                 shutil.copyfile(exclude, own / "info" / "exclude")

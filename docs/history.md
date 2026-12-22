@@ -1038,6 +1038,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 
 ### Done recently
 - 2026-12-22: GN-235: Huo tells you when something new in a repository would make git run a program, and you remove it or keep it
+- 2026-12-22: GN-236: Huo runs no hook written in a repository's config (new in git 2.54), and a large file (Git LFS) comes back when you go back
+- 2026-12-22: HX-46: on a PC, a mark at the edge of a long chat for each message you sent, to jump to it
 - 2026-12-22: HX-46: on a PC, a mark at the edge of a long chat for each message you sent, to jump to it
 - 2026-12-22: HX-45: in the chat, select to quote or ask aside, type anywhere, ↑ for what you sent before, and read aloud
 - 2026-12-22: HX-44: a project command (npm install...) can run by itself in each new copy of the repository

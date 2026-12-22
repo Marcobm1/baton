@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, git_lines, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -1098,10 +1098,8 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         local_models = confirm_models
     # The canonical folder (junctions and links resolved) is what the agent gets.
     path = Path(os.path.realpath(path))
-    try:                    # GN-235: what its git config runs before the agent has the folder
-        await asyncio.to_thread(git_lines.look, ctx.settings.data_dir, path)
-    except WorkbenchError as exc:
-        _log.info("The git config was not looked at (%s)", exc.key)
+    if mode != "host":      # GN-235: what its git config runs, before a confined agent has the folder
+        await asyncio.to_thread(ctx.git_lines.learn, path)
     try:
         try:
             chat = await asyncio.to_thread(

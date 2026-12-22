@@ -154,7 +154,7 @@ def test_he_goes_out_and_the_agent_stays_behind(opened, tmp_path, monkeypatch):
     page.act({"do": "trust"})
     look.until(lambda w: w.data["title"] == "Shop" and not w.data["loading"])
     assert page._trusts
-    opened.js(f"location.href = '{away}other'")
+    opened.js(f"setTimeout(() => {{ location.href = '{away}other' }})")
     look.until(lambda w: w.data["url"] == away + "other" and w.data["title"] == "other" and not w.data["loading"])
     assert page._trusts is False                                               # a certificate made at home is for home
     with pytest.raises(WebError, match="web_input"):
@@ -169,7 +169,7 @@ def test_he_goes_out_and_the_agent_stays_behind(opened, tmp_path, monkeypatch):
     page.driver = SimpleNamespace(said={}, over=lambda: told.append(True))
     with pytest.raises(WebError, match="web_outside"):
         page.go(away + "third")
-    opened.js("history.back()")
+    opened.js("setTimeout(() => history.back())")                              # the answer is given before the page goes
     look.until(lambda w: w.data["agent"] is None or w.data["tell"])
     assert page.driver is None or page.url == opened.home                      # out of the browser's memory, or asked for and refused
     page.driver, told[:] = SimpleNamespace(said={}, over=lambda: told.append(True)), []

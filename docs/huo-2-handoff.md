@@ -712,6 +712,15 @@ It also mends `chat_history.around` (HX-36): a mark in the middle of a line took
 
 Tests: `tests/test_tc17_team_history.py`.
 
+## TC-14 | How long a debate can take
+
+"Total limit" was not the total: it closes the debate, and the moderator's synthesis is one more turn with its own limit
+(`engine.py` gives it the whole turn even when the debate used all its time). The field is now "Debate limit", both forms
+say what the two limits add up to (`[data-th-limits]`, kept up to date by `townhall.js`), and a debate under way says
+until when it debates and by when the synthesis ends at the latest. Those two hours are of the run (`ActiveTownHall`), so
+one continued after an interruption counts from there. The bound is checked against the engine itself with a clock of our
+own. Tests: `tests/test_tc14_time_limits.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

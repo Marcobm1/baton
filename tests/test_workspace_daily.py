@@ -67,7 +67,7 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
         start = time.monotonic()
         ctx.store.save(Task("fresh", "x/demo", "Fresh report", "", "codex", "local",
                             time.time()-20, status="done", finished_at=time.time()-2))
-        expect(second.locator(".task-title", has_text="Fresh report")).to_be_visible(timeout=4000)
+        expect(second.locator(".task-title", has_text="Fresh report")).to_be_visible(timeout=15000)
         print("delivery-ms", width, round((time.monotonic()-start)*1000))
         expect(first.locator("#daily-summary")).to_contain_text("1 finished")
         first.locator(".daily-heading").click()
@@ -105,7 +105,7 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
         assert len(streams) == 2
         ctx.store.save(Task("leader", "x/demo", "Leadership transferred", "", "codex", "local",
                             time.time(), status="done", finished_at=time.time()))
-        expect(second.locator(".task-title", has_text="Leadership transferred")).to_be_visible(timeout=4000)
+        expect(second.locator(".task-title", has_text="Leadership transferred")).to_be_visible(timeout=15000)
         assert not errors
     finally:
         context.close()

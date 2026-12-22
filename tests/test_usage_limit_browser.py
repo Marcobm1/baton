@@ -99,11 +99,17 @@ def test_the_limit_card_offers_send_at_reset_and_switch_agent(chromium, chat_ser
         expect(card.locator(".limit-status")).to_be_visible()
         expect(card.locator(".limit-send")).to_be_visible()
 
-        # Switch: a new chat with the other agent, with the last message waiting as a draft.
-        with page.expect_navigation():
-            card.locator(".limit-switch[data-agent=codex]").click()
-        assert "agent=codex" in page.url
-        draft = json.loads(page.evaluate("() => localStorage.getItem('baton-draft:chat:codex:new')"))
+        # Continue in Codex (GN-166): the server says it cannot, and the card says why.
+        said = {"status": 409, "body": {"detail": "That agent is not installed on this computer."}}
+        page.route("**/api/chat-threads/*/continue", lambda route: route.fulfill(
+            status=said["status"], content_type="application/json", body=json.dumps(said["body"])))
+        card.locator(".limit-switch[data-agent=codex]").click()
+        expect(card).to_contain_text("not installed")
+        # Then it can: a new chat with the other agent, with the last message waiting as a draft.
+        said.update(status=200, body={"agent": "codex", "thread": "t9", "href": "/chat?agent=codex&thread=t9"})
+        card.locator(".limit-switch[data-agent=codex]").click()
+        page.wait_for_url(lambda url: "agent=codex" in url)
+        draft = json.loads(page.evaluate("() => localStorage.getItem('baton-draft:chat:codex:t9')"))
         assert draft["v"]["text"] == MESSAGE
     finally:
         context.close()

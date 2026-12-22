@@ -37,13 +37,13 @@ def test_queue_controls(chromium, tmp_path, monkeypatch, width):
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             visual.ARTIFACTS.mkdir(exist_ok=True)
             page.screenshot(path=visual.ARTIFACTS / f"task-queue-{width}.png")
-            rows.last.locator(".queue-grip").drag_to(rows.nth(1), target_position={"x": 20, "y": 2})
+            rows.last.locator(".queue-grip").drag_to(rows.nth(1), target_position={"x": 20, "y": rows.nth(1).bounding_box()["height"] / 2})
             expect(rows.nth(1)).to_have_attribute("data-queue-id", "tests")
             # Another client starts a task before this drag: 409 reloads the table.
             changed = runner.store.get("cli")
             changed.status = "running"
             runner.store.save(changed)
-            rows.last.locator(".queue-grip").drag_to(rows.first, target_position={"x": 20, "y": 2})
+            rows.last.locator(".queue-grip").drag_to(rows.first, target_position={"x": 20, "y": rows.first.bounding_box()["height"] / 2})
             expect(page.locator("[data-queue-id]")).to_have_count(2)
             assert runner.store.get("cli").status == "running"
         finally:

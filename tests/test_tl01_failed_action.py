@@ -162,6 +162,7 @@ def test_a_failed_merge_now_leaves_the_page_in_place_with_a_toast(chromium, tmp_
         # A refusal with a status (a stale form token) is a toast too, with the server's words.
         page.evaluate("document.querySelector('.merge-now-form [name=csrf]').value = 'bad'")
         _two_taps(page, ".merge-now-form")
+        toast = toast.last                                  # beside the first, which stays until he closes it
         expect(toast).to_contain_text("Invalid form token")
         assert page.evaluate("window.__still === true") and gh.merged == []
         # The toast keeps a readable width on a phone, Reload and the close button included.

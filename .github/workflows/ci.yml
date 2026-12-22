@@ -50,6 +50,8 @@ jobs:
       - run: pytest -q $(grep -lE "playwright|chromium" tests/test_*.py)
         env:
           BATON_REQUIRE_BROWSER: "1"
+          # GN-237: the rendered checks too. They were only for whoever asked, so nobody saw nine of them break.
+          BATON_VISUAL_SMOKE: "1"
           PYTEST_XDIST_AUTO_NUM_WORKERS: "4"
 
   lint:

@@ -128,6 +128,9 @@ Chromium. It sets `BATON_REQUIRE_BROWSER=1`: `tests/conftest.py` then turns a
 without running them. Opt-in checks (`BATON_VISUAL_SMOKE=1`) stay skipped
 there, as on Huo.
 
+It sets `BATON_VISUAL_SMOKE=1` too since GN-237. Those rendered checks (217) were only for whoever asked for
+them, so the job was green while nine of them no longer matched the page.
+
 To run them like CI on your PC: `BATON_REQUIRE_BROWSER=1 pytest -q tests/test_task_search.py`.
 Never run a bare `pytest -q` in the foreground of an agent's terminal while
 investigating a hang; start it in the background with its output in a file.

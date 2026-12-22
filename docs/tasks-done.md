@@ -520,3 +520,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-62] 2026-12-22 What a conversation asks him
 - [x] [HX-65] 2026-12-22 Branches, commits, any earlier turn and another base
 - [x] [HX-76] 2026-12-22 A chat goes on after a restart, after a usage limit, and compacts by itself
+- [x] [HX-70] 2026-12-22 Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it

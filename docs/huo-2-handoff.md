@@ -1010,6 +1010,27 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
 - Tests: `tests/test_hx65_branches.py`.
 
+## HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it
+
+Read ["A page of the PC"](workbench.md#a-page-of-the-pc-hx-24-hx-70), above all its Safety, before touching this.
+
+- **It opened any address until now**, whatever was believed. `web_view.outside()` is the one list: this computer's addresses, and never Huo's own port.
+  `Fetch.requestPaused` asks it for each document of the page, so links, redirects and forms pass by it too; a popup is closed and opened here.
+- **Pointing:** `web-inside.js` runs in an isolated world (`Page.inside(name, …)`), `workbench-web-pick.js` draws over the picture and cuts it there.
+  Coordinates are always those of what is seen; `zoomed()` turns them into the page's for a press (a page wider than a phone was pressed in the wrong place before).
+- **A note** is `HuoAttach.addNote({kind, text, title, about, image, block})` on both chats. `attachments.words(typed)` is the message with its notes, and
+  `list()` has their pictures: use both wherever a message is taken from the box. `BC.foldNotes` draws the blocks folded in what was sent.
+- **What a page says** goes through `web_log.tidy` or `one_line`, always. While he types in a password field `PageLog.typing` keeps its value in memory to hide it.
+- **Errors:** `why()` turns Chromium's code into one of nine; a new one is a pattern there and its two texts (`wb_web_t_…`, `wb_web_d_…`).
+- **The agent** (`web_agent.py`): a `Driver` joins one page and one live chat. `ClaudeChat.give_web` adds the tools with `mcp_set_servers` and
+  answers `mcp_message` from its own pipe; `take()` ends it from the page, the chat or the browser. Tried with Claude Code 2.1.331 against a pretend API, not with a model.
+- **Decided alone:** only this computer's addresses, with a link to his own browser for the rest; the permission is for one page and is not kept; recent
+  addresses stay on each device and without what looks like a key.
+- **Left out:** the agent for Codex, OpenCode, Gemini and any container (see the page: they need a door into Huo, HX-69 or HX-78); drawing on the page and
+  changing its styles; recording; profiles that keep a session; several pages at once; the floating view.
+- **Not tried:** Edge on Windows, and a real phone (its keyboard under the box where he writes).
+- Tests: `tests/test_hx70_web_view.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

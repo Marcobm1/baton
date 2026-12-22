@@ -10,8 +10,9 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .. import web_view
+from .. import web_agent, web_view
 from ..auth import COOKIE_NAME, verify_session_token
+from ..chat_settings import SettingsError
 from ..sse import PING, PING_SECONDS
 from ..web_view import WebError
 from .deps import CTX, AppContext
@@ -50,7 +51,7 @@ async def web_servers(folder: str = FOLDER, ctx: AppContext = CTX):
 async def web_open(request: Request, ctx: AppContext = CTX):
     body = await _body(request, ctx)
     page = await _do(ctx, ctx.web_views.open, body.get("url"), body.get("width", 390), body.get("height", 800),
-                     body.get("scale", 1), body.get("mobile", False))
+                     body.get("scale", 1), body.get("mobile", False), body.get("scheme", ""), int((request.scope.get("server") or ("", 0))[1] or 0))
     return JSONResponse({"id": page.id}, status_code=201, headers={"Cache-Control": "no-store"})
 
 
@@ -112,6 +113,45 @@ async def web_size(request: Request, page_id: str, ctx: AppContext = CTX):
     body = await _body(request, ctx)
     page = await _do(ctx, ctx.web_views.get, page_id)
     await _do(ctx, page.resize, *(body.get(k) for k in ("width", "height", "scale", "mobile")))
+    await _do(ctx, page.dress, body.get("scheme", ""))
+    return JSONResponse({"ok": True})
+
+
+@router.post("/api/web/{page_id}/point")
+async def web_point(request: Request, page_id: str, ctx: AppContext = CTX):
+    """HX-70: what he points at, so that he can say something about it."""
+    body = await _body(request, ctx)
+    page = await _do(ctx, ctx.web_views.get, page_id)
+    return private(await _do(ctx, page.point, body))
+
+
+@router.post("/api/web/{page_id}/find")
+async def web_find(request: Request, page_id: str, ctx: AppContext = CTX):
+    body = await _body(request, ctx)
+    page = await _do(ctx, ctx.web_views.get, page_id)
+    return private(await _do(ctx, page.find, body.get("text"), body.get("step", 0)))
+
+
+@router.get("/api/web/{page_id}/log")
+async def web_log(page_id: str, ctx: AppContext = CTX):
+    """HX-70: the last lines of its console and the requests that failed."""
+    page = await _do(ctx, ctx.web_views.get, page_id)
+    return private(await _do(ctx, page.listed))
+
+
+@router.post("/api/web/{page_id}/agent")
+async def web_agent_use(request: Request, page_id: str, ctx: AppContext = CTX):
+    """HX-70: he lets the agent of a conversation use this page, or takes it back."""
+    body = await _body(request, ctx)
+    page = await _do(ctx, ctx.web_views.get, page_id)
+    if body.get("on") is not True:
+        await asyncio.to_thread(web_agent.take, page)
+        return JSONResponse({"ok": True})
+    chat = ctx.agent_chats.for_thread(str(body.get("thread") or ""))
+    try:
+        await asyncio.to_thread(web_agent.give, page, chat, lambda key: ctx.t["wb_err_" + key])
+    except SettingsError as exc:
+        raise HTTPException(409, ctx.t["wb_" + exc.key]) from exc
     return JSONResponse({"ok": True})
 
 

@@ -527,8 +527,8 @@ if (document.querySelector("[data-terminal-toggle]")) surface("terminal", {title
 let webAsked = "";
 surface("web", {title: t("web"), icon: "globe", mount(body) {
   let view = null, shown = false;
-  import(new URL("workbench-web.js" + here.search, here).href).then(({mount}) => {
-    view = mount(body, {make, iconButton, failure, ask, t, folder: panel.folder, sheet: () => panel.sheet(), close: () => panel.close()});
+  import(new URL("workbench-web.js" + here.search, here).href).then(async ({mount}) => {
+    view = await mount(body, {make, iconButton, failure, ask, t, folder: panel.folder, sheet: () => panel.sheet(), close: () => panel.close()});
     if (shown) view.show(webAsked);
     webAsked = "";
   }).catch(error => body.append(failure(t("failed"))) || console.warn("Web view failed to load:", error?.name));

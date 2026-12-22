@@ -11,7 +11,7 @@ colours stay: they are Huo's own, chosen by him.
 | HX-22 | Go back to before a message: the conversation, and the files if he wants | "Edit from here" | Done |
 | HX-21 | Commit, push, pull and pull request from the panel | Git actions | Done |
 | HX-23, HX-71 | Terminals in the folder | Terminal drawer | Done |
-| HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | Done |
+| HX-24, HX-70 | A page of the PC (a dev server) seen, used and commented from any device | Preview, a streamed browser | Done |
 | HX-72 | Search inside the files | Search project contents | Done |
 | HX-25 | "/" for commands and "@" for files in the message | Composer menus | Done |
 | HX-65 | Branches, commits, any earlier turn, another base | Branch picker, Diff sources | Done |
@@ -239,30 +239,72 @@ Differences with T3 Code: "@" does not list other conversations.
 Code: `baton/chat_commands.py`, `static/composer-menu.js`. Tests: `tests/test_hx25_composer_menu.py`.
 Not tried with a real Claude Code or Codex.
 
-## A page of the PC (HX-24)
+## A page of the PC (HX-24, HX-70)
 
 On the phone, `localhost:5173` is the phone. The Web tab of the panel shows the page as the PC sees
-it, and he uses it from there: taps, scroll, the keyboard. It lists the development servers that
-are listening, the ones started in the conversation's folder first, and takes any address or just
-a port. The size can be the panel's, a phone's, a tablet's or a desktop's. The camera button puts
-what he sees in the message as an image. A `localhost` link pressed in the terminal from another
-device opens here.
+it, and he uses it from there: taps, scroll, the keyboard. It begins with where he has been in this
+folder and with the development servers that are listening, the folder's first, and takes any address
+of this computer or just a port. A `localhost` link pressed in the terminal from another device opens here.
+
+- **Pointing at something of it.** The arrow button, and then: resting on a thing draws its outline, a
+  press picks it, dragging picks an area. He writes what he wants there and it waits in his message as a
+  note with a picture of that part. As many as he likes. By finger too, and with the arrows and Enter from
+  the keyboard; the button beside its name takes what holds it. A note's words can still be changed.
+- **Console and network.** The number on the button is errors and failed requests. "Give to the agent"
+  puts the last lines in his message.
+- **When it does not come** it says which of the usual things it is (nobody at that port, silent, cut,
+  a certificate, https where there is only http…), what to do and which servers are running.
+- **How it is seen.** Phones, tablets, a laptop, a desktop or any size, turned; zoom as a browser's; light,
+  dark or as his device. Kept on the device.
+- **The rest** is in "…": find in the page (Ctrl+F), reload without the cache, start from zero (cookies,
+  cache and storage). The arrow in the address opens it in his own browser; on the phone that is only
+  offered when it could work.
 
 **How.** The PC opens the page in its own browser (Edge, which comes with Windows, or Chrome or
 Chromium), without a window, and Huo sends its picture and returns what he does. A frame or a proxy
 would be simpler and would break sites: their web sockets, cookies and absolute addresses assume
 they are at `localhost`. The next picture is drawn when the last one was taken, so a slow
-connection gets fewer, never a queue of old ones.
+connection gets fewer, never a queue of old ones. What is at a point is asked of `web-inside.js`, which
+runs in the page but in a world of its own: the page can neither see it nor change it. The outline is
+drawn by Huo over the picture, so nothing is added to the page.
 
 **Safety.**
 
+- **Only this computer's addresses**: `localhost`, `*.localhost`, 127.x, `::1` and the PC's own network
+  addresses. Each page asks before it goes anywhere, so a link, a redirect or a new window cannot leave
+  either: he stays where he was, and it offers to open it in his browser. (Before HX-70 any address
+  opened.) What a page loads for itself, a font or a map in a frame, is not touched. Nor does it open Huo
+  itself: whoever had that page would be pressing Huo's buttons.
 - The browser is driven through two pipes only Huo holds (`--remote-debugging-pipe`), not a port
   another program of the PC could use.
-- It has an empty profile, deleted at the end: none of his sessions, no extension, no downloads.
-- Only `http` and `https`. Only his session. It ends five minutes after nobody looks, and with Huo.
+- It has an empty profile, deleted at the end: none of his sessions, no extension, no downloads. Each page
+  has cookies of its own.
+- **What a page says is data.** Its text, names and console are cut, freed of invisible characters and of
+  what looks like a key (`secret_scrub`), and go in the message in a block of their own that says so,
+  which nothing in them can close. They are kept in memory only.
+- **Fields.** What one holds is never read. While he writes in a password field, neither it, a piece of it
+  nor the keys show in the console or the requests, even if the page prints them; it goes covered in a picture.
+- "Open it anyway", for a certificate made at home, holds for that page and what it loads until it is closed.
+- Only `http` and `https`. Only his session. It ends five minutes after nobody uses it, and with Huo.
 
-`BATON_BROWSER_BIN` names another browser. Differences with T3 Code: one page per tab of the panel,
-no copying text from the page, no recording, no marking an element for the agent.
+**An agent can use it**, if he says so in "…": that page, in that conversation, until he takes it back, the
+page closes or the agent stops. A line over the page says it and what it is doing. It can open an address of
+this computer, read the page as a tree, press, write, look at it and read its console, and it never fills a
+password field.
 
-Code: `baton/web_view.py`, `baton/routes/web_view.py`, `static/workbench-web.js`. Tests:
-`tests/test_hx24_web_view.py`, with a real browser where there is one.
+- The tools travel in the pipe Huo already has with Claude Code (an MCP server "of the SDK", with
+  `mcp_set_servers`), so there is no port and no key for another program to use. Checked with the real
+  program (2.1.331) and a pretend API.
+- **Only Claude Code on this computer.** There it already reaches `localhost` with its own commands. In its
+  container it does not, and this would be a way out of it. Codex's own tools of this kind
+  (`dynamicTools`) are experimental and only taken when a conversation starts; OpenCode and Gemini take a
+  server by command or address, which would need a door into Huo with a key (HX-69, HX-78).
+
+`BATON_BROWSER_BIN` names another browser. Differences with T3 Code: one page per tab of the panel, no
+drawing on the page (a picture in the message can be marked), no changing its styles from here, no
+recording, no profiles that keep a session nor cookies from another browser, and no searching the web
+from the address.
+
+Code: `baton/web_view.py`, `baton/web_log.py`, `baton/web_agent.py`, `baton/routes/web_view.py`,
+`static/web-inside.js`, `static/workbench-web.js` (with `-pick.js`, `-tools.js` and its styles). Tests:
+`tests/test_hx24_web_view.py` and `tests/test_hx70_web_view.py`, with a real browser where there is one.

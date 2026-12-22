@@ -45,17 +45,17 @@
     drawChip();
     if (pop) drawPop();
   }
-  const full = () => box.value.trim() || attach()?.list().length || attach()?.docs().length || attach()?.files().length;
+  const full = () => (attach()?.words(box.value) ?? box.value).trim() || attach()?.list().length || attach()?.docs().length || attach()?.files().length;
   let keeping = false;
   const added = () => (attach()?.list().length || 0) + (attach()?.docs().length || 0) + (attach()?.files().length || 0);
   async function keep() {
     if (keeping) return;
     if (box.disabled || !full()) { toggle(); return; }
     if (attach()?.busy()) return;
-    const held = attach()?.snapshot() || {}, text = box.value, with_it = added();
+    const held = attach()?.snapshot() || {}, text = box.value, said = attach()?.words(text) ?? text, with_it = added();
     keeping = true;
     try {
-      const { id } = await call("/api/chat-stash", "POST", { text, ...held });
+      const { id } = await call("/api/chat-stash", "POST", { text: said, ...held });
       // What he wrote while it was being kept is not in it, so it stays in the box.
       if (box.value.startsWith(text)) box.value = box.value.slice(text.length).trimStart();
       if (added() === with_it) attach()?.clear();

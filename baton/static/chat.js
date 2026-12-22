@@ -53,7 +53,7 @@
   var lastOutcome = "ok";          // how the last reply ended: ok | stopped | failed
   var QUEUE_MAX = 10;
   var queueBox = root.querySelector("[data-queue]");
-  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
+  function hasDraft() { return !!(attachments.words(text.value.trim()) || attachments.list().length || attachments.docs().length); }
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
   }
@@ -112,7 +112,7 @@
   }
   // The message as ask() would send it: the documents' text goes inside it.
   function draftItem() {
-    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs();
+    var content = attachments.words(text.value.trim()), imgs = attachments.list(), docs = attachments.docs();
     if ((!content && !imgs.length && !docs.length) || attachments.busy()) return null;
     var full = [content].concat(docs.map(BC.documentBlock)).filter(Boolean).join("\n\n");
     if (full.length > 190000) { setStatus(T.doc_too_much); return null; }
@@ -560,6 +560,7 @@
         if (shown.text) {
           var p = document.createElement("span");
           p.textContent = shown.text;
+          BC.foldNotes(p, shown.text);
           el.querySelector(".msg-body").appendChild(p);
           BC.foldLong(el.querySelector(".msg-body"), shown.text, T);
         }
@@ -951,7 +952,7 @@
 
   async function ask() {
     if (window.HuoMore && window.HuoMore.holds()) return;
-    var content = text.value.trim();
+    var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs();
     if ((!content && !imgs.length && !docs.length) || busy || !ready() || attachments.busy()) return;

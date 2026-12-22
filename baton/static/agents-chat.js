@@ -986,7 +986,7 @@
     var bodyEl = el("div", "msg-body", shown);
     if (files && files.length) attachments.renderSent(box, files);
     if (shown || !(files && files.length)) box.appendChild(bodyEl);
-    if (!auto) BC.foldLong(bodyEl, shown, T);
+    if (!auto) BC.foldLong(bodyEl, BC.foldNotes(bodyEl, shown), T);
     if (!auto) {
       var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
       BC.attachCopyButton(meta, function () { return textShown; }, T);
@@ -1262,7 +1262,7 @@
   // draft waits in the queue and goes right after, as with "Compact first, then send".
   async function compactCold() {
     if (busy || attachments.busy()) return;
-    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs(), files = attachments.files();
+    var content = attachments.words(text.value.trim()), imgs = attachments.list(), docs = attachments.docs(), files = attachments.files();
     coldKept = true;
     closeChoice();
     setBusy(true);
@@ -1332,7 +1332,7 @@
 
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
-  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length || attachments.files().length); }
+  function hasDraft() { return !!(attachments.words(text.value.trim()) || attachments.list().length || attachments.docs().length || attachments.files().length); }
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
     if (charCount) charCount();
@@ -2271,7 +2271,7 @@
   async function ask(how) {
     var other = !!(how && how.other), next = !!(how && how.next);
     if (window.HuoMore && window.HuoMore.holds()) return;
-    var content = text.value.trim();
+    var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs(), files = attachments.files();
     if ((!content && !imgs.length && !docs.length && !files.length) || attachments.busy()) return;

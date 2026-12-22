@@ -2045,12 +2045,14 @@ SOFTWARE.
     var bar = root.querySelector("[data-attach-bar]");
     var items = [];
     var docs = [];       // read documents, plus {pending: true} and {error: "..."} chips
+    var notes = [];      // HX-70: what he said of a page of the web view, each with its picture
     var MAX_DOCS = 5, MAX_FILES = 10, MAX_IMAGES = opts.maxImages || 4;
     // HX-54: an agent opens any file with its own tools, so it takes all of them.
     if (opts.anyFile && input) input.removeAttribute("accept");
     if (!btn || !input || !bar) {
       return { list: function () { return []; }, docs: function () { return []; }, files: function () { return []; }, busy: function () { return false; },
         clear: function () {}, addText: function () { return false; }, addPicture: function () {}, addChat: function () { return false; },
+        addNote: function () { return false; }, words: function (typed) { return typed; },
         setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
     }
     function changed() { if (opts.onChange) opts.onChange(); }
@@ -2095,7 +2097,7 @@ SOFTWARE.
     }
     function renderBar() {
       bar.innerHTML = "";
-      bar.hidden = items.length === 0 && docs.length === 0;
+      bar.hidden = items.length === 0 && docs.length === 0 && notes.length === 0;
       items.forEach(function (url, idx) {
         var wrap = document.createElement("span");
         wrap.className = "attach-thumb";
@@ -2122,7 +2124,55 @@ SOFTWARE.
       docs.forEach(function (doc) {
         bar.appendChild(docChip(doc, function () { docs.splice(docs.indexOf(doc), 1); renderBar(); changed(); }));
       });
+      notes.forEach(function (one) { bar.appendChild(noteChip(one)); });
     }
+    // HX-70: a note goes with its picture and says where it is. A press on its words changes them.
+    function noteChip(one) {
+      var chip = el("span", "attach-note");
+      if (one.image) {
+        var open = el("button", "shot"), img = document.createElement("img");
+        open.type = "button";
+        open.setAttribute("aria-label", T.img_open || "Open the picture");
+        open._keepMarks = function (marked) { one.image = marked; renderBar(); changed(); };
+        img.src = one.image;
+        img.alt = "";
+        open.appendChild(img);
+        chip.appendChild(open);
+      } else chip.appendChild(icon(one.kind === "web-log" ? "console" : "point"));
+      var said = el(one.text ? "button" : "span", "attach-note-words");
+      said.appendChild(el("span", "attach-doc-name", one.text || one.title));
+      said.appendChild(el("span", "attach-doc-meta", one.text ? one.title + " · " + one.about : one.about));
+      if (one.text) {
+        said.type = "button";
+        said.title = one.text;
+        said.addEventListener("click", function () {
+          var field = el("textarea", "attach-note-edit");
+          field.rows = 2;
+          field.value = one.text;
+          field.setAttribute("aria-label", one.title);
+          function done(keep) { if (!field.isConnected) return; if (keep && field.value.trim()) one.text = field.value.trim(); renderBar(); changed(); }
+          field.addEventListener("blur", function () { done(true); });
+          field.addEventListener("keydown", function (ev) {
+            if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            done(ev.key === "Enter");
+            textarea.focus();
+          });
+          said.replaceWith(field);
+          field.focus();
+        });
+      }
+      chip.appendChild(said);
+      var rm = el("button", "attach-rm");
+      rm.type = "button";
+      rm.setAttribute("aria-label", T.remove || "Remove");
+      rm.appendChild(icon("x"));
+      rm.addEventListener("click", function () { notes.splice(notes.indexOf(one), 1); renderBar(); changed(); });
+      chip.appendChild(rm);
+      return chip;
+    }
+    function drawn() { return notes.filter(function (one) { return one.image; }); }
     var MAX_IMG_BYTES = 4 * 1024 * 1024;
     // Say why a picture was not attached instead of dropping it silently (GN-167).
     function refuse(file, why) {
@@ -2154,7 +2204,7 @@ SOFTWARE.
     var inOrder = Promise.resolve();
     function addImage(file) {
       if (file.size <= 0) { refuse(file, T.img_broken || "the browser could not read it"); return; }
-      if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+      if (items.length + drawn().length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
       // One after another: they stay in the order he chose them.
       inOrder = inOrder.then(function () { return shrink(file); }).then(function (out) {
         if (out.size > MAX_IMG_BYTES) { refuse(file, T.img_too_big || "it is still over 4 MB after shrinking"); return; }
@@ -2164,7 +2214,7 @@ SOFTWARE.
         reader.onerror = function () { refuse(file, T.img_broken || "the browser could not read it"); };
         reader.onload = function () {
           if (typeof reader.result !== "string") { refuse(file, T.img_broken || "the browser could not read it"); return; }
-          if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+          if (items.length + drawn().length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
           items.push(reader.result);
           renderBar();
           changed();
@@ -2323,10 +2373,26 @@ SOFTWARE.
       addChat: addChat,
       // A picture made on the page (marked in the viewer, the web view's camera).
       addPicture: function (url) {
-        if (items.length >= MAX_IMAGES) { refuse({ name: "" }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+        if (items.length + drawn().length >= MAX_IMAGES) { refuse({ name: "" }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
         items.push(url);
         renderBar();
         changed();
+      },
+      // HX-70: {kind, text, title, about, image, block(number of its picture)}. False when there is no room.
+      addNote: function (one) {
+        if (one.image && items.length + drawn().length >= MAX_IMAGES) { refuse({ name: one.title }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return false; }
+        notes.push(one);
+        renderBar();
+        changed();
+        return true;
+      },
+      // His message with what he said in each note, and apart, in a block, what was read from the page.
+      words: function (typed) {
+        var several = notes.length > 1, shown = items.length;
+        return [typed].concat(notes.map(function (one, i) {
+          var block = "```" + one.kind + "\n" + one.block(one.image ? ++shown : 0) + "\n```";
+          return one.text ? (several ? (i + 1) + ". " : "") + one.text + "\n" + block : block;
+        })).filter(Boolean).join("\n\n");
       },
       // The files of a message he takes back to edit.
       bring: function (sent) {
@@ -2339,14 +2405,14 @@ SOFTWARE.
         });
       },
       files: function () { return docs.filter(function (d) { return d.token; }).map(function (d) { return d.token; }); },
-      list: function () { return items.slice(); },
+      list: function () { return items.concat(drawn().map(function (one) { return one.image; })); },
       docs: function () { return ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }); },
       // True while a chosen document is still being read: sending now would leave it out.
       busy: function () { return docs.some(function (d) { return d.pending; }); },
-      clear: function () { items = []; docs = []; renderBar(); changed(); },
+      clear: function () { items = []; docs = []; notes = []; renderBar(); changed(); },
       // HX-60: all of it, to keep for later, and back.
       snapshot: function () {
-        return { images: items.slice(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
+        return { images: this.list(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
           files: docs.filter(function (d) { return d.token; }).map(function (d) { return { token: d.token, name: d.name, size: d.size }; }) };
       },
       restore: function (was) {
@@ -3133,6 +3199,27 @@ SOFTWARE.
 
   // A very long message of the owner's (a pasted log) folds to a few lines with "Show more".
   var FOLD_CHARS = 900, FOLD_LINES = 12;
+  // HX-70: in one of his messages, what was read from a page is one line that opens.
+  function foldNotes(body, plain) {
+    var said = /```(web-note|web-log)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
+    while ((found = said.exec(plain))) {
+      var before = plain.slice(at, found.index).trim(), lines = found[2].split("\n"), box = el("details", "msg-note"), head = el("summary");
+      if (before) { parts.appendChild(el("span", "msg-note-said", before)); rest += before + "\n"; }
+      head.appendChild(icon(found[1] === "web-log" ? "console" : "point"));
+      var where = (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
+      head.appendChild(el("span", "", where));
+      box.appendChild(head);
+      box.appendChild(el("pre", "", found[2]));
+      parts.appendChild(box);
+      at = found.index + found[0].length;
+    }
+    if (!at) return plain;
+    var last = plain.slice(at).trim();
+    if (last) parts.appendChild(el("span", "msg-note-said", last));
+    body.replaceChildren(parts);
+    return rest + last;
+  }
+
   function foldLong(body, plain, T) {
     var text = String(plain || "");
     if (!body || (text.length < FOLD_CHARS && text.split("\n").length <= FOLD_LINES)) return;
@@ -4529,7 +4616,7 @@ SOFTWARE.
     answerAction: answerAction,
     attachCopyButton: attachCopyButton,
     attachQuoteButton: attachQuoteButton,
-    foldLong: foldLong,
+    foldLong: foldLong, foldNotes: foldNotes,
     createAssistantBubble: createAssistantBubble,
     createToolsView: createToolsView,
     createHelpers: createHelpers, helperWords: helperWords, words: words, setWords: function (T) { Object.assign(words, T); },

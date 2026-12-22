@@ -481,3 +481,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-38] 2026-12-22 The commands of a project, one press away in the chat
 - [x] [HX-39] 2026-12-22 A chat in its own copy of the repository
 - [x] [HX-40] 2026-12-22 The chat's folder and files in his editor
+- [x] [HX-41] 2026-12-22 The chat's menu in groups, and notices that do not cover the message box

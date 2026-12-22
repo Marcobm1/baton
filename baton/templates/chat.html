@@ -95,28 +95,41 @@
           {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
+            {# HX-41: in groups, each with its icon. A group with nothing to show goes with its line. #}
+            {% macro item(name, label, attrs, cls='', key='') %}<button type="button" class="chat-menu-item{{ ' ' ~ cls if cls }}" role="menuitem" {{ attrs|safe }}>{{ icon(name) }}<span>{{ label }}</span>{% if key %}<kbd>{{ key }}</kbd>{% endif %}</button>{% endmacro %}
             <div id="chat-menu-pop" class="chat-menu-pop" role="menu">
-              <button type="button" class="chat-menu-item" role="menuitem" data-chat-review>{{ 'Explorar y preparar relevo' if lang == 'es' else 'Explore and hand off' }}</button>
-              <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
-              {% if is_agent %}<button type="button" class="chat-menu-item worker-menu" role="menuitem" data-new-worker>{{ t.worker_form_title }}</button>{% endif %}
-              {# HX-04: the other two ways a conversation goes on. Each opens its form; none starts anything. #}
-              <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" hidden href="/townhall#council">{{ t.cw_next }}: {{ t.cw_debate|lower }} →</a>
-              <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#orchestrator" hidden href="/townhall#orchestrator">{{ t.cw_next }}: {{ t.cw_objective|lower }} →</a>
-              {% if is_agent %}<button type="button" class="chat-menu-item" role="menuitem" data-continue-in hidden>{{ t.cont_menu }}</button>{% endif %}
-              {% if is_agent and agent in ('claude-code', 'codex') %}<button type="button" class="chat-menu-item" role="menuitem" data-ask-aside hidden>{{ t.aside_menu }}</button>{% endif %}
-              {% if is_agent and can_chat %}<button type="button" class="chat-menu-item" role="menuitem" data-compare>{{ t.wb_cmp_menu }}</button>{% endif %}
-              {% if is_agent %}<label class="chat-menu-item chat-menu-steps">{{ t.ag_steps_label }}
-                <select data-steps-mode>
-                  <option value="all">{{ t.ag_steps_all }}</option>
-                  <option value="fold">{{ t.ag_steps_fold }}</option>
-                  <option value="problems">{{ t.ag_steps_problems }}</option>
-                </select></label>{% endif %}
-              <label class="chat-menu-item chat-menu-check"><input type="checkbox" data-keep-top checked> {{ t.chat_keep_top }}</label>
-              <button type="button" class="chat-menu-item" role="menuitem" data-chat-find title="Ctrl+F">{{ t.find_label }}</button>
-              {% if is_agent and can_chat and terminal_ready %}<button type="button" class="chat-menu-item" role="menuitem" data-run-item>{{ t.wb_run }}</button>{% endif %}
-              <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
-              {% if is_agent and can_chat %}<button type="button" class="chat-menu-item danger" role="menuitem" data-copy-delete-item hidden>{{ t.wb_copy_delete }}…</button>{% endif %}
-              <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
+              <div class="chat-menu-group" role="group" aria-label="{{ t.chat_more_actions }}">
+                {{ item('search', t.find_label, 'data-chat-find', key='Ctrl F') }}
+                {% if is_agent and can_chat and terminal_ready %}{{ item('play', t.wb_run, 'data-run-item') }}{% endif %}
+                {{ item('edit', t.chat_rename, 'data-thread-rename disabled') }}
+              </div>
+              {# HX-04: the ways a conversation goes on. Each opens its form; none starts anything. #}
+              <div class="chat-menu-group" role="group" aria-labelledby="chat-menu-next">
+                <h3 id="chat-menu-next">{{ t.cw_next }}</h3>
+                {% if is_agent %}{{ item('chat', t.chat_menu_other, 'data-continue-in hidden') }}{% endif %}
+                <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ icon('compose') }}<span>{{ t.cw_task }}</span></a>
+                {% if is_agent %}{{ item('models', t.worker_form_title, 'data-new-worker', 'worker-menu') }}{% endif %}
+                <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" hidden href="/townhall#council">{{ icon('townhall') }}<span>{{ t.cw_debate }}</span></a>
+                <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#orchestrator" hidden href="/townhall#orchestrator">{{ icon('tasks') }}<span>{{ t.cw_objective }}</span></a>
+              </div>
+              <div class="chat-menu-group" role="group" aria-label="{{ t.aside_title }}">
+                {% if is_agent and agent in ('claude-code', 'codex') %}{{ item('quote', t.aside_menu, 'data-ask-aside hidden') }}{% endif %}
+                {% if is_agent and can_chat %}{{ item('columns', t.wb_cmp_menu, 'data-compare') }}{% endif %}
+                {{ item('send', 'Explorar y preparar relevo' if lang == 'es' else 'Explore and hand off', 'data-chat-review') }}
+              </div>
+              <div class="chat-menu-group" role="group" aria-label="{{ t.ag_steps_label if is_agent else t.chat_keep_top }}">
+                {% if is_agent %}<label class="chat-menu-item chat-menu-steps">{{ icon('layers') }}<span>{{ t.ag_steps_label }}</span>
+                  <select data-steps-mode>
+                    <option value="all">{{ t.ag_steps_all }}</option>
+                    <option value="fold">{{ t.ag_steps_fold }}</option>
+                    <option value="problems">{{ t.ag_steps_problems }}</option>
+                  </select></label>{% endif %}
+                <label class="chat-menu-item chat-menu-check">{{ icon('pin') }}<span>{{ t.chat_keep_top }}</span><input type="checkbox" data-keep-top checked></label>
+              </div>
+              <div class="chat-menu-group" role="group" aria-label="{{ t.chat_delete }}">
+                {% if is_agent and can_chat %}{{ item('foldergit', t.wb_copy_delete ~ '…', 'data-copy-delete-item hidden', 'danger') }}{% endif %}
+                {{ item('trash', t.chat_menu_delete, 'data-thread-delete disabled', 'danger') }}
+              </div>
             </div>
           </details>
         </div>

@@ -28,11 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-<<<<<<< HEAD
-from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
-=======
-from .. import prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
->>>>>>> claude/hx-62-permissions
+from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -119,12 +115,9 @@ def _chat_payload(chat) -> dict:
     # provider, GitHub and the package registries ("allowlist") unless the owner
     # turned on the chat's "Open web" switch.
     info["open_web"] = bool(getattr(chat, "open_web", False))
-<<<<<<< HEAD
     info["fast"] = bool(getattr(chat, "fast", False))      # HX-74
-=======
     if hasattr(chat, "asks_state"):
         info["asks"] = chat.asks_state()             # HX-62: what it asks him, and what it no longer does
->>>>>>> claude/hx-62-permissions
     info["egress"] = "allowlist" if getattr(chat, "egress_route", None) is not None else ""
     return info
 
@@ -582,16 +575,12 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "queue_title": t["ag_queue_title"], "queue_held": t["ag_queue_held"],
             "queue_now": t["ag_queue_now"], "queue_edit": t["chat_edit"], "queue_remove": t["ag_queue_remove"],
             "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
-<<<<<<< HEAD
-            "ag_work_folder": t["ag_work_folder"],
-            **{key: t[key] for key in ("agm_fast_now", "agm_normal_now", "agm_fast_pause", "agm_fast_no", "agm_err_fast")},      # HX-74
-=======
             "ag_work_folder": t["ag_work_folder"], "ag_asks_no": t["ag_asks_no"], "unasked": t["ag_unasked"],
             **{key: t["ag_" + key] for key in (       # HX-62
                 "asks_title", "asks_place", "asks_each", "asks_each_about", "asks_edits", "asks_edits_about", "asks_auto", "asks_auto_about",
                 "asks_short_edits", "asks_short_auto", "asks_rules", "asks_forget", "always_title", "always_edits", "always_command",
                 "always_program", "always_program_hint", "always_site", "always_search", "always_tool")},
->>>>>>> claude/hx-62-permissions
+            **{key: t[key] for key in ("agm_fast_now", "agm_normal_now", "agm_fast_pause", "agm_fast_no", "agm_err_fast")},      # HX-74
             "settings_changing": t["ag_settings_changing"], "settings_failed": t["ag_settings_failed_line"],
             "settings_changed": t["ag_settings_changed"], "settings_effort_default": t["ag_settings_effort_default"],
             "mode_changing": t["ag_mode_changing"], "mode_failed": t["ag_mode_failed"],

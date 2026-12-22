@@ -17,11 +17,7 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
-<<<<<<< HEAD
-from .. import agent_prefs, chat_copies, next_step, quotas, usage
-=======
-from .. import chat_copies, next_step, own_settings, quotas, usage
->>>>>>> claude/hx-62-permissions
+from .. import agent_prefs, chat_copies, next_step, own_settings, quotas, usage
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,

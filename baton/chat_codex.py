@@ -387,12 +387,9 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 params["effort"] = self.effort
             elif self._turn_effort:
                 params["effort"] = self._turn_effort
-<<<<<<< HEAD
             if self._tier:
                 params["serviceTier"] = self._tier
-=======
             params.update(self._reviewer())
->>>>>>> claude/hx-62-permissions
             res = self.client.request("turn/start", params, START_TIMEOUT)
             turn = res.get("turn") if isinstance(res.get("turn"), dict) else {}
             self._turn_id = str(turn.get("id") or res.get("turnId") or "")

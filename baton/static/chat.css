@@ -583,6 +583,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-goal-count { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cc-goal.is-waiting { border-color: var(--line); background: var(--panel); }
 .cc-goal-text { flex: 1; min-width: 0; color: var(--ink); font: inherit; text-align: start; background: none; border: 0; padding: .15rem 0; cursor: pointer; }
+.cc-goal-text:hover { background: none; }
 .cc-goal-text > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-goal-text[aria-expanded="true"] > span { white-space: normal; overflow-wrap: anywhere; }
 .cc-goal-check { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -591,7 +592,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-goal-pop-head { margin: .55rem .2rem .2rem; font-weight: 620; color: var(--ink); }
 .cc-goal-end { flex: none; font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--panel);
                border: 1px solid var(--line); border-radius: 999px; padding: .25rem .7rem; cursor: pointer; }
-.cc-goal-end:hover:not(:disabled) { border-color: var(--warn); }
+.cc-goal-end:hover:not(:disabled) { border-color: var(--warn); background: var(--panel-2); }
 .cc-goal-end:disabled { border-style: dashed; cursor: default; }
 .msg-tag { font-size: var(--fs-xs); font-weight: 620; color: var(--warn); margin-bottom: .15rem; }
 .msg-user.msg-auto { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-size: var(--fs-md); }

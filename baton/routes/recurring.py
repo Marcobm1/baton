@@ -23,6 +23,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from .. import named_checks
 from .. import recurring as rc
 from ..agents import AGENTS
+from ..task_card import AGENT_MARKS
 from ..task_models import opencode_groups
 from ..task_store import UpdateInProgress
 from .deps import CTX, AppContext
@@ -122,6 +123,7 @@ async def recurring_page(request: Request, edit: str = "", error: str = "", save
         repos=repos, available=available, catalogs=catalogs, efforts=efforts,
         oc_groups=opencode_groups(oc_list, ctx.t), zone=zone, weekdays=range(7),
         conditions=conditions, conditions_error=conditions_error, default_cap=rc.DEFAULT_CAP, max_cap=rc.MAX_CAP,
+        marks=AGENT_MARKS,
     )
 
 

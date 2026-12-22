@@ -166,3 +166,24 @@
 /* Folded, the mark, the button and the search each keep their own place. */
 .paper-night[data-sidebar="collapsed"] .sidebar .side-top { height: auto; gap: .4rem; padding: .85rem 0 .3rem; }
 .paper-night[data-sidebar="collapsed"] .sidebar .jump-trigger { width: 38px; padding: 0; justify-content: center; }
+
+/* HX-52: recurring tasks. A template is a row with its switch; the form is the new task's, with its days as buttons. */
+.paper-night .recurring-intro { max-width: 46rem; margin: 0 0 .4rem; } .paper-night main > .inline-help { margin: 0 0 1.2rem; } main > .inline-help ul { max-width: 46rem; margin: .4rem 0 0; padding-left: 1.1rem; } main > .inline-help li + li { margin-top: .3rem; }
+.paper-night .recurring-list { margin: 0 0 1.2rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.paper-night main .recurring-list .recurring-row { margin: 0; padding: .8rem 1.1rem; border: 0; border-radius: 0; background: none; box-shadow: none; } .paper-night main .recurring-list .recurring-row + .recurring-row { border-top: 1px solid var(--line); }
+.paper-night .recurring-row .task-line1 { display: flex; align-items: center; justify-content: space-between; gap: .8rem; } .paper-night .recurring-row .st-word { font-weight: 500; }
+.paper-night .recurring-row :is(.task-line2, .task-line3) { display: block; white-space: normal; font-size: var(--fs-sm); line-height: 1.7; } .paper-night .recurring-row.is-off :is(.task-title, .task-line2, .task-line3) { opacity: .65; }
+.rt-switch { display: grid; place-items: center; min-width: 40px; min-height: 32px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; } .rt-switch:hover { filter: none; }
+.rt-switch > span { position: relative; width: 34px; height: 20px; border: 1px solid var(--outline); border-radius: 999px; background: var(--row-on); transition: background .15s; }
+.rt-switch > span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); }
+.rt-switch[aria-checked="true"] > span { border-color: var(--accent); background: var(--accent); } .rt-switch[aria-checked="true"] > span::after { background: var(--on-accent); transform: translateX(14px); }
+@media (forced-colors: active) { .rt-switch > span::after { background: ButtonText; } .rt-switch[aria-checked="true"] > span { background: Highlight; } }
+.paper-night .recurring-new > summary { display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; margin-bottom: .6rem; font: 600 var(--fs-md)/1.5 var(--sans); cursor: pointer; }
+.paper-night .task-form.recurring-form { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; } .paper-night .recurring-form > label { min-width: 0; } .paper-night .recurring-form > .rt-repo { grid-column: auto; } .paper-night .recurring-form > label:has(select[name="only_if"]) { grid-column: span 2; }
+.recurring-form:has(select[name="agent"] option:not([value="opencode"]):checked) > .rt-oc, .recurring-form:has(select[name="agent"] option:is([value="opencode"], [value="local"]):checked) > .rt-cli { display: none; }
+.paper-night .recurring-days { gap: .4rem; } .paper-night .task-form.recurring-form .recurring-days label.inline { position: relative; display: grid; place-items: center; align-self: auto; min-width: 3rem; min-height: 34px; padding: 0 .7rem; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); cursor: pointer; }
+.paper-night .task-form.recurring-form .recurring-days label.inline:has(input:checked) { border-color: var(--accent); background: var(--row-hover); color: var(--ink); font-weight: 500; } .paper-night .recurring-days label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.paper-night .task-form.recurring-form .recurring-days input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.paper-night .recurring-form > .rt-enabled { grid-column: 1 / -1; align-self: start; }
+@media (max-width: 899px) { .rt-switch { min-width: 44px; min-height: 44px; } .paper-night main .recurring-list .recurring-row { padding: .8rem .9rem; } .paper-night .recurring-actions .btn { min-height: 44px; } .paper-night .recurring-new > summary { min-height: 44px; }
+  .paper-night .task-form.recurring-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .paper-night .recurring-form > label:has(select[name="only_if"]) { grid-column: 1 / -1; } .paper-night .recurring-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; } .paper-night .task-form.recurring-form .recurring-days label.inline { min-width: 0; min-height: 44px; padding: 0; } }

@@ -498,3 +498,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-51] 2026-12-22 A project's page is the page
 - [x] [TC-17] 2026-12-22 Search team history (after: TC-10)
 - [x] [TC-14] 2026-12-22 Explain time limits (after: TC-11)
+- [x] [HX-52] 2026-12-22 Recurring tasks as rows with a switch

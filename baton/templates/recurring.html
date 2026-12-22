@@ -13,8 +13,10 @@
    TL-17: "only if" (a named check), "most per week", Run now, and each template's history. #}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a></div>
 <div class="page-head"><h2>{{ t.rt_title }}</h2></div>
-<p class="small muted recurring-intro">{{ t.rt_intro }} {{ t.rt_rules }} {{ t.rt_counts }} {{ t.rt_zone|format(zone) }}</p>
-<p class="small muted recurring-intro">{{ t.rt_only_if_help }} {{ t.rt_cap_help }}</p>
+{# HX-52: one line says what they are; the rules are a press away. #}
+<p class="small muted recurring-intro">{{ t.rt_intro }}</p>
+<details class="inline-help small muted"><summary>{{ t.rt_rules_label }}</summary>
+  <ul><li>{{ t.rt_rules }}</li><li>{{ t.rt_counts }}</li><li>{{ t.rt_zone|format(zone) }}</li><li>{{ t.rt_only_if_help }}</li><li>{{ t.rt_cap_help }}</li></ul></details>
 {% if error %}{{ m.notice('bad', error, true) }}{% endif %}
 {% if saved %}{{ m.notice('ok', t.rt_saved, true) }}{% endif %}
 {% if ran %}<div class="notice notice-ok small" role="status"><div class="notice-body"><p class="notice-text">{{ t.rt_ran }} <a href="/tasks/{{ ran|urlencode }}">{{ t.rt_ran_open }} ↗</a></p></div></div>{% endif %}
@@ -27,16 +29,20 @@
     <div class="task-body">
       <div class="task-line1">
         <span class="task-title">{{ x.title }}</span>
-        <span class="pill {{ 'ok' if x.enabled else 'muted' }}">{{ t.rt_on if x.enabled else t.rt_off }}</span>
+        <form method="post" action="/tasks/recurring/{{ x.id|urlencode }}/switch" class="inline-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="on" value="{{ '0' if x.enabled else '1' }}">
+          <button type="submit" class="rt-switch" role="switch" aria-checked="{{ 'true' if x.enabled else 'false' }}" aria-label="{{ t.rt_enabled }}: {{ x.title }}" title="{{ t.rt_turn_off if x.enabled else t.rt_turn_on }}"><span></span></button>
+        </form>
       </div>
       <div class="task-line2 small">
-        <strong class="st-word">{% for d in x.weekdays %}{{ t['rt_day_' ~ d] }}{% if not loop.last %}, {% endif %}{% endfor %} · {{ x.at }}</strong>
+        <strong class="st-word">{% if x.weekdays|length == 7 %}{{ t.rt_every_day }}{% endif %}{% for d in x.weekdays if x.weekdays|length < 7 %}{{ t['rt_day_' ~ d] }}{% if not loop.last %}, {% endif %}{% endfor %} · {{ x.at }}</strong>
         {% if r.next %}<span class="task-sep" aria-hidden="true"> · </span><span class="recurring-next">{{ t.rt_next|format(r.next) }}</span>{% endif %}
         <span class="task-sep" aria-hidden="true"> · </span><span class="recurring-week">{{ t.rt_week|format(r.week, x.weekly_cap) }}</span>
         {% if x.only_if %}<span class="task-sep" aria-hidden="true"> · </span><span class="recurring-only-if">{{ t.rt_only_if_row|format(x.only_if) }}</span>{% endif %}
       </div>
       <div class="task-line3 muted small">
-        <span>{{ x.repo|repo_label }} · {{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}</span>
+        <span>{% if marks[x.agent] %}<span class="agent-mark" data-mark="{{ marks[x.agent] }}" aria-hidden="true"></span> {% endif %}{{ x.repo|repo_label }} · {{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}</span>
         {% if r.last %}<span class="recurring-last">· {{ r.last }}{% if r.last_task %} <a href="/tasks/{{ r.last_task|urlencode }}">↗</a>{% endif %}</span>{% endif %}
       </div>
       {% if r.history|length > 1 %}
@@ -48,17 +54,12 @@
       <div class="recurring-actions">
         <form method="post" action="/tasks/recurring/{{ x.id|urlencode }}/run" class="inline-form">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="btn small" {% if r.busy %}disabled title="{{ t.rt_run_busy }}"{% elif r.week >= x.weekly_cap %}disabled title="{{ t.rt_run_capped }}"{% endif %}>{{ t.rt_run_now }}</button>
+          <button type="submit" class="btn ghost small" {% if r.busy %}disabled title="{{ t.rt_run_busy }}"{% elif r.week >= x.weekly_cap %}disabled title="{{ t.rt_run_capped }}"{% endif %}>{{ t.rt_run_now }}</button>
         </form>
         <a class="btn ghost small" href="/tasks/recurring?edit={{ x.id|urlencode }}#recurring-form">{{ t.rt_edit_link }}</a>
-        <form method="post" action="/tasks/recurring/{{ x.id|urlencode }}/switch" class="inline-form">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <input type="hidden" name="on" value="{{ '0' if x.enabled else '1' }}">
-          <button type="submit" class="btn ghost small">{{ t.rt_turn_off if x.enabled else t.rt_turn_on }}</button>
-        </form>
         <form method="post" action="/tasks/recurring/{{ x.id|urlencode }}/delete" class="inline-form">
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="btn ghost small danger" data-confirm="{{ t.rt_delete_confirm }}">{{ t.rt_delete }}</button>
+          <button type="submit" class="btn ghost small" data-confirm="{{ t.rt_delete_confirm }}">{{ t.rt_delete }}</button>
         </form>
       </div>
     </div>
@@ -71,35 +72,40 @@
 </section>
 
 <section id="recurring-form">
-<h3>{{ t.rt_edit if editing else t.rt_new }}</h3>
+<details class="recurring-new"{% if editing or error or not rows %} open{% endif %}>
+<summary>{{ t.rt_edit if editing else t.rt_new }}</summary>
 {% if not repos %}<p class="warn small">{{ t.rt_no_repos }}</p>{% endif %}
 {% set e = editing %}
 <form method="post" action="/tasks/recurring" class="task-form recurring-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if e %}<input type="hidden" name="template_id" value="{{ e.id }}">{% endif %}
-  <label class="wide">{{ t.task_name }}
-    <input name="title" required maxlength="200" value="{{ e.title if e else '' }}">
+  {# As a new task (HX-50): the title, and under it the rest, in one box. #}
+  <div class="wide task-compose">
+  <label><span class="task-compose-label">{{ t.task_name }}</span>
+    <input name="title" required maxlength="200" value="{{ e.title if e else '' }}" placeholder="{{ t.task_name }}">
   </label>
-  <label class="wide">{{ t.task_details }}
-    <textarea name="details" rows="5" maxlength="5000">{{ e.details if e else '' }}</textarea>
+  <label><span class="task-compose-label">{{ t.task_details }}</span>
+    <textarea name="details" rows="5" maxlength="5000" placeholder="{{ t.task_details }}">{{ e.details if e else '' }}</textarea>
   </label>
-  <label class="wide">{{ t.repo }}
+  </div>
+  <label class="wide rt-repo">{{ t.repo }}
     <select name="repo" required>{% for r in repos %}<option value="{{ r }}" {% if e and r == e.repo %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
   </label>
   <label>{{ t.rt_agent }}
     <select name="agent" required>{% for key in ['claude-code', 'codex', 'gemini', 'opencode', 'local'] %}{% set why = available.get(key, t.unavailable) %}
       <option value="{{ key }}" {% if why %}disabled{% endif %} {% if e and e.agent == key %}selected{% endif %}>{{ agents[key] }}{% if why %} ({{ why }}){% endif %}</option>{% endfor %}</select>
   </label>
-  <label>{{ t.model }}
+  {# Without scripts: the models of the other kind of agent hide by the agent that is chosen. #}
+  <label class="rt-cli">{{ t.model }}
     <select name="model"><option value="">{{ t.cli_default }}</option>
       {% for agent_key, cat in catalogs.items() %}<optgroup label="{{ agents[agent_key] }}">{% for name in cat %}<option value="{{ name }}" {% if e and e.agent == agent_key and e.model == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endfor %}
     </select>
   </label>
-  <label>{{ t.reasoning }}
+  <label class="rt-cli">{{ t.reasoning }}
     <select name="effort"><option value="">{{ t.cli_default }}</option>{% for ef in efforts %}<option value="{{ ef }}" {% if e and e.effort == ef %}selected{% endif %}>{{ ef }}</option>{% endfor %}</select>
   </label>
   {% if oc_groups %}
-  <label>{{ t.model }} · OpenCode
+  <label class="rt-oc">{{ t.model }} · OpenCode
     <select name="oc_model">{% for g in oc_groups %}<optgroup label="{{ g.label }}">{% for name in g.models %}<option value="{{ name }}" {% if e and e.agent == 'opencode' and e.model == name %}selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endfor %}</select>
   </label>
   {% endif %}
@@ -120,11 +126,12 @@
   <label>{{ t.rt_cap }}
     <input type="number" name="weekly_cap" min="1" max="{{ max_cap }}" step="1" required value="{{ e.weekly_cap if e else default_cap }}">
   </label>
-  <label class="inline"><input type="checkbox" name="enabled" value="1" {% if not e or e.enabled %}checked{% endif %}> {{ t.rt_enabled }}</label>
+  <label class="inline rt-enabled"><input type="checkbox" name="enabled" value="1" {% if not e or e.enabled %}checked{% endif %}> {{ t.rt_enabled }}</label>
   <div class="wide">
     <button type="submit" {% if not repos %}disabled{% endif %}>{{ t.rt_save }}</button>
     {% if e %}<a class="btn ghost" href="/tasks/recurring">{{ t.rt_cancel }}</a>{% endif %}
   </div>
 </form>
+</details>
 </section>
 {% endblock %}

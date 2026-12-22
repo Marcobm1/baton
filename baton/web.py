@@ -68,6 +68,7 @@ from .machines import MachineStore
 from .models import LocalModels
 from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
+from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
 from .routes import race as race_routes
@@ -590,6 +591,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ctx = AppContext(
         settings=settings,
         hub=hub,
+        pulls=Pulls(hub),
         scheduler=scheduler,
         store=store,
         models=models,

@@ -119,6 +119,7 @@ class AppContext:
     provider_status: ProviderStatus = field(default_factory=ProviderStatus)     # HX-08
     observers: dict = field(default_factory=dict)     # HX-07: task id -> the observer reading its record now
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
+    pulls: Any = None           # pulls.Pulls (HX-66): pull requests and issues of every repository
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");

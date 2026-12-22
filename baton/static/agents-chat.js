@@ -2137,6 +2137,7 @@
 
   // -------------------------------------------------------------- events
   var autosize = BC.bindAutosize(text);
+  if (text.value) autosize();                 // HX-66: a link filled it before this listened
   text.addEventListener("input", syncSend);
   // Attaching or removing an image changes what the button does, like typing.
   var attachBar = $("[data-attach-bar]");

@@ -25,7 +25,7 @@
 {% elif followup_pr == "continue" %}<p class="small muted followup-from-pr">{{ t.followup_continue }}</p>{% endif %}
 {% if work_pr_state == "open" %}<p class="small muted work-pr-note">{{ t.work_pr_open|format(work_pr_url) }}</p>
 {% elif work_pr_state %}{{ m.notice('warn', t['work_pr_' ~ work_pr_state]|format(work_pr_url)) }}{% endif %}
-<form method="post" action="/tasks" class="task-form" data-draft="task-new"{% if followup or status_task_id or work_pr %} data-draft-skip{% endif %}{% if error %} data-draft-failed{% endif %}>
+<form method="post" action="/tasks" class="task-form" data-draft="task-new"{% if followup or status_task_id or work_pr or source %} data-draft-skip{% endif %}{% if error %} data-draft-failed{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="once" value="{{ once() }}">
   {% if status_task_id %}<input type="hidden" name="status_project_id" value="{{ status_project_id }}"><input type="hidden" name="status_task_id" value="{{ status_task_id }}">{% endif %}
   {% if followup %}<input type="hidden" name="followup" value="{{ followup }}">{% endif %}
@@ -33,6 +33,8 @@
   {% if debate_origin %}<input type="hidden" name="from_townhall" value="{{ debate_origin.id }}">
   <div class="from-chat wide" role="note"><p>{{ icon('townhall') }} {{ t.thh_from }} <a href="/townhall/{{ debate_origin.id }}">{{ debate_origin.title|truncate(120) }}</a></p></div>{% endif %}
   {% if work_pr_state == "open" %}<input type="hidden" name="pr" value="{{ work_pr }}">{% endif %}
+  {% if source %}<input type="hidden" name="issue" value="{{ source.number }}">
+  <div class="from-chat wide" role="note"><p>{{ icon('issue') }} <a href="/issues?open={{ selected }}/{{ source.number }}">{{ source.title }}</a></p>{% if source.outside %}<p class="small">{{ t.gh_task_outside }}</p>{% endif %}</div>{% endif %}
   {% if start_after %}<input type="hidden" name="start_after" value="{{ start_after|int }}">
   <p class="small start-after-note wide" role="status">{{ t.new_start_after|format(start_after_text) }}</p>{% endif %}
   {% if merged_run %}<div class="warn small merged-run wide">
@@ -83,7 +85,7 @@
         <input type="radio" name="where" value="local:{{ key }}" {% if why %}disabled{% elif pick and not first.done %}checked{% set first.done = true %}{% endif %}>
         {% if key == 'local' %}{{ icon('models') }}{% else %}<span class="agent-mark" data-mark="{{ marks[key] }}" aria-hidden="true"></span>{% endif %}
         <span class="c-title">{{ agents[key] }}{% if key == initial.agent == "local" and initial.model %} · {{ initial.model }}{% endif %}</span>
-        <span class="small muted">{% if why %}{{ why }}{% else %}{{ t['agent_help_' ~ key|replace('-', '_')] }}{% endif %}</span>
+        <span class="small muted">{% if why %}{{ why }}{% elif source and source.outside %}{{ t.gh_task_limited }}{% else %}{{ t['agent_help_' ~ key|replace('-', '_')] }}{% endif %}</span>
         {% set q = quota_line.get(key) %}
         {% if q %}<span class="small quota-line quota-{{ q.state }}" data-quota-agent="{{ key }}">{% if q.state != 'ok' %}{{ icon('warn') }} {% endif %}{{ q.text }}</span>
         {% if q.switch %}<button type="button" class="btn ghost small quota-switch" data-switch-to="local:{{ q.switch }}">{{ q.switch_label }}</button>{% endif %}{% endif %}

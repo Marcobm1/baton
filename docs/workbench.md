@@ -29,8 +29,9 @@ a sheet from the right. Its tabs, the active one and the view are kept on the de
 
 Another surface adds itself with `surface(id, {title, icon, mount})` in `workbench.js`.
 
-Differences with T3 Code: no pull request, subagents or side chat tabs (Huo has them on their own
-pages and in "Ask aside"); files are read, not edited.
+*Pull requests* (HX-66) is another tab: those of the chat's repository, see [pull-requests.md](pull-requests.md).
+
+Differences with T3 Code: no side chat tabs (Huo has "Ask aside"); files are read, not edited.
 
 ### What keeps it safe
 

@@ -46,6 +46,7 @@ from ..sse import PING
 from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
 from . import workers as workers_routes
+from .pulls import brought, usual_agent
 from .workbench import here
 
 router = APIRouter()
@@ -322,6 +323,7 @@ async def chat_page(
     approval: str = "",
     prompt: str = "",
     learn: str = "",
+    about: str = "",
     ctx: AppContext = CTX,
 ):
     # GN-168: a link only fills the composer (cleaned, capped); nothing is sent from here.
@@ -335,6 +337,10 @@ async def chat_page(
             linked_prompt = linked_prompt or found[0]
             linked_docs = [found[1]]
             folder = folder or "scratch"     # an empty folder: nothing there to change
+    if about:                                # HX-66: an issue or a pull request he wants to work on
+        said, linked_docs, its_folder = await brought(ctx, about[:200])
+        linked_prompt, folder = linked_prompt or said, folder or its_folder
+        agent = agent or await asyncio.to_thread(usual_agent, ctx)
     # Set by /approvals/... when the question in the inbox was already answered or expired (GN-83).
     approval = approval if approval in (chat_approvals.ANSWERED, chat_approvals.EXPIRED) else ""
     active_thread = await asyncio.to_thread(_load_thread, ctx, thread) if thread else None

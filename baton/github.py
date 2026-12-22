@@ -1010,11 +1010,11 @@ class Hub:
             raise GitHubError(f"GitHub did not describe {repo} ({r.status_code}).", r.status_code)
         return str(r.json().get("default_branch") or "main")
 
-    def merge(self, repo: str, number: int, sha: str) -> str:
-        """Merge the pull request only if its head is still `sha` (nobody pushed since).
-        Returns the merge commit ("" if GitHub did not say)."""
+    def merge(self, repo: str, number: int, sha: str, method: str = "merge") -> str:
+        """Merge the pull request only if its head is still `sha` (nobody pushed since), with a merge commit
+        unless he chose "squash" or "rebase" (HX-66). Returns the merge commit ("" if GitHub did not say)."""
         r = httpx.put(f"{API}/repos/{repo}/pulls/{number}/merge", headers=self._sync_headers(),
-                      json={"sha": sha, "merge_method": "merge"}, timeout=30)
+                      json={"sha": sha, "merge_method": method}, timeout=30)
         if r.status_code != 200:
             try:
                 why = r.json().get("message", "")

@@ -895,6 +895,21 @@ clear, a name, the size of the letters, a question before several lines run, the
 - Not tried on Windows: Git Bash in ConPTY, and "Clear" in cmd (`cls`, only when nothing runs in it).
 - Tests: `tests/test_hx71_terminal_split.py`.
 
+## HX-66 | Pull requests and issues of every repository
+
+Read [pull-requests.md](pull-requests.md): what it does, the rules it keeps, what it asks of GitHub and the permissions of a token.
+
+- `pulls.py` reads (GraphQL, one question each) and changes (REST, GraphQL where REST has none); `static/pulls.js` is one view, mounted by the
+  page and by the panel, that reuses the panel's file card (`fileCard(..., drawn)`, `box._comment`) and the chat's Markdown.
+- **Time instead of ETag:** GraphQL has none, and the REST answers would be some 12 reads for one pull request. Kept 45 s (a list) and 15 s (one).
+- **Never over a rule:** `merging()` decides from `mergeStateStatus` and `_do_merge` reads it again. A REST merge by an owner would skip a protection in silence.
+- **Outside text:** `readable()` for the page, `as_document()` for an agent; a task from an issue in which somebody else wrote is `untrusted`, like the inbox.
+- A link that fills the chat's box now makes it grow: it was filled before the box listened.
+- **Not tried against the real GitHub:** the questions were checked against its published schema and the tests use a GitHub in memory. Look first
+  at a pull request with checks on his PC, with his `gh` login.
+- **Left out:** see the end of its page. Watching one from a chat and opening one in a copy are HX-67.
+- Tests: `tests/test_hx66_pulls.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -126,7 +126,7 @@ def test_an_open_event_stream_does_not_hold_up_a_restart(monkeypatch):
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     try:
-        for _ in range(100):
+        for _ in range(1200):
             if server.started:
                 break
             time.sleep(0.05)

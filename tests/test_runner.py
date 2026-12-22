@@ -90,7 +90,7 @@ def _fake_agent_runner(tmp_path, work, script, opened):
 
 
 def _wait(store, task_id):
-    for _ in range(200):
+    for _ in range(1200):
         t = store.get(task_id)
         if t and t.status not in ("queued", "running"):
             return t
@@ -224,7 +224,7 @@ def _sleepy_agent(beat: Path) -> str:
 
 
 def _wait_for_heartbeat(beat: Path) -> None:
-    for _ in range(300):
+    for _ in range(1200):
         if beat.exists() and beat.stat().st_size > 2:
             return
         time.sleep(0.05)

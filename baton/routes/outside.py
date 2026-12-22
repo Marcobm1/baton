@@ -93,7 +93,7 @@ async def _from(ctx: AppContext, request: Request, who: dict[str, Any]) -> None:
     if not tid:
         return
     data = ctx.settings.data_dir
-    if await asyncio.to_thread(outside.started_by, data, tid):
+    if await asyncio.to_thread(outside.started_by, data, tid) or await asyncio.to_thread(ctx.chat_history.has_meta, tid, outside.STARTED):     # HX-79: nor what a clock did
         raise _no(ctx, "depth", 403)
     if await asyncio.to_thread(ctx.chat_history.stopped, tid):
         raise _no(ctx, "stopped", 409)
@@ -268,7 +268,7 @@ async def thread_start(request: Request, who: dict = WHO, ctx: AppContext = CTX)
                 await asyncio.to_thread(history.append_message, tid, "system", outside.started_line(who), meta=outside.STARTED)
                 await chats.say(ctx, chat, {"text": text}, by=who["who"])
             except BaseException:
-                await _undo(ctx, chat, copy)
+                await undo(ctx, chat, copy)
                 raise
     except Refused as exc:
         raise _no(ctx, exc.key, exc.status, **exc.words) from exc
@@ -277,7 +277,7 @@ async def thread_start(request: Request, who: dict = WHO, ctx: AppContext = CTX)
     return JSONResponse({"thread": await _shown(ctx, thread), "after": 0, "queued": False}, status_code=201)
 
 
-async def _undo(ctx: AppContext, chat: Any, copy: dict[str, Any] | None) -> None:
+async def undo(ctx: AppContext, chat: Any, copy: dict[str, Any] | None) -> None:
     """A start that failed leaves nothing behind: neither an empty conversation nor a copy nobody asked to keep."""
     if chat is not None:
         await asyncio.to_thread(ctx.agent_chats.close, chat.id)

@@ -445,6 +445,12 @@
 .ha-end { margin: .2rem .4rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); } .ha-end h4 { margin: 0 0 .4rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
 @media (max-width: 899px) { .paper-night .pull-name { min-height: 44px; } .cc-pull .helpers-names { visibility: hidden; } .paper-night .helper-row { min-height: 44px; } .paper-night .helpers-open { min-height: 44px; } .paper-night .ha-back { min-height: 44px; } .helper-text { display: grid; gap: 0; } }
 
+/* HX-79: what is on its way to the conversation, over the box. */
+.cc-later { display: grid; gap: .15rem; margin: 0 .35rem .35rem; padding: .15rem .25rem .15rem .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); } .cc-later[hidden] { display: none; }
+.cc-later-row { display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 30px; } .cc-later-row > .icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
+.cc-later-words { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: .6rem; color: var(--ink); font-size: var(--fs-md); text-decoration: none; } .cc-later-words:hover .helpers-n { text-decoration: underline; text-underline-offset: 2px; } .cc-later-words .helpers-n { font-weight: 400; } .cc-later-all { padding: .1rem 0 .3rem 1.45rem; color: var(--muted); }
+.msg-by .msg-tag a, .by-start a { color: inherit; } @media (max-width: 899px) { .cc-later-row { min-height: 44px; } .cc-later-row .wb-icon { width: 44px; height: 44px; } }
+
 /* HX-62: what a conversation asks him: on the card, on a step and in the menu of its mode. */
 .ag-perm-always { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: .6rem; padding-top: .55rem; border-top: 1px solid var(--line); }
 .ag-perm-always > .muted { flex: 1 0 100%; }

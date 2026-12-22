@@ -693,14 +693,6 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 /* GN-226: an agent's queue held by its usage limit (Tasks). */
 .quota-hold-actions { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; margin-top: .35rem; }
 /* TL-16: Tasks > Recurring. */
-.recurring-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin-top: .4rem; }
-.recurring-row.is-off .task-title { color: var(--muted); }
-.recurring-history { margin-top: .3rem; }
-.recurring-history ul { margin: .3rem 0 0 1.1rem; padding: 0; }
-.recurring-days { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; border: 0; padding: 0; margin: 0; }
-.recurring-days legend { font: 600 var(--fs-sm) var(--sans); color: var(--faint); margin-bottom: .4rem; }
-.task-form.recurring-form label.inline { flex-direction: row; align-items: center; gap: .4rem; align-self: end; }
-.task-form.recurring-form label.inline > input { width: auto; }
 .quota-hold-line { margin: .2rem 0 0; overflow-wrap: anywhere; }
 .next-up-actions, .row-actions { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }
 .row-actions .inline-form .btn { opacity: .8; }
@@ -1371,9 +1363,9 @@ details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .
 /* Animated open where the browser can animate to `auto`; elsewhere it just opens. */
 @supports (interpolate-size: allow-keywords) {
   :root { interpolate-size: allow-keywords; }
-  details:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .space-group)::details-content { block-size: 0; overflow: clip;
+  details:not(.tab-more, .chat-menu, .rt-more, .quick-rate, .ag-mode-info, .space-group)::details-content { block-size: 0; overflow: clip;
     transition: block-size .2s ease, content-visibility .2s allow-discrete; }
-  details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .space-group)::details-content { block-size: auto; }
+  details[open]:not(.tab-more, .chat-menu, .rt-more, .quick-rate, .ag-mode-info, .space-group)::details-content { block-size: auto; }
 }
 /* Pulses stop while the tab is hidden (theme.js sets data-tab-hidden). */
 html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden] .tm-s-running .tm-badge::before {

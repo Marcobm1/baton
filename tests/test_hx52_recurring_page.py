@@ -1,4 +1,5 @@
-"""HX-52: a recurring template is a row with its switch, and its form is the new task's."""
+"""HX-52: a recurring template is a row with its switch, and its form is the new task's. Since HX-79 the form is on the
+page only when it is asked for ("New", Edit, or nothing there yet)."""
 
 from __future__ import annotations
 
@@ -15,18 +16,18 @@ from test_tl16_recurring import _app, template
 chromium = visual.chromium
 
 
-def test_the_switch_says_how_it_is_and_the_form_waits_folded(tmp_path, monkeypatch):
+def test_the_switch_says_how_it_is_and_the_form_waits_to_be_asked_for(tmp_path, monkeypatch):
     client, ctx = _app(tmp_path, monkeypatch, "en")
     page = client.get("/tasks/recurring").text
-    assert 'class="recurring-new" open' in page                         # nothing yet: the form is the page
+    assert 'id="recurring-form"' in page                                # nothing yet: the form is the page
     ctx.recurring.save(template(id="a1b2c3d4", title="<b>Uno</b>"))
     ctx.recurring.save(template(id="b1b2c3d4", weekdays=tuple(range(7)), enabled=False))
     page = client.get("/tasks/recurring").text
     assert re.findall(r'role="switch" aria-checked="(\w+)"', page) == ["true", "false"]
     assert 'aria-label="On: &lt;b&gt;Uno&lt;/b&gt;"' in page and "<b>Uno" not in page and "Every day" in page
-    assert 'class="recurring-new" open' not in page and "recurring-new" in page
-    assert 'class="recurring-new" open' in client.get("/tasks/recurring?edit=a1b2c3d4").text
-    assert 'class="recurring-new" open' in client.get("/tasks/recurring?error=x").text
+    assert 'id="recurring-form"' not in page and 'href="/tasks/recurring?new=1#recurring-form"' in page
+    for asked in ("new=1", "edit=a1b2c3d4", "error=x"):
+        assert 'id="recurring-form"' in client.get(f"/tasks/recurring?{asked}").text
 
 
 @pytest.mark.skipif(os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Opt-in browser checks")
@@ -45,7 +46,7 @@ def test_days_agent_and_switch_without_scripts(chromium, tmp_path, monkeypatch, 
         tops = {round(days.nth(n).bounding_box()["y"]) for n in range(7)}
         assert len(tops) == 1                                               # one row, also on a phone
         days.nth(6).click()
-        page.locator("button[type=submit]", has_text="Save template").click()
+        page.locator("button[type=submit]", has_text="Save").click()
         expect(page.locator("#recurring-list")).to_contain_text("Sun")
         assert 6 in ctx.recurring.get("a1b2c3d4").weekdays
         page.get_by_role("switch").click()

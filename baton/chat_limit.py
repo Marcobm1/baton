@@ -78,8 +78,8 @@ def last_message(chat: Any) -> tuple[str, str] | None:
     for ev in reversed(list(getattr(chat, "events", []))):
         if ev.get("type") != "user" or ev.get("steered"):
             continue
-        if ev.get("goal") or ev.get("step"):
-            return None
+        if ev.get("goal") or ev.get("step") or ev.get("by") or (ev.get("sched") or {}).get("hook"):
+            return None                      # HX-79: nor what others wrote, that would be kept as his
         if ev.get("after"):                  # HX-76: Huo's own "go on": it goes on again, his message is not repeated
             return AFTER_LIMIT, ""
         text = str(ev.get("text") or "")

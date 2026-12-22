@@ -35,7 +35,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -75,6 +75,7 @@ from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refre
 from .reach import Reach
 from .routes import AppContext, register_routes
 from .routes import pull_watch as pull_watch_routes
+from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
 from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
 from .routes import race as race_routes
@@ -705,6 +706,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         find_codex_fn=finders["codex"],
         refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
+    recurring.chats = recurring_chat_routes.Chats(ctx)       # HX-79: the messages it sends to conversations
+    recurring.on_paused = notifier.notify_paused
     # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
@@ -750,7 +753,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         days = own_settings.get(settings.data_dir, "chat_tidy")
         if days != "never":
             busy = {str(getattr(c, "_thread_id", "")) for c in agent_chats.open_chats() if c.busy or c.pending}
-            chat_history.tidy(int(days), busy)
+            chat_history.tidy(int(days), busy | recurring.threads())
 
     pruned = {"at": -86400.0}
 
@@ -945,6 +948,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         path = request.url.path
         # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
         if path == "/api/machines/heartbeat" and request.method == "POST":
+            return await call_next(request)
+        # HX-79: the address of a recurring template asks for the secret of that one (routes/hooks.py).
+        if request.method == "POST" and hooks.ADDRESS.fullmatch(path):
             return await call_next(request)
         # GN-205: anything else that carries a Bearer token is judged by the API tokens
         # alone: GET on the status endpoints, or the conversations for another agent (HX-78),

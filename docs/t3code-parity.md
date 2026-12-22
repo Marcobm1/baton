@@ -40,7 +40,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-76 | Chats go on after a restart; go on by themselves after a limit; compact by themselves | done |
 | HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer | done |
 | HX-78 | Other agents and the terminal can start, read and answer conversations (MCP, `baton thread`) | done |
-| HX-79 | A message on a schedule into a conversation, intervals, webhooks | |
+| HX-79 | A message on a schedule into a conversation, intervals, webhooks | done |
 | HX-80 | Workflows he writes | |
 | HX-81 | Change the shortcuts; F6 between areas; the missing keys | done |
 | HX-82 | Phone: swipe a row, send when the connection is back, screen on, vibration | done |

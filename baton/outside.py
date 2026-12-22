@@ -68,15 +68,19 @@ def ceiling(data_dir: Path) -> tuple[str, str]:
     return "confirm", own_settings.get(data_dir, "chat_asks") if own == "same" else "each"
 
 
-def too_free(data_dir: Path, *, mode: str, level: str, rules: bool, open_web: bool, started: bool) -> bool:
-    """Whether a conversation may do more, without asking him, than one they start. What he allowed in one
-    they started (`rules`) he allowed knowing it. On this computer itself ("host") there is no container."""
-    top, most = ceiling(data_dir)
+def freer(top: str, most: str, *, mode: str, level: str, rules: bool, open_web: bool) -> bool:
+    """Whether a conversation may do more without asking him than (mode, what it asks). On this computer itself
+    ("host") there is no container."""
     if mode == "host" or open_web:
         return True
     if top == "full":
         return False
-    return mode != "confirm" or LEVELS.get(level, 9) > LEVELS[most] or rules and not started
+    return mode != "confirm" or LEVELS.get(level, 9) > LEVELS[most] or rules
+
+
+def too_free(data_dir: Path, *, mode: str, level: str, rules: bool, open_web: bool, started: bool) -> bool:
+    """The same against one they start. What he allowed in one they started (`rules`) he allowed knowing it."""
+    return freer(*ceiling(data_dir), mode=mode, level=level, rules=rules and not started, open_web=open_web)
 
 
 # ------------------------------------------------------------------ in words

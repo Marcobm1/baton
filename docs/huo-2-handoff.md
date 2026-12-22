@@ -1117,7 +1117,7 @@ Read [outside-agents.md](outside-agents.md): how it is turned on, what holds it 
 - The commands say `python -P -m baton`: with `-m` alone a `json.py` of the repository where the agent starts would run.
 - **Fixed on the way:** a chat he had set to ask about everything took his setting for new ones when it was opened again, if that asked less (`chat_rules.keep(always=)`).
   A page with a closed conversation did not show a turn that somebody else started in it.
-- Left out: remote clients with OAuth (no public address), events (HX-79), archive, rename, change of model, answers with a fixed shape, and answering an agent's question.
+- Left out: remote clients with OAuth (no public address), events for bots (HX-79 has an address that starts something), archive, rename, change of model, answers with a fixed shape, and answering an agent's question.
 - **Not tried:** a real Claude Code or Codex as client, Windows (the port's program, PowerShell's pipe), and where `agy` and OpenCode read their MCP file. Codex inside Huo should
   not get these tools because the plan's server has the same name, `huo`: look at that first with a chat "On this computer".
 - Tests: `tests/test_hx78_outside.py`.
@@ -1141,6 +1141,30 @@ Read [chat-projects.md](chat-projects.md).
   a file of the repository that sets its options (it would decide permissions), publishing in an organisation, uploading an icon.
 - Not tried on Windows: a clone cancelled half way, and the login of Git Credential Manager in a clone of a private repository.
 - Tests: `tests/test_hx68_projects.py`; "github.com" there is a folder of the disk.
+
+## HX-79 | Scheduled: messages to a conversation, every so often, once, and when another program calls
+
+Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
+
+- **One mechanism.** A template (`recurring_templates`) queues a task or sends a message, and says when: days and times, every so often, once, or when it is
+  called. "Send later" is a template that goes once; `chat_resend` keeps only one message per conversation, his last one, so it did not serve.
+- **Where things are:** `recurring_when.py` has the slots and nothing else; `recurring.py` the minute, the history and how runs ended;
+  `routes/recurring_chat.py` what looks at a conversation before, sends and looks after; `hooks.py` with `routes/hooks.py` the address.
+- **It sends through `open_chat()` and `say(..., sched=)`.** The message keeps `timer:<id>:<title>` or `hook:…`. A timer's text is his; a call's is not, and
+  `written_by()` says so: whoever gives a conversation to another agent, or repeats "his last message", must ask it. The page cannot send those marks.
+- **His Stop, the drawer and the messages of his that wait come first**: nothing is sent, and the history says why. `chat_history.stopped()` does not count what
+  came by itself, so a timer never lifts a Stop.
+- **Not a pile:** marked before it is sent; one run at a time; one for what was missed, and only up to 10 minutes late (what goes once, a day);
+  three failures in a row switch it off and he is told.
+- **The address:** the middleware lets by `POST /api/hooks/<8 hex>` and nothing else. The hash that is kept is enough to check a signature, because the secret is
+  longer than a block, and enough to make one: written in `hooks.py` and in the doc. What came goes only where he wrote a placeholder, in a frame. It never
+  writes where the agent asks him less than the template says, nor on this computer itself. Called tasks are `untrusted`, like the inbox's.
+- **Fixed on the way:** a menu made with `<details>` has to be in the exceptions of `::details-content` in `style.css`, or its rows take no focus for a moment.
+- Left out: joining calls, other signatures, a secret of the sender's, a fresh session in the same conversation, sending into the turn that runs, files in "Send
+  later" and "Send later" before a conversation begins. An agent that makes its own schedules was left out on purpose; workflows are HX-80.
+- **Not tried:** a real sender of webhooks, real agents, Windows with Tailscale, a real phone. A very short answer in an open, idle page shows only at the next
+  load (it was so in HX-78).
+- Tests: `tests/test_hx79_scheduled.py`.
 
 ## Update protocol
 

@@ -195,7 +195,7 @@
     var by = {};
     try { by = JSON.parse(content || "{}") || {}; } catch (e) { return; }
     var line = el("p", "muted small cont-link by-start");
-    line.append(window.HuoIcon.el("bot"), el("span", "", T.by_start.replace("{who}", by.who || "?")));
+    line.append(window.HuoIcon.el(by.item ? "clock" : "bot"), by.item ? schedLink(T.by_start, { id: by.item, name: by.who }) : el("span", "", T.by_start.replace("{who}", by.who || "?")));
     if (by.thread) {
       var a = el("a", "", (by.title || T.untitled) + " →");
       a.href = "/chat?agent=" + encodeURIComponent(by.agent || "") + "&thread=" + encodeURIComponent(by.thread);
@@ -1027,14 +1027,24 @@
     var names = files.map(function (f) { return "[" + f.name.replace(/\.pdf\.txt$/, ".pdf") + "]"; });
     return value.split("\n").filter(function (line) { return names.indexOf(line) < 0 && !/^\[\d+ image\(s\)\]$/.test(line); }).join("\n").trim();
   }
-  function userMessage(saved, goal, n, max, step, files, by) {
+  // HX-79: what a recurring template sent, by its time or because its address was called, with the way to it.
+  function schedLink(words, sched) {
+    var a = el("a", "", words.replace("{who}", sched.name || "?"));
+    a.href = "/tasks/recurring#tpl-" + encodeURIComponent(sched.id);
+    return a;
+  }
+  function savedSched(meta) {
+    var found = /^(timer|hook):([a-f0-9]{8}):(.*)$/.exec(meta || "");
+    return found ? { hook: found[1] === "hook", id: found[2], name: found[3] } : null;
+  }
+  function userMessage(saved, goal, n, max, step, files, by, sched) {
     var textShown = withoutNames(saved, files);
-    var auto = goal === "continue" || !!step || !!by;
+    var auto = goal === "continue" || !!step || !!by || !!sched;
     if (!auto) lastOwnText = textShown;       // what "Switch to" carries to another agent (GN-116)
-    var box = add(el("article", "msg msg-user" + (by ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
-    if (by) {                                 // HX-78: another agent's, not his: nothing to edit or go back to
+    var box = add(el("article", "msg msg-user" + (by || sched ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
+    if (by || sched) {                        // HX-78: another agent's, not his: nothing to edit or go back to
       var who = el("div", "msg-tag");
-      who.append(window.HuoIcon.el("bot"), T.by_msg.replace("{who}", by));
+      who.append(window.HuoIcon.el(by ? "bot" : sched.hook ? "globe" : "clock"), by ? T.by_msg.replace("{who}", by) : schedLink(sched.hook ? T.by_hook : T.by_timer, sched));
       box.appendChild(who);
     }
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
@@ -1044,7 +1054,7 @@
     var bodyEl = el("div", "msg-body", shown);
     if (files && files.length) attachments.renderSent(box, files);
     if (shown || !(files && files.length)) box.appendChild(bodyEl);
-    if (!auto || by) BC.foldLong(bodyEl, by ? shown : BC.foldNotes(bodyEl, shown), T);
+    if (!auto || by || sched) BC.foldLong(bodyEl, auto ? shown : BC.foldNotes(bodyEl, shown), T);
     if (!auto) {
       var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
       BC.attachCopyButton(meta, function () { return textShown; }, T);
@@ -1420,6 +1430,8 @@
       autosize(); syncSend(); text.focus();
     }
   }) : { look: function () {}, renderSaved: function () { return false; } };
+  // HX-79: what is on its way to this conversation, and sending what he wrote later.
+  if (BC.createLater) BC.createLater({ box: $("[data-coming]"), text: text, csrf: csrf, thread: function () { return threadId; }, T: T });
   var planView = BC.createPlanView($("[data-plan]"), T, {
     itemAction: function (entry, li) {
       li.appendChild(workers.button(function () { return entry.content; }, "plan-worker", false));
@@ -1452,7 +1464,7 @@
     items.forEach(function (item) {
       var row = el("div", "cc-queue-item");
       var shown = item.step ? (item.step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", item.text) : item.text;
-      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : "") + shown);
+      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : item.sched ? (item.sched.hook ? T.by_hook : T.by_timer).replace("{who}", item.sched.name) + ": " : "") + shown);
       if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
       row.appendChild(body);
       var actions = el("div", "cc-queue-actions");
@@ -1474,7 +1486,7 @@
       });
       // Editing takes the message back to the composer. Its images cannot come back, so no Edit
       // then; nor for the answer to a step, which is not something he wrote.
-      if (!item.attachments && !item.step && !item.by) button(T.queue_edit, "", function () {
+      if (!item.attachments && !item.step && !item.by && !item.sched) button(T.queue_edit, "", function () {
         return queueApi(item.id, "remove").then(function (res) {
           renderQueue(res.queue);
           text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
@@ -1860,7 +1872,7 @@
         else if (stepped) {
           BC.settleStep(log, stepped[2], stepped[1], T);
           userMessage(m.content || "", "", 0, 0, stepped[1]);
-        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files, (/^by:(.+)$/.exec(m.meta || "") || [])[1]).dataset.messageId = m.id;
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files, (/^by:(.+)$/.exec(m.meta || "") || [])[1], savedSched(m.meta)).dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
         if (workers.renderSaved(m) || pulls.renderSaved(m)) return;
@@ -2087,7 +2099,7 @@
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
-      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by);
+      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by, ev.sched);
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;

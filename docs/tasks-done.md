@@ -522,3 +522,5 @@ to these IDs; agents do not need to read it.
 - [x] [HX-76] 2026-12-22 A chat goes on after a restart, after a usage limit, and compacts by itself
 - [x] [HX-75] 2026-12-22 One settings page with search: language, type and widths, logs, processes, charts, storage
 - [x] [HX-81] 2026-12-22 Change the shortcuts; F6 between areas; the missing keys
+- [x] [LE-20] 2026-12-22 Today's session: a few questions with an end (after: LE-09)
+  ([what it asks and why](learning.md#todays-session-le-20-2026-12-22)).

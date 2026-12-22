@@ -422,3 +422,16 @@ Decided while building, where this document was silent or open:
 11. **The term card** no longer says "Añadido al repaso" inline (LE-14, item 11): once added,
     the link becomes a quiet "En tu repaso" and the notice says what happened.
 
+## Built (LE-20, 2026-12-22)
+
+Today's session ([what it asks and why](learning.md#todays-session-le-20-2026-12-22)). What it changes here:
+
+1. **Home starts with the session card**, above "Continue": accent tint and border, the size in the
+   reading font ("5 questions · about 5 min"), what it has in one line, one full-width button.
+2. **One filled button per page.** While a session is offered, "Continue" keeps its card and gets an
+   outline; when the session is done its card goes quiet and "Continue" is filled again.
+3. **The session page** is one column of 700 px: "Question 2 of 5", a tag ("Review" or "Before
+   reading"), a bar of segments (done, now, to come), then the same question card as everywhere.
+4. **Keys are shown where they work**: a small number on each option, only with a mouse or trackpad
+   and scripts on. The question and the verdict take the focus with no ring, since neither is a control.
+5. **The end** is the score, seven dots for the week with their number in words, and what to read again.

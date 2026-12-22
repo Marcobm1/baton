@@ -570,8 +570,6 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             state._needs_you_waiting = waiting
         return waiting
 
-    needs_labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
-
     def _requests_for(ctx) -> list:
         """AO-08, HX-12: what waits on him in the chats, read once per request like the tasks."""
         req = ctx.get("request")
@@ -580,7 +578,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if cached is not None:
             return cached
         # HX-12: a chat's approval or question runs out, so it goes first.
-        items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, needs_labels)
+        labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
+        items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, labels)
                  + worker_requests.needs_items(settings.data_dir, t["wreq_needs"]))
         if state is not None:
             state._needs_you_requests = items

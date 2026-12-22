@@ -377,6 +377,15 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 /* HX-44: a command that also prepares each new copy. */
 .run-each { display: flex; align-items: center; gap: .5rem; min-height: 32px; color: var(--muted); font: 400 var(--fs-sm)/1.4 var(--sans); cursor: pointer; } .run-each[hidden] { display: none; } .run-form .run-each input { width: 16px; min-height: 0; height: 16px; margin: 0; }
 .run-mark { flex: none; display: grid; place-items: center; width: 24px; color: var(--faint); } .run-mark .icon { width: 14px; height: 14px; } @media (max-width: 899px) { .run-each { min-height: 44px; } }
+/* HX-90: what else he says of a command, and the one with its own button. */
+.run-each.is-inner { padding-left: 1.5rem; } .run-more > summary { min-height: 32px; color: var(--muted); font: 450 var(--fs-sm)/32px var(--sans); cursor: pointer; } .run-more[open] { display: grid; gap: .5rem; }
+.run-icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; } .run-icons label { position: relative; display: grid; place-items: center; height: 34px; margin: 0; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; } .run-icons label:hover { background: var(--row-hover); } .run-icons label:has(:checked) { background: var(--row-on); color: var(--ink); } .run-icons label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.run-form .run-icons input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .run-icons .icon { width: 16px; height: 16px; }
+.run-field { display: grid; gap: .2rem; margin: 0; color: var(--muted); font: 400 var(--fs-sm)/1.5 var(--sans); } .run-field[hidden] { display: none; } .run-field select, .run-menu .run-key { width: 100%; min-height: 34px; padding: .3rem .55rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); font: 400 var(--fs-base)/1.4 var(--sans); text-align: left; } .run-menu .run-key.is-asking { border-color: var(--accent); color: var(--muted); }
+.run-form .run-foot { position: sticky; bottom: -.35rem; padding: .4rem 0; background: var(--raised); }
+.run-press { flex: none; padding: .05rem .35rem; border: 1px solid var(--line); border-radius: var(--radius-xs); background: none; color: var(--muted); font: 400 var(--fs-xs)/1.5 var(--sans); }
+.wb-run-main[hidden] { display: none; } .paper-night .chat-topbar-actions .wb-run-main { max-width: 11rem; } .wb-run-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 var(--fs-sm)/1.4 var(--sans); } .wb-run-main.is-open .icon { color: var(--ok); }
+@media (max-width: 899px) { .run-more > summary { min-height: 44px; line-height: 44px; } .run-icons label { height: 44px; } .run-field select, .run-menu .run-key { min-height: 44px; font-size: 16px; } .run-press { display: none; } }
 .wb-row.is-said { background: var(--accent-soft, var(--row-on)); }
 
 /* HX-56: what a file looks like, a comment over several lines, and writing in a file. */

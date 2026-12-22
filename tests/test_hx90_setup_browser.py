@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import socket
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -159,3 +160,68 @@ def test_he_works_in_the_folder_itself(install, page, desk):
     assert desk.copies() == [] and Path(desk.ctx.agent_chats.open_chats()[0].folder).name == "repo"
 
 
+
+
+# ------------------------------------------------------------------ what else a saved command says
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_he_gives_a_command_its_icon_its_key_and_its_address(chromium, desk, width):  # noqa: F811
+    browser, expect = chromium
+    with socket.create_server(("127.0.0.1", 0)) as listens, chat_site(desk.app) as base:
+        address = f"http://localhost:{listens.getsockname()[1]}/"
+        context = browser.new_context(viewport={"width": width, "height": 860}, has_touch=width < 500, is_mobile=width < 500)
+        try:
+            page, faults = context.new_page(), []
+            page.on("pageerror", lambda e: faults.append(str(e)))
+            page.goto(base + "/login?next=/chat%3Fagent%3Dopencode")
+            page.locator("input[type=password]").fill("k-1")
+            page.keyboard.press("Enter")
+            page.wait_for_url("**/chat?agent=opencode")
+            page.evaluate(PICK, NAME)
+            page.evaluate("() => { window.seen = []; document.addEventListener('huo:web', e => seen.push(e.detail)); }")
+            if width < 500:
+                page.locator("[data-chat-menu] summary").click()
+                page.locator("[data-run-item]").click()
+            else:
+                page.locator("[data-run-toggle]").click()
+            page.locator(".run-add").click()
+            form = page.locator(".run-form")
+            form.get_by_role("textbox", name="Name").fill("Dev")
+            form.get_by_role("textbox", name="Command", exact=True).fill("echo it-runs")
+            expect(form.get_by_role("checkbox", name="The agent waits until it ends")).to_be_hidden()
+            form.get_by_role("checkbox", name="Run it when a copy is made").check()
+            form.get_by_role("checkbox", name="The agent waits until it ends").check()
+            form.locator("summary").click()
+            form.get_by_role("radio", name="Tests").check()
+            form.get_by_role("textbox", name="Address to open when it runs").fill(address)
+            form.get_by_role("checkbox", name="Its own button at the top").check()
+            key = form.locator("#run-key")
+            key.click()
+            page.keyboard.press("y")                                       # a letter alone is for writing
+            expect(key).to_have_text("Press the keys…")
+            page.keyboard.press("Control+k")
+            form.get_by_role("button", name="Save").click()
+            expect(page.locator(".notify")).to_contain_text("uses that key for something else")
+            key.click()
+            page.keyboard.press("Control+Shift+Y")
+            expect(key).to_have_text("Ctrl+Shift+Y")
+            form.get_by_role("button", name="Save").click()
+            expect(page.locator(".run-row .run-name")).to_have_text(["Dev"])
+            one, = project_commands.of(desk.ctx.settings.data_dir, NAME)
+            assert {k: one[k] for k in ("on_copy", "waits", "icon", "key", "url", "main")} == {"on_copy": True, "waits": True, "icon": "flask", "key": "Ctrl+Shift+Y", "url": address, "main": True}
+            expect(page.locator(".run-mark")).to_have_attribute("aria-label", "Runs when a copy is made. The agent waits for it")
+            page.keyboard.press("Escape")
+            if width > 500:
+                expect(page.locator("[data-run-main]")).to_have_text("Dev")
+                page.locator("[data-form] textarea").focus()
+                page.keyboard.press("Control+Shift+Y")
+            else:
+                expect(page.locator("[data-run-main]")).to_be_hidden()
+                page.locator("[data-chat-menu] summary").click()
+                page.locator("[data-run-item]").click()
+                page.locator(".run-go").click()
+            page.wait_for_function("address => seen.includes(address)", arg=address)
+            terminal, = desk.ctx.terminals.of(NAME)
+            assert terminal.name == "Dev" and faults == [] and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        finally:
+            context.close()

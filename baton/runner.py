@@ -94,6 +94,7 @@ from .restart_continue import CANCEL_STEP
 from .review_merge import (
     finish_pr, pick_reviewer, resolve_reviewer_model, run_review, tick_in_project, wait_for_tests,
 )
+from .secret_scrub import scrub
 from .status import archived_tasks, uses_archive
 from .task_map import execution_items, execution_order
 from .task_report import format_gemini_log, format_task_log
@@ -117,6 +118,7 @@ from .task_store import (
     pr_number as pr_number,
     queue_key as queue_key,
 )
+from .terminals import shell_line
 from .usage import record_gemini
 from .workbench import WorkbenchError
 from .worktree import (
@@ -141,6 +143,7 @@ _COMMIT_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 # cannot keep a task "running" forever.
 RESUMED_STEP = "Resumed after a restart: waiting for checks"
 RESUME_LIMIT = 2
+PREPARE_SECONDS = 1200           # the most one of his commands takes in a new worktree (HX-90)
 # TL-09: a dependent of a run a restart interrupted waits instead of being cancelled.
 INTERRUPTED_PARENT_WAIT = ("Waiting for a predecessor run that a restart interrupted: "
                            "continue it from its branch, or cancel this task.")
@@ -230,6 +233,7 @@ class Runner:
         self.on_finished: Callable[[Task], None] | None = None
         # HX-69: (agent, repository) -> his MCP servers for a task, the ones he switched on for them; set by web.py.
         self.servers_for: Callable[[str, str], TaskServers | None] | None = None
+        self.worktree_commands: Callable[[str], list[dict]] | None = None          # HX-90: his, for a repository's new worktrees
         # The same lock also guards the queue: while a task is "queued" the
         # queue is its only writer (start, priority change, cancel), always
         # under this lock; once "running", its own thread is.
@@ -1866,6 +1870,28 @@ class Runner:
         except Exception as exc:  # the PR still opens; CI decides
             self._log(task, f"!! Could not check the size of STATUS.md ({type(exc).__name__}): {str(exc)[:200]}")
 
+    def _prepare_worktree(self, task: Task, wt: Path, start: str, step) -> None:
+        """HX-90: his commands marked for it (`npm install`) in the task's new worktree, before its agent starts.
+
+        They are lines he saved for this repository, never one that the folder brings. They would still run what the
+        folder has (its install scripts), so only for a task that starts from the base he merged: not one from the
+        inbox, nor one that goes on from another branch. A failure is written in the log and the agent starts."""
+        if self.worktree_commands is None or task.policy_key or task.untrusted or start != f"origin/{task.base}":
+            return
+        for one in self.worktree_commands(task.repo):
+            self._check_cancelled(task)
+            step(f"Preparing the worktree: {one['name']}")
+            try:
+                code, said = self._check_cmd(task, wt, shell_line(one["command"]), PREPARE_SECONDS)
+            except preflight.CheckSkipped as exc:
+                code, said = -1, str(exc)
+            self._check_cancelled(task)
+            if code:
+                self._log(task, f"!! {one['name']} did not end well (exit code {code}); the agent starts all the same:\n{scrub(said)}")
+        changed = [line for line in self._git(wt, "status", "--porcelain").splitlines() if line]
+        if changed:
+            self._log(task, f"!! The preparation changed files that Git follows ({len(changed)}): they go with the task's work")
+
     def _check_cmd(self, task: Task, wt: Path, argv: list[str], timeout: int) -> tuple[int, str]:
         """One preflight command, registered like the agent so a cancel stops it."""
         def started(proc: subprocess.Popen) -> None:
@@ -2282,6 +2308,7 @@ class Runner:
                 self._git(wt, "read-tree", "-u", "--reset", carried)
                 step("Carried over the interrupted run's unfinished work")
 
+            self._prepare_worktree(task, wt, start, step)
             starting_head = self._git(wt, "rev-parse", "HEAD") if task.policy_key else ""
             if task.policy_key:
                 # HU-08: the worker sees only its granted files, in a copy of the

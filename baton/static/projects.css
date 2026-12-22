@@ -48,3 +48,5 @@
 }
 @media (max-width: 420px) { .cp-grid { grid-template-columns: minmax(0, 1fr); } .cp-offer { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .cp-bar span, .cp-toggle input::after { transition: none; } .cp-bar.is-waiting span { animation: none; } }
+/* HX-90: the patterns of the files its copies have. */
+.paper-night .cp .cp-lines { width: 100%; min-height: 4.4rem; max-height: 14rem; margin: 0; padding: .4rem .6rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); font: 400 var(--fs-md)/1.6 var(--mono); field-sizing: content; resize: vertical; } @media (max-width: 899px) { .paper-night .cp .cp-lines { font-size: var(--fs-field); } }

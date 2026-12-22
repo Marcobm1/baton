@@ -8,10 +8,12 @@ survive reloads or restarts.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 import time
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,7 @@ MAX_TOOLS_PER_MESSAGE = 80
 MAX_TOOL_FIELD_CHARS = 4_000
 MAX_TOOL_DIFF_CHARS = 20_000
 MAX_TOOLS_JSON_CHARS = 250_000
+_log = logging.getLogger(__name__)
 _TOOL_TEXT_FIELDS = ("id", "kind", "name", "title", "status")
 # Never keep what a tool printed after touching an env file: it may hold keys.
 _SECRET_HINT = re.compile(r"\.env\b", re.IGNORECASE)
@@ -175,6 +178,7 @@ class ChatHistory:
 
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir)
+        self.on_away: Callable[[str], None] = lambda folder: None          # HX-90: set by the app
 
     def list_threads(self, *, limit: int = 60, query: str = "", archived: bool | None = False,
                      snoozed: bool | None = None) -> list[dict[str, Any]]:
@@ -265,11 +269,20 @@ class ChatHistory:
         """HX-58: archive the ones nobody has touched in `days`. Not a pinned one, nor one he put off."""
         now = time.time()
         with db.connect(self.data_dir) as conn:
-            ids = [r["id"] for r in conn.execute(
-                "SELECT id FROM chat_threads WHERE archived_at = 0 AND pinned_at = 0 AND snoozed_until = 0 AND updated_at < ?",
+            rows = [r for r in conn.execute(
+                "SELECT id, folder_key FROM chat_threads WHERE archived_at = 0 AND pinned_at = 0 AND snoozed_until = 0 AND updated_at < ?",
                 (now - days * 86400,)) if r["id"] not in busy]
-            conn.executemany("UPDATE chat_threads SET archived_at = ? WHERE id = ?", [(now, i) for i in ids])
-        return len(ids)
+            conn.executemany("UPDATE chat_threads SET archived_at = ? WHERE id = ?", [(now, r["id"]) for r in rows])
+        self._away({r["folder_key"] for r in rows})
+        return len(rows)
+
+    def _away(self, folders: set[str]) -> None:
+        """HX-90: conversations of these folders were put away or deleted."""
+        for folder in folders:
+            try:
+                self.on_away(folder)
+            except Exception as exc:
+                _log.warning("What a conversation leaves for its end did not run (%s)", type(exc).__name__)
 
     def last_words(self, thread_id: str, length: int = 280) -> dict[str, Any] | None:
         """HX-58: what a glance at a conversation says: who spoke last and how it ends."""
@@ -303,8 +316,11 @@ class ChatHistory:
         if not sets:
             return False
         with db.connect(self.data_dir) as conn:
-            cur = conn.execute(f"UPDATE chat_threads SET {', '.join(sets)} WHERE id = ?", (*args, thread_id))
-            return cur.rowcount > 0
+            row = conn.execute("SELECT folder_key, archived_at FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+            conn.execute(f"UPDATE chat_threads SET {', '.join(sets)} WHERE id = ?", (*args, thread_id))
+        if row and archived and not row["archived_at"]:
+            self._away({row["folder_key"]})
+        return row is not None
 
     def get_thread(self, thread_id: str) -> dict[str, Any] | None:
         tid = (thread_id or "").strip()
@@ -632,8 +648,11 @@ class ChatHistory:
             conn.execute("DELETE FROM chat_messages WHERE thread_id = ?", (thread_id,))
             conn.execute("DELETE FROM worker_requests WHERE thread_id = ?", (thread_id,))   # AO-08
             conn.execute("DELETE FROM chat_helpers WHERE thread_id = ?", (thread_id,))      # HX-61
-            cur =conn.execute("DELETE FROM chat_threads WHERE id = ?", (thread_id,))
-            return cur.rowcount > 0
+            row = conn.execute("SELECT folder_key FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+            conn.execute("DELETE FROM chat_threads WHERE id = ?", (thread_id,))
+        if row:
+            self._away({row["folder_key"]})
+        return row is not None
 
 
 def thread_task_draft(thread: dict[str, Any], *, lang: str = "en") -> dict[str, str]:

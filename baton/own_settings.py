@@ -63,6 +63,7 @@ SETTINGS: dict[str, Setting] = {
     "clean_own": Setting(False, group="clean"),             # no commit was made in it
     "clean_quiet": Setting("never", ("never", "7", "14", "30", "90"), group="clean"),       # nobody used it in days
     "logs_keep": Setting("always", ("always", "30", "90", "180", "365"), group="clean"),    # days of logs (`old_files.py`)
+    "awake_pulls": Setting(False, group="awake"),            # the PC stays awake also while a pull request is followed
     "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
     # HX-78: other agents and scripts of this computer use the conversations; how free the ones they start are, and how many an hour.
     "outside": Setting(False, group="outside"),

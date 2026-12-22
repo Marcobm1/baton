@@ -14,9 +14,11 @@ from __future__ import annotations
 import json
 import re
 import secrets
+import socket
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import db
 from .agents import repo_key
@@ -67,6 +69,21 @@ def extras(asked: dict[str, Any]) -> dict[str, Any]:
         if "@" in url.split("://", 1)[1].split("/", 1)[0]:         # a password would be read by whoever sees the menu
             raise CommandError("cmd_url")
     return out | {name: value for name, value in (("icon", icon), ("key", key), ("url", url[:300]), ("on_away", away)) if value}
+
+
+def answers(url: str) -> bool:
+    """Something listens at an address of this computer. Another computer is not asked: it is said to."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if not (host in ("localhost", "::1", "0.0.0.0") or host.endswith(".localhost") or re.fullmatch(r"127(?:\.\d{1,3}){3}", host)):
+        return True
+    for near in ("127.0.0.1", "::1") if not host.startswith("127.") else (host,):
+        try:
+            with socket.create_connection((near, parts.port or (443 if parts.scheme == "https" else 80)), timeout=.5):
+                return True
+        except OSError:                         # silent: it is still starting, which is the answer
+            continue
+    return False
 
 
 def of(data_dir: Path, folder: str) -> list[dict[str, str]]:

@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: GN-236: Huo runs no hook written in a repository's config (new in git 2.54), and a large file (Git LFS) comes back when you go back
 - 2026-12-22: HX-46: on a PC, a mark at the edge of a long chat for each message you sent, to jump to it
 - 2026-12-22: HX-45: in the chat, select to quote or ask aside, type anywhere, ↑ for what you sent before, and read aloud
-- 2026-12-22: HX-44: a project command (npm install...) can run by itself in each new copy of the repository
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): GN-236: `workbench.EVENTS`, `checkpoints._keep`, `planted()`
 - 2026-12-22 (claude-code): HX-46: `static/chat-marks.js`
 - 2026-12-22 (claude-code): HX-45: `static/chat-hands.js`
 - 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
 - 2026-12-22 (claude-code): HX-43: `style.css` (`.queue-moves`), `task.html`
 - 2026-12-22 (claude-code): HX-42: `static/diagram.js`, `/diagram-frame`, Mermaid 13.0.0
-- 2026-12-22 (claude-code): HX-41: menu markup in `chat.html`, styles in `chat-frame.css`

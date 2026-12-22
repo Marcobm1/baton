@@ -381,7 +381,16 @@ The picture of a turn uses a copy of the index, and the copy now keeps the index
 a file whose size and second did not change only when the index is not newer than it: with a newer copy, an
 edit of the same length in the second git wrote its index was missing from the picture, and from going back.
 
-Tests: `tests/test_gn234_safe_reads.py`.
+Since git 2.54 a hook can also be a line of the config (`hook.<name>.command`), and `core.hooksPath` does not
+switch those off. GN-236: Huo's git is told `hook.<event>.enabled=false` for each event (a git later than 2.54
+obeys it), the pictures of a turn get their names without `git update-ref`, going back writes the files
+through `apart()` too, and `planted()` knows these lines. It also took as Git LFS anything that began like it;
+now it is what `git lfs install` writes, to the letter. The one gap left: with git 2.54, a line planted between
+Huo's look and his own commit, the moment he presses it.
+
+Git LFS stores what a picture holds in the repository's own `.git/lfs`, so going back finds it.
+
+Tests: `tests/test_gn234_safe_reads.py`, `tests/test_gn236_config_hooks.py`.
 
 ## Verification
 

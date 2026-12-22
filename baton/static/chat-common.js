@@ -865,7 +865,7 @@ SOFTWARE.
     }
 
     // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
-    function dressRow(th, link, top, title, meta) {
+    function dressRow(th, link, top, title, meta, inProject) {
       var where = document.createElement("span"), project = document.createElement("span");
       var full = th.folder_label || shortAgent(th.agent), copy = projectKey(th) !== (th.folder_key || "");
       var name = projectName(th);
@@ -888,7 +888,14 @@ SOFTWARE.
       logo.title = shortAgent(th.agent) + (th.model ? " · " + th.model : "");
       logo.setAttribute("role", "img");
       logo.setAttribute("aria-label", logo.title);
-      if (left.textContent) {
+      if (inProject) {                  // under its project's name: one line, as the project is said above
+        var row = document.createElement("span"), at = where.querySelector(".thread-time");
+        row.className = "thread-line";
+        title.title = title.textContent;
+        row.append.apply(row, Array.from(where.querySelectorAll(".thread-dot, .thread-pin")).concat([title, at, logo]));
+        if (left.textContent && copy) { left.replaceChildren(icon("foldergit")); left.title = option.dataset.branch; row.insertBefore(left, at); }
+        link.append(row);
+      } else if (left.textContent) {
         meta.append(left, logo);
         link.append(where, title, meta);
       } else {                          // nothing for a third line: the mark goes beside the title
@@ -1416,7 +1423,7 @@ SOFTWARE.
           pin.classList.add("thread-pin");
           top.insertBefore(pin, when);
         }
-        dressRow(th, link, top, title, meta);
+        dressRow(th, link, top, title, meta, byProject && !lifted && !th.found);
         if (th.found) {                                     // HX-36: what was said in it, not its title
           var said = document.createElement("span"), hit = document.createElement("mark"), text = th.found.text || "";
           said.className = "thread-found";

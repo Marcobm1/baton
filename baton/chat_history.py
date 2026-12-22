@@ -38,6 +38,14 @@ _TOOL_TEXT_FIELDS = ("id", "kind", "name", "title", "status")
 _SECRET_HINT = re.compile(r"\.env\b", re.IGNORECASE)
 
 
+def plain_words(text: str) -> str:
+    """HX-58: an answer's words without its Markdown, for a glance: no code blocks, tables or marks."""
+    text = re.sub(r"```.*?(?:```|$)", " ", text, flags=re.DOTALL)
+    lines = [re.sub(r"^\s*(?:#{1,6}|>+|[-*+]|\d+[.)])\s+", "", line) for line in text.splitlines() if not line.lstrip().startswith("|")]
+    text = re.sub(r"!?\[([^\]\n]*)\]\([^)\n]*\)", r"\1", "\n".join(lines))
+    return re.sub(r"\*\*|__|`", "", text)
+
+
 def _clip_title(text: str) -> str:
     clean = " ".join(str(text or "").split())
     if len(clean) <= MAX_TITLE_CHARS:
@@ -253,7 +261,7 @@ class ChatHistory:
                                " AND TRIM(content) != '' ORDER BY id DESC LIMIT 1", (thread_id,)).fetchone()
         if row is None:
             return None
-        text = " ".join(row["content"].split())
+        text = " ".join(plain_words(row["content"][:4000]).split())
         return {"role": row["role"], "text": text[:length] + ("…" if len(text) > length else "")}
 
     def set_place(self, thread_id: str, *, pinned: bool | None = None, archived: bool | None = None,

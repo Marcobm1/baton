@@ -804,6 +804,18 @@ already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
 - The shared stream says `chats` when something the list shows has changed, on any device, and the list follows at once.
 - Tests: `tests/test_hx57_chat_names.py`.
 
+## HX-58 | The list of conversations does what T3 Code's does
+
+- **Put off:** `chat_threads.snoozed_until`. One put off leaves the list (`list_threads(snoozed=False)`), shows behind "Put off N", and comes back first when its time ends (`back`), marked until he opens it. Writing in it, or a turn of its own, brings it back. A search finds it anyway.
+- **Several at once:** "Select", or Shift+click for a range; a bar archives, puts off, marks unread or deletes, each with one Undo. Ctrl+Z takes back the last thing put away while its Undo is there.
+- **States:** a question of the agent, a usage limit, a draft in this browser and "Back" have their word where the time goes; a goal at work says its turn.
+- **By project:** one line per conversation; the header has a new chat, "keep first" (kept on the server, `POST /api/chat-projects`), "only this", and archive all. A header folded still says that something in it waits.
+- **Glance:** resting the pointer on a row shows how it ends, its folder, branch, model and pull requests (`GET /api/chat-threads/{id}/card`), in plain words.
+- **The last ones:** Alt and the key to the left of 1 (`chat-recent.js`), as Alt+Tab. The list's width is dragged, or changed with the arrows on its edge.
+- **Old ones archived by themselves:** `chat_tidy` on Computers, off unless he chooses 14, 30 or 90 days; pinned, put off and working ones stay.
+
+Two mistakes found on the way: the page of the chat never loaded `workspace-events.js`, so HX-57's change was only seen each minute; and a message saved while a name arrived wrote the old name back (`title` is now only set when it is empty).
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -339,7 +339,12 @@
 @media (min-width: 960px) { .chat-sidebar { position: relative; } }
 .is-picking .thread-link { padding-left: 2.1rem; position: relative; }
 .is-picking .thread-link::before { content: ""; position: absolute; left: .6rem; top: .75rem; width: 14px; height: 14px; border: 1.5px solid var(--faint); border-radius: var(--radius-xs); }
-.is-picking .is-picked .thread-link::before { border-color: var(--accent); background: radial-gradient(var(--accent) 60%, transparent 62%); }
+.is-picking .is-picked .thread-link::before { border-color: var(--accent); background: var(--accent); }
+.is-picking .is-picked .thread-link::after { content: ""; position: absolute; left: calc(.6rem + 5.5px); top: calc(.75rem + 2.5px); width: 3px; height: 7px; border: solid var(--on-accent); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.paper-night .thread-folder .thread-item { margin-left: 0; padding: .34rem .625rem .34rem 1.55rem; }
+.paper-night .thread-folder .thread-title { display: block; white-space: nowrap; text-overflow: ellipsis; }
+.thread-folder .thread-time { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .thread-folder .thread-item .thread-act { top: .2rem; }
+@media (hover: hover) and (min-width: 960px) { .thread-folder .thread-item:is(:hover, :focus-within) :is(.thread-line > .thread-time, .agent-logo) { visibility: hidden; } }
 .is-picking .is-picked { background: var(--row-on); }
 .is-picking .thread-act { display: none; }
 .thread-bulk { flex: none; display: flex; align-items: center; gap: .1rem; margin: .3rem .5rem; padding: .2rem .3rem .2rem .7rem; border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow); }

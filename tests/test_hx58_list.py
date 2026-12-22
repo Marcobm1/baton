@@ -217,3 +217,9 @@ def test_another_device_sees_it_at_once(page, huo):  # noqa: F811
     expect(tab.locator(".thread-time")).to_have_text("Back")
     tab.locator(".thread-link").click()
     _wait(lambda: not history.list_threads()[0]["back"])
+
+
+def test_a_glance_reads_as_words():
+    from baton.chat_history import plain_words
+    said = plain_words("## Hecho\n\n- `auth/session.py`: **bien**, [la PR](https://x)\n\n| a | b |\n|---|---|\n\n```py\nx = 1\n```\nfin 2 * 3")
+    assert said.split() == "Hecho auth/session.py: bien, la PR fin 2 * 3".split()

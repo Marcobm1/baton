@@ -5,8 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private fun notice(id: Int, tag: String = "", more: String = "") =
-    """{"id":$id,"at":1766448000.1,"title":"T$id","body":"B","link":"/chat?thread=t$id","tag":"$tag","asks":false,"short":false,"silent":false,"again":false$more}"""
+private fun notice(id: Int, tag: String = "", again: Boolean = false) =
+    """{"id":$id,"at":1766448000.1,"title":"T$id","body":"B","link":"/chat?thread=t$id","tag":"$tag","asks":false,"short":false,"silent":false,"again":$again}"""
 
 private fun answer(last: Int, vararg notices: String, state: String = "s$last", waiting: Int = 0) =
     Answer(200, """{"last":"$last","state":"$state","notices":[${notices.joinToString(",")}],"waiting":$waiting,"build":"x"}""")
@@ -28,7 +28,7 @@ class FeedTest {
 
     @Test fun `what is new is told once, the last of each subject`() {
         val feed = Feed(Position("1", "a"))
-        val told = news(feed, answer(5, notice(2, "chat-a"), notice(3, "chat-b"), notice(4, "chat-a", ""","again":true"""), notice(5, "chat-a"), waiting = 3))
+        val told = news(feed, answer(5, notice(2, "chat-a"), notice(3, "chat-b"), notice(4, "chat-a", again = true), notice(5, "chat-a"), waiting = 3))
         assertEquals(listOf(3L, 5L), told.notices.map { it.id })
         assertTrue("one that had to sound again still does", told.notices.last().again)
         assertEquals(3, told.waiting)

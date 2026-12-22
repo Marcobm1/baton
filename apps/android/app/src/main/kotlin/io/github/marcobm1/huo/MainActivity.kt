@@ -69,8 +69,8 @@ class MainActivity : ComponentActivity(), Screen {
     }
     private val mayTell = registerForActivityResult(ActivityResultContracts.RequestPermission()) { Notices.apply(this) }
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.isNavigationBarContrastEnforced = false
         store = Store(this)
@@ -87,8 +87,8 @@ class MainActivity : ComponentActivity(), Screen {
         }
         onBackPressedDispatcher.addCallback(this, back)
         Updater.listen(told)
-        wanted = Links.own(state?.getString(LINK))
-        if (state == null) take(intent)
+        wanted = Links.own(savedInstanceState?.getString(LINK))
+        if (savedInstanceState == null) take(intent)
         if (page == null && (store.address != null || !asking)) begin()
     }
 
@@ -98,9 +98,9 @@ class MainActivity : ComponentActivity(), Screen {
         take(intent)
     }
 
-    override fun onSaveInstanceState(out: Bundle) {
-        super.onSaveInstanceState(out)
-        page?.link?.takeIf { it.isNotEmpty() }?.let { out.putString(LINK, it) }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        page?.link?.takeIf { it.isNotEmpty() }?.let { outState.putString(LINK, it) }
     }
 
     override fun onResume() {
@@ -126,8 +126,8 @@ class MainActivity : ComponentActivity(), Screen {
         super.onDestroy()
     }
 
-    override fun onConfigurationChanged(new: Configuration) {
-        super.onConfigurationChanged(new)
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
         page?.zoom()
         if (away != null) notThere()
         paint()

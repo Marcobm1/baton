@@ -49,13 +49,13 @@ class SetupActivity : ComponentActivity() {
     private lateinit var go: Button
     private lateinit var says: TextView
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         paper(R.layout.setup)
         box = findViewById(R.id.address)
         go = findViewById(R.id.connect)
         says = findViewById(R.id.says)
-        if (state == null) box.setText(Store(this).address?.origin.orEmpty())
+        if (savedInstanceState == null) box.setText(Store(this).address?.origin.orEmpty())
         go.setOnClickListener { connect() }
         box.setOnEditorActionListener { _, action, _ -> (action == EditorInfo.IME_ACTION_GO).also { if (it) connect() } }
     }
@@ -91,8 +91,8 @@ class OptionsActivity : ComponentActivity() {
     private val told = { update() }
     private val mayTell = registerForActivityResult(ActivityResultContracts.RequestPermission()) { Notices.apply(this); show() }
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         paper(R.layout.options)
         store = Store(this)
         findViewById<View>(R.id.change).setOnClickListener { startActivity(Intent(this, SetupActivity::class.java)) }

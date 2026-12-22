@@ -20,7 +20,7 @@
 .daily-row span:nth-child(3) { color:var(--accent); }
 .daily-row.is-failed span:nth-child(3) { color:var(--bad); }
 .ws-dialog { padding:1.2rem; --sheet-pad:1.2rem; width:min(94vw,35rem); max-height:85dvh; overflow:auto; overflow-wrap:anywhere; }
-.ws-dialog::backdrop { background:color-mix(in srgb,var(--ink) 35%,transparent); }
+.ws-dialog::backdrop { background:var(--scrim); }
 .ws-dialog label { display:flex; align-items:center; gap:.6rem; margin:.9rem 0; }
 .ws-dialog input[type=checkbox] { width:1.15rem; height:1.15rem; flex:none; }
 #daily-drawer { margin:0 0 0 auto; max-height:100dvh; height:100dvh; border-radius:0; }

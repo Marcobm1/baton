@@ -743,7 +743,7 @@ button.tm-chip[aria-pressed="true"] {
 .tm-mdp[open] { display: flex; flex-direction: column; gap: 8px; }
 .tm-md-actions { display: flex; justify-content: space-between; }
 #tm-md-error { color: var(--bad); margin: 0; }
-.tm-mdp::backdrop, .tm-help::backdrop { background: color-mix(in srgb, var(--ink) 28%, transparent); }
+.tm-mdp::backdrop, .tm-help::backdrop { background: var(--scrim); }
 .tm-help { padding: 1rem; }
 .tm-help dl { display: grid; grid-template-columns: auto 1fr; gap: .4rem 1rem; margin-bottom: 0; }
 .tm-help dd { margin: 0; }

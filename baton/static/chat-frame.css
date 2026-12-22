@@ -266,3 +266,15 @@
 .thread-found { overflow: hidden; margin-top: .15rem; font-size: var(--fs-sm); line-height: 1.4; color: var(--faint); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .thread-found mark { padding: 0; background: none; color: var(--ink); font-weight: 600; }
 @media (max-width: 899px) { .chat-find { right: .8rem; } .chat .chat-find button { width: 44px; min-height: 44px; } .chat .chat-find input { height: 44px; font-size: 16px; } }
+
+/* HX-37: the list of keys. */
+.keys-dialog { width: min(44rem, calc(100vw - 2rem)); max-height: min(40rem, 86dvh); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--raised); color: var(--ink); box-shadow: var(--shadow); }
+.keys-dialog::backdrop { background: var(--scrim); }
+.keys-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: .8rem .8rem .5rem 1.2rem; background: inherit; }
+.keys-head h2 { margin: 0; font: 600 var(--fs-lg)/1.4 var(--sans); }
+.keys-head button { display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .keys-head button:hover { background: var(--row-hover); color: var(--ink); } .keys-head .icon { width: 16px; height: 16px; }
+.keys-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.2rem; padding: 0 1.2rem .6rem; } .keys-groups section { margin-bottom: .9rem; }
+.keys-groups h3 { margin: .3rem 0; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--faint); } .keys-groups dl { margin: 0; }
+.keys-groups dl > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 32px; font-size: var(--fs-base); } .keys-groups dt { min-width: 0; } .keys-groups dd { flex: none; display: flex; gap: .25rem; margin: 0; }
+.keys-groups kbd { min-width: 22px; padding: .1rem .4rem; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--panel); color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); text-align: center; }
+@media (max-width: 640px) { .keys-groups { grid-template-columns: 1fr; } .keys-head button { width: 44px; min-height: 44px; } }

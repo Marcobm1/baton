@@ -477,3 +477,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-214] 2026-12-22 Forbid other sites from framing Huo
 - [x] [TC-13] 2026-12-22 Show live conversation
 - [x] [HX-36] 2026-12-22 Find what was said, in a conversation and in all of them
+- [x] [HX-37] 2026-12-22 The chat from the keyboard, with the list of its keys

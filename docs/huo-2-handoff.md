@@ -493,6 +493,30 @@ The list only knew titles, and in a long chat there was nothing but the browser'
 
 Tests: `tests/test_hx36_find.py`.
 
+## HX-37 | The chat from the keyboard
+
+`static/chat-keys.js`. Each command presses the control he would press, so it cannot do more than
+that control. `Ctrl+/` (or `?` when he is not writing) shows them all, only those that exist on that
+page; `Ctrl+K` offers them by name with their keys.
+
+| Keys | |
+| --- | --- |
+| Ctrl+Shift+O | New conversation |
+| Alt+↑, Alt+↓ | The conversation above or below in the list, also while he writes (the draft stays) |
+| Ctrl+B | Show or hide the list |
+| Ctrl+F | Find in this conversation (HX-36) |
+| Ctrl+Shift+M | Model and effort |
+| Ctrl+D, Ctrl+P | Changes; find a file |
+
+Ctrl+Alt+B, Ctrl+J, Ctrl+K, Shift+Tab and Esc were there. They follow T3 Code's where a browser tab
+lets them; Ctrl+N, Ctrl+T, Ctrl+W and Ctrl+1 to 9 belong to the browser. Inside a terminal, the web
+view or an open dialog none of them acts.
+
+**Behind a dialog** the page is now darker in both themes (`--scrim`). It was mixed from the ink, so
+at night the page got lighter. The palette lost the ring inside its own box and the red row.
+
+Test: `tests/test_hx37_keys_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

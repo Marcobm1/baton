@@ -108,6 +108,7 @@
   --sans: var(--font-ui);
   --mono: var(--font-code);
   --shadow: none;
+  --scrim: color-mix(in srgb, var(--ink) 35%, transparent);   /* behind a dialog: darker than the page in both themes */
   /* Code (static/code-colour.js), with the colours there are. */
   --code-comment: var(--text-muted);
   --code-string: var(--ok);
@@ -121,6 +122,7 @@
 @media (prefers-color-scheme: dark) {
   :root.paper-night:not([data-theme="light"]) {
     color-scheme: dark;
+    --scrim: rgb(0 0 0 / .6);
     --ground: #171614;
     --bar: #121110;
     --surface: #1F1E1B;
@@ -160,6 +162,7 @@
 }
 :root.paper-night[data-theme="dark"] {
   color-scheme: dark;
+  --scrim: rgb(0 0 0 / .6);
   --ground: #171614;
   --bar: #121110;
   --surface: #1F1E1B;

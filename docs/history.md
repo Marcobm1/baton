@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: GN-214: another site can no longer show Huo in a frame
 - 2026-12-22: AO-15: the same task to two or three agents, a judge that did not run and does not know whose each is, and one press merges the one he picks
 - 2026-12-22: HX-35: a chat opens at its very end ([docs](docs/huo-2-handoff.md#hx-35--a-chat-opens-at-its-end)).
 - 2026-12-22: HX-08 done: Quotas says when each window runs out at this pace ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
@@ -1057,6 +1058,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-08 done: `evidence.ahead`. Huo 2.0 has no open task but the live check (HX-34, Marco).
 - 2026-12-22 (claude-code): HX-08: `chat-saved.js`, timings with 500 chats and 3,000 tasks, `test_hx08_hidden_pages.py`.
 - 2026-12-22 (claude-code): HX-08: `provider_status.py`, `/api/providers/status`.
 - 2026-12-22 (claude-code): HX-08: `similar.py`, `/api/similar-tasks`, `tasks_apart`.

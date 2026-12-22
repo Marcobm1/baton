@@ -142,7 +142,7 @@ def test_snooze_buttons_three_lengths_and_none_for_logins():
     row = markup["inline_keyboard"][0]
     assert [b["text"] for b in row] == ["🔕 1 h", "🔕 4 h", "🔕 Until 08:00"]
     assert all(b["callback_data"].startswith("s:") and len(b["callback_data"]) <= 64 for b in row)
-    assert "local" not in json.dumps(markup) and "ram" not in json.dumps(markup)   # only random tokens
+    assert "local:" not in json.dumps(markup) and "ram_high" not in json.dumps(markup)     # only random tokens, where "ram" may come up
     assert approvals.snooze_buttons("local", "login_unusual") is None
     assert approvals.waiting() == 3
     assert TelegramApprovals(bot_token=TOKEN, chat_id=OWNER, find_chat=lambda _id: None

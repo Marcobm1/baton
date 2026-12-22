@@ -57,6 +57,19 @@
 .paper-night #tasks-live .needs-bar { background: none; border: 1px solid var(--line); }
 .paper-night #tasks-live .needs-bar .btn { color: var(--muted) !important; }
 .paper-night #tasks-live .task-card.is-new { background: none; box-shadow: none; } .paper-night #tasks-live .task-card:hover { background: var(--row-hover); }
+/* HX-47: a task in two lines, as a conversation in the chat's list: its state in a column of its own, the title and when,
+   and under them all the rest in one quiet line. What is long takes a line for itself and is cut. */
+.paper-night #tasks-live .task-card { padding: .65rem 1rem; }
+.paper-night #tasks-live .task-body { position: relative; display: flex; flex-wrap: wrap; gap: .1rem .75rem; padding-left: 1.6rem; }
+.paper-night #tasks-live .task-line1 { flex: 1 0 100%; flex-wrap: nowrap; align-items: center; gap: .6rem; min-height: 1.5rem; }
+.paper-night #tasks-live .task-line1 .task-title { flex: 1 1 0; } .paper-night #tasks-live .task-when { order: 3; min-width: 4.2rem; text-align: right; }
+.paper-night #tasks-live .st-glyph { position: absolute; top: .75rem; left: .45rem; transform: translate(-50%, -50%); }
+.paper-night #tasks-live .snooze-btn { min-height: 28px; margin: -2px 0; } .paper-night #tasks-live .task-line2 { flex: 0 1 auto; max-width: 100%; }
+.paper-night #tasks-live .task-line3 { flex: 0 1 auto; min-width: 0; } .paper-night #tasks-live .task-card :is(.task-line2, .task-line3) { font-size: var(--fs-sm); line-height: 1.6; }
+.paper-night #tasks-live .task-line2 .task-line2-text:not(a, .stale-text) { color: var(--muted); } .paper-night #tasks-live .task-card .pill { vertical-align: 1px; }
+.paper-night #tasks-live section > h3:has(+ .queue-help) { display: inline-block; margin-right: .6rem; } .paper-night #tasks-live h3 + .queue-help { display: inline; }
+@media (min-width: 900px) { .paper-night #tasks-live :is(.task-search input.task-search-input, .task-search .btn) { min-height: 36px; font-size: var(--fs-base); } }
+@media (max-width: 899px) { .paper-night #tasks-live .task-card { padding: .7rem .8rem; } .paper-night #tasks-live .task-line1 { align-items: flex-start; gap: .35rem; } .paper-night #tasks-live .task-line1 > :not(.task-title, .st-glyph) { flex: none; align-self: flex-start; min-width: 0; margin-top: .1rem; } .paper-night #tasks-live .needs-new { margin-top: .5rem; } .paper-night #tasks-live .task-line1 > .snooze-btn { min-height: 44px; margin: -10px 0; padding-inline: .3rem; } }
 .paper-night main .needs-new { width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; font-size: 0; }
 .paper-night .snooze-btn { border-color: transparent; background: none; } .paper-night .snooze-btn:hover { background: var(--row-hover); border-color: transparent; }
 .paper-night .agent-mark { display: inline-block; flex: none; min-width: 0; width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; opacity: 1; vertical-align: -2px; color: var(--muted); font-size: 0; }

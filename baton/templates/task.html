@@ -248,7 +248,7 @@
     {% if task.message %}<p>{{ task.message|stored }}</p>{% elif queue %}
     {% if queue.held %}<p class="queue-info quota-held"><strong>{% if queue.held.resume_text %}{{ t.queue_held_until|format(queue.held.label, queue.held.resume_text) }}{% else %}{{ t.queue_held_room|format(queue.held.label) }}{% endif %}</strong> · <a href="/tasks">{{ t.hold_see_tasks }}</a></p>
     {% elif queue.lines %}<p class="queue-info"><strong>{{ t.queue_lines }}</strong> · <code>{{ queue.lines|join(', ') }}</code> · <a href="/chat?folder={{ task.repo|urlencode }}">{{ t.queue_lines_open }}</a></p>
-    {% elif queue.start_after %}<p class="queue-info start-after"><strong>{{ t.queue_start_at|format(queue.start_after|when) }}</strong> · {{ t.queue_start_note }}</p>
+    {% elif queue.start_after %}<p class="queue-info start-after"><strong>{{ t.queue_start_at|format(queue.start_after|soon) }}</strong> · {{ t.queue_start_note }}</p>
     {% elif queue.pool %}<p class="queue-info places-full"><strong>{{ t.queue_places|format(queue.pool.taken, queue.pool.places, queue.pool.label) }}</strong> · <a href="/machines#places">{{ t.pl_title }}</a></p>
     {% else %}<p class="queue-info"><span class="pill prio-{{ task.priority }}">{{ t.priority }} · {{ t['prio_' ~ task.priority] }}</span>
       <strong>{{ t.queue_pos|format(queue.position|ordinal) }}</strong> · {{ t.waiting_for }}

@@ -63,6 +63,11 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
             box = line2.bounding_box()
             line_height = line2.evaluate("e => parseFloat(getComputedStyle(e).lineHeight) || 20")
             assert box["height"] <= line_height * 1.6, (i, box)
+        # HX-47: on a PC, a task is two lines: what does not fit beside its state takes one more.
+        rows, column = page.evaluate("""[[...document.querySelectorAll('.task-card')].map(e => e.getBoundingClientRect().height),
+          [...new Set([...document.querySelectorAll('.task-card .task-title')].map(e => Math.round(e.getBoundingClientRect().x)))]]""")
+        if not mobile:
+            assert min(rows) < 72 and max(rows) < 96 and len(column) == 2, (rows, column)         # the queue's has a handle
         # The queue keeps only the drag handle (GN-143) and it works.
         rows = page.locator("[data-queue-id]")
         expect(rows).to_have_count(2)
@@ -77,9 +82,9 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
         expect(rows.first).to_have_attribute("data-queue-id", "q2")
         # The quiet running row is amber.
         assert page.locator(".task-card.is-stale .stale-text").count() == 2
-        amber = page.locator(".st-running .st-word").evaluate("e => getComputedStyle(e).color")
-        for el in page.locator(".task-card.is-stale .stale-text").all():
-            assert el.evaluate("e => getComputedStyle(e).color") == amber
+        # Read at once: the page's own refresh can change the rows between two questions.
+        colours = page.evaluate("[...document.querySelectorAll('.st-running .st-word, .task-card.is-stale .stale-text')].map(e => getComputedStyle(e).color)")
+        assert len(colours) == 3 and len(set(colours)) == 1, colours
         visual.ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=visual.ARTIFACTS / f"task-rows-{width}-{theme}-{lang}.png", full_page=True)
 

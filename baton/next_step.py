@@ -29,6 +29,7 @@ follow-up always lands on the editable New task form, never straight in the queu
 from __future__ import annotations
 
 import time
+from datetime import date
 from urllib.parse import urlencode
 
 from .agents import AGENTS, REVIEWED_AGENTS
@@ -78,6 +79,17 @@ def clock_text(at: float, now: float | None = None) -> str:
     local = time.localtime(at)
     same_day = time.strftime("%Y-%m-%d", local) == time.strftime("%Y-%m-%d", time.localtime(now))
     return time.strftime("%H:%M" if same_day else "%a %H:%M", local)
+
+
+def soon(at: float, t: dict[str, str], now: float | None = None) -> str:
+    """'at 14:00', 'tomorrow at 14:00', 'on Thursday at 14:00' or 'on 2026-12-31 at 14:00', in his language."""
+    now = time.time() if now is None else now
+    local, clock = time.localtime(at), time.strftime("%H:%M", time.localtime(at))
+    days = (date(*local[:3]) - date(*time.localtime(now)[:3])).days
+    if days in (0, 1):
+        return t["soon_today" if not days else "soon_tomorrow"].format(time=clock)
+    day = t["soon_days"].split(",")[local.tm_wday] if 1 < days < 7 else time.strftime("%Y-%m-%d", local)
+    return t["soon_day"].format(day=day, time=clock)
 
 
 def followup_href(task_id: str, step: str, agent: str = "", at: float | None = None) -> str:

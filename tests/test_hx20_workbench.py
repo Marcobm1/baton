@@ -92,7 +92,7 @@ def test_reading_never_runs_what_the_repository_configures(repo, tmp_path):
     workbench.list_dir(repo)
     workbench.Names().search(repo, "app")
     assert not mark.exists()
-    assert workbench.planted(repo) == ["core.fsmonitor", "diff.evil.command", "diff.evil.textconv"]
+    assert workbench.planted(repo) == ["core.fsmonitor", "diff.evil.command", "diff.evil.textconv", "diff.external"]
 
 
 def test_git_lfs_is_not_a_planted_filter(repo):

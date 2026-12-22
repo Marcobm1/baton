@@ -48,7 +48,6 @@
       return part;
     }));
     count.hidden = !strings.some(Boolean);
-    document.dispatchEvent(new CustomEvent("huo:programs", {detail: data?.programs}));       // chat-git-lines.js
   }
   document.addEventListener("huo:changes", event => { if (event.detail.scope === "working") paint(event.detail); });
   async function look() {

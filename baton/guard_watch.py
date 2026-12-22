@@ -101,7 +101,7 @@ class GuardWatch:
         machine_name: str | None = None,
         every: float = CHECK_EVERY,
         audit: Callable[[list[Path], Path | None], list[dict]] | None = None,
-        lines: Callable[[], list[tuple[Path, list[str]]]] | None = None,
+        lines: Callable[[], None] | None = None,
     ):
         self.alerts = alerts
         self.state_path = Path(data_dir) / STATE_FILE
@@ -226,8 +226,8 @@ class GuardWatch:
             # The log is still read below: the audit failing must not hide refusals.
             _log.warning("agent-guard audit failed (%s)", type(exc).__name__)
         try:
-            for folder, names in self._lines() if self._lines else ():
-                self.config_added(folder, names, now=ts)
+            if self._lines is not None:
+                self._lines()
         except Exception as exc:
             _log.warning("Could not look at the git configs (%s)", type(exc).__name__)
         self.last_checked_at = ts

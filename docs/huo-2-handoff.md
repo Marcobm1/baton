@@ -738,6 +738,18 @@ kept. What was made is remembered for two days (`sent_forms`), so it also covers
 A new form that starts work takes `@once.post(router, path)` and a hidden `once` field. Merging is not here: GitHub
 already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
 
+## HX-53 | What a message can bring
+
+- `@` in the box also lists his other conversations (what was said goes as a document, the message names it by its title) and his
+  other folders (their path); `#` lists the open pull requests of the chosen folder's repository and writes number, title and link.
+  With no pull request the menu says nothing, because `#` also starts a heading. `baton/chat_mentions.py`; `GET /api/workbench/mentions`,
+  `GET /api/workbench/pulls`, `GET /api/chat-threads/{id}/document`; `composer-menu.js`.
+- A document keeps the first request and the end of a long conversation and says how many messages are left out. Cards, tools and
+  reasoning are not in it. It is a photograph: what is said there later does not arrive.
+- Files dropped anywhere on the chat are attached; so is a conversation dragged from the list, and one whose link is pasted in an empty
+  box (`createAttachments` in `chat-common.js`, `window.HuoAttach`). Only links of this same Huo count.
+- Tests: `tests/test_hx53_mentions.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

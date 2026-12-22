@@ -65,7 +65,7 @@ def test_compact_first_then_continue_in_codex(chromium, two_agents, layout, widt
         page.locator("[data-text]").fill("big")
         page.locator("[data-send]").click()
         expect(page.locator("[data-ctx-text]")).to_contain_text("%")
-        expect(page.locator("[data-send]")).to_be_enabled()
+        expect(page.locator("[data-send]")).to_have_attribute("data-mode", "send")     # the turn has ended, not only answered
 
         # From 80 %: Send asks first. Cancel keeps the draft; "Compact first, then send" chains both.
         page.locator("[data-text]").fill("what next?")

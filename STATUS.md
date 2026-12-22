@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-53: `@` brings another conversation or folder, `#` a pull request, and files can be dropped on the chat
 - 2026-12-22: GN-238: a form sent twice from a phone makes one task, one debate or one objective
 - 2026-12-22: LE-16: the continue card of Learn says the section he was in
-- 2026-12-22: HX-52: recurring tasks as rows with a switch, and their form written as a new task
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -132,9 +132,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-53: `chat_mentions.py`, menus `@` and `#`, drop and paste in `chat-common.js`
 - 2026-12-22 (claude-code): GN-238: `routes/once.py`, table `sent_forms`
 - 2026-12-22 (claude-code): LE-16: `ContinueCard.section`
 - 2026-12-22 (claude-code): HX-52: `recurring.html`, `.rt-switch`
 - 2026-12-22 (claude-code): TC-14: `total_seconds`, `[data-th-limits]`
 - 2026-12-22 (claude-code): TC-17: `/townhall/history`, `team_history.py`, table `debate_tasks`
-- 2026-12-22 (claude-code): HX-51: `.project-detail` in `pages-frame.css`

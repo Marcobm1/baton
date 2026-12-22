@@ -17,8 +17,10 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import chat_commands, git_actions, same_computer, workbench
+from .. import chat_commands, chat_mentions, git_actions, same_computer, workbench
 from ..agent_chat import CHAT_AGENTS
+from ..agents import repo_key
+from ..chat_history import text_pattern
 from ..commit_writer import Writer
 from ..github import GitHubError
 from ..workbench import WorkbenchError
@@ -129,6 +131,28 @@ async def search(folder: str = FOLDER, q: str = Query("", max_length=200), folde
                  ctx: AppContext = CTX):
     where = await folder_of(ctx, folder)
     return private({"files": await answer(ctx, names.search, where, q, 40, folders)})
+
+
+@router.get("/api/workbench/mentions")
+async def mentions(folder: str = FOLDER, q: str = Query("", max_length=200), ctx: AppContext = CTX):
+    """HX-53: the conversations and the other folders whose name has `q`, for the "@" menu."""
+    await folder_of(ctx, folder)
+    pattern = text_pattern(q.strip())
+    threads = await asyncio.to_thread(ctx.chat_history.list_threads, limit=300)
+    chats = [{"id": t["id"], "title": t["title"], "about": t["folder_label"] or t["folder_key"] or t["agent"]}
+             for t in threads if t["title"] and t["msg_count"] and pattern.search(t["title"])]
+    known = [{"name": str(f["label"]), "path": str(f["path"])} for f in await asyncio.to_thread(ctx.chat_folders)
+             if f["key"] != folder and f.get("kind") != "copy" and pattern.search(str(f["label"]))]
+    return private({"chats": chats[:chat_mentions.LISTED], "folders": known[:chat_mentions.LISTED] if q.strip() else []})
+
+
+@router.get("/api/workbench/pulls")
+async def pulls(folder: str = FOLDER, q: str = Query("", max_length=100), ctx: AppContext = CTX):
+    """HX-53: the open pull requests of the folder's repository, for the "#" menu."""
+    await folder_of(ctx, folder)
+    repo = repo_key(folder)
+    found = await ctx.hub.open_pulls(repo) if repo.count("/") == 1 else []      # his own folders have no repository
+    return private({"pulls": chat_mentions.pulls(found, repo, q)})
 
 
 @router.get("/api/workbench/commands")

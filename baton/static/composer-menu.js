@@ -51,11 +51,11 @@
   function trigger() {
     if (box.disabled || box.selectionStart !== box.selectionEnd) return null;
     const before = box.value.slice(0, box.selectionStart);
-    const found = before.match(/(^|\s)([/@$])([^\s/@][^\s@]*|)$/);
+    const found = before.match(/(^|\s)([/@$#])([^\s/@#][^\s@]*|)$/);
     if (!found) return null;
     const from = before.length - found[3].length - 1, sign = found[2];
     if (sign === "$" && agent !== "codex") return null;
-    return {kind: sign === "@" ? "file" : "command", sign, query: found[3].toLowerCase(), from, first: from === 0};
+    return {kind: {"@": "file", "#": "pull"}[sign] || "command", sign, query: found[3].toLowerCase(), from, first: from === 0};
   }
 
   async function theirs() {
@@ -99,11 +99,23 @@
     }
     timer = setTimeout(async () => {
       try {
-        const response = await fetch("/api/workbench/search?" + new URLSearchParams({folder: folder.value, q: now.query, folders: "1"}), {cache: "no-store"});
-        const data = await response.json();
+        const ask = async (what, more) => {
+          const response = await fetch(`/api/workbench/${what}?` + new URLSearchParams({folder: folder.value, q: now.query, ...more}), {cache: "no-store"});
+          return response.ok ? response.json() : null;
+        };
+        if (now.kind === "pull") {
+          const data = await ask("pulls");
+          if (mine !== turn || !open) return;
+          // "#" also starts a heading: with no pull request there is nothing to say.
+          if (data?.pulls.length) show(data.pulls.map(p => ({pull: p, icon: "branch"})), ""); else hide();
+          return;
+        }
+        const [data, more] = await Promise.all([ask("search", {folders: "1"}), ask("mentions")]);
         if (mine !== turn || !open) return;
-        if (!response.ok) { hide(); return; }
-        show(data.files.slice(0, 20).map(path => ({path, icon: path.endsWith("/") ? "folder" : "file"})), t("nothing"));
+        if (!data) { hide(); return; }
+        const files = data.files.map(path => ({path, icon: path.endsWith("/") ? "folder" : "file"}));
+        const others = more ? [...more.chats.map(c => ({chat: c, icon: "chat"})), ...more.folders.map(f => ({folder: f, icon: "folder"}))] : [];
+        show([...files.slice(0, others.length ? 8 : 20), ...others], t("nothing"));
       } catch { if (mine === turn) hide(); /* silent: he goes on writing the name himself */ }
     }, items.length ? 90 : 0);
   }
@@ -123,6 +135,15 @@
         const bare = item.path.replace(/\/$/, ""), cut = bare.lastIndexOf("/") + 1;
         name.textContent = bare.slice(cut);
         about.textContent = bare.slice(0, cut).replace(/\/$/, "");
+      } else if (item.chat) {
+        name.textContent = item.chat.title;
+        about.textContent = t("m_chat") + " · " + item.chat.about;
+      } else if (item.folder) {
+        name.textContent = item.folder.name;
+        about.textContent = item.folder.path;
+      } else if (item.pull) {
+        name.textContent = "#" + item.pull.number;
+        about.textContent = item.pull.title;
       } else {
         name.textContent = item.sign + item.name;
         about.textContent = item.about;
@@ -165,6 +186,14 @@
   }
   function choose(item) {
     if (item.path) { write((/\s/.test(item.path) ? `@"${item.path}"` : "@" + item.path) + " "); return; }
+    if (item.chat) {
+      // What was said there goes as a document; the message names it.
+      const taken = window.HuoAttach?.addChat(item.chat.id, item.chat.title);
+      write(taken === false ? "" : `«${item.chat.title}» `);
+      return;
+    }
+    if (item.folder) { write((/\s/.test(item.folder.path) ? `"${item.folder.path}"` : item.folder.path) + " "); return; }
+    if (item.pull) { write(`#${item.pull.number} (${item.pull.title}) ${item.pull.url} `); return; }
     if (item.theirs) { write(item.sign + item.name + " "); return; }
     write("");
     item.find()?.click();

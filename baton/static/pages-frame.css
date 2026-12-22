@@ -96,3 +96,7 @@
   .paper-night .tab-bar a[aria-current="page"]::after { content: none; } .paper-night .tab-bar :is(a, summary)[aria-current="page"] { color: var(--ink); font-weight: 500; }
   .paper-night main .btn { font-weight: 500; }
 }
+
+/* A page without a head of its own does not start against the edge. */
+@media (min-width: 900px) { .paper-night main > :is(.th-head, .stale, .notice, .next-for-you):first-child { margin-top: 1rem; } }
+.paper-night main .orch-replan .btn { border-color: var(--line); background: none; color: var(--ink) !important; } .paper-night main .orch-replan .btn:hover { background: var(--row-hover); }

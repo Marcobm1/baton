@@ -44,7 +44,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-80 | Workflows he writes | |
 | HX-81 | Change the shortcuts; F6 between areas; the missing keys | done |
 | HX-82 | Phone: swipe a row, send when the connection is back, screen on, vibration | |
-| HX-83 | Reading aloud with a bar; `/clear` in the same chat; plans to a file; what is left of the tables | |
+| HX-83 | Reading aloud with a bar; `/clear` in the same chat; plans to a file; what is left of the tables | done |
 | HX-84 | A window of the PC captured into the message; emulator beside the chat; a guest link | |
 | HX-85 | Share files and pictures from another app to a chat or a task | |
 | HX-86 | What he attaches reaches an agent in its container (a mistake found on the way) | done |

@@ -293,7 +293,7 @@
       return;
     }
     var approx = Math.round(
-      (currentSystemPrompt().length + notes.block().length + messages.reduce(function (acc, m) {
+      (currentSystemPrompt().length + notes.block().length + sinceFresh().reduce(function (acc, m) {
         return acc + (m.content || "").length + (m.reasoning || "").length;
       }, 0)) / 4
     );
@@ -543,8 +543,9 @@
   }
 
   function renderAll() {
-    log.querySelectorAll(".msg").forEach(function (el) { el.remove(); });
+    log.querySelectorAll(".msg, .fresh-line").forEach(function (el) { el.remove(); });
     messages.forEach(function (m, idx) {
+      if (m.role === "system") { if (m.meta === "fresh" && window.HuoFresh) window.HuoFresh.mark(); return; }
       var el = bubble(m.role, idx);
       if (m.role === "assistant") {
         if ((m.tools && m.tools.length) || (m.notices && m.notices.length)) {
@@ -632,11 +633,16 @@
     showState();
   }
 
+  // HX-83: what the model gets of the conversation: what was said since he started over in it.
+  function sinceFresh() {
+    for (var i = messages.length - 1; i >= 0; i--) if (messages[i].meta === "fresh" && messages[i].role === "system") return messages.slice(i + 1);
+    return messages;
+  }
   function buildPayloadMessages() {
     var out = [];
     var sys = [currentSystemPrompt(), notes.block()].filter(Boolean).join("\n\n");
     if (sys) out.push({ role: "system", content: sys });
-    messages.forEach(function (x) {
+    sinceFresh().forEach(function (x) {
       if (x.role === "user" && x.images && x.images.length) {
         var parts = [];
         if (x.content) parts.push({ type: "text", text: x.content });
@@ -962,6 +968,12 @@
     var full = [content].concat(docs.map(BC.documentBlock)).filter(Boolean).join("\n\n");
     // One saved message holds 200,000 characters; past that the documents would be cut silently.
     if (full.length > 190000) { setStatus(T.doc_too_much); return; }
+    if (window.HuoFresh && window.HuoFresh.armed()) {
+      messages.push({ role: "system", content: "fresh", meta: "fresh" });
+      window.HuoFresh.done();
+      planView.set([]);
+      lastUsedTokens = 0;
+    }
     messages.push({ role: "user", content: full, images: imgs });
     text.value = "";
     attachments.clear();

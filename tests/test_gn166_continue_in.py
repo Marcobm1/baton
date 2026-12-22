@@ -173,7 +173,8 @@ def test_a_work_folder_chat_is_not_carried_to_an_agent_that_cannot_work_there(en
                for t in env["client"].get(f"/api/chat-threads/{src}/continue").json()["targets"])
 
 
-def test_a_thread_started_again_after_its_first_message_gets_no_handoff(env):  # noqa: F811
+def test_a_thread_started_again_is_told_what_was_said_in_both(env):  # noqa: F811
+    """HX-83: an agent that keeps no session knows nothing when it is opened again (until then, nobody said so)."""
     client, headers = env["client"], env["headers"]
     src = _source(env)
     new = client.post(f"/api/chat-threads/{src}/continue", json={"agent": "opencode"}, headers=headers).json()["thread"]
@@ -181,7 +182,12 @@ def test_a_thread_started_again_after_its_first_message_gets_no_handoff(env):  #
     _say(env, first["id"], "hello")
     client.post(f"/api/agents/{first['id']}/close", headers=headers)
     again = _start(env, thread_id=new)
-    assert "earlier-conversation" not in _say(env, again["id"], "again")
+    told = _say(env, again["id"], "again")
+    assert "goes on after a pause" in told and "[Owner]\nhello" in told
+    assert "another coding agent" in told.split("goes on after a pause")[0]
+    client.post(f"/api/agents/{again['id']}/close", headers=headers)
+    client.post(f"/api/chat-threads/{new}/fresh", headers=headers)               # he starts over: neither
+    assert "earlier-conversation" not in _say(env, _start(env, thread_id=new)["id"], "third")
 
 
 # ------------------------------------------------------------------ compact first, then send

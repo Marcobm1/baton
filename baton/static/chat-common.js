@@ -3301,7 +3301,7 @@ SOFTWARE.
       meta: metaEl,
       metaText: metaSpan,
       thinkTimer: thinkTimer,
-      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); attachQuoteButton(metaEl, getText, T); if (window.HuoRead) window.HuoRead.attach(metaEl); }
+      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); attachQuoteButton(metaEl, getText, T); if (window.HuoRead) window.HuoRead.attach(metaEl); if (window.HuoSave) window.HuoSave.attach(metaEl, getText); }
     };
   }
 

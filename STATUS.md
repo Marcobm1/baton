@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-83: Read aloud has a bar (pause, speed, voice), colours the word it is at and goes on from a pressed one; /clear starts a new session in the same chat; an answer is saved as a file; a table goes as a picture or for a chat
 - 2026-12-22: HX-70: he points at a part of a page of the PC and says it in his message; its console, sizes and errors that explain themselves; Claude Code can use it if he lets it
 - 2026-12-22: HX-63: charts and mock-ups drawn inside an answer, in a frame with no network; formulas drawn in chat and Learn
-- 2026-12-22: HX-65: list, switch, create and delete branches from the chat and the panel, start a copy from any of them, read the commits, see what each turn changed and compare with another branch or commit
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -139,9 +139,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-83: chat_fresh.py, chat-read.js, chat-fresh.js, chat-save.js, docs/reading-aloud.md; Gemini and OpenCode remember a conversation that is taken up again
 - 2026-12-22 (claude-code): HX-70: baton/web_view.py, web_log.py, web_agent.py, static/web-inside.js, static/workbench-web*.js
 - 2026-12-22 (claude-code): HX-63: `chat_visuals.py`, `maths.py`, `static/visuals.js`, `static/frame.js`, `static/maths.js`, KaTeX 0.19.1, `docs/visuals.md`
 - 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
 - 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
 - 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
-- 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`

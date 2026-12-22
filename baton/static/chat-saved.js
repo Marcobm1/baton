@@ -7,6 +7,7 @@
   const T = JSON.parse(document.getElementById("chat-strings").textContent), BC = window.BatonChat, el = BC.el;
   const log = box.querySelector("[data-saved-log]");
   for (const m of thread.messages || []) {
+    if (m.role === "system" && m.meta === "fresh") { window.HuoFresh?.mark(); continue; }
     const said = String(m.content || "").trim();
     if (!["user", "assistant"].includes(m.role) || (!said && !(m.tools || []).length)) continue;
     const mine = m.role === "user", row = el("article", "msg msg-" + m.role), body = el("div", "msg-body");
@@ -15,6 +16,7 @@
     if (mine) BC.foldLong(body, said, T);
     const foot = el("p", "msg-meta" + (mine ? " msg-user-meta" : ""));
     if (said) BC.attachCopyButton(foot, () => said, T);
+    if (said && !mine) { window.HuoRead?.attach(foot); window.HuoSave?.attach(foot, () => said); }
     if ((m.tools || []).length) foot.append(el("span", "muted small", box.dataset.steps.replace("{n}", m.tools.length)));
     row.append(foot);
     log.append(row);

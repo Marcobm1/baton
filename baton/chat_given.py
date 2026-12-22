@@ -96,6 +96,12 @@ def record(data_dir: Path, thread_id: str, pieces: list[Piece]) -> None:
                      (thread_id, time.time(), json.dumps(kept, ensure_ascii=False)))
 
 
+def forget(data_dir: Path, thread_id: str) -> None:
+    """HX-83: he started over, so the next message is a first one again."""
+    with db.connect(data_dir) as conn:
+        conn.execute("DELETE FROM chat_given WHERE thread_id = ?", (thread_id,))
+
+
 def recorded(data_dir: Path, thread_id: str) -> dict[str, Any] | None:
     with db.connect(data_dir) as conn:
         row = conn.execute("SELECT at, pieces FROM chat_given WHERE thread_id = ?", (thread_id,)).fetchone()

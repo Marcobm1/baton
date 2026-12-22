@@ -28,7 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, pull_watch, quotas, worker_requests
+from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, pull_watch, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -458,6 +458,8 @@ async def chat_page(
         chat_js["kbd_hint"] = ctx.t["chat_kbd_hint_line"]
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
     chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
+    for part in ("read", "save", "fresh"):                                                  # HX-83
+        chat_js[part] = {k[len(part) + 1:]: v for k, v in ctx.t.items() if k.startswith(part + "_")}
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
@@ -498,6 +500,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],
         "code_run": t["chat_code_run"], "code_run_all": t["chat_code_run_all"], "table_copy": t["chat_table_copy"],
         "table_as_table": t["chat_table_as_table"], "table_as_csv": t["chat_table_as_csv"], "table_name": t["chat_table_name"],  # HX-55
+        "table_as_picture": t["chat_table_as_picture"], "table_as_chat": t["chat_table_as_chat"],
         "code_wrap": t["chat_code_wrap"], "code_show_all": t["chat_code_show_all"],  # TL-02
         "regenerate": t["chat_regenerate"], "edit": t["chat_edit"],
         "history_empty": t["chat_history_empty"], "history_empty_hint": t["chat_history_empty_hint"],
@@ -924,6 +927,28 @@ async def chat_threads_handoff_preview(request: Request, thread_id: str, ctx: Ap
     return JSONResponse((await _reviewed_payload(ctx, source, folder, body.get("note")))["view"])
 
 
+@router.post("/api/chat-threads/{thread_id}/fresh")
+async def chat_threads_fresh(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-83: his "/clear": the agent of this conversation ends and the next message starts a new session, that
+    knows nothing of what was said. The messages stay, above a line."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    live = ctx.agent_chats.for_thread(thread_id)
+    if live and (live.busy or live.queue_state()["items"]) or ctx.chat_keeper is not None and ctx.chat_keeper.going_on(thread_id):
+        raise HTTPException(409, ctx.t["fresh_err_busy"])
+    if live:
+        await asyncio.to_thread(_sync_agent_thread, ctx, live, force_partial=True)
+        live._thread_id = ""                    # whatever it still says is not of this conversation
+        await asyncio.to_thread(ctx.agent_chats.close, live.id)
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    if thread is None or thread["agent"] not in CHAT_AGENTS:
+        raise HTTPException(404, ctx.t["fork_err_thread"])
+    await asyncio.to_thread(ctx.chat_history.start_over, thread_id)
+    await asyncio.to_thread(chat_given.forget, ctx.store.dir, thread_id)
+    if chat_fresh.worth(thread):
+        await asyncio.to_thread(ctx.chat_history.append_message, thread_id, "system", "fresh", meta=chat_fresh.META)
+    return JSONResponse({"ok": True})
+
+
 @router.post("/api/chat-threads/{thread_id}/fork")
 async def chat_threads_fork(request: Request, thread_id: str, ctx: AppContext = CTX):
     """GN-164: "Fork from here": a new chat for the same agent with the conversation up to
@@ -1272,7 +1297,8 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     # GN-164: a fork that waits for its first message. Its agent's own session is forked
     # when it was saved and lives where this conversation runs; otherwise the copied
     # messages go with the first message as text.
-    forking = chat_fork.pending(existing) if existing and existing["agent"] == agent and not resume else None
+    over = chat_fresh.waiting(existing)             # HX-83: he started over, so nothing from before goes
+    forking = chat_fork.pending(existing) if existing and existing["agent"] == agent and not resume and not over else None
     fork_from = ""
     if forking and forking["session"] and agent in chat_fork.NATIVE_AGENTS:
         saved_fork = await asyncio.to_thread(ctx.agent_chats.session, agent, forking["session"])
@@ -1355,9 +1381,14 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         )
         tid = created["id"]
     _attach_thread(chat, tid)
-    if existing and not resume:
+    if existing and not resume and not over:
         before = await _before(ctx, existing, folder, as_text=bool(forking and not fork_from))
         said = chat_handover.left_copy(existing.get("messages") or [], folder["label"]) if moved else ""
+        if not before and not forking and not said and existing["agent"] == agent:
+            # HX-83: Gemini and OpenCode keep no session to open again, and one of the others can be gone.
+            said = chat_handover.reopened(existing.get("messages") or [], folder["label"])
+            began = await _before(ctx, existing, folder, as_text=False, again=True) if said else None
+            said = f"{began[0]}\n\n{said}" if began and began[0] else said
         if said:
             before = (said, "conversation", "")
         if before:
@@ -1382,11 +1413,11 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     return JSONResponse(_chat_payload(chat))
 
 
-async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: bool) -> tuple[str, str, str] | None:
+async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: bool, again: bool = False) -> tuple[str, str, str] | None:
     """(text, kind, where from) of what a chat brings from another one with its first message."""
     # GN-166: a thread made by "Continue in…" takes the other agent's conversation
     # with its first message, read now so it holds everything said up to here.
-    link = chat_continue.source_link(existing)
+    link = (chat_continue.origin if again else chat_continue.source_link)(existing)
     source = await asyncio.to_thread(_load_thread, ctx, link["thread"]) if link else None
     reviewed = chat_reviewed.saved(existing)
     found = None
@@ -1420,13 +1451,13 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
     if thread and existing is None:
         raise HTTPException(404, "Unknown thread")
     waiting = chat_fork.pending(existing)
-    if existing and not waiting and any(m.get("role") == "user" for m in existing.get("messages") or []):
+    if existing and not waiting and any(m.get("role") == "user" for m in chat_fresh.since(existing.get("messages") or [])):
         went = await asyncio.to_thread(chat_given.recorded, ctx.store.dir, thread)
         return JSONResponse({**base, "state": "sent" if went else "unknown", **(went or {"at": 0, "pieces": []})},
                             headers={"Cache-Control": "no-store"})
     chosen = chat_given.Choice(include, tuple(s for s in chat_given.SKIPPABLE if s in skip.split(",")), profile)
     pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, place["key"], place["label"], chosen)
-    before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing else None
+    before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing and not chat_fresh.waiting(existing) else None
     if before and before[0]:
         pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
     pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent, hint=ctx.agent_chats.chat_hint()), True))

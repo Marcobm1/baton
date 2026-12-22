@@ -1082,6 +1082,16 @@ Read ["A page of the PC"](workbench.md#a-page-of-the-pc-hx-24-hx-70), above all 
 - **Not tried:** Edge on Windows, and a real phone (its keyboard under the box where he writes).
 - Tests: `tests/test_hx70_web_view.py`.
 
+## HX-83 | Reading aloud with a bar, starting over in a conversation, answers as files
+
+Read [reading-aloud.md](reading-aloud.md) before touching any of it.
+
+- **A mistake found on the way:** a Gemini or OpenCode conversation taken up again after closing had lost all it knew, and nothing said so. `chat_handover.reopened` gives it the conversation as text.
+- **`/clear`** is one saved line (`chat_fresh.META`) and `chat_handover._body` starts after it. A new way of giving a conversation to an agent has to go through `_body`, or through `chat_fresh.since`.
+- **Reading** pauses by stopping: the place is the word, kept from `onboundary`. A voice without word marks starts again at the sentence.
+- **Left out:** voices that send the text away; MCP or cloud ones. T3 Code's "proposed plan" card: here an agent's plan is a list of steps, and a written plan is an answer like any other, kept with "Keep as a file".
+- Tests: `tests/test_hx83_reading.py` (the voices are a stand-in: no test hears a real one).
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

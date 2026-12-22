@@ -527,3 +527,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-77] 2026-12-22 Phones: pair with a QR, list and close sessions, how to reach this computer
 - [x] [LE-20] 2026-12-22 Today's session: a few questions with an end (after: LE-09)
   ([what it asks and why](learning.md#todays-session-le-20-2026-12-22)).
+- [x] [HX-83] 2026-12-22 Reading aloud with a bar, starting over in a conversation, answers as files

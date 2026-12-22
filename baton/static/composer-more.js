@@ -159,8 +159,9 @@
       full() && !local ? { text: t("way_next"), icon: "edit", hint: "Alt+Enter", run: () => window.HuoMore.ask({ next: true }) } : false,
       full() ? { text: t("way_keep"), icon: "bookmark", hint: "Ctrl+S", run: keep } : false,
       kept.length ? { text: t("way_kept", { n: kept.length }), icon: "bookmark", run: toggle } : false,
+      !busy && window.HuoFresh?.can() ? { text: t("way_fresh"), icon: "eraser", run: () => window.HuoFresh.arm() } : false,        // HX-83
       words ? { text: t("way_link"), icon: "link", run: () => window.BatonNotify.copyAndTell(link()) } : false,
-      !full() && !kept.length ? { text: t("way_none"), icon: "edit", run: () => box.focus() } : false,
+      !full() && !kept.length && !window.HuoFresh?.can() ? { text: t("way_none"), icon: "edit", run: () => box.focus() } : false,
     ].filter(item => item !== false));
   }
   let held = 0;

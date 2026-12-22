@@ -1807,6 +1807,7 @@
         if (shifted) { slCard(shifted[1]); return; }
         // Where the context was compacted: "<tokens before> <tokens after>".
         var counts = (m.content || "").split(" ");
+        if (m.meta === "fresh") { foldSavedTurn(); toolsView.clear(); if (window.HuoFresh) window.HuoFresh.mark(); }          // HX-83
         if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
         // Why a goal ended: "<reason> <detail>".
         if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
@@ -2286,10 +2287,12 @@
       else enqueue(content, imgs, docs, files, !!T.steers !== other, next);
       return;
     }
-    if (offerCompact(content, imgs, docs, files)) return;
+    var over = !!(threadId && window.HuoFresh && window.HuoFresh.armed());
+    if (!over && offerCompact(content, imgs, docs, files)) return;
     closeChoice();
     setBusy(true);
     try {
+      if (over) await startOver();
       await ensureChat();
       var said = {
         text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), goal: goalTurns || undefined,
@@ -2319,6 +2322,23 @@
       if (e.status === 404) { forget(); lock(null); }
       setBusy(false);
     }
+  }
+
+  // HX-83: "/clear": its agent ends, and the message he is sending is the first of a new session.
+  async function startOver() {
+    var mine = view;
+    await api("/api/chat-threads/" + encodeURIComponent(threadId) + "/fresh");
+    if (mine !== view) throw left();
+    if (source) { source.close(); source = null; }
+    forget();
+    if (resumeSel) resumeSel.value = "";
+    current = null;
+    declinedBand = 0;
+    planView.set([]);
+    setCache(null);
+    retireLimit();
+    toolsView.clear();
+    window.HuoFresh.done();
   }
 
   // The agent is working: the message waits in the conversation's queue.

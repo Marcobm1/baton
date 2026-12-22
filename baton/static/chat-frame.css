@@ -453,3 +453,32 @@
 .asks-drop { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .asks-drop:hover { background: var(--panel-2); color: var(--ink); } .asks-drop .icon { width: 15px; height: 15px; }
 @media (pointer: coarse) { .asks-drop { width: 44px; height: 44px; } .ag-perm-always .btn { min-height: 44px; } }
 @media (min-width: 960px) { .paper-night .composer-chips [data-cc-chip="mode"] { max-width: 20rem; } }
+
+/* HX-83: starting over in a conversation: what waits for his next message, and the line it leaves. */
+.fresh-bar, .read-bar { display: flex; align-items: center; gap: .5rem; margin: 0 0 .45rem; padding: .35rem .5rem .35rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: var(--fs-md); }
+.fresh-bar > .icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
+.fresh-bar p { flex: 1; min-width: 0; margin: 0; line-height: 1.4; }
+.fresh-bar strong { font-weight: 550; }
+.fresh-bar p span { color: var(--muted); }
+.fresh-line { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0; color: var(--muted); font-size: var(--fs-sm); }
+.fresh-line::before, .fresh-line::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+/* HX-83: reading aloud. The bar says what it does; the words are coloured where they are. */
+.read-bar { padding-left: .3rem; gap: .25rem; }
+.read-bar > span { flex: 1; min-width: 0; padding-left: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.read-bar button, .fresh-back { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .25rem; min-width: 28px; height: 28px; padding: 0 .4rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.read-bar button[hidden] { display: none; }
+.read-bar button:hover, .fresh-back:hover { background: var(--row-hover); color: var(--ink); }
+.read-bar .icon, .fresh-back .icon { width: 15px; height: 15px; }
+.read-how { font-variant-numeric: tabular-nums; } .read-how .icon { width: 12px; height: 12px; }
+.read-bar .read-jump, .read-bar .read-jump:hover { background: var(--accent-soft); color: var(--accent-text); }
+::highlight(huo-read) { background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+::highlight(huo-read-word) { background-color: color-mix(in srgb, var(--accent) 38%, transparent); }
+[data-reading] .msg-assistant:has([data-msg-read].is-on) .msg-body { cursor: pointer; }
+@media (pointer: coarse) { .read-bar button, .fresh-back { min-width: 44px; height: 40px; } }
+
+/* HX-83: an answer kept as a file. */
+.save-dialog form { display: grid; gap: .75rem; padding: 1.1rem; }
+.save-dialog h3, .save-dialog p { margin: 0; }
+.save-dialog label { display: grid; gap: .3rem; font-size: var(--fs-md); }
+.save-dialog .worker-dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }

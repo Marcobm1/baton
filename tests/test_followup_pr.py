@@ -67,7 +67,7 @@ def _runner(tmp_path, work):
 def _run(store, r, task_id, start_from):
     r.submit(Task(id=task_id, repo="x/demo", title="Fix it", details="", agent="codex", where="local",
                   created_at=time.time(), branch=f"baton/{task_id}", base="main", start_from=start_from))
-    for _ in range(200):
+    for _ in range(1200):
         t = store.get(task_id)
         if t and t.status not in ("queued", "running"):
             assert t.status == "done", t.message

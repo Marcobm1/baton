@@ -181,6 +181,7 @@
   .paper-night .chat-sidebar { width: min(320px, 88vw); }
   .paper-night .chat .chat-topbar { padding: 0 .35rem; }
   .paper-night .chat-topbar :is(.space-trigger) { display: none; }
+  .lk-foot { gap: 0; padding-inline: .35rem; } .lk-foot > * { flex: 0 1 44px; min-width: 0; }
   .lk-icon, .lk-foot .theme-cycle { width: 44px; height: 44px; } .lk-search label { height: 44px; }
   .paper-night .chat-topbar-actions :is(.btn, .chat-menu-trigger), .paper-night .chat .chat-topbar .sidebar-toggle { min-width: 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; }
   .paper-night .composer-chips .cc-chip { height: 44px; min-height: 44px; } .paper-night .composer-chips .cc-icon-chip { min-width: 44px; justify-content: center; }
@@ -482,3 +483,17 @@
 .save-dialog h3, .save-dialog p { margin: 0; }
 .save-dialog label { display: grid; gap: .3rem; font-size: var(--fs-md); }
 .save-dialog .worker-dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
+
+/* HX-82: a row of the list moved aside with a finger. What it will do is under it, and fills when it is far enough. */
+.thread-item { position: relative; touch-action: pan-y; }
+.thread-item.is-swiping { overflow: clip; }
+.thread-item.is-swiping .thread-link { position: relative; background: var(--sidebar); box-shadow: 0 0 0 1rem var(--sidebar); }
+.thread-item.is-swiping .thread-act { visibility: hidden; }
+.thread-swipe { position: absolute; inset: 0; display: flex; align-items: center; gap: .45rem; padding: 0 1rem; border-radius: inherit; background: var(--row-hover); color: var(--muted); font-size: var(--fs-sm); font-weight: 550; }
+.thread-swipe.is-left { justify-content: flex-end; }
+.thread-swipe.is-sure { background: var(--accent-soft); color: var(--accent-text); }
+.thread-swipe .icon { width: 16px; height: 16px; }
+
+/* HX-82: a message that waits for the connection. */
+.outbox-bar { flex-wrap: wrap; } .outbox-bar p { flex: 1 1 14rem; } .outbox-bar .btn { flex: none; }
+@media (max-width: 599px) { .outbox-bar p { flex-basis: calc(100% - 2rem); } .outbox-bar .btn { flex: 1; justify-content: center; min-height: 44px; } }

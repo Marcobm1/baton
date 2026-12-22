@@ -1568,6 +1568,11 @@ SOFTWARE.
           ].filter(function (it) { return it !== null; }).map(function (it) { return it || null; }));
         }
         more.addEventListener("click", function (ev) { ev.stopPropagation(); openMenu(); });
+        item.huoSwipe = {                                       // HX-82: with a finger (chat-swipe.js)
+          left: th.archived ? null : { text: T.archive || "Archive", icon: "archive", run: function () { archive(th); } },
+          right: th.archived ? { text: T.unarchive || "Back to history", icon: "undo", run: function () { place(th, { archived: false }); } }
+            : { text: th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", icon: "pin", run: function () { place(th, { pinned: !th.pinned }); } }
+        };
         // HX-81: the same from the keyboard, for the open one (chat-keys.js).
         if (th.id === activeId) window.HuoRow = {
           pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,

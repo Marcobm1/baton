@@ -44,6 +44,7 @@ from ..workbench import WorkbenchError
 from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import readable_model_name
 from ..sse import PING
+from . import once
 from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
 from . import workers as workers_routes
@@ -458,7 +459,7 @@ async def chat_page(
         chat_js["kbd_hint"] = ctx.t["chat_kbd_hint_line"]
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
     chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
-    for part in ("read", "save", "fresh"):                                                  # HX-83
+    for part in ("read", "save", "fresh", "outbox"):                                        # HX-83, HX-82
         chat_js[part] = {k[len(part) + 1:]: v for k, v in ctx.t.items() if k.startswith(part + "_")}
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
@@ -1592,6 +1593,19 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
     body = await _json_body(request)
+    # HX-82: on the move the answer can be lost when the message was not. Sent again, it is the same one.
+    key = once.message_key(str(getattr(chat, "_thread_id", "") or chat_id), body.get("once"))
+    if not key:
+        return await _prompt(ctx, chat, body)
+    async with once.alone(key):
+        if await asyncio.to_thread(once.kept, ctx.store.dir, key):
+            return JSONResponse({**_chat_payload(chat), "queued": False, "steered": False, "again": True}, status_code=202)
+        done = await _prompt(ctx, chat, body)
+        await asyncio.to_thread(once.keep, ctx.store.dir, key, "/chat")
+        return done
+
+
+async def _prompt(ctx: AppContext, chat: Any, body: dict) -> JSONResponse:
     if body.get("step") is not None:
         return await _answer_step(ctx, chat, body.get("step"))
     text = body.get("text")

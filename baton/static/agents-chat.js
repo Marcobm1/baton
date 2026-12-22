@@ -68,13 +68,15 @@
   });
 
   // ------------------------------------------------------------ helpers
+  // `once`: it can be sent again, so it does not wait for ever for an answer that will not come (HX-82).
   function api(path, body, method) {
+    var said = JSON.stringify(body || {});
     return fetch(path, method === "GET" ? { cache: "no-store" } : {
       method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
-      body: JSON.stringify(body || {})
+      body: said, signal: body && body.once && AbortSignal.timeout ? AbortSignal.timeout(25000 + said.length / 40) : undefined
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) { var e = new Error(j.detail || "HTTP " + r.status); e.status = r.status; throw e; }
+        if (!r.ok) { var e = new Error(j.detail || "HTTP " + r.status); e.status = r.status; e.away = !r.headers.has("x-huo"); throw e; }
         return j;
       });
     });
@@ -908,6 +910,7 @@
   function setBusy(on) {
     var was = busy;
     busy = on;
+    if (was !== on) document.dispatchEvent(new CustomEvent("huo:busy", { detail: !!on }));       // HX-82
     if (was !== on) showNow(on);
     // HX-59: it ended while he looks elsewhere. An old turn read again on opening ends at once: no sound.
     if (on && !was) { busyAt = Date.now(); if (window.HuoMore) window.HuoMore.forget(); }
@@ -1639,6 +1642,7 @@
     more = false;
     if (source) { source.close(); source = null; }
     closeAside();          // GN-164: a side question belongs to the chat it was asked from
+    if (outbox) outbox.leave();
     liveFork = null;
     // HX-60: one at work goes on in the background, as when he opens another from the list.
     if (chat && !busy && !helpers.running() && stays !== true) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
@@ -1865,6 +1869,8 @@
       renderQueue(chat.queue);
       listen();
     }
+    if (outbox) outbox.here(draftKey(threadId), function () { ask(); });
+    if (th.live && th.live.alive) { /* it is listening already */ }
     else if (th.going_on) kept.follow();                     // HX-76: in a moment
     else if ((th.waiting || []).length) renderQueue({ items: th.waiting, held: true });
     if (th.live || log.querySelector(".helper-row")) helpers.look();       // HX-61: how long each took, and who is still at it
@@ -2274,6 +2280,13 @@
   }
   var stepOpts = { T: T, onAnswer: answerStep };
 
+  // HX-82: nobody answered: the message stays in the box and goes when Huo is back.
+  var outbox = window.HuoOutbox || null;
+  function waits(e, how) {
+    return !!outbox && outbox.lost(e) && outbox.hold(draftKey(threadId), function () { ask(how); },
+      attachments.list().length + attachments.docs().length + attachments.files().length);
+  }
+
   async function ask(how) {
     var other = !!(how && how.other), next = !!(how && how.next);
     if (window.HuoMore && window.HuoMore.holds()) return;
@@ -2297,6 +2310,7 @@
       var said = {
         text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), goal: goalTurns || undefined,
         goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined };
+      if (outbox) said.once = outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length);
       try { await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said); } catch (e) {
         // HX-76: it closed after half an hour of silence, or Huo restarted. It opens again and takes it.
         if (e.status !== 404 || !threadId) throw e;
@@ -2304,6 +2318,7 @@
         await ensureChat();
         await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said);
       }
+      if (outbox) outbox.sent(draftKey(threadId));
       notes.reset();          // HX-06: what he left out, and the profile, were for this conversation
       goalTurns = 0;          // one message, one goal: the next message is ordinary again
       goalCheck = "";
@@ -2318,6 +2333,7 @@
     } catch (e) {
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
+      if (waits(e, how)) { setBusy(false); return; }
       note("warn", T.error + " " + e.message);
       if (e.status === 404) { forget(); lock(null); }
       setBusy(false);
@@ -2347,15 +2363,17 @@
   function enqueue(content, imgs, docs, files, steer, next) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer,
+      once: outbox ? outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length) : undefined })
       .then(function (res) {
+        if (outbox) outbox.sent(draftKey(threadId));
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);
         if (next) { startAnother(); return; }
         // The turn ended in between and this message started the next one.
         if (!res.queued) { more = !!source; setBusy(true); listen(); }
       })
-      .catch(function (e) { note("warn", T.error + " " + e.message); })
+      .catch(function (e) { if (!waits(e, { next: next })) note("warn", T.error + " " + e.message); })
       .then(function () { enqueueing = false; syncSend(); });
   }
 

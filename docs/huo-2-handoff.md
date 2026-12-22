@@ -1092,6 +1092,16 @@ Read [reading-aloud.md](reading-aloud.md) before touching any of it.
 - **Left out:** voices that send the text away; MCP or cloud ones. T3 Code's "proposed plan" card: here an agent's plan is a list of steps, and a written plan is an answer like any other, kept with "Keep as a file".
 - Tests: `tests/test_hx83_reading.py` (the voices are a stand-in: no test hears a real one).
 
+## HX-82 | On the phone: messages that wait for the connection, rows moved with a finger, screen and vibration
+
+Read [on-the-phone.md](on-the-phone.md).
+
+- **`once`** goes with each message to an agent. `agents_prompt` checks it and calls `_prompt`; whoever sends again after a lost answer has to send the same mark.
+- `huo:busy` is an event of both chats: an agent began or ended in front of him.
+- The row is `overflow: clip` while it moves, not `hidden`: in the list, a flex column, `hidden` lets it shrink to nothing.
+- **Left out:** reading conversations without a connection (nothing of his is stored on the phone, on purpose: `pwa.py`), a queue of several messages, and a new task without a connection (its form keeps the draft).
+- Tests: `tests/test_hx82_phone.py`, with the network cut in the browser. Not tried on a real phone.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

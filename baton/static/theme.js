@@ -87,7 +87,7 @@
   });
   // HX-75: sizes, widths and letters of this device, as data-type-<key> on <html> (style.css). Each
   // one that is not the usual is in "baton-type"; base.html puts them there before the first paint.
-  var TYPE = ["ui", "chat", "code", "wide", "lines", "font", "mono", "still"];
+  var TYPE = ["ui", "chat", "code", "wide", "lines", "font", "mono", "still", "awake", "buzz"];
   function nameOf(key) { return "type" + key.charAt(0).toUpperCase() + key.slice(1); }
   function type() {
     var out = {};

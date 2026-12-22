@@ -61,8 +61,13 @@ def said_already(url: str) -> str:
 _locks: dict[str, tuple[asyncio.Lock, list[int]]] = {}
 
 
+def message_key(place: str, mark: Any) -> str:
+    """HX-82: a message to an agent whose answer was lost on the way and is sent again. "" without a mark."""
+    return hashlib.sha256(f"{place}\n{mark}".encode()).hexdigest() if isinstance(mark, str) and _MARK.fullmatch(mark) else ""
+
+
 @asynccontextmanager
-async def _alone(key: str) -> AsyncIterator[None]:
+async def alone(key: str) -> AsyncIterator[None]:
     lock, waiting = _locks.setdefault(key, (asyncio.Lock(), [0]))
     waiting[0] += 1
     try:
@@ -84,7 +89,7 @@ class OnceRoute(APIRoute):
             if not key:
                 return await original(request)
             data_dir = request.app.state.ctx.store.dir
-            async with _alone(key):
+            async with alone(key):
                 before = await asyncio.to_thread(kept, data_dir, key)
                 if before:
                     return RedirectResponse(said_already(before), status_code=303)

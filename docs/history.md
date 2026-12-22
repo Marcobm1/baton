@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-63: charts and mock-ups drawn inside an answer, in a frame with no network; formulas drawn in chat and Learn
 - 2026-12-22: LE-19 and LE-23: a message a day when today's session in Learn is waiting; what he learned comes back after 90 and 180 days
 - 2026-12-22: LE-20: Learn starts with today's session: five questions in about five minutes, with an end, "I don't know", and where to read each answer
 - 2026-12-22: HX-74: each agent says its version and updates with a press, and its models are chosen, starred or added by hand
@@ -1121,6 +1122,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
 - 2026-12-22 (claude-code): LE-19, LE-23: `learn_reminder.py`, `learn` and `learn_at` in the notification preferences, `INTERVALS` up to 180 days
 - 2026-12-22 (claude-code): LE-20: `learn_session.py`, `routes/learn_session.py`, table `learn_sessions`, column `learn_answers.session`; tasks LE-21 to LE-23
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`

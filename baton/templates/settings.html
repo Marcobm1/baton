@@ -138,6 +138,8 @@
     {{ device_row('font', [('', 'Inter'), ('own', t.st_font_own)]) }}
     {{ device_row('mono', [('', t.st_font_own), ('plex', 'IBM Plex Mono')]) }}
     {{ device_row('still', [('', t.st_still_system), ('yes', t.st_still_yes)]) }}
+    {{ device_row('awake', [('', t.st_awake_no), ('yes', t.st_awake_yes)]) }}
+    {{ device_row('buzz', [('', t.st_buzz_yes), ('no', t.st_buzz_no)]) }}
     </div>
     <button type="button" class="btn ghost small st-reset" data-type-reset hidden>{{ t.st_look_reset }}</button>
   {% endcall %}

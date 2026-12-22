@@ -398,9 +398,11 @@
     history.replaceState(null, "", "/chat?agent=local&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
     document.dispatchEvent(new CustomEvent("huo:thread", { detail: { id: threadId } }));      // chat-find.js
+    if (window.HuoOutbox) window.HuoOutbox.here(draftKey(threadId), ask);
   }
 
   function startNew() {
+    if (window.HuoOutbox) window.HuoOutbox.leave();
     clearQueue();
     abortActive();
     threadId = "";
@@ -625,6 +627,7 @@
       });
   }
   function setBusy(on) {
+    document.dispatchEvent(new CustomEvent("huo:busy", { detail: !!on }));         // HX-82
     syncSend();
     modelSel.disabled = on;
     harnessRadios.forEach(function (r) { r.disabled = on; });
@@ -668,7 +671,7 @@
     activeRunId = "";
     setBusy(true);
     setStatus(T.thinking);
-    var timings = null, rounds = 1, failed = false, queued = false, done = false;
+    var timings = null, rounds = 1, gone = false, failed = false, queued = false, done = false;
 
     function splitForUser(said) {
       var sec = thinkTimer.stop();
@@ -824,7 +827,7 @@
       lastOutcome = "ok";
     } catch (e) {
       if (e.name === "AbortError") { m.meta = T.stopped; lastOutcome = "stopped"; }
-      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; }
+      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; gone = !!window.HuoOutbox && window.HuoOutbox.lost(e); }
       // A tool cut off by Stop or an error never finishes: do not save it as still running.
       (m.tools || []).forEach(function (t) {
         if (t && (t.status === "in_progress" || t.status === "pending")) {
@@ -846,6 +849,7 @@
         text.value = restoreOnFail;
         attachments.setDocs(sentDocs);
         autosize();
+        if (gone) setTimeout(function () { window.HuoOutbox.hold(draftKey(threadId), ask, attachments.docs().length); });          // HX-82
       }
       setBusy(false);
       if (window.HuoNotices) window.HuoNotices.away("done");       // HX-59
@@ -872,7 +876,7 @@
     busy = new AbortController();
     setBusy(true);
     setStatus(T.thinking);
-    var timings = null, failed = false, queued = false, done = false;
+    var timings = null, failed = false, queued = false, done = false, gone = false;
     try {
       var r = await fetch("/api/chat/" + encodeURIComponent(modelSel.value), {
         method: "POST", signal: busy.signal,
@@ -932,7 +936,7 @@
       lastOutcome = "ok";
     } catch (e) {
       if (e.name === "AbortError") { m.meta = T.stopped; lastOutcome = "stopped"; }
-      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; }
+      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; gone = !!window.HuoOutbox && window.HuoOutbox.lost(e); }
     } finally {
       done = true;
       var finalS = thinkTimer.stop();
@@ -945,6 +949,7 @@
         text.value = restoreOnFail;
         attachments.setDocs(sentDocs);
         autosize();
+        if (gone) setTimeout(function () { window.HuoOutbox.hold(draftKey(threadId), ask, attachments.docs().length); });          // HX-82
       }
       setBusy(false);
       if (window.HuoNotices) window.HuoNotices.away("done");       // HX-59
@@ -975,6 +980,7 @@
       lastUsedTokens = 0;
     }
     messages.push({ role: "user", content: full, images: imgs });
+    if (window.HuoOutbox) window.HuoOutbox.sent(draftKey(threadId));
     text.value = "";
     attachments.clear();
     autosize();

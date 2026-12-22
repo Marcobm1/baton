@@ -1219,6 +1219,15 @@ Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
   the internet: that is his to decide.
 - Tests: `tests/test_hx84_capture.py`.
 
+## HX-87 | OpenCode opens without the plugins and servers of the folder
+
+- OpenCode 2.6.6 runs what `opencode.json` and `.opencode/` of a folder say as soon as it opens there, before any message (tried here without network). A folder can come
+  from anybody, so Huo starts it with `OPENCODE_DISABLE_PROJECT_CONFIG=1` everywhere: conversations, tasks, `baton delegate` and the containers.
+- That switch also leaves out the folder's `AGENTS.md`. A conversation gets it (or `CLAUDE.md`) with his first message, as one more piece of the Context tab; a task was already told to read it.
+- **The others, tried on the same day:** Claude Code had the same and more (`baton/claude_own.py`). Codex 0.179 runs nothing of a folder he has not trusted in Codex, and
+  Huo opens it in a way that does not trust it. Gemini (agy 1.6.2) ran nothing when it opened; what it does after a message was not tried.
+- Tests: `tests/test_hx87_opencode_folder.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

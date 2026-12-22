@@ -48,6 +48,7 @@ from .agents import (
     NEXT_TASK_REQUEST as NEXT_TASK_REQUEST,
     NO_GIT_CHANGES as NO_GIT_CHANGES,
     OPENCODE_CONFIG as OPENCODE_CONFIG,
+    OPENCODE_ENV,
     PROMPT as PROMPT,
     READ_RULES as READ_RULES,
     RECOMMEND_REQUEST as RECOMMEND_REQUEST,
@@ -1531,7 +1532,7 @@ class Runner:
             # AO-10: agent-guard's hook journals each allowed call to the data folder.
             env.update(run_trail.hook_env(journal, cwd))
             if task.agent == "opencode":
-                env["OPENCODE_CONFIG_CONTENT"] = json.dumps(OPENCODE_CONFIG)
+                env |= {"OPENCODE_CONFIG_CONTENT": json.dumps(OPENCODE_CONFIG), **OPENCODE_ENV}
             if prompt is not None:
                 self._prompt_overrides[task.id] = prompt
             try:

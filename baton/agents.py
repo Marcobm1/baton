@@ -83,6 +83,11 @@ READ_RULES = [_rule("*", "deny")] + [_rule(a, "allow") for a in ("read", "glob",
 TASK_RULES = (READ_RULES + [_rule("edit", "allow"), _rule("shell", "allow")]
               + [_rule("shell", "deny", c) for c in NO_GIT_CHANGES] + ALWAYS_DENIED)
 
+# HX-87: a folder can come from anybody, and OpenCode runs the plugins and MCP servers of its `opencode.json` and `.opencode`
+# as soon as it opens there (seen on 2.6.6). So Huo starts it without them. Its AGENTS.md goes out with them: a task is told
+# to read it, and a conversation gets it with his first message (chat_given.folder_piece).
+OPENCODE_ENV = {"OPENCODE_DISABLE_PROJECT_CONFIG": "1"}
+
 OPENCODE_CONFIG = {
     "$schema": "https://opencode.ai/config.json",
     "agents": {

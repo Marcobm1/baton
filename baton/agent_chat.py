@@ -48,7 +48,7 @@ from typing import Any, Callable
 from . import __version__, chat_commands, chat_helpers, worker_requests
 from .ping import _NO_WINDOW, agent_env, find_agy
 from .proc import attach_job, close_job, kill_tree
-from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, find_opencode, with_servers
+from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, OPENCODE_ENV, _rule, find_opencode, with_servers
 from .sandbox import (
     CHAT_AGENT_FULL,
     CONTAINER_WORKSPACE,
@@ -164,7 +164,7 @@ def chat_env(agent: str = "opencode", servers: Sequence[str] = ()) -> dict[str, 
     stay out (an approved `echo %GITHUB_TOKEN%` must find nothing)."""
     env = agent_env()
     if agent == "opencode":
-        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(chat_config(servers))
+        env |= {"OPENCODE_CONFIG_CONTENT": json.dumps(chat_config(servers)), **OPENCODE_ENV}
     return env
 
 

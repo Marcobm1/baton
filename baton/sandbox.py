@@ -29,12 +29,13 @@ from pathlib import Path
 from typing import Any
 
 from . import claude_own
-from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, with_servers
+from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, OPENCODE_ENV, _rule, with_servers
 from .ping import _NO_WINDOW
 
 DEFAULT_SANDBOX_IMAGE = "baton-opencode-sandbox:latest"
 DEFAULT_AGENTS_SANDBOX_IMAGE = "baton-agents-sandbox:latest"
 CONTAINER_WORKSPACE = "/workspace"
+_OPENCODE_ENV = [a for k, v in OPENCODE_ENV.items() for a in ("-e", f"{k}={v}")]
 CONTAINER_UPLOADS = "/uploads"          # HX-86: what he attached to this conversation, read-only
 CHAT_AGENT_FULL = "baton-chat-full"
 
@@ -608,7 +609,7 @@ def sandbox_docker_command(
         "-w", CONTAINER_WORKSPACE,
         *GIT_SAFE_WORKSPACE,
         *[a for k, v in (profile.env.items() if profile else ()) for a in ("-e", f"{k}={v}")],
-        "-e", f"OPENCODE_CONFIG_CONTENT={config_json}",
+        "-e", f"OPENCODE_CONFIG_CONTENT={config_json}", *_OPENCODE_ENV,
         image,
         *(cmd or ["opencode", "acp"]),
     ])
@@ -734,7 +735,7 @@ def sandbox_policy_docker_command(
         for k, v in profile.env.items():
             args.extend(["-e", f"{k}={v}"])
     if agent == "opencode" and opencode_config_json:
-        args.extend(["-e", f"OPENCODE_CONFIG_CONTENT={opencode_config_json}"])
+        args.extend(["-e", f"OPENCODE_CONFIG_CONTENT={opencode_config_json}", *_OPENCODE_ENV])
     for k, v in (extra_env or {}).items():
         upper = k.upper()
         if upper.startswith(_FORBIDDEN_SANDBOX_ENV_PREFIXES) or "TOKEN" in upper or "SECRET" in upper or "KEY" in upper:

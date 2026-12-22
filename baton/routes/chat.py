@@ -1466,6 +1466,8 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
                             headers={"Cache-Control": "no-store"})
     chosen = chat_given.Choice(include, tuple(s for s in chat_given.SKIPPABLE if s in skip.split(",")), profile)
     pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, place["key"], place["label"], chosen)
+    said = await asyncio.to_thread(chat_given.folder_piece, Path(place["path"]), agent)
+    pieces += [said] if said else []
     before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing and not chat_fresh.waiting(existing) else None
     if before and before[0]:
         pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
@@ -1664,6 +1666,10 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
         block = await asyncio.to_thread(ctx.notes.block, key, label, skip=choice.skip, profile=choice.profile) if choice.notes else ""
         prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
         pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, choice)
+        said = await asyncio.to_thread(chat_given.folder_piece, Path(chat.folder), chat.agent)
+        if said:
+            pieces.append(said)
+            prompt_text = f"{said.text}\n\n{prompt_text}"
     carry = "" if command else getattr(chat, "_carry", "")
     if first and carry:
         pieces.append(chat_given.Piece(chat_given.BEFORE, carry, True, "", getattr(chat, "_carry_from", ""),

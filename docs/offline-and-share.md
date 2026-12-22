@@ -22,7 +22,7 @@ How it works:
   that throws, or answers 502/503/504 **without** the `X-Huo` header, it returns the offline page. A gateway
   error from a proxy in front of Huo counts as "can't reach"; Huo's own 502/503 pages carry `X-Huo: 1`
   (middleware `mark_huo` in `web.py`) and are shown as they are. Everything else (API calls, event streams,
-  files, form posts) is never touched.
+  files, form posts) is never touched, but for what another app shares (below).
 - **It never stores anything.** The offline page is a string inside the worker, built by `pwa.offline_document`
   from the translations and the title (HTML-escaped). There is no Cache API use at all, and on activation it
   deletes any cache that might exist. A cached copy of a task or a chat would be a stale and private copy

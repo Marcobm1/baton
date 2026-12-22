@@ -157,7 +157,7 @@
           {% endfor %}
         </select>
         <select data-oc-folder>
-          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% if f.fork %} data-fork="{{ f.fork }}"{% endif %}{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% if f.fork %} data-fork="{{ f.fork }}"{% endif %}{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% elif f.hidden %} hidden{% endif %}{% if f.name %} data-label="{{ f.label }}"{% endif %}>{{ f.name or f.label }}</option>{% endfor %}
         </select>
         {% if oc.sessions %}
         <select data-oc-resume>
@@ -206,7 +206,7 @@
         <select data-harness-folder>
           <option value="">{{ t.lh_folder_none }}</option>
           {% for f in local_folders %}
-          <option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% endif %}{% if f.kind == 'local-ai' %} data-local-ai{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>
+          <option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% endif %}{% if f.kind == 'local-ai' %} data-local-ai{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% elif f.hidden %} hidden{% endif %}{% if f.name %} data-label="{{ f.label }}"{% endif %}>{{ f.name or f.label }}</option>
           {% endfor %}
         </select>
         <select data-harness-web>
@@ -260,6 +260,7 @@
                 {% elif oc.available and agent != 'opencode' and not oc.groups %}
                 <a class="btn{% if alt_agents %} ghost{% endif %}" href="/chat?agent={{ agent }}">{{ icon('reload') }} {{ t.refresh }}</a>
                 {% elif oc.available and not oc.folders %}
+                <button type="button" class="btn{% if alt_agents %} ghost{% endif %}" data-project-do="sources">{{ icon('folder-add') }} {{ t.cp_add }}</button>
                 <a class="btn{% if alt_agents %} ghost{% endif %}" href="/">{{ icon('projects') }} {{ t.empty_browse_projects }}</a>
                 {% elif not alt_agents %}
                 <a class="btn ghost" href="/models">{{ icon('models') }} {{ t.empty_chat_models }}</a>
@@ -423,7 +424,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'starts': starts, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>

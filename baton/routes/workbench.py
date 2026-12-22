@@ -371,7 +371,7 @@ async def commit_list(folder: str = FOLDER, ref: str = Query("", max_length=300)
     return private(await answer(ctx, branches.commits, await folder_of(ctx, folder), ref, q, skip, limit))
 
 
-def _at_work(ctx: AppContext, folder: Path) -> str | None:
+def at_work(ctx: AppContext, folder: Path) -> str | None:
     """The name of a conversation whose agent is working on these files now, or None: a branch that
     changes under it would mix two versions of them. A task has a folder of its own, except in a
     work folder."""
@@ -404,7 +404,7 @@ async def branch_act(request: Request, ctx: AppContext = CTX):
         if action != "delete" and go:
             if os.path.realpath(path) == os.path.realpath(ctx.updater.root):
                 raise WorkbenchError("own_home", 409)           # its pages and its updates come from these files
-            busy = _at_work(ctx, path)
+            busy = at_work(ctx, path)
             if busy is not None:
                 raise WorkbenchError("at_work", 409, busy)
         done = branches.act(actions, path, action, ref=body.get("ref", ""), name=body.get("name", ""), go=go)

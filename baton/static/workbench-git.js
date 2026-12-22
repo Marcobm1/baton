@@ -77,7 +77,8 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
       return;
     }
     if (!state.next) {
-      side.replaceChildren(...(state.why === "clean" ? [] : [make("span", "wb-doing", t("git_why_" + state.why))]));
+      side.classList.remove("is-split");
+      side.replaceChildren(...(state.why === "clean" ? home() : [make("span", "wb-doing", t("git_why_" + state.why))]));
       return;
     }
     const main = make("button", "btn small wb-git-main", label(state.next));
@@ -87,6 +88,17 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     const rest = ORDER.filter(a => state.can.includes(a) && a !== state.next);
     side.replaceChildren(main, ...(rest.length ? [menu(rest)] : []));
     side.classList.toggle("is-split", rest.length > 0);
+  }
+
+  // HX-68: a project that is only on this computer, with everything in commits, can go to GitHub.
+  function home() {
+    const key = folder();
+    if (state.origin || !/^_local\/[^@]+$/.test(key)) return [];
+    const go = make("button", "btn small wb-git-main", t("publish"));
+    go.type = "button";
+    go.prepend(window.HuoIcon.el("publish"));
+    go.addEventListener("click", () => window.HuoProjects.open("publish", {key, from: go}));
+    return [go];
   }
 
   function menu(actions) {

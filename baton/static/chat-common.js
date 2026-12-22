@@ -37,15 +37,6 @@ SOFTWARE.
   }
 
   // Drawn icons from static/icons.js (loaded first by base.html), not text symbols.
-  // Two letters on a colour of their own: whose chat it is, at a glance.
-  function projectMark(label) {
-    var name = String(label || "").split("/").pop(), mark = document.createElement("span");
-    mark.className = "thread-mono";
-    mark.setAttribute("aria-hidden", "true");
-    mark.textContent = name.slice(0, 2).toUpperCase();
-    mark.dataset.hue = Array.from(name).reduce(function (sum, c) { return (sum * 31 + c.charCodeAt(0)) % 9973; }, 7) % 6;
-    return mark;
-  }
   function iconHtml(name) { return window.HuoIcon ? window.HuoIcon.html(name) : ""; }
   function icon(name) { return window.HuoIcon ? window.HuoIcon.el(name) : document.createTextNode(""); }
 
@@ -791,7 +782,9 @@ SOFTWARE.
     }
     tellViewing();
     var timer = null;
-    var lastThreads = [], away = [], pinnedProjects = [];      // `away`: the ones he put off (HX-58)
+    var boot = document.getElementById("chat-bootstrap"), first = boot ? JSON.parse(boot.textContent) : {};
+    window.HuoProjects.take(first.projects);              // HX-68: before the first row is drawn
+    var lastThreads = [], away = [], pinnedProjects = first.pinned_projects || [];      // `away`: the ones he put off (HX-58)
     var opener = null;
 
     // Desktop history is a column. Only the mobile overlay owns a Back entry.
@@ -860,8 +853,8 @@ SOFTWARE.
       return folder && Array.from(folder.options).find(function (o) { return o.value === key; });
     }
     function projectName(th) {
-      var full = th.folder_label || shortAgent(th.agent);
-      return (projectKey(th) !== (th.folder_key || "") ? projectKey(th) : full).split("/").pop();
+      var full = th.folder_label || shortAgent(th.agent), own = window.HuoProjects.of(th.folder_key).name;
+      return own || (projectKey(th) !== (th.folder_key || "") ? projectKey(th) : full).split("/").pop();
     }
 
     // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
@@ -873,7 +866,7 @@ SOFTWARE.
       project.className = "thread-project";
       project.textContent = name;
       project.title = full;
-      where.append(projectMark(name), project);
+      where.append(window.HuoProjects.mark(name, th.folder_key), project);
       Array.from(top.children).forEach(function (el) { if (el !== title) where.appendChild(el); });
       meta.replaceChildren();
       var option = folderOption(th.folder_key);
@@ -1207,7 +1200,7 @@ SOFTWARE.
         var key = projectKey(thread);
         if (!folderByProject.has(key)) {
           folderByProject.set(key, { key: key, threads: [],
-            label: key ? (key === thread.folder_key && thread.folder_label || key) : grouping.dataset.unassigned });
+            label: key ? window.HuoProjects.of(key).name || (key === thread.folder_key && thread.folder_label || key) : grouping.dataset.unassigned });
         }
         folderByProject.get(key).threads.push(thread);
       }
@@ -1215,7 +1208,7 @@ SOFTWARE.
     }
 
     // HX-58: a new conversation where another one is: its project, or the same copy.
-    function newIn(key) { return "/chat?agent=" + encodeURIComponent(currentAgent === "local" ? "claude-code" : currentAgent) + "&folder=" + encodeURIComponent(key); }
+    function newIn(key) { return window.HuoProjects.chat(key); }
     function pinProject(key, on) {
       fetch("/api/chat-projects", { method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf }, body: JSON.stringify({ key: key, pinned: on }) })
         .then(function (r) { if (!r.ok) throw new Error(""); return refresh(); })
@@ -1280,7 +1273,8 @@ SOFTWARE.
             var on = pinnedProjects.indexOf(key) >= 0;
             window.HuoMenu.open(dots, dots.title, [
               { text: on ? T.unpin || "Unpin" : T.pin_project || "Keep this project first", icon: "pin", run: function () { pinProject(key, !on); } },
-              /^[^/]+\/[^/]+$/.test(key) ? { text: T.open_project || "Open the project", icon: "projects", run: function () { location.href = "/p/" + key.split("/").map(encodeURIComponent).join("/"); } } : null,
+              window.HuoProjects.is(key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: key, from: dots }); } } : null,
+              /^[^_/][^/]*\/[^/]+$/.test(key) ? { text: T.open_project || "Open the project", icon: "projects", run: function () { location.href = "/p/" + key.split("/").map(encodeURIComponent).join("/"); } } : null,
               { text: T.only_this || "Show only this project", icon: "filter", run: function () { only = key; draw(lastThreads); drawnAs = ""; } }
             ].filter(Boolean));
           });
@@ -1314,11 +1308,13 @@ SOFTWARE.
 
     // HX-16: the list asks the server often and nearly always gets the same answer. Then the
     // rows stay as they are, with the focus and the menu that he had open on them.
-    var drawnAs = "";
+    var drawnAs = "", dressedAs = JSON.stringify(first.projects || {});
+    // HX-68: he changed one, in the dialog of this page.
+    document.addEventListener("huo:projects", function () { refresh(); });
     function render(threads) {
       var scroll = listEl.scrollTop;
       var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
-        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, only, (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
+        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, only, (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
         (threads || []).map(function (th) { return relTime(th.updated_at) + dayGroup(th.updated_at); })]);
       if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
         lastThreads = threads || [];
@@ -1527,6 +1523,7 @@ SOFTWARE.
             th.msg_count || th.title ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
             false,
             th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
+            window.HuoProjects.is(th.folder_key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: projectKey(th), from: more }); } } : null,
             { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },
             { text: T.copy_menu || "Copy", icon: "copy", items: [
               { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
@@ -1683,6 +1680,8 @@ SOFTWARE.
           total = Number(d.total) || 0;
           away = d.snoozed || [];
           pinnedProjects = d.pinned_projects || [];
+          window.HuoProjects.take(d.projects);
+          dressedAs = JSON.stringify(d.projects || {});
           render(d.threads);
           remember();
           seenBack();
@@ -1933,14 +1932,14 @@ SOFTWARE.
       return (parts[parts.length - 1] || m[1]) + (m[2] || "");
     }
 
-    function setContext(folder, branch) {
+    function setContext(folder, branch, key) {
       if (folderBadge) {
         folderBadge.replaceChildren();
         if (folder) {
           var short = document.createElement("span");
           short.className = "chat-meta-name";
-          short.textContent = shortPath(folder).split("/").pop();
-          folderBadge.append(projectMark(shortPath(folder).replace(/ \([^)]*\)$/, "")), short);
+          short.textContent = window.HuoProjects.of(key).name || shortPath(folder).split("/").pop();
+          folderBadge.append(window.HuoProjects.mark(shortPath(folder).replace(/ \([^)]*\)$/, ""), key), short);
         }
         folderBadge.title = folder || "";
         folderBadge.hidden = !folder;
@@ -2725,6 +2724,7 @@ SOFTWARE.
         var hasGroups = children.some(function (c) { return c.tagName === "OPTGROUP"; });
 
         function addOpt(opt) {
+          if (opt.hidden) return false;          // HX-68: taken out of the lists
           var text = (opt.textContent || "").trim();
           var val = opt.value || "";
           if (q && text.toLowerCase().indexOf(q) < 0 && val.toLowerCase().indexOf(q) < 0) return false;
@@ -2867,6 +2867,16 @@ SOFTWARE.
         renderSelectList(body, cfg, cfg.select, cfg.selectExtra ? cfg.selectExtra() : null);
       }
       alsoOf(cfg).forEach(renderAlso);
+      if (cfg.more) {                              // HX-68: what the list lacks can be brought
+        var line = popover.appendChild(mk("div", "cc-pop-foot"));
+        cfg.more().forEach(function (one) {
+          var b = mk("button", "cc-pop-more");
+          b.type = "button";
+          b.append(icon(one.icon), one.text);
+          b.addEventListener("click", function () { close(false); one.run(btn); });
+          line.appendChild(b);
+        });
+      }
       popover.classList.toggle("is-tall", alsoOf(cfg).length > 0);
       if (cfg.opened) cfg.opened(body);
       popover.hidden = false;
@@ -4556,8 +4566,13 @@ SOFTWARE.
   var params = new URLSearchParams(location.search);
   var wanted = params.get("agent") || (params.get("model") ? "local" : "") || (params.get("thread") ? sw.value : "");
   try {
-    var last = localStorage.getItem("baton-chat-agent");
-    if (!wanted && last && last !== sw.value) { location.replace("/chat?agent=" + encodeURIComponent(last)); return; }
+    var last = localStorage.getItem("baton-chat-agent"), boot = JSON.parse((document.getElementById("chat-bootstrap") || {}).textContent || "{}");
+    // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one; and a
+    // link to a folder keeps its folder.
+    if (!wanted && !boot.chosen_here && last && last !== sw.value) {
+      location.replace("/chat?agent=" + encodeURIComponent(last) + (params.get("folder") ? "&folder=" + encodeURIComponent(params.get("folder")) : ""));
+      return;
+    }
     localStorage.setItem("baton-chat-agent", sw.value);
   } catch (e) {}
   sw.addEventListener("change", function () {

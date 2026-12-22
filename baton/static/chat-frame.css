@@ -56,9 +56,6 @@
 .paper-night .chat-sidebar .thread-item.is-active { background: var(--row-on); }
 .paper-night .thread-link { gap: 4px; }
 .thread-where { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: var(--fs-sm); line-height: 16px; color: var(--muted); }
-.thread-mono { --hue: var(--info); flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--radius-2xs); font: 700 .6em/1 var(--sans); letter-spacing: .02em; color: var(--hue); background: color-mix(in srgb, var(--hue) 20%, var(--bg)); }
-.thread-mono[data-hue="1"] { --hue: var(--claude); } .thread-mono[data-hue="2"] { --hue: var(--ok); }
-.thread-mono[data-hue="3"] { --hue: var(--warn); } .thread-mono[data-hue="4"] { --hue: var(--bad); } .thread-mono[data-hue="5"] { --hue: var(--queued); }
 .thread-project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-where .thread-dot { order: 1; } .thread-where .thread-pin { order: 1; } .thread-where .thread-time { order: 2; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .paper-night .thread-link .thread-title { font-size: var(--fs-base); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ink) 82%, var(--bg)); }

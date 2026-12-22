@@ -20,6 +20,7 @@
       {% endif %}
       {{ m.live_status() }}
       <a class="btn ghost small" title="{{ t.refresh }}" aria-label="{{ t.refresh }}" href="/?refresh=1{% if status_filter != 'all' %}&amp;status={{ status_filter }}{% endif %}">{{ icon('reload') }}</a>
+      <button type="button" class="btn ghost small" data-project-do="sources" title="{{ t.cp_add }}" aria-label="{{ t.cp_add }}">{{ icon('folder-add') }}</button>
       <a class="btn project-create" href="/tasks/new">{{ icon("plus") }} {{ t.task_button }}</a>
     </div>
   </div>
@@ -47,6 +48,7 @@
     <code class="empty-cmd">{{ t.empty_projects_cmd }}</code>
     <div class="empty-actions">
       <a class="btn" href="/?refresh=1">{{ icon('reload') }} {{ t.refresh }}</a>
+      <button type="button" class="btn ghost" data-project-do="sources">{{ icon('folder-add') }} {{ t.cp_add }}</button>
       <a class="btn ghost" href="/chat">{{ icon('chat') }} {{ t.empty_open_chat }}</a>
     </div>
   </div>

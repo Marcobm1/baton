@@ -639,10 +639,37 @@
     effortSel.value = first.effort && effortSel.querySelector('option[value="' + CSS.escape(first.effort) + '"]') ? first.effort : "default";
   }
   if (!boot.linked_model && !boot.active_thread) startAs();
+  // HX-68: what its project starts a conversation with goes before the usual, and what he has chosen in this one by
+  // hand before both. `usual` is what there was before any project's.
+  var byHand = { model: !!boot.linked_model }, usual = { model: modelSel.value, effort: effortSel.value }, applied = false;
+  function setModel(to) {
+    if (!to.model || !restoreModel(to.model)) return;
+    effortSel.value = to.effort && effortSel.querySelector('option[value="' + CSS.escape(to.effort) + '"]') ? to.effort : "default";
+  }
+  function startIn() {
+    if (chat || threadId || busy) return;
+    var own = window.HuoProjects.of(folderSel.value).start || {}, mode = root.querySelector('[data-mode][value="' + (own.mode || "confirm") + '"]');
+    if (!byHand.model) { applied = own.agent === agent && !!own.model; setModel(applied ? own : usual); }
+    if (!byHand.mode && mode) (mode.disabled ? confirmRadio : mode).checked = true;
+    if (!asks.byHand()) asks.start("", own.asks);
+    if (window.HuoCopy) window.HuoCopy.usual(own.place);
+    showPayg(); updateFullMode(); syncHeaderContext(); syncComposer();
+  }
+  // Another agent is another page: what he had written goes along.
+  function startsWithAnother() {
+    var own = window.HuoProjects.of(folderSel.value).start || {};
+    if (chat || threadId || busy || byHand.model || !own.agent || own.agent === agent || attachments.list().length || attachments.docs().length || attachments.files().length ||
+        !Array.from(agentSel.options).some(function (o) { return o.value === own.agent; })) return false;
+    if (text.value.trim() && window.BatonDrafts) window.BatonDrafts.stash("chat:" + own.agent + ":new", text.value);
+    drafts.drop();
+    location.href = "/chat?folder=" + encodeURIComponent(folderSel.value);
+    return true;
+  }
   if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS, JSON.stringify({ model: modelSel.value, effort: effortSel.value,
+      var mine = chat || threadId || byHand.model ? { model: modelSel.value, effort: effortSel.value } : usual;      // not a project's (HX-68)
+      localStorage.setItem(PREFS, JSON.stringify({ model: mine.model, effort: mine.effort,
         // The next conversation starts in his folder, not in the copy this one had (HX-39).
         folder: window.HuoCopy ? window.HuoCopy.repo(folderSel.value) : folderSel.value }));
     } catch (e) {}
@@ -684,12 +711,12 @@
         return o.value === info.folder || o.dataset.label === info.folder || o.textContent === info.folder;
       });
       var b = matched ? (matched.dataset.branch || "") : "";
-      header.setContext(info.folder, b);
+      header.setContext(info.folder, b, matched ? matched.value : "");
       return;
     }
     var label = (opt && (opt.dataset.label || opt.textContent)) || "";
     var branch = (opt && opt.dataset.branch) || "";
-    header.setContext(label, branch);
+    header.setContext(label, branch, opt ? opt.value : "");
   }
   var agentSel = $("[data-agent-switch]");
   // HX-20: the side panel follows this chat's folder; `wait` joins several steps in one look.
@@ -731,6 +758,7 @@
         label: button.textContent,
         active: button.getAttribute("aria-pressed") === "true",
         onPick: function () {
+          if (!chat) byHand.model = true;
           chooseCatalog(key);
           savePrefs();
           syncComposer();
@@ -742,8 +770,12 @@
   [modelSel, effortSel, folderSel].forEach(function (s) {
     s.addEventListener("change", function () {
       if (s === modelSel) setEfforts();
-      if (chat && s !== folderSel) { changeSettings(s === modelSel); return; }
-      if (s === folderSel) notes.refresh(folderSel.value);
+      if (chat && s !== folderSel) { byHand.model = true; changeSettings(s === modelSel); return; }
+      if (s === folderSel) {
+        if (startsWithAnother()) return;
+        notes.refresh(folderSel.value);
+        startIn();
+      } else byHand.model = true;
       savePrefs(); showPayg(); updateFullMode(); syncHeaderContext(); syncComposer();
     });
   });
@@ -1470,7 +1502,9 @@
         also: [{ title: T.lbl_effort, select: effortSel, label: function () { return effortSel.value && effortSel.value !== "default" ? selectedLabel(effortSel) : ""; }, isHidden: function () { return effortSel.options.length <= 1; } },
           { title: speedWords.agm_speed, select: speedSel, inline: true, hint: function () { return speedSel.value ? speedWords["agm_speed_hint_" + agent.replace("-", "_")] : ""; },
             label: function () { return speedSel.value ? speedWords.agm_fast : ""; }, isHidden: function () { return !canGoFast(); } }] },
-      { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; } },
+      { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; },
+        more: function () { return [{ icon: "folder-add", text: T.project_add, run: function (from) { window.HuoProjects.open("sources", { from: from }); } }]; },
+        settings: { href: "/settings#projects", name: T.projects } },
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () {
@@ -1515,6 +1549,7 @@
               close(false);
               // In a running conversation it is a new session in the other mode (GN-46).
               if (chat) { if (chat.mode !== item.val) changeMode(item.val); return; }
+              byHand.mode = true;
               item.radio.checked = true;
               updateFullMode();
               syncComposer();
@@ -1617,6 +1652,7 @@
       if (chat) return;
       asks.choose(levels[0]);
       if (fullRadio && !fullRadio.disabled) {
+        byHand.mode = true;
         if (fullRadio.checked && confirmRadio) confirmRadio.checked = true;
         else fullRadio.checked = true;
         updateFullMode();
@@ -1713,6 +1749,7 @@
 
   function renderSavedThread(th) {
     clearView();
+    applied = false;
     later = [];
     threadId = th.id || "";
     drafts.switchTo(draftKey(threadId));
@@ -2378,9 +2415,13 @@
     btn.addEventListener("click", function () { newChat(); });
   });
   function newChat(stays) {
+    if (applied && !byHand.model) setModel(usual);      // the next one can be in another project
     clearView(stays);
     startAs();
     speedSel.value = "";
+    byHand = {};
+    usual = { model: modelSel.value, effort: effortSel.value };
+    startIn();
     syncComposer();
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
     text.focus();
@@ -2391,6 +2432,28 @@
   syncHeaderContext();
   setStatus("");
   notes.refresh(folderSel.value);
+  if (!boot.active_thread) startIn();
+  // HX-68: he changed a project in its dialog, or added one.
+  document.addEventListener("huo:projects", function (ev) {
+    var p = ev.detail.project, option = Array.from(folderSel.options).find(function (o) { return o.value === ev.detail.key; });
+    if (!p) return;
+    if (!option) {
+      option = new Option("", p.key);
+      if (p.branch) option.dataset.branch = p.branch;
+      if (!p.kind) option.setAttribute("data-repo", "");
+      folderSel.append(option);
+    }
+    option.textContent = p.name || p.label;
+    if (p.name) option.dataset.label = p.label; else delete option.dataset.label;
+    option.hidden = p.hidden && !option.selected;
+    sayWhere();
+    startIn();
+    syncHeaderContext(chat); syncComposer();
+  });
+  // It is on GitHub now, under another key: the page is drawn again with it.
+  document.addEventListener("huo:project-moved", function (ev) {
+    if (threadId) location.reload(); else if (folderSel.value === ev.detail.old) location.href = window.HuoProjects.chat(ev.detail.key);
+  });
   if (boot.active_thread && boot.active_thread.agent === agent) {
     renderSavedThread(boot.active_thread);
     tellRewound();

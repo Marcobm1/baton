@@ -58,7 +58,7 @@ METHODS = ("merge", "squash", "rebase")
 _CHECKS = {"SUCCESS": "passed", "FAILURE": "failed", "ERROR": "failed", "PENDING": "pending", "EXPECTED": "pending"}
 # What the login has to be allowed for each action, said when GitHub refuses it.
 NEEDS = {"merge": "Contents: write", "drop": "Contents: write", "update": "Contents: write", "rerun": "Actions: write",
-         "create": "Issues: write"}
+         "create": "Issues: write", "publish": "Administration: write"}
 
 _LIST = """
 query($q: String!, $n: Int!, $after: String) {
@@ -428,6 +428,7 @@ class Pulls:
         self._ones: OrderedDict[tuple[str, int], tuple[float, dict[str, Any]]] = OrderedDict()
         self._asking: dict[tuple, asyncio.Task] = {}
         self._repos: tuple[float, list[dict[str, Any]]] = (float("-inf"), [])
+        self._me: tuple[float, str] = (float("-inf"), "")
 
     # ------------------------------------------------ one answer
     @staticmethod
@@ -580,6 +581,31 @@ class Pulls:
             found = [{"repo": n["nameWithOwner"], "issues": bool(n.get("hasIssuesEnabled"))} for n in nodes if not self._left_out(n["nameWithOwner"])]
         self._repos = (self._clock(), found)
         return found
+
+    # ------------------------------------------------ a repository of his (HX-68)
+    async def me(self) -> str:
+        """The account the login is of: where what he publishes goes."""
+        at, kept = self._me
+        if not kept or self._clock() - at > 600:
+            kept = str((await self._rest("GET", "/user")).get("login") or "")
+            self._me = (self._clock(), kept)
+        return kept
+
+    async def create_repo(self, name: str, private: bool) -> str:
+        """An empty repository in his account; its full name. It is looked at before anything is sent to it: one
+        that he asked for private and is not stops here."""
+        try:
+            made = await self._rest("POST", "/user/repos", {"name": name, "private": private, "auto_init": False}, action="publish")
+        except PullError as exc:
+            if exc.key == "said" and "already exists" in str(exc.words.get("words")):
+                raise PullError("taken", 409, name=name) from exc
+            raise
+        repo = str(made.get("full_name") or "")
+        if not REPO.match(repo) or private and made.get("private") is not True:
+            raise PullError("not_private", 502, name=repo or name)
+        self._repos = (float("-inf"), [])
+        self.hub.invalidate()
+        return repo
 
     # ------------------------------------------------ one
     async def one(self, repo: str, number: int, fresh: bool = False) -> dict[str, Any]:

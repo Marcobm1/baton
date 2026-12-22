@@ -1694,3 +1694,9 @@ article > details.card { margin: .5rem 0 0; }
 :root.paper-night[data-type-font="own"] { --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 :root.paper-night[data-type-mono="plex"] { --font-code: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
 :root[data-type-still] *, :root[data-type-still] *::before, :root[data-type-still] *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; }
+
+/* The mark of a project (HX-30): two letters on a colour of its own, a drawing or a picture of its own (HX-68). */
+.thread-mono { --hue: var(--info); flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--radius-2xs); font: 700 .6em/1 var(--sans); letter-spacing: .02em; color: var(--hue); background: color-mix(in srgb, var(--hue) 20%, var(--bg)); }
+.thread-mono[data-hue="1"] { --hue: var(--claude); } .thread-mono[data-hue="2"] { --hue: var(--ok); }
+.thread-mono[data-hue="3"] { --hue: var(--warn); } .thread-mono[data-hue="4"] { --hue: var(--bad); } .thread-mono[data-hue="5"] { --hue: var(--queued); }
+.thread-mono .icon { width: 70%; height: 70%; } .thread-mono.is-picture { background: none; } .thread-mono img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; }

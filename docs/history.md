@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-75: One page for every setting (/settings), with a search box and Ctrl+K: language at once, sizes, widths and letters of each device, the disk by parts, the log, the programs, 24-hour charts and what the last updates brought.
 - 2026-12-22: HX-65: list, switch, create and delete branches from the chat and the panel, start a copy from any of them, read the commits, see what each turn changed and compare with another branch or commit
 - 2026-12-22: HX-74: each agent says its version and updates with a press, and its models are chosen, starred or added by hand
 - 2026-12-22: HX-60: messages kept for later on every device; what he writes goes into the turn or waits, as he chooses; send and start another; a suggested one; a word before a key goes
@@ -1110,6 +1111,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
 - 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
 - 2026-12-22 (claude-code): HX-57: `chat_titles.py`, `own_settings.py`, the `chats` topic of the shared stream

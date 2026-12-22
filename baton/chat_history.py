@@ -617,7 +617,7 @@ def thread_task_draft(thread: dict[str, Any], *, lang: str = "en") -> dict[str, 
         lines.append(entry)
 
     folder_key = repo_key(str(thread.get("folder_key") or "").strip())
-    repo = folder_key if "/" in folder_key else ""
+    repo = folder_key if "/" in folder_key and not folder_key.startswith("_local/") else ""      # HX-68: a task needs GitHub
     agent = str(thread.get("agent") or "")
     if agent == "local":
         agent, model, effort = "", "", ""

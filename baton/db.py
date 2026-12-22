@@ -524,6 +524,18 @@ _SCHEMA_SQL = (
         pull INTEGER NOT NULL DEFAULT 0,
         fork TEXT NOT NULL DEFAULT ''
     )""",
+    # HX-68: what he decided about a project of the chat, and where the ones he added are (`projects.py`).
+    """CREATE TABLE IF NOT EXISTS own_projects (
+        key TEXT PRIMARY KEY,
+        path TEXT NOT NULL DEFAULT '',
+        name TEXT NOT NULL DEFAULT '',
+        icon TEXT NOT NULL DEFAULT '',
+        start TEXT NOT NULL DEFAULT '',
+        prefix TEXT NOT NULL DEFAULT '',
+        hidden INTEGER NOT NULL DEFAULT 0,
+        follow INTEGER NOT NULL DEFAULT 0,
+        added_at REAL NOT NULL DEFAULT 0
+    )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

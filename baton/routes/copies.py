@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .. import chat_copies, project_commands
+from .. import chat_copies, project_commands, projects
 from ..pulls import PullError
 from ..terminals import TerminalError
 from ..workbench import WorkbenchError
@@ -72,9 +72,10 @@ async def copy_make(request: Request, ctx: AppContext = CTX):
     if folder is None or folder.get("kind") or key == "scratch":
         raise _error(ctx, chat_copies.CopyError("repo", 400))
     try:
+        own = (await asyncio.to_thread(projects.rows, ctx.settings.data_dir)).get(key, {})
         async with _making:
             copy = await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, folder["path"],
-                                           hint[:200] if isinstance(hint, str) else "", start, name)
+                                           hint[:200] if isinstance(hint, str) else "", start, name, prefix=own.get("prefix", ""))
     except chat_copies.CopyError as exc:
         raise _error(ctx, exc) from exc
     return JSONResponse({"key": copy["key"], "label": ctx.copy_label(copy["repo"]), "branch": copy["branch"],

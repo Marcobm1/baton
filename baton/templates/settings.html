@@ -152,6 +152,16 @@
     </div>
   {% endcall %}
 
+  {# HX-68: projects.js draws the list and the dialog of each one. #}
+  {% call panel('projects', t.cp_title) %}
+    <p class="muted small st-note">{{ t.cp_list_hint }}</p>
+    <div class="set-card">
+    <div class="set-row" id="project-add"><div class="set-text"><h4>{{ t.cp_add }}</h4><p>{{ t.cp_new }} · {{ t.cp_local }} · {{ t.cp_github }}</p></div>
+      <div class="set-control"><button type="button" class="btn small" data-project-do="sources">{{ icon('folder-add') }}{{ t.cp_add }}</button></div></div>
+    </div>
+    <div class="set-card" id="projects" data-projects></div>
+  {% endcall %}
+
   {% call panel('keys', t.keys_title) %}
     <div class="set-card">
     {% for key, kind in own_kinds.items() if kind.group == 'keys' %}{{ own_row(key) }}{% endfor %}

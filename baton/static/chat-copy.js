@@ -12,7 +12,7 @@
   const why = place.querySelector("[data-copy-why]"), choice = place.querySelector("[data-copy-choice]");
   // HX-65: the branch it starts from (null: where his folder is) and the name he gives to its own.
   const start = place.querySelector("[data-copy-base]"), pick = place.querySelector("[data-copy-start]"), called = place.querySelector("[data-copy-name]");
-  let base = null;
+  let base = null, byHand = false;      // byHand: he chose the place in this conversation, so its project does not (HX-68)
   const item = document.querySelector("[data-copy-delete-item]"), here = place.querySelector("[data-copy-delete]");
   const make = (tag, cls = "", text = "") => { const el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
   const option = () => folder.options[folder.selectedIndex];
@@ -94,6 +94,7 @@
       if (!still()) { window.BatonNotify.toast(t("copy_made"), {kind: "ok"}); return; }
       folder.value = made.key;
       choice.querySelector("input").checked = true;         // the next conversation chooses again
+      byHand = false;
       base = null;
       called.value = "";
       folder.dispatchEvent(new Event("change", {bubbles: true}));
@@ -106,17 +107,22 @@
     from(key, one, name = "") {
       folder.value = key;
       folder.dispatchEvent(new Event("change", {bubbles: true}));
-      choice.querySelector('[value="copy"]').checked = true;
+      choice.querySelector('[value="copy"]').checked = byHand = true;
       base = one;
       called.value = name || "";
       show();
       document.querySelector("[data-chat-root] [data-text]")?.focus();
     },
+    usual(where) {
+      if (byHand) return;
+      choice.querySelector(`[value="${where === "copy" ? "copy" : "folder"}"]`).checked = true;
+      show();
+    },
     repo: key => String(key || "").replace(/@[0-9a-f]{8}$/, ""),
     gone: () => t("copy_gone"),
     show,
   };
-  choice.addEventListener("change", show);
+  choice.addEventListener("change", () => { byHand = true; show(); });
   folder.addEventListener("change", () => { base = null; show(); });
   pick.addEventListener("click", () => window.HuoBranches.open(pick, {title: t("copy_start"), value: base?.ref || "",
     auto: t("copy_here", {name: option()?.dataset.branch || "HEAD"}), pick: one => { base = one; show(); }}));

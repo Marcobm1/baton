@@ -17,8 +17,9 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
-from .. import agent_prefs, chat_copies, next_step, own_settings, quotas, usage
+from .. import agent_prefs, chat_copies, next_step, own_settings, projects, quotas, usage
 from ..agent_chat import AgentChats
+from ..agents import repo_key
 from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
                     read_session_token)
@@ -131,6 +132,8 @@ class AppContext:
     observers: dict = field(default_factory=dict)     # HX-07: task id -> the observer reading its record now
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
     pulls: Any = None           # pulls.Pulls (HX-66): pull requests and issues of every repository
+    clones: Any = None          # project_sources.Clones (HX-68)
+    following: Any = None       # project_sources.Following: the projects that keep up with GitHub by themselves
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
@@ -367,17 +370,23 @@ class AppContext:
         return out
 
     def copy_label(self, repo: str) -> str:
-        return f"{repo} ({self.t['wb_copy_name']})"
+        return f"{repo.removeprefix(projects.LOCAL)} ({self.t['wb_copy_name']})"
 
     def chat_folders(self) -> list[dict]:
-        """Where an agent conversation may work: Baton's local clones, the
-        scratch folder and the owner's work folders. The browser only ever
-        sends one of these keys."""
+        """Where an agent conversation may work: Baton's local clones, the projects
+        he added (HX-68), the scratch folder and the owner's work folders. The browser
+        only ever sends one of these keys. One he took out of the lists is `hidden`: it
+        is still here, for the conversations that are in it."""
+        kept = projects.rows(self.settings.data_dir)
+        mine = projects.local(self.settings, kept)
+        # One of this computer that got an address on GitHub is one project, not two.
+        twice = {str(f["path"]) for f in mine}
         out = [
             {"key": repo, "label": repo, "path": path, "branch": _git_branch(path)}
             for repo, path in sorted(self.runner.repos.all().items())
-            if path.is_dir()
+            if path.is_dir() and str(path) not in twice
         ]
+        out.extend({**f, "branch": _git_branch(f["path"])} for f in mine)
         # HX-39: the copies where one conversation works apart, after the folders they came from.
         out.extend({"key": c["key"], "label": self.copy_label(c["repo"]), "path": c["path"],
                     "branch": _git_branch(c["path"]), "kind": "copy", "fork": c["fork"]} for c in chat_copies.every(self.settings.data_dir))
@@ -397,7 +406,15 @@ class AppContext:
                 "path": scratch,
                 "branch": _git_branch(scratch) if scratch.is_dir() else "",
             })
+        for folder in out:
+            own = kept.get(repo_key(folder["key"]))
+            if own:
+                folder |= {k: own[k] for k in ("name", "hidden") if own[k]}
         return out
+
+    def folder_choices(self) -> list[dict]:
+        """The same for a list to choose from: the projects he pinned go first."""
+        return projects.arrange(self.chat_folders(), projects.pinned(self.settings.data_dir))
 
 
 def _git_branch(path: Path) -> str:

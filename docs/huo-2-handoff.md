@@ -1006,7 +1006,7 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
   with `exact` and `committed`. `Checkpoints.pair()` and `listed()` give the turns; going back is HX-22's own question (`HuoRewind`).
 - **Fixed on the way:** while a turn ran, a file git does not follow yet showed as deleted and new (`workbench._known`).
 - Left out: checking out a pull request from the list (HX-67), deleting a branch on GitHub (HX-66), tidying squash-merged branches (their commits are
-  not in the main one, so nothing says they are safe), names with a prefix of his (HX-68), and commits by file.
+  not in the main one, so nothing says they are safe), names with a prefix of his (done in HX-68), and commits by file.
 - Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
 - Tests: `tests/test_hx65_branches.py`.
 
@@ -1042,6 +1042,26 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
   sends `Origin: null` in the form and `check_origin` refuses it.
 - `baton/reach.py` asks the `tailscale` program at most once a minute; tests replace `reach.program`.
 - `baton/qr.py` draws any short text (`qr.svg(text, label)`), up to 213 bytes.
+
+## HX-68 | Projects from the page: add, clone, create, publish; what each one starts with; kept current
+
+Read [chat-projects.md](chat-projects.md).
+
+- **`baton/projects.py`** keeps what is his (`own_projects`) and says which folders can be projects; **`project_sources.py`** clones, creates, publishes
+  and follows; `routes/chat_projects.py` has the addresses. A folder is always (root, relative path) and goes through `projects.place()`; a stored
+  path is checked again on each use (`_added`).
+- **`ctx.chat_folders()` is still the one list.** `_local/<name>` is a project without a repository: ask `projects.is_local(key)` before anything of
+  GitHub. One he took out has `hidden` and stays in the list, because its conversations need it; a picker skips it (`ctx.folder_choices()`).
+- **A start is a first value.** His hand in the conversation, the project, HX-74's, the last used, in that order (`startIn()` in `agents-chat.js`; `byHand`).
+  `projects.freer()` decides what is asked first, and only the page's press saves it: never read a start from a file of a repository.
+- **`HuoProjects`** (`projects-loader.js`, every page): `mark()` is the only drawing of a project's icon, `chat(key)` the address of a new conversation there,
+  `open("sources" | "settings" | "publish", {key})` the dialog. `huo:projects` tells the page of a change; `huo:project-moved`, that it has another key.
+- **Fixed on the way:** the start of Settings (HX-74) lost to the last agent used on the device; a link to a folder lost the folder when it changed
+  agent; Pull could replace an ignored file (a `.env`) with GitHub's.
+- Left out: turning a provider off for one project, several repositories in one project, ssh and other hosts than GitHub, submodules and partial clones,
+  a file of the repository that sets its options (it would decide permissions), publishing in an organisation, uploading an icon.
+- Not tried on Windows: a clone cancelled half way, and the login of Git Credential Manager in a clone of a private repository.
+- Tests: `tests/test_hx68_projects.py`; "github.com" there is a folder of the disk.
 
 ## Update protocol
 

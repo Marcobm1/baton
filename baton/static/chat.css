@@ -994,6 +994,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-chip-also { flex: none; white-space: nowrap; opacity: .8; margin-inline-start: -.05rem; }
 .cc-pop-foot { flex: none; display: grid; gap: .4rem; padding: .55rem .6rem; border-top: 1px solid var(--line); background: var(--panel-2); }
 .cc-pop-foot .cc-pop-tabs { padding: 0; border: 0; }
+.cc-pop-more { display: flex; align-items: center; gap: .5rem; min-height: 28px; padding: 0 .35rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font: 400 var(--fs-md)/1.4 var(--sans); cursor: pointer; } .cc-pop-more:hover { background: var(--row-hover); color: var(--ink); filter: none; } .cc-pop-more .icon { width: 15px; height: 15px; } @media (pointer: coarse) { .cc-pop-more { min-height: 44px; } }
 [data-chat-options] .icon:last-child { display: none; transform: none; width: 1.05rem; height: 1.05rem; }
 
 /* HX-13: actions under an answer. The last answer keeps them in sight; the older ones show

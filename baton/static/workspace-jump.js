@@ -180,6 +180,7 @@
       add({title, detail: labels.here, run: () => press(el, title)});
     });
     add({title: labels.new, detail: labels.verb, href: "/tasks/new"});
+    if (window.HuoProjects) add({title: labels.addProject, detail: labels.verb, run: () => { dialog.close(); window.HuoProjects.open("sources"); }});      // HX-68
     const theme = window.HuoTheme;
     if (theme) {
       const night = !theme.dark();
@@ -302,8 +303,9 @@
           title:x.title || x.agent, detail:labels.chat + " · " + (x.found ? x.found.text : x.agent),
           href:"/chat?" + new URLSearchParams({agent:x.agent,thread:x.id}) + (x.found ? "#find=" + encodeURIComponent(x.found.text.slice(x.found.at, x.found.at + x.found.len)) : "")
         }));
+        const places = (data.folders || []).map(x => ({title: x.title, detail: labels.newIn, href: window.HuoProjects.chat(x.key)}));      // HX-68
         const options = (data.settings || []).map(x => ({title: x.title, detail: labels.settings + " · " + x.section, href: x.href}));      // HX-75
-        show(unique([...local, ...projects, ...tasks, ...threads, ...options, ...inside, history]), "", q);
+        show(unique([...local, ...projects, ...places, ...tasks, ...threads, ...options, ...inside, history]), "", q);
       } catch {
         if (mine === revision) show([...local, ...inside, history], labels.error, q);
       } finally {

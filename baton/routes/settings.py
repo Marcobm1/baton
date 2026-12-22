@@ -22,7 +22,7 @@ router = APIRouter()
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 # (section, its name, its icon), in the order of the page.
-SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("keys", "keys_title", "keyboard"),
+SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("projects", "cp_title", "projects"), ("keys", "keys_title", "keyboard"),
             ("notices", "set_notices", "bell"), ("access", "set_access", "lock"), ("storage", "st_storage", "disk"),
             ("updates", "st_updates", "reload"), ("diagnostics", "st_diagnostics", "activity"))
 
@@ -34,7 +34,7 @@ _ROWS = (
     ("look-chat", "look", "st_look_chat", ""), ("look-code", "look", "st_look_code", "st_look_code_hint"),
     ("look-wide", "look", "st_look_wide", "st_look_wide_hint"), ("look-lines", "look", "st_look_lines", ""),
     ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-still", "look", "st_look_still", ""),
-    ("agents", "agents", "agv_title", ""),
+    ("agents", "agents", "agv_title", ""), ("projects", "projects", "cp_title", "cp_list_hint"), ("project-add", "projects", "cp_add", "cp_github_hint"),
     ("own-notices", "notices", "own_push", "own_push_hint"), ("notify", "notices", "ntf_title", "ntf_quiet_hours"),
     ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),
     ("disk", "storage", "st_disk", ""), ("worktrees", "storage", "wt_title", "wt_hint"), ("compact", "storage", "st_compact", "st_compact_hint"),

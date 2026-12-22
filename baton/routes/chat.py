@@ -28,7 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, pull_watch, quotas, worker_requests
+from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, projects, pull_watch, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -308,17 +308,6 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
     return threads
 
 
-PINNED_PROJECTS = "pinned_projects"
-
-
-def _pinned_projects(ctx: AppContext) -> list[str]:
-    try:
-        found = json.loads(db.meta_value(ctx.settings.data_dir, PINNED_PROJECTS) or "[]")
-    except ValueError:
-        return []
-    return [str(k) for k in found if isinstance(k, str)] if isinstance(found, list) else []
-
-
 async def _json_body(request: Request) -> dict:
     try:
         body = await request.json()
@@ -362,11 +351,16 @@ async def chat_page(
     approval = approval if approval in (chat_approvals.ANSWERED, chat_approvals.EXPIRED) else ""
     active_thread = await asyncio.to_thread(_load_thread, ctx, thread) if thread else None
     prefs = await asyncio.to_thread(lambda: ctx.agent_prefs)
-    start, instead = ({}, "") if agent or active_thread or model else await _start_with(ctx, prefs)
+    kept = await asyncio.to_thread(projects.rows, ctx.settings.data_dir)
+    # HX-68: what the project starts with goes before what every new chat starts with.
+    own_start = kept.get(repo_key(folder).lower(), {}).get("start") or {} if folder and not active_thread else {}
+    start, instead = ({}, "") if agent or active_thread or model else await _start_with(ctx, prefs, own_start)
     agent = agent or start.get("agent")
     if agent is None:
         if active_thread and active_thread["agent"] in VALID_AGENTS:
             agent = active_thread["agent"]
+        elif folder:                   # HX-68: a link to a folder is for an agent
+            agent = await asyncio.to_thread(usual_agent, ctx)
         else:
             agent = "local"
     if not model and active_thread and active_thread["agent"] == "local" and active_thread["model"]:
@@ -386,7 +380,7 @@ async def chat_page(
         threads, view, local_folders = await asyncio.gather(
             asyncio.to_thread(_list_threads, ctx, limit=60),
             asyncio.to_thread(ctx.models.overview, ctx.settings.lang),
-            asyncio.to_thread(ctx.chat_folders),
+            asyncio.to_thread(ctx.folder_choices),
         )
         ids = [m["id"] for m in view["models"]]
         running = [m["id"] for m in view["models"] if m["status"] in ("running", "external")]
@@ -398,7 +392,7 @@ async def chat_page(
         threads, _, folders, setup, confirm_setup, active_families = await asyncio.gather(
             asyncio.to_thread(_list_threads, ctx, limit=60),
             asyncio.to_thread(ctx.opencode_models_fn),
-            asyncio.to_thread(ctx.chat_folders),
+            asyncio.to_thread(ctx.folder_choices),
             asyncio.to_thread(ctx.agent_chats.sandbox_setup),
             # Confirm in the container with a cloud model also needs the sign-in (GN-179).
             asyncio.to_thread(ctx.agent_chats.confirm_setup, "opencode"),
@@ -414,7 +408,7 @@ async def chat_page(
             threads, listed, folders, sessions, setup = await asyncio.gather(
                 asyncio.to_thread(_list_threads, ctx, limit=60),
                 asyncio.to_thread(groups, ctx, agent, *in_use),
-                asyncio.to_thread(ctx.chat_folders),
+                asyncio.to_thread(ctx.folder_choices),
                 asyncio.to_thread(ctx.agent_chats.sessions, agent),
                 asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent),
             )
@@ -438,7 +432,7 @@ async def chat_page(
     if not can_chat:
         has_folders = bool(
             local_folders if agent == "local"
-            else (oc["folders"] if oc["available"] else await asyncio.to_thread(ctx.chat_folders))
+            else (oc["folders"] if oc["available"] else await asyncio.to_thread(ctx.folder_choices))
         )
         if agent != "local" and ctx.models.has_configured():
             alt_agents.append({"id": "local", "label": ctx.t["ag_local"]})
@@ -468,7 +462,8 @@ async def chat_page(
         starts=({"model": start["model"], "effort": start["effort"], "note": ctx.t["agp_instead"].format(
             agent=AGENTS[instead], other=" · ".join(filter(None, (AGENTS[agent], readable_model_name(start["model"]))))) if instead else ""}
                 if start else None),
-        selected_folder=folder, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
+        selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
+        chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
         own_enter=own["chat_enter"], more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
@@ -477,14 +472,18 @@ async def chat_page(
     )
 
 
-async def _start_with(ctx: AppContext, prefs: dict) -> tuple[dict, str]:
-    """HX-74: what he said a new chat starts with, and the agent without quota it stands in for."""
-    if not prefs["chat"]:
+async def _start_with(ctx: AppContext, prefs: dict, own: dict | None = None) -> tuple[dict, str]:
+    """HX-74: what he said a new chat starts with, and the agent without quota it stands in for. `own`: what its
+    project starts with (HX-68); when that agent cannot be used now, it is as in any other place."""
+    mine = {key: own.get(key, "") for key in ("agent", "model", "effort")} if own and own.get("agent") else {}
+    if not mine and not prefs["chat"]:
         return {}, ""
 
     def read() -> tuple[dict, str]:
         spent = next_step.spent_agents(quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)) if prefs["fallback"] else set()
-        return agent_prefs.start_with(prefs, "chat", _agent_availability(ctx), spent)
+        usable = _agent_availability(ctx)
+        found = agent_prefs.start_with({**prefs, "chat": mine}, "chat", usable, spent) if mine else ({}, "")
+        return found if found[0] else agent_prefs.start_with(prefs, "chat", usable, spent)
     return await asyncio.to_thread(read)
 
 
@@ -503,6 +502,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],
         "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
         "rename": t["chat_rename"], "del": t["chat_delete"],
+        "projects": t["cp_title"], "project_add": t["cp_add"], "project_settings": t["cp_settings_one"],       # HX-68
         # GN-115: delete with Undo, rename in place, Quote, fold long messages, send/queue/stop.
         **{key: t["chat_" + key] for key in (
             "deleted", "undo", "delete_failed", "rename_failed", "quote", "show_more", "show_less",
@@ -691,23 +691,9 @@ async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=MAX_LIS
     away = [t for t in away if t not in called]
     counts = await asyncio.to_thread(ctx.chat_history.count_threads)
     return JSONResponse({"threads": [*called, *threads], "snoozed": away, "archived": counts["archived"],
-                         "pinned_projects": await asyncio.to_thread(_pinned_projects, ctx),
+                         "pinned_projects": await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
+                         "projects": projects.dressed(await asyncio.to_thread(projects.rows, ctx.settings.data_dir)),      # HX-68
                          "total": counts["archived"] if archived else counts["kept"] - len(away)})
-
-
-@router.post("/api/chat-projects")
-async def chat_project_pin(request: Request, ctx: AppContext = CTX):
-    """HX-58: a project first in the list by project, on every device."""
-    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
-    body = await _json_body(request)
-    key, on = body.get("key"), body.get("pinned")
-    if not isinstance(key, str) or not 0 < len(key) <= 300 or not isinstance(on, bool):
-        raise HTTPException(400, "key and pinned are needed.")
-    kept = [k for k in await asyncio.to_thread(_pinned_projects, ctx) if k != key]
-    if on:
-        kept = [*kept, key][-50:]
-    await asyncio.to_thread(db.set_meta_value, ctx.settings.data_dir, PINNED_PROJECTS, json.dumps(kept))
-    return JSONResponse({"ok": True, "pinned_projects": kept})
 
 
 @router.get("/api/chat-threads/{thread_id}/card")

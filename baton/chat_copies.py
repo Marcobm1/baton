@@ -33,6 +33,7 @@ from . import branches, db, git_actions, workbench, worktree
 _log = logging.getLogger(__name__)
 
 FOLDER = "copies"
+PREFIX = "huo/"                 # how its branch begins, unless he chose another for the project (HX-68)
 MAX_COPIES = 20
 MAX_MB = 2000                   # of history: more would take minutes and fill the disk
 CLONE_SECONDS = 600
@@ -85,7 +86,7 @@ def get(data_dir: Path, key: str) -> dict[str, Any]:
     return found
 
 
-def branch_name(hint: str, id_: str) -> str:
+def branch_name(hint: str, id_: str, prefix: str = "") -> str:
     plain = "".join(c for c in unicodedata.normalize("NFD", hint.lower()) if not unicodedata.combining(c))
     words = re.findall(r"[a-z0-9]+", plain)
     slug = ""
@@ -93,7 +94,7 @@ def branch_name(hint: str, id_: str) -> str:
         if len(slug) + len(word) > 24:
             break
         slug += ("-" if slug else "") + word
-    return f"huo/{slug + '-' if slug else ''}{id_[:4]}"
+    return f"{prefix or PREFIX}{slug + '-' if slug else ''}{id_[:4]}"
 
 
 def _git(folder: Path, *args: str, timeout: float = 60, ok: tuple[int, ...] = (0,)) -> str:
@@ -148,7 +149,7 @@ def _leave_out(target: Path, base: str, theirs: str) -> None:
 
 
 def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str = "", name: str = "",
-           pull: dict[str, Any] | None = None) -> dict[str, Any]:
+           pull: dict[str, Any] | None = None, prefix: str = "") -> dict[str, Any]:
     """`start` is a branch of `branches.every()` or a commit; without it, where his folder is. `pull`: {number, head, base, fork, open} of the pull request to open it on (HX-67). The one there is for it
     already is given again, with whatever he has in it."""
     if pull and (there := _of_pull(data_dir, repo, pull)):
@@ -158,7 +159,7 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str =
     if len(every(data_dir)) >= MAX_COPIES:
         raise CopyError("many", n=MAX_COPIES)
     id_ = secrets.token_hex(4)
-    final, branch = path_of(data_dir, repo, id_), branch_name(hint, id_)
+    final, branch = path_of(data_dir, repo, id_), branch_name(hint, id_, prefix)
     target = final.with_name(final.name + MAKING)
     try:
         try:
@@ -199,13 +200,13 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str =
         for other in _git(target, "for-each-ref", "refs/heads", "--format=%(refname:lstrip=2)").splitlines():
             _git(target, "branch", "--quiet", "-D", "--", other)
         _git(target, "checkout", "--quiet", "--no-track", "-b", branch)
-        _rename(target, final)
+        move(target, final)
         with db.connect(data_dir) as conn:
             conn.execute("INSERT INTO chat_copies (id, repo, branch, start, created_at, pull, fork) VALUES (?, ?, ?, ?, ?, ?, ?)",
                          (id_, repo, branch, start, time.time(), pull["number"] if pull else 0, pull["fork"] if pull else ""))
     except (workbench.WorkbenchError, OSError) as exc:
         _log.warning("A copy of %s could not be made (%s)", repo, type(exc).__name__)
-        _erase(target)
+        erase(target)
         raise CopyError("git", 502) from exc
     return get(data_dir, f"{repo}@{id_}")
 
@@ -237,17 +238,17 @@ def remove(data_dir: Path, key: str) -> None:
     copy = get(data_dir, key)
     gone = copy["path"].with_name(copy["path"].name + GONE)
     try:
-        _rename(copy["path"], gone)
+        move(copy["path"], gone)
     except OSError as exc:
         raise CopyError("busy") from exc
     with db.connect(data_dir) as conn:
         conn.execute("DELETE FROM chat_copies WHERE id = ?", (copy["id"],))
-    if not _erase(gone):
+    if not erase(gone):
         _log.warning("Part of a deleted copy is still on the disk; the next start tries again")
 
 
-def _rename(path: Path, to: Path) -> None:
-    """Windows refuses while a program that is ending, or its antivirus, has a file open."""
+def move(path: Path, to: Path) -> None:
+    """Give a folder its name, or another one. Windows refuses while a program that is ending, or its antivirus, has a file open."""
     for left in range(7, -1, -1):
         try:
             path.rename(to)
@@ -263,10 +264,10 @@ def sweep(data_dir: Path) -> None:
     folder = Path(data_dir) / FOLDER
     for path in folder.iterdir() if folder.is_dir() else ():
         if path.name.endswith((MAKING, GONE)):
-            _erase(path)
+            erase(path)
 
 
-def _erase(path: Path) -> bool:
+def erase(path: Path) -> bool:
     """With another try for what Windows holds for a moment and for git's read-only objects."""
     if path.is_symlink():
         return False

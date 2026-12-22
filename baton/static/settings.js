@@ -138,6 +138,7 @@
 
   const starts = {
     keys() { shortcuts(); },
+    projects() { window.HuoProjects.mount($("[data-projects]")); },
     storage() {
       const box = $("[data-disk]"), line = $("[data-disk-line]");
       box.hidden = false;

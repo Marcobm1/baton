@@ -523,3 +523,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-75] 2026-12-22 One settings page with search: language, type and widths, logs, processes, charts, storage
 - [x] [HX-81] 2026-12-22 Change the shortcuts; F6 between areas; the missing keys
 - [x] [HX-77] 2026-12-22 Phones: pair with a QR, list and close sessions, how to reach this computer
+- [x] [HX-68] 2026-12-22 Projects from the page: add, clone, create, publish; what each one starts with; kept current

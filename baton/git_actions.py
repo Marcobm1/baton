@@ -194,10 +194,15 @@ def write(folder: Path, args: list[str], **kw: Any) -> str:
         raise refused(exc) from exc
 
 
-def _network(folder: Path, args: list[str]) -> str:
-    """As the owner's own push: with the GitHub login `agent_env()` hides from agents, and his hooks."""
+def login_env() -> dict[str, str]:
+    """The GitHub login `agent_env()` hides from agents, for what he asks for himself."""
     env = {k: v for k in ("GITHUB_TOKEN", "GH_TOKEN") if (v := os.environ.get(k))}
-    env["GCM_INTERACTIVE"] = "never"             # never a window nobody would see
+    return {**env, "GCM_INTERACTIVE": "never"}   # never a window nobody would see
+
+
+def _network(folder: Path, args: list[str]) -> str:
+    """As the owner's own push: with his login and his hooks."""
+    env = login_env()
     env["GIT_NO_LAZY_FETCH"] = "0"               # a partial clone gets what a pull needs; `check()` came first
     hooks = _global_hooks()
     if hooks:
@@ -264,7 +269,12 @@ def pull(folder: Path) -> None:
     if not branch:
         raise WorkbenchError("detached", 409)
     fetch(folder)
-    write(folder, ["merge", "-q", "--ff-only", f"refs/remotes/origin/{branch}"], timeout=120.0)
+    forward(folder, branch)
+
+
+def forward(folder: Path, branch: str) -> None:
+    """To what GitHub had at the last fetch, or not at all. A file git ignores is his too: it is not written over."""
+    write(folder, ["merge", "-q", "--ff-only", "--no-overwrite-ignore", f"refs/remotes/origin/{branch}"], timeout=120.0)
 
 
 def slug(text: str) -> str:

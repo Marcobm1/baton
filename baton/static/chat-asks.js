@@ -6,7 +6,7 @@
   /* `T` the page's strings, `chat` the live conversation or null, `place` the mode chosen for a new
      one, `call` a POST, `drawn` paints the composer again. */
   function create({ T, chat, place, call, drawn, open }) {
-    let chosen = T.asks_default, touched = false, live = null;
+    let chosen = T.asks_default, touched = false, given = false, live = null;      // given: the project said it, not he (HX-68)
     const make = (tag, name, words) => {
       const el = document.createElement(tag);
       if (name) el.className = name;
@@ -24,7 +24,7 @@
     async function choose(next) {
       if (!levels().includes(next)) return;
       if (live) await send({ level: next });
-      else { chosen = next; touched = true; drawn(); }
+      else { chosen = next; touched = true; given = false; drawn(); }
     }
     function set(state) { live = state || null; drawn(); }
 
@@ -70,16 +70,17 @@
       draw, set, choose, level, levels,
       /** For the chip: nothing while it asks everything. */
       short: () => ["edits", "auto"].includes(level()) ? T["asks_short_" + level()] : "",
-      /** A new conversation, or a saved one whose agent is not running: `saved` is its own choice. */
-      start(saved) {
+      /** A new conversation, or a saved one whose agent is not running: `saved` is its own choice, `own` what its project starts with. */
+      start(saved, own) {
         live = null;
-        touched = false;
+        given = touched = !saved && !!own;
         try { saved = JSON.parse(saved || "null"); } catch { saved = null; /* silent: then it starts as a new one */ }
-        chosen = saved && saved.mode === place() && saved.level || T.asks_default;
+        chosen = saved && saved.mode === place() && saved.level || given && own || T.asks_default;
         drawn();
       },
       /** What he chose here for the agent about to start; "" leaves it to what was saved. */
       asked: () => (touched ? level() : ""),
+      byHand: () => touched && !given,
     };
   }
 

@@ -1,0 +1,53 @@
+// HX-68: what every page knows of his projects without loading more: the name and the mark he gave each one, where a new
+// conversation in it opens, and the door to the dialog that adds and changes them (projects.js, loaded when it opens).
+//   data-project-do="sources" on any button opens it; data-project-key="owner/name" says which project.
+(function () {
+  "use strict";
+  var script = document.currentScript, own = {}, known = false, HUES = 6;
+  function plain(key) { return String(key || "").replace(/@[0-9a-f]{8}$/, ""); }
+  function of(key) { return own[plain(key)] || {}; }
+  function is(key) { return /[/:]/.test(key || ""); }          // not the folder for tests, nor the local AI's
+  function letters(node, name, icon) {
+    node.textContent = icon.text || Array.from(name).slice(0, 2).join("").toUpperCase();
+    return node;
+  }
+  // Whose chat it is, at a glance: his icon for it, or two letters on a colour of their own.
+  function mark(label, key, preview) {
+    var name = String(label || "").split("/").pop(), icon = preview || of(key).icon || {}, node = document.createElement("span");
+    node.className = "thread-mono";
+    node.setAttribute("aria-hidden", "true");
+    node.dataset.hue = icon.hue !== undefined ? icon.hue : Array.from(name).reduce(function (sum, c) { return (sum * 31 + c.charCodeAt(0)) % 9973; }, 7) % HUES;
+    if (icon.kind === "drawn" && window.HuoIcon) node.appendChild(window.HuoIcon.el(icon.name));
+    else if (icon.kind === "file") {
+      var picture = document.createElement("img");
+      picture.alt = "";
+      picture.addEventListener("error", function () { node.classList.remove("is-picture"); letters(node, name, {}); });      // its file is gone
+      picture.src = "/api/chat-projects/icon?" + new URLSearchParams({ key: plain(key), path: icon.path });
+      node.classList.add("is-picture");
+      node.appendChild(picture);
+    } else letters(node, name, icon);
+    return node;
+  }
+  // A new conversation there. The server opens it with the agent the project starts with; a page that knows of none
+  // says the last one he used, and saves a second load.
+  function chat(key) {
+    var last = "";
+    try { last = localStorage.getItem("baton-chat-agent") || ""; } catch (e) { /* silent: no storage, then the server says */ }
+    return "/chat?" + (known && !(of(key).start || {}).agent && last && last !== "local" ? "agent=" + encodeURIComponent(last) + "&" : "") + "folder=" + encodeURIComponent(key);
+  }
+  function run(act) {
+    return import(script.src.replace("projects-loader.js", "projects.js")).then(act).catch(function (error) {
+      console.warn("The projects failed to load:", error && error.name);
+      window.BatonNotify.toast(script.dataset.failed, { kind: "bad" });
+    });
+  }
+  function open(view, options) { return run(function (m) { return m.open(view, options || {}); }); }
+  document.addEventListener("click", function (event) {
+    var press = event.target.closest && event.target.closest("[data-project-do]");
+    if (press) open(press.dataset.projectDo, { key: press.dataset.projectKey || "", from: press });
+  });
+  window.HuoProjects = { of: of, is: is, mark: mark, chat: chat, open: open,
+    mount: function (node) { return run(function (m) { return m.mount(node); }); },
+    take: function (all) { own = all || {}; known = true; },
+    put: function (key, one) { if (one) own[key] = one; else delete own[key]; } };
+})();

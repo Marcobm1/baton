@@ -213,7 +213,7 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             pw.expect(chat_menu_trigger).to_have_attribute("aria-expanded", "true")
             pw.expect(page.locator("[data-chat-review]")).to_be_focused()
             page.keyboard.press("ArrowDown")
-            pw.expect(page.locator("[data-to-task]")).to_be_focused()
+            pw.expect(page.locator("[data-to-task]").first).to_be_focused()
             page.keyboard.press("ArrowDown")
             pw.expect(page.locator("[data-new-worker]")).to_be_focused()
             page.keyboard.press("Escape")
@@ -401,7 +401,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
             assert box(page.locator('[data-cc-chip="goal"]'))["h"] >= 44
 
             page.locator(".chat-menu-trigger").click()
-            assert box(page.locator("[data-to-task]"))["h"] >= 44
+            assert box(page.locator("[data-to-task]").first)["h"] >= 44
             page.keyboard.press("Escape")
 
             page.locator('[data-cc-chip="goal"]').click()

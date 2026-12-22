@@ -19,6 +19,7 @@ The tables below are kept as they were counted. What was built after:
 
 - HX-88: c117, a53, b18 and the other rows of answers, in [the handoff](../huo-2-handoff.md).
 - HX-89: c13, c15, c16, c17, c18, c31, c32, c38, c39, c41, c43 (without saving a token), c53, c69, d58. Left out with the reason in the handoff: c42, c44, c45, c65.
+- HX-91: b4, b5, b7, b8, b13, b16, b21, b22, b29, b31, b32, b34. Left out with the reason in the handoff: b14, b66.
 
 ## Missing and half, most useful for Marco first
 

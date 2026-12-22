@@ -322,7 +322,8 @@ def make(desk, number=7, status=201, repo="u/demo"):
 def test_a_copy_on_the_branch_of_his_pull_request(desk, clone, monkeypatch):
     app, client, headers = desk
     data = app.state.ctx.settings.data_dir
-    monkeypatch.setattr("baton.routes.copies._prepare", lambda *a: pytest.fail("his commands would run what the pull request brings"))
+    for way in ("begin", "adopt"):
+        monkeypatch.setattr(app.state.ctx.setups, way, lambda *a, **kw: pytest.fail("his commands would run what the pull request brings"))
     assert client.post("/api/workbench/copies/pull", json={"repo": "u/demo", "number": 7}).status_code == 403
     for number, status, repo in ((3, 400, "u/demo"), (70, 404, "u/demo"), ("7", 400, "u/demo"), (7, 409, "u/other")):
         make(desk, number, status, repo)

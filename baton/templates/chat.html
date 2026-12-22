@@ -199,7 +199,19 @@
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}
-          {% if not can_chat %}
+          {% if not can_chat and active_thread and active_thread.messages %}
+          {# HX-08: the agent cannot be used now, and what was said with it can still be read. #}
+          <div class="saved-only" data-saved-thread data-steps="{{ t.saved_steps }}">
+            <div class="saved-why">
+              <p class="small">{% if not is_agent %}{{ t.m_no_config.format(path=view.config.path) }}{% elif not oc.available %}{{ t['ag_unavailable' ~ suffix] }}{% elif not oc.folders %}{{ t.ag_no_folders }}{% else %}{{ t['ag_no_models' ~ suffix] }}{% endif %} {{ t.saved_only }}</p>
+              {% if is_agent %}<div class="row-actions">
+                {% for alt in alt_agents if alt.id != 'local' %}<button type="button" class="btn ghost small" data-saved-continue="{{ alt.id }}">{{ t.saved_continue|format(alt.label) }}</button>
+                {% endfor %}
+              </div>{% endif %}
+            </div>
+            <div class="saved-log chat-log" data-saved-log></div>
+          </div>
+          {% elif not can_chat %}
           <div class="chat-setup">
             <div class="empty-state" data-empty-state="chat-setup">
               <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
@@ -360,6 +372,7 @@
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+    {% if not can_chat and active_thread %}<script src="/static/chat-saved.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}

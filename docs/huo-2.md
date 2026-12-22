@@ -125,7 +125,7 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 - [ ] Projects: board, list, map, milestones and duplicate suggestions over
   the same task IDs. Learn: contextual notes, review queue and links to
   projects. System: usage forecasts, provider health and integrations.
-- [ ] Measure long threads before virtualization, defer unused modules and
+- [x] Measure long threads before virtualization, defer unused modules and
   test reconnects. Evaluate a desktop shell only after measuring the web app.
 - Verify changing views preserves filters and task IDs, Learn can be off,
   and hidden panels do not poll. Report before/after timings with the fixture.

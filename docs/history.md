@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-07: the replay of a run, what stands out with the events it rests on, and another agent's opinion on request ([docs](docs/huo-2-handoff.md#hx-07--supervision)).
 - 2026-12-22: HX-06: the Context tab (what Huo adds to a chat, with profiles) and two answers compared without names ([docs](docs/huo-2-handoff.md#hx-06--context-and-comparison)).
 - 2026-12-22: HX-05: saved teams, what a mandate could take before approving it, and a reviewed handoff when a quota runs out ([docs](docs/huo-2-handoff.md#hx-05--team-controls)).
 - 2026-12-22: HX-33: the other pages have the chat's quiet frame ([docs](docs/design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22)).
@@ -1050,6 +1051,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-05: `teams.py`, `saved_teams`, `/preview` on the mandate form, `limit_review`.
 - 2026-12-22 (claude-code): HX-33: `pages-frame.css`, the last sheet of every page but the chat and Learn.
 - 2026-12-22 (claude-code): HX-04: `routes/work.py`, `workbench-work.js`, `fileCard` shared; read-only by design.
 - 2026-12-22 (claude-code): HX-04: `chat_work.py`, `chat_links`, `/work`, the three forms from a chat, `#work-<id>`.

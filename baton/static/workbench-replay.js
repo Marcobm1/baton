@@ -121,7 +121,8 @@ export function draw(place, {id, ask, csrf, t}) {
       const line = make("p", "rp-note is-asking", words("asking", {who: data.asking.label}));
       line.setAttribute("role", "status");
       inside.push(line);
-      wait = setTimeout(() => { if (here()) load(true); }, 2000);
+      const again = () => { if (!here()) return; if (document.hidden) document.addEventListener("visibilitychange", again, {once: true}); else load(true); };
+      wait = setTimeout(again, 2000);
     } else if (data.choices.length) {
       const form = make("form", "rp-ask"), who = make("select");
       who.setAttribute("aria-label", t("o_ask_who"));

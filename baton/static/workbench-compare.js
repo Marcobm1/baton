@@ -207,6 +207,7 @@ export function open(asked) {
   }
   async function poll() {
     if (gone || last?.state === "chosen") return;
+    if (document.hidden) { document.addEventListener("visibilitychange", poll, {once: true}); return; }
     try {
       const data = await call("/" + encodeURIComponent(id));
       if (!gone && last?.state !== "chosen") draw(data);

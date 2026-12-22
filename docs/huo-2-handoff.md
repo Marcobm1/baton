@@ -436,7 +436,32 @@ no redirect, and one reading serves five minutes.
 Not tried against the real pages (this was written where they cannot be reached). If OpenAI's page
 stops offering `api/v2/summary.json`, Codex will show the link and nothing else.
 
-Tests: `tests/test_hx08_similar.py`, `tests/test_hx08_provider_status.py`.
+**A saved chat whose agent is not there** (`chat-saved.js`). With its CLI gone, or listing no
+models, the page showed only "Choose how to chat" and the conversation could not be read. Now it is
+shown, says why it cannot go on, and offers the agents that can take it ("Continue in…", GN-166).
+
+**Measured on 2026-12-22**, with 500 conversations (one of 800 messages) and 3,000 tasks, on a
+2-core Linux machine. Once warm, the server answers every page in under 60 ms (Projects 57, Ranking
+28, Tasks 23) and a conversation in 8. In Chromium, until the page has loaded:
+
+| Page | Desktop | Phone, CPU 4 times slower |
+| --- | --- | --- |
+| New chat | 227 ms | 591 ms |
+| Chat of 800 messages | 278 ms | 1,108 ms |
+| Tasks | 126 ms | 446 ms |
+| Projects | 138 ms | 448 ms |
+
+So: no virtualization of the messages for now. HX-32 already draws only the end of a long chat
+and the rest while the page is idle; what is left on a slow phone is making 800 rows (18,000 nodes),
+and 800 messages is far from a usual chat. No desktop shell either: it would not open sooner. The
+panel's tabs, the comparison and the replay are separate files, read the first time they open.
+
+**A page nobody looks at asks for nothing:** over two minutes, 0 requests from every page
+(`tests/test_hx08_hidden_pages.py` keeps it so). The one exception is on purpose: the page of a task
+that is running keeps its stream, slower, so its tab can say when it ends.
+
+Tests: `tests/test_hx08_similar.py`, `tests/test_hx08_provider_status.py`,
+`tests/test_hx08_saved_chat.py`, `tests/test_hx08_hidden_pages.py`.
 
 ## Update protocol
 

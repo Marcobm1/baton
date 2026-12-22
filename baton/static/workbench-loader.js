@@ -111,6 +111,14 @@
       if (wide()) view.open(true); else await open("terminal");
     } catch (error) { failed(error); }
   }};
+  // HX-55: a command of an answer, written there without pressing Enter: he does.
+  window.HuoTerminal.type = async (text, run) => {
+    try {
+      const done = (await under()).type(text, run);
+      if (wide()) view.open(true); else await open("terminal");
+      return await done;
+    } catch (error) { failed(error); return "failed"; }
+  };
   terminal.addEventListener("click", () => terminals());
   document.addEventListener("keydown", event => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.code !== "KeyJ") return;

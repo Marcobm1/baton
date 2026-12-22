@@ -337,6 +337,9 @@ def clean(rel: str) -> str:
     return rel
 
 
+SAID_LINE = re.compile(r"(?:#L(\d{1,6})(?:-L?\d+)?|:(\d{1,6})(?::\d+|-\d+)?|\((\d{1,6})(?:,\d+)?\))$")
+
+
 def named(folder: Path, said: str) -> str:
     """HX-54: a path as an agent writes it (absolute, with "\\", from "./", as a link) as one of the
     page's. An absolute one out of the folder is refused; `inside` judges the rest."""
@@ -485,6 +488,29 @@ class Names:
             if len(out) >= MAX_NAMES or time.monotonic() > until:
                 break
         return out[:MAX_NAMES]
+
+    def said(self, folder: Path, text: str) -> dict[str, Any] | None:
+        """HX-55: the file an answer means with `text`: a path, a path with its line, or just a
+        name that only one file has. None when there is none."""
+        text = str(text or "").strip()
+        line = 0
+        found = SAID_LINE.search(text)
+        if found:
+            text, line = text[:found.start()], int(next(g for g in found.groups() if g))
+        try:
+            path = clean(named(folder, text))
+            target = inside(folder, path) if path else None
+        except WorkbenchError:
+            return None
+        if target is not None and target.is_dir():
+            return {"path": path.rstrip("/"), "folder": True, "line": 0}
+        if target is None or not target.is_file():
+            tail = "/" + path.lower()
+            like = [n for n in self.all(folder) if ("/" + n.lower()).endswith(tail)] if path else []
+            if len(like) != 1:
+                return None
+            path = like[0]
+        return None if secret(path) else {"path": path, "folder": False, "line": line}
 
     def search(self, folder: Path, query: str, limit: int = 40, folders: bool = False) -> list[str]:
         """Names that hold the letters of `query` in order; the closest first. A folder ends in "/"."""

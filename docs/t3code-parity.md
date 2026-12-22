@@ -16,7 +16,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | --- | --- | --- |
 | HX-53 | `@` conversations and folders, `#` pull requests, files dropped on the chat | done |
 | HX-54 | Pictures and files stay with their message; viewer with zoom and marks; any file; pictures in answers | done |
-| HX-55 | A file named in an answer or in the terminal opens in the panel; run a command of an answer; copy a table | |
+| HX-55 | A file named in an answer or in the terminal opens in the panel; run a command of an answer; copy a table | done |
 | HX-56 | Panel: rendered Markdown, HTML, CSV and PDF, syntax colours, download, hide spaces, comments on several lines, edit and save | |
 | HX-57 | Conversation names written by a model, and again on request | |
 | HX-58 | The list: snooze, put away by itself, drafts, limit and question states, new chat per project, several at once, copy link, branch or path, recent switcher, own window | |

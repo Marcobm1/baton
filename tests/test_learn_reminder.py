@@ -170,7 +170,7 @@ def test_without_learn_there_is_nothing_waiting(tmp_path):
     app = web.create_app(Settings(data_dir=tmp_path, self_update=False, telegram_bot_token="dummy-token",
                                   telegram_chat_id="1"))
     assert waiting(app.state.ctx) is None
-    page = TestClient(app).get("/machines").text
+    page = TestClient(app).get("/settings").text
     assert 'name="chats"' in page and 'name="learn_at"' not in page
 
 

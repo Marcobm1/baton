@@ -14,6 +14,7 @@ colours stay: they are Huo's own, chosen by him.
 | HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | Done |
 | HX-72 | Search inside the files | Search project contents | Done |
 | HX-25 | "/" for commands and "@" for files in the message | Composer menus | Done |
+| HX-65 | Branches, commits, any earlier turn, another base | Branch picker, Diff sources | Done |
 
 ## The panel (HX-20)
 
@@ -21,7 +22,7 @@ The button at the top of the chat (Ctrl+Alt+B) opens it and says how many lines 
 1100 px it sits beside the conversation, with a width he drags and that is kept; below that it is
 a sheet from the right. Its tabs, the active one and the view are kept on the device.
 
-- **Changes.** Not committed yet, or the whole branch since it left the main one. A file opens to
+- **Changes.** Not committed yet, turn by turn, the whole branch, or its commits (HX-65). A file opens to
   its lines, in one or two columns. It refreshes when the agent ends a step or its turn, and keeps
   what he had open. Pressing a line number writes a comment: it goes to the message as
   `file:line`, the line and what he says, and he sends it.
@@ -92,7 +93,7 @@ The files stay, with the reason said, when the folder has no repository, is on a
 over 100 MB of new files, or its git config would make git run a command; and for a message that
 joined a turn already running. If the files change while he decides, he is asked again.
 
-Changes has "Latest turn" with the same pictures. Code: `baton/checkpoints.py`, the `rewind` routes
+Changes shows any turn with the same pictures (HX-65). Code: `baton/checkpoints.py`, the `rewind` routes
 in `baton/routes/chat.py`, `editFrom` in `agents-chat.js`. Tests: `tests/test_hx22_go_back.py`.
 
 ## The Git button (HX-21)
@@ -129,6 +130,48 @@ the same name, never forced, through the computer's hook (agent-guard). No other
 Code: `baton/git_actions.py`, `baton/commit_writer.py`, `GET` and `POST /api/workbench/git`,
 `static/workbench-git.js`. Tests: `tests/test_hx21_git_actions.py`. Not tried yet: his GitHub
 login on Windows and a real model writing the message.
+
+## Branches, commits and turns (HX-65)
+
+**The list of branches** opens from the branch of a new conversation, the composer's options, the card,
+the panel, "/branch" or Ctrl+Shift+G. The current one and the main one go first, then his by date, then
+those only GitHub has, each with how far it is from GitHub (↑ to push, ↓ to pull). A press switches; a name
+that is no branch yet is created from here. The "…" of each has: switch, a new branch from it, a copy
+apart, compare, copy its name, delete. "Fetch from GitHub" asks it now and takes out the ones that are no
+longer there; the fetch the panel makes by itself takes nothing out.
+
+- **A switch never loses anything.** There is no `--force`, `reset` or `clean`. Changes that do not get in
+  the way come along, and it says how many. It stays where it is, and says why, when a file that is not in
+  a commit would be written over (one git ignores too: git alone replaces a `.env` without a word), when
+  commits are on no branch, when a merge is half done, when the branch is open in a task, when an agent is
+  working in that folder, and in the folder Huo itself runs from. It offers to commit first or a copy apart.
+- **Nothing of the repository runs:** the same `git_actions.check()` as a commit (filters, aliases and the
+  rest are refused), and its hooks, `post-checkout` included, do not run.
+- **Delete** is only for a branch whose commits are all in the main one, on this computer, after a question,
+  with Undo. A branch merged by "squash" has commits the main one lacks, so it stays.
+
+**A copy apart** (HX-39) can start from any branch or commit and take the name he writes. From "Work on it in
+a copy apart" it takes the branch's own name, so a push goes to that branch.
+
+**Changes** has four views:
+
+- *Uncommitted*, as before.
+- *Turn by turn*: any turn of the conversation, with arrows and a list, and "go back to before this turn",
+  which is the question of "Edit from here" (HX-22) with all its safeguards. Each message has the same button.
+- *Whole branch*: since it left the main one, or another branch or commit he picks. The view's menu leaves
+  out what is not in a commit, or adds what only the other side has.
+- *Commits*: a hundred at a time, with a search in the message, the author and the ID (the last 20,000). One
+  opens in the same viewer, against its first parent.
+
+A file that git does not follow and the other side has is compared with it (`workbench._known`): it used to
+show as deleted and new at once while a turn was running.
+
+Differences with T3 Code: it switches to the worktree a branch is open in, and Huo offers a copy; it fetches
+"start from remote" with a switch, and here GitHub's version is a row of its own; checking out a pull request
+from the same list is HX-67.
+
+Code: `baton/branches.py`, `GET` and `POST /api/workbench/branches`, `GET /api/workbench/commits` and `/turns`,
+`static/branches.js`, `static/workbench-history.js`. Tests: `tests/test_hx65_branches.py`.
 
 ## The terminal (HX-23, HX-71)
 

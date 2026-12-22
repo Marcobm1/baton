@@ -289,6 +289,13 @@
 .copy-choice .icon { width: 14px; height: 14px; } .copy-choice label:hover span { color: var(--ink); } .copy-choice input:checked + span { background: var(--row-hover); color: var(--ink); }
 .copy-choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .empty-place p { max-width: 30rem; margin: 0; text-align: center; text-wrap: balance; } .empty-place .copy-drop { min-height: 32px; padding: 0 .6rem; border: 0; background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); text-decoration: underline; text-underline-offset: .22em; } .empty-place .copy-drop:hover { color: var(--bad); }
+/* HX-65: where a copy starts, and the name of its branch. */
+.copy-from { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; max-width: 100%; } .copy-from[hidden] { display: none; }
+.copy-start, .copy-name { min-width: 0; min-height: 32px; height: 32px; padding: 0 .6rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: var(--ink); font: 400 var(--fs-sm)/1.4 var(--sans); }
+.copy-start { display: inline-flex; align-items: center; gap: .4rem; max-width: 16rem; } .copy-start:is(:hover, [aria-expanded="true"]) { background: var(--row-hover); filter: none; }
+.copy-start span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .copy-start .icon { flex: none; width: 14px; height: 14px; color: var(--muted); } .copy-start .icon:last-child { width: 11px; height: 11px; }
+.copy-name { width: 12rem; }
+@media (max-width: 899px) { .copy-from { flex-direction: column; align-items: stretch; width: min(19rem, 100%); } .copy-start, .copy-name { width: 100%; max-width: none; height: 44px; font-size: var(--fs-field); } .copy-start span { flex: 1; text-align: left; } }
 @media (max-width: 899px) { .copy-choice span, .empty-place .copy-drop { min-height: 44px; } .copy-choice span { padding: 0 1rem; } }
 
 /* HX-40: open in the editor, with the other editors one press away. */

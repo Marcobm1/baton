@@ -673,7 +673,12 @@
     }
   });
   function syncHeaderContext(info) {
-    var opt = folderSel && folderSel.options[folderSel.selectedIndex];
+    var opt = folderSel && folderSel.options[folderSel.selectedIndex], on = (opt && opt.dataset.branch) || "";
+    root.classList.toggle("has-git", !!on);
+    if (branchChip) {
+      branchChip.hidden = !on;
+      branchChip.replaceChildren(window.HuoIcon.el("branch"), el("span", "cc-chip-label", on));
+    }
     if (info && info.folder) {
       var matched = Array.from((folderSel && folderSel.options) || []).find(function (o) {
         return o.value === info.folder || o.dataset.label === info.folder || o.textContent === info.folder;
@@ -693,14 +698,24 @@
   var composer = null;
   function syncComposer() { if (composer) composer.sync(); }
   // HX-15: a new chat says where it will run, in its title, and that word changes it.
-  var whereBtn = $("[data-empty-folder]"), whereBranch = $("[data-empty-branch]");
+  var whereBtn = $("[data-empty-folder]"), whereBranch = $("[data-empty-branch]"), branchChip = $("[data-branch-chip]");
   function sayWhere() {
     if (!whereBtn) return;
     var option = folderSel.options[folderSel.selectedIndex], branch = option ? option.dataset.branch : "";
     whereBtn.replaceChildren(el("span", "", shortFolder(folderSel)), window.HuoIcon.el("down"));
     whereBranch.hidden = !branch;
-    whereBranch.replaceChildren(window.HuoIcon.el("branch"), " " + (branch || ""));
+    whereBranch.replaceChildren(window.HuoIcon.el("branch"), " " + (branch || ""), window.HuoIcon.el("down"));
   }
+  // HX-65: the folder is on another branch: he changed it here, or the agent did.
+  document.addEventListener("huo:branch", function (ev) {
+    var option = Array.from(folderSel.options).find(function (o) { return o.value === ev.detail.folder; });
+    if (!option) return;
+    option.dataset.branch = ev.detail.branch;
+    sayWhere(); syncHeaderContext(); syncComposer();
+    if (window.HuoCopy) window.HuoCopy.show();
+    sidebar.refresh(threadId);
+    if (ev.detail.moved) folderMoved();
+  });
   if (whereBtn) {
     folderSel.addEventListener("change", sayWhere);
     whereBtn.addEventListener("click", function (ev) {
@@ -978,6 +993,14 @@
       back.setAttribute("data-msg-rewind", "");
       back.addEventListener("click", function () { editFrom(box, saved, back, files); });
       meta.appendChild(back);
+      var seen = BC.answerAction("diff", T.turn_changes);        // HX-65
+      seen.setAttribute("data-msg-changes", "");
+      seen.addEventListener("click", function () {
+        messageId(box, saved).then(function (id) { window.HuoPanel.open("changes", { message: Number(id) }); })
+          .catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+      });
+      meta.appendChild(seen);
+      sentHere.push({ box: box, saved: saved, files: files });
       var two = BC.answerAction("columns", T.cmp_btn);
       two.setAttribute("data-msg-compare", "");
       two.addEventListener("click", function () {
@@ -992,6 +1015,19 @@
   // ------------------------------------------------------ edit from here (HX-22)
   // The chat goes on from before one of his messages, whose text returns to the box. What it
   // would do to the files is asked first and shown by name; nothing changes before he picks.
+  var sentHere = [];
+  // HX-65: the same from the panel's list of turns, by the message's id.
+  window.HuoRewind = function (id, opener) {
+    api("/api/chat-threads/" + encodeURIComponent(threadId), null, "GET").then(function (th) {
+      var saved = (th.messages || []).filter(function (m) { return m.role === "user" && (!m.meta || m.meta === "goal"); });
+      var own = Array.from(log.querySelectorAll(".msg-user:not(.msg-auto)"));
+      var at = saved.findIndex(function (m) { return m.id === id; }), box = at < 0 ? null : own[own.length - (saved.length - at)];
+      var one = sentHere.find(function (each) { return each.box === box; });
+      if (!one || String(saved[at].content).trim() !== String(one.saved).trim()) throw new Error(T.error);
+      box.dataset.messageId = String(id);
+      editFrom(box, one.saved, opener, one.files);
+    }).catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+  };
   function messageId(box, shown) {
     if (box.dataset.messageId) return Promise.resolve(box.dataset.messageId);
     // A message of this visit has no id on the page: find it by its place from the end.
@@ -1600,6 +1636,7 @@
     toolsView.clear();
     helpers.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
+    sentHere = [];
     scroller.release();
     empty.hidden = false;
     sayWhere();

@@ -5,8 +5,8 @@ T3 Code gives a thread its own git worktree. Huo makes a clone of his clone inst
 from the container where Confirm runs. A clone is whole by itself, and nothing done in it (a
 reset, a deleted branch) can reach his folder.
 
-- It starts from the commit his folder is on, in a branch of its own (`huo/...`). What he has not
-  committed stays in his folder. Files are copied, never hard-linked.
+- It starts from the commit his folder is on, or from the branch he picks (HX-65), in a branch of its
+  own (`huo/...`, or the name he gives). What he has not committed stays in his folder. Files are copied, never hard-linked.
 - `origin` is GitHub's address, and `origin/*` what his clone knew of it, so Changes, the Git button
   and the agents' `git push` work as in his folder.
 - Its key is `owner/repo@id`: `agents.repo_key` gives the repository back for whatever belongs to it
@@ -26,7 +26,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from . import db, workbench, worktree
+from . import branches, db, workbench, worktree
 
 _log = logging.getLogger(__name__)
 
@@ -102,7 +102,8 @@ def _without_password(url: str) -> str:
     return url
 
 
-def create(data_dir: Path, repo: str, source: Path, hint: str = "") -> dict[str, Any]:
+def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str = "", name: str = "") -> dict[str, Any]:
+    """`start` is a branch of `branches.every()` or a commit; without it, where his folder is."""
     if not _REPO.match(repo):
         raise CopyError("repo", 400)
     if len(every(data_dir)) >= MAX_COPIES:
@@ -111,7 +112,15 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "") -> dict[str,
     final, branch = path_of(data_dir, repo, id_), branch_name(hint, id_)
     target = final.with_name(final.name + MAKING)
     try:
-        start = _git(source, "rev-parse", "--verify", "--quiet", "HEAD^{commit}", ok=(0, 1))
+        try:
+            start = branches.resolve(source, start) if start else workbench.head(source)
+            if start and name:
+                branch = branches.valid(source, name)
+                branches.free(source, branch, start, apart=True)
+        except workbench.WorkbenchError as exc:
+            if exc.key not in ("no_branch", "branch_name", "branch_taken"):
+                raise
+            raise CopyError(exc.key, exc.status) from exc
         if not start:
             raise CopyError("empty")
         sizes = dict(line.split(": ", 1) for line in _git(source, "count-objects", "-v").splitlines() if ": " in line)

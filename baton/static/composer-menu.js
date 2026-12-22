@@ -28,6 +28,7 @@
     ["notes", "notas", "edit", press('[data-cc-chip="notes"]')],
     ["resume", "retomar session sesion", "undo", press('[data-cc-chip="resume"]')],
     ["changes", "cambios diff git commit push pr", "diff", () => window.HuoPanel && {click: () => window.HuoPanel.open("changes")}],
+    ["branch", "rama ramas branches switch checkout crear", "branch", press("[data-branch-chip]:not([hidden])")],                    // HX-65
     ["work", "trabajo tareas workers debate equipo tasks", "tasks", () => window.HuoPanel && {click: () => window.HuoPanel.open("work")}],
     ["context", "contexto notas perfil profile notes", "layers", () => window.HuoPanel && {click: () => window.HuoPanel.open("context")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],

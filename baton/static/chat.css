@@ -1042,10 +1042,14 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .empty-where span { text-decoration: underline 2px color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: .22em; }
 .empty-where:hover span { text-decoration-color: var(--accent); }
 .empty-where .icon { flex: none; width: .7em; height: .7em; }
-.empty-branch { display: inline-flex; align-items: center; gap: .3rem; margin: 0; font-family: var(--mono); }
-.empty-branch[hidden] { display: none; }
-.empty-branch .icon { width: .9rem; height: .9rem; }
-@media (pointer: coarse) { .empty-title .empty-where { min-height: 44px; } }
+.empty-branch { display: inline-flex; align-items: center; gap: .3rem; margin: 0; padding: .15rem .5rem; border: 0; border-radius: var(--radius-sm); background: none; font-family: var(--mono); font-weight: 400; max-width: 100%; overflow-wrap: anywhere; }
+.empty-branch[hidden], .is-copying > .empty-branch { display: none; }
+.empty-branch:is(:hover, [aria-expanded="true"]) { background: var(--panel-2); color: var(--ink); filter: none; }
+.empty-branch .icon { flex: none; width: .9rem; height: .9rem; } .empty-branch .icon:last-child { width: .7rem; height: .7rem; }
+@media (pointer: coarse) { .empty-title .empty-where, .empty-branch { min-height: 44px; } }
+/* HX-65: what a turn changed only means something where there is git. */
+[data-agents]:not(.has-git) [data-msg-changes] { display: none; }
+.cc-branch { max-width: 15rem; } .cc-branch .icon { flex: none; width: .95rem; height: .95rem; } .cc-branch .cc-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* HX-16: the browser skips drawing the answers that are off screen. It opens a long chat in half
    the time. The last two are always drawn: the end of the chat is where he reads and where the

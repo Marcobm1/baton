@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-59: Huo itself tells him, also closed: encrypted for each device; a sound, the count on the icon; the PC stays awake for chats
 - 2026-12-22: HX-62: each conversation asks everything (as before), everything but editing, or only what the agent's own reviewer doubts; a card can allow a command or a program for that conversation, with a way back; pictures and files in an answer to a question
 - 2026-12-22: HX-86: pictures and files attached to a chat in Confirm or All permissions reach the agent; before, it was given a path of this computer that its container does not have
 - 2026-12-22: HX-71: the terminal: several together, find, clear, names, text size, a question before pasting several lines, and which shell opens
@@ -1098,6 +1099,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-56: `file_views.py`, `workbench-views.js`, `frame.js`
 - 2026-12-22 (claude-code): HX-62: What each conversation asks him (HX-62)
 - 2026-12-22 (claude-code): HX-86: Attached files reach an agent in its container (HX-86)
 - 2026-12-22 (claude-code): HX-71: workbench-screen.js, workbench-terminal.js, terminals.py, one stream for all, addon-search 0.16.0

@@ -197,9 +197,30 @@ class Checkpoints:
         with db.connect(self.data_dir) as conn:
             return [dict(r) for r in conn.execute("SELECT * FROM chat_turns WHERE thread_id = ? ORDER BY id", (thread_id,))]
 
-    def last(self, thread_id: str) -> dict[str, Any] | None:
-        """The latest turn with a picture, for "Latest turn" in the panel's Changes."""
-        return next((t for t in reversed(self.turns(thread_id)) if t["before"]), None)
+    def pair(self, thread_id: str, turn: int = 0) -> tuple[str, str] | None:
+        """The folder before and after a turn (the latest with a picture without `turn`). After is
+        "" while it runs, which is the folder as it is now, and the next turn's start if its own
+        picture could not be taken, as in `plan()`."""
+        turns = self.turns(thread_id)
+        at = next((i for i in range(len(turns) - 1, -1, -1) if turns[i]["before"] and turn in (0, turns[i]["id"])), None)
+        if at is None:
+            return None
+        return turns[at]["before"], turns[at]["after"] or next((t["before"] for t in turns[at + 1:] if t["before"]), "")
+
+    def listed(self, thread: dict[str, Any]) -> list[dict[str, Any]]:
+        """HX-65: every turn, the latest first, with the message that started it. `message` is what
+        "Edit from here" takes; without a picture (`saved`) there is nothing to compare."""
+        turns, own = self.turns(thread["id"]), [m for m in thread.get("messages") or [] if m.get("role") == "user"]
+        out = []
+        for i, turn in enumerate(turns):
+            until = turns[i + 1]["started_at"] if i + 1 < len(turns) else float("inf")
+            said = [m for m in own if turn["started_at"] <= m["created_at"] < until]     # one may have joined it later
+            asked: dict[str, Any] = said[0] if said else {}
+            his = asked.get("meta") in ("", None, "goal")            # not one Huo wrote for a goal
+            text = next((line.strip() for line in str(asked.get("content") or "").splitlines() if line.strip()), "") if his else ""
+            out.append({"id": turn["id"], "n": i + 1, "at": turn["started_at"], "message": asked.get("id") if his else None, "messages": [m.get("id") for m in said],
+                        "text": text[:200], "saved": bool(turn["before"])})
+        return out[::-1]
 
     def from_message(self, thread: dict[str, Any], message_id: int) -> list[dict[str, Any]]:
         """The turns to undo to be before one of his messages: the one it started and the later.

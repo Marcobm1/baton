@@ -182,13 +182,16 @@ def _said(exc: WorkbenchError) -> WorkbenchError:
     return WorkbenchError(exc.key, exc.status, scrub(text)[-300:])
 
 
-def _write(folder: Path, args: list[str], **kw: Any) -> str:
+def refused(exc: WorkbenchError) -> Exception:
+    """What to raise for it: a lock is tried again (`run_locked`)."""
+    return GitLockError(exc.detail) if is_lock_error(exc.detail) else _said(exc)
+
+
+def write(folder: Path, args: list[str], **kw: Any) -> str:
     try:
         return git(folder, args, **kw)
     except WorkbenchError as exc:
-        if is_lock_error(exc.detail):
-            raise GitLockError(exc.detail) from exc
-        raise _said(exc) from exc
+        raise refused(exc) from exc
 
 
 def _network(folder: Path, args: list[str]) -> str:
@@ -199,7 +202,7 @@ def _network(folder: Path, args: list[str]) -> str:
     hooks = _global_hooks()
     if hooks:
         args = ["-c", f"core.hooksPath={hooks}", *args]
-    return _write(folder, args, env=env, timeout=NETWORK_TIMEOUT)
+    return write(folder, args, env=env, timeout=NETWORK_TIMEOUT)
 
 
 def refused_files(paths: Iterable[str]) -> list[str]:
@@ -228,8 +231,8 @@ def commit(folder: Path, paths: list[str], message: str) -> dict[str, str]:
         raise WorkbenchError("no_message")
     names = {"data": "\0".join(paths), "env": {"GIT_LITERAL_PATHSPECS": "1"}, "timeout": 120.0}
     from_input = ["--pathspec-from-file=-", "--pathspec-file-nul"]
-    _write(folder, ["add", "-A", *from_input], **names)
-    _write(folder, ["commit", "-q", "--only", "--cleanup=whitespace", "-m", message, *from_input], **names)
+    write(folder, ["add", "-A", *from_input], **names)
+    write(folder, ["commit", "-q", "--only", "--cleanup=whitespace", "-m", message, *from_input], **names)
     return {"commit": git(folder, ["rev-parse", "--short", "HEAD"]).strip(), "subject": message.splitlines()[0]}
 
 
@@ -248,8 +251,9 @@ def push(folder: Path) -> None:
         raise
 
 
-def fetch(folder: Path) -> None:
-    _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", "origin",
+def fetch(folder: Path, prune: bool = False) -> None:
+    """With `prune`, the branches that are no longer on GitHub leave the list too (HX-65)."""
+    _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", *(["--prune"] if prune else []), "origin",
                       "+refs/heads/*:refs/remotes/origin/*"])
 
 
@@ -259,7 +263,7 @@ def pull(folder: Path) -> None:
     if not branch:
         raise WorkbenchError("detached", 409)
     fetch(folder)
-    _write(folder, ["merge", "-q", "--ff-only", f"refs/remotes/origin/{branch}"], timeout=120.0)
+    write(folder, ["merge", "-q", "--ff-only", f"refs/remotes/origin/{branch}"], timeout=120.0)
 
 
 def slug(text: str) -> str:
@@ -276,7 +280,7 @@ def new_branch(folder: Path, subject: str) -> str:
     while _exists(folder, f"refs/heads/{name}") or _exists(folder, f"refs/remotes/origin/{name}"):
         n += 1
         name = f"{base}-{n}"
-    _write(folder, ["switch", "-q", "-c", name], timeout=120.0)
+    write(folder, ["switch", "-q", "-c", name], timeout=120.0)
     return name
 
 
@@ -290,6 +294,30 @@ class Actions:
     def doing(self, folder: Path) -> str:
         return self._doing.get(str(folder), "")
 
+    def _take(self, place: str, step: str) -> None:
+        with self._lock:
+            if place in self._doing:
+                raise WorkbenchError("working", 409)
+            self._doing[place] = step
+
+    def _leave(self, place: str) -> None:
+        with self._lock:
+            self._doing.pop(place, None)
+
+    def alone(self, folder: Path, step: str, fn: Callable[[], Any]) -> Any:
+        """HX-65: one write of another module, after the checks the actions here have."""
+        self._take(str(folder), step)
+        try:
+            check(folder)
+            if state(folder)["stopped"]:
+                raise WorkbenchError("stopped", 409)
+            return run_locked(_git_dir(folder, "--git-common-dir").parent, fn)
+        except (GitLockError, GitLockTimeout) as exc:
+            log.warning("Git actions: %s stopped, git is in use (%s)", step, type(exc).__name__)
+            raise WorkbenchError("locked", 409) from exc
+        finally:
+            self._leave(str(folder))
+
     def run(self, folder: Path, key: str, action: str, *, paths: list[str], message: str, branch: bool,
             write_message: Callable[[Path, list[str]], str],
             open_pull: Callable[[Path], dict[str, Any]]) -> dict[str, Any]:
@@ -298,10 +326,7 @@ class Actions:
         if steps is None:
             raise WorkbenchError("path")
         place = str(folder)
-        with self._lock:
-            if place in self._doing:
-                raise WorkbenchError("working", 409)
-            self._doing[place] = steps[0]
+        self._take(place, steps[0])
         done: dict[str, Any] = {"done": []}
 
         def step(name: str, fn: Callable[[], Any]) -> Any:
@@ -343,6 +368,5 @@ class Actions:
             log.info("Git actions: %s stopped at %s (%s)", action, self._doing.get(place), exc.key)
             done["error"] = exc
         finally:
-            with self._lock:
-                self._doing.pop(place, None)
+            self._leave(place)
         return done

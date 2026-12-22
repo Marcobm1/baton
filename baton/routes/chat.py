@@ -608,7 +608,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "ctx_send_cancel", "ctx_send_help")},
             # GN-164: "Fork from here" and "Ask aside".
             **{key: t[key] for key in (
-                "rw_btn", "rw_title", "rw_body", "rw_only", "rw_files", "rw_back", "rw_removed", "rw_kept", "rw_same",
+                "rw_btn", "turn_changes", "rw_title", "rw_body", "rw_only", "rw_files", "rw_back", "rw_removed", "rw_kept", "rw_same",
                 "rw_cancel", "rw_loading", "rw_more", "rw_done", "rw_done_files", "rw_done_one", "rw_undone", "rw_link", "rw_first",
                 "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked", "ag_helper_woke",
                 "aside_menu", "aside_title", "aside_help", "aside_placeholder", "aside_send", "aside_add",

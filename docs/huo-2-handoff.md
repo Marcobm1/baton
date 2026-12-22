@@ -942,6 +942,24 @@ Not seen on Windows yet: npm by `npm-cli.js`, `held_open` on real processes, `ag
 
 Tests: `tests/test_hx74_agents.py`.
 
+## HX-65 | Branches, commits, any earlier turn and another base
+
+Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commits-and-turns-hx-65).
+
+- **One list of branches** (`static/branches.js`, `HuoBranches.open(button, …)`): any button with `data-branches` opens it, and with `pick` it only
+  chooses (where a copy starts, what to compare with). When the folder's branch changes, here or by the agent, `huo:branch` tells the page.
+- **`baton/branches.py`** does the git: `every`, `switch`, `create`, `delete`, `commits`, `commit`, `against`. A new write goes through
+  `git_actions.Actions.alone()`, which has the checks of a commit. A branch of the list is always named in full (`refs/heads/…`).
+- **A switch never forces**, and `--no-overwrite-ignore` is there on purpose: git replaces an ignored file (a `.env`) without a word. The route
+  also refuses with an agent at work in the folder, and in the folder Huo runs from (`own_home`). `ways` in a refusal are the buttons it offers.
+- **Changes** takes `scope` and `at` (`Compared` in `routes/workbench.py`): `turn` + a turn's id, `commit` + an ID, `branch` + the other side,
+  with `exact` and `committed`. `Checkpoints.pair()` and `listed()` give the turns; going back is HX-22's own question (`HuoRewind`).
+- **Fixed on the way:** while a turn ran, a file git does not follow yet showed as deleted and new (`workbench._known`).
+- Left out: checking out a pull request from the list (HX-67), deleting a branch on GitHub (HX-66), tidying squash-merged branches (their commits are
+  not in the main one, so nothing says they are safe), names with a prefix of his (HX-68), and commits by file.
+- Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
+- Tests: `tests/test_hx65_branches.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -300,13 +300,18 @@
               {# HX-15: where it will run is part of the question; pressing it changes it. #}
               {% set before, after = t.empty_chat_where.split('{folder}') %}
               <h3 class="empty-title">{{ before }}<button type="button" class="empty-where" data-empty-folder title="{{ t.empty_chat_change }}">…</button>{{ after }}</h3>
-              <p class="empty-branch small muted" data-empty-branch hidden></p>
+              <button type="button" class="empty-branch small muted" data-empty-branch data-branches aria-haspopup="dialog" aria-expanded="false" title="{{ t.wb_cmd_branch }}" hidden></button>
               {% if can_chat %}
               {# HX-39: his folder, or a copy of the repository for this conversation alone. #}
               <div class="empty-place" data-empty-place hidden>
                 <div class="copy-choice" role="radiogroup" aria-label="{{ t.wb_copy_where }}" data-copy-choice>
                   <label><input type="radio" name="huo-place" value="folder" checked><span>{{ icon('folder') }}{{ t.wb_copy_mine }}</span></label>
                   <label><input type="radio" name="huo-place" value="copy"><span>{{ icon('foldergit') }}{{ t.wb_copy_apart }}</span></label>
+                </div>
+                {# HX-65: the branch it starts from and the name of its own. #}
+                <div class="copy-from" data-copy-base hidden>
+                  <button type="button" class="copy-start" data-copy-start aria-haspopup="dialog" aria-expanded="false" title="{{ t.wb_copy_start }}">{{ icon('branch') }}<span></span>{{ icon('down') }}</button>
+                  <input class="copy-name" data-copy-name maxlength="200" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="{{ t.wb_copy_auto }}" aria-label="{{ t.wb_copy_branch }}" title="{{ t.wb_copy_branch }}">
                 </div>
                 <p class="small muted" data-copy-why hidden></p>
                 <button type="button" class="copy-drop" data-copy-delete hidden>{{ t.wb_copy_delete }}…</button>
@@ -376,6 +381,7 @@
             <div id="chat-options" class="chat-options">
                 <button type="button" class="cc-chip" data-more-ways aria-haspopup="menu" aria-expanded="false" title="{{ t.more_ways }}">{{ icon('send') }}<span class="cc-chip-label">{{ t.more_ways }}</span></button>
                 {% if is_agent %}
+                <button type="button" class="cc-chip cc-branch" data-branch-chip data-branches aria-haspopup="dialog" aria-expanded="false" title="{{ t.wb_cmd_branch }}" hidden></button>
                 {# TL-20: what is left of this chat's quota; filled by the page from /api/chat-quota. #}
                 <a class="cc-chip cc-quota" href="/quotas" data-quota-chip hidden></a>
                 <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>

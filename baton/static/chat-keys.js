@@ -61,6 +61,8 @@
     ["write", "mode", ["Shift", "Tab"], null, null],
     ["write", "stop", ["Esc"], null, null],
     ["panel", "changes", ["Ctrl", "D"], ctrl("KeyD"), tab("changes")],
+    ["panel", "branch", ["Ctrl", "Shift", "G"], ctrl("KeyG", true), { can: function () { return Boolean(window.HuoBranches && document.querySelector("[data-branch-chip]:not([hidden])")); },
+      run: function () { window.HuoBranches.open(document.querySelector("[data-branch-chip]")); } }],
     ["panel", "files", ["Ctrl", "P"], ctrl("KeyP"), tab("files", function () {
       var box = shown("#workbench .wb-search");
       if (box) { box.focus(); box.select(); }

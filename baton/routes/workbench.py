@@ -1,8 +1,8 @@
 """HX-20: the chat's side panel asks here for the folder's changes and files.
 
 The page names a folder by its key, one of `ctx.chat_folders()`; a path of the disk never
-comes from it. Only `POST …/git` writes (HX-21: commit, push, pull, pull request), and every
-answer is for the owner's session (the read-only tokens have their own short list of paths).
+comes from it. Only the `POST` ones write (HX-21: commit, push, pull, pull request; HX-65: switch,
+make and delete a branch), and every answer is for the owner's session (the read-only tokens have their own short list of paths).
 """
 
 from __future__ import annotations
@@ -10,16 +10,18 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import os
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import chat_commands, chat_mentions, file_views, git_actions, same_computer, text_search, workbench
-from ..agent_chat import CHAT_AGENTS
+from .. import branches, chat_commands, chat_mentions, file_views, git_actions, same_computer, text_search, workbench
+from ..agent_chat import CHAT_AGENTS, helpers_running
 from ..agents import repo_key
 from ..chat_history import text_pattern
 from ..commit_writer import Writer
@@ -35,7 +37,7 @@ actions = git_actions.Actions()
 
 FOLDER = Query("", max_length=300)
 PATH = Query("", max_length=1000)
-SCOPES = ("working", "branch", "turn")
+SCOPES = ("working", "branch", "turn", "commit")
 
 
 async def folder_of(ctx: AppContext, key: str) -> Path:
@@ -63,16 +65,39 @@ def private(data: Any) -> JSONResponse:
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
 
-async def _scope(ctx: AppContext, scope: str, thread: str) -> tuple[str, str, str]:
-    """(scope, base, to) for the readers: the latest turn of a chat is two pictures (HX-22)."""
-    if scope not in SCOPES:
+@dataclass
+class Compared:
+    """What Changes compares: `at` is the turn, the commit, or the branch or commit he chose as the
+    other side (HX-65); without it, the latest turn and the main branch."""
+
+    scope: str = "working"
+    thread: str = ""
+    at: str = Query("", max_length=300)
+    exact: bool = False
+    committed: bool = False
+
+
+COMPARED = Depends(Compared)
+
+
+async def _pair(ctx: AppContext, folder: Path, asked: Compared) -> tuple[str, str, dict[str, Any]]:
+    """(base, to, what the answer adds) for the readers. No base: they work it out."""
+    if asked.scope not in SCOPES:
         raise HTTPException(400, ctx.t["wb_err_path"])
-    if scope != "turn":
-        return scope, "", ""
-    turn = await asyncio.to_thread(ctx.checkpoints.last, thread) if thread else None
-    if turn is None:
-        raise HTTPException(404, ctx.t["wb_err_turn"])
-    return scope, turn["before"], turn["after"]
+    if asked.scope == "turn":
+        if asked.at and not asked.at.isdecimal():
+            raise HTTPException(404, ctx.t["wb_err_turn"])
+        pair = await asyncio.to_thread(ctx.checkpoints.pair, asked.thread, int(asked.at or 0)) if asked.thread else None
+        if pair is None:
+            raise HTTPException(404, ctx.t["wb_err_turn"])
+        return *pair, {}
+    if asked.scope == "commit":
+        found = await answer(ctx, branches.commit, folder, asked.at)
+        return found["base"], found["sha"], {"commit": found}
+    if asked.scope == "branch" and workbench.is_repo(folder):
+        base, to, name = await answer(ctx, lambda: branches.against(folder, asked.at, exact=asked.exact, committed=asked.committed))
+        return base, to, {"base": name}
+    return "", "", {}
 
 
 @router.get("/api/workbench/editor")
@@ -86,9 +111,12 @@ async def editor_path(request: Request, folder: str = FOLDER, path: str = Query(
 
 
 @router.get("/api/workbench/changes")
-async def changes(folder: str = FOLDER, scope: str = "working", thread: str = "", spaces: bool = True, ctx: AppContext = CTX):
-    path, over = await folder_of(ctx, folder), await _scope(ctx, scope, thread)
-    return private(await answer(ctx, lambda: workbench.changes(path, *over, spaces=spaces)))
+async def changes(folder: str = FOLDER, asked: Compared = COMPARED, spaces: bool = True, ctx: AppContext = CTX):
+    path = await folder_of(ctx, folder)
+    base, to, more = await _pair(ctx, path, asked)
+    if asked.scope == "branch" and asked.at:
+        more["main"] = await answer(ctx, workbench.main_branch, path)          # to go back to it
+    return private({**await answer(ctx, lambda: workbench.changes(path, asked.scope, base, to, spaces=spaces)), **more})
 
 
 @router.get("/api/workbench/git-lines")
@@ -116,10 +144,17 @@ async def git_lines_answer(request: Request, ctx: AppContext = CTX):
 
 
 @router.get("/api/workbench/patch")
-async def patch(folder: str = FOLDER, path: str = PATH, scope: str = "working", thread: str = "",
-                spaces: bool = True, ctx: AppContext = CTX):
-    where, over = await folder_of(ctx, folder), await _scope(ctx, scope, thread)
-    return private(await answer(ctx, lambda: workbench.patch(where, path, *over, spaces=spaces)))
+async def patch(folder: str = FOLDER, path: str = PATH, asked: Compared = COMPARED, spaces: bool = True, ctx: AppContext = CTX):
+    where = await folder_of(ctx, folder)
+    base, to, _more = await _pair(ctx, where, asked)
+    return private(await answer(ctx, lambda: workbench.patch(where, path, asked.scope, base, to, spaces=spaces)))
+
+
+@router.get("/api/workbench/turns")
+async def turns(thread: str = Query("", max_length=100), ctx: AppContext = CTX):
+    """HX-65: the turns of a conversation, to see what each one changed."""
+    found = await asyncio.to_thread(ctx.chat_history.get_thread, thread) if thread else None
+    return private({"turns": await asyncio.to_thread(ctx.checkpoints.listed, found) if found else []})
 
 
 @router.get("/api/workbench/files")
@@ -287,7 +322,7 @@ async def git_action(request: Request, ctx: AppContext = CTX):
         known, reason = [], ""
         try:
             await asyncio.to_thread(git_actions.check, path, key, True)
-            await asyncio.to_thread(git_actions.fetch, path)
+            await asyncio.to_thread(git_actions.fetch, path, body.get("prune") is True)
             known = ["fetch"]
         except WorkbenchError as exc:
             log.info("Git actions: nothing was fetched (%s)", exc.key)
@@ -320,3 +355,69 @@ async def git_action(request: Request, ctx: AppContext = CTX):
         done["detail"] = error_text(ctx, error)
         return JSONResponse(done, status_code=error.status, headers={"Cache-Control": "no-store"})
     return private({**done, "state": await _git_state(ctx, key, path)})
+
+
+# ------------------------------------------------------------------ branches and commits (HX-65)
+
+@router.get("/api/workbench/branches")
+async def branch_list(folder: str = FOLDER, q: str = Query("", max_length=200), limit: int = branches.LISTED, both: bool = False,
+                      ctx: AppContext = CTX):
+    return private(await answer(ctx, branches.every, await folder_of(ctx, folder), q, limit, both))
+
+
+@router.get("/api/workbench/commits")
+async def commit_list(folder: str = FOLDER, ref: str = Query("", max_length=300), q: str = Query("", max_length=200),
+                      skip: int = 0, limit: int = branches.COMMITS, ctx: AppContext = CTX):
+    return private(await answer(ctx, branches.commits, await folder_of(ctx, folder), ref, q, skip, limit))
+
+
+def _at_work(ctx: AppContext, folder: Path) -> str | None:
+    """The name of a conversation whose agent is working on these files now, or None: a branch that
+    changes under it would mix two versions of them. A task has a folder of its own, except in a
+    work folder."""
+    here = Path(os.path.realpath(folder))
+    for chat in ctx.agent_chats.open_chats():
+        if getattr(chat, "alive", True) and (chat.busy or chat.pending or helpers_running(chat)):
+            there = Path(os.path.realpath(chat.folder))
+            if there.is_relative_to(here) or here.is_relative_to(there):
+                thread = ctx.chat_history.get_thread(str(getattr(chat, "_thread_id", "") or ""))
+                return str((thread or {}).get("title") or ctx.t["chat_untitled"])
+    inside = {f["key"] for f in ctx.work_folders() if here.is_relative_to(os.path.realpath(f["path"]))}
+    return next((task.title for task in ctx.store.all() if task.status == "running" and task.repo in inside), None) if inside else None
+
+
+@router.post("/api/workbench/branches")
+async def branch_act(request: Request, ctx: AppContext = CTX):
+    """Switch, make or delete a branch, by his click. A refusal says the ways out it has: `copy`,
+    work on that branch in a copy apart, and `commit`, keep what is not in a commit first."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not all(isinstance(body.get(k, ""), str) for k in ("folder", "action", "ref", "name")):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    key, action, go = body.get("folder", ""), body.get("action", ""), body.get("go") is not False
+    path = await folder_of(ctx, key)
+
+    def run() -> dict[str, Any]:
+        if action != "delete" and go:
+            if os.path.realpath(path) == os.path.realpath(ctx.updater.root):
+                raise WorkbenchError("own_home", 409)           # its pages and its updates come from these files
+            busy = _at_work(ctx, path)
+            if busy is not None:
+                raise WorkbenchError("at_work", 409, busy)
+        done = branches.act(actions, path, action, ref=body.get("ref", ""), name=body.get("name", ""), go=go)
+        names.forget(path)
+        return done
+
+    try:
+        return private(await asyncio.to_thread(run))
+    except WorkbenchError as exc:
+        log.info("Branches: %s was refused (%s)", action, exc.key)
+        folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
+        ways = {"in_the_way": ["commit", "copy"], "at_work": ["copy"], "held": ["copy"], "own_home": ["copy"]}.get(exc.key, [])
+        if folders.get(key, {}).get("kind") or key == "scratch":
+            ways = [w for w in ways if w != "copy"]                    # only a repository of his has copies
+        text = ctx.t.get("wb_err_" + exc.key, exc.key).replace("{what}", exc.detail) if exc.key != "git" else error_text(ctx, exc)
+        return JSONResponse({"detail": text, "why": exc.key, "ways": ways}, status_code=exc.status, headers={"Cache-Control": "no-store"})

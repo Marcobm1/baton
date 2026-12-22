@@ -77,6 +77,21 @@
   try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
   window.HuoPanel = {open};
 
+  // HX-65: the branches, from any button marked for it. Their file loads the first time.
+  // Asked from the keyboard or "/", the button may be folded: it opens at one that is seen.
+  const seen = at => at.getClientRects().length > 0;
+  window.HuoBranches = {open(from, more) {
+    if (!seen(from)) from = [...document.querySelectorAll("[data-branches], [data-chat-options]")].find(seen) || from;
+    return import(url.replace("workbench.js", "branches.js")).then(list => list.open(from, {folder: where(), ...more})).catch(error => {
+      console.warn("Branches failed to load:", error?.name);
+      window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
+    });
+  }};
+  document.addEventListener("click", event => {
+    const press = event.target.closest?.("[data-branches]");
+    if (press) window.HuoBranches.open(press);
+  });
+
   // HX-23: Ctrl+J opens the terminals under the chat, or in the panel when there is no room.
   const terminal = document.querySelector("[data-terminal-toggle]"), drawer = document.querySelector("[data-terminal-drawer]");
   if (!terminal) return;

@@ -26,7 +26,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-62 | Accept edits, Auto, and "allow in this conversation"; files in an answer to a question | done |
 | HX-63 | Visuals an agent writes, shown in a closed frame; maths | |
 | HX-64 | Dictation, with the voice turned into text on this computer | |
-| HX-65 | Branches: list, switch, create, start a copy from one; commits; any earlier turn; another base | |
+| HX-65 | Branches: list, switch, create, start a copy from one; commits; any earlier turn; another base | done |
 | HX-66 | Pull requests and issues of every repository: diffs, reviews, comments, checks, merge method, close, draft | |
 | HX-67 | Watch a pull request from a chat; open one in its own copy | |
 | HX-68 | Projects from the page: add, clone, create, publish; own agent, model, mode and copy; pin, icon; keep them current | |

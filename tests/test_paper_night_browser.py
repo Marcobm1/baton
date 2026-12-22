@@ -1,7 +1,7 @@
 """DS-02 in a real browser: Paper and Night on every page of Huo, at 380 and 1280 px.
 
 Every page in both modes: Paper's or Night's ground, no sideways scroll (also at 320 px),
-the body in Poppins and the page title in Lora, and every piece of text measured against
+the body and the page title in Inter, and every piece of text measured against
 the background it is drawn on (4.5:1 or more, the sweep of the LE-12 test). Then the
 offline page and the login page, which do not use base.html. Runs in CI's browser job;
 skipped where Playwright's Chromium is missing."""
@@ -98,8 +98,8 @@ def test_every_page_of_huo_fits_and_every_text_reaches_4_5_to_1(chromium, served
             checked += _check(page, path, scheme, width)
             fonts = page.evaluate("""() => ({body: getComputedStyle(document.body).fontFamily,
                 h: [...document.querySelectorAll('main h1, main h2')].map((h) => getComputedStyle(h).fontFamily)})""")
-            assert fonts["body"].startswith("Poppins"), (path, fonts)
-            assert all(f.startswith("Lora") for f in fonts["h"]), (path, fonts)
+            assert fonts["body"].split(",")[2].strip(" \"") == "Inter", (path, fonts)
+            assert all(f == fonts["body"] for f in fonts["h"]), (path, fonts)
         assert checked > 600
         # A phone at 320 px: still no sideways scroll.
         if width == 380:

@@ -195,11 +195,13 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 pw.expect(drawer_btn).to_be_focused()
             else:
                 # Folding desktop history never opens a mobile drawer.
-                rail_btn = page.locator(".chat .sidebar-toggle")
+                rail_btn = page.locator(".chat-sidebar [data-sidebar-toggle]")
                 before = rail_btn.get_attribute("aria-expanded")
                 rail_btn.focus()
                 page.keyboard.press("Enter")
                 assert rail_btn.get_attribute("aria-expanded") != before
+                # HX-30: that button went away with the list; the focus is on the header's, which brings it back.
+                pw.expect(page.locator(".chat .sidebar-toggle")).to_be_focused()
                 assert not page.locator("[data-chat-shell]").evaluate("el => el.classList.contains('sidebar-open')")
 
             # Chat overflow menu: Enter opens, focuses first item, ArrowDown navigates, Escape returns focus.
@@ -392,7 +394,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
             # Chat page at 360 px: header controls, drawer, overflow menu, composer chips & popover.
             page.goto(f"http://testserver/chat?agent=gemini&thread={thread_id}")
             assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
-            for sel in (".chat .sidebar-toggle", ".wb-toggle", ".chat-menu-trigger", "[data-attach-btn]", "[data-send]"):
+            for sel in (".chat .sidebar-toggle", "[data-panel-toggle]", ".chat-menu-trigger", "[data-attach-btn]", "[data-send]"):
                 b = box(page.locator(sel))
                 assert b["h"] >= 44 and b["w"] >= 44, (sel, b)
             page.locator("[data-chat-options]").click()

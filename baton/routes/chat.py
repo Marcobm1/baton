@@ -454,7 +454,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "grp_read": t["ag_grp_read"], "grp_search": t["ag_grp_search"], "grp_steps": t["ag_grp_steps"],
         "grp_read_one": t["ag_grp_read_one"], "grp_search_one": t["ag_grp_search_one"],
         # GN-165: the fold of a finished turn.
-        **{"turn_" + key: t["ag_turn_" + key] for key in ("worked", "steps", "step_one", "files", "file_one")},
+        **{"turn_" + key: t["ag_turn_" + key] for key in ("worked", "working", "steps", "step_one", "files", "file_one")},
         "kinds": {k: t["ag_kind_" + k] for k in (
             "read", "edit", "delete", "move", "search", "execute", "think", "fetch", "utility", "other")},
         "lbl_agent": t["ag_agent"], "lbl_model": t["chat_model"], "lbl_effort": t["chat_effort"],

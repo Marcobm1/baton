@@ -770,9 +770,25 @@
     return ev.resolved ? msg + " (" + ev.resolved + ")" : msg;
   }
 
+  // HX-30: under the conversation while a turn runs: how long it has been, and the step.
+  var nowEl = $("[data-turn-now]"), nowTimer = 0, nowFrom = 0;
+  function showNow(on, since) {
+    if (!nowEl) return;
+    if (since) nowFrom = since;
+    clearInterval(nowTimer);
+    nowEl.hidden = !on;
+    root.classList.toggle("is-working", on);
+    if (!on) log.querySelectorAll(".is-live").forEach(function (body) { body.classList.remove("is-live"); });
+    if (!on) { nowFrom = 0; nowEl.querySelector("[data-turn-step]").textContent = ""; return; }
+    if (!nowFrom) nowFrom = Date.now();
+    var tick = function () { nowEl.querySelector("[data-turn-time]").textContent = T.turn_working.replace("{time}", BC.fmtDuration(Date.now() - nowFrom)); };
+    tick();
+    nowTimer = setInterval(tick, 1000);
+  }
   function setBusy(on) {
     var was = busy;
     busy = on;
+    if (was !== on) showNow(on);
     syncSend();
     renderContext();
     renderCold();
@@ -1448,6 +1464,11 @@
     if (later.length) idle(drawLater, { timeout: 300 });
   }
 
+  // Whoever reads the whole conversation from the page (chat-review.js) has it drawn first.
+  document.addEventListener("huo:draw-all", function () {
+    later.splice(0).forEach(function (one) { BC.drawMd(one.body, one.text); });
+  });
+
   function renderSavedThread(th) {
     clearView();
     later = [];
@@ -1633,6 +1654,7 @@
   var statusMetaEl = $("[data-status-meta]");
 
   function setStatus(liveMsg) {
+    if (nowEl) nowEl.querySelector("[data-turn-step]").textContent = liveMsg && liveMsg !== T.thinking ? liveMsg : "";
     if (statusTextEl) {
       statusTextEl.textContent = liveMsg || T.kbd_hint || "";
       // The keys hint only shows while typing on a keyboard (CSS); live status always shows.
@@ -1649,6 +1671,7 @@
     toolsView.resetGroup();
     var b = createAssistantBubble(T);
     add(b.el);
+    b.body.classList.add("is-live");       // its blocks fade in as they come (chat-frame.css)
     current = { el: b.el, bubble: b, text: "", thought: "", queued: false, thinkTimer: b.thinkTimer };
     return current;
   }
@@ -1698,6 +1721,7 @@
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
       var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step);
       // TL-11: his message at the top, the answer read from its first line.
+      if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;
     } else if (ev.type === "queue") {
       renderQueue(ev); return;
@@ -1710,7 +1734,7 @@
       toolsView.onTool(ev);
       var st = ev.status || "pending";
       if (st === "completed" && !["read", "search", "fetch", "think"].includes(ev.kind)) folderMoved(1500);
-      if (st === "in_progress" || st === "pending") setStatus((ev.kind || "tool") + ": " + (ev.title || ev.name || ""));
+      if (st === "in_progress" || st === "pending") setStatus(((T.kinds && T.kinds[ev.kind]) || ev.kind || "tool") + " " + (ev.title || ev.name || ""));
     } else if (ev.type === "permission") {
       stopCurrentThink();
       toolsView.onPermission(ev, function (allow, note) {

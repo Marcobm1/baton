@@ -23,12 +23,8 @@
   src: url("/static/fonts/lora-latin.woff2") format("woff2"); }
 @font-face { font-family: "Lora"; font-style: italic; font-weight: 400 700; font-display: swap;
   src: url("/static/fonts/lora-italic-latin.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap;
-  src: url("/static/fonts/poppins-400-latin.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap;
-  src: url("/static/fonts/poppins-500-latin.woff2") format("woff2"); }
-@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap;
-  src: url("/static/fonts/poppins-600-latin.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/static/fonts/inter-latin.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap;
   src: url("/static/fonts/ibm-plex-mono-400-latin.woff2") format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap;
@@ -64,10 +60,15 @@
 
   /* Type. Fallbacks keep the measure close while a file loads (font-display: swap). */
   --font-reading: "Lora", Georgia, Cambria, "Times New Roman", serif;
-  --font-ui: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-code: "IBM Plex Mono", ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-code: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --radius-card: 16px;
-  --radius-button: 12px;
+  --radius-button: 8px;
+  /* Lists and the chat: a row under the pointer, the row that is open, his message, a card. */
+  --row-hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --row-on: color-mix(in srgb, var(--text) 9%, transparent);
+  --bubble: var(--surface-strong);
+  --raised: var(--surface);
 
   /* Huo's own colours (DS-02). The states: done, running, failed (and alerts), queued.
      In Paper they are dark enough for 4.5:1 on every ground and tint, and spread in
@@ -107,6 +108,13 @@
   --sans: var(--font-ui);
   --mono: var(--font-code);
   --shadow: none;
+  /* Code (static/code-colour.js), with the colours there are. */
+  --code-comment: var(--text-muted);
+  --code-string: var(--ok);
+  --code-number: var(--warn);
+  --code-word: var(--accent-text);
+  --code-call: var(--info);
+  --code-name: var(--info);
 }
 
 /* --- Night: the same roles. Auto follows the system unless Paper was chosen. ------- */
@@ -190,7 +198,7 @@
 }
 
 /* --- base type: :where() keeps these as weak as plain element rules, so any class wins --- */
-:where(:root.paper-night) body { font: 15px/1.55 var(--font-ui); color: var(--text); background: var(--ground); }
+:where(:root.paper-night) body { font: 14px/1.55 var(--font-ui); color: var(--text); background: var(--ground); }
 :where(:root.paper-night) :is(h1, h2) { font-family: var(--font-reading); font-weight: 600; letter-spacing: 0; }
 :where(:root.paper-night) :is(code, pre, kbd) { font-family: var(--font-code); }
 :where(:root.paper-night) :is(.btn, button) { font-family: var(--font-ui); }
@@ -198,3 +206,36 @@
   :where(:root.paper-night) *, :where(:root.paper-night) *::before, :where(:root.paper-night) *::after {
     transition-duration: 0s !important; animation-duration: 0s !important; }
 }
+
+/* --- The other look, black and white with a blue accent (Appearance: "Black"). Only colours:
+   the shape is the same. Kept in localStorage ("baton-look": "mono"), like the mode. ------- */
+:root.paper-night[data-look="mono"] {
+  --ground: #FDFDFD; --bar: #FAFAFA; --surface: #FFFFFF; --surface-strong: #F4F4F5; --surface-off: #FAFAFA;
+  --code-inline: #F4F4F5; --code-block: #FAFAFA; --line: #E4E4E7; --line-strong: #D4D4D8; --track: #E4E4E7; --outline: #A1A1AA;
+  --text: #18181B; --text-reading: #18181B; --text-secondary: #63636B; --text-muted: #6B6B74;
+  --accent: #1B4ED8; --on-accent: #FFFFFF; --accent-text: #1B4ED8; --accent-tint: #EAF0FE; --accent-tint-strong: #D6E1FD; --seen: #9DB6F6;
+  --ok: #064E3B; --warn: #97480A; --bad: #A11B1B; --queued: #6B6B74; --info: #1D4ED8;
+  --bubble: #EBEBED;
+}
+@media (prefers-color-scheme: dark) {
+  :root.paper-night[data-look="mono"]:not([data-theme="light"]) {
+    --ground: #000000; --bar: #000000; --surface: #111111; --surface-strong: #171717; --surface-off: #0A0A0A;
+    --code-inline: #1C1C1C; --code-block: #0C0C0C; --line: #1F1F1F; --line-strong: #2B2B2B; --track: #262626; --outline: #525252;
+    --text: #F5F5F5; --text-reading: #EDEDED; --text-secondary: #A3A3A3; --text-muted: #8F8F8F;
+    --accent: #7DA5FC; --on-accent: #0A0F1F; --primary: #346BF1; --on-primary: #FFFFFF; --accent-text: #8AADFB; --accent-tint: #0E1A38; --accent-tint-strong: #172A5A; --seen: #24407F;
+    --ok: #34D399; --warn: #FCC73C; --bad: #F87171; --queued: #ABABAB; --info: #60A5FA;
+    --bubble: #1D1D1D;
+  }
+}
+:root.paper-night[data-look="mono"][data-theme="dark"] {
+  --ground: #000000; --bar: #000000; --surface: #111111; --surface-strong: #171717; --surface-off: #0A0A0A;
+  --code-inline: #1C1C1C; --code-block: #0C0C0C; --line: #1F1F1F; --line-strong: #2B2B2B; --track: #262626; --outline: #525252;
+  --text: #F5F5F5; --text-reading: #EDEDED; --text-secondary: #A3A3A3; --text-muted: #8F8F8F;
+  --accent: #7DA5FC; --on-accent: #0A0F1F; --primary: #346BF1; --on-primary: #FFFFFF; --accent-text: #8AADFB; --accent-tint: #0E1A38; --accent-tint-strong: #172A5A; --seen: #24407F;
+  --ok: #34D399; --warn: #FCC73C; --bad: #F87171; --queued: #ABABAB; --info: #60A5FA;
+  --bubble: #1D1D1D;
+}
+
+/* Lora is for reading, in Learn. The rest of Huo speaks with one voice. */
+.paper-night body:not(.page-learn) { --font-reading: var(--font-ui); }
+.paper-night body.page-learn { --font-code: "IBM Plex Mono", ui-monospace, Consolas, monospace; }

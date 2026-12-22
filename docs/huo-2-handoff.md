@@ -243,6 +243,26 @@ sections and six steps in each. "Phone" is the same page on a processor slowed f
 
 Tests: `tests/test_hx32_render_browser.py`.
 
+## HX-30 | The chat's new frame
+
+Marco asked for the closest thing to T3 Code and to see versions first. Three were built on the
+real page (branch `claude/hx-30-looks`, not merged) and he chose B on 2026-12-22: T3 Code's shape
+with Huo's colours, keeping A (black and white, blue accent) one press away. What it is, piece by
+piece, is in [design.md](design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22).
+
+- **What made it feel different**, found by reading T3 Code's styles value by value: the icons
+  (now Lucide's, as there), Poppins at 14.5-15 px (now Inter at 14), headings and spacing of the
+  text, code without colours, and every row of the list with the same weight.
+- **Where.** `chat-frame.css` over `chat.css`, `thread-card.js`, `code-colour.js`,
+  `data-look` in `paper-night.css` and `theme.js`; the rows in `dressRow` (`chat-common.js`).
+- **On a phone** the spaces are at the foot of the list, and the folder of a new chat only in
+  its question ("Start a conversation in ...").
+- **Not taken:** T3 Code's name, logo or drawings; its black as the default; a syntax library.
+- **Also fixed:** "Explore and hand off" missed the answers of a long chat that were off the
+  screen (their `innerText` is empty since HX-16).
+
+Tests: `tests/test_hx30_look_browser.py`, and `tests/test_design.py` measures both sets of colours.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

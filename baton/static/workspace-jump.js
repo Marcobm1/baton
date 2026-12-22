@@ -185,6 +185,9 @@
       const night = !theme.dark();
       add({title: night ? labels.night : labels.paper, detail: labels.verb,
         run: () => { dialog.close(); theme.apply(night ? "dark" : "light"); }});
+      const mono = !theme.look();
+      add({title: mono ? labels.lookMono : labels.lookHuo, detail: labels.verb,
+        run: () => { dialog.close(); theme.applyLook(mono ? "mono" : ""); }});
     }
     const needs = window.HuoNeeds;
     if (needs && needs.unseen() > 0) {

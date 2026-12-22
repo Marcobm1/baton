@@ -31,6 +31,16 @@
     else if (/dark/.test(media)) COLORS.dark = m.getAttribute("content");
   });
   function paintThemeColor(theme) {
+    if (d.dataset.look) {      // the other colours: ask the page, which has them in one place
+      var bar = getComputedStyle(d).getPropertyValue("--bar").trim();
+      document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+        if (!m.dataset.media) m.dataset.media = m.getAttribute("media") || "";
+        if (!m.dataset.color) m.dataset.color = m.getAttribute("content") || "";
+        m.setAttribute("media", "all");
+        m.setAttribute("content", bar);
+      });
+      return;
+    }
     document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
       if (!m.dataset.media) m.dataset.media = m.getAttribute("media") || "";
       if (!m.dataset.color) m.dataset.color = m.getAttribute("content") || "";
@@ -50,11 +60,34 @@
   document.querySelectorAll("[data-theme-cycle]").forEach(function (b) {
     b.addEventListener("click", function () { apply(order[(order.indexOf(current()) + 1) % order.length]); });
   });
+  // HX-30: Huo's colours, or black and white. Like the mode, a choice of this device.
+  function paintLook() {
+    document.querySelectorAll("[data-look-toggle]").forEach(function (b) {
+      var label = b.dataset.labelPrefix + ": " + (d.dataset.look ? b.dataset.labelMono : b.dataset.labelHuo);
+      b.setAttribute("aria-label", label);
+      b.title = label;
+      var text = b.querySelector("[data-look-label]");
+      if (text) text.textContent = label;
+    });
+  }
+  function applyLook(look) {
+    if (look === "mono") d.dataset.look = "mono"; else delete d.dataset.look;
+    try { localStorage.setItem("baton-look", look === "mono" ? "mono" : ""); } catch (e) { /* silent: this page only */ }
+    paintLook();
+    paintThemeColor(current());
+  }
+  document.querySelectorAll("[data-look-toggle]").forEach(function (b) {
+    b.addEventListener("click", function () { applyLook(d.dataset.look ? "" : "mono"); });
+  });
+  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { paintThemeColor(current()); });
   paint();
+  paintLook();
   paintThemeColor(current());
   // TL-08: the Ctrl+K palette (static/workspace-jump.js) switches Paper and Night through this.
   window.HuoTheme = {
     apply: apply,
+    look: function () { return d.dataset.look || ""; },
+    applyLook: applyLook,
     dark: function () {
       var theme = current();
       return theme === "dark" || (theme === "auto" && !!window.matchMedia &&

@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-78: Claude Code, Codex or a script on this computer can list, read, start, answer, wait for and stop conversations, off until he turns it on ([docs](docs/outside-agents.md))
 - 2026-12-22: HX-69: MCP servers are written once in Settings, with their agents and projects, a try-out and a way to bring in the ones an agent has; every new conversation gets them, and they ask as always
 - 2026-12-22: HX-64: A microphone beside Send and in New task: what he says is written where he was writing, by this computer, with a model downloaded once from Settings.
 - 2026-12-22: HX-85: Pictures, files and words shared from another app of the phone or the PC open in the message of a new conversation, and go to another one or to a task.
@@ -1135,6 +1136,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
 - 2026-12-22 (claude-code): HX-69: baton/mcp_servers.py, mcp_try.py, mcp_read.py, mcp_start.py, routes/mcp.py, static/mcp-servers.js; docs/mcp-servers.md
 - 2026-12-22 (claude-code): HX-64: HX-64: voice.py, routes/voice.py, static/voice.js, voice-models.js, docs/dictation.md; a section Dictation in Settings
 - 2026-12-22 (claude-code): HX-85: HX-85: pwa.py (the worker takes the share), static/chat-shared.js, POST /api/shared-words, docs/offline-and-share.md; a prompt link is no longer lost

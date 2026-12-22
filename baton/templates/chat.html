@@ -463,6 +463,7 @@
     <script src="/static/chat-later.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
+    <script src="/static/capture.js?v={{ css_v }}" defer></script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
     {% if 'shared' in request.query_params %}<script id="shared-strings" type="application/json">{{ shared_strings|tojson }}</script>{% endif %}
     {% if is_agent and can_chat %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>

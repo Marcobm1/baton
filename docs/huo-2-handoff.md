@@ -1209,6 +1209,16 @@ Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
   load (it was so in HX-78).
 - Tests: `tests/test_hx79_scheduled.py`.
 
+## HX-84 | A window or the screen in the message, with /capture
+
+- The browser asks him what to show each time. Huo takes one frame, ends the capture at once and gives the picture to the message as if he had pasted it, so the
+  same limits hold. Tried here with a real screen and a real tab in Chromium.
+- *Offered only where it works:* a phone, or Huo opened by http from another device, has no such thing in the browser, and the command is not in the list.
+- **Left out:** the shortcut that works outside Huo and the text of the window (T3 Code has a desktop program for them; in Windows, `Win+Shift+S` and paste does the
+  first). The emulator of a phone beside the chat, because his computer has no Android tools. The link for a guest, because it needs his computer open to
+  the internet: that is his to decide.
+- Tests: `tests/test_hx84_capture.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

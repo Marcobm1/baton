@@ -541,3 +541,4 @@ to these IDs; agents do not need to read it.
 - [x] [LE-24] 2026-12-22 A helper on each part: explains with the text, hints at what is pending (after: LE-14, LE-08)
   ([what it knows and what is checked](learning.md#the-helper-le-24-2026-12-22)).
 - [x] [HX-64] 2026-12-22 Dictation, with the voice turned into text on this computer
+- [x] [HX-84] 2026-12-22 A window or the screen in the message, with /capture

@@ -287,7 +287,7 @@ def test_ui2_chat_full_height_layout_header_and_branch_badges(tmp_path, monkeypa
         assert "data-chat-folder-badge" in html, path
         assert "data-chat-branch-badge" in html, path
         assert "data-chat-menu" in html, path
-        assert 'data-to-task hidden' in html, path
+        assert 'data-to-task="/tasks/new" hidden' in html, path
         assert "data-thread-rename" in html, path
         assert "data-thread-delete" in html, path
         assert "data-chat-scroll" in html and 'class="chat-column"' in html, path

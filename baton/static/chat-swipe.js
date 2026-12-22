@@ -37,7 +37,12 @@
     now = null;
     link.style.transition = "transform .16s ease-out";
     link.style.transform = "";
-    setTimeout(() => { back?.remove(); link.style.transition = ""; item.classList.remove("is-swiping"); }, 170);
+    setTimeout(() => {
+      back?.remove();
+      link.style.transition = "";
+      item.classList.remove("is-swiping");
+      document.dispatchEvent(new Event("huo:row-still"));        // the list drew nothing meanwhile
+    }, 170);
     if (run && sure && what) what.run();
   }
   list.addEventListener("pointerdown", event => {

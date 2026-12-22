@@ -165,6 +165,7 @@ def test_text_and_background_use_the_right_kind_of_token():
     # cannot slip past the two lists above. Plain accent never sits on its own tint.
     allowed_text = {*TEXTS, "on-primary", "on-accent", "text", "text-secondary", "text-muted", "review", "st-color",
                     "code-comment", "code-string", "code-number", "code-word", "code-call", "code-name",
+                    "diff-add", "diff-del",      # the pair of colours he chose (HX-89), read on its tints in the test below
                     "hue"}      # the mark of a project (HX-30) or of who speaks (TC-13): decorative, its name is beside it
     for name in HUO_SHEETS:
         for selector, body in rules((STATIC / name).read_text(encoding="utf-8")):
@@ -173,6 +174,18 @@ def test_text_and_background_use_the_right_kind_of_token():
             ground = declaration(body, "background") or ""
             if re.fullmatch(r"var\(--(accent-soft|selected)\)", ground.replace("!important", "").strip()):
                 assert declaration(body, "color") != "var(--accent)", (name, selector)
+
+
+@pytest.mark.parametrize("mode", ["light", "dark", "mono-light", "mono-dark"])
+def test_both_pairs_of_colours_of_a_diff_are_read_on_their_tint(mode):
+    # HX-89: green and red, or blue and amber; a line lies on 11 % of its own colour, over a card (chat.css).
+    css = (STATIC / "paper-night.css").read_text(encoding="utf-8")
+    pairs = re.findall(r"--diff-add: var\(--([a-z]+)\);\s*--diff-del: var\(--([a-z]+)\)", css)
+    assert pairs == [("ok", "bad"), ("info", "warn")]
+    values = tokens(mode)
+    for name in (name for pair in pairs for name in pair):
+        ink = rgba(values[name])
+        assert contrast(ink, over((*ink[:3], .11), rgba(values["panel"]))) >= 4.5, name
 
 
 def test_the_states_differ_in_lightness_not_hue_alone():

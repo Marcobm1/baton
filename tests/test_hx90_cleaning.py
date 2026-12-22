@@ -146,6 +146,8 @@ def test_a_followed_pull_request_keeps_it_whoever_follows_it(ctx, copy, repo):  
     assert why(ctx, copy) == ""
     ctx.pulls.down = True                                       # it cannot be told whose it is
     assert why(ctx, copy) == "unasked"
+    (copy["path"] / ".git/HEAD").rename(copy["path"] / ".git/HEAD.taken")       # nor which branches it has
+    assert why(ctx, copy) == "unread"
 
 
 
@@ -243,6 +245,17 @@ def test_a_worktree_with_something_only_there_stays(tasks):
     (tasks.at / "node_modules/x").mkdir(parents=True)
     (tasks.at / "node_modules/x/a.js").write_text("x", encoding="utf-8")
     assert kept(tasks) == ""                                    # what a tool makes again is not his work
+
+
+def test_a_worktree_goes_only_from_its_place_and_with_its_branch(tasks):
+    go = lambda at, branch="baton/one", git=worktree.git_run: worktree.remove_clean_worktree(tasks.clone, at, branch, git=git)  # noqa: E731
+    assert go(tasks.clone.resolve(), "main") == "the configured clone itself"
+    link(tasks.at.with_name("alias"), tasks.at)
+    assert go(tasks.at.with_name("alias")) == "not a linked Git worktree at the expected path"
+    assert go(tasks.at, "baton/other") == "checked out on a different branch"
+    # The branch changed between one question and the next.
+    assert go(tasks.at, git=lambda at, *args: "refs/heads/else" if args[0] == "symbolic-ref" else worktree.git_run(at, *args)) == "the checkout does not match the registered branch"
+    assert (tasks.at / ".git").is_file() and (tasks.clone / ".git").is_dir()
 
 
 def test_a_worktree_in_use_or_with_its_pull_request_followed_stays(tasks, monkeypatch):

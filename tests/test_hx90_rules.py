@@ -191,6 +191,15 @@ def test_another_folder_or_repository_that_hangs_from_it_stays(copy, tmp_path):
     assert why(copy) == ""
     (path / ".git/modules/lib").mkdir(parents=True)
     assert why(copy) == "inside"
+    (path / ".git/modules/lib").rmdir()
+    # The place of another repository, with something in it: git says nothing of those files.
+    _git(path, "update-index", "--add", "--cacheinfo", f"160000,{_git(path, 'rev-parse', 'HEAD').strip()},lib")
+    _git(path, "commit", "-qm", "lib")
+    _git(path, "push", "-q", "origin", "HEAD")
+    (path / "lib").mkdir(exist_ok=True)
+    assert why(copy) == ""
+    (path / "lib/notes.txt").write_text("x", encoding="utf-8")
+    assert why(copy) == "inside"
 
 
 def test_what_cannot_be_read_stays(copy, tmp_path):
@@ -330,6 +339,26 @@ def test_each_rule_says_which_copies_it_is_about(copy, data, repo):
     assert said({"clean_own": True}) == ""
 
 
+def test_a_copy_whose_facts_cannot_be_read_stays_and_the_others_go_on(data, repo):
+    broken, fine, nogit = (chat_copies.create(data, NAME, repo, name) for name in ("broken", "fine", "nogit"))
+
+    def facts(copy):
+        if copy["id"] == broken["id"]:
+            raise RuntimeError("a bug")
+        return NOBODY
+    own_settings.put(data, "clean_own", "on")
+    (nogit["path"] / ".git/HEAD").write_text("nonsense", encoding="utf-8")
+    ran = copy_rules.Cleaner(data, used=lambda copy: None, facts=facts, pull=lambda copy: "").run(time.time() + 2 * DAY)
+    assert {one["id"]: one["why"] for one in ran["kept"]} == {broken["id"]: "unasked", nogit["id"]: "unread"} and [one["id"] for one in ran["gone"]] == [fine["id"]]
+    assert broken["path"].exists() and nogit["path"].exists() and not fine["path"].exists()
+
+
+def test_its_own_commits_that_cannot_be_counted_are_not_none(copy):
+    (copy["path"] / ".git/HEAD").rename(copy["path"] / ".git/HEAD.taken")
+    with pytest.raises(Stay, match="unread"):
+        copy_rules.rule(copy, NOBODY, {"clean_own": True}, time.time() + 3 * DAY, lambda: "")
+
+
 def test_a_run_deletes_what_a_rule_says_and_tells_the_rest(data, repo):
     names = ["goes", "changed", "used", "none"]
     copies = {name: chat_copies.create(data, NAME, repo, name) for name in names}
@@ -374,13 +403,16 @@ def test_it_runs_by_itself_once_a_day_and_only_with_a_rule(data, repo):
     assert not second["path"].exists()
 
 
-def test_a_program_that_is_in_the_folder_keeps_it(copy):
+def test_a_program_that_is_in_the_folder_keeps_it(copy, data):
     """His own terminal or editor, which Huo did not open."""
     assert copy_rules.somebody_in(copy["path"]) is False
     proc = subprocess.Popen([sys.executable, "-c", "import sys; print('in', flush=True); sys.stdin.read()"], cwd=copy["path"],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     try:
         assert proc.stdout.readline().strip() == b"in" and copy_rules.somebody_in(copy["path"]) is True
+        with pytest.raises(Stay, match="program"):
+            copy_rules.take(data, copy, lambda: None)
+        assert (copy["path"] / "app.py").exists()
     finally:
         proc.communicate(timeout=20)
 

@@ -1263,6 +1263,52 @@ Read [workflows.md](workflows.md) first: the steps, what a run does and what hol
 - **Not tried:** real agents, real GitHub, a real phone, and Windows: there the exit code of a command comes from the line `terminals.ending()` adds for PowerShell.
 - Tests: `tests/test_hx80_flows.py`. The restart one builds Huo twice on the same data, with an update and with a power cut.
 
+## HX-90 | Copies: how one is prepared, and which ones go by themselves
+
+**What wins over every rule and button** (`copy_rules.py`, read its first lines before touching it). Looked at when listed, again before deleting, and once more when the copy has
+another name (`.aside`), so whoever was about to write in it no longer finds it. If that look finds something, the copy gets its name back.
+
+- *Only there:* files changed, new or ignored (but what a tool makes again), one hidden from git, a stash of any branch, a merge half done, a worktree or submodule inside, a
+  commit that GitHub has no name for **now** (`ls-remote`; what the copy remembers of GitHub does not count, and neither does his own folder having it).
+- *In use* (`routes/cleaning.used`): being prepared, a chat, a terminal, a message that waits, a task of its branch, a workflow or a scheduled message that names it, a followed
+  pull request, a program inside it. A pinned or put-off conversation holds it too, and so does anything used in the last day.
+- *Outside* his folders of copies, or a link at any point of the way: never. Folders like a copy that are on no list are said and not touched.
+- *What cannot be checked stays,* and the report says why. Huo has no mode that throws changes away.
+
+**The rules** (Settings > Storage), each apart and off: pull request merged or closed, no commits of its own, its conversations put away or deleted, quiet for N days. Once a day, or
+now with a look first; the report says what went, what stayed and why. The worktrees of tasks have the same report, and now keep one with a stash of its branch or a stash nobody knows whose.
+Old logs of tasks that ended (days chosen, off) and files nothing shows go from the same place, saying how much first.
+**Where new copies live** is chosen there (`copy_place.py`: absolute, not in a repository, not of the system, not Huo's own); the old ones stay and are still known.
+
+**Preparing one** (`copy_setup.py`, `static/chat-setup.js`). A card under his first message: making it, then each saved command marked for it, with what it prints, retry, its terminal, cancel, and
+"work in the folder itself". A command he marks "the agent waits" holds the message; without the mark the agent starts meanwhile, as before. Cancel deletes the copy through
+`copy_rules.take`, so one with something only there stays and says so: also one that began from a commit he has not pushed.
+
+- The branch gets its name from the model that names conversations (`chat_copies.call_it`), **after** the copy exists: nothing waits for it, and it is renamed only while nobody has
+  moved, committed or pushed it. No answer: the words of his message, as before. Off in Settings > Conversations.
+- The files a project's copies have are lines in its settings (sparse checkout). Not for the worktrees of tasks: an agent there needs the whole of it.
+- A saved command has an icon, a key, an address for the web view (Huo asks only addresses of this computer whether they answer), its own button at the top (one per project), and
+  runs or stops when the last open conversation of a copy is put away. All of it is his; nothing a folder brings is read.
+- Marked "tasks too", it prepares a task's worktree: only one that starts from the main branch of GitHub, never of the inbox or a policy. If it fails, the log says so and the agent starts.
+
+**Also:** the PC awake while a pull request is followed (off; it needs the switch above it). What a command printed is made taller by its lower edge with the mouse, a finger or
+the arrows (`HuoGrip`, instead of HX-88's corner, which only a mouse had). Keys for its own window, another name, where its folder is, and the number of its pull request.
+
+**Decisions he may want to change:** "waits" is off for each command; a copy used in the last day never goes by itself; a stash keeps a copy whatever its branch.
+
+**Left out**
+- T3 Code's mode that deletes with local changes: against the rule above.
+- A key to open the copy's folder in the file explorer: Huo starts no program for that. `Ctrl+O` opens it in his editor, and the new key copies where it is.
+- The card for scheduled messages, conversations of other agents and copies of a pull request. The first two make their copy as before; the last runs none of his commands (HX-67).
+- A page closed while the first message waits: the preparation goes on, the message is still in the box and he sends it. The card comes back only if something goes on or failed.
+
+**Not changed:** deleting one copy by hand (HX-39) still asks and, with his yes, deletes what is only there.
+
+**Not tried:** a real agent, the real GitHub, a real `npm install`, a phone, and a disk that is disconnected in the middle of a run.
+
+- Tests: `tests/test_hx90_*.py`. `test_hx90_rules.py` has the refusals and `test_hx90_cleaning.py` those of use and of the worktrees of tasks. Each check was
+  taken out by hand once, and a test failed each time.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -18,7 +18,8 @@ def main(argv: list[str]) -> int:
     try:
         with open(argv[1], encoding="utf-8") as kept:
             server = json.load(kept)["mcpServers"][argv[2]]
-        more = {"creationflags": 0x08000000} if os.name == "nt" else {}
+        # No window of its own; and then Windows gives it these three only if they are named.
+        more = {"creationflags": 0x08000000, "stdin": sys.stdin, "stdout": sys.stdout, "stderr": sys.stderr} if os.name == "nt" else {}
         return subprocess.call([server["command"], *server["args"]], env={**os.environ, **server["env"]}, **more)
     except (OSError, ValueError, KeyError, IndexError) as exc:
         print(f"The MCP server did not start ({type(exc).__name__}).", file=sys.stderr)       # never what the file has

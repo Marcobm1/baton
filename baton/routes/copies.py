@@ -101,7 +101,7 @@ async def copy_of_pull(request: Request, ctx: AppContext = CTX):
     pull = {k: one[k] for k in ("number", "head", "base", "fork")} | {"open": one["state"] in ("open", "draft")}
     try:
         async with _making:
-            copy = await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, ctx.runner.repos.all()[key], "", pull)
+            copy = await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, ctx.runner.repos.all()[key], pull=pull)
     except chat_copies.CopyError as exc:
         raise _error(ctx, exc) from exc
     return private({k: copy[k] for k in ("key", "branch", "fork")}, 201)

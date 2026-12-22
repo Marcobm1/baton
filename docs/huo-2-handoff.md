@@ -690,6 +690,12 @@ fields, their names and the scripts are the same; the labels are there for a scr
 
 Tests: those of the form (`test_gn121_new_task_browser.py`, `test_drafts_browser.py`, `test_ao15_race_browser.py`).
 
+## HX-51 | A project's page is the page
+
+As HX-49 for a task: the box around everything is gone (`.project-detail` in `pages-frame.css`), so the map has all
+the width and a phone does not lose its margins twice. "Your turn" and "Right now" are rows of one box, and so are
+the tasks that come after the next one. The markup is the same.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

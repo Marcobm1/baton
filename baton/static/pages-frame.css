@@ -104,6 +104,20 @@
 .paper-night .task-form .choices :is(.agent-mark, .choice > .icon) { width: 16px; height: 16px; margin-top: .2rem; color: var(--muted); } .paper-night .task-form .choice.off .agent-mark { opacity: .5; }
 .paper-night .task-form .choices :is(.quota-line, .quota-switch) { grid-column: 2; justify-self: start; }
 @media (max-width: 899px) { .paper-night .task-form:has(> .task-compose) { grid-template-columns: minmax(0, 1fr); } .task-form > :is(label.wide:has(> select[name="repo"]), .recent-tasks:not([open])) { grid-column: 1; max-width: none; } .paper-night main .task-compose :is(input, textarea) { font-size: 16px; } .paper-night .task-form .where > #priority-settings { flex-basis: 100%; } }
+/* HX-51: a project's page is the page too: its head, what waits for him and what runs as rows of one box, and the map with all the width. */
+.paper-night .project-detail { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.paper-night .project-head h2 { font-size: var(--fs-xl); } .paper-night .project-head .c-summary { color: var(--ink); } .paper-night .project-head .project-progress { font: 400 var(--fs-sm)/1 var(--sans); font-variant-numeric: tabular-nums; }
+.paper-night .ph-strip { gap: 0; margin-top: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.paper-night .ph-strip > details { padding: 0; border: 0; border-radius: 0; background: none; } .paper-night .ph-strip > details + details { border-top: 1px solid var(--line); }
+.paper-night .ph-strip > details > summary { align-items: center; gap: .6rem; min-height: 44px; padding: .4rem 1.1rem; font-size: var(--fs-base); } .paper-night .ph-strip > details > summary:hover { background: var(--row-hover); } .paper-night .ph-strip > details > summary:focus-visible { outline-offset: -2px; }
+.paper-night .ph-strip > details > :not(summary) { margin-inline: 1.1rem; } .paper-night .ph-strip > details > :last-child:not(summary) { margin-bottom: .6rem; }
+.paper-night .ph-label { font-weight: 500; } .paper-night .owner-box .ph-label { color: var(--warn); } .paper-night .ph-first { font-size: var(--fs-md); }
+.paper-night .project-tabs { margin: 1rem 0 .4rem; padding-top: 0; border-top: 0; } .paper-night .project-detail section:not(.next-up) { border-top: 0; padding-top: 0; }
+.paper-night .project-detail .next-up { padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.paper-night .project-detail section > :is(ol, ul):has(> .project-row) { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.paper-night .project-detail section > :is(ol, ul) > .project-row { padding: .65rem 1.1rem; } .paper-night .project-detail section > :is(ol, ul) > .project-row:last-child { border-bottom: 0; }
+.paper-night main .row-actions .btn.icon { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; }
+@media (max-width: 899px) { .paper-night .ph-strip > details > summary { padding-inline: .9rem; } .paper-night .ph-strip > details > :not(summary) { margin-inline: .9rem; } .paper-night main .row-actions .btn.icon { width: 44px; height: 44px; } .paper-night main .row-actions .btn.small { min-height: 44px; } }
 .paper-night main .needs-new { width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; font-size: 0; }
 .paper-night .snooze-btn { border-color: transparent; background: none; } .paper-night .snooze-btn:hover { background: var(--row-hover); border-color: transparent; }
 .paper-night .agent-mark { display: inline-block; flex: none; min-width: 0; width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; opacity: 1; vertical-align: -2px; color: var(--muted); font-size: 0; }

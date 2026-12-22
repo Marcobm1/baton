@@ -219,6 +219,11 @@
           </label>
           <p class="muted small" id="ntf-repos-hint">{{ t.ntf_muted_repos_hint }}</p>
           <label class="ntf-check small"><input type="checkbox" name="chats"{% if prefs.chats %} checked{% endif %}> {{ t.ntf_chats }}</label>
+          {% if learn_in_nav() %}
+          <label class="ntf-check small"><input type="checkbox" name="learn"{% if prefs.learn %} checked{% endif %} aria-describedby="ntf-learn-hint"> {{ t.ntf_learn }}</label>
+          <label class="ntf-field small">{{ t.ntf_learn_at }} <input type="time" name="learn_at" value="{{ prefs.learn_at }}" required></label>
+          <p class="muted small" id="ntf-learn-hint">{{ t.ntf_learn_hint }}</p>
+          {% endif %}
           <label class="ntf-field small" for="ntf-subagents">
             {{ t.ntf_subagent_threshold }}
             <input type="number" id="ntf-subagents" name="subagent_threshold" min="1" max="50" step="1" value="{{ prefs.subagent_threshold }}" required aria-describedby="ntf-subagents-hint">

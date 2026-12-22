@@ -135,6 +135,7 @@ class AppContext:
     loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
     # tests replace it to move time.
+    learn_reminder: Any = None   # learn_reminder.LearnReminder (LE-19): one message a day about the session
     learn_clock: Callable[[], float] = time.time
     usage_at: float = 0.0   # when the last reading of the logs into the history ended (HX-73)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked

@@ -100,16 +100,14 @@ when ready to design and build it.
   `.env` files. An agent working on the Desktop can read all of it; in Confirm
   mode reads do not ask. Naming a narrower folder avoids that.
 
-## 8. A Telegram reminder when Learn reviews are due (from LE-09, 2026-12-13)
+## 8. A Telegram reminder when Learn reviews are due — shipped as LE-19 (2026-12-22)
 
-- One message a day, after the quiet hours, when `/learn/review` has cards due ("5 to review today",
-  a link): `learn_review.ReviewStore.queue` already gives the count in his time zone; it would need a
-  daily job in the scheduler and an on/off switch with the other notification settings.
+- Shipped, about the whole session of the day: [learning.md](learning.md#a-reminder-a-day-le-19-2026-12-22).
 
 ## 9. Learn: what other places to learn do well (from a review of about 50 sites, 2026-12-22)
 
 Built or planned from it: today's session (LE-20), reading by sections (LE-21), code with hidden tests (LE-22), longer
-boxes (LE-23). Not planned yet, in the order that seems to pay most:
+boxes (LE-23, built). Not planned yet, in the order that seems to pay most:
 
 1. **Sure or not sure** with each answer: a sure miss is the one worth reading about, and over time it shows how well he
    knows what he knows. One tap; it must stay optional.

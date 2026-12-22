@@ -173,7 +173,7 @@ _SCHEMA_SQL = (
     )""",
     "CREATE INDEX IF NOT EXISTS idx_learn_submissions_item ON learn_submissions(subject, topic, kind, item, attempt)",
     # LE-09: the review queue (learn_review.py), Leitner boxes. kind: question | term
-    # (a term has subject = topic = ''). box 0..4 waits 1, 3, 7, 16, 35 days; 5 = learned.
+    # (a term has subject = topic = ''). box 0..6 waits 1, 3, 7, 16, 35, 90, 180 days; 7 = learned.
     # due is a day in his time zone ('' when learned); seen fingerprints the version he saw.
     """CREATE TABLE IF NOT EXISTS learn_reviews (
         kind TEXT NOT NULL,

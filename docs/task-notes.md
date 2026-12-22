@@ -1,7 +1,7 @@
 # Open task instructions
 
 Full instructions moved from [STATUS.md](../STATUS.md) on 2026-12-15. Keep the existing IDs and acceptance checks.
-GN-230 to GN-233, DS-03 and LE-19 are parked (Marco, 2026-12-20): they are not in STATUS.md until he asks for them.
+GN-230 to GN-233 and DS-03 are parked (Marco, 2026-12-20): they are not in STATUS.md until he asks for them.
 
 ## GN-137
 
@@ -65,14 +65,6 @@ to the container with no network), and the tests live in the content but must ne
 Hints by steps (a nudge, the approach, the line) belong to the same block.
 
 Check: the tests' text is in no response before a pass; the limits of LE-07 hold with his code; works on a phone keyboard.
-
-## LE-23
-
-A card right five times in a row leaves the queue 62 days after its miss (1 + 3 + 7 + 16 + 35) and is never asked again. For
-something he wants to keep for years that is short: in the study with the longest tests, the best gap was 5 to 10 % of the
-time until the test ([Cepeda et al. 2008](https://doi.org/10.1111/j.1467-9280.2008.02209.x)), so one to three months for a year or more.
-Proposed: boxes of 90 and 180 days, and learned cards re-enter at 90. Cost: about two more reviews per card in a year.
-He set the current steps, so he decides. FSRS stays for later: it needs hundreds of reviews to fit.
 
 ## GN-229
 
@@ -168,13 +160,3 @@ fix small, colours only in `static/paper-night.css`; add the rest as DS tasks.
 
 Check: a browser test that fails on sideways scroll at 390 px on each of those pages; the audit page lists every page
 and mode looked at; at most six small screenshots in the repository.
-
-## LE-19
-
-From [ideas](ideas.md), number 8. At most one Telegram message a day, when the quiet hours end (09:00 in his time zone if
-they are off), and only when `learn_review.ReviewStore.queue` has cards due: how many, and a link to `/learn/review`
-built from `BATON_PUBLIC_URL`. A switch with the other notification settings, off by default. Nothing when Learn is not
-set up.
-
-Check: tests with a fake clock: cards due gives one message; none due, switch off or a restart on the same local day
-gives none. Mark idea 8 as shipped.

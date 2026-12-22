@@ -341,10 +341,15 @@ async def notify_preferences(
     chats: bool = Form(False),
     subagent_threshold: str = Form("3"),
     approval_minutes: str = Form(str(APPROVAL_MINUTES[0])),
+    learn: bool = Form(False),
+    learn_at: str = Form(""),
     csrf: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
+    saved = ctx.notifier.preferences
+    if not learn_at:                                      # LE-19: the form has it only where Learn is set up
+        learn, learn_at = saved.learn, saved.learn_at
     try:
         threshold = int(subagent_threshold.strip())
     except ValueError:
@@ -356,8 +361,8 @@ async def notify_preferences(
     draft = dict(task_mode=task_mode, quiet_enabled=quiet_enabled, quiet_start=quiet_start,
                  quiet_end=quiet_end, quiet_zone=quiet_zone.strip() or DEFAULT_ZONE,
                  quiet_failures=quiet_failures, muted_repos=muted_repos.strip(), chats=chats,
-                 muted_until=ctx.notifier.preferences.muted_until,   # timed mutes have their own form
-                 subagent_threshold=threshold, approval_minutes=approval)
+                 muted_until=saved.muted_until,           # timed mutes have their own form
+                 subagent_threshold=threshold, approval_minutes=approval, learn=learn, learn_at=learn_at)
     try:
         preferences = NotificationPreferences(**draft)
     except ValueError as exc:

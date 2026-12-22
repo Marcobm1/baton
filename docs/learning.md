@@ -579,18 +579,25 @@ answers; every page fit 380 px in both themes with long code and output; the fol
 | `POST /learn/review/question` | `subject`, `topic`, `question`, `choice`: one review, graded on the server; 303 to `/learn/review?after=<subject>/<topic>/<question>`, the question graded |
 | `POST /learn/review/term` | `term`, `knew` = 1 or 0: he marks the card himself |
 
-**Leitner boxes.** A card sits in a box, and box n waits 1, 3, 7, 16 or 35 days. A miss
+**Leitner boxes.** A card sits in a box, and box n waits 1, 3, 7, 16, 35, 90 or 180 days. A miss
 puts it in the first box (back tomorrow); a right review moves it one box on; right in the
-35-day box, it is learned and leaves the queue. A missed check or quiz question enters with
+180-day box, it is learned and leaves the queue. A missed check or quiz question enters with
 the glossary terms it names (a quiz question's `terms`, and every `[[id]]` in its prompt,
 options and explanation). Alternatives not taken:
 
 - **SM-2 / Anki** (a "how hard was it" grade from 0 to 5 and an ease factor per card): finer
   intervals, but a grade to choose after every card and a schedule he cannot predict. The task
-  set fixed steps (1, 3, 7, 16, 35 days) that he can read on every card.
+  set fixed steps (1, 3, 7, 16, 35 days; 90 and 180 since LE-23) that he can read on every card.
 - **FSRS** (a fitted memory model, Anki's newer default): the best schedules, but it needs
   hundreds of reviews to fit its parameters and a library to run; his queue starts with tens.
 - **One fixed interval** (everything again in a week): no spacing, so easy cards waste time.
+
+**Why 90 and 180 (LE-23, 2026-12-22).** With 35 days as the last box, a card right five times in a row
+was asked for the last time 62 days after its miss. In the study with the longest tests, the best gap
+between reviews was 5 to 10 % of the time until a test a year away
+([Cepeda et al. 2008](https://doi.org/10.1111/j.1467-9280.2008.02209.x)), so one to three months for
+something to keep for a year or more. The price is about two more reviews per card in its first year. A card that had already left (box 5 with no day)
+waits 90 days from its last review; if that day has passed, it is due.
 
 What Leitner loses: it does not learn from him (a card that is hard for him waits as long as an
 easy one in the same box), and one miss sends a card back to the start, however long it lasted.
@@ -622,7 +629,6 @@ easy one in the same box), and one miss sends a card back to the start, however 
   shows the Spanish name; "Show the answer" (a `<details>`, so no script is needed) opens the English
   name, the definition and "I knew it" / "I didn't", two equal buttons so the page does not nudge.
   `/learn` shows a "Review" card with the number due once anything is in the queue, else nothing.
-- No notification yet: a Telegram reminder is an idea in [ideas.md](ideas.md).
 
 What Marco's course showed that the example did not (checked read-only on 2026-12-13, with a
 temporary data folder and a moved clock): 132 questions (82 checks, 50 quiz questions). **None of the
@@ -685,6 +691,30 @@ Alternatives not taken: a daily goal in minutes (time counts reading, not rememb
 goal is a small failure every day); a streak (a broken one is a reason to stop); choosing topics or
 size first (a decision before the first step is what this removes); asking everything due (after two
 weeks away that is a wall; the rest waits in `/learn/review`).
+
+### A reminder a day (LE-19, 2026-12-22)
+
+`baton/learn_reminder.py`, a step of the minute tick, and `waiting` in `routes/learn_session.py` (what
+there is to do). One message a day on the channels of the other notices (Telegram, the webhook, his
+devices), at the time set in Settings, Notices (09:00 in his time zone by default):
+
+    Huo · Today's session
+    5 questions · about 5 min
+    To review: 3 · New: 2
+    [Today's session]
+
+- **It speaks only when it is useful**: Learn is set up, something can be asked, and today's session
+  is not done. One left halfway says where he is ("You are on question 3 of 5").
+- **One decision a day**, stored in `meta` (`learn_reminder_day`), so a restart repeats nothing. A
+  computer that was off at that time decides when it comes back. In quiet hours it waits for their
+  end. A message that fails is tried again every ten minutes.
+- **It never counts missed days.** A message that reproaches is one he learns to ignore.
+- **On by default**, unlike the first proposal: it needs Learn and a channel, both set by him, and
+  he asked for it. The switch is with the other notices.
+
+Alternatives not taken: the end of the quiet hours as the time (they are for sleeping; the moment he
+studies is another one, and off by default they gave no time); the first question inside the message
+(its Markdown and code do not survive Telegram, and an answer there would skip the explanation).
 
 **For the content**: a check is now asked on its own, before or long after its text, as the review
 queue already did. Its prompt must make sense alone: no "in the code above" or "in the table".

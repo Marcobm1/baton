@@ -1,7 +1,7 @@
 """Learn section (LE-09): the review queue, spaced repetition in Leitner boxes.
 
 A missed check or quiz question, and the glossary terms it names, come back for
-review after 1, 3, 7, 16 and 35 days (docs/learning.md#review-queue-le-09-2026-12-13):
+review after 1, 3, 7, 16, 35, 90 and 180 days (docs/learning.md#review-queue-le-09-2026-12-13):
 
 - A card sits in a box; box ``n`` waits ``INTERVALS[n]`` days. A miss (in a part,
   in the quiz or in a review) puts it in box 0: back tomorrow. A right review
@@ -38,8 +38,8 @@ from . import db
 from .learn_progress import iso
 from .learning import Course, Part, Question, Term, Topic, find_references
 
-INTERVALS = (1, 3, 7, 16, 35)    # days a card waits in box 0, 1, 2, 3, 4
-LEARNED = len(INTERVALS)         # the box after the last one: out of the queue
+INTERVALS = (1, 3, 7, 16, 35, 90, 180)    # days a card waits in box 0, 1, 2...
+LEARNED = len(INTERVALS)                  # the box after the last one: out of the queue
 KINDS = ("question", "term")
 
 
@@ -147,7 +147,7 @@ class Card:
     subject: str              # "" for a term
     topic: str                # "" for a term
     item: str                 # question id or term id
-    box: int                  # 0..4, or LEARNED
+    box: int                  # 0..6, or LEARNED
     due: str                  # YYYY-MM-DD in his time zone; "" once learned
     seen: str                 # fingerprint of the version he last saw
     missed_at: float          # the latest miss that put it in box 0
@@ -253,7 +253,8 @@ class ReviewStore:
 
         Misses in a part or the quiz (including those from before LE-09) put the
         question and its terms in box 0; a card whose content changed since he saw
-        it starts again, due today. Returns every card."""
+        it starts again, due today; one that left the queue when the 35-day box was
+        the last (LE-23) waits in the box that comes after it. Returns every card."""
         found = questions(course)
         glossary = course.library.glossary
         start = self.today().isoformat()
@@ -266,6 +267,9 @@ class ReviewStore:
                 if where is not None:
                     self._missed(conn, cards, course, where, row["at"])
             for card in list(cards.values()):
+                if not card.due and not card.learned:
+                    card.due = _later(today(card.reviewed_at or card.missed_at, self.zone), INTERVALS[card.box])
+                    self._save(conn, card)
                 now_print = self._print(course, card, found, glossary)
                 if now_print and now_print != card.seen:
                     card.box, card.due, card.seen = 0, start, now_print

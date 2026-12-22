@@ -307,7 +307,7 @@ def _live_state(ctx: AppContext, thread_id: str) -> str:
 def turn_since(chat: Any) -> float:
     """When the turn that is running began, from what the chat has said; 0 when it does not say."""
     began = 0.0
-    for event in reversed(chat.events):
+    for event in reversed(getattr(chat, "events", None) or []):
         if event["type"] in ("done", "closed"):
             break
         if event["type"] == "user" or event.get("key") == "ag_helper_woke":

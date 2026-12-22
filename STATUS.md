@@ -27,24 +27,22 @@ links:
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
-- [ ] [HX-96] A desktop app for Windows with its own updates (after: HX-95)
-  [Contract](docs/apps.md)
-  Recommended: claude-code, opus, high
-- [ ] [HX-97] An Android app with its own updates (after: HX-95)
-  [Contract](docs/apps.md)
-  Recommended: claude-code, opus, high
+- [ ] [HX-96] A desktop app for Windows with its own updates
+  [Contract](docs/apps.md), being made.
+- [ ] [HX-97] An Android app with its own updates
+  [Contract](docs/apps.md), being made.
 - [ ] [HX-98] Make the pages lighter to open (after: HX-95)
-  `/chat` on a slow phone, before and after ([numbers](docs/performance.md))
+  [Numbers](docs/performance.md)
   Recommended: claude-code, opus, high
 - [ ] [HX-99] (Marco) Decide: test each update in a copy apart
   [Why](docs/task-notes.md#hx-99)
 - [ ] [HX-94] What is still open of the comparison with T3 Code
-  The [rows](docs/t3code-parity/recount.md#closed-since) he picks, each with its test.
+  The [rows](docs/t3code-parity/recount.md#closed-since) worth it, each with its test.
   Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
-- [ ] [AO-27] (Marco) Live check: a worker request from the real Claude Code, approved on Telegram (after: AO-08)
+- [ ] [AO-27] (Marco) Live check: a real worker request, approved on Telegram (after: AO-08)
   [Plan](docs/agents-plan.md#ao-08)
 - [ ] [AO-28] (Marco) Live check: Send now in a real Claude chat (after: AO-11)
   [Plan](docs/agents-plan.md#ao-11)
@@ -64,13 +62,13 @@ links:
 ### Ideas from Orca and T3 Code (OR)
 - [ ] [GN-95] (Marco) Run the four-agent read-only orchestration review with Claude (after: GN-93, GN-92)
 ### Orchestration fixes from the HU-05 pilot (HP)
-- [ ] [GN-137] (Marco) Live check: OpenCode as worker and as reviewer in one read-only objective (after: GN-135, GN-136)
+- [ ] [GN-137] (Marco) Live check: OpenCode as worker and as reviewer (after: GN-135, GN-136)
   [Checks](docs/task-notes.md#gn-137)
 
 ### Tasks, agents and providers (AG)
 - [ ] [GN-106] (Marco) Live check: one Codex worker and one Codex colleague turn in the sandbox (after: GN-101)
   [Checks](docs/task-notes.md#gn-106)
-- [ ] [GN-182] (Marco) Live check per agent: sibling folders, an approved command, a child process, a junction (after: GN-179, GN-180, GN-181)
+- [ ] [GN-182] (Marco) Live check per agent: folders beside it, an approved command, a child process (after: GN-179, GN-180, GN-181)
 - [ ] [GN-213] (Marco) Decide: queue local tasks during a self-update check instead of a 503 (after: GN-212)
   [Checks](docs/task-notes.md#gn-213)
 ### Agent security (SE)

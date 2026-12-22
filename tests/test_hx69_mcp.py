@@ -273,7 +273,7 @@ def test_what_does_not_work_is_a_notice_and_the_chat_opens(huo):  # noqa: F811
     _with(huo, program("broken"), address("account", values=()), address("signs", values=()), address("mine"), program("gone", values=(("K", "${NOT_THERE}"),)))
     chat = _say(huo, _start(huo, "claude-code"), "servers?")
     said = _notices(chat)
-    assert said["mcp_n_failed"]["what"] == "Connection closed: bad key [hidden]" and said["mcp_n_value"] | {"seq": 0} == {"seq": 0, "type": "notice", "key": "mcp_n_value", "name": "gone", "what": "NOT_THERE"}
+    assert said["mcp_n_failed"]["what"] == "Connection closed: bad key [hidden]" and said["mcp_n_value"] | {"seq": 0, "ts": 0} == {"seq": 0, "ts": 0, "type": "notice", "key": "mcp_n_value", "name": "gone", "what": "NOT_THERE"}
     assert {e["name"] for e in chat.events if e.get("key") == "mcp_n_signin"} == {"account", "signs"}
     assert "signs" not in json.loads(_answered(chat))["servers"]                                   # or it would open its sign-in by itself
     chat = _say(huo, _start(huo, "codex"), "servers?")

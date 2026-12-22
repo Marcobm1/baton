@@ -83,6 +83,8 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
       side.replaceChildren(...(state.why === "clean" ? home() : [make("span", "wb-doing", t("git_why_" + state.why))]));
       return;
     }
+    const old = side.querySelector(".wb-git-more"), was = old?.open ? [...old.querySelectorAll("summary, button")] : null;
+    const at = was ? was.indexOf(document.activeElement) : -1, had = was?.[at]?.textContent;
     const main = make("button", "btn small wb-git-main", label(state.next));
     main.type = "button";
     main.prepend(window.HuoIcon.el(ICON[state.next]));
@@ -90,6 +92,10 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     const rest = ORDER.filter(a => state.can.includes(a) && a !== state.next);
     side.replaceChildren(main, ...(rest.length ? [menu(rest)] : []));
     side.classList.toggle("is-split", rest.length > 0);
+    const more = was && side.querySelector(".wb-git-more");       // HX-93: the menu he has open stays open when the state is read again
+    if (!more) return;
+    more.open = true;
+    if (at >= 0) ([...more.querySelectorAll("summary, button")].find(one => one.textContent === had) || more.querySelector("summary")).focus();
   }
 
   // HX-89: stop what runs, from this page or another of his. What it had done stays done, and is said.

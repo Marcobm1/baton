@@ -42,7 +42,7 @@ def test_every_setting_is_in_its_section_and_search_finds_it(client):
     panels = dict(re.findall(r'data-panel="(\w+)"(.*?)(?=data-panel=|<script id="st-strings")', page, re.S))
     assert list(panels) == [key for key, _, _ in page_routes.SECTIONS]
     for row, section, name, _ in page_routes.rows():
-        if row in ("agent-guard", "self-update", "brought", "keep-awake"):
+        if row in ("agent-guard", "self-update", "brought", "keep-awake", "own-awake_pulls"):
             continue                                    # they depend on the computer
         assert f'id="{row}"' in panels[section], row
         assert name in STRINGS["en"] and name in STRINGS["es"], name

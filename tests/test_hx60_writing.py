@@ -118,9 +118,19 @@ def test_he_keeps_one_and_takes_it_back(page, huo):  # noqa: F811
     expect(box).to_have_value("")
     tab.locator(".notify button", has_text="Undo").click()
     expect(box).to_have_value("Una idea\ny otra línea")
+    expect(chip).to_be_hidden()
+    # What he writes while it is being kept is not lost, whether he replaced it or went on.
+    held = []
+    tab.route("**/api/chat-stash", lambda route: held.append(route) if route.request.method == "POST" else route.continue_())
     tab.keyboard.press("Control+s")
-    expect(chip).to_have_text("1")
+    tab.keyboard.press("Control+s")
+    _wait(lambda: held or tab.wait_for_timeout(20))
     box.fill("Lo de ahora")
+    assert len(held) == 1
+    held.pop().continue_()
+    tab.unroute("**/api/chat-stash")
+    expect(chip).to_have_text("1")
+    expect(box).to_have_value("Lo de ahora")
     chip.click()
     tab.get_by_role("dialog", name="Kept for later").get_by_role("button", name="Una idea").first.click()
     expect(box).to_have_value("Lo de ahora\n\nUna idea\ny otra línea")

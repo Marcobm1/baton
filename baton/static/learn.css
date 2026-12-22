@@ -802,6 +802,8 @@ html:not(.js) .learn-readline, html:not(.js) .learn-aa-focus { display: none; }
 .learn-readbar a { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 4px 6px; color: var(--text-secondary);
   font: 500 14px/1.2 var(--font-ui); text-align: center; text-decoration: none; }
 .learn-readbar a:hover { color: var(--text); }
+.learn-readbar.has-help { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.learn-readbar.has-help a { padding: 4px 2px; font-size: 13px; }
 .learn-reading .learn-pager { display: none; }
 
 /* "You were at ...": the offer to go back, above the bottom bar. */
@@ -815,10 +817,64 @@ html:not(.js) .learn-readline, html:not(.js) .learn-aa-focus { display: none; }
   min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text-muted); }
 .learn-resume-close:hover { background: var(--surface); color: var(--text); }
 
+/* LE-24: the helper. Beside the text on a PC, a bottom sheet on a phone; without scripts, a form
+   at the end of the page. One column: what was said scrolls, the form stays under it. */
+.learn-help { box-sizing: border-box; position: static; width: auto; max-width: 720px; margin: 34px 0 0; padding: 0; color: var(--text);
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px; font: 15px/1.55 var(--font-ui); }
+html.js .learn-help:not(.is-live) { display: none; }
+html:not(.js) :is(.learn-help-open, .learn-help-close, .learn-help-drop) { display: none; }
+.learn-help.is-live[open] { position: fixed; z-index: 60; display: flex; flex-direction: column; margin: 0; overflow: hidden; }
+.learn-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 18px;
+  border-bottom: 1px solid var(--line); }
+.learn-help-head h2 { margin: 0; font: 600 16px/1.3 var(--font-ui); }
+.learn-help-head h2:focus { outline: none; }
+.learn-shell :is(.learn-help-close, .learn-help-drop) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px;
+  padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text-muted); }
+.learn-shell :is(.learn-help-close, .learn-help-drop):hover { background: var(--surface-strong); color: var(--text); }
+.learn-help-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 18px; }
+.learn-help-lead, .learn-help-status { margin: 0; color: var(--text-secondary); font-size: 14px; }
+.learn-help-status:not(:empty) { padding: 12px 0 2px; }
+.learn-help-item:focus { outline: none; }
+.learn-help-item + .learn-help-item { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.learn-help-asked { margin: 0 0 10px; padding: 8px 12px; background: var(--surface-strong); border-radius: 12px; font-size: 14px; }
+.learn-help-asked p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.learn-help-asked blockquote { margin: 0 0 6px; padding: 0 0 0 10px; border-left: 2px solid var(--outline); color: var(--text-secondary); font-size: 13px; }
+.learn-help-label { margin: 0 0 6px; color: var(--text-secondary); font-weight: 600; font-size: 13px; }
+.learn-help-label.is-hint { color: var(--review); }
+.learn-help .learn-prose { font: 15px/1.6 var(--font-ui); }
+.learn-help .learn-prose > :first-child { margin-top: 0; }
+.learn-help .learn-prose > :last-child { margin-bottom: 0; }
+.learn-help-quote { margin: 10px 0 0; padding-left: 12px; border-left: 2px solid var(--seen); color: var(--text-secondary); font-size: 14px; }
+.learn-help-quote a { color: var(--accent-text); }
+.learn-help-quote.is-none { border-left-color: var(--outline); }
+.learn-help-ask { margin: 12px 0 0; }
+.learn-help form { flex: none; margin: 0; padding: 10px 18px 12px; border-top: 1px solid var(--line); background: var(--surface); }
+.learn-help-about { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 0 0 0 12px;
+  background: var(--accent-tint); border-radius: 12px; font-size: 13px; line-height: 1.4; }
+.learn-help-about[hidden], .learn-help-lead[hidden], .learn-help-where[hidden] { display: none; }
+.learn-help-where { margin: 0 0 6px; color: var(--text-muted); font-size: 13px; line-height: 1.4; }
+.learn-help-where b { color: var(--text-secondary); font-weight: 600; }
+.learn-help-about span { min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
+.learn-help-quick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.learn-shell .learn-help-quick .btn { min-height: 44px; padding: 0 12px; font-size: 13px; }
+.learn-help-write { display: flex; align-items: flex-end; gap: 8px; }
+.learn-help-write textarea { flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 10px 12px; resize: none; font-size: 16px; line-height: 1.45; }
+.learn-shell .learn-help-send { flex: none; min-height: 44px; }
+.learn-help-foot { margin: 8px 0 0; color: var(--text-muted); font-size: 13px; }
+.learn-help-foot a { color: var(--text-secondary); }
+.learn-help-found { background: var(--accent-tint); border-radius: 6px; transition: background-color .3s; }
+.learn-shell .learn-help-open { display: none; }
+.learn-help::backdrop { background: rgb(0 0 0 / .32); }
+@media (max-width: 899.98px) {
+  .learn-help.is-live[open] { left: 0; right: 0; top: auto; bottom: 0; width: 100%; max-width: none; max-height: 82dvh;
+    border-radius: 16px 16px 0 0; border-bottom: 0; animation: learn-sheet-up .18s ease-out; }
+  .learn-help form { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+}
+
 /* Focus mode: only the text and the read line. A small button (and Escape) leaves it. */
 .learn-focus .learn-top.is-reading { background: var(--ground); }
 .learn-focus .learn-top.is-reading .learn-top-in { display: none; }
-.learn-focus .learn-reading :is(.learn-rail, .learn-outline, .learn-readbar, .learn-pager, .learn-missing) { display: none; }
+.learn-focus .learn-reading :is(.learn-rail, .learn-outline, .learn-readbar, .learn-pager, .learn-missing, .learn-help-open) { display: none; }
 .learn-focus .learn-shell .learn-focus-exit { display: grid; place-items: center; position: absolute; top: 9px; right: 10px;
   width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text-muted); }
 .learn-focus .learn-shell .learn-focus-exit:hover { background: var(--surface-strong); color: var(--text); }
@@ -852,13 +908,30 @@ html:not(.js) .learn-readline, html:not(.js) .learn-aa-focus { display: none; }
   .learn-outline { grid-area: outline; align-self: start; position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow-y: auto;
     padding: 0; background: none; border: 0; border-radius: 0; }
   .learn-resume { left: auto; right: 24px; bottom: 24px; }
+  .js .learn-shell .learn-help-open { position: fixed; right: 24px; bottom: 24px; z-index: 24; display: inline-flex; align-items: center;
+    min-height: 46px; padding: 0 20px; border-radius: 999px; }
+  .learn-reading:has(.learn-help-open) .learn-resume { bottom: 84px; }
+  .learn-helping .learn-shell .learn-help-open { display: none; }
+  /* The panel never covers the text: it takes the rail's place, or the outline's where there is no
+     rail (the text moves left with the same width, so he does not lose his line). */
+  .learn-help.is-live[open] { left: auto; right: 20px; top: 76px; bottom: 20px; width: max(298px, min(400px, 100vw - 775px)); height: auto; max-height: none;
+    animation: learn-appear .16s ease-out; }
   .learn-focus .learn-read-grid { grid-template-areas: "text"; }
+}
+@media (min-width: 900px) and (max-width: 1199.98px) {
+  .learn-helping .learn-read-grid { grid-template-columns: minmax(0, 700px) minmax(230px, 260px); grid-template-areas: "text outline" "rail .";
+    justify-content: start; }
+  .learn-helping .learn-outline { visibility: hidden; }
 }
 @media (min-width: 1200px) {
   .learn-read-grid { grid-template-columns: minmax(230px, 280px) minmax(0, 700px) minmax(230px, 290px);
     grid-template-areas: "outline text rail"; justify-content: space-between; }
   .learn-rail { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 100px); overflow-y: auto; }
+  .learn-help.is-live[open] { width: 326px; }
+  .learn-helping .learn-rail { visibility: hidden; }
 }
+@media (min-width: 1440px) { .learn-help.is-live[open] { width: 386px; } }
+@media (min-width: 1536px) { .learn-help.is-live[open] { width: 420px; } }
 
 /* Motion only for a change of state, short, and none when he asks for less. */
 @media (prefers-reduced-motion: reduce) {

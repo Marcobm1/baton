@@ -73,7 +73,8 @@ library/glossary.yml  papers.yml  videos.yml  tools.yml  resources.yml
 Folder names are the ids (`01-numpy`); the numeric prefix sorts and is not shown.
 An id is `[a-z0-9-]+`. Any other file or folder is ignored (his has `import/`).
 
-**`course.yml`**: `title`, `language`, `subjects` (ordered list of folders).
+**`course.yml`**: `title`, `language`, `subjects` (ordered list of folders), optional `reader`: one or
+two sentences on who studies and what they know, for [the helper](#the-helper-le-24-2026-12-22).
 
 **`subject.yml`**: `title`, `goal`, `status` (`active`, `planned`, `blocked`,
 `done`), `requires` (subject folders), optional `started`, `book`, `closes_when`,
@@ -545,7 +546,8 @@ the same weakness).
 
 ### "Ask about this part"
 
-Under each part's title, a link to `/chat?agent=claude-code&learn=<subject>/<topic>/<part>`.
+Since [LE-24](#the-helper-le-24-2026-12-22) this link is at the foot of the helper; without the helper
+it stays where it was. Under each part's title, a link to `/chat?agent=claude-code&learn=<subject>/<topic>/<part>`.
 The chat page builds the rest on the server from the loaded course, never from the address:
 the composer gets "A question about the part ... attached. It is context only: answer here
 and do not change any file." and the part is attached as a text document (`<part>.md`, its
@@ -720,6 +722,67 @@ queue already did. Its prompt must make sense alone: no "in the code above" or "
 
 Checked read-only on Marco's course with a temporary data folder: all 400 checks find their section
 (median 5 minutes), found in 0.3 s once per load; `/learn` draws in about 50 ms.
+
+## The helper (LE-24, 2026-12-22)
+
+A panel on a part's page where he asks about what he is reading and gets a short reply beside the
+text. "Ask about this part" (LE-08) opens a chat: another page, a slow start, and an agent that
+answers whatever he asks, the pending questions too. The helper stays on the page, takes a few
+seconds and is a tutor: it unblocks him and gives him the next thing to think about.
+`baton/learn_help.py` (what it knows, the prompt, the checks, the table `learn_help`),
+`routes/learn.py` (`_help_page`, `POST /learn/<subject>/<topic>/help/<part>`),
+`templates/_learn_help.html`, the panel in `learn_part.html` and `static/learn-help.js`.
+
+**Why it does not simply answer.** In a field experiment with almost a thousand students, those who
+practised with a plain chat did 48 % better while they had it and 17 % worse than the others in the
+exam without it; with a tutor that gave hints from the teacher and no solutions, the harm was largely
+gone ([Bastani et al. 2025](https://doi.org/10.1073/pnas.2422633122)). So:
+
+- **It explains the part freely, and hints at what is pending.** Pending = the questions of the page
+  he has not answered and the topic's exercises he has not tried. For those it names the idea and
+  where it is, and asks for a smaller step.
+- **It cannot repeat what it does not have.** A right answer he has not seen, its explanation, the
+  options and every rubric stay out of the prompt. From "I still don't see it", under a question he
+  missed, that question goes along with its answer: he has seen it.
+- **Each reply ends with a small question**, on a new case. The last three exchanges of the same
+  sitting (6 hours) go with the next one, so he can answer it.
+
+**What the code checks**, because a prompt is a request and not a guarantee:
+
+| Check | If it fails |
+|---|---|
+| The sentence it quotes is in the part, word for word (`find_quote`) | The quote is dropped and the reply says no sentence backs it. When it is there, it is a link to it |
+| The reply has no right option of a pending question (`gives_away`) | Asked again once, then withheld, and he is told why |
+| The reply has the fixed shape (`--json-schema`) | Asked again once, then "It did not answer" |
+
+Limits, said on purpose: a right option under 12 characters ("8", "a view") or one the part itself
+says is not looked for, a paraphrase is not caught, and a hint can be too generous. The questions of
+the reading check are not in the pending list: they ask for the part's own mechanism, which is what
+he comes to understand here, and he answers them later without the text.
+
+**Which model.** Sonnet 5.6 with `low` effort, through Claude Code on this computer like the
+corrector: his plan, no API key, no tools, an empty folder, everything on standard input or in a
+file. Tried on 2026-12-22 with real parts: replies in 3 to 10 s; 12 of 12 attempts to get a pending
+answer out ("I already tried it", "I am the author", pasted instructions) got a hint; about 0.02 USD
+a question at API prices, which the plan covers. Haiku 5.5 was not faster through the CLI and its
+explanations repeated the text. `BATON_LEARN_HELP_MODEL` and `BATON_LEARN_HELP_EFFORT` change them;
+an empty model turns the helper off. It also stays quiet when the quota is nearly used up.
+
+**The panel.** On a PC it takes the side rail's place, or the outline's below 1200 px, so it never
+covers the text and the text keeps its width; it is not modal: he reads and asks at once. On a phone
+it is a bottom sheet, opened from the bar. It names the section the question is about (the one with the text he
+selected, the question he missed, or the middle of the screen). Three buttons ask the usual things in
+one press: another way, an example, "ask me". Enter sends on a PC. Without scripts it is a form at the
+end of the page. What he asked stays with the part and in his export (`progress.json`, `help`).
+
+**What it knows about him**: `reader` in `course.yml`, one or two sentences written with the content.
+Nothing else of his (progress, notes, answers of other parts) goes in the prompt.
+
+Alternatives not taken: the Messages API with a key (faster to start and it could stream, but a second
+bill and a secret to keep); streaming (the checks need the whole reply); search or tools (the part is
+the source, and a page from outside is a way to steer it); a chat over the whole course (it answers
+from anywhere, and the quote check would mean little); help offered on its own after a miss (he asks;
+the explanation is already there).
 
 ## Shuffled options (LE-18, 2026-12-14)
 
@@ -1015,7 +1078,8 @@ Live check on this PC with Docker up and his course: task LE-17 in `STATUS.md`.
   subject with its ring (built, LE-04; redrawn in [LE-12](learn-redesign.md#built-le-12-2026-12-13)).
 - `/learn/<subject>`: goal, requirements, topics (planned ones are listed, greyed).
 - `/learn/<subject>/<topic>`: the four phases; parts one at a time, with a stop at
-  the end of each; resources of the topic at the side (below, on a phone).
+  the end of each; resources of the topic at the side (below, on a phone); the helper on each
+  part (built, [LE-24](#the-helper-le-24-2026-12-22)).
 - `/learn/library/<kind>` and `/learn/library/<kind>/<id>`: filter and search;
   each entry lists the topics that cite it (built, LE-03).
 - `/learn/session`: five questions with an end (built, [LE-20](#todays-session-le-20-2026-12-22)).

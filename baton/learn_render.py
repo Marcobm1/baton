@@ -217,6 +217,7 @@ class PartRenderer:
         self.order = order                        # LE-18: the shown order of a question's options
         self.used_terms: dict[str, Term] = {}     # glossary terms drawn so far, for ``term_data``
         self.sections: list[tuple[str, str]] = []  # LE-14: (id, text) of the h2 of the last part drawn
+        self.helper = False                       # LE-24: the page has the helper; a missed check offers it
         self._ids: set[str] = set()               # section ids given on this page
         self._part: Part | None = None
 
@@ -415,9 +416,18 @@ class PartRenderer:
         shown = self.graded.get(question.id)
         if shown is not None:
             again = f"{base}/{self._part.id}#check-{question.id}" if base and self._part else ""
-            return self.question_graded(question, shown.chosen, shown.correct, title=title, again=again)
+            return self.question_graded(question, shown.chosen, shown.correct, title=title, again=again,
+                                        still="" if shown.correct else self._still(question, base))
         return self.question_form(question, action=f"{base}/check/{question.id}" if base else "",
                                   title=title, script=True)
+
+    def _still(self, question: Question, base: str) -> str:
+        """LE-24: "I still don't see it" under a missed check: the helper opens with this question."""
+        if not (self.helper and base and self._part):
+            return ""
+        qid = escape(question.id)
+        return (f'<a class="btn ghost small" href="{base}/{self._part.id}?help={qid}#learn-help"'
+                f' data-learn-help-check="{qid}">{escape(self.t["learn_help_open_check"])}</a>')
 
     def check_in(self, part: Part, question: Question) -> str:
         """``check`` for a question of ``part`` drawn on its own (the reply to an answer sent by script)."""
@@ -492,11 +502,11 @@ class PartRenderer:
                 f'</form>\n</section>\n')
 
     def question_graded(self, question: Question, chosen: list[int], correct: bool, *, title: str,
-                        again: str = "", after: str = "") -> str:
+                        again: str = "", still: str = "", after: str = "") -> str:
         """A question after an answer: his options, the right ones, the verdict and the explanation.
 
-        ``again`` is the address of "Try again" (a check); ``after`` is HTML that
-        follows (the quiz's next step). Each mark is a word, not only a colour. ``chosen``
+        ``again`` is the address of "Try again" (a check), ``still`` the link next to it that
+        opens the helper (LE-24) and ``after`` HTML that follows (the quiz's next step). Each mark is a word, not only a colour. ``chosen``
         and the answer are YAML indices (as stored); the rows follow the same shown order
         as the form (LE-18). LE-20: no option chosen is "I don't know", a miss with nothing to
         correct, so its verdict only points at the answer."""
@@ -521,7 +531,7 @@ class PartRenderer:
         if not correct and not chosen:
             verdict, state = self.t["learn_session_answer"], "is-open"
         again_html = (f'<p class="learn-check-actions"><a class="btn ghost small" href="{escape(again)}"'
-                      f' data-learn-again>{escape(self.t["learn_check_again"])}</a></p>\n') if again else ""
+                      f' data-learn-again>{escape(self.t["learn_check_again"])}</a>{still}</p>\n') if again else ""
         return (f'<section class="learn-check is-graded {state}" id="check-{qid}" data-question="{qid}">\n'
                 f'{self._head(question, title)}'
                 f'<ol class="learn-check-options">{"".join(rows)}</ol>\n'

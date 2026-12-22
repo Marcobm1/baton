@@ -53,7 +53,7 @@ _TARGET = re.compile(r"(?:([a-z0-9-]+):)?([a-z0-9-]+)")
 _BACKTICKS = re.compile(r"`+")
 _BLANK_LINE = re.compile(r"\n[ \t]*\n")
 
-_COURSE_KEYS = {"title", "language", "subjects"}
+_COURSE_KEYS = {"title", "language", "reader", "subjects"}
 _SUBJECT_KEYS = {"title", "goal", "status", "requires", "started", "book", "closes_when", "topics"}
 _TOPIC_KEYS = {"title", "summary", "status", "parts", "reading_check", "exercises", "quiz", "resources"}
 _PLANNED_KEYS = {"title", "planned"}
@@ -381,6 +381,7 @@ class Course:
     root: Path
     title: str = ""
     language: str = ""
+    reader: str = ""          # LE-24: who studies, in a sentence or two, for the helper; "" when not said
     subjects: list[Subject] = field(default_factory=list)
     library: Library = field(default_factory=Library)
     problems: list[Problem] = field(default_factory=list)
@@ -1222,6 +1223,7 @@ def load_course(root: Path | str, *, check_warnings: bool = True) -> Course:
     if data is not None:
         course.title = reader.text(data, "title", "course.yml", None)
         course.language = reader.text(data, "language", "course.yml", None)
+        course.reader = reader.text(data, "reader", "course.yml", None, required=False)
         subject_ids = data.get("subjects")
         if not isinstance(subject_ids, list):
             reader.problem("course.yml", None, "'subjects' must be a list of subject folders")

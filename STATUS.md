@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-38: his commands for each project (its server, its tests), run in a terminal with one press
 - 2026-12-22: HX-37: the chat from the keyboard (Ctrl+/ shows the keys), and a darker page behind dialogs at night
 - 2026-12-22: HX-36: a search also looks at what was said in every chat and opens at the place; Ctrl+F finds in the open one
-- 2026-12-22: TC-13: a debate reads as a conversation, with Markdown, who is thinking, a filter by speaker and a brief view
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-38: `project_commands.py`, `static/chat-run.js`
 - 2026-12-22 (claude-code): HX-37: `static/chat-keys.js`, `--scrim`
 - 2026-12-22 (claude-code): HX-36: `ChatHistory._said`, `static/chat-find.js`
 - 2026-12-22 (claude-code): TC-13: `static/debate.js`, `static/answer.css` shared with the chat
 - 2026-12-22 (claude-code): GN-214: `frame-ancestors 'self'` and `X-Frame-Options` on every page; a Learn widget keeps its own policy
 - 2026-12-22 (claude-code): AO-15: `baton/race.py`, `routes/race.py`, table `races`; merges stay his
-- 2026-12-22 (claude-code): HX-35: `createScroller` keeps the end while late cards arrive.

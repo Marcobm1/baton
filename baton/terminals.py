@@ -209,10 +209,10 @@ class Terminal:
     """One shell, its last output and who waits for more. Positions count characters since it opened."""
 
     def __init__(self, key: str, folder: Path, number: int, cols: int, rows: int,
-                 opener: Callable[..., Any] = open_pty):
+                 opener: Callable[..., Any] = open_pty, name: str = "", command_id: str = ""):
         argv = shell()
         self.id, self.folder_key, self.number = secrets.token_urlsafe(12), key, number
-        self.name = Path(argv[0]).stem
+        self.name, self.command_id = name or Path(argv[0]).stem, command_id      # HX-38: opened for one of his commands
         self.created = time.time()
         self.typed_at = 0.0
         self.code: int | None = None
@@ -312,7 +312,7 @@ class Terminal:
         self._finish()
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "folder": self.folder_key, "name": self.name, "number": self.number,
+        return {"id": self.id, "folder": self.folder_key, "name": self.name, "number": self.number, "command": self.command_id,
                 "ended": self.ended, "code": self.code, "created": self.created}
 
 
@@ -322,7 +322,7 @@ class Terminals:
         self._lock = threading.Lock()
         self._open = opener
 
-    def open(self, key: str, folder: Path, cols: Any = 100, rows: Any = 30) -> Terminal:
+    def open(self, key: str, folder: Path, cols: Any = 100, rows: Any = 30, *, name: str = "", command_id: str = "") -> Terminal:
         with self._lock:
             if sum(not t.ended for t in self._all.values()) >= MAX_TERMINALS:
                 raise TerminalError("term_many")
@@ -330,7 +330,7 @@ class Terminals:
                 del self._all[old.id]            # what they printed is not kept for ever
             used = {t.number for t in self._all.values() if t.folder_key == key}
             number = next(n for n in range(1, len(used) + 2) if n not in used)
-            terminal = Terminal(key, folder, number, cols, rows, self._open)
+            terminal = Terminal(key, folder, number, cols, rows, self._open, name, command_id)
             self._all[terminal.id] = terminal
             return terminal
 

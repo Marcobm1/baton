@@ -399,6 +399,15 @@ _SCHEMA_SQL = (
         chosen TEXT NOT NULL DEFAULT '',
         decided_at REAL
     )""",
+    # HX-38: the commands he runs in a folder, written by him (`project_commands.py`).
+    """CREATE TABLE IF NOT EXISTS project_commands (
+        id TEXT PRIMARY KEY,
+        folder TEXT NOT NULL,
+        name TEXT NOT NULL,
+        command TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_project_commands_folder ON project_commands(folder)",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

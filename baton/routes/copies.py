@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -10,9 +11,11 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .. import chat_copies
+from .. import chat_copies, project_commands
+from ..terminals import TerminalError
 from .deps import CTX, AppContext
 
+_log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/workbench/copies")
 _making = asyncio.Semaphore(1)          # one clone at a time: it is the disk that waits
 
@@ -36,9 +39,20 @@ def _lost(ctx: AppContext, left: dict[str, Any]) -> str:
 
 
 def _error(ctx: AppContext, exc: chat_copies.CopyError) -> HTTPException:
-    text = ctx.t["wb_err_copy_" + exc.key].format(**exc.words) if exc.key != "work" else _lost(ctx, exc.words)
-    # `work` and `unread` are his to decide: the page asks again with these words.
-    return HTTPException(exc.status, {"text": text, "ask": exc.key in ("work", "unread")})
+    return HTTPException(exc.status, {"text": ctx.t["wb_err_copy_" + exc.key].format(**exc.words), "ask": False})
+
+
+async def _ask(ctx: AppContext, key: str, terminal: bool) -> None:
+    """What he has to know before it goes, all of it at once: his next press deletes it."""
+    why = [ctx.t["wb_err_copy_terminal"]] if terminal else []
+    try:
+        await asyncio.to_thread(chat_copies.check, ctx.settings.data_dir, key)
+    except chat_copies.CopyError as exc:
+        if exc.key not in ("work", "unread"):
+            raise
+        why.append(_lost(ctx, exc.words) if exc.key == "work" else ctx.t["wb_err_copy_unread"])
+    if why:
+        raise HTTPException(409, {"text": " ".join(why), "ask": True})
 
 
 @router.post("")
@@ -54,8 +68,27 @@ async def copy_make(request: Request, ctx: AppContext = CTX):
                                            hint[:200] if isinstance(hint, str) else "")
     except chat_copies.CopyError as exc:
         raise _error(ctx, exc) from exc
-    return JSONResponse({"key": copy["key"], "label": ctx.copy_label(copy["repo"]), "branch": copy["branch"]},
-                        status_code=201, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"key": copy["key"], "label": ctx.copy_label(copy["repo"]), "branch": copy["branch"],
+                         "preparing": await asyncio.to_thread(_prepare, ctx, copy)}, status_code=201, headers={"Cache-Control": "no-store"})
+
+
+def _prepare(ctx: AppContext, copy: dict[str, Any]) -> list[dict[str, str]]:
+    """HX-44: his commands marked for it (`npm install`) start in the copy, each in a terminal he
+    can see. They are lines he wrote for this repository, never one of the copy's own files."""
+    if not ctx.terminal_ready:
+        return []
+    started = []
+    for command in project_commands.of(ctx.settings.data_dir, copy["key"]):
+        if not command["on_copy"]:
+            continue
+        try:
+            terminal = ctx.terminals.open(copy["key"], copy["path"], name=command["name"], command_id=command["id"])
+            terminal.write(command["command"] + "\r")
+        except TerminalError as exc:            # no room for another: the copy is made all the same
+            _log.warning("A copy's command did not start (%s)", exc.key)
+            break
+        started.append({"id": terminal.id, "name": command["name"]})
+    return started
 
 
 @router.post("/delete")
@@ -70,10 +103,8 @@ async def copy_delete(request: Request, ctx: AppContext = CTX):
         here = [c for c in ctx.agent_chats.open_chats() if Path(os.path.realpath(c.folder)).is_relative_to(place)]
         if any(c.alive and (c.busy or c.pending) for c in here):
             raise chat_copies.CopyError("running")
-        if any(not t.ended for t in terminals):
-            raise chat_copies.CopyError("terminal")
         if body.get("sure") is not True:
-            await asyncio.to_thread(chat_copies.check, ctx.settings.data_dir, key)
+            await _ask(ctx, key, any(not t.ended for t in terminals))
         # An agent that waits for his next message holds the folder open, and Windows would keep it.
         for chat in here:
             await asyncio.to_thread(ctx.agent_chats.close, chat.id)

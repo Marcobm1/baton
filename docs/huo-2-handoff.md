@@ -551,7 +551,7 @@ In an empty conversation of a repository Huo asks where it works: "Your folder" 
   side panel, Git, files, terminals and approvals need nothing new. `agents.repo_key` gives the
   repository back for its notes, checks, commands and tasks. A debate cannot choose a copy.
 - **Deleting it** is his, from the ⋯ menu or from an empty conversation in it. Not while an agent
-  or a terminal works there. It says what is in no other place and asks again: files not committed;
+  works there. It says what would be lost and asks again: a terminal that is open (HX-44); files not committed;
   commits (stashes, tags and other worktrees too) that neither GitHub nor his folder has; and ignored
   files by name, except dependencies. Deleting a conversation leaves its copy.
 - **Whole or not there.** A copy being made is `<name>.making` and one being deleted `<name>.gone`, so a
@@ -612,6 +612,18 @@ Tests: `tests/test_hx42_diagrams.py`, with a diagram that tries to run and to ca
 A queued task took two more lines on a phone: one for "Priority · normal" and one for the handle.
 The handle is now beside the task, and only a high or a low priority is written, on every screen.
 Three tasks fit where one and a half did. In a task's page the three folds at the end look the same.
+
+## HX-44 | A copy that prepares itself
+
+A new copy (HX-39) has no dependencies. A project command (HX-38) can be marked "Run it when a copy is
+made", as T3 Code's scripts for a new worktree: `npm install` then starts in each new copy, in a
+terminal of its own that a notice opens. The agent does not wait for it.
+
+- The server starts it when it makes the copy, only with terminals on, and only lines he wrote.
+- Deleting a copy with a terminal open is no longer refused: the question says, at once, that the
+  terminal would be closed and what work would be lost. An agent at work still stops it.
+
+Tests: `tests/test_hx44_prepare.py`.
 
 ## Update protocol
 

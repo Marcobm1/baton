@@ -721,6 +721,13 @@ until when it debates and by when the synthesis ends at the latest. Those two ho
 one continued after an interruption counts from there. The bound is checked against the engine itself with a clock of our
 own. Tests: `tests/test_tc14_time_limits.py`.
 
+## HX-52 | Recurring tasks
+
+`/tasks/recurring`: each template is a row of one box with its switch (a form's button with `role="switch"`, so it works
+without scripts); the form is written as a new task (HX-50) and waits folded once there is a template; the days are
+buttons in one row; choosing OpenCode or a CLI shows only its own models (CSS `:has`); and the rules are behind "How they
+work". Nothing changes in when they run. Test: `tests/test_hx52_recurring_page.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

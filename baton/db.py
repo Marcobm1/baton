@@ -602,6 +602,7 @@ _SCHEMA_SQL = (
         icon TEXT NOT NULL DEFAULT '',
         start TEXT NOT NULL DEFAULT '',
         prefix TEXT NOT NULL DEFAULT '',
+        texts TEXT NOT NULL DEFAULT '',
         hidden INTEGER NOT NULL DEFAULT 0,
         follow INTEGER NOT NULL DEFAULT 0,
         added_at REAL NOT NULL DEFAULT 0
@@ -1041,6 +1042,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "asks" not in thread_cols:
         # HX-62: what it no longer asks him, and the place where he allowed it (JSON).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN asks TEXT NOT NULL DEFAULT ''")
+    project_cols = {row[1] for row in conn.execute("PRAGMA table_info(own_projects)")}
+    if project_cols and "texts" not in project_cols:
+        # HX-89: his own rules for the commits and pull requests of a project (JSON).
+        conn.execute("ALTER TABLE own_projects ADD COLUMN texts TEXT NOT NULL DEFAULT ''")
     for column in ("pinned_at", "archived_at", "snoozed_until", "stopped_at"):      # HX-58: until when he put it off; HX-78: when he pressed Stop
         if thread_cols and column not in thread_cols:
             # HX-10: when he pinned or archived the conversation (0 = not).

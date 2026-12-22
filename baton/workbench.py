@@ -38,6 +38,7 @@ from urllib.parse import unquote
 from . import live_changes
 from .folder_changes import SKIP_DIRS
 from .ping import _NO_WINDOW, agent_env
+from .pr_patch import beside_code
 
 log = logging.getLogger(__name__)
 
@@ -90,14 +91,19 @@ class WorkbenchError(Exception):
         self.key, self.status, self.detail = key, status, detail
 
 
+def command(folder: Path, args: list[str], env: dict[str, str] | None = None) -> tuple[list[str], dict[str, str]]:
+    """How git starts in `folder`, with nothing of the repository's own to execute: the line and its environment."""
+    # A missing object is an error: fetching it would go wherever the repository's config says.
+    return ["git", *SAFE, "-C", str(folder), *args], {**agent_env(), "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1",
+                                                      "LC_ALL": "C", **(env or {})}
+
+
 def git(folder: Path, args: list[str], *, env: dict[str, str] | None = None, data: str | None = None,
         timeout: float = GIT_TIMEOUT, ok: Iterable[int] = (0,)) -> str:
-    """Run git in `folder` with nothing of the repository's own to execute. WorkbenchError "git"."""
-    # A missing object is an error: fetching it would go wherever the repository's config says.
-    run_env = {**agent_env(), "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C",
-               **(env or {})}
+    """Run git in `folder` (`command`). WorkbenchError "git"."""
+    line, run_env = command(folder, args, env)
     try:
-        r = subprocess.run(["git", *SAFE, "-C", str(folder), *args], capture_output=True, text=True,
+        r = subprocess.run(line, capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=timeout, env=run_env,
                            **({"input": data} if data is not None else {"stdin": subprocess.DEVNULL}), **_NO_WINDOW)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -266,7 +272,7 @@ def changes(folder: Path, scope: str = "working", base: str = "", to: str = "", 
     found = live_changes.parse(numstat, new, folder, limit=MAX_FILES)
     files = [{"path": f["path"], "ins": f["ins"], "del": f["del"], "binary": f["binary"],
               "kind": "added" if f["new"] else kinds.get(f["path"], "modified"), "new": f["new"],
-              "locked": secret(f["path"])}
+              "locked": secret(f["path"]), "aside": beside_code(f["path"])}
              for f in sorted(found["paths"], key=lambda f: f["path"].lower())
              if spaces or f["ins"] or f["del"] or f["binary"] or f["new"] or kinds.get(f["path"], "modified") != "modified"]
     return {"git": True, "scope": scope, "base": name, "branch": branch(folder), "files": files,

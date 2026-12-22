@@ -66,7 +66,7 @@
 .wb-scope { width: auto; min-width: 9.5rem; min-height: 2rem; padding: .2rem 1.6rem .2rem .6rem; font: 550 var(--fs-sm)/1.2 var(--sans); border-radius: var(--radius-sm); }
 .wb-stats { display: inline-flex; gap: .35rem; font: 600 var(--fs-xs)/1 var(--mono); font-variant-numeric: tabular-nums; }
 .wb-stats[hidden] { display: none; }
-.wb-ins { color: var(--ok); } .wb-del { color: var(--bad); }
+.wb-ins { color: var(--diff-add); } .wb-del { color: var(--diff-del); }
 .wb-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .wb-note { margin: 0; padding: 1rem; color: var(--muted); font-size: var(--fs-sm); }
 .wb-note p { margin: 0 0 .5rem; }
@@ -88,8 +88,8 @@
 .wb-code { font: 400 var(--fs-sm)/1.55 var(--mono); padding-block: .3rem; width: 100%; }
 .no-wrap .wb-code { width: max-content; min-width: 100%; }
 .wb-row { display: flex; align-items: stretch; }
-.wb-row.is-add, .wb-half.is-add { background: color-mix(in srgb, var(--ok) 12%, transparent); }
-.wb-row.is-del, .wb-half.is-del { background: color-mix(in srgb, var(--bad) 11%, transparent); }
+.wb-row.is-add, .wb-half.is-add { background: color-mix(in srgb, var(--diff-add) 12%, transparent); }
+.wb-row.is-del, .wb-half.is-del { background: color-mix(in srgb, var(--diff-del) 11%, transparent); }
 .wb-row.is-hunk { background: var(--panel-2); color: var(--muted); margin-block: .2rem; }
 .wb-hunk { padding: .1rem .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wb-n { display: flex; align-items: flex-start; justify-content: flex-end; flex: none; width: 2.9rem; min-height: 0; padding: 0 .45rem 0 0; border: 0; border-radius: 0; background: none; color: var(--faint); font: inherit;

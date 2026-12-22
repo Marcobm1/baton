@@ -114,12 +114,18 @@
   --scrim: color-mix(in srgb, var(--ink) 35%, transparent);   /* behind a dialog: darker than the page in both themes */
   /* Code (static/code-colour.js), with the colours there are. */
   --code-comment: var(--text-muted);
+  /* What a change adds and takes out (HX-89): the two states, or blue and amber for who does not tell green from red. */
+  --diff-add: var(--ok);
+  --diff-del: var(--bad);
   --code-string: var(--ok);
   --code-number: var(--warn);
   --code-word: var(--accent-text);
   --code-call: var(--info);
   --code-name: var(--info);
 }
+
+/* "Colours of changes: blue and amber" (theme.js, "baton-type"), with roles there are, so it follows the mode and the look. */
+:root.paper-night[data-type-diff="blue"] { --diff-add: var(--info); --diff-del: var(--warn); }
 
 /* --- Night: the same roles. Auto follows the system unless Paper was chosen. ------- */
 @media (prefers-color-scheme: dark) {

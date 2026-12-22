@@ -44,7 +44,7 @@ COMMANDS: dict[str, Command] = {
     "mode": Command("write", ("Shift+Tab",), True), "stop": Command("write", ("Escape",), True),
     "changes": Command("panel", ("Ctrl+D",)), "branch": Command("panel", ("Ctrl+Shift+G",)), "files": Command("panel", ("Ctrl+P",)),
     "inside": Command("panel", ("Ctrl+Shift+F",)), "side": Command("panel", ("Ctrl+Alt+B",)), "full": Command("panel"),
-    "tab_close": Command("panel", ("Alt+W",)), "tab_back": Command("panel", ("Alt+Shift+W",)), "terminal": Command("panel", ("Ctrl+J",)),
+    "pull_link": Command("panel", ("Ctrl+Shift+K",)), "tab_close": Command("panel", ("Alt+W",)), "tab_back": Command("panel", ("Alt+Shift+W",)), "terminal": Command("panel", ("Ctrl+J",)),
     "editor": Command("panel", ("Ctrl+O",)),
     "term_find": Command("term", ("Ctrl+F",), True), "term_beside": Command("term", ("Ctrl+Shift+D",), True), "term_stack": Command("term", ("Ctrl+Shift+E",), True),
     "term_move": Command("term", ("Ctrl+Shift+← →",), True), "term_new": Command("term", ("Ctrl+Shift+Backquote",), True), "term_copy": Command("term", ("Ctrl+C",), True),

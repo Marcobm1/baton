@@ -29,7 +29,7 @@ from urllib.parse import quote
 
 import httpx
 
-from . import workbench
+from . import own_settings, workbench
 from .github import GitHubError, Hub
 from .github_rate import clock_time, is_rate_limited
 from .pr_patch import valid_sha
@@ -58,7 +58,7 @@ METHODS = ("merge", "squash", "rebase")
 _CHECKS = {"SUCCESS": "passed", "FAILURE": "failed", "ERROR": "failed", "PENDING": "pending", "EXPECTED": "pending"}
 # What the login has to be allowed for each action, said when GitHub refuses it.
 NEEDS = {"merge": "Contents: write", "drop": "Contents: write", "update": "Contents: write", "rerun": "Actions: write",
-         "create": "Issues: write", "publish": "Administration: write"}
+         "create": "Issues: write", "publish": "Administration: write", "approve": "Actions: write"}
 
 _LIST = """
 query($q: String!, $n: Int!, $after: String) {
@@ -119,6 +119,7 @@ query($owner: String!, $name: String!, $number: Int!) {
           ... on CheckRun { name status conclusion detailsUrl startedAt completedAt isRequired(pullRequestNumber: $number) checkSuite { workflowRun { workflow { name } } } }
           ... on StatusContext { context state targetUrl isRequired(pullRequestNumber: $number) }
         } } }
+        waiting: commits(last: 1) { nodes { commit { checkSuites(first: 40) { nodes { conclusion workflowRun { workflow { name } } } } } } }
       }
       ... on Issue {
         id number title url body ended: state stateReason createdAt updatedAt closedAt
@@ -332,6 +333,36 @@ def _thread(node: dict[str, Any], repo: str) -> dict[str, Any]:
             "said": [_said(c, repo) for c in said], "more": max(0, ((node.get("comments") or {}).get("totalCount") or 0) - len(said))}
 
 
+_TASK = re.compile(r"([ \t]*[-*+]\s+\[)([ xX])(\]\s+)(\S.*)$")
+
+
+def tasks_of(text: str) -> list[tuple[int, bool, str]]:
+    """HX-89: the boxes of a list that the page draws: (where its mark is, whether it is ticked, its words). Those
+    inside code or a comment are only text."""
+    # A comment keeps its length, so the places hold in the text as it came.
+    shown = re.sub(r"<!--.*?(?:-->|\Z)", lambda m: re.sub(r"[^\n]", "\0", m[0]), text, flags=re.DOTALL)
+    found, at, fence = [], 0, ""
+    for line in shown.split("\n"):
+        mark, task = _FENCE.match(line), _TASK.match(line)
+        if fence:
+            fence = "" if mark and mark[1].startswith(fence) and not line.strip().strip(fence[0]) else fence
+        elif mark:
+            fence = mark[1]
+        elif task:
+            found.append((at + task.end(1), task[2] != " ", task[4].strip()))
+        at += len(line) + 1
+    return found
+
+
+def boxes(body: str, repo: str) -> int:
+    """How many boxes of a description can be ticked from the page: all of them, or none when what the page draws
+    is not, box by box, what is written on GitHub."""
+    body = body.replace("\r\n", "\n")
+    there, drawn = tasks_of(body), tasks_of(readable(body, repo, MAX_SOURCE))
+    same = [(on, readable(words, repo)) for _, on, words in there] == [(on, words) for _, on, words in drawn]
+    return len(there) if same else 0
+
+
 def mark_of(title: str, body: str) -> str:
     """Which title and description he saw, so an edit never writes over somebody else's."""
     return hashlib.sha256(json.dumps([title, body]).encode("utf-8")).hexdigest()[:20]
@@ -347,7 +378,7 @@ def shape(repo_node: dict[str, Any], me: str) -> dict[str, Any]:
     out: dict[str, Any] = {
         "kind": "issue" if node["__typename"] == "Issue" else "pr", "repo": repo, "private": bool(repo_node.get("isPrivate")), "archived": archived,
         "number": node["number"], "url": _url(node.get("url")), "title": _line(title), "source": {"title": title, "body": body, "mark": mark_of(title, body)},
-        "text": readable(body, repo, MAX_SOURCE), "state": _state(node), **_who(node.get("author")), "mine": bool(node.get("viewerDidAuthor")), "me": me,
+        "text": readable(body, repo, MAX_SOURCE), "boxes": boxes(body, repo) if can["edit"] else 0, "state": _state(node), **_who(node.get("author")), "mine": bool(node.get("viewerDidAuthor")), "me": me,
         "created": node.get("createdAt") or "", "updated": node.get("updatedAt") or "", "closed": node.get("closedAt") or "",
         "labels": _labels(node.get("labels")), "assigned": [str(n.get("login")) for n in _nodes(node.get("assignees"))],
         "talk": talk, "talk_more": max(0, ((node.get("comments") or {}).get("totalCount") or 0) - len(_nodes(node.get("comments")))), "can": can}
@@ -372,6 +403,10 @@ def shape(repo_node: dict[str, Any], me: str) -> dict[str, Any]:
             "update": node.get("mergeStateStatus") == "BEHIND" and bool(node.get("viewerCanUpdateBranch")), "verdict": not out["mine"] and not archived,
             "drops": not node.get("isCrossRepository") and bool(node.get("headRef")) and bool(node.get("viewerCanDeleteHeadRef")) and node.get("headRefName") != main}
     can["drop"] = can["drops"] and not open_
+    # HX-89: the workflows of somebody else's code that wait for his word before they run on GitHub.
+    suites = [s for n in _nodes(node.get("waiting")) for s in _nodes((n.get("commit") or {}).get("checkSuites")) if s.get("conclusion") == "ACTION_REQUIRED"]
+    waiting = [_line(((s.get("workflowRun") or {}).get("workflow") or {}).get("name"), 80) for s in suites if s.get("workflowRun")]
+    can["approve"] = bool(waiting) and open_ and bool(node.get("isCrossRepository")) and not archived and repo_node.get("viewerPermission") in ("ADMIN", "MAINTAIN", "WRITE")
     commits = [n.get("commit") or {} for n in _nodes(node.get("commits"))]
     return out | {
         "id": node["id"], "base": node.get("baseRefName") or "", "head": node.get("headRefName") or "", "sha": node.get("headRefOid") or "",
@@ -381,7 +416,7 @@ def shape(repo_node: dict[str, Any], me: str) -> dict[str, Any]:
         "settling": node.get("mergeable") not in ("MERGEABLE", "CONFLICTING"),          # GitHub is still working it out
         "reviewers": [{"who": who, "state": state} for who, state in reviewers.items()],
         "checks": {"state": _rollup(roll), "items": checks, "more": max(0, ((roll.get("contexts") or {}).get("totalCount") or 0) - len(checks))},
-        "merge": merging(node, repo_node, checks), "threads": threads,
+        "waiting": sorted(set(waiting)) if can["approve"] else [], "merge": merging(node, repo_node, checks), "threads": threads,
         "threads_more": max(0, ((node.get("reviewThreads") or {}).get("totalCount") or 0) - len(threads)),
         "commits": [{"sha": str(c.get("oid") or ""), "title": _line(c.get("messageHeadline")), "at": c.get("committedDate") or "", "url": _url(c.get("url")),
                      "who": ((c.get("author") or {}).get("user") or {}).get("login") or _line((c.get("author") or {}).get("name"), 60),
@@ -582,6 +617,13 @@ class Pulls:
         self._repos = (self._clock(), found)
         return found
 
+    def forget_all(self) -> None:
+        """Another login: nothing that the one before saw stands."""
+        self._lists.clear()
+        self._ones.clear()
+        self._repos, self._me = (float("-inf"), []), (float("-inf"), "")
+        self.hub.invalidate()
+
     # ------------------------------------------------ a repository of his (HX-68)
     async def me(self) -> str:
         """The account the login is of: where what he publishes goes."""
@@ -590,6 +632,30 @@ class Pulls:
             kept = str((await self._rest("GET", "/user")).get("login") or "")
             self._me = (self._clock(), kept)
         return kept
+
+    async def login(self) -> dict[str, Any]:
+        """HX-89: who the login is and what GitHub says it can do. Never the login itself. `why` is what is wrong."""
+        if not self.hub.settings.github_token:
+            return {"why": "token"}
+        try:
+            async with self.hub._client() as client:
+                response = await client.get("/user")
+        except httpx.HTTPError as exc:
+            _log.warning("GitHub did not answer about its login (%s)", type(exc).__name__)
+            return {"why": "unreached"}
+        if response.status_code != 200:
+            return {"why": "login" if response.status_code == 401 else "unreached"}
+        try:
+            who = str(response.json().get("login") or "")
+        except (ValueError, AttributeError):       # silent: said below, as an answer that is not GitHub's
+            who = ""
+        if not who:
+            return {"why": "unreached"}
+        self._me = (self._clock(), who)
+        # Only an older token and the one of `gh` have scopes; a fine-grained one says nothing of what it can do.
+        scopes = response.headers.get("x-oauth-scopes")
+        return {"why": "", "who": who, "scopes": None if scopes is None else sorted(s.strip() for s in scopes.split(",") if s.strip()),
+                "expires": response.headers.get("github-authentication-token-expiration", "")[:10]}
 
     async def create_repo(self, name: str, private: bool) -> str:
         """An empty repository in his account; its full name. It is looked at before anything is sent to it: one
@@ -640,8 +706,8 @@ class Pulls:
         run = getattr(self, "_do_" + action, None) if re.fullmatch(r"[a-z]+", action) else None
         if run is None:
             raise PullError("asked", 400)
-        one = await self.one(repo, number, fresh=action in ("merge", "drop", "edit"))
-        if one["kind"] == "issue" and action not in ("comment", "edit", "close", "reopen"):
+        one = await self.one(repo, number, fresh=action in ("merge", "drop", "edit", "tick", "approve"))
+        if one["kind"] == "issue" and action not in ("comment", "edit", "tick", "close", "reopen"):
             raise PullError("asked", 400)
         try:
             return await run(one, body) or {}
@@ -714,6 +780,28 @@ class Pulls:
         await self._rest("PATCH", f"/repos/{one['repo']}/{'issues' if one['kind'] == 'issue' else 'pulls'}/{one['number']}",
                          {"title": title, "body": self._text(body, "body", needed=False)}, action="edit")
 
+    async def _do_tick(self, one: dict[str, Any], body: dict[str, Any]) -> None:
+        """HX-89: one box of the description, in the text GitHub has now and nothing else of it."""
+        n, on, text = body.get("n"), body.get("on"), one["source"]["body"].replace("\r\n", "\n")
+        if not one["can"]["edit"] or type(n) is not int or type(on) is not bool:
+            raise PullError("asked", 400)
+        if body.get("mark") != one["source"]["mark"] or not 0 <= n < one["boxes"]:
+            raise PullError("ticked", 409)
+        at = tasks_of(text)[n][0]
+        await self._rest("PATCH", f"/repos/{one['repo']}/{'issues' if one['kind'] == 'issue' else 'pulls'}/{one['number']}",
+                         {"body": text[:at] + ("x" if on else " ") + text[at + 1:]}, action="edit")
+
+    async def _do_approve(self, one: dict[str, Any], body: dict[str, Any]) -> dict[str, Any]:
+        """The workflows of a fork that wait may run: only the ones of the commit he was looking at."""
+        sha = self._seen(one, body)
+        if not one["can"]["approve"]:
+            raise PullError("nothing_waits", 409)
+        found = await self._rest("GET", f"/repos/{one['repo']}/actions/runs?head_sha={sha}&status=action_required&per_page=100", action="approve")
+        runs = [r["id"] for r in found.get("workflow_runs") or [] if r.get("head_sha") == sha and r.get("conclusion") == "action_required" and type(r.get("id")) is int]
+        for run in runs:
+            await self._rest("POST", f"/repos/{one['repo']}/actions/runs/{run}/approve", action="approve")
+        return {"runs": len(runs)}
+
     async def _do_ready(self, one: dict[str, Any], body: dict[str, Any]) -> None:
         await self.ask(_READY, id=one["id"])
 
@@ -743,7 +831,8 @@ class Pulls:
             raise PullError("merge_" + one["merge"]["why"], 409, base=one["base"])
         if method not in one["merge"]["methods"]:
             raise PullError("method", 409)
-        await self._hub(self.hub.merge, one["repo"], one["number"], sha, method, action="merge")
+        credits = not await asyncio.to_thread(own_settings.get, self.hub.settings.data_dir, "merge_credits")
+        await self._hub(lambda: self.hub.merge(one["repo"], one["number"], sha, method, credits=credits), action="merge")
         if body.get("drop") is not True:
             return {}
         self.forget(one["repo"], one["number"])

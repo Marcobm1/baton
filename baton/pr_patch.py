@@ -124,6 +124,19 @@ def changed_file_kind(path: str) -> str:
     return "code"
 
 
+# HX-89: files that a program writes, by their name: "only code" folds them with the tests.
+MADE_RE = re.compile(
+    r"(?:^|/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|deno\.lock|poetry\.lock|uv\.lock|pdm\.lock|pipfile\.lock"
+    r"|cargo\.lock|composer\.lock|gemfile\.lock|podfile\.lock|pubspec\.lock|packages\.lock\.json|go\.sum|flake\.lock|mix\.lock)$"
+    r"|\.min\.(?:js|css|mjs)$|\.(?:js|css|mjs)\.map$|\.snap$|_pb2(?:_grpc)?\.pyi?$|\.pb\.go$|\.(?:generated|gen|g)\.[a-z]+$"
+    r"|(?:^|/)(?:node_modules|dist|vendor|__snapshots__|__generated__|generated)/")
+
+
+def beside_code(path: str) -> bool:
+    """A test, or a file no hand writes (a lock, a bundle, what a tool generates)."""
+    return changed_file_kind(path) == "test" or bool(MADE_RE.search(path.lower()))
+
+
 def change_breakdown(files: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Files and lines added and removed per kind (code, test, docs); empty kinds left out."""
     totals = {k: {"kind": k, "files": 0, "additions": 0, "deletions": 0} for k in KINDS}

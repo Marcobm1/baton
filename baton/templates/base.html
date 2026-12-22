@@ -34,7 +34,7 @@
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
       if (look === "mono") d.dataset.look = look;
       {# HX-75: sizes, widths and letters chosen on /settings for this device (theme.js). #}
-      ["ui", "chat", "code", "wide", "lines", "font", "mono", "still", "awake", "buzz"].forEach(function (key) {
+      ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "awake", "buzz"].forEach(function (key) {
         if (/^[a-z]{1,8}$/.test(type[key] || "")) d.setAttribute("data-type-" + key, type[key]);
       });
       {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}

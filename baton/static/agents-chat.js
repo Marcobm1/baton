@@ -2521,6 +2521,8 @@
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+    // What a link or another app brings starts a conversation: it does not go into the last one (HX-85).
+    if (boot.linked_prompt || boot.shared) saved = null;
     // The draft belongs to the resumed conversation if there is one, else to a new chat.
     if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {

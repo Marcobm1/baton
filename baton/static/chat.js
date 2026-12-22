@@ -1153,7 +1153,7 @@
     syncHarnessUi();
   }
   // GN-168: a prompt link fills the box. It never sends and never touches the permission mode.
-  if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
+  if (window.HuoMore) window.HuoMore.linked(boot.active_thread ? {} : boot, T.linked_prompt_note);
   composer.sync();
   var modelTimer;
   function scheduleModels() {

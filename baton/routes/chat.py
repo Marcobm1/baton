@@ -369,8 +369,10 @@ async def chat_page(
     if agent is None:
         if active_thread and active_thread["agent"] in VALID_AGENTS:
             agent = active_thread["agent"]
-        elif folder:                   # HX-68: a link to a folder is for an agent
+        elif folder or "shared" in request.query_params:       # HX-68, HX-85: a folder, and any file, are for an agent
+            usable = [a for a, why in (await asyncio.to_thread(_agent_availability, ctx)).items() if not why]
             agent = await asyncio.to_thread(usual_agent, ctx)
+            agent = agent if agent in usable or not usable else usable[0]
         else:
             agent = "local"
     if not model and active_thread and active_thread["agent"] == "local" and active_thread["model"]:
@@ -477,7 +479,7 @@ async def chat_page(
                 if start else None),
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
         chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        own_enter=own["chat_enter"], more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        own_enter=own["chat_enter"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),

@@ -136,12 +136,14 @@ async def webmanifest(ctx: AppContext = CTX):
             {"src": "/static/huo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
             {"src": "/static/huo-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
         ],
-        # GN-118: Android lists the installed app in its share sheet; the shared title,
-        # text and address open New task prefilled (GET /share, docs/offline-and-share.md).
+        # The share sheet lists the installed app (GN-118), also for pictures and files (HX-85):
+        # they open a new conversation with them in the message (docs/offline-and-share.md).
         "share_target": {
             "action": "/share",
-            "method": "GET",
-            "params": {"title": "title", "text": "text", "url": "url"},
+            "method": "POST",
+            "enctype": "multipart/form-data",
+            "params": {"title": "title", "text": "text", "url": "url",
+                       "files": [{"name": "files", "accept": pwa.SHARED_TYPES}]},
         },
         "shortcuts": [
             {

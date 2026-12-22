@@ -1142,6 +1142,16 @@ Read [chat-projects.md](chat-projects.md).
 - Not tried on Windows: a clone cancelled half way, and the login of Git Credential Manager in a clone of a private repository.
 - Tests: `tests/test_hx68_projects.py`; "github.com" there is a folder of the disk.
 
+## HX-85 | Share files and pictures from another app to a chat or a task
+
+- The browser sends a share by itself, without Huo's token. So the service worker takes the form and Huo never sees it; the page asks the worker and attaches
+  the files as if he had chosen them. The alternative, a route that stores uploads without a token, was not worth its risk.
+- In memory only: the rule that the worker stores nothing stays. The cost: after a few minutes, or if the browser stops the worker, he shares again.
+- Another conversation is picked in the list itself (its search, groups and projects are there already), not in a second list.
+- Fixed on the way: `/chat?prompt=…` went into the last open conversation, and without `agent` it was lost in the hop to the last agent used.
+- Left out: files into a task (a task takes only words), and iOS, where a web app cannot be in the share sheet.
+- Not tried on his phone: the share sheet itself. The form it sends is what the test sends.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -33,11 +33,12 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, git_lines, pwa, quotas,
+from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
+from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
 from .background import Steps, secret_values
 from .auth import (
@@ -212,10 +213,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                                enabled=settings.docker_watch)
     guard_watch = GuardWatch(alerts, settings.data_dir, roots=lambda: default_roots(settings),
                              lang=settings.lang, app_name=settings.title, enabled=settings.guard_watch,
-                             lines=lambda: git_lines.watch(settings.data_dir, agent_guard.find_repos(default_roots(settings)), confined_folders))
-
-    def confined_folders() -> set[Path]:
-        return {Path(c.folder).resolve() for c in agent_chats.open_chats() if getattr(c, "isolated", False)}
+                             lines=lambda: lines.watch(agent_guard.find_repos(default_roots(settings))))
+    # GN-235: what is new in a repository and would make git run a program.
+    lines = GitLines(settings.data_dir, tell=guard_watch.config_added, confined=lambda: [
+        Path(c.folder) for c in agent_chats.open_chats() if getattr(c, "isolated", False)])
 
     def chat_quota_left(agent: str, model: str) -> float | None:
         """The least % left among the agent's quota windows, if any is known (for chat goals)."""
@@ -260,7 +261,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     chat_history = ChatHistory(settings.data_dir)
     # HX-22: how a chat's folder was before and after each turn, to go back to one.
     checkpoints = agent_chats.checkpoints = Checkpoints(settings.data_dir)
-    agent_chats.on_git_lines = guard_watch.config_added     # GN-235
+    agent_chats.git_lines = lines           # GN-235
     terminals = Terminals()
     web_views = WebViews()
     # GN-139: Allow once / Deny from the Telegram reminder (outbound long polling only).
@@ -351,6 +352,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                          for name, raw in settings.work_folders},
     )
     runner.add_update_guard(terminals.in_use)     # HX-23: an update ends them
+    runner.git_lines = lines                # GN-235
     worktree_cleanup = WorktreeCleanup(store, runner.repos, list(runner.folders().values()))
     runner.inbox_sandbox.image = settings.agents_sandbox_image   # GN-207
     # GN-202: issues from the GitHub task inbox start only after Allow on Telegram.
@@ -591,6 +593,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         shift_left=ShiftLeftLog(settings.data_dir),
         chat_history=chat_history,
         checkpoints=checkpoints,
+        git_lines=lines,
         terminals=terminals,
         web_views=web_views,
         townhall=townhall_svc,

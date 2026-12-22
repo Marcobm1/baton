@@ -69,8 +69,29 @@ def capture(folder: Path, ref: str) -> str:
         tree = git(folder, ["write-tree"], env=env, timeout=CAPTURE_TIMEOUT).strip()
         commit = git(folder, ["commit-tree", tree, *(["-p", parent] if parent else []), "-m", "Huo checkpoint"],
                      env=env).strip()
-    git(folder, ["update-ref", ref, commit])
+    _keep(folder, ref, commit)
     return commit
+
+
+def _keep(folder: Path, ref: str, commit: str) -> None:
+    """Give a picture its name without `git update-ref`: that runs the hook a git 2.54 config can
+    name (GN-236), and an agent may be writing that config at this very moment."""
+    common = Path(git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
+    if (common / "reftable").is_dir():                       # another store of names, which only git writes
+        if workbench.planted(folder):
+            raise WorkbenchError("planted")
+        git(folder, ["update-ref", ref, commit])
+        return
+    path = common / ref
+    if not Path(os.path.realpath(path.parent)).is_relative_to(os.path.realpath(common)):
+        raise WorkbenchError("git", 502, "refs/huo leaves the repository")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock = path.with_name(path.name + ".lock")           # as git names it
+        lock.write_text(commit + "\n", encoding="ascii", newline="\n")
+        os.replace(lock, path)
+    except OSError as exc:
+        raise WorkbenchError("git", 502, type(exc).__name__) from exc
 
 
 def _measure(folder: Path) -> None:
@@ -238,7 +259,7 @@ class Checkpoints:
         if plan["stamp"] != stamp:
             raise WorkbenchError("moved", 409)
         key = uuid.uuid4().hex
-        git(folder, ["update-ref", f"{ROOT}undo/{key}", plan["now"]])
+        _keep(folder, f"{ROOT}undo/{key}", plan["now"])
         apply(folder, plan["target"], plan["back"], plan["removed"])
         self._undo[key] = {"folder": folder, "commit": plan["now"], "after": plan["target"],
                            "paths": [*plan["back"], *plan["removed"]]}
@@ -285,9 +306,23 @@ def _drop(folder: Path, prefix: str, older: float | None = None) -> int:
     out = git(folder, ["for-each-ref", "--format=%(refname) %(committerdate:unix)", prefix])
     names = [name for name, _, when in (line.rpartition(" ")[::1] for line in out.splitlines())
              if older is None or float(when or 0) < older]
-    if names:
-        git(folder, ["update-ref", "--stdin", "-z"], data="".join(f"delete {n}\0\0" for n in names))
-    return len(names)
+    if not names:
+        return 0
+    common = Path(git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
+    inside = os.path.realpath(common)
+    for name in names:
+        path = common / name
+        if Path(os.path.realpath(path.parent)).is_relative_to(inside):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                continue            # git is asked below, or the next clean-up is
+    # Those that git had packed in one file: only git takes them out, and it runs hooks to do it (GN-236).
+    left = set(git(folder, ["for-each-ref", "--format=%(refname)", prefix]).split()) & set(names)
+    if left and not workbench.planted(folder):
+        git(folder, ["update-ref", "--stdin", "-z"], data="".join(f"delete {n}\0\0" for n in sorted(left)))
+        left = set()
+    return len(names) - len(left)
 
 
 def apply(folder: Path, commit: str, back: list[str], removed: list[str]) -> None:
@@ -309,6 +344,7 @@ def apply(folder: Path, commit: str, back: list[str], removed: list[str]) -> Non
             parent.rmdir()
             parent = parent.parent
     if back:
-        git(folder, ["-c", "core.safecrlf=false", "restore", "--source=" + commit, "--worktree",
-                     "--pathspec-from-file=-", "--pathspec-file-nul"],
-            env={"GIT_LITERAL_PATHSPECS": "1"}, data="\0".join(back), timeout=CAPTURE_TIMEOUT)
+        with workbench.apart(folder) as own:         # writing a file runs filters too
+            git(folder, ["-c", "core.safecrlf=false", "restore", "--source=" + commit, "--worktree",
+                         "--pathspec-from-file=-", "--pathspec-file-nul"],
+                env={**own, "GIT_LITERAL_PATHSPECS": "1"}, data="\0".join(back), timeout=CAPTURE_TIMEOUT)

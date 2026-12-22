@@ -489,3 +489,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-46] 2026-12-22 A mark for each of his messages at the edge of a long conversation
 - [x] [GN-234] 2026-12-22 Reading an agent's folder runs nothing of its git config
 - [x] [GN-235] 2026-12-22 What is new in a repository and would make git run a program
+- [x] [GN-236] 2026-12-22 Hooks named in the config, and what only looks like Git LFS

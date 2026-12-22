@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, chat_commands, git_lines
+from . import __version__, chat_commands
 from .ping import _NO_WINDOW, agent_env, find_agy
 from .proc import attach_job, close_job, kill_tree
 from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, find_opencode
@@ -762,7 +762,7 @@ class AgentChats:
         # SL: the SHIFT-LEFT lines of each answer, read when its turn ends (`shift_left.py`).
         self.on_shift_left: Callable[[Any, str], Any] | None = None
         self.checkpoints: Any = None            # HX-22, set by web.py
-        self.on_git_lines: Any = None           # GN-235, set by web.py
+        self.git_lines: Any = None              # GN-235, set by web.py
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
         self.on_permission_done = on_permission_done
         self.permission_notify_after = max(0.0, float(permission_notify_after))
@@ -800,8 +800,8 @@ class AgentChats:
                                marker="shift-left")
         if self.checkpoints is not None and not getattr(chat, "read_only", False) and hasattr(chat, "_turn"):
             self.checkpoints.attach(chat)       # HX-22: the folder before and after each turn
-        if self.data_dir is not None and getattr(chat, "isolated", False) and not getattr(chat, "read_only", False):
-            git_lines.attach(self.data_dir, chat, self.on_git_lines)
+        if self.git_lines is not None and getattr(chat, "isolated", False) and not getattr(chat, "read_only", False):
+            self.git_lines.attach(chat)
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""

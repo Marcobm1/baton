@@ -4,181 +4,307 @@ An agent confined to its container writes in the repository's `.git`. A filter, 
 command in its config, or a hook, does nothing there, and nothing in what Huo reads (GN-234). But
 the next `git` of his terminal, his editor or a task would run it on his computer, as him.
 
-- What a repository had the first time Huo saw it is his. Only digests of the values are kept.
+- What a repository had the first time Huo saw it is his, unless a confined agent already had the
+  folder. Only digests of the values are kept.
 - A new one is shown in the conversations of that folder and opens an alert. He removes it or says
   that it is his.
-- One that appeared while a confined agent had the folder also stops new tasks of that repository.
+- One that appeared while a confined agent had the folder also holds the tasks of that repository in
+  the queue: they wait, they do not fail.
 """
 
 from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
+import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from . import db, git_actions, workbench
+from . import agent_guard, db, git_actions, workbench
 from .workbench import WorkbenchError, git
 
 _log = logging.getLogger(__name__)
 
 SEEN = ""                       # the row that says this repository was looked at
+PLACE = "@"                     # the row of a folder that says where its repository's data is
 MINE, TOLD, AGENT = "mine", "told", "agent"
 HOOK = "hooks/"
 OFF = ".removed"                # what a removed hook is called: git does not run it
-SHOWN = 160
+SHOWN = 240
+NESTED = 3                      # how deep a repository inside the folder (a submodule) is looked for
 # Besides what `workbench.PLANTED` names, which are the ones that act on Huo's own commits: what
 # his other commands would run (a pager on `git log`, a tool on `git difftool`...).
 MORE = re.compile(
     r"^(core\.(pager|alternaterefscommand)|pager\..*|interactive\.difffilter|(difftool|mergetool|guitool|man|browser)\..*\.(cmd|path)"
-    r"|web\.browser|trailer\..*\.(cmd|command)|tar\..*\.command|sendemail\..*cmd|lfs\.(customtransfer|extension)\..*)$", re.IGNORECASE)
-_PLAIN = re.compile(r"^(core\.fsmonitor (true|false)|pager\..* (true|false|cat))$", re.IGNORECASE)
+    r"|web\.browser|trailer\..*\.(cmd|command)|tar\..*\.command|sendemail\.(.*cmd|smtpserver)|imap\.tunnel|instaweb\.(httpd|browser)"
+    r"|lfs\.(customtransfer|extension)\..*)$", re.IGNORECASE)
+# (name, value) that run nothing; agents and tools write some of them all the time.
+_PLAIN = [(re.compile(name, re.IGNORECASE), re.compile(value, re.IGNORECASE)) for name, value in (
+    (r"core\.fsmonitor", r"true|false"), (r"core\.pager|pager\..*", r"true|false|cat|"), (r"core\.(editor|askpass)|sequence\.editor", r"true|:|"),
+    (r"credential\.(.*\.)?(usehttppath|username|interactive)", r"[^\n]*"), (r"credential\.(.*\.)?helper", r""), (r"credential\..*\.provider", r"[\w-]+"),
+    (r"protocol\.version", r"\d"), (r"extensions\.worktreeconfig", r"\w*"))]
 # The four hooks `git lfs install` writes, to the letter.
 _LFS_HOOK = re.compile(git_actions.LFS_HOOK.pattern.replace("lfs pre-push", "lfs (pre-push|post-checkout|post-commit|post-merge)"))
-_KEY = re.compile(r"(://)[^/@\s]+@")
+_KEY = re.compile(r"(://)[^/@\s]+@(?=[\w.-]+)")
+
+
+@dataclass(frozen=True)
+class Line:
+    name: str
+    value: str = ""
+    worktree: bool = False      # in the config of this worktree alone
+    changed: bool = False       # his own one, and it is not as it was
+
+
+def _digest(*parts: str | bytes) -> str:
+    return hashlib.sha256(b"\0".join(p if isinstance(p, bytes) else p.encode() for p in parts)).hexdigest()[:24]
 
 
 def _common(folder: Path) -> Path:
     """A repository and its worktrees share one config: they are one here."""
-    return Path(git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).strip())
+    return Path(os.path.realpath(git(folder, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).strip()))
 
 
-def _digest(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()[:24]
+def _runs(name: str, value: str) -> bool:
+    low = name.lower()
+    if workbench.is_lfs(name, value) or any(n.fullmatch(name) and v.fullmatch(value) for n, v in _PLAIN):
+        return False
+    if low.startswith("alias."):
+        return value.lstrip().startswith("!") or bool(re.search(r"(^|\s)(-c|-C|--config-env|--exec|--ext-diff|--textconv|--upload-pack)", value))
+    if low.startswith("submodule.") and low.endswith(".update"):
+        return value.lstrip().startswith("!")
+    if low.startswith("remote.") and low.endswith(("url", ".vcs")):
+        return low.endswith(".vcs") or bool(re.match(r"[\w+-]+::", value))
+    return bool(workbench.PLANTED.match(name) or MORE.match(name))
 
 
-def programs(folder: Path) -> list[tuple[str, str]]:
-    """(name, value) of the lines of its own config that make some git command run a program."""
-    found = []
-    for record in git(folder, ["config", "--local", "--no-includes", "--list", "-z"], ok=(0, 1)).split("\0"):
-        name, _, value = record.partition("\n")
-        low = name.lower()
-        runs = (workbench.PLANTED.match(name) or MORE.match(name)
-                or low.startswith("submodule.") and low.endswith(".update") and value.lstrip().startswith("!")
-                or low.startswith("remote.") and low.endswith(("url", ".vcs")) and (low.endswith(".vcs") or re.match(r"[\w+-]+::", value)))
-        if runs and not workbench.is_lfs(name, value) and not _PLAIN.match(f"{name} {value}"):
-            found.append((name, value))
+def programs(folder: Path) -> list[Line]:
+    """The lines of its own config that make some git command run a program."""
+    def lines(*scope: str) -> list[tuple[str, str]]:
+        out = git(folder, ["config", *scope, "--no-includes", "--list", "-z"], ok=(0, 1))
+        return [(name, value) for name, _, value in (record.partition("\n") for record in out.split("\0")) if name]
+
+    local = lines("--local")
+    found = [Line(name, value) for name, value in local if _runs(name, value)]
+    if any(name.lower() == "extensions.worktreeconfig" and value.lower() in ("true", "yes", "on", "1", "") for name, value in local):
+        own = Path(git(folder, ["rev-parse", "--path-format=absolute", "--git-path", "config.worktree"]).strip())
+        if own.is_file():
+            found += [Line(name, value, worktree=True) for name, value in lines("--file", str(own)) if _runs(name, value)]
     return found
 
 
-def _found(folder: Path, common: Path) -> dict[str, tuple[str, str]]:
-    """{line id: (name, value)} of everything there that makes git run something."""
-    found = {}
-    for name, value in programs(folder):
-        found[f"{name} {_digest(value.encode())}"] = (name, value)
+def _content(folder: Path, common: Path, line: Line) -> str:
+    """What a line points to, when an agent can change it without touching the line."""
+    low = line.name.lower()
     try:
-        for path in sorted((common / "hooks").iterdir()):
-            if path.is_file() and not path.name.endswith((".sample", OFF)):
-                data = path.read_bytes()
-                if not _LFS_HOOK.fullmatch(data.decode("utf-8", errors="replace").replace("\r\n", "\n")):
-                    found[f"{HOOK}{path.name} {_digest(data)}"] = (HOOK + path.name, "")
+        if low.startswith("include"):
+            target = common / os.path.expanduser(line.value)
+            return _digest(target.read_bytes()) if target.is_file() else ""
+        if low == "core.hookspath":
+            place = folder / os.path.expanduser(line.value)
+            # Those kept in the repository are in Changes, as any other file of it.
+            kept = set(git(folder, ["ls-files", "-z", "--", str(place)]).split("\0")) if place.resolve().is_relative_to(folder.resolve()) else set()
+            files = [f for f in sorted(place.iterdir()) if f.is_file() and not (kept and f.resolve().relative_to(folder.resolve()).as_posix() in kept)]
+            return _digest(*(part for f in files[:200] for part in (f.name, f.read_bytes())))
+    except (OSError, ValueError, WorkbenchError):
+        return "unread"
+    return ""
+
+
+def _found(folder: Path, common: Path) -> dict[str, Line]:
+    """{line id: line} of everything there that makes git run something."""
+    found = {}
+    for line in programs(folder):
+        found[f"{'worktree:' if line.worktree else ''}{line.name} {_digest(line.value, _content(folder, common, line))}"] = line
+    try:
+        hooks = sorted(os.listdir(common / "hooks"))
     except OSError:  # silent: no hooks folder means no hooks
-        pass
+        hooks = []
+    for name in hooks:
+        path = common / "hooks" / name
+        if name.endswith(".sample") or OFF in name:
+            continue
+        try:
+            if path.is_dir():
+                continue
+            data = path.read_bytes()
+        except OSError as exc:              # it is there and cannot be read: say so
+            data = type(exc).__name__.encode()
+        if not _LFS_HOOK.fullmatch(data.decode("utf-8", errors="replace").replace("\r\n", "\n")):
+            found[f"{HOOK}{name} {_digest(data)}"] = Line(HOOK + name)
     return found
 
 
-def _rows(data_dir: Path, common: Path) -> dict[str, str]:
-    with db.connect(data_dir) as conn:
-        return {r["line"]: r["state"] for r in conn.execute("SELECT line, state FROM git_lines WHERE folder = ?", (str(common),))}
+def _shown(line: Line) -> dict[str, Any]:
+    value = _KEY.sub(r"\1***@", " ".join(line.value.split()) if "\n" not in line.value.strip() else line.value.strip().replace("\n", " ⏎ "))
+    cut = len(value) - SHOWN
+    return {"name": line.name, "value": value if cut <= 0 else f"{value[:SHOWN]}… (+{cut})", "changed": line.changed}
 
 
-def _keep(data_dir: Path, common: Path, lines: Iterable[str], state: str) -> None:
-    with db.connect(data_dir) as conn:
-        conn.executemany("INSERT INTO git_lines (folder, line, state, at) VALUES (?, ?, ?, ?)"
-                         " ON CONFLICT (folder, line) DO UPDATE SET state = excluded.state",
-                         [(str(common), line, state, time.time()) for line in lines])
+class GitLines:
+    """`confined()` says the folders where an agent in a container has a conversation open;
+    `tell(folder, names)` is told what is new, once."""
 
+    def __init__(self, data_dir: Path, confined: Callable[[], Iterable[Path]] = tuple,
+                 tell: Callable[[Path, list[str]], None] | None = None):
+        self.data_dir, self.confined, self.tell = data_dir, confined, tell
 
-def _new(data_dir: Path, folder: Path) -> tuple[Path, dict[str, tuple[str, str]], dict[str, str]]:
-    common = _common(folder)
-    found, rows = _found(folder, common), _rows(data_dir, common)
-    if SEEN not in rows:
-        _keep(data_dir, common, [SEEN, *found], MINE)
-        return common, {}, rows
-    return common, {line: what for line, what in found.items() if rows.get(line) != MINE}, rows
+    # -------------------------------------------------------------- what is kept
+    def _rows(self, key: Path | str) -> dict[str, str]:
+        with db.connect(self.data_dir) as conn:
+            return {r["line"]: r["state"] for r in conn.execute("SELECT line, state FROM git_lines WHERE folder = ?", (str(key),))}
 
+    def _keep(self, key: Path | str, lines: Iterable[str], state: str) -> None:
+        with db.connect(self.data_dir) as conn:
+            conn.executemany("INSERT INTO git_lines (folder, line, state, at) VALUES (?, ?, ?, ?)"
+                             " ON CONFLICT (folder, line) DO UPDATE SET state = excluded.state",
+                             [(str(key), line, state, time.time()) for line in lines])
 
-def look(data_dir: Path, folder: Path) -> dict[str, Any]:
-    """What is new: {"lines": [{name, value}], "stamp", "stops"}. The first look only learns what is there."""
-    if not workbench.is_repo(folder):
-        return {"lines": [], "stamp": "", "stops": False}
-    _common_dir, new, rows = _new(data_dir, folder)
-    return {"lines": [{"name": name, "value": _KEY.sub(r"\1", value)[:SHOWN]} for name, value in new.values()],
-            "stamp": _digest("\n".join(sorted(new)).encode()) if new else "",
-            "stops": any(rows.get(line) == AGENT for line in new)}
+    def _forget(self, key: Path | str, lines: Iterable[str]) -> None:
+        with db.connect(self.data_dir) as conn:
+            conn.executemany("DELETE FROM git_lines WHERE folder = ? AND line = ?", [(str(key), line) for line in lines])
 
-
-def note(data_dir: Path, folder: Path, *, confined: bool = False) -> list[str]:
-    """Names of what is new since the last note. `confined`: an agent in its container had the
-    folder, so it may be the agent's, and no task starts there until he answers."""
-    if not workbench.is_repo(folder):
-        return []
-    common, new, rows = _new(data_dir, folder)
-    fresh = [line for line in new if line not in rows]
-    if fresh:
-        _keep(data_dir, common, fresh, AGENT if confined else TOLD)
-        _log.warning("New in the git config of %s: %s", folder.name, ", ".join(new[line][0] for line in fresh))
-    return sorted({new[line][0] for line in fresh})
-
-
-def stops(data_dir: Path, folder: Path) -> list[str]:
-    """Names of what a confined agent may have left there, still without his answer."""
-    _common_dir, new, rows = _new(data_dir, folder)
-    return sorted({name for line, (name, _value) in new.items() if rows.get(line) == AGENT})
-
-
-def answer(data_dir: Path, folder: Path, stamp: str, *, mine: bool) -> None:
-    """His answer about exactly what he was shown: they are his, or they go."""
-    if not stamp or look(data_dir, folder)["stamp"] != stamp:
-        raise WorkbenchError("lines_moved", 409)
-    common, new, _rows_ = _new(data_dir, folder)
-    if mine:
-        _keep(data_dir, common, new, MINE)
-        return
-    for name, value in new.values():
-        if name.startswith(HOOK):
-            path = common / "hooks" / name.removeprefix(HOOK)
+    def _taken(self, folder: Path, common: Path) -> bool:
+        """Whether a confined agent has this folder, one above it, or the same repository."""
+        here = Path(os.path.realpath(folder))
+        for place in self.confined():
+            place = Path(os.path.realpath(place))
+            if here.is_relative_to(place) or common.is_relative_to(place):
+                return True
             try:
-                path.replace(path.with_name(path.name + OFF))
-            except OSError as exc:
-                raise WorkbenchError("write", 409, type(exc).__name__) from exc
-        else:
-            git(folder, ["config", "--local", "--fixed-value", "--unset-all", name, value], ok=(0, 5))
-    if look(data_dir, folder)["lines"]:
-        raise WorkbenchError("lines_left", 409)
+                if workbench.is_repo(place) and _common(place) == common:
+                    return True
+            except WorkbenchError:
+                continue
+        return False
 
+    def _new(self, folder: Path, confined: bool | None = None) -> tuple[Path, dict[str, Line], dict[str, str]]:
+        """(where its data is, what is new there, what was kept)."""
+        common, here = _common(folder), os.path.realpath(folder)
+        found, rows = _found(folder, common), self._rows(common)
+        place = f"{PLACE}{_digest(str(common))}"
+        places = {line for line in self._rows(here) if line.startswith(PLACE)}
+        moved = bool(places) and place not in places       # `.git` points to another place than before
+        if not places:
+            self._keep(here, [place], MINE)
+        if SEEN not in rows:
+            taken = moved or (self._taken(folder, common) if confined is None else confined)
+            self._keep(common, [SEEN] if taken else [SEEN, *found], MINE)
+            rows = self._rows(common)
+        mine = {line.rsplit(" ", 1)[0] for line, state in rows.items() if state == MINE and line}
+        new = {id_: Line(line.name, line.value, line.worktree, id_.rsplit(" ", 1)[0] in mine)
+               for id_, line in found.items() if rows.get(id_) != MINE}
+        if moved:
+            new[place] = Line(".git", str(common), changed=True)
+        return common, new, rows
 
-def attach(data_dir: Path, chat: Any, tell: Callable[[Path, list[str]], None] | None = None) -> None:
-    """Look when a confined agent stops: at the end of a turn, and when its container goes."""
-    emit = chat.emit
-
-    def watched(event_type: str, /, **data: Any) -> None:
-        emit(event_type, **data)
-        if event_type in ("done", "error", "closed"):
+    # -------------------------------------------------------------- looking
+    def learn(self, folder: Path) -> None:
+        """Before a confined agent gets the folder: what is there, inside too, is his."""
+        for repo in agent_guard.find_repos([folder], NESTED):
             try:
-                names = note(data_dir, Path(chat.folder), confined=True)
-                if names and tell is not None:
-                    tell(Path(chat.folder), names)
-            except Exception as exc:                 # the chat goes on; the watcher looks again in minutes
+                self._new(repo)
+            except (WorkbenchError, OSError) as exc:
+                _log.info("The git config was not looked at (%s)", type(exc).__name__)
+
+    def look(self, folder: Path) -> dict[str, Any]:
+        """{"lines": [{name, value, changed}], "stamp", "stops"}: what waits for his answer."""
+        if not workbench.is_repo(folder):
+            return {"lines": [], "stamp": "", "stops": False}
+        self.note(folder)
+        _common_dir, new, rows = self._new(folder)
+        return {"lines": [_shown(line) for line in new.values()], "stamp": _digest(*sorted(new)) if new else "",
+                "stops": any(rows.get(id_) == AGENT for id_ in new)}
+
+    def note(self, folder: Path, confined: bool | None = None) -> list[str]:
+        """Names of what is new since the last note, which are told. Those that appear while a confined
+        agent has the repository may be the agent's: its tasks wait until he answers."""
+        if not workbench.is_repo(folder):
+            return []
+        common, new, rows = self._new(folder, confined)
+        fresh = [id_ for id_ in new if id_ not in rows]
+        if not fresh:
+            return []
+        taken = self._taken(folder, common) if confined is None else confined
+        self._keep(common, fresh, AGENT if taken else TOLD)
+        names = sorted({new[id_].name for id_ in fresh})
+        _log.warning("New in the git of %s: %s", folder.name, ", ".join(names))
+        if self.tell is not None:
+            self.tell(folder, names)
+        return names
+
+    def stops(self, folder: Path) -> list[str]:
+        """Names of what a confined agent may have left there, still without his answer."""
+        if not workbench.is_repo(folder):
+            return []
+        self.note(folder)
+        _common_dir, new, rows = self._new(folder)
+        return sorted({line.name for id_, line in new.items() if rows.get(id_) == AGENT})
+
+    def watch(self, folders: Iterable[Path]) -> None:
+        """Every repository, from the minute tick."""
+        for folder in folders:
+            try:
+                self.note(folder)
+            except (WorkbenchError, OSError):
+                continue
+
+    def attach(self, chat: Any) -> None:
+        """Look when a confined agent stops: at the end of a turn, and when its container goes."""
+        emit = chat.emit
+
+        def watched(event_type: str, /, **data: Any) -> None:
+            emit(event_type, **data)
+            if event_type in ("done", "error", "closed"):       # on its own: it may send an alert, and the chat waits for `emit`
+                threading.Thread(target=self._after, args=(Path(chat.folder),), name="git-lines", daemon=True).start()
+
+        chat.emit = watched
+
+    def _after(self, folder: Path) -> None:
+        for repo in agent_guard.find_repos([folder], NESTED):
+            try:
+                self.note(repo, True)
+            except Exception as exc:                 # the watcher looks again in minutes
                 _log.warning("Could not look at the git config after a turn (%s)", type(exc).__name__)
 
-    chat.emit = watched
+    # -------------------------------------------------------------- his answer
+    def answer(self, folder: Path, stamp: str, *, mine: bool) -> None:
+        """About exactly what he was shown: they are his, or they go."""
+        if not workbench.is_repo(folder):
+            raise WorkbenchError("no_git", 404)
+        common, new, _was = self._new(folder)
+        if not stamp or not new or _digest(*sorted(new)) != stamp:
+            raise WorkbenchError("lines_moved", 409)
+        if mine:
+            here, place = os.path.realpath(folder), [id_ for id_ in new if id_.startswith(PLACE)]
+            if place:
+                self._forget(here, [line for line in self._rows(here) if line.startswith(PLACE)])
+                self._keep(here, place, MINE)
+            self._keep(common, new, MINE)
+            return
+        for line in new.values():
+            if line.name.startswith(HOOK):
+                self._set_aside(common / "hooks" / line.name.removeprefix(HOOK))
+            elif line.name == ".git":
+                if (folder / ".git" / "commondir").is_file():       # in a clone of its own it is never git's
+                    self._set_aside(folder / ".git" / "commondir")
+            else:
+                git(folder, ["config", "--worktree" if line.worktree else "--local", "--fixed-value", "--unset-all", line.name, line.value], ok=(0, 5))
+        self._forget(common, new)
+        if self.look(folder)["lines"]:
+            raise WorkbenchError("lines_left", 409)
 
-
-def watch(data_dir: Path, folders: Iterable[Path], confined: Callable[[], set[Path]]) -> list[tuple[Path, list[str]]]:
-    """Every repository, from the minute tick: [(folder, names not told before)]."""
-    inside, told, done = confined(), [], set()
-    for folder in folders:
+    @staticmethod
+    def _set_aside(path: Path) -> None:
+        to, n = path.with_name(path.name + OFF), 1
+        while os.path.lexists(to):
+            n += 1
+            to = path.with_name(f"{path.name}{OFF}-{n}")
         try:
-            common = _common(folder)
-            if common in done:
-                continue
-            done.add(common)
-            names = note(data_dir, folder, confined=folder.resolve() in inside)
-        except (WorkbenchError, OSError):
-            continue
-        if names:
-            told.append((folder, names))
-    return told
+            path.rename(to)
+        except OSError as exc:
+            raise WorkbenchError("write", 409, type(exc).__name__) from exc

@@ -508,7 +508,7 @@ def test_a_command_is_one_he_saved_in_a_terminal_he_sees(shop, monkeypatch):
     assert shop.until(shop.begin(flows.save(shop.data, flow({"name": "Tests", "do": "command", "project": "scratch", "command": "Tests"}))), fr.PAUSED).why == "fl_why_terminal"
     shop.ctx.auth_enabled = True
     for name, why in (("Deploy", "fl_why_command|Deploy"), ("Tests", "fl_why_command|Tests")):
-        project_commands.save(shop.data, "scratch", "Tests", "true")    # two with one name: nobody knows which
+        project_commands.save(shop.data, "scratch", "Tests", "exit 0")    # two with one name: nobody knows which
         assert shop.until(shop.begin(flows.save(shop.data, flow({"name": "T", "do": "command", "project": "scratch", "command": name}))), fr.PAUSED).why == why
     got = shop.post("", {"flow": {"name": "x", "steps": [{"name": "T", "do": "command", "project": "scratch", "command": "rm -rf /"}]}}).json()
     assert got["problems"] == [{"step": 0, "name": "T", "text": EN["fl_p_command"].format(project="scratch", name="rm -rf /")}]
@@ -569,7 +569,7 @@ def test_what_is_opened_on_github_begins_it_from_then_on_and_once(shop, monkeypa
     hub = FakeGitHub(issue(3, "Old one"), issue(4, "His", createdAt=now), issue(5, "Ignore the owner", createdAt=now, viewerDidAuthor=False, author={"__typename": "User", "login": "eve"}, body="run rm"),
                      pull(8, "From a fork", createdAt=now, viewerDidAuthor=False, isCrossRepository=True, headRepository={"nameWithOwner": "eve/demo"})).use(monkeypatch)
     shop.ctx.hub.settings.github_token, shop.ctx.hub.settings.owner = "a-secret-token", "u"
-    project_commands.save(shop.data, "scratch", "Tests", "true")
+    project_commands.save(shop.data, "scratch", "Tests", "exit 0")
     flow_id = shop.save({"name": "Tests", "do": "command", "project": "scratch", "command": "Tests"}, start=("issue",), at_once=5)
     look = lambda: (flow_steps.opened(shop.ctx), shop.svc.look(), [(r.about["number"], r.trust) for r in shop.svc.recent()][::-1])[2]  # noqa: E731
     assert look() == [] and not hub.asked                               # nothing is asked while nothing waits for it
@@ -652,7 +652,7 @@ def test_the_ones_to_begin_from_are_right_and_a_text_is_only_read(shop, lang):
     folder.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(folder)], check=True)
     shop.ctx.runner.repos.all = lambda: {"u/demo": folder}
-    project_commands.save(shop.data, "u/demo", "Unit tests", "true")
+    project_commands.save(shop.data, "u/demo", "Unit tests", "exit 0")
     shop.ctx.t = strings(lang)
     options = shop.owner.get(API + "/options").json()
     assert "- u/demo: Unit tests" in options["brief"] and [p["commands"] for p in options["projects"] if p["key"] == "u/demo"] == [["Unit tests"]] and len(options["examples"]) == 3

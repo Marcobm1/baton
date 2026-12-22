@@ -147,4 +147,3 @@ links:
 - 2026-12-22 (claude-code): GN-234 and GN-235: reading a folder where a confined agent works no longer runs what it wrote in the git config, and what is new there is shown, alerted and stops new tasks until he answers; HX-39 to HX-46 merged with the corrections of an independent review
 - 2026-12-22 (claude-code): GN-236: `workbench.EVENTS`, `checkpoints._keep`, `planted()`
 - 2026-12-22 (claude-code): HX-46: `static/chat-marks.js`
-- 2026-12-22 (claude-code): HX-45: `static/chat-hands.js`

@@ -1074,6 +1074,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-45: `static/chat-hands.js`
 - 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
 - 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
 - 2026-12-22 (claude-code): HX-43: `style.css` (`.queue-moves`), `task.html`

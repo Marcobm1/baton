@@ -19,6 +19,7 @@ public class Tunnel extends VpnService {
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel("t", "t", NotificationManager.IMPORTANCE_MIN));
         startForeground(1, new Notification.Builder(this, "t").setSmallIcon(android.R.drawable.ic_dialog_info).build());
+        if (prepare(this) != null) { Log.i("HuoTunnel", "Android wants to ask him first"); return START_NOT_STICKY; }
         try {
             ParcelFileDescriptor tunnel = new Builder().setSession("test").addAddress("100.101.102.103", 32).addRoute("100.64.0.0", 10).setBlocking(true).establish();
             if (tunnel == null) { Log.i("HuoTunnel", "no permission"); return START_NOT_STICKY; }

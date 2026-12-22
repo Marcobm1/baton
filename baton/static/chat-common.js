@@ -2373,6 +2373,12 @@ SOFTWARE.
     }
     btn.addEventListener("click", function () { if (!textarea.disabled) input.click(); });
     input.addEventListener("change", function () { addFiles(input.files); input.value = ""; });
+    // HX-92: on a phone or a tablet, straight to its camera.
+    var photo = root.querySelector("[data-photo]"), lens = root.querySelector("[data-photo-input]");
+    if (photo && lens) {
+      photo.addEventListener("click", function () { if (!textarea.disabled) lens.click(); });
+      lens.addEventListener("change", function () { addFiles(lens.files); lens.value = ""; textarea.focus(); });
+    }
     // HX-92: with Ctrl+Shift+V a long text goes into the box as text. The paste follows its press.
     var plainAt = 0;
     document.addEventListener("keydown", function (ev) {

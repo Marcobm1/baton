@@ -984,6 +984,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .chat-ideas summary:hover, .chat-ideas[open] summary { color: var(--ink); }
 .chat-options { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
 .chat-options > .cc-chip[hidden] { display: none; }
+.chat-options > .cc-photo { display: none; } @media (pointer: coarse) { .composer.options-open .chat-options > .cc-photo { display: inline-flex; } }          /* HX-92: where there is a camera at hand */
 .composer:not(.options-open) .chat-options > :not(.is-warn, .is-bad, .is-accent) { display: none; }
 [data-chat-options] .icon { width: .85rem; height: .85rem; transform: rotate(90deg); }
 [data-chat-options][aria-expanded="true"] .icon { transform: rotate(-90deg); }

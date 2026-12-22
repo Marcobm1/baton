@@ -210,7 +210,7 @@
   .paper-night .chat .composer .composer-chips [data-cc-chip="mode"] { order: 1; }
   .paper-night .chat .composer .composer-chips [data-chat-options] { order: 3; min-width: 44px; padding: 0; justify-content: center; }
   .paper-night .chat .composer .composer-chips [data-cc-chip="agent"] { order: 4; }
-  .paper-night .chat .composer .composer-chips .cc-chip-model { order: 5; }
+  .paper-night .chat .composer .composer-chips .cc-chip-model { order: 5; flex: 0 1 auto; min-width: 0; }
   .paper-night .chat .composer .composer-chips [data-cc-chip="folder"] { display: none; }
 }
 .paper-night .chat .composer:has(textarea:placeholder-shown):not(:has(.attach-bar:not([hidden]))) .cc-send[data-mode="send"] { color: var(--ink) !important; opacity: 1; }

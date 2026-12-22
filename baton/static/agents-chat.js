@@ -2116,7 +2116,6 @@
   if (restartItem) restartItem.addEventListener("click", function () {
     if (!chat) return;
     var target = chat;
-    if (busy && !window.confirm(T.kept_restart_ask)) return;
     api("/api/agents/" + encodeURIComponent(target.id) + "/restart").then(function () {
       if (chat === target) closed();              // no stream was open to say so
     }).catch(function (e) { note("warn", T.error + " " + e.message); });

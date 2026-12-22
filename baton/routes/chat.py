@@ -606,7 +606,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "limit_state_failed", "limit_state_cancelled", "limit_loading", "limit_continue", "limit_review")},
             # HX-76: a conversation that goes on after a restart or a limit.
             **{key: t[key] for key in (
-                "kept_restart", "kept_limit", "kept_soon", "kept_cut", "kept_go", "kept_restart_ask",
+                "kept_restart", "kept_limit", "kept_soon", "kept_cut", "kept_go",
                 "kept_why_off", "kept_why_often", "kept_why_session", "kept_why_folder", "kept_why_container", "kept_why_failed")},
             # GN-166: "Continue in…" and "Compact first, then send".
             **{key: t[key] for key in (

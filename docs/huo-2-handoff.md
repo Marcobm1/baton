@@ -832,6 +832,28 @@ Read [own-notices.md](own-notices.md). `Notifier.push` is a third channel; `send
 
 Left out: storing a noticed key to hand it to the agent (a store of secrets is another piece of work and another risk).
 
+## HX-61 | Subagents, each apart
+
+**What he gets.** When Claude or Codex sends subagents, each one is a row in the conversation with its name, what it is
+doing now, its steps and its time. While any works there is a strip above the box ("2 subagents working"); it, or a row,
+opens the panel tab *Subagents*: the list, and inside one what it was asked, everything it says and does, and its answer.
+Stop is on each. An approval says which subagent asks. A subagent in the background goes on after the turn ends, the
+conversation stays "working" in the list and is not closed for being idle, and when it finishes the agent answers by itself.
+
+**How.** `baton/chat_helpers.py` (`Helpers`, a mixin of both live chats) keeps `helpers` with their own log, outside the
+events of the conversation; when one ends it is saved in the table `chat_helpers`, which goes with the conversation.
+Claude: `forwardSubagentText` in `initialize`, messages with `parent_tool_use_id`, `task_started/progress/notification`,
+`stop_task`. Codex: the child threads of `collabAgentToolCall`/`spawn_agent`, `turn/interrupt` to stop. A child's
+`turn/completed` does not end the conversation's turn. The page asks for the progress every 2 s only while one works and
+the tab or the strip shows it: `GET /api/chat-threads/{tid}/helpers`, `/{id}?after=N`, `POST …/stop`.
+
+**Kept on purpose.** Stop (Esc) of the turn stops its subagents too. A subagent's words are no longer mixed into the
+answer, so what a card or a notice reads as "the last answer" is the conversation's own. At most 60 per conversation, and
+400 steps or 200,000 characters of log each; the rest says it was cut.
+
+**Also.** On a phone the buttons of a short message are in one row, the model's name is read before its effort, and the
+working line leaves out the keys.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

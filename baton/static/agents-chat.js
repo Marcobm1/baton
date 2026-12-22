@@ -903,7 +903,10 @@
     renderContext();
     renderCold();
     // The model and effort chips open and close with the turn (GN-46).
-    if (was !== on) syncComposer();
+    if (was !== on) {
+      syncComposer();
+      if (composer) composer.redraw("mode");      // open since before: its places wait for the turn, and now do not
+    }
   }
 
   // --------------------------------------------------------------- goal
@@ -1482,6 +1485,7 @@
             wrow.type = "button";
             wrow.setAttribute("role", "switch");
             wrow.setAttribute("aria-checked", on ? "true" : "false");
+            wrow.disabled = !!chat && busy;       // another container, so it waits for the turn like the places
             var whead = el("span", "cc-pop-mode-head");
             whead.appendChild(el("span", "cc-pop-mode-title", T.open_web_label + ": " + (on ? T.open_web_state_on : T.open_web_state_off)));
             wrow.appendChild(whead);

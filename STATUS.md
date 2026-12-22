@@ -29,7 +29,7 @@ links:
   Live answers, "Compare two answers", "Another opinion", a race (AO-15), a chat in its own copy (HX-39), its editor (HX-40), read aloud (HX-45) and the status of the providers.
   [What each one does](docs/huo-2-handoff.md)
 - [ ] [HX-94] What is still open of the comparison with T3 Code
-  Provisional: the rows of "Still open" that he picks, each with its test. [Rows](docs/t3code-parity/recount.md#closed-since)
+  The [rows](docs/t3code-parity/recount.md#closed-since) he picks, each with its test.
   Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)

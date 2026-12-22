@@ -364,3 +364,32 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .wb-edit textarea:focus { outline: none; }
 .wb-edit .wb-comment-bar { flex: none; padding: .5rem .7rem; border-top: 1px solid var(--line); }
 .wb-edit-note { flex: none; margin: 0; padding: .5rem .9rem; color: var(--bad); font-size: var(--fs-sm); }
+
+/* HX-72: search inside the files. */
+.wb-find { flex: 1; min-width: 0; position: relative; display: flex; }
+.wb-find .wb-search { padding-right: 6.6rem; }
+.wb-find-ways { position: absolute; inset: 3px 3px 3px auto; display: flex; gap: 1px; }
+.wb-find-ways button { display: grid; place-items: center; width: 2rem; min-height: 0; height: 100%; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font: 500 var(--fs-sm)/1 var(--mono); }
+.wb-find-ways button:hover { filter: none; } @media (hover: hover) { .wb-find-ways button:hover { background: var(--row-hover); color: var(--ink); } } @media (hover: none) { .wb-find-ways button[aria-pressed="false"]:hover { background: none; } }
+.wb-find-ways button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.wb-find-ways .is-word { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 2px; }
+.wb-icon.is-on { color: var(--accent-text); background: var(--accent-soft); }
+.wb-find-filters { gap: .8rem; } .wb-find-filters[hidden] { display: none; }
+.wb-find-filters label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--muted); font: 400 var(--fs-sm)/1.2 var(--sans); white-space: nowrap; }
+.wb-find-filters .wb-search { font-family: var(--mono); }
+.wb-find-said { flex: none; margin: 0; padding: .5rem .8rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .wb-find-said[hidden] { display: none; }
+.wb-hits { padding-bottom: 1rem; } .wb-hits[aria-busy="true"] { opacity: .6; }
+.wb-hits .wb-file { border-bottom: 0; } .wb-hits .wb-file-head { padding-right: 0; } .wb-hits .wb-fold { min-height: 2rem; } .wb-hits .wb-path { gap: .5rem; font-family: var(--sans); }
+.wb-hits .wb-base { flex-shrink: 0; max-width: 100%; } .wb-find-n { flex: none; padding: .1rem .4rem; border-radius: 999px; background: var(--panel-2); color: var(--muted); font: 500 var(--fs-xs)/1.3 var(--sans); font-variant-numeric: tabular-nums; }
+.wb-hit { display: flex; align-items: center; padding-right: .3rem; } .wb-hit:hover { background: var(--row-hover); } .wb-hit.is-now { background: var(--row-on); }
+.wb-hit-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: .6rem; min-height: 1.75rem; padding: 0 0 0 .8rem; border: 0; border-radius: 0; background: none; color: var(--ink); font: 400 var(--fs-sm)/1.3 var(--mono); text-align: left; cursor: pointer; }
+.wb-hit-open:hover { background: none; filter: none; }
+.wb-hit-open .wb-n { display: block; width: calc(var(--digits, 3) * 1ch + .2rem); padding: 0; }
+.wb-hit-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.wb-hit-text mark { padding: 0; border-radius: 2px; background: color-mix(in srgb, var(--accent) 26%, transparent); color: inherit; }
+.wb-hit .wb-icon { width: 1.75rem; height: 1.75rem; opacity: 0; } .wb-hit:is(:hover, .is-now) .wb-icon, .wb-hit .wb-icon:focus-visible { opacity: 1; } .wb-hit .wb-icon .icon { width: .95rem; height: .95rem; }
+@media (pointer: coarse) {
+  .wb-find .wb-search { padding-right: 8.6rem; } .wb-find-ways { inset: 0 0 0 auto; gap: 0; } .wb-find-ways button { width: 44px; }
+  .wb-hits .wb-fold, .wb-hit-open { min-height: 44px; } .wb-hit .wb-icon { width: 44px; height: 44px; opacity: 1; }
+}
+@media (max-width: 599px) { .wb-find-filters { flex-direction: column; align-items: stretch; gap: .4rem; padding-block: .5rem; } .wb-find-filters label { display: grid; grid-template-columns: 5rem 1fr; } }

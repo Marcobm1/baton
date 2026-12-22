@@ -12,6 +12,7 @@ colours stay: they are Huo's own, chosen by him.
 | HX-21 | Commit, push, pull and pull request from the panel | Git actions | Done |
 | HX-23 | Terminals in the folder | Terminal drawer | Done |
 | HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | Done |
+| HX-72 | Search inside the files | Search project contents | Done |
 | HX-25 | "/" for commands and "@" for files in the message | Composer menus | Done |
 
 ## The panel (HX-20)
@@ -47,6 +48,26 @@ An agent writes in these folders and Huo reads them on his computer, so:
 
 Code: `baton/workbench.py`, `baton/routes/workbench.py`, `static/workbench.js`,
 `workbench-loader.js` and `workbench.css`. Tests: `tests/test_hx20_workbench.py`.
+
+## Search in files (HX-72)
+
+Ctrl+Shift+F, "/search", the button in Files, or Ctrl+K and the words. It is a tab of the panel, so the
+list stays while the files it opens come and go in theirs. Match case, whole word and regular
+expression are in the box and kept on the device; "Choose where to look" says only in or not in some
+folders or patterns (`src, *.py`; `/src` is only the one at the top). A press opens the file at that line
+(Ctrl+press, his editor) and the @ of a line adds `file:line` and its text to the message.
+
+- **A repository is searched by `git grep`**, apart from the repository's own config as every other
+  reader (`apart()`), untracked files included and ignored ones not. Any other folder goes to
+  `text_grep.py`, over the names Files lists. The pattern is written once and means the same in both;
+  a word ends where letters end, "ñ" included.
+- **Nothing of his runs inside Huo's process.** An expression can take for ever on one line, so both
+  searches are a process that is stopped after 15 seconds, at 500 lines (100 of a file) or when the
+  page asks something else: the browser drops the request and the route hears it (`_left`).
+- What comes back passes `inside()` and `secret()` again. Binary files, and those over 5 MB, are not read.
+
+Code: `baton/text_search.py`, `baton/text_grep.py`, `static/workbench-find.js`. Tests:
+`tests/test_hx72_search_in_files.py`.
 
 ## Going back (HX-22)
 

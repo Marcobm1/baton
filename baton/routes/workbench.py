@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Any
@@ -17,7 +18,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import chat_commands, chat_mentions, file_views, git_actions, same_computer, workbench
+from .. import chat_commands, chat_mentions, file_views, git_actions, same_computer, text_search, workbench
 from ..agent_chat import CHAT_AGENTS
 from ..agents import repo_key
 from ..chat_history import text_pattern
@@ -29,6 +30,7 @@ from .deps import CTX, AppContext
 log = logging.getLogger(__name__)
 router = APIRouter()
 names = workbench.Names()
+inside_files = text_search.TextSearch(names)
 actions = git_actions.Actions()
 
 FOLDER = Query("", max_length=300)
@@ -131,6 +133,27 @@ async def search(folder: str = FOLDER, q: str = Query("", max_length=200), folde
                  ctx: AppContext = CTX):
     where = await folder_of(ctx, folder)
     return private({"files": await answer(ctx, names.search, where, q, 40, folders)})
+
+
+@router.get("/api/workbench/find")
+async def find(request: Request, folder: str = FOLDER, q: str = Query("", max_length=200), case: bool = False, word: bool = False,
+               regex: bool = False, only: str = Query("", max_length=300), skip: str = Query("", max_length=300), ctx: AppContext = CTX):
+    """HX-72: `q` inside the files. It stops when the page that asked goes: he typed something else."""
+    where, stop = await folder_of(ctx, folder), threading.Event()
+    job = asyncio.create_task(answer(ctx, lambda: inside_files.run(where, q, case=case, word=word, regex=regex, only=only, skip=skip, stop=stop)))
+    left = asyncio.create_task(_left(request))
+    try:
+        await asyncio.wait({job, left}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        stop.set()
+        left.cancel()
+    return private(await job)
+
+
+async def _left(request: Request) -> None:
+    """Until the page that asked is gone. `is_disconnected()` never says so behind the app's own middleware."""
+    while (await request.receive())["type"] != "http.disconnect":
+        continue
 
 
 @router.get("/api/workbench/said")

@@ -31,6 +31,7 @@
     ["work", "trabajo tareas workers debate equipo tasks", "tasks", () => window.HuoPanel && {click: () => window.HuoPanel.open("work")}],
     ["context", "contexto notas perfil profile notes", "layers", () => window.HuoPanel && {click: () => window.HuoPanel.open("context")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
+    ["search", "buscar texto text grep find contenido contents", "text-search", () => window.HuoPanel && {click: () => window.HuoPanel.open("find", {focus: true})}],
     ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],
   ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name), sign: "/"}));

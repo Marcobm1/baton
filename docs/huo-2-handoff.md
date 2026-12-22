@@ -820,6 +820,19 @@ Two mistakes found on the way: the page of the chat never loaded `workspace-even
 
 Read [own-notices.md](own-notices.md). `Notifier.push` is a third channel; `send_async(own=…)` says it otherwise, or `False` for none. `notify_unseen` is the approval told at once. Anything new that tells him something passes by `Notifier`, never by `WebPush` alone, so that his mutes and quiet hours hold.
 
+## HX-72 | Search inside the files of a project
+
+Read ["Search in files" in workbench.md](workbench.md#search-in-files-hx-72). A tab of the panel (Ctrl+Shift+F, "/search", Files, Ctrl+K with the words) with
+match case, whole word, expression, and where to look; results by file, a press opens the line, @ adds it to the message.
+
+- `text_search.py` asks `git grep` in a repository and `text_grep.py` anywhere else, or where git has no PCRE. Both print the same records, with git's own
+  colour around each match, so the marks are the engine's and an expression of his is never run in Huo's process. 15 s, 500 lines, 100 a file, 2 at once.
+- `request.is_disconnected()` never answers yes behind the app's `@app.middleware("http")`: a route that is not a stream waits for `receive()` (`_left`).
+- A file opened at a line past where it is cut now asks for the whole of it.
+- T3 Code searches in a dialog over the page; here it is a tab, because the panel is where files open and the list is wanted again. It keeps an index of
+  the project in memory (fff) and falls back on git: Huo only asks git. Not brought: `.ignore` files, and an invalid expression searched as plain text.
+- Tests: `tests/test_hx72_search_in_files.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

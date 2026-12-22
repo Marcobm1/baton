@@ -62,6 +62,10 @@
       var box = shown("#workbench .wb-search");
       if (box) { box.focus(); box.select(); }
     })],
+    ["panel", "inside", ["Ctrl", "Shift", "F"], ctrl("KeyF", true), { can: function () { return Boolean(window.HuoPanel); }, run: function () {
+      var chosen = String(window.getSelection() || "").trim();
+      window.HuoPanel.open("find", { focus: true, q: chosen.length < 80 && chosen.indexOf("\n") < 0 ? chosen : "" });
+    } }],
     ["panel", "side", ["Ctrl", "Alt", "B"], null, press("[data-panel-toggle]")],
     ["panel", "terminal", ["Ctrl", "J"], null, press("[data-terminal-toggle]")],
     ["panel", "editor", ["Ctrl", "O"], ctrl("KeyO"), { can: function () { return Boolean(window.HuoEditor); }, run: function () { window.HuoEditor.open(); } }],

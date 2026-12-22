@@ -1,12 +1,13 @@
 """When a recurring template runs (TL-16, HX-79; docs/recurring-tasks.md).
 
-Four ways, `timing`:
+Five ways, `timing`:
 
 - `days`: some weekdays at one or several times of the day.
 - `every`: every so many minutes on those weekdays, all day or only between two hours. It counts from
   the first hour of each day, not from the last run: what he reads on the page is when it runs.
 - `once`: one date and time.
 - `hook`: when its address is called (`hooks.py`). It has no slots.
+- `opened`: when an issue or a pull request is opened in a repository (HX-80, `routes/flow_steps.opened`). Neither has this.
 
 A slot is a wall-clock time in his zone, as unix seconds.
 """
@@ -21,7 +22,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _log = logging.getLogger(__name__)
 
-DAYS, EVERY, ONCE, HOOK = TIMINGS = ("days", "every", "once", "hook")
+DAYS, EVERY, ONCE, HOOK, OPENED = TIMINGS = ("days", "every", "once", "hook", "opened")
 DEFAULT_ZONE = "Europe/Madrid"
 LEAST_EVERY, MOST_EVERY = 15, 24 * 60       # minutes
 MAX_TIMES = 12                              # times of one day
@@ -85,7 +86,7 @@ def moment(day: date, at: str, zone: ZoneInfo) -> float:
 
 def latest_slot(t: Any, now: float, zone_name: str) -> float | None:
     """The newest slot of `t` at or before `now` (unix seconds)."""
-    if t.timing in (ONCE, HOOK):
+    if t.timing not in (DAYS, EVERY):
         return t.once_at if t.timing == ONCE and t.once_at <= now else None
     zone, clock = zone_info(zone_name), times(t)
     today = datetime.fromtimestamp(now, zone).date()
@@ -99,7 +100,7 @@ def latest_slot(t: Any, now: float, zone_name: str) -> float | None:
 
 def next_slot(t: Any, now: float, zone_name: str) -> float | None:
     """The first slot of `t` after `now`, for the page ("Next: Mon 09:00")."""
-    if t.timing in (ONCE, HOOK):
+    if t.timing not in (DAYS, EVERY):
         return t.once_at if t.timing == ONCE and t.once_at > now else None
     zone, clock = zone_info(zone_name), times(t)
     today = datetime.fromtimestamp(now, zone).date()

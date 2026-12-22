@@ -15,7 +15,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (agent_prefs, chat_approvals, chat_work, guard_stop, similar, task_map, team_history, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
+from .. import (agent_prefs, chat_approvals, chat_work, flow_runs, guard_stop, similar, task_map, team_history, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
                task_card, task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
@@ -716,6 +716,7 @@ async def needs_you(ctx: AppContext = CTX):
         {"approval": ctx.t["needs_ask_approval"], "question": ctx.t["needs_ask_question"]}) + items
     # AO-08: a worker a chat's agent asked for waits on him too.
     items += await asyncio.to_thread(worker_requests.needs_items, ctx.store.dir, ctx.t["wreq_needs"])
+    items += await asyncio.to_thread(flow_runs.needs_items, ctx.flows, ctx.t)           # HX-80
     return JSONResponse({"keys": [x["key"] for x in items], "items": items},
                         headers={"Cache-Control": "no-store"})
 

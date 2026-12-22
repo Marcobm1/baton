@@ -536,6 +536,7 @@ to these IDs; agents do not need to read it.
   ([why](learning.md#review-queue-le-09-2026-12-13)).
 - [x] [HX-82] 2026-12-22 On the phone: messages that wait for the connection, rows moved with a finger, screen and vibration
 - [x] [HX-79] 2026-12-22 Scheduled: messages to a conversation, every so often, once, and when another program calls
+- [x] [HX-80] 2026-12-22 Workflows he writes
 - [x] [HX-69] 2026-12-22 One list of MCP servers for every agent
 - [x] [HX-85] 2026-12-22 Share files and pictures from another app to a chat or a task
 - [x] [LE-24] 2026-12-22 A helper on each part: explains with the text, hints at what is pending (after: LE-14, LE-08)
@@ -543,3 +544,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-64] 2026-12-22 Dictation, with the voice turned into text on this computer
 - [x] [HX-84] 2026-12-22 A window or the screen in the message, with /capture
 - [x] [HX-87] 2026-12-22 OpenCode opens without the plugins and servers of the folder
+- [x] [HX-88] 2026-12-22 What he does with an answer, and how each message is

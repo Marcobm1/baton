@@ -41,7 +41,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer | done |
 | HX-78 | Other agents and the terminal can start, read and answer conversations (MCP, `baton thread`) | done |
 | HX-79 | A message on a schedule into a conversation, intervals, webhooks | done |
-| HX-80 | Workflows he writes | |
+| HX-80 | Workflows he writes | done |
 | HX-81 | Change the shortcuts; F6 between areas; the missing keys | done |
 | HX-82 | Phone: swipe a row, send when the connection is back, screen on, vibration | done |
 | HX-83 | Reading aloud with a bar; `/clear` in the same chat; plans to a file; what is left of the tables | done |
@@ -49,7 +49,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-85 | Share files and pictures from another app to a chat or a task | done |
 | HX-86 | What he attaches reaches an agent in its container (a mistake found on the way) | done |
 | HX-87 | What a folder brings for OpenCode does not run when it opens (a mistake found on the way) | done |
-| HX-88 | Answers: links to this computer in the web view, a menu on each link, tick a task list, the source of an answer, states of a message, long chats on demand | |
+| HX-88 | Answers: links to this computer in the web view, a menu on each link, tick a task list, the source of an answer, states of a message, long chats on demand | done |
 | HX-89 | Git: title, text and draft before the pull request, templates and rules for commits, stop a push, find in a diff, only code, the tree beside it, GitHub's own page | |
 | HX-90 | Copies and cleaning: their commands seen and tried again, wait for them, cleaning by what happened, logs, commands with key, icon and address | |
 | HX-91 | The list: put away with its pull request, sections, order and groups of his own, move a chat to a project, how loaded the computer is | |

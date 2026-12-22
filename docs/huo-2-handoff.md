@@ -1228,6 +1228,41 @@ Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
   Huo opens it in a way that does not trust it. Gemini (agy 1.6.2) ran nothing when it opened; what it does after a message was not tried.
 - Tests: `tests/test_hx87_opencode_folder.py`.
 
+## HX-88 | What he does with an answer, and how each message is
+
+- **Links.** With a mouse, each link of an answer has a menu: in the web view, in the browser, copy. From another
+  device a link to `localhost` opens in the web view, as those of the terminal did. A finger held on a link keeps the phone's own menu.
+- **Comment a part.** The bar over a selection has "Comment": the part goes in his message as one more note (the ones of the web view, HX-70), he writes what he says of it, and a
+  press on it goes back to where it was. For the agent it is a `cite` block under his words.
+- **Its Markdown** is in the menu of "Keep as a file". **Its folder** is in "Copy" of a conversation's menu. **Copy as a link** is under each message he sent.
+- **How his message is.** It is in the conversation as soon as he sends it, and the box keeps it until somebody has it (`sending()`). One slipped into a turn says that it waits
+  until Claude Code reads it (`taken`, from the echo it already gave); the others give no such sign, and nothing is said. A turn that ended because of "Send now" says so (`cutting`).
+- **Long outputs** keep their beginning and, more of it, their end (`_clip_output`): that is where a test says what failed. The box of an output grows by its corner.
+- **Left out:** loading older turns on demand (only what is seen is drawn since HX-16, and that was the slow part); T3 Code's card to link two computers, its messages between
+  threads and its templates, which Huo has no use for.
+- Tests: `tests/test_hx88_answers.py`.
+
+## HX-80 | Workflows he writes
+
+Read [workflows.md](workflows.md) first: the steps, what a run does and what holds it.
+
+- **Data, not a program.** `flows.clean()` is the only reader (the page, a text and a copy go through it) and says all that is wrong at once, with keys the page
+  puts in words. The text form is JSON: the standard library reads it, and an agent writes it without mistakes of indentation.
+- **Where things are:** `flow_runs.py` is the engine and knows nothing of chats or terminals; `routes/flow_steps.py` (`Doer`) does the steps with what there was:
+  `recurring_chat.Chats` for messages, `terminals.py` with the saved command for commands. The tests of the engine use a pretend `Doer`.
+- **What begins one by itself is a template of Scheduled** with the kind `flow`: switch, most per week, history and secret were there. The new timing `opened`
+  asks GitHub once a minute, only while one is on, through `ctx.pulls` (its cache and its pauses), and goes in by the same `hooks._take` as a call.
+- **A restart.** Each step is a row, written before it is done. `sending` with no answer: the mark `<run>.<line>` is looked for in the messages and in what
+  waits, and it is sent again only if nobody has it. `sent`: HX-76 goes on with the conversation and the run waits
+  (`chat_keeper.going_on()` is asked before anything else: the conversation is open and quiet for an instant before it is told to go on). A command: it pauses, nobody knows how far it got.
+- **Somebody else's words** make a run `others`: they go in a frame, and before a command it pauses for *Run it*. A fork's (`fork`) never runs one.
+- **Decisions he may want to change:** one that waits for him keeps its place, so with "runs at once" 1 the next waits in the queue; a command that fails pauses unless
+  a later condition looks at it; a step never works on this computer itself; the page is a tab of Scheduled, not another entry of the menu.
+- **Left out:** the list is at the end of the doc. The largest are code in a step, steps at the same time and a workflow inside another: each needs an engine
+  of another size, and a loop with a limit and a condition cover the chains he asked for.
+- **Not tried:** real agents, real GitHub, a real phone, and Windows: there the exit code of a command comes from the line `terminals.ending()` adds for PowerShell.
+- Tests: `tests/test_hx80_flows.py`. The restart one builds Huo twice on the same data, with an update and with a power cut.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

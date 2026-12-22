@@ -46,6 +46,7 @@ from .agent_chat import (
     Permission,
     _as_text,
     _clip,
+    _clip_output,
 )
 from . import worker_requests
 from .chat_rules import ASK, Ask, Asks
@@ -772,7 +773,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         if locs:
             t["locations"] = locs
         if out:
-            t["output"] = _clip(out)
+            t["output"] = _clip_output(out)
         return dict(t)
 
     def _approval(self, rid: Any, method: str, params: dict, child: str = "") -> None:

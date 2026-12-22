@@ -28,9 +28,10 @@ from ..agents import AGENTS
 from ..chat_history import HOOK as CALLED, TIMER
 from ..chat_kept import waiting as kept_waiting
 from ..chat_queue import QUEUE_MAX
-from ..recurring import FAILED, HOOK, LIMIT, OK, STOPPED, Gone, NotYet, Refused, Run, Said, Skip, Template, zone_info
+from ..recurring import FAILED, HOOK, LIMIT, OK, STOPPED, Gone, NoQuota, NotYet, Refused, Run, Said, Skip, Template, zone_info
 from ..sandbox import is_local_opencode_model
 from . import chat as chats
+from . import copies
 from .deps import AppContext
 from .outside import CLOSED_FOLDERS, undo
 from .workers import _loop_call
@@ -131,7 +132,7 @@ class Chats:
             return
         until = limited if limited > now else (chat_limit.reset_time(agent, "", windows) or {}).get("resets_at")
         name = AGENTS[agent]
-        raise Skip(ctx.t["rt_why_quota_until"].format(agent=name, when=self._clock(until)) if until else ctx.t["rt_why_quota"].format(agent=name))
+        raise NoQuota(ctx.t["rt_why_quota_until"].format(agent=name, when=self._clock(until)) if until else ctx.t["rt_why_quota"].format(agent=name))
 
     def _clock(self, at: float) -> str:
         return datetime.fromtimestamp(at, zone_info(self.ctx.recurring.zone())).strftime("%d/%m %H:%M")
@@ -143,7 +144,7 @@ class Chats:
         try:
             return going.result(timeout=OPENING)
         except HTTPException as exc:
-            raise Refused(str(exc.detail)) from exc
+            raise Refused(str(exc.detail["text"] if isinstance(exc.detail, dict) else exc.detail)) from exc
         except TimeoutError as exc:
             going.cancel()
             raise Refused("rt_why_slow") from exc
@@ -164,16 +165,21 @@ class Chats:
             await asyncio.to_thread(self._still, t, chat)
             await chats.say(ctx, chat, body, **what)
             return t.thread_id
-        day = datetime.fromtimestamp(time.time(), zone_info(ctx.recurring.zone()))
-        chat = await chats.open_chat(ctx, {"agent": t.agent, "model": t.model, "effort": t.effort or "default", "folder": t.folder,
-                                           "mode": "full" if t.asks == "full" else "confirm", "asks": t.asks}, title=f"{t.title} · {day:%d/%m}")
-        tid = chat._thread_id
+        day, copy, chat = datetime.fromtimestamp(time.time(), zone_info(ctx.recurring.zone())), None, None
+        pull = getattr(t, "pull", None)                 # HX-80: a workflow's step can work in a copy of its own, on the pull request that began it
         try:
+            if getattr(t, "copy", False):
+                copy = await (copies.of_pull(ctx, *pull) if pull else copies.make(ctx, t.folder, t.title))
+            chat = await chats.open_chat(ctx, {"agent": t.agent, "model": t.model, "effort": t.effort or "default", "folder": copy["key"] if copy else t.folder,
+                                               "mode": "full" if t.asks == "full" else "confirm", "asks": t.asks}, title=f"{t.title} · {day:%d/%m}")
+            if chat.mode == "host":
+                raise Refused("rt_why_host")            # nothing that goes by itself works on this computer without a container
+            tid = chat._thread_id
             await asyncio.to_thread(history.append_message, tid, "system", json.dumps({"who": what["sched"]["name"], "item": t.id}, ensure_ascii=False), meta=outside.STARTED)
             await asyncio.to_thread(chats._keep_asks, ctx, chat)            # again: now it is known that he did not start it
             await chats.say(ctx, chat, body, **what)
         except BaseException:
-            await undo(ctx, chat, None)
+            await undo(ctx, chat, None if pull else copy)       # the one of a pull request may be his from before
             raise
         return tid
 
@@ -190,10 +196,11 @@ class Chats:
         """How a run came out ("ok", "failed:<why>", "limit:<until>", "stopped"), or "" while it has not."""
         ctx, tid = self.ctx, run.thread_id
         chat = ctx.agent_chats.for_thread(tid)
+        if ctx.chat_keeper is not None and ctx.chat_keeper.going_on(tid):
+            return ""                                   # HX-76: also while it is open again and nothing was sent in it yet
         if chat is not None and (_waits(chat, t.id) or chat.busy and _sent_by(chat) == t.id):
             return ""
-        if chat is None and (ctx.chat_keeper is not None and ctx.chat_keeper.going_on(tid)
-                             or any(((q.get("flags") or {}).get("sched") or {}).get("id") == t.id for q in kept_waiting(ctx.settings.data_dir, tid))):
+        if chat is None and any(((q.get("flags") or {}).get("sched") or {}).get("id") == t.id for q in kept_waiting(ctx.settings.data_dir, tid)):
             return ""
         thread = chats._load_thread(ctx, tid)
         if thread is None:

@@ -41,7 +41,7 @@ def test_the_strings_exist_in_both_languages_and_reach_the_page():
 def test_the_dot_is_per_device_and_yields_to_the_other_states():
     js = (ROOT / "baton" / "static" / "chat-common.js").read_text(encoding="utf-8")
     assert 'SEEN_KEY = "baton-chat-seen"' in js           # localStorage, not the server
-    assert "if (!state && isUnread(th, seenMap)) state = \"unread\"" in js
+    assert "if (!state && (isUnread(th, seenMap) || (th.back && th.id !== activeId))) state = \"unread\"" in js
     assert "seen[th.id] = -1" in js                       # Mark unread
     assert "th.answered_at" in js
     css = (ROOT / "baton" / "static" / "chat.css").read_text(encoding="utf-8")

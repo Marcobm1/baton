@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from . import db
+from . import chat_files, db
 from .agents import repo_key
 from .chat_plan import normalize as normalize_plan
 
@@ -252,14 +252,14 @@ class ChatHistory:
             if row is None:
                 return None
             msgs = conn.execute(
-                """SELECT id, role, content, reasoning, meta, created_at, tools
+                """SELECT id, role, content, reasoning, meta, created_at, tools, files
                    FROM chat_messages
                    WHERE thread_id = ?
                    ORDER BY id ASC""",
                 (tid,),
             ).fetchall()
         out = dict(row)
-        out["messages"] = [{**dict(m), "tools": _tools_from_db(m["tools"])} for m in msgs]
+        out["messages"] = [{**dict(m), "tools": _tools_from_db(m["tools"]), "files": chat_files.from_db(m["files"])} for m in msgs]
         out["plan"] = _plan_from_db(out.get("plan") or "")
         out["cache"] = _cache_from_db(out.get("cache") or "")
         return out
@@ -350,6 +350,7 @@ class ChatHistory:
         reasoning: str = "",
         meta: str = "",
         tools: Any = None,
+        files: Any = None,
     ) -> dict[str, Any] | None:
         if role not in VALID_ROLES:
             raise ValueError(f"Unknown role: {role}")
@@ -363,9 +364,10 @@ class ChatHistory:
             if row is None:
                 return None
             cur = conn.execute(
-                """INSERT INTO chat_messages (thread_id, role, content, reasoning, meta, created_at, tools)
-                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                (thread_id, role, clean_content, clean_reasoning, clean_meta, now, tools_json),
+                """INSERT INTO chat_messages (thread_id, role, content, reasoning, meta, created_at, tools, files)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (thread_id, role, clean_content, clean_reasoning, clean_meta, now, tools_json,
+                 chat_files.to_db(files) if role == "user" else ""),
             )
             new_title = row["title"]
             if not new_title and role == "user" and clean_content.strip():
@@ -406,7 +408,7 @@ class ChatHistory:
         effort: str | None = None,
     ) -> dict[str, Any] | None:
         """Replace a thread's message list atomically (used by local-chat edit/regenerate)."""
-        cleaned: list[tuple[str, str, str, str, str]] = []
+        cleaned: list[tuple[str, str, str, str, str, str]] = []
         for m in messages[-MAX_MESSAGES_PER_REPLACE:]:
             if not isinstance(m, dict):
                 continue
@@ -419,7 +421,7 @@ class ChatHistory:
             tools_json = _tools_json(m.get("tools")) if role == "assistant" else ""
             if not content and not reasoning and not tools_json:
                 continue
-            cleaned.append((role, content, reasoning, meta, tools_json))
+            cleaned.append((role, content, reasoning, meta, tools_json, chat_files.to_db(m.get("files")) if role == "user" else ""))
 
         now = time.time()
         with db.connect(self.data_dir) as conn:
@@ -435,16 +437,16 @@ class ChatHistory:
                 (thread_id,),
             ).fetchall()
             conn.execute("DELETE FROM chat_messages WHERE thread_id = ?", (thread_id,))
-            for i, (role, content, reasoning, meta, tools_json) in enumerate(cleaned):
+            for i, (role, content, reasoning, meta, tools_json, files_json) in enumerate(cleaned):
                 kept = old[i] if i < len(old) and old[i]["role"] == role and old[i]["content"] == content else None
                 conn.execute(
-                    """INSERT INTO chat_messages (thread_id, role, content, reasoning, meta, created_at, tools)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (thread_id, role, content, reasoning, meta, kept["created_at"] if kept else now, tools_json),
+                    """INSERT INTO chat_messages (thread_id, role, content, reasoning, meta, created_at, tools, files)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (thread_id, role, content, reasoning, meta, kept["created_at"] if kept else now, tools_json, files_json),
                 )
             title = row["title"]
             if not title:
-                first_user = next((c for r, c, _, _, _ in cleaned if r == "user" and c.strip()), "")
+                first_user = next((c for r, c, *_ in cleaned if r == "user" and c.strip()), "")
                 if first_user:
                     title = _clip_title(first_user.splitlines()[0])
             new_model = str(model)[:120] if model is not None else row["model"]

@@ -1140,13 +1140,42 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 .delivery-thumbs a { display: block; width: 92px; height: 62px; border-radius: var(--radius-xs); overflow: hidden;
   border: 1px solid var(--line); background: var(--panel); }
 .delivery-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.lightbox { padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--panel); color: var(--ink); max-width: min(94vw, 1100px); max-height: 92vh; box-shadow: var(--shadow); }
-.lightbox::backdrop { background: var(--scrim); }
-.lightbox-body { display: flex; flex-direction: column; gap: .6rem; padding: .85rem; align-items: center; }
-.lightbox-close { align-self: flex-end; min-height: 44px; min-width: 44px; }
-.lightbox img { max-width: 100%; max-height: 76vh; border-radius: var(--radius-xs); object-fit: contain; }
-.lightbox p { margin: 0; text-align: center; }
+/* HX-54: the picture viewer (static/viewer.js). */
+.shot { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.attach-thumb .shot { width: 100%; height: 100%; }
+.wb-image { cursor: zoom-in; }
+.md-shot { display: inline-block; max-width: 100%; margin: .3rem 0; vertical-align: top; }
+.md-shot img { display: block; max-width: 100%; max-height: 26rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.lightbox.viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; color: var(--ink);
+  background: color-mix(in srgb, var(--ground) 96%, transparent); overflow: hidden; }
+.lightbox.viewer[open] { display: flex; flex-direction: column; }
+.lightbox.viewer::backdrop { background: var(--scrim); }
+.vw-bar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: max(.4rem, env(safe-area-inset-top)) .6rem .4rem; }
+.vw-count { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.vw-tools, .vw-pens { display: flex; align-items: center; gap: .15rem; }
+.vw-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); cursor: pointer; }
+.vw-btn .icon { width: 18px; height: 18px; }
+.vw-btn:hover, .vw-btn[aria-pressed="true"] { background: var(--panel-2); }
+.vw-btn:disabled { opacity: .35; cursor: default; background: none; }
+.vw-btn[hidden] { display: none; }
+.vw-stage { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; touch-action: none; }
+.vw-stage.is-zoomed { cursor: grab; }
+.vw-stage > :is(img, canvas) { position: absolute; left: 50%; top: 50%; max-width: none; max-height: none; transform: translate(-50%, -50%); user-select: none; }
+.vw-stage > img { border-radius: var(--radius-xs); box-shadow: var(--shadow); }
+.vw-side { position: absolute; top: 50%; margin-top: -22px; background: color-mix(in srgb, var(--panel) 80%, transparent); z-index: 2; }
+.vw-side.is-prev { left: .6rem; }
+.vw-side.is-next { right: .6rem; }
+.lightbox .vw-cap { flex: 0 0 auto; margin: 0; padding: .5rem 1rem max(.7rem, env(safe-area-inset-bottom)); text-align: center; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.vw-pens { flex: 0 0 auto; flex-wrap: wrap; justify-content: center; padding: .4rem .6rem max(.6rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
+.is-marking .vw-stage { cursor: crosshair; }
+.is-marking :is(.vw-side, .vw-cap) { display: none; }
+.vw-dot { display: grid; place-items: center; width: 34px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.vw-dot::before { content: ""; width: 20px; height: 20px; border-radius: 999px; background: currentColor; }
+.vw-dot[aria-pressed="true"]::before { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
+.vw-pens .btn { min-height: 40px; margin-left: .3rem; }
+.vw-type { position: absolute; z-index: 3; width: 180px; min-height: 40px; font-weight: 600; }
+.msg-doc-link { color: inherit; text-decoration: none; }
+.msg-doc-link:hover .attach-doc { border-color: var(--accent); }
 
 
 

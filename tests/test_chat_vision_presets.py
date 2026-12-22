@@ -126,6 +126,8 @@ def test_chat_page_renders_presets_context_meter_and_agent_image_upload_cleanup(
         user_events = [e for e in chat.events if e["type"] == "user"]
         assert user_events and "[Attached image:" in user_events[0]["text"]
 
-        # Closing chat removes temporary uploads cleanly.
+        # HX-54: closing its agent keeps them with the conversation; deleting it takes them.
         assert client.post(f"/api/agents/{cid}/close", headers=headers).status_code == 200
+        assert upload_dir.exists()
+        assert client.delete(f"/api/chat-threads/{chat._thread_id}", headers=headers).status_code == 200
         assert not upload_dir.exists()

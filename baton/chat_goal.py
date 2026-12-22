@@ -153,7 +153,8 @@ class GoalState:
         self.emit("goal", **(self.goal or {}))   # type: ignore[attr-defined]
 
     # --------------------------------------------------------------- owner
-    def start_goal(self, text: str, *, note: str, cap: int, check: str = "", files: str | None = None) -> None:
+    def start_goal(self, text: str, *, note: str, cap: int, check: str = "", files: str | None = None,
+                   attached: list[dict] | None = None) -> None:
         """Start a turn with the owner's message as a goal. `text` already carries the rules.
 
         `check` names the owner's check the goal ends on ("" for the agent's word, as
@@ -175,7 +176,7 @@ class GoalState:
             # already have counted an automatic message, so announcing afterwards raced (used 1, not 0).
             self._goal_changed()
         try:
-            self.prompt(text, note=note, goal="start")   # type: ignore[attr-defined]
+            self.prompt(text, note=note, goal="start", **({"files": attached} if attached else {}))   # type: ignore[attr-defined]
         except RuntimeError:
             self.goal = None
             raise

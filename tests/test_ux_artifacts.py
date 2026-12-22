@@ -283,7 +283,7 @@ def test_runner_collects_artifacts_keeps_git_clean_and_renders_gallery_with_auth
     assert "Resumen" in task_html and "Cambios" in task_html and "Comprobaciones" in task_html and "Siguiente" in task_html
     assert "Capturas y adjuntos" in task_html
     assert "Updated dashboard view" in task_html
-    assert 'id="artifact-lightbox"' in task_html
+    assert "/static/viewer.js" in task_html and "data-lightbox-src" in task_html
 
     done_html = client.get("/p/u/demo?tab=done").text
     assert "delivery-thumbs" in done_html

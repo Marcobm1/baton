@@ -82,13 +82,34 @@ SOFTWARE.
     });
   }
 
+  // HX-54: a picture an agent took, shown from the chat's folder. One from the web stays a link:
+  // loading it would tell its server that the answer was read.
+  var IMAGE_RE = /!\[([^\]\n]*)\]\((&lt;[^&\n]+&gt;|[^)\s]+)\)/g;
+  function pictures(html) {
+    return html.replace(/!(<a href=)/g, "$1").replace(IMAGE_RE, function (all, alt, src) {
+      var folder = document.querySelector("[data-oc-folder]");
+      if (/^[a-z]{2,}:(?!\/\/\/)/i.test(src) || !folder || !folder.value) return all;
+      var path = src.replace(/^&lt;|&gt;$/g, "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+      return '<button type="button" class="shot md-shot" aria-label="' + (alt || esc(str("img_open", "Open the picture"))) + '"><img loading="lazy" alt="' + alt +
+        '" data-shot-path="' + esc(path) + '" src="/api/workbench/image?' + esc(new URLSearchParams({ folder: folder.value, path: path }).toString()) + '"></button>';
+    });
+  }
+  // One that is not there says its path instead of a broken picture.
+  document.addEventListener("error", function (ev) {
+    var img = ev.target;
+    if (!img || !img.dataset || !img.dataset.shotPath) return;
+    var said = document.createElement("code");
+    said.textContent = img.dataset.shotPath;
+    (img.closest(".md-shot") || img).replaceWith(said);
+  }, true);
+
   function inline(raw) {
     return raw.split(/(`[^`\n]+`)/).map(function (part, i) {
       if (i % 2) return "<code>" + esc(part.slice(1, -1)) + "</code>";
-      return links(esc(part)
+      return pictures(links(esc(part)
         .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
         .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"));
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>")));
     }).join("");
   }
 
@@ -1686,10 +1707,13 @@ SOFTWARE.
     var bar = root.querySelector("[data-attach-bar]");
     var items = [];
     var docs = [];       // read documents, plus {pending: true} and {error: "..."} chips
-    var MAX_DOCS = 5;
+    var MAX_DOCS = 5, MAX_FILES = 10, MAX_IMAGES = opts.maxImages || 4;
+    // HX-54: an agent opens any file with its own tools, so it takes all of them.
+    if (opts.anyFile && input) input.removeAttribute("accept");
     if (!btn || !input || !bar) {
-      return { list: function () { return []; }, docs: function () { return []; }, busy: function () { return false; },
-        clear: function () {}, addText: function () { return false; }, setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
+      return { list: function () { return []; }, docs: function () { return []; }, files: function () { return []; }, busy: function () { return false; },
+        clear: function () {}, addText: function () { return false; }, addPicture: function () {}, addChat: function () { return false; },
+        setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
     }
     function changed() { if (opts.onChange) opts.onChange(); }
     function num(n) { return Number(n).toLocaleString(T.lang || undefined); }
@@ -1699,6 +1723,7 @@ SOFTWARE.
     function describe(doc) {
       var parts = [];
       if (doc.size) parts.push(size(doc.size));
+      if (doc.token || doc.sent) return parts.join("");
       if (doc.pages) parts.push(num(doc.pages) + " " + (T.doc_pages || "pages"));
       parts.push("~" + num(doc.tokens) + " " + (T.doc_tokens || "tokens"));
       var limit = opts.contextLimit ? opts.contextLimit() : 0;
@@ -1709,7 +1734,8 @@ SOFTWARE.
     function docChip(doc, onRemove) {
       var chip = el("span", "attach-doc" + (doc.error ? " is-error" : "") + (doc.pending ? " is-pending" : ""));
       chip.appendChild(el("span", "attach-doc-name", doc.name));
-      chip.appendChild(el("span", "attach-doc-meta", doc.error || (doc.pending ? (T.doc_reading || "Reading…") : describe(doc))));
+      var reading = typeof doc.sentPart === "number" ? Math.round(doc.sentPart * 100) + " %" : T.doc_reading || "Reading…";
+      chip.appendChild(el("span", "attach-doc-meta", doc.error || (doc.pending ? reading : describe(doc))));
       var limit = !doc.error && !doc.pending && opts.contextLimit ? opts.contextLimit() : 0;
       if (limit && doc.tokens > limit * 0.8) chip.classList.add("is-warn");
       // TL-11: a big paste became this chip; it can go back into the text.
@@ -1735,16 +1761,23 @@ SOFTWARE.
       items.forEach(function (url, idx) {
         var wrap = document.createElement("span");
         wrap.className = "attach-thumb";
+        var open = document.createElement("button");
+        open.type = "button";
+        open.className = "shot";
+        open.setAttribute("aria-label", T.img_open || "Open the picture");
+        // Drawn on in the viewer: what goes with the message is the marked one.
+        open._keepMarks = function (marked) { items[idx] = marked; renderBar(); changed(); };
         var img = document.createElement("img");
         img.src = url;
         img.alt = "";
+        open.appendChild(img);
         var rm = document.createElement("button");
         rm.type = "button";
         rm.className = "attach-rm";
         rm.setAttribute("aria-label", T.remove || "Remove");
         rm.appendChild(icon("x"));
         rm.addEventListener("click", function () { items.splice(idx, 1); renderBar(); changed(); });
-        wrap.appendChild(img);
+        wrap.appendChild(open);
         wrap.appendChild(rm);
         bar.appendChild(wrap);
       });
@@ -1780,26 +1813,60 @@ SOFTWARE.
         });
       }).catch(function () { return file; });           // unreadable: send it as it is
     }
+    var inOrder = Promise.resolve();
     function addImage(file) {
       if (file.size <= 0) { refuse(file, T.img_broken || "the browser could not read it"); return; }
-      if (items.length >= 4) { refuse(file, (T.img_max || "at most 4 images")); return; }
-      shrink(file).then(function (out) {
+      if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+      // One after another: they stay in the order he chose them.
+      inOrder = inOrder.then(function () { return shrink(file); }).then(function (out) {
         if (out.size > MAX_IMG_BYTES) { refuse(file, T.img_too_big || "it is still over 4 MB after shrinking"); return; }
+        return new Promise(function (done) {
         var reader = new FileReader();
+        reader.onloadend = done;
         reader.onerror = function () { refuse(file, T.img_broken || "the browser could not read it"); };
         reader.onload = function () {
           if (typeof reader.result !== "string") { refuse(file, T.img_broken || "the browser could not read it"); return; }
-          if (items.length >= 4) { refuse(file, T.img_max || "at most 4 images"); return; }
+          if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
           items.push(reader.result);
           renderBar();
           changed();
         };
         reader.readAsDataURL(out);
+        });
       });
     }
-    function roomForDoc() { return docs.filter(function (d) { return !d.error; }).length < MAX_DOCS; }
+    function roomForDoc() { return docs.filter(function (d) { return !d.error && !d.token && !d.raw; }).length < MAX_DOCS; }
+    // HX-54: a file that is not text (or is too long to be read here) goes as it is, with its progress.
+    var AS_IT_IS = ["not_text", "too_large", "text_too_large", "pdf_no_text", "pdf_password", "pdf_unreadable"];
+    function addRaw(file, entry) {
+      if (!entry) { entry = { name: file.name, pending: true }; docs.push(entry); }
+      entry.raw = true;
+      if (docs.filter(function (d) { return d.raw && !d.error; }).length > MAX_FILES) {
+        delete entry.pending; entry.error = (T.file_max || "At most {n} files per message.").replace("{n}", MAX_FILES); renderBar(); changed(); return;
+      }
+      var up = new XMLHttpRequest();
+      up.open("POST", "/api/chat-files?name=" + encodeURIComponent(file.name));
+      up.setRequestHeader("X-Baton-CSRF", opts.csrf || "");
+      up.setRequestHeader("Content-Type", "application/octet-stream");
+      up.upload.addEventListener("progress", function (ev) {
+        if (docs.indexOf(entry) < 0) { up.abort(); return; }
+        entry.sentPart = ev.lengthComputable ? ev.loaded / ev.total : 0;
+        renderBar();
+      });
+      up.addEventListener("loadend", function () {
+        var got = {};
+        try { got = JSON.parse(up.responseText || "{}"); } catch (_e) { got = {}; }     // silent: said below
+        delete entry.pending; delete entry.sentPart;
+        if (up.status === 200) Object.assign(entry, got); else entry.error = got.detail || T.doc_err_broken || "The file could not be sent.";
+        renderBar();
+        changed();
+      });
+      renderBar();
+      changed();
+      up.send(file);
+    }
     function addDocument(file, pasted) {
-      if (!roomForDoc()) return false;
+      if (!roomForDoc()) { if (opts.anyFile && typeof pasted !== "string") { addRaw(file); return true; } return false; }
       var entry = { name: file.name, pending: true };
       if (typeof pasted === "string") entry.pasted = pasted;
       docs.push(entry);
@@ -1815,18 +1882,19 @@ SOFTWARE.
           body: JSON.stringify({ name: file.name, data: reader.result })
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!r.ok && opts.anyFile && AS_IT_IS.indexOf(j.why) >= 0) { if (docs.indexOf(entry) >= 0) addRaw(file, entry); return null; }
             if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
             return j;
           });
         }).then(function (info) {
-          if (docs.indexOf(entry) < 0) return;          // removed while it was being read
+          if (!info || docs.indexOf(entry) < 0) return;          // removed while it was being read
           delete entry.pending;
           Object.assign(entry, info);
           renderBar();
           changed();
         }).catch(function (e) { fail(e.message); });
       };
-      reader.readAsDataURL(file);
+      if (opts.anyFile && file.size > 8 * 1024 * 1024) addRaw(file, entry); else reader.readAsDataURL(file);
       return true;
     }
     // TL-11: text over PASTE_DOC_CHARS becomes "pasted-1.txt", read by the server like a
@@ -1866,7 +1934,7 @@ SOFTWARE.
       // With five documents already, the paste stays text rather than being lost.
       if (pasted.length > PASTE_DOC_CHARS && roomForDoc()) { ev.preventDefault(); addText(pasted); }
     });
-    function ready() { return docs.filter(function (d) { return !d.pending && !d.error; }); }
+    function ready() { return docs.filter(function (d) { return !d.pending && !d.error && !d.token; }); }
     // HX-53: another conversation, as a document the server writes.
     function addChat(id, title) {
       if (!roomForDoc()) return false;
@@ -1915,6 +1983,24 @@ SOFTWARE.
     });
     return {
       addChat: addChat,
+      // A picture made on the page (marked in the viewer, the web view's camera).
+      addPicture: function (url) {
+        if (items.length >= MAX_IMAGES) { refuse({ name: "" }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+        items.push(url);
+        renderBar();
+        changed();
+      },
+      // The files of a message he takes back to edit.
+      bring: function (sent) {
+        sent.forEach(function (f) {
+          fetch("/api/chat-files/" + f.at.split("/").map(encodeURIComponent).join("/")).then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.blob();
+          }).then(function (blob) { addFiles([new File([blob], f.name, { type: blob.type })]); })
+            .catch(function (e) { refuse(f, e.message); });
+        });
+      },
+      files: function () { return docs.filter(function (d) { return d.token; }).map(function (d) { return d.token; }); },
       list: function () { return items.slice(); },
       docs: function () { return ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }); },
       // True while a chosen document is still being read: sending now would leave it out.
@@ -1934,19 +2020,44 @@ SOFTWARE.
         list.forEach(function (d) { row.appendChild(docChip(d, null)); });
         container.appendChild(row);
       },
-      renderThumbs: function (container, urls) {
-        if (!container || !urls || !urls.length) return;
-        var row = document.createElement("div");
-        row.className = "msg-imgs";
-        urls.forEach(function (u) {
-          var img = document.createElement("img");
-          img.src = u;
-          img.alt = "";
-          row.appendChild(img);
+      renderThumbs: function (container, urls) { shots(container, urls); },
+      // HX-54: what went with one of his messages, from where the server keeps it.
+      renderSent: function (container, files) {
+        var urls = [], rest = [];
+        (files || []).forEach(function (f) {
+          var url = "/api/chat-files/" + f.at.split("/").map(encodeURIComponent).join("/");
+          if (f.kind === "image") urls.push(url); else rest.push({ name: f.name, size: f.size, sent: url });
+        });
+        shots(container, urls);
+        if (!rest.length) return;
+        var row = el("div", "msg-docs");
+        rest.forEach(function (d) {
+          var link = el("a", "msg-doc-link");
+          link.href = d.sent;
+          link.target = "_blank";
+          link.rel = "noopener";
+          link.appendChild(docChip(d, null));
+          row.appendChild(link);
         });
         container.appendChild(row);
       }
     };
+  }
+
+  function shots(container, urls) {
+    if (!container || !urls || !urls.length) return;
+    var row = el("div", "msg-imgs");
+    urls.forEach(function (u) {
+      var open = el("button", "shot"), img = document.createElement("img");
+      open.type = "button";
+      open.setAttribute("aria-label", str("img_open", "Open the picture"));
+      img.src = u;
+      img.alt = "";
+      img.loading = "lazy";
+      open.appendChild(img);
+      row.appendChild(open);
+    });
+    container.appendChild(row);
   }
 
   // Shared LCS diff renderer used by Agents chat and local model tool harness.

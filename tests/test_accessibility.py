@@ -108,8 +108,7 @@ def test_accessibility_attributes_in_rendered_html(tmp_path, monkeypatch, lang, 
     assert 'aria-controls="cc-popover"' in chat
 
     task = client.get("/tasks/t-art").text
-    assert '<dialog id="artifact-lightbox" class="lightbox" aria-label=' in task
-    assert 'id="artifact-lightbox-cap"' in task
+    assert '<script id="viewer-strings"' in task and "/static/viewer.js" in task      # HX-54: it builds its dialog
 
 
 def _launch_browser(pw):

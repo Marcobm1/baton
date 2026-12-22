@@ -7,14 +7,13 @@ import json
 import logging
 import os
 import re
-import shutil
 import threading
 from pathlib import Path
 from typing import Any, Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
 from ..agent_chat import (
     CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, WEB_SWITCH_MODES, ChatError,
@@ -26,7 +25,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -35,7 +34,7 @@ from ..chat_plan import normalize as normalize_plan
 from ..background import secret_values
 from ..chat_queue import QueueError
 from ..local_harness import ToolError, run_harness_stream
-from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_data_url
+from ..models import ModelError, chat_payload, validate_image_data_url
 from ..chat_settings import SettingsError
 from ..claude_live import grown
 from ..workbench import WorkbenchError
@@ -152,7 +151,7 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                     if ev.get("step") in chat_steps.OUTCOMES:
                         meta = f"step-{ev['step']}:{ev.get('step_id') or ''}"
                     ctx.chat_history.append_message(
-                        tid, "user", str(ev.get("note") or ev.get("text") or ""), meta=meta)
+                        tid, "user", str(ev.get("note") or ev.get("text") or ""), meta=meta, files=ev.get("files"))
                 # Other user turns are already saved on POST /prompt; advance marker.
                 last_persisted = idx + 1
             elif kind in ("text", "thought"):
@@ -442,7 +441,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
             "older", "archived_empty", "archived_tag", "row_menu", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
-        "img_refused": t["img_refused"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
+        "img_refused": t["img_refused"], "img_max": t["img_max"], "img_open": t["img_open"], "file_max": t["file_max"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
         **{key: t[key] for key in (
             "step_title", "step_where", "step_copy", "step_copied", "step_copy_failed", "step_done", "step_skip",
@@ -971,6 +970,7 @@ async def chat_threads_delete(request: Request, thread_id: str, workers: bool = 
             _log.warning("Could not remove the checkpoints of a deleted chat (%s)", exc.key)
     if not ok:
         raise HTTPException(404, "Unknown thread")
+    await asyncio.to_thread(chat_files.forget, ctx.settings.data_dir, chat_files.folders_of(thread["messages"] if thread else []))
     return JSONResponse({"ok": True, "workers_cancelled": cancelled})
 
 
@@ -1227,8 +1227,8 @@ async def agents_info(chat_id: str, ctx: AppContext = CTX):
 
 
 def _save_chat_images(data_dir: Path, chat_id: str, images: list) -> list[Path]:
-    if len(images) > CHAT_MAX_IMAGES:
-        raise ValueError(f"at most {CHAT_MAX_IMAGES} images per message")
+    if len(images) > chat_files.MAX_IMAGES:
+        raise ValueError(f"at most {chat_files.MAX_IMAGES} images per message")
     validated = [validate_image_data_url(url) for url in images]
     upload_dir = Path(data_dir) / "chat-uploads" / chat_id
     upload_dir.mkdir(parents=True, exist_ok=True)
@@ -1257,8 +1257,34 @@ async def chat_document(request: Request, ctx: AppContext = CTX):
         # Reading a PDF can take a moment: keep the other pages answering.
         doc = await asyncio.to_thread(read_document, body.get("name"), body.get("data"))
     except DocumentError as exc:
-        raise _document_error(ctx, exc) from exc
+        # The reason goes too: a file that is not text can still go to an agent as it is.
+        failed = _document_error(ctx, exc)
+        return JSONResponse({"detail": failed.detail, "why": exc.key}, status_code=failed.status_code)
     return JSONResponse(doc.info())
+
+
+@router.post("/api/chat-files")
+async def chat_file_hold(request: Request, name: str = Query("", max_length=300), ctx: AppContext = CTX):
+    """HX-54: any other file, as it is, until the message that takes it is sent."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        return JSONResponse(await chat_files.hold(ctx.settings.data_dir, name, request.stream()))
+    except DocumentError as exc:
+        raise _document_error(ctx, exc) from exc
+
+
+@router.get("/api/chat-files/{chat_id}/{name}")
+async def chat_file(chat_id: str, name: str, ctx: AppContext = CTX):
+    """A picture or file that went with one of his messages."""
+    found = await asyncio.to_thread(chat_files.find, ctx.settings.data_dir, f"{chat_id}/{name}")
+    if found is None:
+        raise HTTPException(404, ctx.t["doc_err_file_gone"])
+    target, mime = found
+    inline = mime != "application/octet-stream"
+    return FileResponse(target, media_type=mime, filename=chat_files.shown_name(name),
+                        content_disposition_type="inline" if inline else "attachment",
+                        headers={"Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
+                                 "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
 @router.post("/api/agents/{chat_id}/prompt")
@@ -1274,9 +1300,10 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         raise HTTPException(400, "images must be a list of base64 data URLs")
     try:
         documents = from_page(body.get("documents"))
+        uploads = await asyncio.to_thread(chat_files.held, ctx.settings.data_dir, body.get("files"))
     except DocumentError as exc:
         raise _document_error(ctx, exc) from exc
-    if (not isinstance(text, str) or (not text.strip() and not raw_images and not documents)
+    if (not isinstance(text, str) or (not text.strip() and not raw_images and not documents and not uploads)
             or len(text) > MAX_PROMPT_CHARS):
         raise HTTPException(400, f"Write a message of up to {MAX_PROMPT_CHARS} characters.")
     clean = text.strip()
@@ -1304,8 +1331,10 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     # A document's text is saved beside the images; the agent gets its path and reads it itself.
     doc_paths = await asyncio.to_thread(
         save_for_agent, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id, documents)
+    file_paths = await asyncio.to_thread(chat_files.take, uploads, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id)
     refs = [f"[Attached image: {p}]" for p in attached_paths] + [
-        f"[Attached document: {p}]" for p in doc_paths]
+        f"[Attached document: {p}]" for p in doc_paths] + [f"[Attached file: {p}]" for p in file_paths]
+    files = [chat_files.entry(p) for p in (*attached_paths, *doc_paths, *file_paths)]
     prompt_text = f"{clean}\n\n" + "\n".join(refs) if refs else clean
     prompt_text = prompt_text.strip()
     # HX-25: an agent's own command works only at the very start of the message, so what goes
@@ -1331,19 +1360,21 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
         prompt_text = f"{prompt_text}\n\n{worker_requests.CHAT_HINT}"
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
-    if documents:
-        saved_note = "\n".join(filter(None, [saved_note, *(f"[{d.name}]" for d in documents)]))
+    if documents or file_paths:
+        named = [d.name for d in documents] + [chat_files.shown_name(p.name) for p in file_paths]
+        saved_note = "\n".join(filter(None, [saved_note, *(f"[{n}]" for n in named)]))
     try:
         if cap:
             if check_name:
                 chat.goal_check = goal_check.runner(ctx.task_checks, ctx.settings.data_dir, folder_key, chat.folder)
                 chat.goal_files = lambda folder=chat.folder: goal_check.fingerprint(folder)
             chat.start_goal(goal_rules(prompt_text, cap, check_name), note=saved_note, cap=cap,
-                            check=check_name, files=baseline)
+                            check=check_name, files=baseline, attached=files)
             outcome = "started"
         else:
             # Starts a turn, or waits in the conversation's queue while one is running.
-            outcome = chat.submit(prompt_text, note=saved_note, attachments=len(attached_paths) + len(doc_paths))
+            outcome = chat.submit(prompt_text, note=saved_note, attachments=len(files),
+                                  flags={"files": files} if files else None)
     except (ChatError, QueueError, GoalError) as exc:
         raise _agent_error(ctx, exc) from exc
     if not command:
@@ -1356,7 +1387,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
     if tid and outcome == "started":
         await asyncio.to_thread(
-            ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "")
+            ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "", files=files)
     return JSONResponse({**_chat_payload(chat), "queued": outcome == "queued"}, status_code=202)
 
 
@@ -1762,12 +1793,13 @@ async def agents_close(request: Request, chat_id: str, ctx: AppContext = CTX):
     chat = _get_chat(ctx, chat_id)
     await asyncio.to_thread(_sync_agent_thread, ctx, chat, force_partial=True)
     await asyncio.to_thread(ctx.agent_chats.close, chat_id)
-    shutil.rmtree(ctx.settings.data_dir / "chat-uploads" / chat.id, ignore_errors=True)
+    # HX-54: what went with its messages stays with the saved conversation.
+    await asyncio.to_thread(chat_files.forget, ctx.settings.data_dir, [chat.id])
     # Its side questions (GN-164) end with it.
     for other in ctx.agent_chats.open_chats():
         if getattr(other, "_aside_of", "") == chat_id:
             await asyncio.to_thread(ctx.agent_chats.close, other.id)
-            shutil.rmtree(ctx.settings.data_dir / "chat-uploads" / other.id, ignore_errors=True)
+            await asyncio.to_thread(chat_files.forget, ctx.settings.data_dir, [other.id])
     return JSONResponse({"ok": True})
 
 

@@ -75,3 +75,11 @@
   <span data-live-text></span> <button type="button" class="live-retry" data-live-retry>{{ t.live_retry }}</button>
 </p>
 {%- endmacro %}
+
+{# HX-54: the picture viewer, for every page with pictures that open. #}
+{% macro viewer() -%}
+<script id="viewer-strings" type="application/json">{{ {'title': t.vw_title, 'in': t.vw_in, 'out': t.vw_out, 'mark': t.vw_mark, 'copy': t.chat_copy, 'save': t.vw_save,
+  'close': t.close_label, 'prev': t.vw_prev, 'next': t.vw_next, 'no_copy': t.vw_no_copy, 'copied': t.notify_copied, 'tool_pen': t.vw_pen, 'tool_arrow': t.vw_arrow,
+  'tool_box': t.vw_box, 'tool_text': t.vw_text, 'colour': t.vw_colour, 'undo': t.chat_undo, 'use': t.vw_use, 'cancel': t.wb_cancel, 'added': t.vw_added}|tojson }}</script>
+<script src="/static/viewer.js?v={{ css_v }}" defer></script>
+{%- endmacro %}

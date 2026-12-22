@@ -5,7 +5,7 @@
 (() => {
   const es = document.documentElement.lang === "es", say = (a, b) => es ? a : b;
   const WAIT = 15000, kept = new Map(), waiting = new Map();
-  let frame = null, ready = null, count = 0, box = null;
+  let frame = null, ready = null, count = 0, box = null, turn = Promise.resolve();
 
   function look() {
     const style = getComputedStyle(document.documentElement), brush = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
@@ -42,7 +42,13 @@
     waiting.delete(id);
     if (done) done(id === "ready" ? event.data.ready : event.data);
   });
-  async function draw(text, colours) {
+  // One at a time: one that never ends takes its frame with it, and the next has a new one.
+  function draw(text, colours) {
+    const mine = turn.then(() => send(text, colours));
+    turn = mine.catch(() => {});
+    return mine;
+  }
+  async function send(text, colours) {
     await open();
     const id = ++count;
     return new Promise((resolve, reject) => {

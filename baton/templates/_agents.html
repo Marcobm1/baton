@@ -1,0 +1,56 @@
+{# HX-74: the agents of this computer. agent-tools.js keeps their lines up to date and draws what is
+   happening; without it there are the versions, the switches and the choices of agent. #}
+{% macro effort_name(e) %}{{ t['ag_effort_' ~ e] if e in ('xhigh', 'max') else t['chat_effort_' ~ e] }}{% endmacro %}
+<section class="set-group" id="agents" aria-labelledby="set-agents" data-agents-board>
+  <div class="agent-top"><h3 id="set-agents">{{ t.agv_title }}</h3>
+    <span class="muted small" data-agents-when role="status"></span>
+    <button type="button" class="btn ghost small" data-agents-check hidden>{{ icon('reload') }}{{ t.agv_check }}</button></div>
+  <div class="set-card">
+  {% for a in agents_view.rows %}
+  <section class="agent-row{% if not a.on %} is-off{% endif %}" id="agent-{{ a.agent }}" aria-labelledby="agent-{{ a.agent }}-name" data-agent-row="{{ a.agent }}" data-kind="{{ a.kind }}"{% if a.on and a.installed %} data-offered="1"{% endif %}>
+    <div class="agent-head">
+      <span class="agent-mark" data-mark="{{ a.mark }}" aria-hidden="true"></span>
+      <div class="agent-who"><h4><span id="agent-{{ a.agent }}-name">{{ a.name }}</span> <code data-version>{{ a.version }}</code></h4>
+        <p data-line id="agent-{{ a.agent }}-line">{{ a.line if a.on else t.agv_off }}</p></div>
+      <form method="post" action="/machines/agents" data-save-form>
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="agent" value="{{ a.agent }}">
+        {{ switch('enabled', a.on, t.agv_offer.format(agent=a.name), 'agent-' ~ a.agent ~ '-line') }}
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+      </form>
+    </div>
+    <div class="agent-body" data-body hidden></div>
+    {% if a.installed %}
+    <details class="agent-models"><summary><span>{{ t.agm_models }}</span><span class="muted small" data-count></span></summary><div data-models></div></details>
+    {% endif %}
+  </section>
+  {% endfor %}
+  </div>
+  <div class="set-card agent-starts">
+  {% for key in agents_view.choices %}
+  {% set now = agents_view.prefs[key] %}
+  <form method="post" action="/machines/agent-start" class="set-row" id="start-{{ key }}" data-save-form data-start-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ key }}">
+    <div class="set-text"><h4 id="start-{{ key }}-name">{{ t['agp_' ~ key] }}</h4><p id="start-{{ key }}-hint">{{ t['agp_' ~ key ~ '_hint'] }}</p>
+      {% if request.query_params.get('start') == key %}<p class="mach-ok" role="status">{{ t.agp_saved }}</p>{% endif %}</div>
+    <div class="set-control">
+      <select name="choice" aria-labelledby="start-{{ key }}-name" aria-describedby="start-{{ key }}-hint" data-save-now>
+        <option value="">{{ t.agp_no_fallback if key == 'fallback' else t.agp_none }}</option>
+        {% for a in agents_view.rows if (a.on and a.installed) or now.agent == a.agent %}
+        <optgroup label="{{ a.name }}" data-agent="{{ a.agent }}">
+          <option value="{{ a.agent }}|"{% if now.agent == a.agent and not now.model %} selected{% endif %}>{{ a.name }} · {{ t.agp_default }}</option>
+          {% if now.agent == a.agent and now.model %}<option value="{{ a.agent }}|{{ now.model }}" selected>{{ agents_view.label(now.model) }}</option>{% endif %}
+        </optgroup>
+        {% endfor %}
+      </select>
+      <select name="effort" aria-label="{{ t.agp_effort }}" data-save-now{% if not now.effort %} hidden{% endif %}>
+        <option value="">{{ t.agp_effort_default }}</option>
+        {% for e in ('low', 'medium', 'high', 'xhigh', 'max') %}<option value="{{ e }}"{% if now.effort == e %} selected{% endif %}>{{ effort_name(e) }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+    </div>
+  </form>
+  {% endfor %}
+  </div>
+</section>
+<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
+<script src="/static/agent-tools.js?v={{ css_v }}" defer></script>

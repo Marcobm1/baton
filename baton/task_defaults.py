@@ -1,7 +1,8 @@
 """Which agent, model and reasoning effort the "New task" form starts with.
 
 Order: the recommendation that came with a drafted task (from STATUS.md),
-then the choice of the last local task, then the form's own default (the
+then what the owner chose for new tasks (HX-74) or, while its agent has no quota
+left, the one he chose for that; then the choice of the last local task, then the form's own default (the
 first available agent with its CLI default model).
 """
 
@@ -83,8 +84,10 @@ def _usable(choice: dict, available: dict, catalogs: dict, oc_models: list) -> d
     return {"agent": agent, "model": model, "effort": effort}
 
 
-def initial_choice(asked: dict, tasks, available: dict, catalogs: dict, oc_models: list) -> dict:
-    result = {"agent": "", "model": "", "effort": "", "source": "", "missing": ""}
+def initial_choice(asked: dict, tasks, available: dict, catalogs: dict, oc_models: list,
+                   chosen: tuple[dict, str] = ({}, "")) -> dict:
+    """`chosen`: his choice for new tasks and the agent it stands in for (`agent_prefs.start_with`)."""
+    result = {"agent": "", "model": "", "effort": "", "source": "", "missing": "", "instead": ""}
     if asked.get("agent"):
         usable = _usable(asked, available, catalogs, oc_models)
         if usable:
@@ -93,6 +96,10 @@ def initial_choice(asked: dict, tasks, available: dict, catalogs: dict, oc_model
                 result["missing"] = describe(asked)
             return result
         result["missing"] = describe(asked)
+    usable = _usable(chosen[0], available, catalogs, oc_models)
+    if usable:
+        result.update(usable, source="chosen", instead=chosen[1])
+        return result
     usable = _usable(last_used(tasks), available, catalogs, oc_models)
     if usable:
         result.update(usable, source="last")

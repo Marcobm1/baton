@@ -105,12 +105,12 @@ def reset_time(agent: str, text: str, windows: list[dict], now: float | None = N
 
 
 def card(agent: str, text: str, windows: list[dict], available: dict[str, str],
-         now: float | None = None) -> dict:
+         now: float | None = None, prefs: dict | None = None) -> dict:
     """What the page draws: the agent, when it resets (or None), and where else to go."""
     now = time.time() if now is None else now
     reset = reset_time(agent, text, windows, now)
-    others = [{"agent": a["agent"], "label": AGENTS.get(a["agent"], a["agent"]), "left": a["left"]}
-              for a in next_step.rank_agents(agent, available, windows)]
+    others = [{**a, "label": AGENTS.get(a["agent"], a["agent"])}
+              for a in next_step.rank_agents(agent, available, windows, prefs)]
     return {
         "agent": agent, "label": AGENTS.get(agent, agent),
         "resets_at": reset["resets_at"] if reset else None,

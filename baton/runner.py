@@ -72,7 +72,7 @@ from .agents import (
     next_task_request as next_task_request,
     opencode_models as opencode_models,
 )
-from . import (agent_guard, agent_session, attempt_workspace, commit_text, fix_round, folder_changes,
+from . import (agent_guard, agent_prefs, agent_session, attempt_workspace, commit_text, fix_round, folder_changes,
                guard_stop, inbox_sandbox, map_fit, outbox, places,
                preflight, quota_hold, run_record, run_trail, shift_left, subagents, task_plan, usage_limits)
 from .egress import provider_hosts
@@ -239,6 +239,10 @@ class Runner:
         # A fix round's prompt (GN-172), used instead of the task's own prompt.
         self._prompt_overrides: dict[str, str] = {}
         self._available_cache: tuple[float, dict[str, str]] | None = None
+        # HX-74: the agents he turned off, whether one is being updated, and the models he wants to see.
+        self.agents_off: Callable[[], Iterable[str]] = tuple
+        self.agent_held: Callable[[str], bool] = lambda agent: False
+        self.offered: Callable[[str, dict], dict] = lambda agent, models: models
         # GN-207: Claude Code inbox tasks run in the Docker sandbox, behind an egress
         # route from the same gateway as Town Hall's (one gateway sweeps old routes).
         self._own_egress: EgressGateway | None = None
@@ -307,8 +311,18 @@ class Runner:
             agy_bin=find_agy,
             opencode_bin=find_opencode,
         )
+        for agent in self.agents_off():                 # HX-74: what he turned off is not offered
+            found[agent] = found.get(agent) or agent_prefs.OFF
         self._available_cache = (time.monotonic(), found)
         return dict(found)
+
+    def forget_available(self) -> None:
+        """HX-74: an agent was turned on or off, or updated: look again the next time."""
+        self._available_cache = None
+
+    def at_work(self) -> list[Task]:
+        """The tasks running now. Takes no lock: it is also asked from inside `queue_admission()`."""
+        return list(self._active.values())
 
     # ----------------------------------------------------------------- queue
     def queued(self) -> list[Task]:
@@ -479,6 +493,8 @@ class Runner:
                     continue               # GN-161: waits for its time; the rest of the queue goes on
                 if task.agent in held:
                     continue               # GN-226: its agent is out of quota; other agents go on
+                if self.agent_held(task.agent):
+                    continue               # HX-74: its agent is being updated, or waits to be
                 if task.repo.casefold() in lines_wait:
                     continue               # GN-235: until he answers; other repositories go on
                 if self._updating or self._overheated or len(self._active) >= self.max_parallel:
@@ -1131,8 +1147,8 @@ class Runner:
     def model_choices(self) -> str:
         return format_model_choices(
             self.agents_available(),
-            catalog_fn=catalog,
-            opencode_models_fn=opencode_models,
+            catalog_fn=lambda agent: self.offered(agent, catalog(agent)),
+            opencode_models_fn=lambda: list(self.offered("opencode", dict.fromkeys(opencode_models()))),
         )
 
     def _prompt(self, task: Task) -> str:

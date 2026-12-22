@@ -12,6 +12,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -27,7 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
+from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -41,11 +42,12 @@ from ..chat_settings import SettingsError
 from ..claude_live import grown
 from ..workbench import WorkbenchError
 from ..sandbox import is_local_opencode_model, setup_text
-from ..task_models import opencode_groups, readable_model_name
+from ..task_models import readable_model_name
 from ..sse import PING
 from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
 from . import workers as workers_routes
+from .model_lists import groups
 from .workbench import here
 
 router = APIRouter()
@@ -53,13 +55,6 @@ _SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META})   # o
 _log = logging.getLogger(__name__)
 
 _MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
-
-_AGENT_LABELS = {
-    "gemini": "Gemini",
-    "claude-code": "Claude Code",
-    "codex": "Codex",
-}
-
 
 def _agent_error(ctx: AppContext,
                  exc: ChatError | QueueError | CompactError | GoalError | SettingsError | LimitError | ContinueError
@@ -120,6 +115,7 @@ def _chat_payload(chat) -> dict:
     # provider, GitHub and the package registries ("allowlist") unless the owner
     # turned on the chat's "Open web" switch.
     info["open_web"] = bool(getattr(chat, "open_web", False))
+    info["fast"] = bool(getattr(chat, "fast", False))      # HX-74
     if hasattr(chat, "asks_state"):
         info["asks"] = chat.asks_state()             # HX-62: what it asks him, and what it no longer does
     info["egress"] = "allowlist" if getattr(chat, "egress_route", None) is not None else ""
@@ -362,6 +358,9 @@ async def chat_page(
     # Set by /approvals/... when the question in the inbox was already answered or expired (GN-83).
     approval = approval if approval in (chat_approvals.ANSWERED, chat_approvals.EXPIRED) else ""
     active_thread = await asyncio.to_thread(_load_thread, ctx, thread) if thread else None
+    prefs = await asyncio.to_thread(lambda: ctx.agent_prefs)
+    start, instead = ({}, "") if agent or active_thread or model else await _start_with(ctx, prefs)
+    agent = agent or start.get("agent")
     if agent is None:
         if active_thread and active_thread["agent"] in VALID_AGENTS:
             agent = active_thread["agent"]
@@ -371,6 +370,11 @@ async def chat_page(
         model = active_thread["model"]
 
     is_agent = agent in ("opencode", "gemini", "claude-code", "codex")
+    # HX-74: an agent he opens by hand stays, with the model he chose for it if it is that one.
+    start = start or (prefs["chat"] if prefs["chat"].get("agent") == agent else {})
+    # HX-74: a hidden model still shows in the conversation that uses it, and where a link names it.
+    in_use = [m for m in (active_thread["model"] if active_thread and active_thread["agent"] == agent else "", model,
+                          start.get("model")) if m]
     view: dict = {"models": [], "groups": [], "config": {"path": ""}}
     selected = ""
     local_folders: list = []
@@ -384,8 +388,11 @@ async def chat_page(
         ids = [m["id"] for m in view["models"]]
         running = [m["id"] for m in view["models"] if m["status"] in ("running", "external")]
         selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
+    elif agent in prefs["off"] and not (active_thread and active_thread["agent"] == agent):
+        # HX-74: he turned it off. A conversation it already has goes on.
+        threads, oc["off"] = await asyncio.to_thread(_list_threads, ctx, limit=60), True
     elif agent == "opencode" and ctx.find_opencode_fn():
-        threads, oc_list, folders, setup, confirm_setup, active_families = await asyncio.gather(
+        threads, _, folders, setup, confirm_setup, active_families = await asyncio.gather(
             asyncio.to_thread(_list_threads, ctx, limit=60),
             asyncio.to_thread(ctx.opencode_models_fn),
             asyncio.to_thread(ctx.chat_folders),
@@ -394,17 +401,16 @@ async def chat_page(
             asyncio.to_thread(ctx.agent_chats.confirm_setup, "opencode"),
             asyncio.to_thread(ctx.models.active_families),
         )
-        oc_groups = opencode_groups(oc_list, ctx.t, active_families=active_families)
-        oc = {"available": True, "groups": oc_groups,
-              "model_labels": {m: readable_model_name(m) for g in oc_groups for m in g["models"]},
-              "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
+        listed = await asyncio.to_thread(groups, ctx, agent, *in_use, families=active_families)
+        oc = {"available": True, "groups": listed["groups"], "model_labels": listed["labels"],
+              "fav": listed["fav"], "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
               "confirm_setup": setup_text(ctx.t, confirm_setup), "sessions": []}
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
         if finder():
-            threads, cat, folders, sessions, setup = await asyncio.gather(
+            threads, listed, folders, sessions, setup = await asyncio.gather(
                 asyncio.to_thread(_list_threads, ctx, limit=60),
-                asyncio.to_thread(ctx.catalog_fn, agent),
+                asyncio.to_thread(groups, ctx, agent, *in_use),
                 asyncio.to_thread(ctx.chat_folders),
                 asyncio.to_thread(ctx.agent_chats.sessions, agent),
                 asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent),
@@ -412,10 +418,7 @@ async def chat_page(
             oc = {
                 "available": True,
                 "folders": folders,
-                "groups": [{"provider": agent, "label": _AGENT_LABELS[agent], "included": False, "payg": False,
-                            "models": list(cat)}] if cat else [],
-                "model_labels": {m: readable_model_name(m, v.get("label", "")) for m, v in cat.items()},
-                "efforts": {m: v["efforts"] for m, v in cat.items()},
+                "groups": listed["groups"], "model_labels": listed["labels"], "efforts": listed["efforts"], "fav": listed["fav"], "fast": listed["fast"],
                 "sandbox_ready": not setup,
                 "sandbox_setup": setup_text(ctx.t, setup),
                 "sessions": sessions,
@@ -443,7 +446,7 @@ async def chat_page(
                 ("gemini", "ag_gemini", ctx.find_agy_fn),
                 ("opencode", "ag_opencode", ctx.find_opencode_fn),
             ):
-                if ag_id != agent and finder():
+                if ag_id != agent and ag_id not in prefs["off"] and finder():
                     alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
     chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
     own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
@@ -457,6 +460,9 @@ async def chat_page(
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
+        starts=({"model": start["model"], "effort": start["effort"], "note": ctx.t["agp_instead"].format(
+            agent=AGENTS[instead], other=" · ".join(filter(None, (AGENTS[agent], readable_model_name(start["model"]))))) if instead else ""}
+                if start else None),
         selected_folder=folder, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
         more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")},
@@ -464,6 +470,17 @@ async def chat_page(
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
         card_strings={key: ctx.t[key] for key in ctx.t if key.startswith("cw_") and not key.startswith("cw_scope")},
     )
+
+
+async def _start_with(ctx: AppContext, prefs: dict) -> tuple[dict, str]:
+    """HX-74: what he said a new chat starts with, and the agent without quota it stands in for."""
+    if not prefs["chat"]:
+        return {}, ""
+
+    def read() -> tuple[dict, str]:
+        spent = next_step.spent_agents(quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)) if prefs["fallback"] else set()
+        return agent_prefs.start_with(prefs, "chat", _agent_availability(ctx), spent)
+    return await asyncio.to_thread(read)
 
 
 def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
@@ -563,6 +580,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "asks_title", "asks_place", "asks_each", "asks_each_about", "asks_edits", "asks_edits_about", "asks_auto", "asks_auto_about",
                 "asks_short_edits", "asks_short_auto", "asks_rules", "asks_forget", "always_title", "always_edits", "always_command",
                 "always_program", "always_program_hint", "always_site", "always_search", "always_tool")},
+            **{key: t[key] for key in ("agm_fast_now", "agm_normal_now", "agm_fast_pause", "agm_fast_no", "agm_err_fast")},      # HX-74
             "settings_changing": t["ag_settings_changing"], "settings_failed": t["ag_settings_failed_line"],
             "settings_changed": t["ag_settings_changed"], "settings_effort_default": t["ag_settings_effort_default"],
             "mode_changing": t["ag_mode_changing"], "mode_failed": t["ag_mode_failed"],
@@ -792,8 +810,8 @@ async def chat_threads_continue_targets(thread_id: str, ctx: AppContext = CTX):
 
     def ranked() -> list[dict]:
         windows = quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
-        return chat_continue.targets(thread["agent"], thread.get("folder_key") or "",
-                                     _agent_availability(ctx), windows)
+        return _name_models(chat_continue.targets(thread["agent"], thread.get("folder_key") or "",
+                                                  _agent_availability(ctx), windows, ctx.agent_prefs))
 
     return JSONResponse({"targets": await asyncio.to_thread(ranked)})
 
@@ -806,6 +824,8 @@ async def chat_threads_continue(request: Request, thread_id: str, ctx: AppContex
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
     target = str(body.get("agent") or "")
+    # HX-74: only the box of the new chat is set to it; what is sent is checked again there.
+    model = str(body.get("model") or "") if agent_prefs.is_model(target, body.get("model") or "") else ""
     source, folder = await _continue_source(ctx, thread_id, target)
     reviewed = None
     if "note" in body:
@@ -827,7 +847,8 @@ async def chat_threads_continue(request: Request, thread_id: str, ctx: AppContex
                                    meta=chat_reviewed.NOTE_META)
         history.append_message(source["id"], "system", chat_continue.link_text(target, created["id"], title),
                                meta=chat_continue.TO_META)
-        return {"thread": created["id"], "agent": target, "href": f"/chat?agent={target}&thread={created['id']}"}
+        with_model = f"&model={quote(model, safe='')}" if model else ""
+        return {"thread": created["id"], "agent": target, "href": f"/chat?agent={target}&thread={created['id']}{with_model}"}
 
     # A second press with the same request id opens the chat the first one made.
     once = str(body.get("request") or "")[:80]
@@ -1218,6 +1239,11 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         raise HTTPException(400, "Unknown agent")
     if mode not in MODES or effort not in EFFORTS:
         raise HTTPException(400, "Unknown permission mode or reasoning effort")
+    if agent in (await asyncio.to_thread(lambda: ctx.agent_prefs))["off"]:
+        # HX-74: nothing new with one he turned off; a conversation it already has goes on.
+        mine = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id) if thread_id else None
+        if not mine or mine["agent"] != agent:
+            raise HTTPException(409, ctx.t["agv_chat_off"].format(agent=AGENTS[agent]))
     await _check_model(ctx, agent, model)
     if resume:
         if agent not in ("claude-code", "codex"):
@@ -1324,6 +1350,13 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     # that is taken up again already had its start.
     chat._notes_folder = (folder["key"], folder["label"])
     chat._notes_sent = bool(resume or fork_from)
+    if body.get("fast") is True and agent in ("claude-code", "codex"):
+        # HX-74: chosen before the first message. The chat starts at its usual speed if it cannot.
+        try:
+            await asyncio.to_thread(chat.change_speed, True)
+        except SettingsError as exc:
+            chat.emit("notice", key="agm_err_fast")
+            _log.info("Could not start a chat at the fast speed (%s)", exc.key)
     if folder.get("kind") == "folder":
         # Outside a repository there is no branch to go back to: say so once, at the start.
         chat.emit("notice", key="ag_work_folder")
@@ -1661,14 +1694,24 @@ def _agent_availability(ctx: AppContext) -> dict[str, str]:
     """{agent: "" when this computer can chat with it, "missing" otherwise}, for ranking where to switch."""
     finders = {"claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn,
                "gemini": ctx.find_agy_fn, "opencode": ctx.find_opencode_fn}
-    return {agent: ("" if finder() else "missing") for agent, finder in finders.items()}
+    off = ctx.agent_prefs["off"]                     # HX-74: one he turned off takes nothing new
+    return {agent: ("" if agent not in off and finder() else "missing") for agent, finder in finders.items()}
+
+
+def _name_models(others: list[dict]) -> list[dict]:
+    """HX-74: the fallback he chose may name a model: its button says which."""
+    for one in others:
+        if one.get("model"):
+            one["model_label"] = readable_model_name(one["model"])
+    return others
 
 
 def _limit_card(ctx: AppContext, agent: str, text: str, chat: Any | None) -> dict:
     """The data behind the usage-limit card (GN-116). Reads quota readings and looks for the
     agents' programs: it blocks, so the route runs it in a thread."""
     windows = quotas.all_windows(ctx.settings.data_dir, ctx.settings.codex_home)
-    info = chat_limit.card(agent, text, windows, _agent_availability(ctx))
+    info = chat_limit.card(agent, text, windows, _agent_availability(ctx), prefs=ctx.agent_prefs)
+    _name_models(info["others"])
     if chat is not None:
         # GN-166: "Continue in…" from the card stays in the chat's folder, so a work
         # folder offers only the agents that may work there.
@@ -1881,11 +1924,33 @@ async def agents_settings(request: Request, chat_id: str, ctx: AppContext = CTX)
     except SettingsError as exc:
         status = 502 if exc.key == "ag_settings_failed" else 409
         raise _agent_error(ctx, exc, status) from exc
+    if getattr(chat, "fast", False) and not (await asyncio.to_thread(ctx.catalog_fn, chat.agent)).get(chat.model, {}).get("fast"):
+        await _change_speed(ctx, chat, False)       # HX-74: the new model has one speed only
     tid = getattr(chat, "_thread_id", "")
     if result["changed"] and tid:
         # A conversation that is reopened or resumed starts with what is in force now.
         await asyncio.to_thread(ctx.chat_history.update_settings, tid, chat.model, chat.effort)
         await asyncio.to_thread(_sync_agent_thread, ctx, chat)
+    return JSONResponse(_chat_payload(chat))
+
+
+async def _change_speed(ctx: AppContext, chat: Any, fast: bool) -> None:
+    try:
+        await asyncio.to_thread(chat.change_speed, fast)
+    except SettingsError as exc:
+        raise _agent_error(ctx, exc, 502 if exc.key == "ag_settings_failed" else 409) from exc
+
+
+@router.post("/api/agents/{chat_id}/speed")
+async def agents_speed(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """HX-74: answer sooner for more, or as usual, from the next message of this conversation on."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    fast = (await _json_body(request)).get("fast") is True
+    if chat.agent not in ("claude-code", "codex") or fast and not (
+            await asyncio.to_thread(ctx.catalog_fn, chat.agent)).get(chat.model, {}).get("fast"):
+        raise HTTPException(400, ctx.t["agm_err_fast"])
+    await _change_speed(ctx, chat, fast)
     return JSONResponse(_chat_payload(chat))
 
 

@@ -316,6 +316,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self.events: list[dict] = []
         self.cond = threading.Condition()
         self.pending: dict[str, Permission] = {}
+        self._slow = ""             # HX-74: the speed the last turn went at, when it was not the one asked for
         self._perm_inputs: dict[str, dict[str, Any]] = {}
         self.tools: dict[str, dict] = {}
         self.client: _ClaudeProcess | None = None
@@ -427,6 +428,17 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             raise SettingsError("ag_settings_failed", f"Claude Code kept effort '{got}' instead of '{level}'.")
         # An alias (`opus`) is applied as the full model name; the page shows both.
         return {"model": model, "effort": effort, "resolved": str(applied.get("model") or "")}
+
+    def _apply_speed(self, fast: bool) -> None:
+        self.client.control_request("apply_flag_settings", {"settings": {"fastMode": fast}}, SETTINGS_TIMEOUT)
+
+    def _say_speed(self, result: dict) -> None:
+        """HX-74: fast was asked for and this turn was not (its limit, or no extra usage in the account)."""
+        state = str(result.get("fast_mode_state") or "")
+        if self.fast and state in ("off", "cooldown") and state != self._slow:
+            self.emit("notice", key="agm_fast_pause" if state == "cooldown" else "agm_fast_no",
+                      reason=str(result.get("fast_mode_disabled_reason") or "")[:60].replace("_", " "))
+        self._slow = state
 
     # -------------------------------------------------------------- turns
     def prompt(self, text: str, note: str = "", **flags) -> None:
@@ -754,6 +766,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 if not follow_up:
                     self._turn_open = False
             self._live.flush()
+            self._say_speed(msg)
             is_err = bool(msg.get("is_error")) or msg.get("subtype") not in (None, "success")
             res_text = msg.get("result")
             if is_err and (self._cancelled or self._cut_for_steer):

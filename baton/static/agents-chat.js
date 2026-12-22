@@ -2242,6 +2242,7 @@
       cutForNext = false;
       setStatus("");
       sidebar.refresh(threadId);
+      document.dispatchEvent(new CustomEvent("huo:turn-over", { detail: threadId }));       // HX-89
     } else if (ev.type === "worker_request") {
       // AO-08: the agent asked for a worker; its card comes from the server.
       workers.requests();

@@ -15,16 +15,22 @@ The folder belongs to an agent as much as to him, so before writing:
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
+import subprocess
+import tempfile
 import threading
+import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
 from . import workbench
 from .git_lock import GitLockError, GitLockTimeout, is_lock_error, run_locked
+from .ping import _NO_WINDOW
+from .proc import attach_job, close_job, kill_tree
 from .secret_scrub import scrub
 from .workbench import WorkbenchError, git
 from .worktree import _remote_repo
@@ -32,6 +38,8 @@ from .worktree import _remote_repo
 log = logging.getLogger(__name__)
 
 NETWORK_TIMEOUT = 300.0
+ASKS_AFTER = 4.0              # seconds a hook's question stands on its line before it is taken for one
+MAX_SAID = 200_000            # characters kept of what git and a hook print
 MAX_MESSAGE = 5000
 CONFIG_NETWORK = re.compile(r"^(http\..*|remote\..*\.(pushurl|mirror)|push\..*)$", re.IGNORECASE)
 REPO_KEY = re.compile(r"^[\w.-]+/[\w.-]+$")
@@ -200,14 +208,169 @@ def login_env() -> dict[str, str]:
     return {**env, "GCM_INTERACTIVE": "never"}   # never a window nobody would see
 
 
-def _network(folder: Path, args: list[str]) -> str:
+class Stop:
+    """HX-89: what he can stop of an action: the git on the network that runs now, with all it started, and the
+    wait for a model. A commit being written is let end: half of one would leave the repository locked."""
+
+    def __init__(self) -> None:
+        self.asked = False
+        self.over = threading.Event()
+        self.result: dict[str, Any] = {}
+        self._lock = threading.Lock()
+        self._proc: subprocess.Popen[bytes] | None = None
+
+    def ask(self) -> None:
+        with self._lock:
+            self.asked, proc = True, self._proc
+        if proc is not None:
+            kill_tree(proc)
+
+    def hold(self, proc: subprocess.Popen[bytes] | None) -> None:
+        with self._lock:
+            self._proc = proc
+            asked = self.asked
+        if proc is not None and asked:
+            kill_tree(proc)
+
+    def check(self) -> None:
+        if self.asked:
+            raise WorkbenchError("halted", 409)
+
+    def wait(self, fn: Callable[[], Any]) -> Any:
+        """What a model writes, or as soon as he stops: nobody reads that answer then."""
+        found: dict[str, Any] = {}
+        done = threading.Event()
+
+        def go() -> None:
+            try:
+                found["value"] = fn()
+            except Exception as exc:       # silent: raised below, in the thread that asked
+                found["error"] = exc
+            finally:
+                done.set()
+        threading.Thread(target=go, daemon=True, name="git-words").start()
+        while not done.wait(.1):
+            self.check()
+        self.check()
+        if "error" in found:
+            raise found["error"]
+        return found["value"]
+
+
+# What a hook leaves when it wanted to read an answer and there is no terminal; and a line that waits for one.
+_NO_TERMINAL = re.compile(r"/dev/tty|not a (?:tty|terminal)|EOF when reading a line|Inappropriate ioctl for device", re.IGNORECASE)
+_QUESTION = re.compile(r"(?:\?|[\[(](?:y|yes|s|si|sí) ?/ ?(?:n|no)[\])][?:>]*)\s*\Z|\b(?:password|passphrase|username|enter|press|confirm|continue)\b[^\r\n]*\Z", re.IGNORECASE)
+
+
+def _hook(events: Path) -> tuple[str, int | None]:
+    """The last hook git started, and how it ended (None: it is running), from git's own trace. "" for none."""
+    name, child, ended, main = "", None, None, ""
+    try:
+        lines = events.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:                              # silent: git has not written it yet
+        return "", None
+    for line in lines:
+        try:
+            one = json.loads(line)
+        except ValueError:                       # silent: a line git is still writing
+            continue
+        main = main or str(one.get("sid"))
+        if one.get("sid") != main:               # a git that the hook itself started
+            continue
+        if one.get("event") == "child_start" and one.get("child_class") == "hook":
+            name, child, ended = str(one.get("hook_name") or "")[:60], one.get("child_id"), None
+        elif one.get("event") == "child_exit" and child is not None and one.get("child_id") == child:
+            ended = int(one.get("code") or 0)
+    return name, ended
+
+
+def _hook_error(key: str, name: str) -> WorkbenchError:
+    """`name` and where it is, as he would look for it."""
+    hooks = _global_hooks()
+    place = Path(hooks) / name if hooks else None
+    if place is not None and place.is_file():
+        home = Path.home()
+        name = f"{name} ({'~/' + place.relative_to(home).as_posix() if place.is_relative_to(home) else place})"
+    return WorkbenchError(key, 409, name)
+
+
+def _live(folder: Path, args: list[str], env: dict[str, str], stop: Stop, limit: float) -> str:
+    """Git on the network, heard while it runs: he can stop it, and a hook with a question ends at once instead of
+    waiting for an answer that nobody can give here (HX-89). It has no terminal, so what reads one fails."""
+    line, run_env = workbench.command(folder, args, env)
+    stop.check()
+    with tempfile.TemporaryDirectory(prefix="huo-git-", ignore_cleanup_errors=True) as tmp:
+        events = Path(tmp) / "events"
+        run_env["GIT_TRACE2_EVENT"] = str(events)
+        try:
+            proc = subprocess.Popen(line, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=run_env,
+                                    **({} if os.name == "nt" else {"start_new_session": True}), **_NO_WINDOW)
+        except OSError as exc:
+            log.info("Git actions: git could not run (%s)", type(exc).__name__)
+            raise WorkbenchError("git", 502, type(exc).__name__) from exc
+        attach_job(proc)
+        stop.hold(proc)
+        out, said, heard = bytearray(), bytearray(), [time.monotonic()]
+
+        def read(pipe: Any, into: bytearray) -> None:
+            with pipe:
+                while part := pipe.read1(4096):
+                    into += part
+                    del into[:-MAX_SAID]
+                    heard[0] = time.monotonic()
+        readers = [threading.Thread(target=read, args=one, daemon=True) for one in ((proc.stdout, out), (proc.stderr, said))]
+        for reader in readers:
+            reader.start()
+        until, why = time.monotonic() + limit, ""
+
+        def in_a_hook() -> bool:
+            name, ended = _hook(events)
+            return bool(name) and ended is None
+        try:
+            while not why:
+                try:
+                    proc.wait(.1)
+                    break
+                except subprocess.TimeoutExpired:
+                    now, tail = time.monotonic(), bytes(said[-400:]).decode("utf-8", "replace")
+                    if now > until:
+                        why = "hook_slow" if in_a_hook() else "slow"
+                    elif now - heard[0] > ASKS_AFTER and _QUESTION.search(re.split(r"[\r\n]", tail)[-1]) and in_a_hook():
+                        why = "hook_asks"
+        finally:
+            if proc.poll() is None:
+                kill_tree(proc)
+            stop.hold(None)
+            close_job(proc)
+        for reader in readers:
+            reader.join(2)                       # a program the hook left running can hold the pipe
+        name, ended = _hook(events)
+        text = bytes(said).decode("utf-8", "replace")
+        stop.check()
+        if why == "slow":
+            raise WorkbenchError("git", 504, "timed out")
+        if why or proc.returncode and name and ended and _NO_TERMINAL.search(text):
+            log.info("Git actions: the %s hook stopped a push (%s)", name, why or "hook_asks")
+            raise _hook_error(why or "hook_asks", name)
+        if proc.returncode:
+            log.info("Git actions: git %s exited with %s", args[2 if args[0] == "-c" else 0], proc.returncode)
+            raise WorkbenchError("git", 502, text.strip()[-600:])
+        return bytes(out).decode("utf-8", "replace")
+
+
+def _network(folder: Path, args: list[str], stop: Stop | None = None, limit: float | None = None) -> str:
     """As the owner's own push: with his login and his hooks."""
     env = login_env()
     env["GIT_NO_LAZY_FETCH"] = "0"               # a partial clone gets what a pull needs; `check()` came first
     hooks = _global_hooks()
     if hooks:
         args = ["-c", f"core.hooksPath={hooks}", *args]
-    return write(folder, args, env=env, timeout=NETWORK_TIMEOUT)
+    try:
+        return _live(folder, args, env, stop or Stop(), limit or NETWORK_TIMEOUT)
+    except WorkbenchError as exc:
+        if exc.key != "git":
+            raise
+        raise refused(exc) from exc
 
 
 def refused_files(paths: Iterable[str]) -> list[str]:
@@ -241,34 +404,49 @@ def commit(folder: Path, paths: list[str], message: str) -> dict[str, str]:
     return {"commit": git(folder, ["rev-parse", "--short", "HEAD"]).strip(), "subject": message.splitlines()[0]}
 
 
-def push(folder: Path) -> None:
+def push(folder: Path, stop: Stop | None = None) -> None:
     branch = workbench.branch(folder)
     if not branch:
         raise WorkbenchError("detached", 409)
     if _local_push_hook(folder) == "lfs" and not _global_hooks():
-        _network(folder, ["lfs", "push", "origin", branch])      # its hook does not run here
+        _network(folder, ["lfs", "push", "origin", branch], stop)      # its hook does not run here
     ref = f"refs/heads/{branch}"
     try:
-        _network(folder, ["push", "--no-recurse-submodules", "-u", "origin", f"{ref}:{ref}"])
+        _network(folder, ["push", "--no-recurse-submodules", "-u", "origin", f"{ref}:{ref}"], stop)
     except WorkbenchError as exc:
         if exc.key == "moved_on":
             fetch(folder)                          # so the panel shows what GitHub has
         raise
 
 
-def fetch(folder: Path, *refs: str, prune: bool = False) -> None:
+def arrived(folder: Path) -> bool | None:
+    """After a push that was stopped: whether GitHub has it all the same. None when it does not answer. What it has
+    is noted here too, so the panel counts right."""
+    ref = f"refs/heads/{workbench.branch(folder)}"
+    try:
+        there = _network(folder, ["ls-remote", "origin", ref], limit=15).split("\t")[0].strip()
+        if there != workbench.head(folder):
+            return False
+        workbench.git(folder, ["update-ref", f"refs/remotes/origin/{ref.removeprefix('refs/heads/')}", there])
+    except WorkbenchError as exc:
+        log.info("Git actions: GitHub did not say whether a stopped push arrived (%s)", exc.key)
+        return None
+    return True
+
+
+def fetch(folder: Path, *refs: str, prune: bool = False, stop: Stop | None = None) -> None:
     """Every branch of GitHub's, or only these. With `prune`, the ones that are no longer there leave the list
     too (HX-65)."""
     _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", *(["--prune"] if prune else []), "origin",
-                      *(refs or ("+refs/heads/*:refs/remotes/origin/*",))])
+                      *(refs or ("+refs/heads/*:refs/remotes/origin/*",))], stop)
 
 
-def pull(folder: Path) -> None:
+def pull(folder: Path, stop: Stop | None = None) -> None:
     """Only forward: it never makes a merge commit nor moves a commit of his."""
     branch = workbench.branch(folder)
     if not branch:
         raise WorkbenchError("detached", 409)
-    fetch(folder)
+    fetch(folder, stop=stop)
     forward(folder, branch)
 
 
@@ -300,10 +478,24 @@ class Actions:
 
     def __init__(self) -> None:
         self._doing: dict[str, str] = {}
+        self._stops: dict[str, Stop] = {}
         self._lock = threading.Lock()
 
     def doing(self, folder: Path) -> str:
         return self._doing.get(str(folder), "")
+
+    def can_stop(self, folder: Path) -> bool:
+        return str(folder) in self._stops
+
+    def stop(self, folder: Path, wait: float = 45.0) -> dict[str, Any]:
+        """HX-89: stop what is running there, from any page of his. What it had done, once it has ended."""
+        with self._lock:
+            stop = self._stops.get(str(folder))
+        if stop is None:
+            raise WorkbenchError("not_running", 409)
+        stop.ask()
+        stop.over.wait(wait)
+        return stop.result
 
     def _take(self, place: str, step: str) -> None:
         with self._lock:
@@ -331,16 +523,20 @@ class Actions:
 
     def run(self, folder: Path, key: str, action: str, *, paths: list[str], message: str, branch: bool,
             write_message: Callable[[Path, list[str]], str],
-            open_pull: Callable[[Path], dict[str, Any]]) -> dict[str, Any]:
-        """The steps in order. What was done before a failure stays done and is said with it."""
+            open_pull: Callable[[Path], dict[str, Any]], write_pull: Callable[[Path], None] | None = None) -> dict[str, Any]:
+        """The steps in order. What was done before a failure, or before he stopped it (`halted`), stays done and is
+        said with it."""
         steps = ACTIONS.get(action)
         if steps is None:
             raise WorkbenchError("path")
         place = str(folder)
         self._take(place, steps[0])
         done: dict[str, Any] = {"done": []}
+        stop = self._stops[place] = Stop()
 
         def step(name: str, fn: Callable[[], Any]) -> Any:
+            if "branch" not in done["done"] or name != "commit":     # a new branch and its commit are one thing
+                stop.check()
             self._doing[place] = name
             result = fn()
             done["done"].append(name)
@@ -355,6 +551,12 @@ class Actions:
             def locked(fn: Callable[[], Any]) -> Any:
                 return run_locked(clone, fn)
 
+            def sent(fn: Callable[[Path, Stop], None]) -> None:
+                def go() -> None:
+                    stop.check()                 # he may have stopped it while another program had the clone
+                    fn(folder, stop)
+                locked(go)
+
             if "commit" in steps:
                 if not paths:
                     raise WorkbenchError("no_files")
@@ -362,22 +564,45 @@ class Actions:
                     raise WorkbenchError("secret_files", 403)
                 if not message.strip():
                     self._doing[place] = "message"
-                    message = write_message(folder, paths)
+                    message = stop.wait(lambda: write_message(folder, paths))
                 if branch:
                     done["branch"] = step("branch", lambda: locked(lambda: new_branch(folder, message.splitlines()[0])))
                 done.update(step("commit", lambda: locked(lambda: commit(folder, paths, message))))
             if "pull" in steps:
-                step("pull", lambda: locked(lambda: pull(folder)))
+                step("pull", lambda: sent(pull))
             if "push" in steps:
-                step("push", lambda: locked(lambda: push(folder)))
+                step("push", lambda: sent(push))
             if "pr" in steps:
+                if write_pull is not None:
+                    self._doing[place] = "text"
+                    stop.wait(lambda: write_pull(folder))
                 done.update(step("pr", lambda: open_pull(folder)))
         except (GitLockError, GitLockTimeout) as exc:
             log.warning("Git actions: %s stopped, git is in use (%s)", action, type(exc).__name__)
             done["error"] = WorkbenchError("locked", 409)
         except WorkbenchError as exc:
             log.info("Git actions: %s stopped at %s (%s)", action, self._doing.get(place), exc.key)
-            done["error"] = exc
+            if exc.key == "halted":
+                done["halted"] = self._left(folder, steps, done["done"], self._doing.get(place) == "push")
+            else:
+                done["error"] = exc
         finally:
+            stop.result = done
+            self._stops.pop(place, None)
             self._leave(place)
+            stop.over.set()
         return done
+
+    @staticmethod
+    def _left(folder: Path, steps: tuple[str, ...], done: list[str], pushing: bool) -> str:
+        """What is true after he stopped it (`wb_git_halt_<it>`): a push that was cut may have arrived all the same."""
+        if pushing:
+            there = arrived(folder)
+            if there is None:
+                return "unsure"
+            if there:
+                done.append("push")
+                return "sent" if "pr" in steps else "late"
+        if "push" in done:
+            return "sent"
+        return "commit" if "commit" in done else "push" if "commit" not in steps and "push" in steps else "nothing"

@@ -1263,6 +1263,23 @@ Read [workflows.md](workflows.md) first: the steps, what a run does and what hol
 - **Not tried:** real agents, real GitHub, a real phone, and Windows: there the exit code of a command comes from the line `terminals.ending()` adds for PowerShell.
 - Tests: `tests/test_hx80_flows.py`. The restart one builds Huo twice on the same data, with an update and with a power cut.
 
+## HX-89 | Git and pull requests: written before, stopped, read at ease
+
+[workbench.md](workbench.md) (the Git button, reading many changes) and [pull-requests.md](pull-requests.md) say what each thing does.
+
+- **Stopping a push** (`git_actions.Stop`, `_live`). Git on the network is now heard while it runs, in its own group of processes, so its hooks and `git-remote-https` end
+  with it. The question of a hook is known by git's own trace (`GIT_TRACE2_EVENT`) plus a line that stands four seconds without an end, never by its name.
+- **Whose word counts.** His rules are the only instructions of the texts. The template, the subjects and the lines of the changes go in as data, and the template comes from
+  the base commit: an agent cannot change what his next pull request says by writing one in the folder.
+- **Only what is committed** goes in the text of a pull request: before, what was in the folder without a commit was told as if it were in it.
+- **The boxes** are sent as a list with how each is; when it and the page do not agree in number the page draws them and nothing more (`tickable()`).
+- **Found on the way:** a button that is disabled while it works loses the focus, and the next key goes to the page. The boxes use a mark instead.
+- **Left out:** signing in to GitHub from Huo with a code (c44): `gh auth login` does it and keeps the token where the system says; Settings shows with which account
+  and what to run. Several accounts (c45) and other hosts (c42): he has one, on GitHub. Pull request tools for the agents (c65): they have `gh`, and what they can do
+  with it is already held by the permissions of the conversation; tools of Huo's would be a second way in to keep safe.
+- **Not tried:** a real push stopped on GitHub, the workflows of a real fork, a real model with his rules.
+- Tests: `tests/test_hx89_git.py`, `tests/test_hx89_pages.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

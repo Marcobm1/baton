@@ -16,6 +16,14 @@ panel lists those of the chat's repository. It is one view, `static/pulls.js`, o
   only what the repository allows), delete the branch; for issues also create, and close as done or as not planned.
 - **Work on this**: opens a chat (`/chat?about=owner/repo#12`) or a task (`/tasks/new?repo=…&issue=3`) with it.
 
+- **Boxes** of a description (HX-89) are ticked where they are read. Huo changes that one mark in the text GitHub has, and only when it is still the
+  text he saw. If what is drawn here is not, box by box, what is written there, they stay as drawings.
+- **The checks of a fork** that wait for a yes are let run from here (HX-89), after being told that it is somebody else's code. Only those of the
+  commit he saw. T3 Code calls it "approve workflows".
+- **Credits of agents** (`Co-authored-by: Claude…`) can be left out of the message of a merge: off, in Settings > Git and GitHub. Huo asks GitHub for the message it would
+  write and takes out those lines; a person's stay. If GitHub does not give it, nothing is merged.
+- **Its address** is copied with Ctrl+Shift+K: the one in the panel, the one the chat follows, or the branch's.
+
 ## Following one from a chat (HX-67)
 
 *Work on this > Follow it in this chat*, in the chat's panel. A line over the box says how it is, and what changes comes as a card of the
@@ -75,7 +83,7 @@ With `gh auth login` everything works. A fine-grained token needs, besides readi
 | see them, comment, review, edit, draft, close | Pull requests: read and write; Issues: read and write |
 | merge, update or delete the branch | Contents: read and write |
 | see checks | Commit statuses: read, and Actions: read for the logs. Check runs of Actions are not always given to these tokens: they show as "No checks" |
-| run the failed ones again | Actions: read and write |
+| run the failed ones again, let a fork's run | Actions: read and write |
 
 Without one of them GitHub refuses, and the message says which it was.
 

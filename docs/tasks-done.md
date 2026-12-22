@@ -545,3 +545,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-84] 2026-12-22 A window or the screen in the message, with /capture
 - [x] [HX-87] 2026-12-22 OpenCode opens without the plugins and servers of the folder
 - [x] [HX-88] 2026-12-22 What he does with an answer, and how each message is
+- [x] [HX-89] 2026-12-22 Git and pull requests: written before, stopped, read at ease

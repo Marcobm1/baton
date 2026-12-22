@@ -84,6 +84,7 @@
       window.HuoPanel.open("find", { focus: true, q: chosen.length < 80 && chosen.indexOf("\n") < 0 ? chosen : "" });
     } },
     side: Object.assign(press("[data-panel-toggle]"), { there: true }), terminal: Object.assign(press("[data-terminal-toggle]"), { there: true }),
+    pull_link: { can: function () { return Boolean(window.HuoPullLink); }, run: function () { window.HuoPullLink(); } },
     full: inPanel("full"), tab_close: inPanel("tab_close"), tab_back: inPanel("tab_back"),
     editor: { can: function () { return Boolean(window.HuoEditor); }, run: function () { window.HuoEditor.open(); } },
     keys: { can: function () { return true; }, run: open }

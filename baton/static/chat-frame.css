@@ -138,6 +138,7 @@
 .paper-night .msg-meta .msg-act-word { display: none; }
 .paper-night .msg-meta .msg-act { padding: 5px; color: var(--faint); } .paper-night .msg-meta .msg-act .icon { width: 14px; height: 14px; }
 .paper-night .msg-meta { margin-top: .35rem; }
+.paper-night .msg-user-meta { flex-wrap: nowrap; }      /* one row, also under a message of one word */
 /* The text goes out softly under the header and the message box, instead of being cut. */
 .paper-night .chat-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent, black 14px, black calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, transparent, black 14px, black calc(100% - 22px), transparent); }
 
@@ -221,6 +222,7 @@
   .chat-meta-chip .thread-mono { width: 14px; height: 14px; margin-right: .35rem; }
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips [data-cc-chip="agent"] { display: none; }
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips .cc-chip-model { margin-left: auto; }
+  .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips:has(.is-warn, .is-bad) .cc-chip-also { display: none; }   /* the model's name before its effort */
   .paper-night .chat.has-thread:not([data-agent="local"]) .composer:not(.options-open) .cc-chip-model::before { content: ""; flex: none; width: 15px; height: 15px; margin-right: .25rem; background: var(--logo-ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
   .paper-night .chat.has-thread .composer.options-open .composer-chips { flex-wrap: wrap; }
   /* A message that is too long says so on a line of its own, never on top of the model. */
@@ -393,3 +395,30 @@
 .composer-next kbd { flex: none; padding: .05rem .35rem; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); font: 400 var(--fs-sm)/1.4 var(--sans); }
 @media (max-width: 480px) { .composer-chips:has(.cc-kept:not([hidden])) .cc-chip-also { display: none; } }
 @media (max-width: 899px) { .paper-night .composer-chips .cc-kept { min-width: 38px; padding: 0 .1rem; gap: .1rem; } .paper-night .kept-take { flex-wrap: wrap; gap: 0 .75rem; } .kept-take span { flex: 1 0 100%; } .kept-take small { margin: 0; } .paper-night .kept-take, .paper-night .composer-next { min-height: 44px; } .paper-night .kept-drop { width: 44px; height: 44px; } .composer-next kbd { display: none; } .composer-next span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
+
+/* HX-61: subagents: a row in the conversation, a line over the box, and their tab. */
+.helper-mark { flex: none; position: relative; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--row-on); color: var(--muted); } .helper-mark .icon { width: 13px; height: 13px; }
+.helper-mark[data-state="running"]::after { content: ""; position: absolute; inset: -2px; border: 1.5px solid var(--accent); border-right-color: transparent; border-radius: 50%; animation: helper-turn 1.1s linear infinite; }
+.helper-mark[data-state="asks"] { background: color-mix(in srgb, var(--warn) 22%, var(--bg)); color: var(--warn); } .helper-mark[data-state="failed"] { color: var(--bad); } .helper-mark[data-state="completed"] { color: var(--ok); }
+@keyframes helper-turn { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .helper-mark[data-state="running"]::after { animation: none; } }
+.paper-night :is(.helper-row, .helpers-open, .ha-open) { display: flex; align-items: center; gap: .6rem; width: 100%; min-width: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 400 var(--fs-base)/1.4 var(--sans); text-align: left; box-shadow: none; cursor: pointer; }
+.paper-night :is(.helper-row, .helpers-open, .ha-open):hover { background: var(--row-hover); filter: none; }
+.paper-night .helper-row { min-height: 34px; margin-inline: -.4rem; width: calc(100% + .8rem); padding: .25rem .4rem; }
+.helper-text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: .6rem; } .helper-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.helper-last { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: var(--fs-sm); }
+.helper-side { flex: none; color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.cc-helpers { padding: 0 .35rem; } .cc-helpers[hidden] { display: none; }
+.paper-night .helpers-open { min-height: 36px; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+.helpers-n { flex: none; font-weight: 500; } .helpers-names { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-md); }
+.ag-perm-who { display: flex; align-items: center; gap: .4rem; margin: .1rem 0 .3rem; color: var(--muted); font-size: var(--fs-sm); } .ag-perm-who .icon { width: 14px; height: 14px; }
+.ha { padding: .5rem .6rem 2rem; } .ha-row { position: relative; display: flex; align-items: center; }
+.paper-night .ha-open { min-height: 48px; padding: .4rem .5rem; } .ha-text { flex: 1; min-width: 0; display: grid; gap: .1rem; }
+.ha-name, .ha-row .ha-last { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ha-last { margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.ha-time { flex: none; color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .ha-stop { flex: none; }
+.paper-night .ha-back { display: inline-flex; align-items: center; gap: .35rem; min-height: 32px; padding: 0 .4rem; border: 0; background: none; color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); box-shadow: none; cursor: pointer; } .paper-night .ha-back:hover { color: var(--ink); filter: none; } .ha-back .icon { width: 14px; height: 14px; }
+.ha-head { display: flex; align-items: center; gap: .7rem; padding: .5rem .4rem .8rem; border-bottom: 1px solid var(--line); } .ha-head h3 { margin: 0; font: 600 var(--fs-md)/1.4 var(--sans); overflow-wrap: anywhere; }
+.ha-asked { margin: .7rem .4rem; font-size: var(--fs-md); } .ha-asked > summary, .ha-thought > summary { color: var(--muted); font-size: var(--fs-md); cursor: pointer; }
+.ha-log { display: grid; gap: .7rem; padding: .8rem .4rem; min-width: 0; } .ha-log > * { min-width: 0; margin: 0; } .ha-log .msg-body, .ha-end .msg-body { font-size: var(--fs-base); }
+.ha-log > :is(.ag-tool, .ag-tool-group) + :is(.ag-tool, .ag-tool-group) { margin-top: -.55rem; } .ha-thought .msg-body { color: var(--muted); }
+.ha-end { margin: .2rem .4rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); } .ha-end h4 { margin: 0 0 .4rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
+@media (max-width: 899px) { .paper-night .helper-row { min-height: 44px; } .paper-night .helpers-open { min-height: 44px; } .paper-night .ha-back { min-height: 44px; } .helper-text { display: grid; gap: 0; } }

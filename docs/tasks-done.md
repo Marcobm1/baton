@@ -509,3 +509,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-58] 2026-12-22 The list of conversations does what T3 Code's does
 - [x] [HX-59] 2026-12-22 Huo's own notices, on each device
 - [x] [HX-60] 2026-12-22 Writing: kept for later, into the turn, another at once, suggested, and a key noticed
+- [x] [HX-61] 2026-12-22 Subagents, each apart

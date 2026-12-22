@@ -55,6 +55,7 @@ from .chat_documents import is_own_upload
 from . import chat_fork, chat_questions, worker_requests
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
+from .chat_helpers import Helpers
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
@@ -66,6 +67,7 @@ from .sandbox import stop_container
 
 _log = logging.getLogger(__name__)
 
+HELPER_TOOLS = frozenset({"Task", "Agent"})       # HX-61: what opens a subagent, by its old and new name
 _BYPASS_MODES = frozenset({"bypassPermissions", "dontAsk"})
 
 # AO-11: "Send now" without cutting the turn.
@@ -265,7 +267,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands):
+class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Helpers):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -308,6 +310,9 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._plan_init()
         self._context_init()
         self._goal_init()
+        self._helpers_init()
+        self._helper_tasks: dict[str, str] = {}      # Claude's own id of a subagent -> the call that opened it
+        self._child_tools: dict[str, dict[str, dict]] = {}
         self._plan_calls: set[str] = set()   # tool call ids that belong to the plan
         self._questions: dict[str, list[dict]] = {}   # pending question id -> its questions (GN-163)
         # AO-11: uuids of "Send now" messages Claude has not taken yet; whether this CLI
@@ -360,7 +365,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         if self.mode == "full" and not self.isolated:
             raise AcpError("Claude Code full permissions requires an isolated Docker container.")
         self.client = _ClaudeProcess(command, self.folder, env, self._on_message, self._on_exit)
-        resp = self.client.control_request("initialize", timeout=START_TIMEOUT)
+        # HX-61: what its subagents say comes too, each marked with the call that opened it.
+        resp = self.client.control_request("initialize", {"forwardSubagentText": True}, START_TIMEOUT)
         # Never read/store `account` from resp. Fail closed if bypass mode is active outside Docker.
         pmode = str(resp.get("current_permission_mode") or "")
         if pmode in _BYPASS_MODES and not (self.mode == "full" and self.isolated):
@@ -427,9 +433,88 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                     self.cancel()
                     self.emit("error", text=f"Claude Code did not finish the turn in {self.turn_timeout:.0f} s.")
         finally:
-            self._resolve_all("cancelled")
-            self._compact_end(cancelled=self._cancelled)
-            self._finish_turn()
+            self._turn_over()
+
+    def _turn_over(self) -> None:
+        self._resolve_all("cancelled")
+        # Stop ends every subagent (Claude Code does it); without it, those in the background go on.
+        self.helpers_end(background=self._cancelled or not self.alive)
+        self._compact_end(cancelled=self._cancelled)
+        self._finish_turn()
+
+    def _woken(self) -> None:
+        """HX-61: a subagent in the background ended after the turn, and Claude goes on by itself
+        with what it brought. That is a turn as any other, without a message of his."""
+        with self.cond:
+            if self.busy or self._turn_open or not self.alive:
+                return
+            self.busy = self._turn_open = True
+            self.last_active = time.time()
+            self._cancelled = self._cut_for_steer = self._saw_text = False
+            self._turn_done.clear()
+        self.emit("notice", key="ag_helper_woke")
+        threading.Thread(target=self._woken_turn, name="claude-woken", daemon=True).start()
+
+    def _woken_turn(self) -> None:
+        try:
+            if not self._turn_done.wait(self.turn_timeout) and self.alive:
+                self.cancel()
+        finally:
+            self._turn_over()
+
+    # --------------------------------------------------------- subagents (HX-61)
+    def _step(self, child: str, event_type: str, /, **data: Any) -> None:
+        """Something said or done: in the conversation, or in the list of the subagent that did it."""
+        if not child:
+            self.emit(event_type, **data)
+        elif child not in self.helpers and not self.helper_start(child):
+            return
+        else:
+            self.helper_step(child, event_type, **data)
+
+    def can_stop_helper(self, one: dict[str, Any]) -> bool:
+        return bool(self.alive and one.get("task_id") and one["status"] == "running")
+
+    def stop_helper(self, ident: str) -> bool:
+        one = self.helpers.get(ident)
+        if one is None or not self.can_stop_helper(one) or self.client is None:
+            return False
+        try:
+            self.client.control_request("stop_task", {"task_id": one["task_id"]}, STEER_TIMEOUT)
+        except AcpError as exc:
+            _log.info("Claude Code did not stop a subagent (%s)", type(exc).__name__)
+            return False
+        return True
+
+    def _task_message(self, msg: dict) -> None:
+        """`task_started`, `task_progress`, `task_updated` and `task_notification`: Claude Code's own
+        account of what runs apart. Only agents and workflows; a command in the background is not one."""
+        sub, task = msg["subtype"], str(msg.get("task_id") or "")
+        ident = self._helper_tasks.get(task) or str(msg.get("tool_use_id") or "")
+        usage = msg.get("usage") if isinstance(msg.get("usage"), dict) else {}
+        tokens = usage.get("total_tokens") if isinstance(usage.get("total_tokens"), int) else 0
+        if sub == "task_started":
+            if not task or msg.get("task_type") not in (None, "local_agent", "local_workflow") or msg.get("skip_transcript"):
+                return
+            if msg.get("task_type") is None and ident not in self.helpers:
+                return
+            ident = ident or task
+            self._helper_tasks[task] = ident
+            self.helper_start(ident, title=str(msg.get("description") or ""), kind=str(msg.get("subagent_type") or msg.get("workflow_name") or ""),
+                              prompt=str(msg.get("prompt") or ""), parent=self._helper_tasks.get(str(msg.get("parent_task_id") or ""), ""),
+                              background=bool(msg.get("is_backgrounded")), task_id=task, again=True)
+        elif ident not in self.helpers:
+            return
+        elif sub == "task_progress":
+            self.helper_moves(ident, tokens=tokens, last=str(msg.get("summary") or ""))
+        elif sub == "task_updated":
+            patch = msg.get("patch") if isinstance(msg.get("patch"), dict) else {}
+            self.helper_moves(ident, background=bool(patch.get("is_backgrounded")))
+            if patch.get("status") in ("completed", "failed", "killed"):
+                self.helper_end(ident, {"killed": "stopped"}.get(patch["status"], patch["status"]), str(patch.get("error") or ""))
+        else:
+            self.helper_moves(ident, tokens=tokens)
+            self.helper_end(ident, str(msg.get("status") or "completed"), str(msg.get("summary") or ""))
 
     # ------------------------------------------------------------ compact
     def can_compact(self) -> bool:
@@ -551,6 +636,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._turn_done.set()
         self._resolve_all("cancelled")
         self._live.flush()
+        self.helpers_end()
         if was:
             self.emit("error", text=("Claude Code stopped. " + stderr).strip()[:1500])
             self.emit("closed")
@@ -572,11 +658,17 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 meta = msg.get("compact_metadata") if isinstance(msg.get("compact_metadata"), dict) else {}
                 self.set_context(meta.get("post_tokens"))
                 self._compacted(meta.get("pre_tokens"), meta.get("post_tokens"))
+            elif sub in ("task_started", "task_progress", "task_updated", "task_notification"):
+                self._task_message(msg)
         elif mtype == "stream_event":
+            if not msg.get("parent_tool_use_id"):
+                self._woken()
             self._saw_text = self._live.feed(msg) or self._saw_text
         elif mtype == "assistant":
             message = msg.get("message") if isinstance(msg.get("message"), dict) else {}
-            if not msg.get("parent_tool_use_id"):
+            child = str(msg.get("parent_tool_use_id") or "")
+            if not child:
+                self._woken()
                 # One model request of the conversation itself (a subagent has its own
                 # context): what it read and wrote is what the context holds now.
                 used = claude_request_tokens(message.get("usage"))
@@ -586,7 +678,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 say = self._live.finish
             else:
                 def say(kind: str, text: str) -> None:      # a subagent's words were never streamed
-                    self.emit(kind, text=text)
+                    self._step(child, kind, text=text + ("\n\n" if kind == "text" else ""))
             for block in message.get("content") or []:
                 if not isinstance(block, dict):
                     continue
@@ -598,22 +690,24 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 elif btype == "text":
                     txt = str(block.get("text") or "")
                     if txt:
-                        self._saw_text = True
+                        self._saw_text = self._saw_text or not child
                         say("text", txt)
                 elif btype == "tool_use":
-                    self._tool_use(block)
+                    self._tool_use(block, child)
         elif mtype == "user":
             if msg.get("isReplay"):
                 # A message Baton wrote, echoed as Claude takes it (AO-11).
                 with self.cond:
                     self._steering.discard(str(msg.get("uuid") or ""))
             message = msg.get("message") if isinstance(msg.get("message"), dict) else {}
-            for block in message.get("content") or []:
+            child = str(msg.get("parent_tool_use_id") or "")
+            content = message.get("content")
+            for block in content if isinstance(content, list) else []:
                 if isinstance(block, dict) and block.get("type") == "tool_result":
                     # A list tool's structured answer (the new task's id) rides on the message.
                     if not self.claude_plan_result(str(block.get("tool_use_id") or ""), msg.get("tool_use_result"),
                                                    failed=bool(block.get("is_error"))):
-                        self._tool_result(block)
+                        self._tool_result(block, child, msg.get("tool_use_result"))
         elif mtype == "control_request":
             self._control_request(msg)
         elif mtype == "result":
@@ -649,27 +743,36 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.emit("done", reason="cancelled" if self._cancelled else "end_turn", **self.cache_answered())
             self._turn_done.set()
 
-    def _tool_use(self, block: dict) -> None:
+    def _tool_use(self, block: dict, child: str = "") -> None:
         tid = str(block.get("id") or secrets.token_hex(4))
         name = str(block.get("name") or "tool")
         inp = block.get("input") if isinstance(block.get("input"), dict) else {}
+        if child and name in CLAUDE_PLAN_TOOLS:
+            self._plan_calls.add(tid)
+            return                      # its own list, not the conversation's
         if self.claude_plan_call(tid, name, inp):
             self._plan_calls.add(tid)
             return                      # shown in the plan panel, not as a row per call
+        if name in HELPER_TOOLS:
+            self.helper_start(tid, title=str(inp.get("description") or ""), kind=str(inp.get("subagent_type") or inp.get("model") or ""),
+                              prompt=str(inp.get("prompt") or ""), parent=child, background=bool(inp.get("run_in_background")))
         title = str(inp.get("description") or inp.get("command") or inp.get("file_path") or name)[:300]
         if name == chat_questions.TOOL:
             title = chat_questions.summary(chat_questions.parse(inp)) or title
         with self.cond:
-            t = self.tools.setdefault(tid, {
+            t = self._tools_of(child).setdefault(tid, {
                 "id": tid, "name": name[:300], "title": title, "kind": _tool_kind(name),
                 "status": "in_progress", "input": _clip(_as_text(inp), 5000) if inp else "",
                 "output": "", "locations": _tool_locations(inp), "diffs": _tool_diffs(name, inp),
             })
             t["status"] = "in_progress"
             snap = dict(t)
-        self.emit("tool", **snap)
+        self._step(child, "tool", **snap)
 
-    def _tool_result(self, block: dict) -> None:
+    def _tools_of(self, child: str) -> dict[str, dict]:
+        return self._child_tools.setdefault(child, {}) if child else self.tools
+
+    def _tool_result(self, block: dict, child: str = "", about: Any = None) -> None:
         tid = str(block.get("tool_use_id") or "")
         if not tid or tid in self._plan_calls:
             return
@@ -680,8 +783,15 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         else:
             out = _as_text(content)
         status = "failed" if block.get("is_error") else "completed"
+        if tid in self.helpers:
+            # One sent to the background answers at once that it started; its end comes apart.
+            started = isinstance(about, dict) and about.get("status") in ("async_launched", "teammate_spawned")
+            if started or self.helpers[tid]["background"] and status == "completed":
+                self.helper_moves(tid, background=True)
+            else:
+                self.helper_end(tid, status, out)
         with self.cond:
-            t = self.tools.setdefault(tid, {
+            t = self._tools_of(child).setdefault(tid, {
                 "id": tid, "name": "tool", "title": "tool", "kind": "other",
                 "status": status, "input": "", "output": "", "locations": [], "diffs": [],
             })
@@ -689,7 +799,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             if out:
                 t["output"] = _clip(out)
             snap = dict(t)
-        self.emit("tool", **snap)
+        self._step(child, "tool", **snap)
 
     def _control_request(self, msg: dict) -> None:
         rid = str(msg.get("request_id") or "")
@@ -725,6 +835,11 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             # Reading back what the owner attached to this conversation is not a new question.
             self._send_perm_response(rid, True, asked, "")
             return
+        # HX-61: a subagent asks through the conversation; the card says which one.
+        tool_id = str(req.get("tool_use_id") or "")
+        asker = next((child for child, tools in list(self._child_tools.items()) if tool_id in tools), "")
+        if asker:
+            self.helper_moves(asker, asks=True)
         display = str(req.get("display_name") or tool_name)
         tool_input = req.get("input") if isinstance(req.get("input"), dict) else {}
         blocked_path = str(req.get("blocked_path") or "")
@@ -756,6 +871,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 diffs=diffs,
                 can_allow=True,
                 expires=perm.expires,
+                **({"helper": self.helpers[asker]["title"] or self.helpers[asker]["kind"]} if asker in self.helpers else {}),
             )
             perm.timer.start()
 
@@ -858,6 +974,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             # Record before answering Claude (GN-77): otherwise its `result` can
             # reach `_finish_turn()` before `permission_done` is in `events`.
             self.emit("permission_done", id=permission_id, outcome=why)
+            self.helpers_answered()
         if perm.timer:
             perm.timer.cancel()
         self._send_perm_response(str(perm.rpc_id), send_allow, orig_input, msg)

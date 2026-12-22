@@ -43,7 +43,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, chat_commands
+from . import __version__, chat_commands, chat_helpers
 from .ping import _NO_WINDOW, agent_env, find_agy
 from .proc import attach_job, close_job, kill_tree
 from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, find_opencode
@@ -721,6 +721,12 @@ def _local_ports(local_models: list[dict] | None) -> tuple[int, ...]:
     return tuple(m["port"] for m in local_models or [] if m.get("port") and m.get("id"))
 
 
+def helpers_running(chat: Any) -> int:
+    """HX-61: how many of its subagents are at work."""
+    count = getattr(chat, "helpers_running", None)
+    return count() if count is not None else 0
+
+
 class AgentChats:
     """The open conversations (in memory: a Baton restart ends them; Claude/Codex sessions can resume)."""
 
@@ -780,7 +786,9 @@ class AgentChats:
         self._reaper: threading.Thread | None = None
 
     def _set_upload_dir(self, chat: Any) -> None:
-        """Where the routes save what the owner attaches to this conversation."""
+        """Where the routes save what the owner attaches to this conversation, and its subagents' work (HX-61)."""
+        if self.data_dir is not None and hasattr(chat, "on_helper_end"):
+            chat.on_helper_end = lambda c, ident: chat_helpers.save(self.data_dir, str(getattr(c, "_thread_id", "") or ""), c, ident)
         chat.upload_dir = Path(self.data_dir) / "chat-uploads" / chat.id if self.data_dir else None
 
     def _attach_goal_quota(self, chat: Any) -> None:
@@ -1004,7 +1012,7 @@ class AgentChats:
 
     def working(self) -> bool:
         """HX-59: whether an agent works for him in any conversation (the PC must not sleep)."""
-        return any(chat.alive and (chat.busy or (getattr(chat, "goal", None) or {}).get("state") == "active")
+        return any(chat.alive and (chat.busy or helpers_running(chat) or (getattr(chat, "goal", None) or {}).get("state") == "active")
                    for chat in self.open_chats())
 
     def open_chats(self) -> list[Any]:
@@ -1028,7 +1036,8 @@ class AgentChats:
         closed = 0
         for chat in chats:
             # A message waiting for a usage limit to reset (GN-116) keeps its conversation open.
-            idle = not chat.busy and not chat.pending and not getattr(chat, "resend_at", None)
+            # HX-61: so does a subagent that goes on in the background.
+            idle = not chat.busy and not chat.pending and not getattr(chat, "resend_at", None) and not helpers_running(chat)
             if not chat.alive or (idle and now - chat.last_active > self.idle_seconds):
                 if self.close(chat.id):
                     closed += 1
@@ -1039,7 +1048,7 @@ class AgentChats:
         with self._lock:
             open_now = sorted(self._chats.values(), key=lambda c: c.last_active)
         while len(open_now) >= MAX_CHATS:
-            oldest = next((c for c in open_now if not c.busy and not c.pending), None)
+            oldest = next((c for c in open_now if not c.busy and not c.pending and not helpers_running(c)), None)
             if oldest is None:
                 raise ChatError("ag_err_too_many")
             self.close(oldest.id)

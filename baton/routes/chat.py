@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from ..agent_chat import (
     CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, WEB_SWITCH_MODES, ChatError,
-    is_abliterated,
+    helpers_running, is_abliterated,
 )
 from ..chat_context import CompactError
 from ..chat_continue import ContinueError
@@ -27,7 +27,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -268,7 +268,7 @@ def _live_state(ctx: AppContext, thread_id: str) -> str:
         return ""
     if chat.pending:            # HX-58: a question with its options is not an approval
         return "question" if set(chat.pending) <= set(getattr(chat, "_questions", {}) or {}) else "approval"
-    return "running" if chat.busy else ""
+    return "running" if chat.busy or helpers_running(chat) else ""
 
 
 def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
@@ -282,7 +282,9 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
     threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived else snoozed)
     for thread in threads:
         thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
-        goal = getattr(ctx.agent_chats.for_thread(thread["id"]), "goal", None) or {}
+        live = ctx.agent_chats.for_thread(thread["id"])
+        thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
+        goal = getattr(live, "goal", None) or {}
         if goal.get("state") == "active":
             thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"
     return threads
@@ -561,10 +563,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             **{key: t[key] for key in (
                 "rw_btn", "rw_title", "rw_body", "rw_only", "rw_files", "rw_back", "rw_removed", "rw_kept", "rw_same",
                 "rw_cancel", "rw_loading", "rw_more", "rw_done", "rw_done_files", "rw_done_one", "rw_undone", "rw_link", "rw_first",
-                "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked",
+                "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked", "ag_helper_woke",
                 "aside_menu", "aside_title", "aside_help", "aside_placeholder", "aside_send", "aside_add",
                 "aside_close", "aside_starting", "aside_quote", "aside_declined", "aside_err_none")},
             **{key: t["wb_" + key] for key in ("cmp_btn", "cmp_from", "cmp_see")},     # HX-06
+            **{key[3:]: t[key] for key in t if key.startswith("wb_h_")},                # HX-61
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -1027,6 +1030,46 @@ async def chat_threads_name(request: Request, thread_id: str, ctx: AppContext = 
     if not name or not await asyncio.to_thread(lambda: ctx.chat_history.name_thread(thread_id, name, asked=True)):
         raise HTTPException(503, ctx.t["chat_name_none"])
     return JSONResponse({"ok": True, "title": name})
+
+
+def _helpers(ctx: AppContext, thread_id: str) -> list[dict[str, Any]]:
+    """The subagents of a conversation: those kept with it, and the live ones as they are now."""
+    found = {one["id"]: one for one in chat_helpers.saved(ctx.settings.data_dir, thread_id)}
+    chat = ctx.agent_chats.for_thread(thread_id)
+    for ident in list(getattr(chat, "helpers", {})):
+        found[ident] = chat.helper_view(ident)
+    return list(found.values())
+
+
+@router.get("/api/chat-threads/{thread_id}/helpers")
+async def chat_helpers_list(thread_id: str, ctx: AppContext = CTX):
+    """HX-61: the subagents this conversation opened, in order."""
+    return JSONResponse({"helpers": await asyncio.to_thread(_helpers, ctx, thread_id), "now": time.time()}, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/chat-threads/{thread_id}/helpers/{ident}")
+async def chat_helper_one(thread_id: str, ident: str, after: int = 0, ctx: AppContext = CTX):
+    """What one of them was asked and has done, from step `after` on."""
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if ident in getattr(chat, "helpers", {}):
+        view, log = chat.helper_view(ident) | {"prompt": chat.helpers[ident].get("prompt", "")}, chat.helper_log(ident, after)
+    else:
+        found = await asyncio.to_thread(chat_helpers.saved_one, ctx.settings.data_dir, thread_id, ident)
+        if found is None:
+            raise HTTPException(404, ctx.t["wb_h_gone"])
+        view, log = found["helper"], found["log"][max(0, after):]
+    return JSONResponse({"helper": view, "log": log, "now": time.time()}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/chat-threads/{thread_id}/helpers/{ident}/stop")
+async def chat_helper_stop(request: Request, thread_id: str, ident: str, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if ident not in getattr(chat, "helpers", {}):
+        raise HTTPException(404, ctx.t["wb_h_gone"])
+    if not await asyncio.to_thread(chat.stop_helper, ident):
+        raise HTTPException(409, ctx.t["wb_h_no_stop"])
+    return JSONResponse({"ok": True})
 
 
 @router.post("/api/chat-threads/{thread_id}/suggest")

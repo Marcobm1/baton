@@ -3510,11 +3510,17 @@ SOFTWARE.
     function stored(key, fallback) { try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; } }
     function store(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
     function include() { return stored(INCLUDE, "1") === "1"; }
+    // HX-06: what goes with the first message of the conversation he is about to start: his notes
+    // unless he leaves one out, and a profile. It is for that one only; the next starts as always.
+    var BOTH = ["everywhere", "here"], pick = null;
+    function choice() { return pick || { skip: include() ? [] : BOTH.slice(), profile: "" }; }
+    function choose(next) { pick = Object.assign({}, choice(), next); refresh(folder); }
+    function off() { return choice().skip.length === 2 && !choice().profile; }
     function dismissed() { try { return JSON.parse(stored(DISMISSED, "[]")); } catch (e) { return []; } }
-    function changed() { if (opts.onChange) opts.onChange(); }
+    function changed() { if (opts.onChange) opts.onChange(); document.dispatchEvent(new Event("huo:notes")); }
     function refresh(key) {
       folder = key || "";
-      return fetch("/api/chat-notes?folder=" + encodeURIComponent(folder), { cache: "no-store" })
+      return fetch("/api/chat-notes?" + new URLSearchParams({ folder: folder, skip: choice().skip.join(","), profile: choice().profile }), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (!j) return;
@@ -3528,7 +3534,9 @@ SOFTWARE.
         .catch(function () {});
     }
     function waiting() {
-      return !!data && (!data.global.accepted || !!(data.project && !data.project.accepted));
+      var skip = choice().skip;
+      return !!data && (!data.global.accepted && skip.indexOf("everywhere") < 0 ||
+        !!(data.project && !data.project.accepted) && skip.indexOf("here") < 0);
     }
     function count(n) { return (T.notes_chars || "%s characters").replace("%s", Number(n).toLocaleString(T.lang || undefined)); }
     // The model's text without its proposals, and the proposals on their own.
@@ -3567,7 +3575,8 @@ SOFTWARE.
         fetch("/api/chat-notes/append", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-Baton-CSRF": opts.csrf || "" },
-          body: JSON.stringify(Object.assign({ scope: scope, folder: folder, text: input.value }, hooks.extra || {}))
+          body: JSON.stringify(Object.assign({ scope: scope, folder: folder, text: input.value,
+            thread: opts.thread ? opts.thread() : "" }, hooks.extra || {}))
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) {
             if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
@@ -3632,15 +3641,20 @@ SOFTWARE.
       // SL: the same card for a `SHIFT-LEFT: nota` line (shift-left.js).
       noteCard: function (line, hooks) { return card(line, hooks); },
       // What a local model's conversation starts with (agents get it from the server).
-      block: function () { return include() && data ? data.block : ""; },
-      label: function () { return !include() ? (T.notes_off || "Notes: off") : waiting() ? (T.notes_review || "Notes: review") : (T.notes || "Notes"); },
-      tone: function () { return include() && waiting() ? "warn" : ""; },
+      block: function () { return data ? data.block : ""; },
+      choice: choice, choose: choose,
+      reset: function () { if (pick) { pick = null; refresh(folder); } },
+      label: function () {
+        return off() ? (T.notes_off || "Notes: off") : waiting() ? (T.notes_review || "Notes: review")
+          : choice().profile ? (T.notes || "Notes") + " · " + choice().profile : (T.notes || "Notes");
+      },
+      tone: function () { return waiting() ? "warn" : ""; },
       renderPopover: function (body, close) {
         var row = el("label", "cc-pop-check-row");
         var box = document.createElement("input");
         box.type = "checkbox";
         box.checked = include();
-        box.addEventListener("change", function () { store(INCLUDE, box.checked ? "1" : "0"); changed(); });
+        box.addEventListener("change", function () { store(INCLUDE, box.checked ? "1" : "0"); pick = null; refresh(folder); });
         row.appendChild(box);
         row.appendChild(el("span", "", T.notes_include || "Start new conversations with my notes"));
         body.appendChild(row);
@@ -3652,6 +3666,21 @@ SOFTWARE.
             line.textContent = pair[0] + ": " + (pair[1].accepted ? count(pair[1].chars) : (T.notes_review || "review"));
             body.appendChild(line);
           });
+        }
+        if (data && data.profiles.length) {
+          var who = el("label", "cc-pop-check-row", (T.notes_profile || "Profile") + " "), list = document.createElement("select");
+          list.append(new Option(T.notes_no_profile || "None", ""));
+          data.profiles.forEach(function (name) { list.append(new Option(name, name)); });
+          list.value = choice().profile;
+          list.addEventListener("change", function () { choose({ profile: list.value }); });
+          who.appendChild(list);
+          body.appendChild(who);
+        }
+        if (window.HuoPanel) {
+          var see = el("button", "btn small ghost cc-pop-link", T.notes_given || "See all that Huo adds");
+          see.type = "button";
+          see.addEventListener("click", function () { close(false); window.HuoPanel.open("context"); });
+          body.appendChild(see);
         }
         var link = el("a", "btn small ghost cc-pop-link", T.notes_open || "Open notes");
         link.href = "/notes" + (folder ? "?folder=" + encodeURIComponent(folder) : "");

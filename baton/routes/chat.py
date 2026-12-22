@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -473,6 +473,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "paste_insert": t["chat_paste_insert"], "paste_as_doc": t["chat_paste_as_doc"],   # TL-11
         "max_prompt_chars": MAX_PROMPT_CHARS,
         "notes": t["notes_nav"], "notes_off": t["notes_off"], "notes_review": t["notes_review"],
+        "notes_profile": t["notes_profile"], "notes_no_profile": t["notes_no_profile"], "notes_given": t["notes_given"],
         "notes_include": t["notes_include"], "notes_open": t["notes_open"], "notes_global": t["notes_global"],
         "notes_here": t["notes_here"], "notes_chars": t["notes_chars"], "notes_proposed": t["notes_proposed"],
         "notes_keep_global": t["notes_keep_global"], "notes_keep_here": t["notes_keep_here"],
@@ -1125,22 +1126,9 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         tid = created["id"]
     _attach_thread(chat, tid)
     if existing and not resume:
-        # GN-166: a thread made by "Continue in…" takes the other agent's conversation
-        # with its first message, read now so it holds everything said up to here.
-        link = chat_continue.source_link(existing)
-        source = await asyncio.to_thread(_load_thread, ctx, link["thread"]) if link else None
-        reviewed = chat_reviewed.saved(existing)
-        if source and reviewed:
-            # HX-09: the handoff he reviewed goes instead, checked against the folder as it is now.
-            now = await asyncio.to_thread(chat_reviewed.facts, folder["path"])
-            chat._carry = chat_reviewed.block(reviewed["note"], AGENTS.get(source["agent"], source["agent"]),
-                                              folder["label"], reviewed["facts"], now)
-        elif source:
-            chat._carry = chat_handover.handoff(
-                source.get("messages") or [], AGENTS.get(source["agent"], source["agent"]), folder["label"])
-        if forking and not fork_from:
-            # GN-164: the fork's copied messages, up to the answer it was made from.
-            chat._carry = chat_handover.forked(chat_fork.before_link(existing), folder["label"])
+        before = await _before(ctx, existing, folder, as_text=bool(forking and not fork_from))
+        if before:
+            chat._carry, chat._carry_kind, chat._carry_from = before
     # The owner's notes go with the first message of a new conversation (CH-09). One
     # that is taken up again already had its start.
     chat._notes_folder = (folder["key"], folder["label"])
@@ -1149,6 +1137,56 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         # Outside a repository there is no branch to go back to: say so once, at the start.
         chat.emit("notice", key="ag_work_folder")
     return JSONResponse(_chat_payload(chat))
+
+
+async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: bool) -> tuple[str, str, str] | None:
+    """(text, kind, where from) of what a chat brings from another one with its first message."""
+    # GN-166: a thread made by "Continue in…" takes the other agent's conversation
+    # with its first message, read now so it holds everything said up to here.
+    link = chat_continue.source_link(existing)
+    source = await asyncio.to_thread(_load_thread, ctx, link["thread"]) if link else None
+    reviewed = chat_reviewed.saved(existing)
+    found = None
+    if source:
+        name, title = AGENTS.get(source["agent"], source["agent"]), str(source.get("title") or "")
+        if reviewed:
+            # HX-09: the handoff he reviewed goes instead, checked against the folder as it is now.
+            now = await asyncio.to_thread(chat_reviewed.facts, folder["path"])
+            found = (chat_reviewed.block(reviewed["note"], name, folder["label"], reviewed["facts"], now), "handoff", title)
+        else:
+            found = (chat_handover.handoff(source.get("messages") or [], name, folder["label"]), "conversation", title)
+    if as_text:
+        # GN-164: the fork's copied messages, up to the answer it was made from.
+        found = (chat_handover.forked(chat_fork.before_link(existing), folder["label"]), "fork", str(existing.get("title") or ""))
+    return found
+
+
+@router.get("/api/workbench/context")
+async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "opencode"], folder: str = "", thread: str = "",
+                            skip: str = "", profile: str = "", include: bool = True, ctx: AppContext = CTX):
+    """HX-06: what Huo puts before the first message of a conversation: what went, or what would go
+    now. It is only what Huo adds; the agent's own instructions are not Huo's to see."""
+    place = await _chat_folder(ctx, folder)
+    if place is None:
+        raise HTTPException(404, ctx.t["ag_err_folder"])
+    files = await asyncio.to_thread(chat_given.own_files, Path(place["path"]), agent)
+    base = {"files": files, "profiles": await asyncio.to_thread(ctx.notes.profiles)}
+    existing = await asyncio.to_thread(ctx.chat_history.get_thread, thread) if thread else None
+    if thread and existing is None:
+        raise HTTPException(404, "Unknown thread")
+    waiting = chat_fork.pending(existing)
+    if existing and not waiting and any(m.get("role") == "user" for m in existing.get("messages") or []):
+        went = await asyncio.to_thread(chat_given.recorded, ctx.store.dir, thread)
+        return JSONResponse({**base, "state": "sent" if went else "unknown", **(went or {"at": 0, "pieces": []})},
+                            headers={"Cache-Control": "no-store"})
+    chosen = chat_given.Choice(include, tuple(s for s in chat_given.SKIPPABLE if s in skip.split(",")), profile)
+    pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, place["key"], place["label"], chosen)
+    before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing else None
+    if before and before[0]:
+        pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
+    pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent), True))
+    return JSONResponse({**base, "state": "next", "at": 0, "pieces": [p.view() for p in pieces]},
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/agents/{chat_id}")
@@ -1242,12 +1280,18 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     # before his first one (notes, an earlier conversation) waits for the next.
     command = not cap and chat.is_command(clean) if hasattr(chat, "is_command") else False
     first = not getattr(chat, "_notes_sent", True) and not command
-    if first and body.get("notes") is not False:
+    given = chat_given.choice(body.get("notes"))
+    pieces: list[chat_given.Piece] = []
+    if first:
         # Only what the owner saved himself is in the block; the page shows his message without it.
         key, label = getattr(chat, "_notes_folder", ("", ""))
-        block = await asyncio.to_thread(ctx.notes.block, key, label)
+        block = await asyncio.to_thread(ctx.notes.block, key, label, skip=given.skip, profile=given.profile) if given.notes else ""
         prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
+        pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, given)
     carry = "" if command else getattr(chat, "_carry", "")
+    if first and carry:
+        pieces.append(chat_given.Piece(chat_given.BEFORE, carry, True, "", getattr(chat, "_carry_from", ""),
+                                       getattr(chat, "_carry_kind", "conversation")))
     if carry:
         # A new session after a change of mode (GN-46): what was said before, once.
         prompt_text = f"{carry}\n\n{prompt_text}"
@@ -1274,6 +1318,10 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         chat._notes_sent = True   # with the notes or, if the owner turned them off, without: never later
         chat._carry = ""
     tid = getattr(chat, "_thread_id", "")
+    if tid and first:
+        # HX-06: what went with it, as it was; his notes may change tomorrow.
+        pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False)), True))
+        await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
     if tid and outcome == "started":
         await asyncio.to_thread(
             ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "")

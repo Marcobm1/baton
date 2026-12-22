@@ -1199,7 +1199,8 @@
     }
     workers.open("", trigger);
   });
-  var notes = BC.createNotes({ csrf: csrf, T: T, onChange: function () { syncComposer(); } });
+  var notes = BC.createNotes({ csrf: csrf, T: T, thread: function () { return threadId; }, onChange: function () { syncComposer(); } });
+  window.HuoNotes = { choice: notes.choice, choose: notes.choose, agent: agent };   // the Context tab (HX-06)
   function queueApi(id, action) {
     return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action);
   }
@@ -1434,6 +1435,7 @@
     closeChoice();
     declinedBand = 0;
     lastOwnText = "";
+    notes.reset();
     toolsView.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
     scroller.release();
@@ -1950,8 +1952,9 @@
     try {
       await ensureChat();
       await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", {
-        text: content, images: imgs, documents: docs, notes: notes.include(), goal: goalTurns || undefined,
+        text: content, images: imgs, documents: docs, notes: notes.choice(), goal: goalTurns || undefined,
         goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined });
+      notes.reset();          // HX-06: what he left out, and the profile, were for this conversation
       goalTurns = 0;          // one message, one goal: the next message is ordinary again
       goalCheck = "";
       syncComposer();
@@ -1974,7 +1977,7 @@
   function enqueue(content, imgs, docs) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, notes: notes.include() })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, notes: notes.choice() })
       .then(function (res) {
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);

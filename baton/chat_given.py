@@ -1,0 +1,102 @@
+"""What Huo puts in front of an agent, piece by piece (HX-06).
+
+A conversation's first message may carry more than what he wrote: his notes, a profile, an
+earlier conversation, and the fixed lines that explain Huo's own marks. Until now only the
+finished text existed. Here each part has a name, a size, where it comes from and whether it
+goes, so the page can show it before and keep what went afterwards.
+
+Only what Huo adds is here. The agent's CLI has instructions of its own and reads files of the
+folder by itself; Huo does not see that and does not claim to. The files it usually reads are
+named when they exist, and nothing more is said about them.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from . import db, plan_mcp, worker_requests
+from .chat_notes import GLOBAL, Notes, profile_scope
+
+EVERYWHERE, HERE, PROFILE, BEFORE, RULES = "everywhere", "here", "profile", "before", "rules"
+SKIPPABLE = (EVERYWHERE, HERE)
+MAX_KEPT = 60_000          # characters of one kept piece; what went is longer only for a long handover
+# The files each CLI looks for in the folder it works in.
+OWN_FILES = {"claude-code": ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"), "codex": ("AGENTS.md",),
+             "gemini": ("GEMINI.md", "AGENTS.md"), "opencode": ("AGENTS.md", "CLAUDE.md")}
+
+
+@dataclass(frozen=True)
+class Choice:
+    """What he decided for this one conversation. Leaving everything out is `notes=False`."""
+    notes: bool = True
+    skip: tuple[str, ...] = ()
+    profile: str = ""
+
+
+def choice(raw: Any) -> Choice:
+    """The page's `notes` value: true or false as always, or {"skip": [...], "profile": "name"}."""
+    if raw is False:
+        return Choice(False)
+    if not isinstance(raw, dict):
+        return Choice()
+    skip = raw.get("skip")
+    profile = raw.get("profile")
+    return Choice(raw.get("include") is not False,
+                  tuple(s for s in SKIPPABLE if isinstance(skip, list) and s in skip),
+                  profile if isinstance(profile, str) else "")
+
+
+@dataclass(frozen=True)
+class Piece:
+    id: str
+    text: str
+    on: bool                    # it goes with the first message
+    why: str = ""               # why not: "skipped", "review" (changed since he saved it), "empty"
+    where: str = ""             # a folder, a file or another chat's title
+    kind: str = ""              # of what came before: "conversation", "handoff", "fork"
+
+    def view(self) -> dict[str, Any]:
+        return {**asdict(self), "chars": len(self.text)}
+
+
+def notes_pieces(notes: Notes, folder: str, label: str, chosen: Choice) -> list[Piece]:
+    """His notes, one piece each. One that waits for his review says so and never goes."""
+    out = []
+    for pid, scope, where in ((EVERYWHERE, GLOBAL, ""), (HERE, folder, label or folder),
+                              (PROFILE, profile_scope(chosen.profile), chosen.profile)):
+        if not scope:
+            continue
+        note = notes.read(scope)
+        text = note.text.strip()
+        why = "empty" if not text else "review" if not note.accepted else "skipped" if (
+            pid in chosen.skip or not chosen.notes) else ""
+        out.append(Piece(pid, "" if why == "review" else text, not why, why, where))
+    return out
+
+
+def rules(agent: str, isolated: bool = False) -> str:
+    """The fixed lines that explain Huo's own marks to an agent (steps for him, worker requests, the
+    plan tool). They go with the message or beside it, depending on what each CLI takes."""
+    return "\n\n".join(filter(None, (plan_mcp.HINT if agent == "codex" and not isolated else "", worker_requests.CHAT_HINT)))
+
+
+def own_files(folder: Path, agent: str) -> list[str]:
+    return [name for name in OWN_FILES.get(agent, ()) if (folder / name).is_file()]
+
+
+def record(data_dir: Path, thread_id: str, pieces: list[Piece]) -> None:
+    """Keep what went with the first message of a conversation, once: his notes change later."""
+    kept = [{**p.view(), "text": p.text[:MAX_KEPT]} for p in pieces]
+    with db.connect(data_dir) as conn:
+        conn.execute("INSERT OR IGNORE INTO chat_given (thread_id, at, pieces) VALUES (?, ?, ?)",
+                     (thread_id, time.time(), json.dumps(kept, ensure_ascii=False)))
+
+
+def recorded(data_dir: Path, thread_id: str) -> dict[str, Any] | None:
+    with db.connect(data_dir) as conn:
+        row = conn.execute("SELECT at, pieces FROM chat_given WHERE thread_id = ?", (thread_id,)).fetchone()
+    return {"at": row["at"], "pieces": json.loads(row["pieces"])} if row else None

@@ -1048,6 +1048,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-66: pull requests and issues of every repository, on a page and in the chat's panel: diffs, checks, comments, reviews and merging with the method he picks
 - 2026-12-22: HX-71: the terminal: several together, find, clear, names, text size, a question before pasting several lines, and which shell opens
 - 2026-12-22: HX-76: a chat cut by an update or a power cut goes on by itself; Huo no longer restarts under a chat at work
+- 2026-12-22: LE-20: Learn starts with today's session: five questions in about five minutes, with an end, "I don't know", and where to read each answer
+- 2026-12-22: HX-74: each agent says its version and updates with a press, and its models are chosen, starred or added by hand
+- 2026-12-22: HX-76: a chat cut by an update or a power cut goes on by itself; Huo no longer restarts under a chat at work
 - 2026-12-22: HX-74: each agent says its version and updates with a press, and its models are chosen, starred or added by hand
 - 2026-12-22: HX-60: messages kept for later on every device; what he writes goes into the turn or waits, as he chooses; send and start another; a suggested one; a word before a key goes
 - 2026-12-22: HX-74: each agent says its version and updates with a press, and its models are chosen, starred or added by hand
@@ -1125,6 +1128,10 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22 (claude-code): HX-66: baton/pulls.py, routes/pulls.py, static/pulls.js, a tab of the chat's panel; docs/pull-requests.md
 - 2026-12-22 (claude-code): HX-71: workbench-screen.js, workbench-terminal.js, terminals.py, one stream for all, addon-search 0.16.0
 - 2026-12-22 (claude-code): HX-72: text_search.py, text_grep.py, GET /api/workbench/find, workbench-find.js, Ctrl+Shift+F
+- 2026-12-22 (claude-code): HX-76: chat_kept.py keeps what each chat is in the middle of; chat_revive.py opens one again; settings to go on after a limit and to compact.
+- 2026-12-22 (claude-code): LE-20: `learn_session.py`, `routes/learn_session.py`, table `learn_sessions`, column `learn_answers.session`; tasks LE-21 to LE-23
+- 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
+- 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
 - 2026-12-22 (claude-code): HX-76: chat_kept.py keeps what each chat is in the middle of; chat_revive.py opens one again; settings to go on after a limit and to compact.
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
 - 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`

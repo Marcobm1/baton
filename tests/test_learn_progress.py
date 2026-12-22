@@ -211,7 +211,7 @@ def test_continue_is_the_next_unfinished_step_and_progress_shows_per_subject_and
     assert '<span class="learn-ring-n">0%</span>' in home        # nothing studied
     mark(client, "part", "01-what-a-list-holds")
     home = main_of(client.get("/learn").text)
-    card = home[home.index('class="learn-continue-card"'):home.index("</section>")]
+    card = home.split('class="learn-continue-card"')[1].split("</section>")[0]
     assert f'<a class="learn-continue" href="{PART2}">{EN["learn_continue"]}</a>' in card
     assert "Copies" in card and EN["learn_home_continue"] in card
     assert EN["learn_part_n_of"] % (2, 2) in card

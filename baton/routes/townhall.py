@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 from contextlib import closing, suppress
 import time
 from collections.abc import Iterable
@@ -36,6 +37,8 @@ from ..townhall_bridge import (
     format_provider_quotas,
     pick_strong_model,
     resolve_moderator_id,
+    short_time,
+    total_seconds,
 )
 from ..sse import PING
 from .deps import CTX, AppContext
@@ -45,6 +48,7 @@ _log = logging.getLogger(__name__)
 CATALOG_TTL = 30
 SESSION_PAGE = 6
 OBJECTIVE_PAGE = 8
+DEBATE_SECONDS = 600        # what the forms start with
 
 _DEMO_MODELS: dict[str, list[dict[str, str]]] = {
     "claude-code": [
@@ -98,6 +102,16 @@ def _folder_key_for_workspace(ctx: AppContext, workspace: str) -> str:
         except OSError:
             continue
     return ""
+
+
+def _ends(ctx: AppContext, sid: str) -> str:
+    """TC-14: until when the debate runs, and the synthesis at the latest. "" when Huo is not running it."""
+    active = ctx.townhall.get_active(sid)
+    if active is None or active.done or not active.closes_at:
+        return ""
+    # Up to the whole minute: "14:05" is said of what can last until 14:05:00, not until 14:05:50.
+    at, by = (time.strftime("%H:%M", time.localtime(math.ceil(moment / 60) * 60)) for moment in (active.closes_at, active.ends_by))
+    return ctx.t["th_limits_live"].format(at=at, by=by)
 
 
 def _folder_names(ctx: AppContext) -> dict[str, str]:
@@ -349,6 +363,9 @@ async def render_townhall(
         turn_timeout_min=MIN_TURN_TIMEOUT_SECONDS,
         turn_timeout_max=MAX_TURN_TIMEOUT_SECONDS,
         turn_timeout_default=DEFAULT_TURN_TIMEOUT_SECONDS,
+        limits=ctx.t["th_limits"].format(debate=short_time(DEBATE_SECONDS), synthesis=short_time(DEFAULT_TURN_TIMEOUT_SECONDS),
+                                         total=short_time(total_seconds(DEBATE_SECONDS, DEFAULT_TURN_TIMEOUT_SECONDS))),
+        debate_seconds=DEBATE_SECONDS,
         defaults=choices["defaults"],
         go_count=len(choices["go_models"]),
         oc_count=len(choices["oc_models"]),
@@ -508,6 +525,7 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         recovery=recovery,
         transcript_turns=transcript_turns,
         folder_key=folder_key,
+        ends=_ends(ctx, session_id) if rec.status == "running" else "",
         came_out=(await asyncio.to_thread(team_history.tasks_of, ctx.store.dir, ctx.store, [session_id])).get(session_id, []),
         repo_key=repo_key,
         live_i18n=live_i18n,

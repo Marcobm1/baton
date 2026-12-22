@@ -7,6 +7,25 @@
     if (d) d.open = true;
   }, true);
 
+  // TC-14: how long the debate and the synthesis can take, as he changes the limits.
+  function shortTime(seconds) {                       // as short_time in townhall_bridge.py
+    var whole = Math.round(seconds);
+    if (whole < 120 && whole !== 60) return whole + " s";
+    return Math.floor(whole / 60) + " min" + (whole % 60 ? " " + whole % 60 + " s" : "");
+  }
+  document.querySelectorAll("[data-th-limits]").forEach(function (line) {
+    var debate = document.getElementById(line.dataset.debate), turn = document.getElementById(line.dataset.turn);
+    function show() {
+      var ok = debate.value && turn.value && debate.checkValidity() && turn.checkValidity();
+      line.hidden = !ok;                                // the field itself says what is wrong
+      if (!ok) return;
+      line.textContent = line.dataset.text.replace("{debate}", shortTime(debate.value)).replace("{synthesis}", shortTime(turn.value))
+        .replace("{total}", shortTime(Number(debate.value) + Number(turn.value)));
+    }
+    [debate, turn].forEach(function (field) { field.addEventListener("input", show); });
+    show();                                             // the browser may have kept what he typed
+  });
+
   // --------------------------------------------------- 1. Dynamic model picker
   var famEl = document.getElementById("th-families-data");
   var i18nEl = document.getElementById("th-picker-i18n");

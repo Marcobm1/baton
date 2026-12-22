@@ -104,12 +104,19 @@ class ActiveTownHall:
     topic: str
     mode: str
     schedule_id: str = ""         # the schedule it runs for, if any
+    closes_at: float = 0.0        # TC-14: when the debate closes, and the synthesis ends at the latest
+    ends_by: float = 0.0
     cancel_event: threading.Event = field(default_factory=threading.Event)
     events: list[dict[str, Any]] = field(default_factory=list)
     done: bool = False
     finished_at: float = 0.0
     finish_seq: int = 0
     cond: threading.Condition = field(default_factory=threading.Condition)
+
+    def begin(self, debate: float, turn: float) -> None:
+        """TC-14: from now, the engine's clock is running."""
+        self.closes_at = time.time() + debate
+        self.ends_by = self.closes_at + turn
 
     def push(self, ev: SessionEvent) -> None:
         with self.cond:
@@ -447,6 +454,7 @@ class TownHallService:
         sid = prior.id if prior else uuid.uuid4().hex[:12]
         active = ActiveTownHall(session_id=sid, topic=config.topic.strip(), mode=config.mode,
                                 schedule_id=schedule_id)
+        active.begin(config.max_duration_seconds, config.turn_timeout_seconds)
         stub = SessionRecord(
             id=sid,
             topic=config.topic.strip(),
@@ -490,6 +498,8 @@ class TownHallService:
 
             def forward(event: SessionEvent) -> None:
                 nonlocal terminal
+                if event.type == "session_started":         # its copy of the folder was made before
+                    active.begin(config.max_duration_seconds, config.turn_timeout_seconds)
                 if event.type in ("session_completed", "session_cancelled", "session_failed"):
                     terminal = event
                 else:
@@ -637,6 +647,21 @@ class TownHallService:
             for active in self._active.values():
                 active.cancel_event.set()
                 active.mark_done()
+
+
+def total_seconds(debate: float, turn: float) -> float:
+    """TC-14: how long a session can take. The limit he sets closes the debate, not the session:
+    the moderator then writes the synthesis, one more turn with its own limit."""
+    return float(debate) + float(turn)
+
+
+def short_time(seconds: float) -> str:
+    """"45 s", "10 min", "4 min 30 s", as `shortTime` in townhall.js."""
+    whole = max(0, round(seconds))
+    if whole < 120 and whole != 60:
+        return f"{whole} s"
+    minutes, rest = divmod(whole, 60)
+    return f"{minutes} min {rest} s" if rest else f"{minutes} min"
 
 
 def clamp_turn_timeout(value: float) -> float:

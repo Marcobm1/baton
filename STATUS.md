@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: LE-26: Readings in Learn: he gives a paper or a post, an agent explains it with quotes checked against its text, and it stays in the log
 - 2026-12-22: HX-88: Links of an answer with their menu, a part of it commented in his message, its Markdown, and each message says whether it is being sent or waits to be read
 - 2026-12-22: HX-87: OpenCode no longer runs the plugins and MCP servers that a folder brings; it still gets its AGENTS.md
-- 2026-12-22: HX-84: `/capture` puts a picture of a window, or of the whole screen, of the computer he is at in the message
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -74,6 +74,8 @@ links:
   [Checks](docs/task-notes.md#le-10)
 - [ ] [LE-25] (Marco) Live check: ask the helper while reading a real part (after: LE-24)
   [Checks](docs/task-notes.md#le-25)
+- [ ] [LE-27] (Marco) Live check: give Readings the next thing he reads (after: LE-26)
+  [Checks](docs/task-notes.md#le-27)
 - [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
   [Checks](docs/task-notes.md#le-11)
   Recommended: claude-code, sonnet, medium
@@ -139,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): LE-26: `learn_source.py`, `learn_log.py`, `routes/learn_log.py`, `learn-log.js`, three tables, `BATON_LEARN_READ_MODEL` and `_EFFORT`, optional `reads_for` in `course.yml`
 - 2026-12-22 (claude-code): HX-88: `static/chat-answers.js`; `chat_queue.py`, `chat-common.js`, `agents-chat.js`; `tests/test_hx88_answers.py`
 - 2026-12-22 (claude-code): HX-87: `agents.OPENCODE_ENV`, `chat_given.folder_piece`; `tests/test_hx87_opencode_folder.py`
 - 2026-12-22 (claude-code): HX-84: `static/capture.js`, `composer-menu.js`; `tests/test_hx84_capture.py`
 - 2026-12-22 (claude-code): HX-79: recurring.py, recurring_when.py, hooks.py, routes/recurring.py, routes/recurring_chat.py, routes/hooks.py, recurring.html, recurring.js, chat-later.js; tests/test_hx79_scheduled.py
 - 2026-12-22 (claude-code): HX-68: baton/projects.py, project_sources.py, routes/chat_projects.py, static/projects.js; docs/chat-projects.md
-- 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.

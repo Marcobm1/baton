@@ -107,6 +107,7 @@ from .worktree_cleanup import WorktreeCleanup
 from .keep_awake import KeepAwake
 from .learn_correct import Corrector
 from .learn_help import Helper
+from .learn_log import LogReader
 from .learn_order import OptionOrder
 from .learn_pages import CourseCache
 from .learn_reminder import LearnReminder
@@ -613,6 +614,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # LE-24: the helper on a part's page, with its own model and effort; no tools either.
     learn_helper = Helper(settings.data_dir, model=settings.learn_help_model, effort=settings.learn_help_effort,
                           quota_left=lambda: chat_quota_left("claude-code", settings.learn_help_model))
+    # LE-26: his readings, explained with the model he chooses; its only tool is the web search.
+    learn_log = LogReader(settings.data_dir, model=settings.learn_read_model, effort=settings.learn_read_effort,
+                          quota_left=lambda model: chat_quota_left("claude-code", model))
     templates.env.globals["learn_in_nav"] = learning.in_nav
     steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
@@ -694,6 +698,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         learning=learning,
         learn_corrector=learn_corrector,
         learn_helper=learn_helper,
+        learn_log=learn_log,
         # LE-07: python run blocks in a Docker container with no network; never on the host.
         learn_runner=LearnRunner(settings.data_dir),
         # LE-18: the shown order of every question's options, keyed by this install's salt.

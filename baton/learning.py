@@ -43,7 +43,7 @@ PAPER_STATUSES = ("read", "reading", "pending")
 LIBRARY_PRIORITIES = ("high", "medium", "low")
 # /learn/library/..., /learn/review and /learn/session are pages of their own; a subject
 # folder with one of these names would be hidden behind them (LE-03).
-RESERVED_SUBJECTS = ("library", "review", "session")
+RESERVED_SUBJECTS = ("library", "review", "session", "readings")
 
 # [[target]] or [[target|shown text]]; inside a Markdown table the pipe is written \|.
 # The shown text is inline Markdown and may hold single brackets, as in
@@ -53,7 +53,7 @@ _TARGET = re.compile(r"(?:([a-z0-9-]+):)?([a-z0-9-]+)")
 _BACKTICKS = re.compile(r"`+")
 _BLANK_LINE = re.compile(r"\n[ \t]*\n")
 
-_COURSE_KEYS = {"title", "language", "reader", "subjects"}
+_COURSE_KEYS = {"title", "language", "reader", "reads_for", "subjects"}
 _SUBJECT_KEYS = {"title", "goal", "status", "requires", "started", "book", "closes_when", "topics"}
 _TOPIC_KEYS = {"title", "summary", "status", "parts", "reading_check", "exercises", "quiz", "resources"}
 _PLANNED_KEYS = {"title", "planned"}
@@ -382,6 +382,7 @@ class Course:
     title: str = ""
     language: str = ""
     reader: str = ""          # LE-24: who studies, in a sentence or two, for the helper; "" when not said
+    reads_for: str = ""       # LE-26: what he reads papers and posts for, for the readings; "" when not said
     subjects: list[Subject] = field(default_factory=list)
     library: Library = field(default_factory=Library)
     problems: list[Problem] = field(default_factory=list)
@@ -1224,6 +1225,7 @@ def load_course(root: Path | str, *, check_warnings: bool = True) -> Course:
         course.title = reader.text(data, "title", "course.yml", None)
         course.language = reader.text(data, "language", "course.yml", None)
         course.reader = reader.text(data, "reader", "course.yml", None, required=False)
+        course.reads_for = reader.text(data, "reads_for", "course.yml", None, required=False)
         subject_ids = data.get("subjects")
         if not isinstance(subject_ids, list):
             reader.problem("course.yml", None, "'subjects' must be a list of subject folders")

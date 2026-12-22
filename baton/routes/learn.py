@@ -84,6 +84,7 @@ from ..learn_correct import MAX_FIELD, Submissions, clean
 from ..learn_help import MAX_PICKED, MAX_QUESTION, HelpUnavailable, Page, part_text, sections_text
 from ..learn_home import continue_card, current_topic, subject_numbers, subject_path, subject_ring
 from ..learn_order import OptionOrder
+from ..learn_log import log_of
 from ..learn_mastery import (COUNT_PLANNED_TOPICS, course_evidence, course_scores, shown,
                              topic_evidence, topic_score)
 from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES, Filters, citations,
@@ -344,7 +345,7 @@ async def learn_study_time(request: Request, ctx: AppContext = CTX):
 async def learn_progress_export(ctx: AppContext = CTX):
     """His progress as JSON, to keep or move (it is his data). Before the subject routes."""
     _require_learn(ctx)
-    data, subs, reviews, study, reading, sessions, helped = await asyncio.gather(
+    data, subs, reviews, study, reading, sessions, helped, readings = await asyncio.gather(
         asyncio.to_thread(_store(ctx).export),
         asyncio.to_thread(_submissions(ctx).all),
         asyncio.to_thread(_reviews(ctx).export),
@@ -352,6 +353,7 @@ async def learn_progress_export(ctx: AppContext = CTX):
         asyncio.to_thread(_reading(ctx).export),
         asyncio.to_thread(_sessions(ctx).export),
         asyncio.to_thread(ctx.learn_helper.store.export),
+        asyncio.to_thread(ctx.learn_log.store.export),
     )
     data["submissions"] = [sub.export() for sub in subs]
     data.update(reviews)
@@ -359,6 +361,7 @@ async def learn_progress_export(ctx: AppContext = CTX):
     data.update(reading)
     data.update(sessions)
     data.update(helped)
+    data.update(readings)
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
@@ -675,6 +678,11 @@ async def learn_library_entry(list_name: str, entry_id: str, request: Request, c
         # Two resources of different kinds may share an id; the page shows both.
         items = [{"title": e.title, "other": "", "rows": _entry_rows(t, kind, e), "cited": cited.get((e.kind, e.id), []),
                   "kind": kind_label(t, e.kind) if kind == "resources" else ""} for e in found]
+        if kind == "papers":        # LE-26: its explanation, or the button that asks for one
+            mine = {row.paper: row.reading for row in log_of(course, await asyncio.to_thread(ctx.learn_log.store.all))}
+            for item, entry in zip(items, found, strict=True):
+                item["reading"] = mine.get(entry.id)
+                item["explain"] = web_address(entry.fields.get("url")) if ctx.learn_log.on else ""
     return ctx.page(request, "learn_entry.html", "learn", course=course, kind=kind, items=items,
                     langs=term_language(course.language))
 

@@ -23,6 +23,13 @@
     {% endfor %}
   </dl>
 
+  {% if item.reading %}
+  <p class="learn-check-actions"><a class="btn" href="{{ item.reading.url_page }}">{{ t.learn_log_open }}</a></p>
+  {% elif item.explain %}
+  <form class="learn-check-actions" method="post" action="/learn/readings"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="url" value="{{ item.explain }}"><button type="submit">{{ t.learn_log_explain }}</button></form>
+  {% endif %}
+
   <h2 class="learn-section-title">{{ t.learn_cited_by }}</h2>
   {% if item.cited %}
   <ul class="learn-cited">

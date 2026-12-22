@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m with context %}
+{% import "_learn_log.html" as G with context %}
+{#- LE-26: his readings: the box to give one, and the log (what he is reading, what he has read, what waits).
+    static/learn.js filters the rows as he types, like a library list. -#}
+{% set learn_section = 'readings' %}
+{% block refresh %}{% endblock %}
+{% block title %}{{ t.learn_readings }} · {{ t.learn_nav }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/learn-log.css?v={{ css_v }}">
+<script src="/static/learn.js?v={{ css_v }}" defer></script>
+<script src="/static/learn-log.js?v={{ css_v }}" defer></script>{% endblock %}
+{% block main %}
+<section class="learn learn-log">
+<div class="page-head"><h1>{{ t.learn_readings }}</h1></div>
+
+{% if failed %}{{ m.notice('bad', failed) }}{% endif %}
+{% if pickers %}
+<form class="learn-log-give" method="post" action="/learn/readings" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="learn-sr" for="give-url">{{ t.learn_log_url }}</label>
+  <input id="give-url" type="text" inputmode="url" name="url" value="{{ url }}" maxlength="{{ max_url }}" autocomplete="off" autocapitalize="off"
+         spellcheck="false" placeholder="{{ t.learn_log_url }}">
+  {{ G.own_text('give') }}
+  {{ G.pickers(pickers, 'give') }}
+  <p class="learn-check-actions">
+    <button type="submit">{{ t.learn_log_explain }}</button>
+    <button type="submit" class="btn ghost" name="later" value="1">{{ t.learn_log_later }}</button>
+  </p>
+</form>
+{% else %}{{ m.notice('warn', t.learn_log_off) }}{% endif %}
+
+{% if total %}
+<form class="learn-filter" method="get" action="/learn/readings" role="search" data-learn-filter>
+  <input type="search" name="q" maxlength="200" autocomplete="off" spellcheck="false" aria-label="{{ t.learn_filter }}" placeholder="{{ t.learn_filter }}">
+</form>
+<p class="learn-meta learn-count" role="status" data-learn-count data-text="{{ t.learn_shown }}">{{ t.learn_shown|format(total, total) }}</p>
+{% endif %}
+
+{% macro line(item) -%}
+{% set row = item.row %}
+<li class="learn-lib-row learn-log-row" data-search="{{ item.search }}"{% if item.id %} id="r-{{ item.id }}"{% endif %}>
+  <span class="learn-log-n"{% if not row.n %} aria-hidden="true"{% endif %}>{{ row.n or '–' }}</span>
+  <div>
+    <a class="learn-lib-title" href="{{ row.url }}">{{ row.title }}</a>
+    {%- if item.state == 'working' %} <span class="learn-lib-pill" role="status">{{ t.learn_log_working }}</span>
+    {%- elif item.state == 'failed' %} <span class="learn-lib-pill is-failed">{{ t.learn_log_failed }}</span>
+    {%- elif item.state == 'ready' %} <span class="learn-lib-pill">{{ t.learn_log_ready }}</span>{% endif %}
+    {% if row.summary %}<p class="learn-lib-blurb">{{ row.summary }}</p>{% endif %}
+    {% if item.details %}<p class="learn-meta">{{ item.details }}</p>{% endif %}
+  </div>
+</li>
+{%- endmacro %}
+
+{% for key, lines in groups %}{% if lines %}
+{% if key == 'pending' %}
+<details class="learn-lib-group learn-lib-archive" data-learn-group="{{ key }}">
+  <summary class="learn-lib-group-head"><span>{{ t['learn_log_group_' ~ key] }}</span> <span class="learn-lib-group-n" data-learn-group-count>{{ lines|length }}</span></summary>
+  <ul class="learn-lib-list">{% for item in lines %}{{ line(item) }}{% endfor %}</ul>
+</details>
+{% else %}
+<section class="learn-lib-group" data-learn-group="{{ key }}">
+  <h2 class="learn-lib-group-head"><span>{{ t['learn_log_group_' ~ key] }}</span> <span class="learn-lib-group-n" data-learn-group-count>{{ lines|length }}</span></h2>
+  <ul class="learn-lib-list">{% for item in lines %}{{ line(item) }}{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}{% endfor %}
+<p class="learn-meta" data-learn-none hidden>{{ t.learn_no_match }}</p>
+{% if busy %}<div data-learn-log-state="/learn/readings/{{ busy }}/state" hidden></div>{% endif %}
+</section>
+{% endblock %}

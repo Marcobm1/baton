@@ -51,7 +51,7 @@ jobs:
         with:
           python-version: "3.13"
       - if: matrix.part == 'real'
-        run: git fetch -q --depth 1 origin claude/hx-95-look && git checkout -q FETCH_HEAD -- baton && echo '@media (max-width:899px) { .mobile-top { padding-right:calc(.65rem + var(--wco-right)); } .shell > main::before { content:none; } }' >> baton/static/style.css && pip install -e .
+        run: pip install -e .
         working-directory: .
       - name: A screen of a usual size
         shell: pwsh

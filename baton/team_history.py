@@ -79,7 +79,7 @@ def _day(text: str) -> str:
         day = date.fromisoformat(text)
     except ValueError:
         return ""
-    return day.isoformat() if 1970 < day.year < 9999 else ""
+    return day.isoformat() if 1970 < day.year < 3000 else ""       # Windows' clock ends with the year 3000
 
 
 def _list(raw: Any) -> list[Any]:
@@ -140,7 +140,8 @@ def debates(path: Path, f: Filters, room: int, names: dict[str, str]) -> list[di
                 lists = [str(x) for k in ("agreements_json", "disagreements_json", "action_items_json") for x in _list(row[k])]
                 said = _found(pattern, [row["conclusion"], row["summary"], *lists]) or _found(
                     pattern, [r["content"] for r in conn.execute(
-                        "SELECT content FROM turns WHERE session_id = ? ORDER BY id", (row["id"],))])
+                        "SELECT content FROM turns WHERE session_id = ? AND phase IN ('independent', 'debate', 'open_floor')"
+                        " ORDER BY id", (row["id"],))])      # a vote and a synthesis are kept as raw JSON
                 if said is None:
                     continue
             out.append({"kind": "debate", "id": row["id"], "title": _line(row["topic"]), "state": row["status"],

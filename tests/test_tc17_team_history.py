@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+import re
 import sqlite3
 import time
 from datetime import datetime
@@ -28,7 +30,9 @@ def seat(agent):
 
 
 def save(store, sid, topic, *, agents=("claude-code", "codex"), status="completed", workspace="", days=0, end="", said=""):
-    turns = [TurnResult(agents[0], agents[0], "m", "independent", 1, said, 1.0, "", created_at=NOW)] if said else []
+    raw = [("vote_guest", '{"primary": "x", "reason": "por hondo"}'), ("synthesis", '{"summary": "a", "conclusion": "b"}')]
+    turns = [TurnResult(agents[0], agents[0], "m", phase, 1, text, 1.0, "", created_at=NOW)
+             for phase, text in [*raw, *([("independent", said)] if said else [])]]
     store.save(SessionRecord(id=sid, topic=topic, mode="council", status=status, workspace=workspace, language="es",
                              participants=[seat(a) for a in agents], started_at=NOW - days * DAY, finished_at=NOW, turns=turns,
                              conclusion=Conclusion("a", "A", end, end, [], [], ["Medir los índices"]) if end else None))
@@ -65,6 +69,7 @@ def test_everything_newest_first(app):
     ({"q": "medir los indices"}, ["notes"]),            # a next step
     ({"q": "SINCRONIZACION"}, ["offline"]),             # what one of them said
     ({"q": "nada de esto"}, []),
+    ({"q": "conclusion"}, []), ({"q": "reason"}, []),       # a key of what a vote or a synthesis is stored as
     ({"q": "va"}, ["notes", "live", "offline", "gone"]),    # two letters are not a search
     ({"agent": "gemini"}, ["offline"]),
     ({"agent": "codex"}, ["notes", "live", "gone"]),
@@ -82,7 +87,7 @@ def test_each_filter_and_together(app, q, found):
 
 
 @pytest.mark.parametrize("q", [
-    {"kind": "x"}, {"agent": "gpt"}, {"result": "won"}, {"since": "2026-13-40"}, {"until": "ayer"}, {"since": "0001-01-01"},
+    {"kind": "x"}, {"agent": "gpt"}, {"result": "won"}, {"since": "2026-13-40"}, {"until": "ayer"}, {"since": "0001-01-01"}, {"until": "3026-12-20"},
     {"page": "0"}, {"page": "-3"}, {"page": "²"}, {"page": "99999999"},
 ])
 def test_a_value_it_does_not_know_is_no_filter(q):
@@ -144,6 +149,7 @@ def test_the_page_joins_both_and_pages(app, monkeypatch):
     with TestClient(app) as client:
         first = client.get("/townhall/history").text
         assert first.count('<li class="th-item"') == team_history.PAGE
+        assert 'role="img" title="Claude Code" aria-label="Claude Code"' in first        # not only a logo
         assert first.index("/townhall/notes") < first.index("/townhall/orchestrations/ob0") < first.index("/townhall/live")
         assert "?page=2" in first and "→" in first
         second = client.get("/townhall/history?page=2").text
@@ -178,6 +184,19 @@ def test_the_form_sends_the_debate(env):  # noqa: F811
         assert send(client, csrf, title=title, from_townhall=debate).status_code == 303
     made = {t.title: team_history.debate_of(ctx.store.dir, t.id) for t in ctx.store.all()}
     assert made == {"Notas aparte": "notes", "Otra": "", "Suelta": ""}
+
+
+def test_a_long_debate_keeps_its_end_in_the_task(env):  # noqa: F811
+    client, ctx, _tid, csrf = env
+    save(ctx.townhall.store, "long", "Un tema largo", end="Una razón. " * 700)
+    form = html.unescape(client.get("/tasks/new?from_townhall=long").text)
+    details = re.search(r'<textarea name="details"[^>]*>(.*?)</textarea>', form, re.S)[1]
+    assert len(details) > 7000 and "Medir los índices" in details[-600:]
+    assert send(client, csrf, title="Larga", details=details, from_townhall="long").status_code == 303
+    (task,) = ctx.store.all()
+    assert task.details == details.strip().replace("\r\n", "\n")
+    assert send(client, csrf, title="Otra", details="x" * 9000).status_code == 303
+    assert max(len(t.details) for t in ctx.store.all() if t.title == "Otra") == 5000
 
 
 def test_a_task_remembers_its_debate(app):
@@ -224,6 +243,9 @@ def test_a_second_link_does_not_move_a_task(tmp_path):
 
 
 def test_the_words_around_keep_their_spaces():
-    text = "# Title\n> the **sync** only moves `notes` here | there"
-    hit = text_pattern("moves").search(text)
-    assert around(text, hit.start(), hit.end())["text"] == "Title the sync only moves notes here there"
+    for text, query, shown in (("# Title\n> the **sync** only moves `notes` here | there", "moves", "Title the sync only moves notes here there"),
+                               ("Abre Ajustes > Equipos y mira", "ajustes", "Abre Ajustes Equipos y mira"),
+                               ("la tarea #12 está hecha", "tarea", "la tarea 12 está hecha"),
+                               ("ver #12 tarea", "tarea", "ver 12 tarea"), ("**Uno** y `dos`", "uno", "Uno y dos")):
+        hit = text_pattern(query).search(text)
+        assert around(text, hit.start(), hit.end())["text"] == shown

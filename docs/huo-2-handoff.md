@@ -1263,6 +1263,41 @@ Read [workflows.md](workflows.md) first: the steps, what a run does and what hol
 - **Not tried:** real agents, real GitHub, a real phone, and Windows: there the exit code of a command comes from the line `terminals.ending()` adds for PowerShell.
 - Tests: `tests/test_hx80_flows.py`. The restart one builds Huo twice on the same data, with an update and with a power cut.
 
+## HX-92 | The message box: what was still missing against T3 Code
+
+The rows of [recount.md](t3code-parity/recount.md) are in brackets.
+
+- **A goal waits and goes on** (a30). Pause ends the turn that is running and nothing follows; a goal that stopped before it was met keeps its bar with "Go on" until he ends it,
+  also when its agent closed or Huo restarted (`chat_goal.keep`, column `goal_kept`). Going on counts from zero: it is his decision each time.
+- **What he writes** (a2, a10, a1). Ctrl+Shift+V leaves a long text as text. An upload that failed has "Try again". A message takes 120,000 characters: every agent
+  reads it from its stdin, never from its command line.
+- **Another agent gets the conversation** (a62, a63, a65). His first request always goes, then the latest messages with what was run and changed, up to a size he chooses
+  (10k tokens). What does not fit is a file among the conversation's attachments, and the new agent is told where it is.
+- **In the box** (a27, a33). `:` writes what a skill says, where he can read and cut it: any agent takes it and nothing of the skill runs (`chat_skills.py`).
+  `@model:agent` asks for a worker with that model. Only his own words choose it, never an answer; he approves the worker as always.
+- **A denial with a note also in Codex** (a69): its answer has no room for a reason, so the note goes into the turn before the answer, or waits for the next one.
+- **Compare takes three models** (a25). Two is still what it opens with.
+- **Files** (c20, a17, a19, c30). A row of the tree is dragged to the message as its `@`. A file he sent opens in the panel. One **outside the project** is `elsewhere.py`: the page
+  shows the whole path as this computer resolves it, and only his "Open" gives a ticket, for that one file, to read. A press made by a script does not count.
+  Only from a browser of this computer and with the page's token. Files that look like keys, the folders where programs keep theirs, Huo's data, network and device paths stay
+  closed, and are refused before the disk is touched. The tickets are in memory and are not in what the page remembers.
+- **The context meter** (d20) opens: from the cache, new, the answer and what is free. The parts are kept only when they add up to the figure in use, so Gemini, OpenCode and local
+  models show the total alone.
+- **Smaller:** 1 to 9 choose a favourite model, with Alt while he searches (a95); "Take a photo" on a phone (e5); each paragraph runs the way it is written (a4).
+- **Dictation** (a88, a86). Settings chooses the microphone of that browser and shows how loud it hears. It is asked for with `exact`: told only which one is preferred, Chromium (with pretend ones) gave
+  another. When it cannot be used it is said, and the usual one listens. A project keeps 400 characters of names (`own_projects.words`), which go to the speech model before his own;
+  the copies of the project share them.
+- **Found on the way:** on a phone the model's name ran under Send in a new conversation, and with a local model it left the page. It is cut now; with a local model, who answers and the
+  effort wait in Options. The page's colour for buttons under the pointer hid the text of a goal.
+  A project added while Huo was looking at the folder could be missing for five minutes (`LocalRepos.all`).
+- **The tests cannot start his agents:** `conftest.py` stops any test that would run the Claude Code, Codex, Gemini or OpenCode of the computer. One of these did, once (Gemini, a made-up text).
+- **Left out:** choosing the size of the context (a39): none of the models his Claude Code lists has a second size, and compacting earlier is there since HX-76. Reading a QR code with
+  the camera (rest of e5): the phone's own camera opens Huo's. Translating what he dictates and taking out fillers (rest of a86): the model writes what it hears, and changing
+  his words needs another model and his eyes on it.
+- **Limits:** a phone has no drag, and Firefox may not drag the rows, which are buttons: `@` does the same. A list that mixes both directions takes that of its first item.
+- **Not tried:** a real phone and its camera, real microphones, Safari and Firefox, macOS and Linux, and real agents with any of it.
+- Tests: `tests/test_hx92_*.py`. `test_chat_browser.py` changed: a goal that used up its turns no longer goes away by itself.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

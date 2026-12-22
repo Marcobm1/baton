@@ -59,10 +59,12 @@ class LocalRepos:
                 k, v = part.split("=", 1)
                 self.overrides[k.strip().lower()] = Path(v.strip())
         self._cache: tuple[float, dict[str, Path]] | None = None
+        self._forgot = 0
         self.added: Callable[[], dict[str, Path]] = dict       # HX-68: the ones he added from the page (`projects.clones`)
 
     def forget(self) -> None:
         """HX-68: look at the folder again: a clone has just come, or got its address."""
+        self._forgot += 1
         self._cache = None
 
     def _parse_remote(self, url: str) -> str:
@@ -100,9 +102,13 @@ class LocalRepos:
 
     def all(self) -> dict[str, Path]:
         """Every local clone Baton knows: owner/repo (lower case) -> folder."""
-        if not self._cache or time.time() - self._cache[0] > 300:
-            self._cache = (time.time(), self._scan())
-        return {**self._cache[1], **self.added(), **self.overrides}
+        cache = self._cache
+        if not cache or time.time() - cache[0] > 300:
+            before = self._forgot
+            cache = (time.time(), self._scan())
+            if before == self._forgot:          # HX-92: one that was looking when a clone came did not see it, and is not kept
+                self._cache = cache
+        return {**cache[1], **self.added(), **self.overrides}
 
 
 def git_run(cwd: Path, *args: str, check: bool = True) -> str:

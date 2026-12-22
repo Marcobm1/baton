@@ -28,8 +28,15 @@ async def _body(request: Request, ctx: AppContext) -> dict[str, Any]:
     return body
 
 
+def _lost(ctx: AppContext, left: dict[str, Any]) -> str:
+    names = left["ignored"]
+    shown = ", ".join(names[:chat_copies.SHOWN]) + (f" (+{len(names) - chat_copies.SHOWN})" if len(names) > chat_copies.SHOWN else "")
+    return " ".join([*([ctx.t["wb_err_copy_work"].format(**left)] if left["files"] or left["commits"] else []),
+                     *([ctx.t["wb_err_copy_ignored"].format(names=shown)] if names else [])])
+
+
 def _error(ctx: AppContext, exc: chat_copies.CopyError) -> HTTPException:
-    text = ctx.t["wb_err_copy_" + exc.key].format(**exc.words)
+    text = ctx.t["wb_err_copy_" + exc.key].format(**exc.words) if exc.key != "work" else _lost(ctx, exc.words)
     # `work` and `unread` are his to decide: the page asks again with these words.
     return HTTPException(exc.status, {"text": text, "ask": exc.key in ("work", "unread")})
 
@@ -65,7 +72,8 @@ async def copy_delete(request: Request, ctx: AppContext = CTX):
             raise chat_copies.CopyError("running")
         if any(not t.ended for t in terminals):
             raise chat_copies.CopyError("terminal")
-        await asyncio.to_thread(chat_copies.check, ctx.settings.data_dir, key, sure=body.get("sure") is True)
+        if body.get("sure") is not True:
+            await asyncio.to_thread(chat_copies.check, ctx.settings.data_dir, key)
         # An agent that waits for his next message holds the folder open, and Windows would keep it.
         for chat in here:
             await asyncio.to_thread(ctx.agent_chats.close, chat.id)

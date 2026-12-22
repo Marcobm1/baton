@@ -132,7 +132,7 @@
     main.checked = !!mine;
     main.disabled = !can || !available || denied;
     every.checked = mine ? mine.every : true;
-    every.disabled = test.disabled = !mine;
+    every.disabled = test.disabled = test.hidden = !mine;
     state.textContent = !available ? say.missing : !isSecureContext ? say.insecure : !can ? (apple && !alone ? say.install : say.unsupported) : denied ? say.denied : "";
     state.hidden = !state.textContent;
     list.replaceChildren(...devices.map(device => {

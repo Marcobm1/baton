@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-56: the side panel shows Markdown, pages, tables, PDF, notebooks and Office words, and edits a file
 - 2026-12-22: HX-55: a file named in an answer or in the terminal opens in the panel at its line
 - 2026-12-22: HX-54: pictures and files stay with their message, open in a viewer and can be marked
 - 2026-12-22: HX-53: `@` brings another conversation or folder, `#` a pull request, and files can be dropped on the chat
@@ -1086,6 +1087,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-53: `chat_mentions.py`, menus `@` and `#`, drop and paste in `chat-common.js`
 - 2026-12-22 (claude-code): GN-238: `routes/once.py`, table `sent_forms`
 - 2026-12-22 (claude-code): LE-16: `ContinueCard.section`
 - 2026-12-22 (claude-code): HX-52: `recurring.html`, `.rt-switch`

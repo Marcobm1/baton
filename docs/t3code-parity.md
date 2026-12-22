@@ -20,7 +20,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-56 | Panel: rendered Markdown, HTML, CSV and PDF, syntax colours, download, hide spaces, comments on several lines, edit and save | done |
 | HX-57 | Conversation names written by a model, and again on request | done |
 | HX-58 | The list: snooze, put away by itself, drafts, limit and question states, new chat per project, several at once, copy link, branch or path, recent switcher, own window | done |
-| HX-59 | Keep the PC awake for chats; badge, sound and notices of the app itself; share files to Huo | |
+| HX-59 | Keep the PC awake for chats; badge, sound and notices of the app itself | done |
 | HX-60 | Drafts kept for later, queue or steer by default, send in the background, suggested next message, warning about a pasted key | |
 | HX-61 | What each subagent does, apart, with its own list | |
 | HX-62 | Accept edits, Auto, and "allow in this conversation"; files in an answer to a question | |
@@ -46,6 +46,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-82 | Phone: swipe a row, send when the connection is back, screen on, vibration | |
 | HX-83 | Reading aloud with a bar; `/clear` in the same chat; plans to a file; what is left of the tables | |
 | HX-84 | A window of the PC captured into the message; emulator beside the chat; a guest link | |
+| HX-85 | Share files and pictures from another app to a chat or a task | |
 
 ## Stays out, and why
 

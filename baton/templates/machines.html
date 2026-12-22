@@ -349,7 +349,7 @@
              data-denied="{{ t.own_push_denied }}" data-refused="{{ t.own_push_refused }}" data-here="{{ t.own_push_here }}" data-failing="{{ t.own_push_failing }}" data-remove="{{ t.own_push_remove }}"
              data-on="{{ t.own_push_on }}" data-saved="{{ t.own_saved }}">
       <div class="set-text"><h4 id="own-notices-title">{{ t.own_push }}</h4><p id="own-notices-hint">{{ t.own_push_hint }}</p><p class="set-warn" data-notice-state hidden></p></div>
-      <div class="set-control"><button type="button" class="btn ghost small" data-notice-test disabled>{{ t.own_push_test }}</button>{{ live_switch('data-notice-on disabled', 'own-notices-title', 'own-notices-hint') }}</div>
+      <div class="set-control"><button type="button" class="btn ghost small" data-notice-test disabled hidden>{{ t.own_push_test }}</button>{{ live_switch('data-notice-on disabled', 'own-notices-title', 'own-notices-hint') }}</div>
       <ul data-notice-devices hidden></ul>
     </section>
     <section class="set-row" aria-labelledby="own-every-title">

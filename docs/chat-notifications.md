@@ -30,3 +30,5 @@ keeps it.
 Why a stream counter and not a timestamp: it is exact at the moment the turn ends, with no
 guess about how long since the page last polled. Left out: per-chat mutes, and a mute for
 approvals (those always sound).
+
+Since HX-59 a short turn is told too, only to the devices that get [Huo's own notices](own-notices.md).

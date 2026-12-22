@@ -219,7 +219,7 @@ def test_two_looks_at_once_say_it_once(chat):
     now = first["looked_at"] + 60
     assert pull_watch.save(data, first, {**first["seen"], "misses": 1}, now) and not pull_watch.save(data, second, second["seen"], now + 1)
     assert pull_watch.save(data, first, first["seen"], now)                                # the same look again
-    hub.touch(item, comments={"totalCount": 1, "nodes": [said("ana", "Hello")]})
+    hub.touch(item, comments={"totalCount": 1, "nodes": [said("ana", "Hello", "2099-01-01T00:00:00Z", **HOUSE)]})
     assert len(chat.later()) == 1
 
 

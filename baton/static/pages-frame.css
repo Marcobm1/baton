@@ -70,6 +70,22 @@
 .paper-night #tasks-live section > h3:has(+ .queue-help) { display: inline-block; margin-right: .6rem; } .paper-night #tasks-live h3 + .queue-help { display: inline; }
 @media (min-width: 900px) { .paper-night #tasks-live :is(.task-search input.task-search-input, .task-search .btn) { min-height: 36px; font-size: var(--fs-base); } }
 @media (max-width: 899px) { .paper-night #tasks-live .task-card { padding: .7rem .8rem; } .paper-night #tasks-live .task-line1 { align-items: flex-start; gap: .35rem; } .paper-night #tasks-live .task-line1 > :not(.task-title, .st-glyph) { flex: none; align-self: flex-start; min-width: 0; margin-top: .1rem; } .paper-night #tasks-live .needs-new { margin-top: .5rem; } .paper-night #tasks-live .task-line1 > .snooze-btn { min-height: 44px; margin: -10px 0; padding-inline: .3rem; } }
+/* HX-49: a task's page is the page, not a box in it: its title, what to do, what happened, and the long parts as rows of one box. */
+.paper-night article.detail[data-task-id] { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.paper-night article.detail[data-task-id] > h2 { margin: 0; gap: .6rem; font-size: var(--fs-xl); } .paper-night article.detail[data-task-id] > .c-meta { margin: .3rem 0 1.1rem; }
+.paper-night article.detail[data-task-id] > :is(.task-summary, .task-artifacts, .task-review, .task-questions, .task-plan, .task-decisions, .named-checks, .task-watch) { margin: 1.4rem 0; }
+.paper-night .pending-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.5rem; margin: 1rem 0; padding: .7rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.paper-night .pending-item p { flex: 1 1 20rem; margin: 0; color: var(--muted); }
+.paper-night article.detail[data-task-id] > details.card { margin: 0; padding: 0; border: 1px solid var(--line); border-top-width: 0; border-radius: 0; background: var(--panel); box-shadow: none; }
+.paper-night article.detail[data-task-id] > details.card:not(details.card ~ details.card) { margin-top: 1.4rem; border-top-width: 1px; border-radius: var(--radius) var(--radius) 0 0; }
+.paper-night article.detail[data-task-id] > details.card:last-child { border-radius: 0 0 var(--radius) var(--radius); } .paper-night article.detail[data-task-id] > details.card:only-of-type { border-radius: var(--radius); }
+.paper-night article.detail[data-task-id] > details.card > summary { display: flex; align-items: center; gap: .6rem; min-height: 48px; margin: 0; padding: .6rem 1.1rem; font: 500 var(--fs-base)/1.5 var(--sans); }
+.paper-night article.detail[data-task-id] > details.card > summary:hover { background: var(--row-hover); } .paper-night article.detail[data-task-id] > details.card > :not(summary, script) { margin-inline: 1.1rem; } .paper-night article.detail[data-task-id] > details.card > :last-child:not(summary) { margin-bottom: 1.1rem; }
+.task-top .next-for-you { margin: 0 0 1rem; }
+@media (min-width: 900px) {
+  .task-top { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 1.4rem; } .task-top > .page-head { flex: none; margin: 0; } .task-top .next-for-you { min-width: 0; margin: 0; }
+  .paper-night .task-top .next-for-you-link { min-height: 32px; padding: 0 .7rem; border: 0; } .paper-night .task-top .next-for-you-link:hover { background: var(--row-hover); }
+}
 .paper-night main .needs-new { width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; font-size: 0; }
 .paper-night .snooze-btn { border-color: transparent; background: none; } .paper-night .snooze-btn:hover { background: var(--row-hover); border-color: transparent; }
 .paper-night .agent-mark { display: inline-block; flex: none; min-width: 0; width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; opacity: 1; vertical-align: -2px; color: var(--muted); font-size: 0; }

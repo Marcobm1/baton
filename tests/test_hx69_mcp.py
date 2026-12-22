@@ -177,7 +177,8 @@ def test_a_program_is_the_one_of_this_computer(kept, tmp_path, monkeypatch):
     tools.mkdir()
     (tools / "npx").write_text("#!/bin/sh\n")
     (tools / "npx").chmod(0o755)
-    assert mcp_servers.runs("npx", ["-y", "x"], {"PATH": str(tools)}) == (str(tools / "npx"), ["-y", "x"], {})        # whole: no repository can put its own before
+    if os.name != "nt":
+        assert mcp_servers.runs("npx", ["-y", "x"], {"PATH": str(tools)}) == (str(tools / "npx"), ["-y", "x"], {})    # whole: no repository can put its own before
     # On Windows it is a .cmd, which only cmd.exe opens, and it is told not to look in the folder it is in.
     monkeypatch.setattr(mcp_servers, "os", SimpleNamespace(name="nt", path=os.path, environ={"COMSPEC": "C:\\cmd.exe"}))
     monkeypatch.setattr(mcp_servers, "shutil", SimpleNamespace(which=lambda command, path=None: "C:\\Program Files\\nodejs\\npx.CMD"))
@@ -278,7 +279,7 @@ def test_what_does_not_work_is_a_notice_and_the_chat_opens(huo):  # noqa: F811
     chat = _say(huo, _start(huo, "codex"), "servers?")
     said = _notices(chat)
     assert said["mcp_n_own"]["name"] == "mine" and "mine" not in json.loads(_answered(chat)) and said["mcp_n_failed"]["name"] == "broken"
-    assert SECRET not in json.dumps(chat.events).replace(_answered(chat).replace('"', '\\"'), "") and "SECRET_OF_HIS_CONFIG" not in json.dumps(chat.events)
+    assert SECRET not in json.dumps(chat.events).replace(json.dumps(_answered(chat))[1:-1], "") and "SECRET_OF_HIS_CONFIG" not in json.dumps(chat.events)
     # A server the agent does not take at all: it opens without any.
     _with(huo, program("refused"))
     for agent in ("codex", "opencode"):

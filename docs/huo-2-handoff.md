@@ -219,6 +219,30 @@ block at a time, so a long answer was a wait and then a wall of text. Huo now st
 
 Not tried with the real Claude Code yet. Tests: `tests/test_hx31_live_claude.py`.
 
+## HX-32 | Drawing only what is needed
+
+Measured with an answer of 58 KB arriving live and with a saved chat of 150 turns, five
+sections and six steps in each. "Phone" is the same page on a processor slowed four times.
+
+| | Before | Now |
+| --- | --- | --- |
+| Live answer on the PC: slowest frame, time in long tasks | 83 ms, 1.3 s | 17 ms, none |
+| Live answer on the phone: slowest frame, 95th percentile | 483 ms, 233 ms | 117 ms, 67 ms |
+| Opening the long chat, PC and phone | 0.77 s, 2.2 s | 0.47 s, 1.5 s |
+| Elements in the long chat's page | 82,000 | 37,000 |
+
+- **An answer that grows keeps its finished parts** (`drawMd`). Markdown comes out in pieces,
+  one per top-level element, and only those that changed are drawn again; a code block gets
+  its new text added. What he selected or scrolled in the part above stays put. The result was
+  compared with a full drawing on 176 documents, whole and growing.
+- **A saved step is filled when it is seen.** Folded turns had every diff built and hidden.
+- **The last 24 messages first**, the older ones right after in the page's free time, from the
+  newest up. Only where the browser holds the reading place.
+- **One `:has()` on the options button** made the browser restyle the composer with every
+  piece of an answer: 80 % of the style time. It is a class now (`options-open`).
+
+Tests: `tests/test_hx32_render_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

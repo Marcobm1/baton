@@ -166,7 +166,10 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
 
         assert page.goto(f"{url}&thread={thread_id}").ok
         expect(page.locator(".code-copy")).to_be_visible()
+        # HX-32: a folded turn builds its diffs when it opens.
+        page.locator(".ag-turn-fold").click()
         expect(page.locator(".ag-diff-row.add")).to_contain_text("timeout = 10")
+        page.locator(".ag-turn-fold").click()
         failures += contrast_failures(page, "history")
 
         composer = page.locator("[data-text]")

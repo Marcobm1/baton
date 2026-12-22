@@ -123,18 +123,25 @@ SOFTWARE.
   var LIST_RE = /^([ \t]*)([-*+]|(\d+)[.)])\s+(.*)$/;
   function indentOf(ws) { return ws.replace(/\t/g, "    ").length; }
 
-  function md(src) {
-    var out = [], lines = String(src || "").replace(/\r/g, "").split("\n"), i = 0;
+  function md(src) { return mdBlocks(src).join(""); }
+  // The same HTML in pieces, one per top-level element, so a growing answer only draws again
+  // the pieces that changed (HX-32, `drawMd`).
+  function mdBlocks(src) {
+    var blocks = [], open = "", lines = String(src || "").replace(/\r/g, "").split("\n"), i = 0;
     // TL-02: a stack of open lists, one per indent level. Each <li> stays open so a deeper
     // list nests inside it; "start" carries the first number of every ordered list.
     var lists = [], para = [], quote = [];
+    function put(html) { if (lists.length) open += html; else blocks.push(html); }
     function flushPara() {
-      if (para.length) { out.push("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; }
+      if (para.length) { put("<p>" + para.map(inline).join("<br>") + "</p>"); para = []; }
     }
     function flushQuote() {
-      if (quote.length) { out.push("<blockquote>" + quote.map(inline).join("<br>") + "</blockquote>"); quote = []; }
+      if (quote.length) { put("<blockquote>" + quote.map(inline).join("<br>") + "</blockquote>"); quote = []; }
     }
-    function popList() { out.push("</li></" + lists.pop().tag + ">"); }
+    function popList() {
+      open += "</li></" + lists.pop().tag + ">";
+      if (!lists.length) { blocks.push(open); open = ""; }
+    }
     function closeList() { while (lists.length) popList(); }
     function flushAll() { flushPara(); flushQuote(); closeList(); }
     function listItem(m) {
@@ -143,7 +150,7 @@ SOFTWARE.
       var top = lists[lists.length - 1];
       if (top && indent < top.indent + 2) {
         if (top.tag === tag) {
-          out.push("</li>");
+          put("</li>");
         } else {
           popList();
           top = null;
@@ -153,16 +160,16 @@ SOFTWARE.
       }
       if (!top) {
         var start = m[3] ? parseInt(m[3], 10) : 1;
-        out.push("<" + tag + (tag === "ol" && start !== 1 ? ' start="' + start + '"' : "") + ">");
         lists.push({ tag: tag, indent: indent });
+        put("<" + tag + (tag === "ol" && start !== 1 ? ' start="' + start + '"' : "") + ">");
       }
       var item = m[4];
       var chk = tag === "ul" && item.match(/^\[([ xX])\]\s+(.*)$/);
       if (chk) {
         var mark = iconHtml(chk[1].toLowerCase() === "x" ? "box-on" : "box");
-        out.push('<li class="md-check">' + mark + " " + inline(chk[2]));
+        put('<li class="md-check">' + mark + " " + inline(chk[2]));
       } else {
-        out.push("<li>" + inline(item));
+        put("<li>" + inline(item));
       }
     }
     // A blank line inside a list ends it only when what follows is neither an item nor
@@ -183,7 +190,7 @@ SOFTWARE.
         var code = [];
         for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
         i++;
-        out.push(codeBlock(lang, code));
+        put(codeBlock(lang, code));
         continue;
       }
 
@@ -200,13 +207,13 @@ SOFTWARE.
         var tb = "<tbody>" + rows.map(function (r) {
           return "<tr>" + headers.map(function (_, idx) { return "<td>" + inline(r[idx] || "") + "</td>"; }).join("") + "</tr>";
         }).join("") + "</tbody>";
-        out.push('<div class="md-table-wrap"><table class="md-table">' + th + tb + "</table></div>");
+        put('<div class="md-table-wrap"><table class="md-table">' + th + tb + "</table></div>");
         continue;
       }
 
       if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) {
         flushAll();
-        out.push("<hr>");
+        put("<hr>");
         i++;
         continue;
       }
@@ -225,7 +232,7 @@ SOFTWARE.
       if (h) {
         flushPara(); closeList();
         var n = h[1].length + 2;
-        out.push("<h" + n + ">" + inline(h[2]) + "</h" + n + ">");
+        put("<h" + n + ">" + inline(h[2]) + "</h" + n + ">");
       } else if (li) {
         flushPara();
         listItem(li);
@@ -233,14 +240,47 @@ SOFTWARE.
         flushPara();
         if (lists.length && !listGoesOn(i + 1)) closeList();
       } else if (lists.length && /^[ \t]+\S/.test(line)) {
-        out.push("<br>" + inline(line.trim()));   // indented text continues the open item
+        put("<br>" + inline(line.trim()));   // indented text continues the open item
       } else {
         closeList(); para.push(line);
       }
       i++;
     }
     flushAll();
-    return out.join("");
+    return blocks;
+  }
+
+  // A code block that only got longer: add the new text instead of drawing every line again.
+  var CODE_END = "</code></pre>", CHARS = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'" };
+  function growCode(box, was, is) {
+    if (is.lastIndexOf('<div class="code-block', 0) !== 0) return false;
+    var a = was.lastIndexOf(CODE_END), b = is.lastIndexOf(CODE_END);
+    var code = box.querySelector("pre code");
+    if (a < 0 || !code || is.lastIndexOf(was.slice(0, a), 0) !== 0) return false;
+    code.append(is.slice(a, b).replace(/&(amp|lt|gt|quot|#39);/g, function (all, name) { return CHARS[name]; }));
+    code.normalize();
+    if (was.slice(a) !== is.slice(b)) {      // the line count of "Show all"
+      while (box.lastElementChild.tagName !== "PRE") box.lastElementChild.remove();
+      box.insertAdjacentHTML("beforeend", is.slice(b + CODE_END.length, -"</div>".length));
+    }
+    return true;
+  }
+
+  // Draw `src` in `body`, keeping the elements that did not change. A long answer that grows
+  // stays as fast as a short one, and what the owner selected or scrolled in it stays put.
+  function drawMd(body, src) {
+    var next = mdBlocks(src), old = body._mdBlocks, same = 0;
+    if (!old || body.children.length !== old.length) {
+      body.innerHTML = next.join("");
+    } else {
+      while (same < next.length && next[same] === old[same]) same++;
+      if (same === next.length && same === old.length) return;
+      if (same < next.length && same === old.length - 1 && growCode(body.lastElementChild, old[same], next[same])) same++;
+      while (body.children.length > same) body.lastElementChild.remove();
+      if (same < next.length) body.insertAdjacentHTML("beforeend", next.slice(same).join(""));
+    }
+    // One element per piece, or the next call draws everything again.
+    body._mdBlocks = body.children.length === next.length ? next : null;
   }
 
   // TL-02: Wrap (remembered per device, applied to every block) and "Show all" on a fold.
@@ -1928,16 +1968,20 @@ SOFTWARE.
     var labels = opts.labels || {};
     var options = root.querySelector("[data-chat-options]");
     if (options) {
-      options.addEventListener("click", function () {
-        options.setAttribute("aria-expanded", options.getAttribute("aria-expanded") !== "true" ? "true" : "false");
-      });
+      // The class says it to the stylesheet: a `:has()` on the button's state made the browser
+      // work out the whole composer's styles with every piece of an answer (HX-32).
+      var showOptions = function (on) {
+        options.setAttribute("aria-expanded", String(on));
+        form.classList.toggle("options-open", on);
+      };
+      options.addEventListener("click", function () { showOptions(options.getAttribute("aria-expanded") !== "true"); });
       form.addEventListener("keydown", function (event) {
         if (event.key !== "Escape" || openId || event.defaultPrevented ||
             options.getAttribute("aria-expanded") !== "true" ||
             !event.target.closest("#chat-options, [data-chat-options]")) return;
         event.preventDefault();
         event.stopPropagation();
-        options.setAttribute("aria-expanded", "false");
+        showOptions(false);
         options.focus();
       });
     }
@@ -2528,7 +2572,9 @@ SOFTWARE.
       var hide = mode !== "all" && !(open || (mode === "fold" && t.failed));
       btn.setAttribute("aria-expanded", hide ? "false" : "true");
       tops.forEach(function (top) {
-        top.classList.toggle("ag-folded", hide && !(mode === "problems" && failedIn(top)));
+        var folded = hide && !(mode === "problems" && failedIn(top));
+        top.classList.toggle("ag-folded", folded);
+        if (!folded) [top].concat(Array.from(top.querySelectorAll(".ag-tool"))).forEach(function (card) { if (card._fill) card._fill(); });
       });
     }
     function finish(ms) {
@@ -2616,6 +2662,12 @@ SOFTWARE.
       sum.appendChild(el("span", "ag-title", ev.title || ev.name || ev.id));
       sum.appendChild(el("span", "ag-status ag-" + st, T["st_" + st] || st));
       card.appendChild(sum);
+      if (!opts.lazy) return fillToolCard(card, ev);
+      // HX-32: a saved step is hidden or folded, so what is inside waits until it is looked at.
+      card._fill = function () { card._fill = null; fillToolCard(card, ev); };
+      sum.addEventListener("click", function () { if (card._fill) card._fill(); });
+    }
+    function fillToolCard(card, ev) {
       var body = el("div", "ag-tool-body");
       if (showToolName && ev.name && ev.name !== ev.title) body.appendChild(toolBlock("tool", ev.name));
       var shown = String(ev.title || "").trim();
@@ -3584,7 +3636,7 @@ SOFTWARE.
   }
 
   window.BatonChat = {
-    esc: esc, el: el, md: md, createScroller: createScroller, formatTokens: formatTokens,
+    esc: esc, el: el, md: md, drawMd: drawMd, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
     initSidebar: initSidebar, initHeader: initHeader,

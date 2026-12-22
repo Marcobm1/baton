@@ -20,7 +20,6 @@ links:
 - 2026-12-22: GN-235: Huo tells you when something new in a repository would make git run a program, and you remove it or keep it
 - 2026-12-22: GN-236: Huo runs no hook written in a repository's config (new in git 2.54), and a large file (Git LFS) comes back when you go back
 - 2026-12-22: HX-46: on a PC, a mark at the edge of a long chat for each message you sent, to jump to it
-- 2026-12-22: HX-45: in the chat, select to quote or ask aside, type anywhere, ↑ for what you sent before, and read aloud
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -148,4 +147,3 @@ links:
 - 2026-12-22 (claude-code): HX-45: `static/chat-hands.js`
 - 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
 - 2026-12-22 (claude-code): HX-43: `style.css` (`.queue-moves`), `task.html`
-- 2026-12-22 (claude-code): HX-42: `static/diagram.js`, `/diagram-frame`, Mermaid 13.0.0

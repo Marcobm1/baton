@@ -240,7 +240,7 @@ def test_the_page_offers_continue_in_and_compact_first(env):  # noqa: F811
     page = env["client"].get("/chat?agent=opencode").text
     assert "data-continue-in hidden" in page and '"limit_continue":' in page and '"agent_labels":' in page
     agents = (ROOT / "baton" / "static" / "agents-chat.js").read_text(encoding="utf-8")
-    assert "offerCompact(content, imgs, docs)" in agents and "continueIn: threadId ? continueIn : null" in agents
+    assert "offerCompact(content, imgs, docs, files)" in agents and "continueIn: threadId ? continueIn : null" in agents
     assert '"/continue"' in agents and "cont_first" in agents
     common = (ROOT / "baton" / "static" / "chat-common.js").read_text(encoding="utf-8")
     assert "createContinueCard" in common and "opts.continueIn(other.agent" in common

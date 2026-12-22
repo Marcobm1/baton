@@ -145,9 +145,9 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
         errored = False      # a turn ended in an error and nobody wrote after it (GN-114)
         cache = None         # TL-20: the last answer's prompt cache, saved once at the end
 
-        def flush(meta: str = "") -> None:
+        def flush(meta: str = "", over: bool = False) -> None:
             """Save what the agent has said so far in this turn as one message."""
-            done = said.take()
+            done = said.take(over)
             if done:
                 ctx.chat_history.append_message(
                     tid, "assistant", done["text"], reasoning=done["thought"], meta=meta, tools=done["tools"])
@@ -225,14 +225,14 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                     errored = True
                 if kind == "done" and ev.get("cache_ttl"):
                     cache = ev
-                flush(str(ev.get("reason") or "") if kind == "done" else "")
+                flush(str(ev.get("reason") or "") if kind == "done" else "", over=True)
                 if kind == "error" and ev.get("limit"):
                     # The usage-limit card (GN-116) comes back after a reload; the CLI's line is its text.
                     ctx.chat_history.append_message(tid, "system", str(ev.get("text") or "")[:500], meta="usage-limit")
                 last_persisted = idx + 1
 
         if force_partial and not early and (said.text or said.thought or said.tools):
-            flush()
+            flush(over=True)
             last_persisted = len(events)
 
         if plan is not None:

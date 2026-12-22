@@ -101,9 +101,12 @@ class Said:
         elif kind == "tool" and ev.get("id"):
             self.tools[str(ev["id"])] = {**self.tools.get(str(ev["id"]), {}), **ev}
 
-    def take(self) -> dict[str, Any] | None:
+    def take(self, over: bool = True) -> dict[str, Any] | None:
+        """And begin again. `over`: the turn has ended, so a step that was running was cut."""
         text, thought, tools = "".join(self.text).strip(), "".join(self.thought).strip(), list(self.tools.values())
         self.__init__()  # type: ignore[misc]
+        if over:
+            tools = [t | {"status": "failed"} if t.get("status") in ("pending", "in_progress") else t for t in tools]
         return {"text": text, "thought": thought, "tools": tools} if text or thought or tools else None
 
 

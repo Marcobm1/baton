@@ -2093,7 +2093,9 @@
   function closed() {
     if (source) source.close();
     source = null;
+    finishCurrent();
     current = null;
+    toolsView.cut();
     toolsView.finishTurn(0);
     forget();
     setBusy(false);
@@ -2186,6 +2188,7 @@
       throw left();
     }
     chat = made;
+    after = 0;                   // HX-76: also when it opens again on this page: its events begin anew
     var s = log.querySelector(".ag-starting"); if (s) s.remove();
     if (chat.thread_id) {
       if (chat.thread_id !== threadId) workers.setThread(chat.thread_id);

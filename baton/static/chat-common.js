@@ -3370,7 +3370,7 @@ SOFTWARE.
     var T = opts.T || {};
     var showToolName = !!opts.showToolName;
     var onInsert = opts.onInsert || null;
-    var toolMap = {}, permMap = {}, activeGroup = null;
+    var toolMap = {}, permMap = {}, activeGroup = null, going = {};
     var turn = opts.turn || createTurnFold(T);
 
     function updateGroupSummary(grp) {
@@ -3464,6 +3464,7 @@ SOFTWARE.
     }
 
     function onTool(ev, toolList) {
+      if (ev.status === "pending" || ev.status === "in_progress") going[ev.id] = Object.assign({}, going[ev.id], ev); else delete going[ev.id];
       if (ev.name === "step_for_you") return onStepTool(ev, toolList);
       if (isHelper(ev)) return onHelper(ev, toolList);
       var cat = readToolCategory(ev);
@@ -3823,7 +3824,13 @@ SOFTWARE.
       turn = createTurnFold(T);
     }
 
+    // HX-76: the agent closed in the middle: what was running is not any more.
+    function cut() {
+      Object.keys(going).forEach(function (id) { onTool(Object.assign({}, going[id], { status: "failed" })); });
+    }
+
     function clear() {
+      going = {};
       Object.keys(permMap).forEach(unregisterPendingPerm);
       toolMap = {};
       permMap = {};
@@ -3834,6 +3841,7 @@ SOFTWARE.
 
     return {
       finishTurn: finishTurn,
+      cut: cut,
       turnStart: function () { return turn.startTs(); },
       onTool: onTool,
       onPermission: onPermission,

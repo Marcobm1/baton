@@ -123,7 +123,7 @@ def test_a_turn_cut_by_a_restart_goes_on_with_what_waited_behind_it(tmp_path, mo
             ("user", ""), ("assistant", "")]
         assert said[2][2] == "slow build" and said[4][2] == "restart" and said[6][2] == "and then this"
         cut = huo.ctx.chat_history.get_thread(tid)["messages"][3]
-        assert [t["title"] for t in cut["tools"]]                               # the command it was running
+        assert [t["status"] for t in cut["tools"]] == ["failed"]                # the command it was running, which is not any more
         sent = [e for e in chat.events if e["type"] == "user"]
         assert sent[0]["after"] == "restart" and sent[0]["text"] == chat_kept.AFTER_RESTART and sent[0]["note"] == "slow build"
         assert huo.client.get(f"/api/chat-threads/{tid}").json()["title"] == "hello"
@@ -228,6 +228,7 @@ def test_an_idle_conversation_keeps_its_session_and_what_waited_in_it(tmp_path, 
         chat, tid = huo.new()
         huo.say(chat, "slow build")
         huo.say(chat, "and then this")
+        _wait(lambda: any(e["type"] == "tool" for e in chat.events))
         huo.post(f"/api/agents/{chat.id}/cancel")
         _wait(lambda: not chat.busy)
         assert chat.queue_held
@@ -261,7 +262,7 @@ def test_an_update_waits_for_a_chat_at_work_and_starts_when_it_ends(tmp_path, mo
         huo.keeper.on_quiet = lambda: woken.append(1)
         chat, _ = huo.new()
         huo.say(chat, "slow build")
-        _wait(lambda: huo.keeper._working)
+        _wait(lambda: huo.keeper._working and any(e["type"] == "tool" for e in chat.events))
         assert huo.ctx.runner.reserve_update() is False
         huo.post(f"/api/agents/{chat.id}/cancel")
         _wait(lambda: woken)

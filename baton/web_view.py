@@ -45,6 +45,7 @@ log = logging.getLogger(__name__)
 MAX_PAGES = 4
 IDLE = 300.0                 # seconds without anybody looking
 CALL = 15.0
+DEALT = 2.0                  # what a key waits, at most, for the page to have dealt with it
 START = 60.0                 # the first answer: a browser that is not in memory is slow to come
 QUALITY = 70
 SIZE = (120, 5120)            # of the page: at 50 % of zoom it has twice the pixels of the screen
@@ -624,9 +625,9 @@ class Page:
             text = event.get("text")
             if not isinstance(text, str) or len(text) > MAX_TEXT:
                 raise WebError("web_input", 400)
-            self._typed(text, lambda: self._send("Input.insertText", {"text": text}))
+            self._typed(text, lambda send: send("Input.insertText", {"text": text}))
         elif do == "key":
-            self._typed("", lambda: self._key(event))
+            self._typed("", lambda send: self._key(event, send))
         elif do in ("back", "forward"):
             self.step(-1 if do == "back" else 1)
         elif do in ("reload", "fresh"):
@@ -666,7 +667,7 @@ class Page:
     def _flags(event: dict[str, Any]) -> int:
         return sum(bit for name, bit in MODIFIERS.items() if event.get(name) is True)
 
-    def _key(self, event: dict[str, Any]) -> None:
+    def _key(self, event: dict[str, Any], send: Callable[[str, dict[str, Any]], None]) -> None:
         name, flags = event.get("key"), self._flags(event)
         if name in KEYS:
             code, text = KEYS[name]
@@ -679,7 +680,7 @@ class Page:
         command = {"a": "selectAll", "z": "undo"}.get(name.lower()) if flags & 6 else None
         self._send("Input.dispatchKeyEvent", {**base, "type": "keyDown" if text else "rawKeyDown", "text": text,
                                               **({"commands": [command]} if command else {})})
-        self._send("Input.dispatchKeyEvent", {**base, "type": "keyUp"})
+        send("Input.dispatchKeyEvent", {**base, "type": "keyUp"})
 
     # ------------------------------------------------------------------ inside
     def inside(self, name: str, *args: Any) -> Any:
@@ -711,7 +712,15 @@ class Page:
                 self.log.leave_field()
         return about["typing"] is True
 
-    def _typed(self, text: str, write: Callable[[], None]) -> None:
+    def _dealt(self, method: str, params: dict[str, Any]) -> None:
+        """Send it and wait until the page has dealt with it, but not for long: one can keep its answer."""
+        try:
+            self.browser.call(method, params, self.session, wait=DEALT)
+        except WebError as exc:
+            if exc.key == "web_ended":
+                raise
+
+    def _typed(self, text: str, write: Callable[[Callable[[str, dict[str, Any]], None]], None]) -> None:
         """Write, and when it goes in a password field, let nothing that the page says repeat it."""
         def look() -> dict[str, Any]:
             try:
@@ -724,7 +733,8 @@ class Page:
         if before["secret"]:
             with self._more:
                 self.log.typing(text, before["value"] + text)
-        write()
+        # In a password, what it holds is asked after each key: asked before the page had the last one, a piece of it would be missing here.
+        write(self._dealt if before["secret"] else self._send)
         if before["secret"]:
             after = look()
             with self._more:

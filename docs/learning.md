@@ -74,7 +74,8 @@ Folder names are the ids (`01-numpy`); the numeric prefix sorts and is not shown
 An id is `[a-z0-9-]+`. Any other file or folder is ignored (his has `import/`).
 
 **`course.yml`**: `title`, `language`, `subjects` (ordered list of folders), optional `reader`: one or
-two sentences on who studies and what they know, for [the helper](#the-helper-le-24-2026-12-22).
+two sentences on who studies and what they know, for [the helper](#the-helper-le-24-2026-12-22); and
+optional `reads_for`: what they read papers and posts for, in a sentence, for [the readings](#readings-le-26-2026-12-22).
 
 **`subject.yml`**: `title`, `goal`, `status` (`active`, `planned`, `blocked`,
 `done`), `requires` (subject folders), optional `started`, `book`, `closes_when`,
@@ -120,7 +121,8 @@ The others are lists of entries with `id`, `title`, an optional `url` (a book ma
 have none) and free descriptive
 fields (`papers.yml`: `n`, `authors`, `year`, `kind` = `technical` | `policy`,
 `status` = `read` | `reading` | `pending`, `read_on`, `summary`,
-`keywords` = list of `{en, es}`, `tags`, `note`; `resources.yml`: `kind`).
+`keywords` = list of `{en, es}`, `tags`, `note`, and `record`, Markdown with what was worked out
+about it, drawn as a section of its page; `resources.yml`: `kind`).
 `[[paper:id]]`, `[[video:id]]` and `[[tool:id]]` look in their own file; any other
 kind (`[[book:id]]`, `[[course:id]]`…) is an entry of `resources.yml` with that `kind`.
 Unknown fields are kept and shown as plain rows, so a new kind of resource needs
@@ -785,6 +787,66 @@ the source, and a page from outside is a way to steer it); a chat over the whole
 from anywhere, and the quote check would mean little); help offered on its own after a miss (he asks;
 the explanation is already there).
 
+## Readings (LE-26, 2026-12-22)
+
+He reads papers and posts outside the course, and used to paste each one in a chat that wrote it down in
+a list and explained it. `/learn/readings` is that, in Learn: he gives an address, a PDF or a text; an
+agent explains it with its figures, its weak points and how it ties in with what he had read; and it stays
+in the log with a number. `baton/learn_source.py` (the download and the text), `baton/learn_log.py` (the
+log, the prompts, the checks, the tables `learn_log`, `learn_log_texts` and `learn_log_asks`),
+`routes/learn_log.py`, `templates/learn_readings.html` and `learn_reading.html`, `static/learn-log.js`.
+
+**The log is two places drawn as one** (`log_of`): the entries of `library/papers.yml` with a number or a
+status, and the table, where everything he gives here goes, because Huo never writes in the content
+folder. Numbers go on from the highest. The same document has one entry whatever its address
+(`address_key`: arXiv's three pages and versions, `www`, tracking parameters), also when `papers.yml` gets
+it later. A paper's page in the library has the button too, and "Status and note" opens its reading
+without explaining it, for what he read before. Something noted for later has no number until
+he starts it. What an earlier log kept about a reading goes in its `record`: its page here and in the
+library shows it, and it is not in the prompt.
+
+**Explained is not read.** An explanation puts a reading in "Reading now"; "Read" is a button only he
+presses. The page starts with how to read the original and links to it, ends with three questions that
+only the original answers, and offers no answer to them: he writes his in the question box and is told
+what is missing. His note is in his own words and is never sent.
+
+**Huo downloads, the agent does not.** The agent gets the whole text (up to 400,000 characters a
+document) and one tool, web search: it cannot open an address, read a file or run a command, and has no
+MCP servers. Two reasons: a page it opened could tell it to open another one, and Claude Code's own fetch
+gives a small model's summary of a page, so no quote could be checked against it. Only public addresses,
+checked again at each redirect. A page of less than 9,000 characters may only announce a report, so a
+short first question asks which of its links are the document it presents, answered with numbers of the
+list and nothing else, and up to three come along.
+
+**What the code checks**:
+
+| Check | If it fails |
+|---|---|
+| Each quote is in the text, letter by letter (spaces, quotes and dashes apart) | Shown with "?" and "Not found in the text". One that is there links to that sentence of the original (`#:~:text=`, or `#page=` in a PDF) |
+| Each link goes to an address of the document or of a search result | The link goes, its words stay |
+| Each connection points at a number of the log or a topic of the course | Dropped |
+| The reply has the fixed shape and an explanation in it | Asked again once, then "It did not write a usable explanation" |
+
+What it does not check: that a quote supports the sentence it follows, that the critique is right, or
+anything about a figure of the document that is only in a picture. The page says it can be wrong.
+
+**Which model.** Opus 5.6 with `high` effort, through Claude Code on this computer: his plan, no API key.
+He can choose another model and effort for each one, and the page keeps the last choice;
+`BATON_LEARN_READ_MODEL` and `BATON_LEARN_READ_EFFORT` are the first one, and an empty model turns it off.
+Tried on 2026-12-22: a paper of 188,000 characters took 2 min 12 s and a short announcement with its two
+reports 1 min 45 s, with 25 of 25 quotes found in each. One is explained at a time, in the background;
+the page waits by itself and never reloads over something he is typing. What was cut by a restart, or
+failed, can be sent again, and a new explanation that fails leaves the one there was.
+
+**What it knows about him**: `reader` and the optional `reads_for` of `course.yml`, the log in one line
+each and the titles of the topics. None of it may go in a search, which is asked for in the prompt and
+not enforced. His progress, his answers and his notes are not in the prompt.
+
+Alternatives not taken: the agent writing in `papers.yml` (a second writer in a folder he and other
+agents edit, and a commit per reading); letting it fetch pages itself (above); an instant summary with a
+small model (what he uses is the critique, and he reads the original anyway); marking a reading as read
+when it is explained.
+
 ## Shuffled options (LE-18, 2026-12-14)
 
 Found on 2026-12-14 in a review of Marco's course: 69 % of the right answers were option 2,
@@ -933,6 +995,9 @@ The content is written by people and by agents, and a topic can embed HTML. So:
   passed as data in the prompt, never through a shell, and the agent runs
   with no tools. What that does and does not protect against:
   [prompt injection](#why-his-answer-cannot-steer-the-corrector-and-where-that-stops).
+- A document he gives to read, and what a search returns, may speak to the agent. That agent can only
+  search and write its reply, and its quotes, links and references are checked: [LE-26](#readings-le-26-2026-12-22).
+  A search itself could carry something out of the prompt; there are no secrets in it.
 - A `python run` block runs only as written on disk (the page names it by position and
   hash, never sends code), only in a Docker container with no network, read-only, not
   root and with limits; never on the host. What that does and does not protect against:
@@ -1083,6 +1148,8 @@ Live check on this PC with Docker up and his course: task LE-17 in `STATUS.md`.
   part (built, [LE-24](#the-helper-le-24-2026-12-22)).
 - `/learn/library/<kind>` and `/learn/library/<kind>/<id>`: filter and search;
   each entry lists the topics that cite it (built, LE-03).
+- `/learn/readings` and `/learn/readings/<id>`: what he reads outside the course, explained
+  (built, [LE-26](#readings-le-26-2026-12-22)).
 - `/learn/session`: five questions with an end (built, [LE-20](#todays-session-le-20-2026-12-22)).
 - `/learn/review`: what is due today (built, [LE-09](#review-queue-le-09-2026-12-13)).
 - Ctrl+K on any Learn page (the search button on a phone): topics, parts, glossary terms

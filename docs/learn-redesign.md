@@ -69,7 +69,7 @@ Never tell two states apart by hue alone: they also differ in lightness or shape
 
 - Its own header ("Aprender") and its own navigation: Inicio, Asignaturas,
   Repaso, Biblioteca. Huo's navigation is not shown inside Learn; one link goes
-  back to Huo. On a phone the four sections are a bottom bar.
+  back to Huo. On a phone the four sections are a bottom bar (five since LE-26, with Lecturas).
 - **Home** (`PapelInicio`): "continue where you left off" with the topic's four
   phases as a bar, today's review, study time this week, and every subject as a
   card with its ring.

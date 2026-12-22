@@ -227,6 +227,20 @@ def _say(env, cid, text, wrote=""):  # noqa: F811
     time.sleep(0.2)
 
 
+def test_a_turn_that_starts_late_is_still_of_its_message(env):  # noqa: F811
+    client, history = env["client"], env["app"].state.ctx.chat_history
+    _repo_at(env["scratch"])
+    started = _start(env)
+    chat = env["chats"].get(started["id"])
+    _say(env, started["id"], "hello", wrote="one\n")
+    now = chat._turn
+    chat._turn = lambda text: (time.sleep(.5), now(text))          # a loaded computer: his message is saved before the turn begins
+    _say(env, started["id"], "again", wrote="two\n")
+    own = [m for m in history.get_thread(started["thread_id"])["messages"] if m["role"] == "user"]
+    plan = client.get(f"/api/chat-threads/{started['thread_id']}/rewind", params={"message": own[1]["id"]}).json()
+    assert plan.get("back") == ["f.txt"], plan
+
+
 def test_the_chat_goes_on_from_before_the_message(env):  # noqa: F811
     client, headers, history = env["client"], env["headers"], env["app"].state.ctx.chat_history
     _repo_at(env["scratch"])

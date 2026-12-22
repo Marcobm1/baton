@@ -256,6 +256,51 @@ _SCHEMA_SQL = (
         created_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_learn_help_part ON learn_help(subject, topic, part)",
+    # LE-26: his readings (learn_log.py). One row each; the documents as they were read, and what he asked.
+    """CREATE TABLE IF NOT EXISTS learn_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        n INTEGER,
+        paper TEXT NOT NULL DEFAULT '',
+        url TEXT NOT NULL DEFAULT '',
+        url_key TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL,
+        read_on TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        effort TEXT NOT NULL DEFAULT '',
+        label TEXT NOT NULL DEFAULT '',
+        result TEXT NOT NULL DEFAULT '',
+        sources TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL,
+        done_at REAL
+    )""",
+    """CREATE TABLE IF NOT EXISTS learn_log_texts (
+        reading INTEGER NOT NULL,
+        place INTEGER NOT NULL,
+        url TEXT NOT NULL,
+        read_from TEXT NOT NULL,
+        title TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        total INTEGER NOT NULL,
+        links TEXT NOT NULL,
+        text TEXT NOT NULL,
+        PRIMARY KEY(reading, place)
+    )""",
+    """CREATE TABLE IF NOT EXISTS learn_log_asks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        reading INTEGER NOT NULL,
+        question TEXT NOT NULL,
+        state TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        result TEXT NOT NULL DEFAULT '',
+        label TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_log_asks ON learn_log_asks(reading)",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

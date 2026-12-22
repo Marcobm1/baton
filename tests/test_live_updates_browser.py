@@ -257,8 +257,7 @@ def test_connection_indicator_on_non_live_page_tracks_visibility_and_streams(chr
         # The stream is closed and /healthz answered meanwhile (GN-151: probed during the grace):
         # the indicator is back to connected; Retry, if still shown, checks /healthz again.
         retry = conn.locator("[data-conn-retry]")
-        if retry.is_visible():
-            retry.click()
+        retry.evaluate("b => { if (b.offsetParent) b.click(); }")      # it can come back by itself first
         expect(conn).to_have_attribute("data-state", "connected")
 
         # Drop the real server and return to the tab: /healthz fails immediately on visibilitychange.

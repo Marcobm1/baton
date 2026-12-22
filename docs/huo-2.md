@@ -106,7 +106,7 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 - [x] Inspect Huo-supplied context with source, scope and exclusions.
   Add reusable profiles and project memories with approval and provenance.
   STATUS.md remains authoritative. Never claim access to hidden provider prompts.
-- [ ] Fork at a message, compare answers blind and continue one branch.
+- [x] Fork at a message, compare answers blind and continue one branch.
   Reuse AO-15 judging where applicable. Independent reviewers must receive
   only the selected evidence, with separate session IDs.
 - Verify excluded notes never reach a fake provider and sibling drafts,

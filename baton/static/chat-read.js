@@ -113,6 +113,7 @@
     it.voice = own.find(one => one.voiceURI === liked.voice[lang]) || own.find(one => one.default) || own.find(one => one.lang === navigator.language) || own[0];
     draw();
     document.documentElement.toggleAttribute("data-reading", true);
+    ink(true);
     scrolled = 0;
     say(0);
   }
@@ -131,6 +132,7 @@
     if (!was) return;
     press(false, was.button);
     paint(null);
+    ink(false);
     bar.remove();
     document.documentElement.toggleAttribute("data-reading", false);
   }
@@ -138,7 +140,10 @@
 
   // ------------------------------------------------------------- where it is
   const inks = window.Highlight && CSS.highlights ? {part: new Highlight(), word: new Highlight()} : null;
-  if (inks) { inks.word.priority = 1; CSS.highlights.set("huo-read", inks.part); CSS.highlights.set("huo-read-word", inks.word); }
+  if (inks) inks.word.priority = 1;
+  function ink(on) {                       // the browser has them only while something is read
+    if (inks) for (const [name, one] of [["huo-read", inks.part], ["huo-read-word", inks.word]]) if (on) CSS.highlights.set(name, one); else CSS.highlights.delete(name);
+  }
   function range(from, to) {
     const spot = at => now.bits.findLast(one => one.from <= at) || now.bits[0], a = spot(from), b = spot(Math.max(from, to - 1)), out = document.createRange();
     if (!a || !a.node && !a.el || !now.body.isConnected) return null;

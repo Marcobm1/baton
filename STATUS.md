@@ -140,8 +140,8 @@ links:
 
 ## Log
 - 2026-12-22 (claude-code): LE-24: `learn_help.py`, `learn-help.js`, table `learn_help`, `BATON_LEARN_HELP_MODEL` and `_EFFORT`, optional `reader` in `course.yml`
+- 2026-12-22 (claude-code): tests: since #514 a PC that may not make links skipped every test, before each self-update too; now only those about links (`_skipping_symlink`)
 - 2026-12-22 (claude-code): LE-19, LE-23: `learn_reminder.py`, `learn` and `learn_at` in the notification preferences, `INTERVALS` up to 180 days
 - 2026-12-22 (claude-code): LE-20: `learn_session.py`, `routes/learn_session.py`, table `learn_sessions`, column `learn_answers.session`; tasks LE-21 to LE-23
 - 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
 - 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
-- 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`

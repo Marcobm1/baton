@@ -1383,6 +1383,31 @@ The rows of [recount.md](t3code-parity/recount.md) are in brackets.
 - **Not tried:** a real pull request merged on GitHub while its conversation is in the list.
 - Tests: `tests/test_hx91_list.py`, `tests/test_hx91_pages.py`.
 
+## HX-93 | Agents, devices and look: the last piece of the count
+
+[command-line.md](command-line.md), [devices.md](devices.md#one-that-only-looks-hx-93) and [design.md](design.md) say what each thing does.
+
+- **What is wrong with an agent** (`agent_health.py`) is asked of its own program and kept as a yes or a no: the answer has his e-mail and plan. An agent that has no such
+  command is "not known", which is not told as a problem.
+- **From a terminal**: `baton status`, `baton doctor`, `baton service` (`service.py`). The task is the one the updater already knew, so an installation made by hand is
+  recognised and not made again. A task of that name that runs another thing is not touched.
+- **A device that only looks** says so in the name its cookie signs, not in the list. Reading is let through except for a closed list, and writing is refused: a new page that only reads
+  is open to it, so one that shows the computer's own things has to be added to `CLOSED` in `devices.py`.
+- **The language of each device** (`tongue.py`): `ctx.t` and `lang` ask a context variable each time. In a route use `ctx.lang`; `ctx.settings.lang` is Huo's own, for what it writes
+  by itself. Anything kept for everybody must not have words in it.
+- **Colours**: two sets more, another by night, more contrast. All in `paper-night.css`, all read by the contrast tests.
+- **The list of programs** in Diagnostics took about ten seconds on Windows and takes 30 ms: one call for all of them (`processes.py`) and not one for each.
+- **Found on the way:** the list of conversations stayed empty wherever the message box was not drawn, so also with an agent that is not installed (since HX-08). The Git menu
+  closed by itself when the state was read again. A test of HX-90 opened its conversation only where Codex is installed: run the browser tests with the agents hidden too.
+- **Left out:** "this version is too old" for an agent (a72: Huo keeps no list of the oldest that works, and a new one is already told); a code to add a device from the terminal
+  (e37: an agent runs there as him and could give itself a session); a level between looking and everything (e24: whoever writes to an agent can have it do anything); approving each
+  device with a short code (e23: the code he shows is already asked for by him); starting with the system out of Windows (d83); an agent that looks into Huo's own
+  problems (b69: Diagnostics has the log and he can paste it, and it would hand an agent a log by itself); a file of shortcuts with conditions (b47: Settings has them all);
+  an editor of colours, his own CSS, a picture behind and transparency (d51, d52, d53, d55: each can leave text that is not read, and no test could tell).
+- **Not tried:** a real tablet that only looks, a Windows restarted with a task made by `baton service install` (it was made, read and taken away with a harmless program), and
+  an agent that is really signed out.
+- Tests: `tests/test_hx93_*.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -16,6 +16,25 @@ stays signed in as with the key.
 - Wrong codes count for the same limit as wrong keys (ten in a minute).
 - Whoever sees the QR code in those five minutes could use it. It then shows in the list, and the page says so.
 
+## One that only looks (HX-93)
+
+With "Only to look" the code is for a device that reads the conversations, the tasks and the quotas, and nothing else. It
+cannot write or press anything, nor open the files, the terminals, the settings, the notes or the tools of the computer. For
+a tablet on a shelf, or for somebody who only follows how the work goes.
+
+- The server refuses it, whatever the page shows (`may_look` in `devices.py`: reading is let through except for a list of closed
+  addresses; anything that writes is not). The page also hides what could not be pressed.
+- That it only looks is part of the name the device gets, which the signature of its cookie covers. Losing the list, or
+  putting back an old copy of it, does not make it more than it was.
+- To change it, sign it out and add it again. There is no level in between: one that can write to an agent can have the
+  agent do anything the others can.
+
+## The language of each one (HX-93)
+
+Settings → General has the language of Huo and, under it, that of this browser. The second one is only for the pages: Telegram,
+the notices and the texts of the tasks keep Huo's. It is also offered before signing in. It is a cookie (`huo_lang`), and
+`baton/tongue.py` says how the words follow who asks.
+
 ## The address
 
 Huo listens only on this computer. For the others it uses, in this order: `BATON_PUBLIC_URL`; the address that

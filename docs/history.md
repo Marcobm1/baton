@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-91: the list has Done (by itself when its pull request ends), groups, order by hand, several projects, another project for one, his moments to put off, and says when the PC is loaded
 - 2026-12-22: LE-26: Readings in Learn: he gives a paper or a post, an agent explains it with quotes checked against its text, and it stays in the log
 - 2026-12-22: HX-89: a pull request is read before there is one, texts follow his rules and the repository's template, a push can be stopped, and many changes have a tree, a search and only code
 - 2026-12-22: HX-80: Workflows: a chain of steps (agent, saved command, question to him, condition, wait) that survives a restart, asks him, and begins by hand, at a time, when called or from a new issue or pull request
@@ -1151,6 +1152,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.
 - 2026-12-22 (claude-code): HX-81: HX-81: shortcuts that can be changed, new keys, F6 between areas, Enter can start a line.
 - 2026-12-22 (claude-code): HX-75: HX-75: one settings page with search; language at once; sizes and widths of each device; log, programs, disk and charts.
+- 2026-12-22 (claude-code): HX-80: flows.py, flow_runs.py, routes/flow_steps.py, routes/flows.py, the page and its editor, kind flow and timing opened in Scheduled, docs/workflows.md, tests/test_hx80_flows.py
 - 2026-12-22 (claude-code): HX-88: `static/chat-answers.js`; `chat_queue.py`, `chat-common.js`, `agents-chat.js`; `tests/test_hx88_answers.py`
 - 2026-12-22 (claude-code): HX-87: `agents.OPENCODE_ENV`, `chat_given.folder_piece`; `tests/test_hx87_opencode_folder.py`
 - 2026-12-22 (claude-code): HX-84: `static/capture.js`, `composer-menu.js`; `tests/test_hx84_capture.py`

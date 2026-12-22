@@ -98,7 +98,8 @@ It reinstalls the development dependencies in its virtual environment if
 `pyproject.toml` changed and runs `pytest -q` before restarting. Baton gives
 failed tests one retry. If validation still fails, Baton restores the previous
 revision and leaves the server running.
-On Windows the service must be installed as the scheduled task **Baton**.
+On Windows the service must be the scheduled task **Baton**: `baton service install`
+makes it ([command line](docs/command-line.md)).
 An existing installation needs one manual pull and restart to load the updater.
 
 Set `BATON_SELF_UPDATE=0` to disable this feature. A deployment without a
@@ -609,6 +610,9 @@ All settings are environment variables (or a `.env` file); see
 
 ```
 baton serve [--host 127.0.0.1] [--port 8787]   the page
+baton status [--json]                          is it up, and the address other devices use
+baton doctor [--fix] [--json]                  what of this installation is wrong and what to do (docs/command-line.md)
+baton service install|status|restart|uninstall  start Huo with Windows
 baton index [-o INDEX.md] [--lang es]          Markdown index of all projects
 baton check STATUS.md ... [--base REF]        validate STATUS.md files (strict task map)
 baton status review [--interactive]            compare open tasks with work in other projects

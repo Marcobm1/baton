@@ -1,7 +1,7 @@
 """HX-93: `baton doctor`: what of this installation is right, what is not, and what to do about it.
 
-It only looks, at this computer: no page is asked, no program is started that was not running, and no value of
-`.env` is ever printed. `--fix` does the one thing that is safe to do by itself: give back the room the database
+It only looks, at this computer: no page on the internet is asked, nothing that was not open is left open (an agent's
+program only says its version and whether somebody is signed in), and no value of `.env` is ever printed. `--fix` does the one thing that is safe to do by itself: give back the room the database
 no longer uses. Everything else is told with the order to run.
 """
 

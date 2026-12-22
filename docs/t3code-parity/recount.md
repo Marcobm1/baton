@@ -22,6 +22,15 @@ The tables below are kept as they were counted. What was built after:
 - HX-90: a71, a102, a104, c69, c73, c74, c75, c76, c77, c80, c86, c87, c88, c89, c90, c91, c99, d47, d75, d77, d78, d79. What was left out of each is in the handoff.
 - HX-91: b4, b5, b7, b8, b13, b16, b21, b22, b29, b31, b32, b34. Left out with the reason in the handoff: b14, b66.
 - HX-92: a1, a2, a4, a10, a17, a19, a25, a27, a30, a33, a62, a63, a65, a69, a86, a88, a95, c20, c30, d20, e5. Left out with the reason in the handoff: a39, and parts of a86 and e5.
+- HX-93: a72, d50, d55 (contrast), d83, d84, e14, e24, e36, e37, e41. Left out with the reason in the handoff: b69, b47, d51, d52, d53, the transparency of d55, e23.
+
+Rows that HX-88 to HX-93 also closed without naming them above: a21, a43, a49, a54, a56, a58, a60, a61, a77, d21, d72, e26; a57 was left out in HX-88.
+
+**Still open** (HX-94), none of them asked for by Marco yet: a55 and a74 (a card from the agent: a template, a link to open), a59 (pictures and searches in the output of a
+tool), a73 (what an agent says in the middle of its work, apart), a81 (a subagent with a box of its own), c1 and c3 (letters in the launcher, order of the panel's tabs), c127
+(settings with a default for every project), d1 and d4 (more places to read a quota), d30 and d31 (variables and launch options of each agent), d40 and a98 (mark of a new model or one
+that is gone), d44 and d45 (Codex extras, OpenCode's own agents), d62 (12 or 24 hours), d73 and d74 (less work in the background on battery or locked), d81 (which chats an update
+stops), e4, e12, e28, e39 and e40 (the last three chats on the icon, what each device shows, a port of the PC on the phone, the command on PATH, devices from the terminal).
 
 ## Missing and half, most useful for Marco first
 
@@ -181,11 +190,11 @@ The order is my judgment. Row ids are table letter + position among that table's
 ## Not worth building
 
 - **More providers and agents** (d34, d36, d33, d23, d35): he uses four CLIs, all present and installed already.
-- **Theming** (b39, d50-d53, d55, d61): much surface to maintain for one owner; light and dark are enough.
+- **Theming** (b39, d51-d53, d61): much surface to maintain for one owner; four sets of colours, by day and by night, are enough (HX-93).
 - **GitLab, Bitbucket, Azure** (c42), **several GitHub accounts** (c45), **device-code sign-in** (c44): his repositories are on GitHub with one account and `gh`.
 - **Right-to-left, HEIC, password documents** (a4, a8, c27): he writes in Spanish on Windows and Android.
 - **Live Markdown composer and inline chips** (a3, a36, a13): L effort, a rewrite of the box for looks.
-- **Limited-permission devices, approval codes** (e23, e24): a single owner behind Tailscale.
+- **Approval codes** (e23): a single owner behind Tailscale. A device that only looks (e24) is there since HX-93.
 - **Welcome wizard and Labs** (b67, e46, e48): he is already set up.
 - **Thread groups and hand ordering** (b7, b8): folders, pins and search already cover it.
 

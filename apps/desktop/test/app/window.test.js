@@ -83,6 +83,8 @@ describe("the window", only, () => {
     await page.goto(`${huo.address}/?plain`);
     await until("the strip", () => page.evaluate(() => getComputedStyle(document.body).paddingTop === "34px"));
     assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement, "::before").getPropertyValue("-webkit-app-region") || getComputedStyle(document.documentElement, "::before").getPropertyValue("app-region")), "drag");
+    const colours = await page.evaluate(() => [getComputedStyle(document.documentElement, "::before").backgroundColor, getComputedStyle(document.body).backgroundColor]);
+    assert.equal(colours[0], colours[1], "it goes on with the page");
     await home();
     await new Promise((done) => setTimeout(done, 1200));
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).paddingTop), "0px");
@@ -90,11 +92,12 @@ describe("the window", only, () => {
 
   test("another site opens in the system's browser and the window stays", async () => {
     await home();
-    await page.click("#outside");
+    const press = (id) => page.evaluate((which) => document.getElementById(which).click(), id); // page.click() waits for a page that never comes
+    await press("outside");
     await until("the first", async () => (await opened()).length === 1);
-    await page.click("#new");
+    await press("new");
     await until("the second", async () => (await opened()).length === 2);
-    await page.click("#hop");
+    await press("hop");
     await until("the redirection", async () => (await opened()).length === 3);
     await page.evaluate(() => { window.open("file:///C:/Windows/System32/calc.exe"); window.open("ms-settings:"); window.open("huo-app://shell/options.html"); location.href = "huo-app://shell/options.html"; });
     await new Promise((done) => setTimeout(done, 500));
@@ -269,8 +272,7 @@ describe("the window", only, () => {
     assert.equal(kept().address, huo.address);
     await said(other.address, "Saved");
     assert.equal(kept().address, other.address);
-    await page.waitForURL(`${other.address}/login`);
-    await page.goto(`${other.address}/login?key=1`);
+    await page.waitForURL(`${other.address}/`); // signed in: a cookie is of the computer, not of the port
     await until("its feed", () => other.asked.length >= 2);
     assert.deepEqual(other.asked[0], { wait: "0" }); // from the beginning: another Huo, another count
     await said(huo.address, "Saved");

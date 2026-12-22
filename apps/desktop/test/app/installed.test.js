@@ -87,8 +87,8 @@ describe("the installed app", only, () => {
     huo.tell({ title: "Fix the login", body: "Done. 12 tests pass.", link: "/chat?thread=5", tag: "chat-5" });
     await until("the notice in Windows", () => desk("toasts", "io.github.marcobm1.huo").includes("Fix the login"), 30);
     desk("shot", path.join(SHOTS, "installed-notice.png"));
-    const entry = registry("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", "/s", "/f", "Huo", "/d");
-    assert.match(entry.stdout, new RegExp(newest.replaceAll(".", "\\.")));
+    const entry = registry("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall", "/s", "/v", "DisplayVersion");
+    assert.match(entry.stdout, new RegExp(`\\s${newest.replaceAll(".", "\\.")}\\s`));
   });
 
   test("closing it quits when he does not want it by the clock, and it can be removed", async () => {

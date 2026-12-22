@@ -9,6 +9,14 @@ const HIGHEST = 96;
 
 export const isLook = (it) => !!it && typeof it.dark === "boolean" && COLOUR.test(it.bar) && COLOUR.test(it.ink) && Number.isFinite(it.high);
 
+/** The bar for a page that says nothing of its own: its background, as the browser computes it, or null. */
+export function lookOf(background) {
+  const [, red, green, blue] = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(background) ?? [];
+  if (red === undefined) return null; // none, or see-through
+  const bar = `#${[red, green, blue].map((one) => Number(one).toString(16).padStart(2, "0")).join("")}`;
+  return { bar, dark: red * 0.299 + green * 0.587 + blue * 0.114 < 128 };
+}
+
 const SAYS = {
   hello: () => ({}),
   look: ({ dark, bar, ink, high }) =>

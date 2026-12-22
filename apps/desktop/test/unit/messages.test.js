@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countNow, readMessage, shellState } from "../../src/messages.js";
+import { countNow, lookOf, readMessage, shellState } from "../../src/messages.js";
 
 const said = (what) => readMessage(JSON.stringify(what));
+
+test("a page that says nothing of its bar: its background is the bar's", () => {
+  assert.deepEqual(lookOf("rgb(251, 248, 241)"), { bar: "#fbf8f1", dark: false });
+  assert.deepEqual(lookOf("rgb(9, 21, 20)"), { bar: "#091514", dark: true });
+  for (const none of ["rgba(0, 0, 0, 0)", "rgba(9, 21, 20, 0.5)", "color(srgb 0.1 0.2 0.3)", "", undefined]) assert.equal(lookOf(none), null);
+});
 
 test("the messages of the contract, checked", () => {
   assert.deepEqual(said({ do: "hello" }), { do: "hello" });

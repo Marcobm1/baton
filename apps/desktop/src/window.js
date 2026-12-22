@@ -6,12 +6,14 @@ import { inside, readLink, samePage } from "./address.js";
 import { SMALLEST, fit } from "./bounds.js";
 import { stale } from "./history.js";
 import { keyAction, nextZoom } from "./keys.js";
+import { lookOf } from "./messages.js";
 import { OWN, ownLook, ownPage } from "./own-pages.js";
 
 const HERE = import.meta.dirname;
 export const ICON = path.join(HERE, "../assets/icon.ico");
 const LOOK_AGAIN = 3000; // while the window is in sight
 const LOOK_AGAIN_HIDDEN = 30000;
+const COMING = "coming"; // the strip of a page with no bar, before it has a key
 
 /** No page gets more than this, in any window. */
 export const PAGE = {
@@ -178,7 +180,7 @@ export class MainWindow {
     });
     contents.on("did-finish-load", () => {
       const page = this.#page;
-      setTimeout(() => page === this.#page && this.#ownBar(), 800);
+      setTimeout(() => page === this.#page && this.#ownBar().catch((error) => this.log("page: no strip", error.name)), 800);
     });
     contents.on("did-fail-load", (_event, code, name, url, isMainFrame) => {
       if (!isMainFrame || code === -3) return; // -3: another one took its place
@@ -250,7 +252,7 @@ export class MainWindow {
   /** What a page says of its colours. */
   look(look) {
     this.#spoke = true;
-    if (this.#strip) {
+    if (this.#strip && this.#strip !== COMING) {
       this.win.webContents.removeInsertedCSS(this.#strip).catch((error) => this.log("page: its strip stays", error.name));
       this.#strip = null;
     }
@@ -272,12 +274,17 @@ export class MainWindow {
     const contents = this.win.webContents;
     if (!inside(contents.getURL(), this.address())) return;
     const high = 34;
-    this.#strip = "…"; // on its way
-    this.paint({ ...this.#look, high });
+    this.#strip = COMING;
+    const page = this.#page;
+    const code = "getComputedStyle(document.body).backgroundColor";
+    const seen = lookOf(await contents.executeJavaScriptInIsolatedWorld(1000, [{ code }]));
+    if (!this.win || this.#spoke || page !== this.#page) return;
+    this.paint({ ...(seen ? { ...ownLook(seen.dark), bar: seen.bar } : this.#look), high });
     const key = await contents.insertCSS(
       `html::before { content: ""; position: fixed; inset: 0 0 auto 0; height: ${high}px; z-index: 2147483647; background: ${this.#look.bar}; -webkit-app-region: drag; }
        body { padding-top: ${high}px !important; }`,
     );
+    if (page !== this.#page) return; // it went with its page
     if (this.#spoke) await contents.removeInsertedCSS(key);
     else this.#strip = key;
   }

@@ -1365,7 +1365,11 @@ SOFTWARE.
       // moves aside to be back in its place (HX-82).
       held = window.HuoMenu && window.HuoMenu.of(listEl) || listEl.querySelector(".is-swiping") || L.dragging() ? threads || [] : null;
       if (held) return;
+      // The row he is on with the keyboard is made again too: without this his next key would go to the page.
+      var on = document.activeElement, row = listEl.contains(on) && on.closest(".thread-item");
       draw(threads);
+      var same = row && on.classList[0] && listEl.querySelector('.thread-item[data-thread-id="' + CSS.escape(row.dataset.threadId) + '"][data-zone="' + CSS.escape(row.dataset.zone) + '"] .' + CSS.escape(on.classList[0]));
+      if (same) same.focus({ preventScroll: true });
       drawnAs = now;
       listEl.scrollTop = scroll;
       markToggle();

@@ -103,6 +103,22 @@ def test_f6_goes_from_one_part_to_the_next(chromium, server, tab):  # noqa: F811
     assert tab.faults == []
 
 
+def test_the_list_drawn_again_keeps_the_row_he_is_on(chromium, server, tab):  # noqa: F811
+    _, expect = chromium
+    base, history = server
+    first = _threads(history, 2)[0]
+    tab.goto(f"{base}/chat?agent=codex&thread={first}")
+    mine = tab.locator(f'.thread-item[data-thread-id="{first}"] .thread-link')
+    expect(tab.locator(".thread-item")).to_have_count(2)
+    mine.focus()
+    late = history.create_thread(agent="codex", model="gpt-6.2-astra", effort="low", folder_key="scratch", title="Nueva")["id"]
+    history.append_message(late, "user", "x")
+    tab.evaluate("document.dispatchEvent(new Event('baton-threads-changed'))")
+    expect(tab.locator(".thread-item")).to_have_count(3)
+    expect(mine).to_be_focused()
+    assert tab.faults == []
+
+
 def test_enter_can_start_a_line(chromium, server, tab):  # noqa: F811
     _, expect = chromium
     base, _history = server

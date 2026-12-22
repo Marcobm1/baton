@@ -154,8 +154,9 @@ def take(found: list[Path], upload_dir: Path) -> list[Path]:
 
 
 # ------------------------------------------------------------------ the end
-def folders_of(messages: Iterable[dict[str, Any]]) -> set[str]:
-    return {f["at"].split("/")[0] for m in messages for f in m.get("files") or []}
+def folders_of(messages: Iterable[dict[str, Any]]) -> list[str]:
+    """The folders of these messages' files, the oldest first."""
+    return list(dict.fromkeys(f["at"].split("/")[0] for m in messages for f in m.get("files") or []))
 
 
 def forget(data_dir: Path, folders: Iterable[str]) -> None:

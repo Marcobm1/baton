@@ -159,7 +159,8 @@ models (`local-*`) only**:
 
 - **Hardened container (`baton/sandbox.py`):** Baton runs
   `docker run --rm -i --init --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=256 --memory=4g --add-host=host.docker.internal:host-gateway`
-  mounting **only** the canonical chosen folder at `/workspace`. No Baton data,
+  mounting **only** the canonical chosen folder at `/workspace` and, since HX-86,
+  read-only at `/uploads`, what the owner attached to that conversation. No other Baton data,
   no Docker socket, no host profile, and no host secrets (`GITHUB_TOKEN`,
   `BATON_*`, etc.) enter the container.
 - **Local models only (zero credentials):** `sandbox_opencode_config()` maps
@@ -276,6 +277,7 @@ baton sandbox-login gemini
 - **Hardened runtime (`sandbox_agent_docker_command()`):**
   `docker run --rm -i --init --cap-drop=ALL --security-opt=no-new-privileges:true --pids-limit=256 --memory=4g`,
   bind-mounting **only** the canonical selected workspace folder at `/workspace`
+  and what he attached to the conversation, read-only, at `/uploads/<chat>` (HX-86)
   plus that single agent's auth volume. No Windows/host home directory, no
   sibling repos, no `.baton` data, no Docker socket, and no host secrets
   (`GITHUB_TOKEN`, `BATON_*`, `ANTHROPIC_API_KEY`, etc.).

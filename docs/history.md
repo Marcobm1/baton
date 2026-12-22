@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-59: Huo itself tells him, also closed: encrypted for each device; a sound, the count on the icon; the PC stays awake for chats
 - 2026-12-22: HX-73: /quotas says what each agent and model spent in 24 h, 7, 30, 90 days or everything kept, with a chart, what the API would charge and what the cache saved; the history stays after the CLIs delete their logs
 - 2026-12-22: HX-58: the list: put off until a time, several at once, states with words, projects that stay first, a glance, the last ones with Alt, its width
 - 2026-12-22: HX-61: what each subagent of Claude or Codex says and does is apart from the conversation, with a strip, a panel tab and Stop
@@ -1093,6 +1094,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-56: `file_views.py`, `workbench-views.js`, `frame.js`
 - 2026-12-22 (claude-code): HX-73: usage.py, usage_history.py, usage_prices.py, usage_page.py, _usage.html, usage.js; docs/usage.md
 - 2026-12-22 (claude-code): HX-61: Subagents each apart in the chat (HX-61)
 - 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`

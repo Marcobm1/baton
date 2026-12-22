@@ -144,8 +144,10 @@ def chat_server(tmp_path, monkeypatch):
 
 
 # A button halfway through its fade has a contrast of its own; what counts is how it stays.
-AT_REST = """() => Promise.all(document.getAnimations()
-    .filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => {})))"""
+# Two frames first: a fade that a change of the page has just asked for is not in the list yet.
+AT_REST = """async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    await Promise.all(document.getAnimations()
+    .filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => {}))); }"""
 
 
 def contrast_failures(page, state):

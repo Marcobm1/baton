@@ -1306,8 +1306,8 @@ the arrows (`HuoGrip`, instead of HX-88's corner, which only a mouse had). Keys 
 
 **Not tried:** a real agent, the real GitHub, a real `npm install`, a phone, and a disk that is disconnected in the middle of a run.
 
-- Tests: `tests/test_hx90_*.py`. `test_hx90_rules.py` has the refusals and `test_hx90_cleaning.py` those of use and of the worktrees of tasks. Each check was
-  taken out by hand once, and a test failed each time.
+- Tests: `tests/test_hx90_*.py`. `test_hx90_rules.py` has the refusals and `test_hx90_cleaning.py` those of use and of the worktrees of tasks. Each check of a
+  copy was taken out once, one by one, and a test failed each time.
 
 ## Update protocol
 

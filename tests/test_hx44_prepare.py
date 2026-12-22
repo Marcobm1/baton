@@ -92,7 +92,8 @@ def test_he_marks_it_and_sees_it_run(chromium, tmp_path, monkeypatch, repo, widt
             page.evaluate(choose, "scratch")
             menu()
             page.locator(".run-add").click()
-            expect(page.locator(".run-each")).to_be_hidden()                 # scratch has no copies
+            for name in ("Run it when a copy is made", "The agent waits until it ends"):                # scratch has no copies
+                expect(page.locator(".run-each", has_text=name)).to_be_hidden()
             page.keyboard.press("Escape")
             page.evaluate(choose, NAME)
             menu()

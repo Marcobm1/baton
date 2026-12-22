@@ -21,7 +21,7 @@ Otherwise a line says it was cut, with a button to go on. It stays for him when
 
 A container that is not ready (Docker takes a while after the PC starts) is waited for, `READY_IN` at most.
 
-It also does what he may turn on in Computers: going on by itself once a usage limit resets, and
+It also does what he may turn on in Machines: going on by itself once a usage limit resets, and
 compacting a long conversation before its cache goes cold. An approval is never answered here.
 """
 

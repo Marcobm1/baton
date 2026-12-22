@@ -124,7 +124,7 @@ def test_one_that_waits_for_him_says_why_and_goes_on_when_he_says(chromium, tmp_
             here = page.url
         with _huo(tmp_path, monkeypatch, port) as ctx:
             card = page.locator(".kept-cut")
-            expect(card).to_contain_text("off in Computers", timeout=30000)
+            expect(card).to_contain_text("off in Machines", timeout=30000)
             page.goto(here)
             expect(card).to_contain_text("this turn was cut")
             expect(page.locator(".cc-queue-item")).to_contain_text("and then this")

@@ -28,7 +28,7 @@ reads the whole conversation again at full price. Huo closes an idle agent after
   warm), never a time for the page to compare with its own clock: a phone whose
   clock is off would show the chip at the wrong moment. The page sets one timer
   from `left_s` and checks again when it becomes visible.
-- **Never automatic.** *Compact first* starts the agent again if the chat was
+- **Never automatic** unless he turns that on ([chat-goes-on.md](chat-goes-on.md)). *Compact first* starts the agent again if the chat was
   closed, runs the agent's own compaction, then queues the draft so it goes right
   after (the same path as GN-166's "Compact first, then send"). *Keep* sends the
   draft exactly as written and does not ask the 80 % question on top. Plain Send

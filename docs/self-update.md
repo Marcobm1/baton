@@ -16,7 +16,8 @@ total. The task log records each retry.
 Before changing files the updater reserves
 the local queue under the same lock used to submit and dispatch tasks. It
 checks both persisted tasks and active workers, including cleanup after a
-merge, and running Town Hall sessions ([GN-91](townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
+merge, running Town Hall sessions ([GN-91](townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02))
+and agents at work in a chat ([HX-76](chat-goes-on.md)).
 A local task or Town Hall session submitted during validation receives HTTP 503
 and can be retried. Cloud tasks execute independently on GitHub.
 

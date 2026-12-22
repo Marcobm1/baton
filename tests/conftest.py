@@ -50,10 +50,11 @@ def _no_task_journal(monkeypatch):
 def _no_real_global_instructions(monkeypatch, tmp_path_factory):
     # SL: Apply on a global shift-left rule writes ~/.claude/CLAUDE.md and its siblings.
     # No test may ever reach the owner's real files: the home folder is a fresh one.
-    from baton import shift_left
+    from baton import chat_skills, shift_left
 
     home = tmp_path_factory.mktemp("shift-left-home")
     monkeypatch.setattr(shift_left, "default_home", lambda: home)
+    monkeypatch.setattr(chat_skills, "home", lambda: home)
 
 
 @pytest.fixture(autouse=True)
@@ -246,6 +247,16 @@ def _host_gemini_cli_hidden(monkeypatch):
 
     monkeypatch.setattr(deps, "fetch_gemini_quota",
                         lambda data_dir, *args, **kwargs: (False, "no Gemini CLI in tests"))
+
+
+@pytest.fixture(autouse=True)
+def _host_agents_hidden_from_conversations(monkeypatch):
+    # HX-92: a conversation that a test opens without giving it a pretend agent started the host's
+    # signed-in one, and spent his quota. As on a computer with none; a pretend one is given as always.
+    from baton import agent_chat, chat_claude, chat_codex
+
+    for module, find in ((agent_chat, "find_opencode"), (agent_chat, "find_agy"), (chat_claude, "find_claude"), (chat_codex, "find_codex")):
+        monkeypatch.setattr(module, find, lambda: None)
 
 
 @pytest.fixture(autouse=True)

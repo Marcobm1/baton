@@ -17,7 +17,7 @@
       if (!panel) ({panel} = await import(url));
       panel.asked = what || null;
       panel.build(where);
-      panel.show(tab);
+      if (typeof tab === "function") { panel.show(panel.active); tab(panel); } else panel.show(tab);
     } catch (error) {
       console.warn("Side panel failed to load:", error?.name);
       window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
@@ -70,14 +70,36 @@
       else { look(); if (panel && moved) panel.refresh(true); }
     }, wait);
   }
+  // HX-89: when he asks for it, a turn that changed files opens Changes on it. Never over another tab, nor over
+  // the conversation where the panel is a sheet; and the keyboard stays where it was.
+  document.addEventListener("huo:turn-over", async event => {
+    if (!("opens" in button.dataset) || !wide() || isOpen() || !where()) return;
+    try {
+      const response = await fetch("/api/workbench/changes?" + new URLSearchParams({folder: where(), scope: "turn", thread: event.detail || ""}), {credentials: "same-origin", cache: "no-store"});
+      if (response.ok && (await response.json()).count && !isOpen() && wide()) open("changes", {latest: true});
+    } catch { /* silent: the button still opens it */ }
+  });
   folder.addEventListener("change", () => changed(0));
   document.addEventListener("huo:folder", event => changed(event.detail?.wait ?? 0));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) changed(400); });
   changed(300);
   try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
   // HX-81: the tab in front, from the keyboard: close it, bring the last one back, the whole width.
-  window.HuoPanel = {open, can: what => isOpen() && !!panel && (what === "tab_back" ? panel.closed.length > 0 : what === "tab_close" ? !!panel.active : true),
+  window.HuoPanel = {open, attached: file => open(p => p.attached(file)), outside: (path, line) => open(p => p.outside(path, line)), can: what => isOpen() && !!panel && (what === "tab_back" ? panel.closed.length > 0 : what === "tab_close" ? !!panel.active : true),
     act: what => { if (what === "tab_close") panel.drop(panel.active); else if (what === "tab_back") panel.pick(panel.closed.pop()); else panel.maximize(); }};
+
+  // HX-89: the pull request in sight: the one open in the panel, the one the conversation follows, or its branch's.
+  window.HuoPullLink = async () => {
+    const strings = JSON.parse(document.getElementById("wb-strings").textContent), seen = panel && isOpen() && panel.active === "pulls" && window.HuoPullSeen?.();
+    let url = seen || window.HuoPullFollowed?.();
+    if (!url) {
+      try {
+        const response = await fetch("/api/workbench/git?" + new URLSearchParams({folder: where()}), {credentials: "same-origin", cache: "no-store"});
+        url = response.ok && (await response.json()).pull?.url;
+      } catch { /* silent: said below, as when there is none */ }
+    }
+    if (url) window.BatonNotify.copyAndTell(url); else window.BatonNotify.toast(strings.wb_pull_none, {kind: "info"});
+  };
 
   // HX-65: the branches, from any button marked for it. Their file loads the first time.
   // Asked from the keyboard or "/", the button may be folded: it opens at one that is seen.

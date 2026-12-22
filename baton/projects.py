@@ -25,7 +25,8 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from . import agent_prefs, chat_copies, db, workbench
+from . import agent_prefs, chat_copies, db, own_settings, workbench
+from .agents import repo_key
 from .chat_rules import LEVELS
 from .config import Settings, work_folder_slug
 from .folder_changes import SKIP_DIRS
@@ -34,7 +35,7 @@ from .worktree import _origin_url_from_git_config, _remote_repo
 
 LOCAL = "_local/"
 PINNED = "pinned_projects"           # HX-58: the ones that go first, in the `meta` table
-MAX_ADDED, MAX_NAME, MAX_PINNED = 200, 60, 50
+MAX_ADDED, MAX_NAME, MAX_PINNED, MAX_WORDS = 200, 60, 50, 400
 MAX_SHOWN = 500                      # folders of one directory
 MODES = ("confirm", "host", "full")
 PLACES = ("folder", "copy")
@@ -76,8 +77,8 @@ def _read(raw: str) -> dict[str, Any]:
 def rows(data_dir: Path) -> dict[str, dict[str, Any]]:
     """What he decided about each project, by its key."""
     with db.connect(data_dir) as conn:
-        return {r["key"]: {"key": r["key"], "path": r["path"], "name": r["name"], "icon": _read(r["icon"]), "start": _read(r["start"]),
-                           "prefix": r["prefix"], "sparse": r["sparse"], "hidden": bool(r["hidden"]), "follow": bool(r["follow"])}
+        return {r["key"]: {"key": r["key"], "path": r["path"], "name": r["name"], "icon": _read(r["icon"]), "start": _read(r["start"]), "texts": _read(r["texts"]),
+                           "prefix": r["prefix"], "sparse": r["sparse"], "hidden": bool(r["hidden"]), "follow": bool(r["follow"]), "words": r["words"]}
                 for r in conn.execute("SELECT * FROM own_projects ORDER BY added_at, key")}
 
 
@@ -330,6 +331,16 @@ def sparse(raw: Any) -> str:
     return "\n".join(lines)
 
 
+def words(raw: Any) -> str:
+    """The names dictation spells as he does in it, in one line. They are a hint of spelling for the model that listens."""
+    return " ".join("".join(c if c.isprintable() else " " for c in str(raw or "")).split())[:MAX_WORDS]
+
+
+def said(data_dir: Path, folder_key: str) -> str:
+    """Those words, for a conversation in the project or in a copy of it."""
+    return rows(data_dir).get(repo_key(folder_key), {}).get("words", "") if folder_key else ""
+
+
 def start(raw: Any) -> dict[str, str]:
     """What a new conversation starts with, checked. A value left out is his usual."""
     if not isinstance(raw, dict) or not all(isinstance(raw.get(k, ""), str) for k in START):
@@ -341,6 +352,14 @@ def start(raw: Any) -> dict[str, str]:
     model = model if agent else ""
     found = {"agent": agent, "model": model, "effort": effort if model else "", "mode": mode, "asks": asks if mode != "full" else "", "place": where}
     return {k: v for k, v in found.items() if v}
+
+
+def texts(raw: Any) -> dict[str, str]:
+    """HX-89: how the commits and pull requests of this project are written, checked; what is left out is as in general."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("rules", ""), str) or raw.get("conventional", "") not in ("", "on", "off"):
+        raise ProjectError("asked", 400)
+    rules = own_settings.SETTINGS["git_rules"].read(raw.get("rules", ""))
+    return {k: v for k, v in (("rules", rules), ("conventional", raw.get("conventional", ""))) if v}
 
 
 def freer(new: dict[str, str], old: dict[str, str], usual: str) -> list[str]:

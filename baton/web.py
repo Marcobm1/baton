@@ -42,6 +42,7 @@ from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
 from .devices import Devices
 from .docker_watch import DockerWatch
+from .elsewhere import Elsewhere
 from .flow_runs import Flows, needs_items
 from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
@@ -78,6 +79,7 @@ from .reach import Reach
 from .routes import AppContext, register_routes
 from .routes import flow_steps as flow_steps_routes
 from .voice import Voice
+from .routes import chat_list as chat_list_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
@@ -676,6 +678,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         namer=Namer(chat_history, settings.data_dir, lambda: notifier.plain.queue, notifier.plain.skip_reason),
         checkpoints=checkpoints,
         git_lines=lines,
+        elsewhere=Elsewhere(settings.data_dir),
         terminals=terminals,
         web_views=web_views,
         townhall=townhall_svc,
@@ -788,6 +791,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     pruned = {"at": -86400.0}
 
     ticking = threading.Lock()
+    ended = chat_list_routes.Ended(ctx)
 
     def _quota_tick():
         with ticking:       # one at a time: a slow one is over before the next begins
@@ -822,6 +826,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
         steps.run("followed pull requests", lambda: pull_watch_routes.tick(ctx))       # HX-67
+        steps.run("conversations whose pull request ended", ended.tick)                  # HX-91
         steps.run("dictation", ctx.voice.tidy)                                           # HX-64
         steps.run("projects that follow GitHub", lambda: chat_projects_routes.tick(ctx))
         steps.run("Town Hall orchestration", orchestration.tick)

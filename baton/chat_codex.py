@@ -54,9 +54,9 @@ from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_helpers import Helpers
-from .chat_context import ContextState
+from .chat_context import ContextState, codex_parts
 from .chat_plan import PlanState
-from .chat_queue import PromptQueue
+from .chat_queue import PromptQueue, QueueError
 from .mcp_servers import NONE, Given
 from .ping import find_codex
 from .sandbox import stop_container
@@ -401,18 +401,24 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             if self.busy:
                 raise ChatError("ag_err_busy")
             self.busy = True
+            self._new_turn()
             self.last_active = time.time()
             if not self._title:
                 self._title = " ".join((note or text).split())[:100]
         self.emit("user", text=text, note=note or text, **flags)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
+    def _new_turn(self) -> None:
+        self._cancelled = False
+
     def _turn(self, text: str) -> None:
         self._turn_done.clear()
         self._saw_delta = False
-        self._cancelled = False
         self._turn_id = ""
         try:
+            if self._cancelled:             # his Stop came while the picture of the files was taken
+                self.emit("done", reason="cancelled")
+                return
             cwd, _sandbox_mode, approval = self._policy()
             params: dict[str, Any] = {
                 "threadId": self.session_id,
@@ -434,6 +440,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             res = self.client.request("turn/start", params, START_TIMEOUT)
             turn = res.get("turn") if isinstance(res.get("turn"), dict) else {}
             self._turn_id = str(turn.get("id") or res.get("turnId") or "")
+            if self._cancelled:             # and before the turn had a name to stop it by
+                self.cancel()
             if not self._turn_done.wait(self.turn_timeout):
                 if self.alive:
                     self.cancel()
@@ -457,7 +465,6 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         `turn/started`, a `contextCompaction` item, `turn/completed`."""
         self._turn_done.clear()
         self._saw_delta = False
-        self._cancelled = False
         self._turn_id = ""
         try:
             self.client.request("thread/compact/start", {"threadId": self.session_id}, START_TIMEOUT)
@@ -472,14 +479,14 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self._compact_end(cancelled=self._cancelled)
             self._finish_turn()
 
-    def steer(self, text: str) -> bool:
-        """Add `text` to the running turn (`turn/steer`), so "Send now" does not lose it."""
-        turn_id = self._turn_id
+    def steer(self, text: str, child: str = "") -> bool:
+        """Add `text` to the running turn (`turn/steer`), so "Send now" does not lose it. `child`: to a subagent's."""
+        turn_id = str(self.helpers.get(child, {}).get("turn_id") or "") if child else self._turn_id
         if not (self.client and self.busy and turn_id):
             return False
         try:
             self.client.request("turn/steer", {
-                "threadId": self.session_id,
+                "threadId": child or self.session_id,
                 "expectedTurnId": turn_id,
                 "input": [{"type": "text", "text": text}],
             }, STEER_TIMEOUT)
@@ -566,12 +573,14 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             turn = params.get("turn") if isinstance(params.get("turn"), dict) else {}
             if not self._turn_id:
                 self._turn_id = str(turn.get("id") or "")
+                if self._cancelled:         # stopped before it had a name
+                    self.cancel()
         elif method == "thread/tokenUsage/updated":
             # {tokenUsage: {last: {totalTokens, ...}, total, modelContextWindow}}: `last` is
             # the latest request, which is what the context holds now.
             usage = params.get("tokenUsage") if isinstance(params.get("tokenUsage"), dict) else {}
             last = usage.get("last") if isinstance(usage.get("last"), dict) else {}
-            self.set_context(last.get("totalTokens"), usage.get("modelContextWindow"))
+            self.set_context(last.get("totalTokens"), usage.get("modelContextWindow"), codex_parts(last))
         elif method == "mcpServer/startupStatus/updated":
             name = str(params.get("name") or "")
             if params.get("status") == "failed" and name in self.servers.names and name not in self._servers_told:
@@ -804,7 +813,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
 
         perm = Permission(
             id=secrets.token_urlsafe(16), rpc_id=rid, allow="accept", deny="decline",
-            expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask),
+            expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask), child=child,
         )
         perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
         perm.timer.daemon = True
@@ -857,7 +866,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self.client.respond(rid, {"action": "accept", "content": {}})
             return
         perm = Permission(id=secrets.token_urlsafe(16), rpc_id=rid, allow="accept", deny="decline",
-                          expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask))
+                          expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask), child=child)
         perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
         perm.timer.daemon = True
         given = meta.get("tool_params")
@@ -875,6 +884,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             perm = self.pending.pop(permission_id, None)
             if perm is None:
                 return False
+            note = " ".join(str(note or "").split())[:500]
             if why == "cancelled":
                 decision = "cancel"
             elif allow:
@@ -882,13 +892,23 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 decision, why = "accept", "allowed"
             else:
                 decision, why = "decline", (why or "denied")
+            note = note if why == "denied" else ""
             self.last_active = time.time()
             # Record before answering Codex (GN-77): otherwise `turn/completed` can
             # reach `_finish_turn()` before `permission_done` is in `events`.
-            self.emit("permission_done", id=permission_id, outcome=why)
+            self.emit("permission_done", id=permission_id, outcome=why, **({"note": note} if note else {}))
             self.helpers_answered()
         if perm.timer:
             perm.timer.cancel()
+        if note:
+            # HX-92: Codex's answer has no room for a reason. It goes into the turn that asked, before the answer lets it
+            # go on; if that turn does not take it, it waits as his next message.
+            said = f"The user denied what you just asked permission for. The user's note: {note}"
+            if not self.steer(said, perm.child) and not (perm.child and self.steer(said)):
+                try:
+                    self.submit(said, note=note)
+                except QueueError as exc:
+                    _log.warning("The note of a denial did not reach Codex (%s)", exc.key)
         if self.client and permission_id in self._server_asks:
             self._server_asks.discard(permission_id)
             self.client.respond(perm.rpc_id, {"action": decision, **({"content": {}} if decision == "accept" else {})})      # never `persist`

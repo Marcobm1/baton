@@ -58,7 +58,7 @@ from . import chat_fork, chat_questions, claude_own, worker_requests
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_helpers import Helpers
-from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
+from .chat_context import COMPACT_COMMAND, ContextState, claude_parts, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .chat_rules import ASK, Ask, Asks, site
@@ -360,6 +360,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self.web: Any = None            # HX-70: the page of the web view the owner lets it use (web_agent.Driver)
         self._servers: dict[str, dict] = {}             # HX-69: the ones Claude Code was told of, as it takes them
         self._servers_lock = threading.Lock()
+        self._going = threading.Lock()
         self._servers_ready = threading.Event()
         self._servers_ready.set()
 
@@ -552,31 +553,37 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             if self.busy:
                 raise ChatError("ag_err_busy")
             self.busy = True
+            self._new_turn()
             self.last_active = time.time()
             if not self._title:
                 self._title = " ".join((note or text).split())[:100]
         self.emit("user", text=text, note=note or text, **flags)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
+    def _new_turn(self) -> None:
+        self._cancelled = False
+
     def _turn(self, text: str) -> None:
         self._turn_done.clear()
         self._saw_text = False
-        self._cancelled = False
         self._cut_for_steer = False
         with self.cond:
             self._steering.clear()
             self._turn_open = True
         try:
             self._wait_for_servers()
-            if self._cancelled:
+            with self._going:           # his Stop comes before this message, and it does not go, or after it, and cuts it
+                stopped = self._cancelled
+                if not stopped:
+                    self.client.send({
+                        "type": "user",
+                        "message": {"role": "user", "content": [{"type": "text", "text": text}]},
+                        "parent_tool_use_id": None,
+                        "session_id": self.session_id or "",
+                    })
+            if stopped:
                 self.emit("done", reason="cancelled")
                 return
-            self.client.send({
-                "type": "user",
-                "message": {"role": "user", "content": [{"type": "text", "text": text}]},
-                "parent_tool_use_id": None,
-                "session_id": self.session_id or "",
-            })
             if not self._turn_done.wait(self.turn_timeout):
                 if self.alive:
                     self.cancel()
@@ -754,7 +761,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
 
     def cancel(self) -> None:
         if self.client and self.busy:
-            self._cancelled = True
+            with self._going:
+                self._cancelled = True
             self._resolve_all("cancelled")
             # Stop means stop: a message slipped in but not taken yet must not run after it.
             with self.cond:
@@ -840,7 +848,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 # context): what it read and wrote is what the context holds now.
                 used = claude_request_tokens(message.get("usage"))
                 if used:
-                    self.set_context(used)
+                    self.set_context(used, parts=claude_parts(message.get("usage")))
                     self.note_cache(message.get("usage"))      # TL-20: how long its cache lives
                 say = self._live.finish
             else:
@@ -1172,7 +1180,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.last_active = time.time()
             # Record before answering Claude (GN-77): otherwise its `result` can
             # reach `_finish_turn()` before `permission_done` is in `events`.
-            self.emit("permission_done", id=permission_id, outcome=why)
+            self.emit("permission_done", id=permission_id, outcome=why, **({"note": note} if note and why == "denied" else {}))
             self.helpers_answered()
         if perm.timer:
             perm.timer.cancel()

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from baton import chat_copies, copy_rules, db, git_actions, own_settings
+from baton.chat_history import ChatHistory
 from baton.copy_rules import Stay
 from baton.workbench import WorkbenchError
 from test_hx21_git_actions import _git, his  # noqa: F401
@@ -321,7 +322,7 @@ def test_every_rule_is_off_until_he_turns_it_on(data):
 def test_each_rule_says_which_copies_it_is_about(copy, data, repo):
     now = time.time() + 3 * DAY
     said = lambda on, now=now, pull="", **who: copy_rules.rule(copy, {**NOBODY, **who}, on, now, lambda: pull)  # noqa: E731
-    open_, away = {"id": "a", "archived_at": 0, "pinned_at": 0, "snoozed_until": 0}, {"id": "b", "archived_at": 5, "pinned_at": 0, "snoozed_until": 0}
+    open_, away = {"id": "a", "away": 0, "held": 0}, {"id": "b", "away": 1, "held": 0}
     everything = {"clean_merged": True, "clean_own": True, "clean_closed": True, "clean_quiet": 7}
     assert said({}) == "" and said({"clean_merged": True}) == "" and said({"clean_merged": True}, pull="open") == ""
     assert said({"clean_merged": True}, pull="merged") == "merged" and said({"clean_merged": True}, pull="closed") == "closed_pull"
@@ -330,13 +331,25 @@ def test_each_rule_says_which_copies_it_is_about(copy, data, repo):
     assert said({"clean_quiet": 7}) == "" and said({"clean_quiet": 2}) == "quiet" and said({"clean_quiet": 2}, used=now - DAY) == ""
     # Nothing used in the last day, whatever the rule: the one just made has no conversation and no commits yet.
     assert said(everything, now=time.time() + 3600) == "" and said(everything, used=now - 3600) == ""
-    # One he pinned or put off waits for him.
-    for held in ({"pinned_at": 5}, {"snoozed_until": now + 99}):
-        with pytest.raises(Stay, match="held"):
-            said(everything, threads=[{**open_, **held}])
+    with pytest.raises(Stay, match="held"):
+        said(everything, threads=[away, {**open_, "held": 1}])
     _commit(copy["path"])
     _git(copy["path"], "push", "-q", "origin", "HEAD")
     assert said({"clean_own": True}) == ""
+
+
+def test_what_the_list_says_of_its_conversations(copy, data):
+    history = ChatHistory(data)
+    one = history.create_thread(agent="codex", folder_key=copy["key"], folder_label="x")["id"]
+
+    def how(**place):
+        history.set_place(one, **place)
+        told = copy_rules.about(data, copy)["threads"][0]
+        return bool(told["away"]), bool(told["held"])
+    assert how(pinned=True) == (False, True) and how(pinned=False) == (False, False)
+    assert how(snoozed_until=time.time() + 99) == (False, True)
+    assert how(done=True) == (True, False) and how(done=False, stays=True) == (False, True)          # taken back from Done: he keeps it
+    assert how(archived=True) == (True, False) and how(archived=False, stays=False) == (False, False)
 
 
 def test_a_copy_whose_facts_cannot_be_read_stays_and_the_others_go_on(data, repo):
@@ -370,7 +383,7 @@ def test_a_run_deletes_what_a_rule_says_and_tells_the_rest(data, repo):
         asked.append(copy["id"])
         if copy["id"] == copies["used"]["id"]:
             raise Stay("terminal")
-    facts = lambda copy: {"threads": [] if copy["id"] != copies["none"]["id"] else [{"id": "t", "archived_at": 0, "pinned_at": 0, "snoozed_until": 0}], "used": 0.0}  # noqa: E731
+    facts = lambda copy: {"threads": [] if copy["id"] != copies["none"]["id"] else [{"id": "t", "away": 0, "held": 0}], "used": 0.0}  # noqa: E731
     clean = copy_rules.Cleaner(data, used=used, facts=facts, pull=lambda copy: "")
     own_settings.put(data, "clean_closed", "on")
     later = time.time() + 2 * DAY

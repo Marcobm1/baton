@@ -23,7 +23,8 @@ choice, 2026-11-30). No tool of Huo's is offered to a CLI agent, so nothing new
 can call into Huo; the block is text the owner reads, and only his press acts.
 
 The block never chooses the agent, the model or the permissions. Huo suggests
-an agent and model from the ranking and the quota (`suggest`); the owner may
+an agent and model from the ranking and the quota (`suggest`), or the one the
+owner named in his message ("@haiku:claude-code", HX-92, `mentions`); he may
 pick another on the page. A chat in Confirm (in its container or on this
 computer) only gets a worker that is not broader than itself: an agent whose
 work Claude Code reviews (OpenCode, the local AI), never one with full
@@ -52,6 +53,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import chat_steps, db
+from .chat_history import written_by
 from .agents import FOLDER_PREFIX, REVIEWED_AGENTS
 from .claude_live import grown
 
@@ -287,6 +289,39 @@ def within(choices: list[dict[str, Any]], is_confined: bool) -> list[dict[str, A
     if not is_confined:
         return list(choices)
     return [c for c in choices if c.get("agent") in REVIEWED_AGENTS]
+
+
+# HX-92: a model he names in a message to have part of it done there. The agent goes last: some models have a ":".
+_MENTION = re.compile(r"(?<!\S)@([\w./:+\[\]-]{1,120}):(claude-code|codex|gemini|opencode|local)(?![\w/-]|:\w)")
+TOLD = ("(The owner wants the part he gives to {names} done by that model, as a worker. Ask for it with a worker-request "
+        "block, one for each, that has {these} in its \"what\". Huo starts it with that model when he approves.)")
+
+
+def mention(agent: str, model: str) -> str:
+    return f"@{model or 'default'}:{agent}"
+
+
+def mentions(text: str) -> list[dict[str, str]]:
+    """The models that a text names, in order and once each."""
+    found = dict.fromkeys((m[2], "" if m[1] == "default" else m[1]) for m in _MENTION.finditer(str(text or "")))
+    return [{"agent": agent, "model": model} for agent, model in found]
+
+
+def told(text: str) -> str:
+    """What the agent gets behind a message that names some, or ""."""
+    names = [mention(m["agent"], m["model"]) for m in mentions(text)]
+    return TOLD.format(names=", ".join(names), these="that name" if len(names) == 1 else "its name") if names else ""
+
+
+def wished(messages: list[dict[str, Any]], req: dict[str, Any], choices: list[dict[str, Any]]) -> dict[str, str] | None:
+    """The model he named for this request: only in a message of his, never what its agent or another one wrote, and only
+    one that a worker of this conversation may be. The request says which, when he named several."""
+    allowed = {(c["agent"], m) for c in choices for m in ("", *(str(m.get("id") or "") for m in c.get("models") or []))}
+    his = next((found for m in reversed(messages) if m.get("role") == "user" and not written_by(m)
+                and (found := [w for w in mentions(str(m.get("content") or "")) if (w["agent"], w["model"]) in allowed])), [])
+    asked = mentions(f"{req.get('what') or ''}\n{req.get('instructions') or ''}")
+    one = next((w for w in asked if w in his), his[0] if len(his) == 1 else None)
+    return {**one, "effort": ""} if one else None
 
 
 def model_scores(models: list[dict[str, Any]]) -> dict[str, float]:

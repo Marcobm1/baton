@@ -346,9 +346,12 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(page.locator(".msg-auto")).to_have_count(3)
         expect(page.locator(".msg-auto").first).to_have_text("Continue (automatic, 1 of 3)")
         expect(page.locator("[data-log]")).to_contain_text("Goal stopped: it used its 3 automatic turns.")
+        expect(banner.get_by_role("button", name="Go on")).to_be_visible()       # HX-92: it was not met, so he can go on with it
+        banner.get_by_role("button", name="End goal").click()
         expect(banner).to_be_hidden()
         page.reload()
         expect(page.locator(".msg-auto")).to_have_count(3)
+        expect(banner).to_be_hidden()
         expect(page.locator(".msg-tag")).to_have_text("Goal")
         expect(page.locator("[data-log]")).to_contain_text("Goal stopped: it used its 3 automatic turns.")
         # CH-06: a step for the owner is a card, not a code block. Copy, Done and Skip; nothing runs it.

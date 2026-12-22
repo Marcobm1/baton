@@ -12,6 +12,7 @@ import pytest
 import baton.runner as runner_mod
 from baton import chat_copies, db, own_settings, project_commands, pull_watch
 from baton.project_commands import CommandError, extras
+from baton.routes.chat_list import _end
 from baton.task_store import Task
 from test_hx21_git_actions import his  # noqa: F401
 from test_hx23_terminal import _until
@@ -90,13 +91,17 @@ def away(site, tmp_path):  # noqa: F811
     return SimpleNamespace(site=site, copy=copy, threads=[thread(), thread()], thread=thread, alive=alive, done=copy["path"] / "clean.log", history=site.ctx.chat_history)
 
 
-@pytest.mark.parametrize("how", ["archive", "delete", "by itself"])
+@pytest.mark.parametrize("how", ["archive", "done", "its pull request", "delete", "by itself"])
 def test_its_commands_stop_or_run_with_the_last_conversation(away, how):
     first, second = away.threads
     away.history.set_place(first, archived=True)
     assert away.alive() == {"Server", "Watch"} and not away.done.exists()          # there is another one in the copy
     if how == "archive":
         away.history.set_place(second, archived=True)
+    elif how == "done":
+        away.history.set_place(second, done=True)
+    elif how == "its pull request":
+        assert _end(away.site.ctx, second, NAME, {"number": 5, "state": "merged", "ended": ""}, 0.0)
     elif how == "delete":
         away.history.delete_thread(second)
     else:

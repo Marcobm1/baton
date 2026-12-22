@@ -20,11 +20,11 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import branches, chat_commands, chat_mentions, file_views, git_actions, same_computer, text_search, workbench
+from .. import branches, chat_commands, chat_files, chat_mentions, chat_skills, elsewhere, file_views, git_actions, same_computer, text_search, workbench
 from ..agent_chat import CHAT_AGENTS, helpers_running
 from ..agents import repo_key
 from ..chat_history import text_pattern
-from ..commit_writer import Writer
+from ..commit_writer import MAX_BODY, Writer, style_of
 from ..github import GitHubError
 from ..workbench import WorkbenchError
 from .deps import CTX, AppContext
@@ -38,6 +38,7 @@ actions = git_actions.Actions()
 FOLDER = Query("", max_length=300)
 PATH = Query("", max_length=1000)
 SCOPES = ("working", "branch", "turn", "commit")
+ATTACHED = "attached:"
 
 
 async def folder_of(ctx: AppContext, key: str) -> Path:
@@ -59,6 +60,22 @@ async def answer(ctx: AppContext, fn: Callable[..., Any], *args: Any) -> Any:
 
 def here(request: Request) -> bool:
     return same_computer.is_here(request.client.host if request.client else "", request.headers.get("x-forwarded-for", ""))
+
+
+async def to_read(ctx: AppContext, request: Request, key: str, path: str) -> tuple[Path, str]:
+    """HX-92: (folder, path in it) of a file the panel only reads: one of a folder, one that went with a
+    message (`attached:<chat>`), or one outside that he opened by hand (`outside:<ticket>`, here only)."""
+    if key.startswith(ATTACHED):
+        found = await asyncio.to_thread(chat_files.find, ctx.settings.data_dir, f"{key.removeprefix(ATTACHED)}/{path}")
+        if found is None:
+            raise HTTPException(404, ctx.t["wb_err_gone"])
+        return found[0].parent, found[0].name
+    if key.startswith(elsewhere.PREFIX):
+        if not here(request):
+            raise HTTPException(404, ctx.t["wb_err_folder"])
+        real = await answer(ctx, ctx.elsewhere.file, key, path)
+        return real.parent, real.name
+    return await folder_of(ctx, key), path
 
 
 def private(data: Any) -> JSONResponse:
@@ -240,10 +257,42 @@ async def commands(folder: str = FOLDER, agent: str = Query("", max_length=40), 
     return private({"sign": "$" if agent == "codex" else "/", "commands": found})
 
 
-@router.get("/api/workbench/file")
-async def file(folder: str = FOLDER, path: str = PATH, whole: bool = False, ctx: AppContext = CTX):
+@router.get("/api/workbench/skills")
+async def skills(folder: str = FOLDER, q: str = Query("", max_length=80), name: str = Query("", max_length=80), ctx: AppContext = CTX):
+    """HX-92: the skills whose name has `q`, for ":" in the message box; with `name`, what that one says."""
     where = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.read_file, where, path, whole))
+    if not name:
+        return private({"skills": await asyncio.to_thread(chat_skills.listed, where, q.strip())})
+    text = await asyncio.to_thread(chat_skills.text, where, name)
+    if not text:
+        raise HTTPException(404, ctx.t["wb_err_skill"])
+    return private({"text": text})
+
+
+@router.get("/api/workbench/file")
+async def file(request: Request, folder: str = FOLDER, path: str = PATH, whole: bool = False, ctx: AppContext = CTX):
+    where, path = await to_read(ctx, request, folder, path)
+    got = await answer(ctx, workbench.read_file, where, path, whole)
+    return private({**got, "mark": ""} if folder.startswith((ATTACHED, elsewhere.PREFIX)) else got)       # no mark, no editing
+
+
+@router.post("/api/workbench/outside")
+async def outside_file(request: Request, ctx: AppContext = CTX):
+    """HX-92: a file outside the folder, to read. {path} -> its whole path, to show him; {ask} -> he said
+    yes to that one, and the page gets the ticket for it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if not here(request):
+        raise HTTPException(403, ctx.t["wb_err_not_here"])
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    said = body if isinstance(body, dict) else {}
+    if isinstance(said.get("ask"), str):
+        return private(await answer(ctx, ctx.elsewhere.open, said["ask"]))
+    if not isinstance(said.get("path"), str):
+        raise HTTPException(400, ctx.t["wb_err_full_path"])
+    return private(await answer(ctx, ctx.elsewhere.ask, said["path"]))
 
 
 @router.post("/api/workbench/file")
@@ -275,21 +324,21 @@ async def file_new(request: Request, ctx: AppContext = CTX):
 
 
 @router.get("/api/workbench/raw")
-async def raw(folder: str = FOLDER, path: str = PATH, download: bool = False, ctx: AppContext = CTX):
+async def raw(request: Request, folder: str = FOLDER, path: str = PATH, download: bool = False, ctx: AppContext = CTX):
     """The file as it is: a PDF, sound or video to show, or any file to keep."""
-    where = await folder_of(ctx, folder)
+    where, path = await to_read(ctx, request, folder, path)
     target, mime = await answer(ctx, file_views.raw, where, path)
     shown = not download and mime != "application/octet-stream"
     headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
     if mime != "application/pdf":                  # the browser's own PDF reader does not open under one
         headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; sandbox"
-    return FileResponse(target, media_type=mime, filename=target.name, headers=headers,
+    return FileResponse(target, media_type=mime, filename=chat_files.shown_name(target.name) if folder.startswith(ATTACHED) else target.name, headers=headers,
                         content_disposition_type="inline" if shown else "attachment")
 
 
 @router.get("/api/workbench/image")
-async def image(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
-    where = await folder_of(ctx, folder)
+async def image(request: Request, folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
+    where, path = await to_read(ctx, request, folder, path)
     target, mime = await answer(ctx, lambda: workbench.image(where, workbench.named(where, path)))
     return FileResponse(target, media_type=mime, headers={
         "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
@@ -300,6 +349,8 @@ async def image(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
 
 def error_text(ctx: AppContext, exc: WorkbenchError) -> str:
     text = ctx.t.get("wb_err_" + exc.key, exc.key)
+    if exc.key.startswith("hook_"):
+        return text.replace("{hook}", exc.detail)
     return f"{text} {exc.detail}" if exc.key in ("git", "pr") and exc.detail else text
 
 
@@ -312,7 +363,7 @@ async def _git_state(ctx: AppContext, folder: str, path: Path) -> dict[str, Any]
                 pull = {"number": p["number"], "url": f"https://github.com/{found['repo']}/pull/{p['number']}"}
     offer = git_actions.offer(found, pull)
     return {**found, "pull": pull, "next": offer["main"], "why": offer["why"], "can": offer["can"],
-            "doing": actions.doing(path)}
+            "doing": actions.doing(path), "stoppable": actions.can_stop(path)}
 
 
 @router.get("/api/workbench/git")
@@ -348,33 +399,69 @@ async def git_action(request: Request, ctx: AppContext = CTX):
             log.info("Git actions: nothing was fetched (%s)", exc.key)
             reason = exc.key
         return private({"done": known, "why": reason, "state": await _git_state(ctx, key, path)})
+    if action == "stop":                                            # HX-89: what runs there now, from this page or another
+        done = await answer(ctx, actions.stop, path)
+        return private({"done": done.get("done", []), "said": _halted(ctx, done), "state": await _git_state(ctx, key, path)})
+    title, text = body.get("title") or "", body.get("text") or ""
+    if not isinstance(title, str) or not isinstance(text, str) or len(text) > MAX_BODY:
+        raise HTTPException(400, ctx.t["wb_err_path"])
     if body.get("all") is True:
         paths = await answer(ctx, git_actions.every_file, path)
     plain = ctx.notifier.plain
-    writer = Writer(lambda: plain.queue, plain.skip_reason)
+    writer = Writer(lambda: plain.queue, plain.skip_reason, style=await asyncio.to_thread(style_of, ctx.settings.data_dir, key))
+    words = {"title": " ".join(title.split())[:250], "text": text.replace("\r\n", "\n").strip()}
 
-    def open_pull(where: Path) -> dict[str, Any]:
-        found = git_actions.state(where)
+    def github(do: Callable[[], Any]) -> Any:
         try:
-            base = ctx.hub.default_branch(found["repo"])
-            title, text = writer.pull(where, base)
-            url = ctx.hub.open_pr(found["repo"], found["branch"], base, title, text, draft=False)
+            return do()
         except (GitHubError, httpx.HTTPError) as exc:
             log.warning("Git actions: the pull request was not opened (%s)", type(exc).__name__)
             raise WorkbenchError("pr", 502, str(exc) if isinstance(exc, GitHubError) else "") from exc
+
+    def write_pull(where: Path) -> None:
+        """What he left empty of its title and its description (HX-89)."""
+        words["base"] = github(lambda: ctx.hub.default_branch(git_actions.state(where)["repo"]))
+        if not words["title"] or not words["text"]:
+            title, text = writer.pull(where, words["base"])
+            words.update(title=words["title"] or title, text=words["text"] or text)
+
+    def open_pull(where: Path) -> dict[str, Any]:
+        found, draft = git_actions.state(where), body.get("draft") is True
+        made = github(lambda: ctx.hub.open_pull(found["repo"], found["branch"], words["base"], words["title"], words["text"], draft=draft))
         ctx.hub.invalidate_pulls(found["repo"])
-        return {"url": url}
+        return {"url": made["url"], **({"not_draft": True} if draft and not made["draft"] else {})}
+
+    if action == "pull_text":                                       # to look at it, and change it, before there is one
+        def draft() -> dict[str, Any]:
+            git_actions.check(path, key)
+            if not git_actions.state(path).get("repo"):
+                raise WorkbenchError("no_origin", 409)
+            words.update(title="", text="")
+            write_pull(path)
+            return {"title": words["title"], "text": words["text"], "base": words["base"]}
+        try:
+            return private(await asyncio.to_thread(draft))
+        except WorkbenchError as exc:
+            raise HTTPException(exc.status, error_text(ctx, exc)) from exc
 
     def run() -> dict[str, Any]:
         return actions.run(path, key, action, paths=paths, message=message, branch=body.get("branch") is True,
-                           write_message=writer.message, open_pull=open_pull)
+                           write_message=writer.message, open_pull=open_pull, write_pull=write_pull)
 
     done = await answer(ctx, run)
     error = done.pop("error", None)
     if error is not None:
         done["detail"] = error_text(ctx, error)
+        done["terminal"] = error.key.startswith("hook_")            # he can answer it there
         return JSONResponse(done, status_code=error.status, headers={"Cache-Control": "no-store"})
-    return private({**done, "state": await _git_state(ctx, key, path)})
+    return private({**done, "said": _halted(ctx, done), "state": await _git_state(ctx, key, path)})
+
+
+def _halted(ctx: AppContext, done: dict[str, Any]) -> str:
+    """What is true of an action he stopped, "" of one that ended by itself."""
+    if not done:
+        return ctx.t["wb_git_halt_soon"]                            # a program that takes its time to end
+    return ctx.t["wb_git_halt_" + done["halted"]] if done.get("halted") else ""
 
 
 # ------------------------------------------------------------------ branches and commits (HX-65)

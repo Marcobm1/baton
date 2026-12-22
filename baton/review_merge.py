@@ -17,7 +17,7 @@ from .ping import _NO_WINDOW, agent_env
 from .proc import attach_job, close_job, kill_tree
 from .ranking import Ranking, parse_rating, review_verdict
 from .status_merge import STATUS_FILES, MapMergeError, clashing_ids, merge_status
-from . import map_fit, task_plan
+from . import map_fit, own_settings, task_plan
 from .task_models import catalog
 from .task_store import Cancelled, ChecksFailed, LeftOpen, Task, pr_number
 
@@ -489,8 +489,9 @@ def merge_now(runner, task: Task, number: int, sha: str) -> None:
     GitHubError goes back to the page. Afterwards: the same tidy-up as an automatic
     merge (delete the `baton/` branch, tick a map item in another repository,
     forget the cached projects)."""
+    credits = {"credits": False} if own_settings.get(runner.store.dir, "merge_credits") else {}      # HX-89
     try:
-        merge_commit = runner.github.merge(task.repo, number, sha)
+        merge_commit = runner.github.merge(task.repo, number, sha, **credits)
     except GitHubError as exc:
         runner._log(task, f"!! Merge now at {sha[:7]} refused: {str(exc)[:300]}")
         raise

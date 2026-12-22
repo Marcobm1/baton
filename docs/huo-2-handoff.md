@@ -1308,6 +1308,75 @@ the arrows (`HuoGrip`, instead of HX-88's corner, which only a mouse had). Keys 
 
 - Tests: `tests/test_hx90_*.py`. `test_hx90_rules.py` has the refusals and `test_hx90_cleaning.py` those of use and of the worktrees of tasks. Each check of a
   copy was taken out once, one by one, and a test failed each time.
+## HX-92 | The message box: what was still missing against T3 Code
+
+The rows of [recount.md](t3code-parity/recount.md) are in brackets.
+
+- **A goal waits and goes on** (a30). Pause ends the turn that is running and nothing follows; a goal that stopped before it was met keeps its bar with "Go on" until he ends it,
+  also when its agent closed or Huo restarted (`chat_goal.keep`, column `goal_kept`). Going on counts from zero: it is his decision each time.
+- **What he writes** (a2, a10, a1). Ctrl+Shift+V leaves a long text as text. An upload that failed has "Try again". A message takes 120,000 characters: every agent
+  reads it from its stdin, never from its command line.
+- **Another agent gets the conversation** (a62, a63, a65). His first request always goes, then the latest messages with what was run and changed, up to a size he chooses
+  (10k tokens). What does not fit is a file among the conversation's attachments, and the new agent is told where it is.
+- **In the box** (a27, a33). `:` writes what a skill says, where he can read and cut it: any agent takes it and nothing of the skill runs (`chat_skills.py`).
+  `@model:agent` asks for a worker with that model. Only his own words choose it, never an answer; he approves the worker as always.
+- **A denial with a note also in Codex** (a69): its answer has no room for a reason, so the note goes into the turn before the answer, or waits for the next one.
+- **Compare takes three models** (a25). Two is still what it opens with.
+- **Files** (c20, a17, a19, c30). A row of the tree is dragged to the message as its `@`. A file he sent opens in the panel. One **outside the project** is `elsewhere.py`: the page
+  shows the whole path as this computer resolves it, and only his "Open" gives a ticket, for that one file, to read. A press made by a script does not count.
+  Only from a browser of this computer and with the page's token. Files that look like keys, the folders where programs keep theirs, Huo's data, network and device paths stay
+  closed, and are refused before the disk is touched. The tickets are in memory and are not in what the page remembers.
+- **The context meter** (d20) opens: from the cache, new, the answer and what is free. The parts are kept only when they add up to the figure in use, so Gemini, OpenCode and local
+  models show the total alone.
+- **Smaller:** 1 to 9 choose a favourite model, with Alt while he searches (a95); "Take a photo" on a phone (e5); each paragraph runs the way it is written (a4).
+- **Dictation** (a88, a86). Settings chooses the microphone of that browser and shows how loud it hears. It is asked for with `exact`: told only which one is preferred, Chromium (with pretend ones) gave
+  another. When it cannot be used it is said, and the usual one listens. A project keeps 400 characters of names (`own_projects.words`), which go to the speech model before his own;
+  the copies of the project share them.
+- **Found on the way:** on a phone the model's name ran under Send in a new conversation, and with a local model it left the page. It is cut now; with a local model, who answers and the
+  effort wait in Options. The page's colour for buttons under the pointer hid the text of a goal.
+  A project added while Huo was looking at the folder could be missing for five minutes (`LocalRepos.all`).
+- **The tests cannot start his agents:** `conftest.py` stops any test that would run the Claude Code, Codex, Gemini or OpenCode of the computer. One of these did, once (Gemini, a made-up text).
+- **Left out:** choosing the size of the context (a39): none of the models his Claude Code lists has a second size, and compacting earlier is there since HX-76. Reading a QR code with
+  the camera (rest of e5): the phone's own camera opens Huo's. Translating what he dictates and taking out fillers (rest of a86): the model writes what it hears, and changing
+  his words needs another model and his eyes on it.
+- **Limits:** a phone has no drag, and Firefox may not drag the rows, which are buttons: `@` does the same. A list that mixes both directions takes that of its first item.
+- **Not tried:** a real phone and its camera, real microphones, Safari and Firefox, macOS and Linux, and real agents with any of it.
+- Tests: `tests/test_hx92_*.py`. `test_chat_browser.py` changed: a goal that used up its turns no longer goes away by itself.
+
+## HX-89 | Git and pull requests: written before, stopped, read at ease
+
+[workbench.md](workbench.md) (the Git button, reading many changes) and [pull-requests.md](pull-requests.md) say what each thing does.
+
+- **Stopping a push** (`git_actions.Stop`, `_live`). Git on the network is now heard while it runs, in its own group of processes, so its hooks and `git-remote-https` end
+  with it. The question of a hook is known by git's own trace (`GIT_TRACE2_EVENT`) plus a line that stands four seconds without an end, never by its name.
+- **Whose word counts.** His rules are the only instructions of the texts. The template, the subjects and the lines of the changes go in as data, and the template comes from
+  the base commit: an agent cannot change what his next pull request says by writing one in the folder.
+- **Only what is committed** goes in the text of a pull request: before, what was in the folder without a commit was told as if it were in it.
+- **The boxes** are sent as a list with how each is; when it and the page do not agree in number the page draws them and nothing more (`tickable()`).
+- **Found on the way:** a button that is disabled while it works loses the focus, and the next key goes to the page. The boxes use a mark instead.
+- **Left out:** signing in to GitHub from Huo with a code (c44): `gh auth login` does it and keeps the token where the system says; Settings shows with which account
+  and what to run. Several accounts (c45) and other hosts (c42): he has one, on GitHub. Pull request tools for the agents (c65): they have `gh`, and what they can do
+  with it is already held by the permissions of the conversation; tools of Huo's would be a second way in to keep safe.
+- **Not tried:** a real push stopped on GitHub, the workflows of a real fork, a real model with his rules.
+- Tests: `tests/test_hx89_git.py`, `tests/test_hx89_pages.py`.
+
+## HX-91 | The list in his hands
+
+[chat-list.md](chat-list.md#in-his-hands-hx-91) says what each thing does.
+
+- **Done is not Archived.** Archived leaves the list; Done stays at its foot and comes back by itself when he writes. Both are dates in `chat_threads`, never both at once.
+- **What ends one by itself** is the pull request of the branch where its last turn with changes left its work, not the branch the folder is on now: his folder may be on
+  another since. It is noted once for each pull request, so one he takes back out of Done is not put there again.
+- **Moving one** takes its session away (each CLI keeps it by folder): the agent starts again with what was said and a line that says where it was. Only the server writes that line.
+- **The weight** asks only about the programs Huo opened. Asking about all 580 of a Windows took ten seconds.
+- **While he drags nothing moves**: the places to drop on appear under the list. Above it, every row went down 46 px as the drag began and it fell on the wrong one.
+- **A message that waited could be lost:** one written just before its conversation closed was kept as the keeper's last look had it, a look too early. The conversation says now
+  what was left when it closed (`queue_left`). The checks on Linux found it.
+- **Left out:** ordering by hand the active ones (they go by their latest, which is what says what is new); agents that arrange the groups (his list, his order); dragging
+  to a time to put one off; choosing the links of the sidebar (b14: there are few, and all in use); bringing in the CLIs' old sessions in bulk (b66: the last fifteen are already offered).
+- **What it does not see:** a pull request whose branch no turn of the conversation was on, as when the agent went back to `main` before the turn ended. He can press Done.
+- **Not tried:** a real pull request merged on GitHub while its conversation is in the list.
+- Tests: `tests/test_hx91_list.py`, `tests/test_hx91_pages.py`.
 
 ## Update protocol
 

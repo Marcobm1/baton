@@ -22,6 +22,10 @@ and runs the check on its own thread (`_goal_check_then_finish`), then ends the
 turn again with the result in hand. Nothing else changes while it runs: what the
 owner writes waits in the queue and ends the goal, as during a turn.
 
+He can pause it (the turn that is running ends, and nothing follows) and go on with it later, also when it
+stopped by itself before it was met (HX-92). Going on is his decision, so the count starts again; it is one
+more "continue" message, with the goal written in it because other things may have been said since.
+
 Anything unclear stops the loop: it only goes on after a turn that ended
 normally, with no message of the owner's waiting.
 
@@ -37,6 +41,7 @@ be checked, for the four agents.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from typing import Any, Callable
@@ -81,6 +86,10 @@ LAST = (" This is the last automatic message: leave the work where the owner can
         "Running out of automatic messages is not a reason to write {blocked}.")
 
 
+AGAIN = "The owner decided to go on with this goal: {objective}\n\n"
+OVER = ("done", "met", "ended")     # it is finished, or he finished it
+
+
 class GoalError(RuntimeError):
     """The goal cannot start. `key` names the translated text."""
 
@@ -123,6 +132,17 @@ def verdict(text: str) -> tuple[str, str]:
         if match:
             return "blocked", match.group(1).strip(_DECOR)[:MAX_OBJECTIVE]
     return "", ""
+
+
+def can_go_on(goal: dict[str, Any] | None) -> bool:
+    return bool(goal) and (goal["state"] == "paused" or goal["state"] == "ended" and goal["reason"] not in OVER)
+
+
+def keep(goal: dict[str, Any] | None) -> str:
+    """What is saved of a goal for when its agent starts again: only one he can go on with."""
+    if not can_go_on(goal):
+        return ""
+    return json.dumps({k: goal.get(k) for k in ("objective", "max", "used", "state", "reason", "detail", "check")}, ensure_ascii=False)
 
 
 class GoalState:
@@ -189,6 +209,54 @@ class GoalState:
             self.goal.update(state="ended", reason=reason, detail=str(detail or "")[:MAX_OBJECTIVE], checking=False)
         self._goal_changed()
         return True
+
+    def pause_goal(self) -> bool:
+        with self.cond:   # type: ignore[attr-defined]
+            if not self._goal_active():
+                return False
+            self.goal.update(state="paused", checking=False)      # a check that is running ends for nobody
+        self._goal_changed()
+        return True
+
+    def resume_goal(self, wrap: Callable[[str], str] = str, attached: list | None = None) -> bool:
+        """Go on with one he paused or that stopped before it was met. False: the turn that was running when he
+        paused it still is. `wrap` puts before the message what an agent that has just started must know."""
+        with self.cond:   # type: ignore[attr-defined]
+            if not self.alive:   # type: ignore[attr-defined]
+                raise GoalError("ag_err_closed")
+            if not can_go_on(self.goal):
+                raise GoalError("goal_err_none")
+            goal = self.goal
+            running = goal["state"] == "paused" and self.busy   # type: ignore[attr-defined]
+            if not running and (self.busy or self.queue):   # type: ignore[attr-defined]
+                raise GoalError("goal_err_busy")
+            before = dict(goal)
+            goal.update(state="active", reason="", detail="", checking=running and self._goal_checking, used=goal["used"] if running else 1)
+            self._goal_checked = None
+            self._goal_memo = {"output": "", "same": 0, "files": self._goal_memo.get("files"), "idle": 0}
+            self._goal_changed()
+        if running:
+            return False
+        text = AGAIN.format(objective=goal["objective"]) + continue_text(1, goal["max"])
+        try:
+            # `queued`: nobody saves it when it is sent, as with the other automatic ones.
+            self.prompt(wrap(text), note=f"1/{goal['max']}", queued=True, goal="continue", n=1, max=goal["max"], **({"files": attached} if attached else {}))   # type: ignore[attr-defined]
+        except RuntimeError:
+            self.goal = before
+            self._goal_changed()
+            raise
+        return True
+
+    def clear_goal(self) -> None:
+        """He wants no more of it: neither to go on nor to see it."""
+        if not self.stop_goal("ended") and self.goal:
+            self.goal.update(state="ended", reason="ended", detail="")
+            self.emit("goal", **self.goal, quiet=True)   # type: ignore[attr-defined]
+
+    def restore_goal(self, goal: dict[str, Any] | None) -> None:
+        """One saved with its conversation (`keep`), when its agent starts again."""
+        if goal and not self.goal:
+            self.goal = {"detail": "", "check": "", "result": None, **goal, "checking": False}
 
     # ------------------------------------------------------------ the loop
     def _goal_turn(self) -> tuple[bool, bool, str]:

@@ -53,6 +53,7 @@
     }).map(function (o) { return o.cloneNode(true); }));
     if (effortSel.querySelector('option[value="' + CSS.escape(was) + '"]')) effortSel.value = was;
   }
+  var opening = 0;                                        // which of the conversations he asked for is on its way
   var chat = null, threadId = "", after = 0, source = null, busy = false, current = null;
   var refused = false;
   var lastOwnText = "", limitCard = null;
@@ -860,7 +861,7 @@
     context = info ? info.context || null : null;
     renderContext();
     if (!info) setCache(null); else setCache(info.cache);
-    renderGoal(info ? info.goal : null);
+    renderGoal(info ? info.goal : threadId ? goalSeen : null);      // HX-92: its agent closed; the goal waits all the same
   }
   // A new model or effort for a running conversation (GN-46). It is asked between
   // turns; the agent switches and says what is now in force, and the line it adds
@@ -993,29 +994,64 @@
     return T[key].replace("{name}", name).replace("{turn}", r.turn)
       .replace("{code}", r.exit_code === null || r.exit_code === undefined ? "-" : r.exit_code);
   }
+  var goalSeen = null, goalOpen = false;
   function renderGoal(goal) {
     var box = $("[data-goal]");
     if (!box) return;
-    var active = !!(chat && goal && goal.state === "active");
-    box.hidden = !active;
+    if (!goal || !goalSeen || goal.objective !== goalSeen.objective) goalOpen = false;
+    goalSeen = goal || null;
+    // HX-92: one he paused, or that stopped before it was met, stays here to go on with it.
+    var active = !!(chat && goal && goal.state === "active"), waits = !!goal && !active && !goal.quiet
+      && (goal.state === "paused" || goal.state === "ended" && ["done", "met", "ended"].indexOf(goal.reason) < 0);
+    box.hidden = !active && !waits;
+    box.classList.toggle("is-waiting", waits);
     box.replaceChildren();
-    if (!active) return;
-    box.appendChild(el("span", "cc-goal-label", T.goal));
+    if (box.hidden) return;
+    box.appendChild(el("span", "cc-goal-label", active ? T.goal : goal.state === "paused" ? T.goal_paused : T.goal_stopped));
     box.appendChild(el("span", "cc-goal-count", T.goal_count.replace("{n}", goal.used).replace("{max}", goal.max)));
-    box.appendChild(el("span", "cc-goal-text", goal.objective));
+    // A long one is cut: a press shows it whole.
+    var words = el("button", "cc-goal-text");
+    words.appendChild(el("span", "", goal.objective));
+    words.type = "button";
+    words.title = T.goal_whole;
+    words.setAttribute("aria-expanded", String(goalOpen));
+    words.addEventListener("click", function () { goalOpen = !goalOpen; words.setAttribute("aria-expanded", String(goalOpen)); });
+    box.appendChild(words);
     if (goal.check) {
       var r = goal.result, tone = goal.checking || !r ? "" : r.outcome === "pass" ? " is-good" : " is-bad";
       box.appendChild(el("span", "cc-goal-check" + tone, goalResultText(goal)));
     }
-    var end = el("button", "cc-goal-end", T.goal_end_btn);
-    end.type = "button";
-    end.addEventListener("click", function () {
-      end.disabled = true;
-      api("/api/agents/" + encodeURIComponent(chat.id) + "/goal/stop")
-        .then(function (info) { renderGoal(info.goal); })
-        .catch(function (e) { note("warn", T.error + " " + e.message); end.disabled = false; });
+    function button(words, press) {
+      var b = el("button", "cc-goal-end", words);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        press().catch(function (e) { if (e.left) return; note("warn", T.error + " " + e.message); b.disabled = false; });
+      });
+      box.appendChild(b);
+    }
+    function tell(what) {
+      return api(chat ? "/api/agents/" + encodeURIComponent(chat.id) + "/goal/" + what
+        : "/api/agents/threads/" + encodeURIComponent(threadId) + "/goal/stop").then(function (info) { renderGoal(info.goal); })
+        .catch(function (e) {
+          // It closed after half an hour of silence, and nothing here said so.
+          if (e.status !== 404 || !chat || !threadId || what === "pause") throw e;
+          forget();
+          return what === "stop" ? tell(what) : ensureChat().then(function () { return tell(what); });
+        });
+    }
+    if (active) button(T.goal_pause, function () { return tell("pause"); });
+    else button(T.goal_go_on, async function () {
+      var idle = !busy;
+      if (idle) setBusy(true);
+      try { await ensureChat(); await tell("resume"); } catch (e) {
+        var s = log.querySelector(".ag-starting"); if (s) s.remove();
+        if (idle && !e.left) setBusy(false);
+        throw e;
+      }
+      if (idle) listen();
     });
-    box.appendChild(end);
+    button(T.goal_end_btn, function () { return tell("stop"); });
   }
   function goalEndText(reason, detail) {
     return (T["goal_end_" + reason] || T.goal_end_ended).replace("{detail}", detail || "").trim();
@@ -1221,6 +1257,33 @@
     button.classList.toggle("is-offer", offer);
     button.textContent = offer ? T.ctx_compact_go : T.ctx_compact;
     button.title = (offer ? T.ctx_offer.replace("{pct}", pct) + " " : "") + T.ctx_compact_help;
+    drawCard();
+  }
+  // HX-92: pressed, it says what those tokens are: read from the cache, new, its answer, and what is left.
+  var card = $("#ctx-card"), count = function (n) { return n.toLocaleString(document.documentElement.lang || undefined); };
+  function drawCard() {
+    if (!card || !card.matches(":popover-open")) return;
+    var used = context ? context.used : 0, limit = context && context.limit || 0, parts = context && context.parts, words = T.ctx_card;
+    if (!chat || !used) { card.hidePopover(); return; }
+    var rows = parts ? [["cached", parts.cached], ["fresh", parts.fresh], ["answer", parts.answer]] : [["used", used]];
+    var bar = el("span", "ctx-parts"), list = el("dl", "ctx-rows");
+    rows.concat(limit > used ? [["free", limit - used]] : []).forEach(function (row) {
+      var name = el("dt", "is-" + row[0], words[row[0]]);
+      if (row[0] !== "free" && limit) { var part = el("i", "is-" + row[0]); part.style.width = Math.min(100, row[1] / limit * 100) + "%"; bar.appendChild(part); }
+      list.append(name, el("dd", "", count(row[1])));
+    });
+    bar.hidden = !limit;
+    card.replaceChildren(el("h3", "", words.window), bar, list);
+    if (limit && context.can_compact && Number(card.dataset.own)) card.appendChild(el("p", "small muted", words.own_at.replace("{pct}", card.dataset.own)));
+    var at = $("[data-ctx-text]").getBoundingClientRect();
+    card.style.left = Math.max(8, Math.min(at.right - card.offsetWidth, innerWidth - card.offsetWidth - 8)) + "px";
+    card.style.top = Math.max(8, at.top - card.offsetHeight - 6) + "px";
+    card.style.visibility = "";
+  }
+  if (card) {
+    card.addEventListener("beforetoggle", function () { card.style.visibility = "hidden"; });      // until it has its place
+    card.addEventListener("toggle", drawCard);
+    window.addEventListener("resize", drawCard);
   }
   function compactedText(before, after) {
     return before && after
@@ -1851,6 +1914,7 @@
         return;
       }
       if (m.role === "system" && m.meta === "started-by") { startedLine(m.content); return; }
+      if (m.role === "system" && m.meta === "moved") { foldSavedTurn(); window.HuoFresh.mark(window.HuoList.movedLine(m.content, T)); return; }      // HX-91
       if (m.role === "system" && m.meta === "continued-note") {
         hasNote = true;
         reviewedCard(m.content, !all.some(function (x) { return x.role === "user"; }));
@@ -1937,6 +2001,7 @@
     setCache(th.cache || null);
     // The plan saved with the thread; a running agent's own copy is newer.
     planView.set(th.live && th.live.alive && (th.live.plan || []).length ? th.live.plan : th.plan);
+    renderGoal(th.live && th.live.alive ? th.live.goal : th.goal_kept);
     // Its agent is still running (a reload, or the same thread on another
     // device): join it. Events before `after` are the saved messages above.
     if (th.live && th.live.alive) {
@@ -2003,14 +2068,16 @@
       timeNow: T.time_now, timeMin: T.time_min, timeHour: T.time_hour, timeDay: T.time_day
     },
     onNew: function () {
+      opening++;
       clearView();
       history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
       text.focus();
     },
     onSelect: function (th) {
+      var mine = ++opening;                               // the last one he asked for, whichever comes first
       fetch("/api/chat-threads/" + encodeURIComponent(th.id), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (full) { if (full) renderSavedThread(full); })
+        .then(function (full) { if (full && mine === opening) renderSavedThread(full); })
         .catch(function () {});
     },
     onRenamedActive: function (title) { header.setTitle(title); },
@@ -2169,7 +2236,7 @@
         if (always) body.always = always;
         if (note) body.note = note;
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
-      }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
+      }, { canNote: agent === "claude-code" || agent === "codex" });   // the others take no reason with a denial (GN-167, HX-92)
       setStatus(T.perm_title + (matchMedia("(pointer: coarse)").matches ? "" : " · " + (T.perm_keys || "1 / 2")));
       if (window.HuoNotices) window.HuoNotices.away("asks");
     } else if (ev.type === "question") {
@@ -2181,15 +2248,15 @@
       });
       setStatus(T.q_title || T.perm_title);
     } else if (ev.type === "permission_done") {
-      toolsView.settlePerm(ev.id, ev.outcome, "", ev.answers);
+      toolsView.settlePerm(ev.id, ev.outcome, ev.note || "", ev.answers);
       refused = refused || (ev.outcome !== "allowed" && ev.outcome !== "replied");
     } else if (ev.type === "plan") {
       planView.set(ev.entries); return;
     } else if (ev.type === "goal") {
       renderGoal(ev);
-      if (ev.state === "ended") note("muted small", goalEndText(ev.reason, ev.detail));
+      if (ev.state === "ended" && !ev.quiet) note("muted small", goalEndText(ev.reason, ev.detail));
     } else if (ev.type === "context") {
-      context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact };
+      context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact, parts: ev.parts };
       renderContext(); return;
     } else if (ev.type === "compact") {
       stopCurrentThink(); current = null; toolsView.resetGroup(); refused = false;
@@ -2252,6 +2319,7 @@
       cutForNext = false;
       setStatus("");
       sidebar.refresh(threadId);
+      document.dispatchEvent(new CustomEvent("huo:turn-over", { detail: threadId }));       // HX-89
     } else if (ev.type === "worker_request") {
       // AO-08: the agent asked for a worker; its card comes from the server.
       workers.requests();

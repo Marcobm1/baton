@@ -68,6 +68,9 @@ class FakeGitHub:
         self.repo = {"isPrivate": False, "isArchived": False, "viewerPermission": "ADMIN", "defaultBranchRef": {"name": "main"}, "mergeCommitAllowed": True, "squashMergeAllowed": True,
                      "rebaseMergeAllowed": False, "viewerDefaultMergeMethod": "SQUASH", "deleteBranchOnMerge": False} | repo
         self.files = [{"filename": "app/session.py", "status": "modified", "additions": 2, "deletions": 1, "patch": PATCH}, {"filename": "logo.png", "status": "added", "additions": 0, "deletions": 0}]
+        self.runs = [{"id": 1, "status": "completed", "conclusion": "failure"}]
+        self.says = "Two lines.\n\nCo-Authored-By: Claude <noreply@anthropic.com>"      # the message of a merge, as GitHub would write it
+        self.user = httpx.Response(200, json={"login": ME}, headers={"x-oauth-scopes": "repo, workflow, gist"})
         self.asked: list[str] = []                  # the questions, one word each
         self.done: list[tuple[str, str, Any]] = []  # the changes: method, path, body
         self.refuse: dict[str, httpx.Response] = {}  # a word of the path or of the query -> what it answers
@@ -119,6 +122,9 @@ class FakeGitHub:
             self.asked.append("branch")
             found = [i for (repo, _), i in self.items.items() if repo == f"{v['owner']}/{v['name']}" and i["__typename"] == "PullRequest" and i["headRefName"] == v["head"]]
             return {"data": {"repository": {"pullRequests": {"nodes": [{"number": i["number"], "state": i["state"], "isCrossRepository": bool(i.get("isCrossRepository"))} for i in found]}}}}
+        if "viewerMergeBodyText" in query:
+            self.asked.append("message")
+            return {"data": {"repository": {"pullRequest": {"viewerMergeBodyText": self.says}}}}
         if "issueOrPullRequest" in query:
             self.asked.append("one")
             repo = f"{v['owner']}/{v['name']}"
@@ -160,6 +166,8 @@ class FakeGitHub:
     def rest(self, method: str, path: str, body: Any) -> httpx.Response:
         if method != "GET":
             self.done.append((method, path, body))
+        if path == "/user":
+            return self.user
         m = re.match(r"/repos/([^/]+/[^/]+)/(.*)", path)
         if not m:
             return httpx.Response(404, json={"message": "Not Found"})
@@ -201,7 +209,11 @@ class FakeGitHub:
                     self.touch(i, headRef=None)
             return httpx.Response(204)
         if rest == "actions/runs":
-            return httpx.Response(200, json={"workflow_runs": [{"id": 1, "status": "completed", "conclusion": "failure"}]})
+            return httpx.Response(200, json={"workflow_runs": self.runs})
+        if re.fullmatch(r"actions/runs/\d+/approve", rest):
+            for item in self.items.values():
+                self.touch(item, waiting={"nodes": []})
+            return httpx.Response(201, json={})
         if rest == "actions/runs/1/jobs":
             return httpx.Response(200, json={"jobs": [{"id": 5, "name": "tests", "conclusion": "failure"}]})
         if rest == "actions/jobs/5/logs":

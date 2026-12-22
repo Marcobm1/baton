@@ -48,6 +48,7 @@ class PromptQueue:
     def _queue_init(self) -> None:
         self.queue: list[dict] = []
         self.queue_held = False
+        self.queue_left: list[dict] = []        # what waited when it closed, for who keeps it (chat_kept)
         self._send_next = ""     # id of the item to deliver once the interrupted turn ends
 
     # ---------------------------------------------------------------- views
@@ -154,6 +155,10 @@ class PromptQueue:
         """Whether a message given to the running turn is still to be read."""
         return False
 
+    def _new_turn(self) -> None:
+        """Another turn begins (call with `cond` held, where `busy` is set for it): a stop of the one before is not of this
+        one. Here and not when its thread starts: his Stop can come before it, while the picture of the files is taken."""
+
     def _start_with(self, item: dict) -> bool:
         """With no turn running, take this one out for a new turn (call with `cond` held)."""
         if self.busy:
@@ -161,6 +166,7 @@ class PromptQueue:
         self.queue.remove(item)
         self.queue_held = False
         self.busy = True
+        self._new_turn()
         return True
 
     def queue_steer(self, item_id: str) -> bool:
@@ -242,8 +248,7 @@ class PromptQueue:
         with self.cond:
             self.last_active = time.time()
             if not self.alive:
-                self.queue.clear()
-                self.queue_held = False
+                self._queue_leave()
             if self.alive and self.queue:
                 wanted = next((q for q in self.queue if q["id"] == self._send_next), None)
                 if wanted is not None:
@@ -271,6 +276,8 @@ class PromptQueue:
                 self._compact_begin()       # HX-76: `busy` stays set, so the page follows it
             elif item is None and not checking:
                 self.busy = False
+            if compacts or item is not None:
+                self._new_turn()
             self.cond.notify_all()
         if self.queue or (item is not None and item is not from_goal):
             self._queue_changed()
@@ -286,11 +293,16 @@ class PromptQueue:
         self.emit("user", text=item["text"], note=item["note"], queued=True, **item.get("flags", {}))
         threading.Thread(target=self._turn, args=(item["text"],), daemon=True).start()
 
+    def _queue_leave(self) -> None:
+        """With `cond` held, in one that closed."""
+        self.queue_left += self.queue
+        self.queue.clear()
+        self.queue_held = False
+
     def _queue_clear(self) -> None:
         with self.cond:
             had = bool(self.queue)
-            self.queue.clear()
-            self.queue_held = False
+            self._queue_leave()
             self._send_next = ""
         if had:
             self._queue_changed()

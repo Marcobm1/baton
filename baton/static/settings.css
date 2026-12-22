@@ -23,6 +23,12 @@
 .st-sample { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; margin-bottom: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--fs-base); line-height: 1.6; }
 .st-sample p { margin: 0; } .st-sample .msg-user { justify-self: end; max-width: 80%; padding: .45rem .75rem; border-radius: var(--radius); background: var(--bubble); }
 .st-sample .code-block { margin-top: .7rem; border-radius: var(--radius-md); background: var(--code-block); overflow: hidden; } .st-sample pre { margin: 0; padding: .7rem .9rem; overflow-x: auto; font: 400 var(--fs-md)/1.55 var(--mono); } .st-sample code { padding: 0; background: none; font: inherit; }
+.st-sample-diff { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); font: 400 var(--fs-md)/1.6 var(--mono); } .st-sample-diff p { padding: 0 .8rem; } .st-sample-diff .is-del { background: color-mix(in srgb, var(--diff-del) 11%, transparent); } .st-sample-diff .is-add { background: color-mix(in srgb, var(--diff-add) 12%, transparent); }
+/* HX-89: the login of GitHub, and words of his in a box. */
+.st-github [data-github-said] { display: grid; gap: .55rem; margin-top: .7rem; } .st-github [data-github-said][aria-busy="true"] { opacity: .6; } .st-github p, .st-github ul { margin: 0; }
+.st-github-who { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .5rem; } .st-github-who .icon { flex: none; width: 16px; height: 16px; } .st-github-who:not(.set-warn) .icon { color: var(--ok); } .st-github-who strong { color: var(--ink); font-weight: 500; }
+.st-github ul { padding-left: 1.6rem; color: var(--muted); font-size: var(--fs-md); line-height: 1.6; } .st-github .out-copy { margin: 0; } .st-github .out-copy pre { flex: 0 1 auto; min-width: 0; margin: 0; padding: .4rem .7rem; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--panel-2); font: 400 var(--fs-sm)/1.55 var(--mono); }
+.st-words .set-control { display: grid; gap: .5rem; justify-items: start; margin-top: .6rem; } .paper-night .st-words textarea { width: 100%; min-height: 4.6rem; resize: vertical; }
 .st-row-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; } .st-row-head .icon { width: 14px; height: 14px; }
 .st h5 { margin: 1rem 0 .2rem; color: var(--muted); font: 500 var(--fs-sm)/1.5 var(--sans); }
 /* What it keeps on the disk. */
@@ -96,6 +102,8 @@
 [data-voice-models] ul { margin: 0; padding: 0; list-style: none; } .voice-model { display: flex; align-items: center; justify-content: space-between; gap: .6rem 1.2rem; padding: .7rem 1.1rem; border-top: 1px solid var(--line); }
 .voice-model > div:first-child { display: grid; gap: .15rem; flex: 1; min-width: 0; } .voice-model b { font-size: var(--fs-md); font-weight: 500; } .voice-model small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .voice-model progress { width: 100%; max-width: 22rem; }
 .voice-acts { display: flex; flex-wrap: wrap; gap: .4rem; } .voice-why:empty { display: none; } .voice-why { margin: 0; padding: .6rem 1.1rem; border-top: 1px solid var(--line); color: var(--bad); }
+.set-row[data-voice-mic] .set-control { flex: 0 1 20rem; } [data-voice-mic] select { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; } .voice-mic-now { display: flex; align-items: center; gap: .6rem; min-width: 0; } .voice-mic-now[hidden] { display: none; } .voice-mic-now .voice-bars { flex: none; }
+@media (max-width: 899px) { .set-row[data-voice-mic] { flex-wrap: wrap; } .set-row[data-voice-mic] .set-control { flex: 1 1 100%; } }
 @media (max-width: 600px) { .voice-model { flex-wrap: wrap; } .voice-acts { flex: 1 1 100%; } .voice-acts .btn { flex: 1; justify-content: center; min-height: 44px; } }
 /* HX-90: the copies that go by themselves: what would go, what went and what stayed. */
 .cl-report { margin-top: .8rem; } .set-row .cl-title { color: var(--ink); font-weight: 500; }
@@ -104,3 +112,13 @@
 .cl-list li > * { min-width: 0; overflow-wrap: anywhere; } .cl-list code { color: var(--muted); font-size: var(--fs-xs); } .cl-list small { color: var(--muted); font-size: var(--fs-sm); }
 .cl-report > .btn { margin-top: .8rem; } .cl-place { display: flex; flex-wrap: wrap; gap: .5rem; } .cl-place input { flex: 1 1 18rem; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); }
 .set-row .cl-place + p { margin-top: .5rem; }
+/* HX-91: the moments of "Put off until", one in each row. */
+#own-chat_snooze .set-control { display: block; } .st-moments { display: grid; gap: .5rem; margin-top: .6rem; }
+.st-moment { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; } .st-moment :is(select, input) { width: auto; min-width: 0; } .st-moment input[type="number"] { width: 5.5rem; }
+.st-moment button { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; } .st-moment button:hover { background: var(--panel-2); color: var(--ink); } .st-moment button .icon { width: 16px; height: 16px; }
+.st-moments-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; } .st-moments-foot p { margin: 0; }
+@media (pointer: coarse) { .st-moment button { width: 44px; height: 44px; } }
+@media (max-width: 599px) {
+  .st-moment { display: grid; grid-template-columns: 1fr 1fr 44px; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+  .st-moment > :first-child { grid-column: 1 / 3; } .st-moment > button { grid-area: 1 / 3; } .st-moment :is(select, input, input[type="number"]) { width: 100%; }
+}

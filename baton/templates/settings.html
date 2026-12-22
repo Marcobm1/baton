@@ -16,13 +16,14 @@
 {%- endmacro %}
 {% macro own_row(key) -%}
 {% set kind = own_kinds[key] %}
-<form method="post" action="/machines/own" class="set-row" id="own-{{ key }}" data-save-form>
+<form method="post" action="/machines/own" class="set-row{% if kind.lines %} is-wide st-words{% endif %}" id="own-{{ key }}" data-save-form>
   <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ key }}">
   <div class="set-text"><h4>{{ t['own_' ~ key] }}</h4><p id="own-{{ key }}-hint">{{ t['own_' ~ key ~ '_hint'] }}</p>
     {% if request.query_params.get('own') == key %}<p class="mach-ok" role="status">{{ t.own_saved }}</p>{% endif %}</div>
   <div class="set-control">
     {% if kind.default is boolean %}<label class="set-switch"><input type="checkbox" name="value" value="on"{% if own[key] %} checked{% endif %} role="switch" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now></label>
     {% elif kind.options %}<select name="value" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% for one in kind.options %}<option value="{{ one }}"{% if own[key] == one %} selected{% endif %}>{{ t['own_' ~ key ~ '_' ~ one] }}</option>{% endfor %}</select>
+    {% elif kind.lines %}<textarea name="value" rows="{{ kind.lines }}" maxlength="{{ kind.long }}" placeholder="{{ t['own_' ~ key ~ '_place'] }}" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{{ own[key] }}</textarea>
     {% elif kind.long %}<input type="text" name="value" value="{{ own[key] }}" maxlength="{{ kind.long }}" placeholder="{{ t['own_' ~ key ~ '_place'] }}" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>
     {% else %}<input type="number" name="value" value="{{ own[key] }}" min="{{ kind.least }}" max="{{ kind.most }}" required aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% endif %}
     <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
@@ -124,6 +125,7 @@
       <p class="msg-user"><span class="msg-body">{{ t.st_sample_ask }}</span></p>
       <div class="msg-body"><p>{{ t.st_sample_answer }}</p><div class="code-block"><pre><code>def greet(name: str) -> str:
     return f"Hello, {name}: this line is long enough to show what happens at the edge of the block"</code></pre></div></div>
+      <div class="st-sample-diff"><p class="is-del">- days = 7</p><p class="is-add">+ days = 30</p></div>
     </div>
     <div class="set-card">
     <div class="set-row" id="look-mode"><div class="set-text"><h4 id="look-mode-name">{{ t.theme }}</h4></div>
@@ -139,6 +141,7 @@
     {{ device_row('lines', [('', t.st_lines_slide), ('wrap', t.st_lines_wrap)]) }}
     {{ device_row('font', [('', 'Inter'), ('own', t.st_font_own)]) }}
     {{ device_row('mono', [('', t.st_font_own), ('plex', 'IBM Plex Mono')]) }}
+    {{ device_row('diff', [('', t.st_diff_usual), ('blue', t.st_diff_blue)]) }}
     {{ device_row('still', [('', t.st_still_system), ('yes', t.st_still_yes)]) }}
     {{ device_row('awake', [('', t.st_awake_no), ('yes', t.st_awake_yes)]) }}
     {{ device_row('buzz', [('', t.st_buzz_yes), ('no', t.st_buzz_no)]) }}
@@ -153,6 +156,10 @@
   {% call panel('chats', t.set_chats) %}
     <div class="set-card">
     {% for key, kind in own_kinds.items() if kind.group == 'chats' %}{{ own_row(key) }}{% endfor %}
+    <div class="set-row is-wide" id="own-chat_snooze" data-moments="{{ moments|tojson|forceescape }}" data-t="{{ moment_words|tojson|forceescape }}">
+      <div class="set-text"><h4>{{ t.ls_moments }}</h4><p>{{ t.ls_moments_hint }}</p></div>
+      <div class="set-control"></div>
+    </div>
     </div>
   {% endcall %}
 
@@ -166,6 +173,19 @@
     <div class="set-card" id="projects" data-projects></div>
   {% endcall %}
 
+  {# HX-89: settings.js asks who is signed in on GitHub when the section opens. #}
+  {% call panel('git', t.st_git) %}
+    <div class="set-card">
+    <section class="set-row is-wide st-github" id="github" aria-labelledby="github-title" data-github hidden>
+      <div class="st-row-head"><h4 id="github-title">{{ t.ghs_title }}</h4>
+        <button type="button" class="btn ghost small" data-github-again>{{ icon('reload') }}{{ t.ghs_again }}</button></div>
+      <p>{{ t.ghs_hint }}</p>
+      <div data-github-said role="status"><p>{{ t.st_measuring }}</p></div>
+    </section>
+    {% for key, kind in own_kinds.items() if kind.group == 'git' %}{{ own_row(key) }}{% endfor %}
+    </div>
+  {% endcall %}
+
   {# HX-64: voice-models.js draws the models and how each download goes. #}
   {% call panel('voice', t.voc_title) %}
     <div class="set-card" id="voice-models" data-voice-models>
@@ -174,6 +194,9 @@
       <script type="application/json">{{ {'state': voice, 'words': voice_words}|tojson }}</script>
     </div>
     <div class="set-card">
+    {# HX-92: voice-mic.js lists the microphones; the choice stays in this browser. #}
+    <div class="set-row" id="voice-mic" data-voice-mic hidden><div class="set-text"><h4 id="voice-mic-name">{{ t.voc_mic }}</h4><p id="voice-mic-hint">{{ t.voc_mic_hint }}</p><p class="voice-mic-now" role="status" hidden></p></div>
+      <div class="set-control"><select aria-labelledby="voice-mic-name" aria-describedby="voice-mic-hint"></select><button type="button" class="btn ghost small" aria-pressed="false">{{ t.voc_mic_try }}</button></div></div>
     {% for key, kind in own_kinds.items() if kind.group == 'voice' %}{{ own_row(key) }}{% endfor %}
     </div>
   {% endcall %}
@@ -686,6 +709,8 @@
 <script id="st-strings" type="application/json">{{ words|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 <script src="/static/settings.js?v={{ css_v }}" defer></script>
+<script src="/static/voice-mic.js?v={{ css_v }}" defer></script>
+<script src="/static/settings-moments.js?v={{ css_v }}" defer></script>
 <script src="/static/voice-models.js?v={{ css_v }}" defer></script>
 <script src="/static/devices.js?v={{ css_v }}" defer></script>
 {% endblock %}

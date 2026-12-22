@@ -8,6 +8,7 @@
   const log = box.querySelector("[data-saved-log]");
   for (const m of thread.messages || []) {
     if (m.role === "system" && m.meta === "fresh") { window.HuoFresh?.mark(); continue; }
+    if (m.role === "system" && m.meta === "moved") { window.HuoFresh?.mark(window.HuoList.movedLine(m.content, JSON.parse(document.getElementById("chat-strings").textContent))); continue; }
     const said = String(m.content || "").trim();
     if (!["user", "assistant"].includes(m.role) || (!said && !(m.tools || []).length)) continue;
     const mine = m.role === "user", row = el("article", "msg msg-" + m.role), body = el("div", "msg-body");

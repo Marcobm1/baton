@@ -1,6 +1,7 @@
 // HX-25: "/" and "@" in the message box, as T3 Code has them. "/" at the start lists what Huo
 // can do here (each one presses the button that already does it) and the agent's own commands
-// and skills; "@" lists the files and folders of the conversation's folder.
+// and skills; "@" lists the files and folders of the conversation's folder. ":" writes what a skill
+// says, anywhere in the message (HX-92).
 (() => {
   const box = document.querySelector("[data-chat-root] [data-text]"), form = box?.form;
   const folder = document.querySelector("[data-oc-folder]"), root = document.querySelector("[data-chat-root]");
@@ -60,11 +61,12 @@
   function trigger() {
     if (box.disabled || box.selectionStart !== box.selectionEnd) return null;
     const before = box.value.slice(0, box.selectionStart);
-    const found = before.match(/(^|\s)([/@$#])([^\s/@#][^\s@]*|)$/);
+    // ":" needs a letter behind it: alone it is a colon, and ":)" a face.
+    const found = before.match(/(^|\s)([/@$#])([^\s/@#][^\s@]*|)$/) || before.match(/(^|\s)(:)([\p{L}\d][\w.-]*)$/u);
     if (!found) return null;
     const from = before.length - found[3].length - 1, sign = found[2];
     if (sign === "$" && agent !== "codex") return null;
-    return {kind: {"@": "file", "#": "pull"}[sign] || "command", sign, query: found[3].toLowerCase(), from, first: from === 0};
+    return {kind: {"@": "file", "#": "pull", ":": "skill"}[sign] || "command", sign, query: found[3].toLowerCase(), from, first: from === 0};
   }
 
   async function theirs() {
@@ -112,6 +114,12 @@
           const response = await fetch(`/api/workbench/${what}?` + new URLSearchParams({folder: folder.value, q: now.query, ...more}), {cache: "no-store"});
           return response.ok ? response.json() : null;
         };
+        if (now.kind === "skill") {
+          const data = await ask("skills");
+          if (mine !== turn || !open) return;
+          if (data?.skills.length) show(data.skills.map(s => ({skill: s, icon: "book"})), ""); else hide();
+          return;
+        }
         if (now.kind === "pull") {
           const data = await ask("pulls");
           if (mine !== turn || !open) return;
@@ -119,11 +127,14 @@
           if (data?.pulls.length) show(data.pulls.map(p => ({pull: p, icon: "branch"})), ""); else hide();
           return;
         }
-        const [data, more] = await Promise.all([ask("search", {folders: "1"}), ask("mentions")]);
+        const mode = document.querySelector("[data-mode]:checked")?.value || "";
+        const [data, more, workers] = await Promise.all([ask("search", {folders: "1"}), ask("mentions"),
+          now.query && agent !== "local" ? ask("worker-models", {mode}) : null]);
         if (mine !== turn || !open) return;
         if (!data) { hide(); return; }
         const files = data.files.map(path => ({path, icon: path.endsWith("/") ? "folder" : "file"}));
-        const others = more ? [...more.chats.map(c => ({chat: c, icon: "chat"})), ...more.folders.map(f => ({folder: f, icon: "folder"}))] : [];
+        const models = (workers?.models || []).map(m => ({model: m, icon: "bot"}));
+        const others = more ? [...models, ...more.chats.map(c => ({chat: c, icon: "chat"})), ...more.folders.map(f => ({folder: f, icon: "folder"}))] : [];
         show([...files.slice(0, others.length ? 8 : 20), ...others], t("nothing"));
       } catch { if (mine === turn) hide(); /* silent: he goes on writing the name himself */ }
     }, items.length ? 90 : 0);
@@ -150,6 +161,12 @@
       } else if (item.folder) {
         name.textContent = item.folder.name;
         about.textContent = item.folder.path;
+      } else if (item.model) {
+        name.textContent = item.model.label;
+        about.textContent = t("m_worker").replace("{agent}", item.model.agent_label);
+      } else if (item.skill) {
+        name.textContent = ":" + item.skill.name;
+        about.textContent = item.skill.about || t("skill_" + item.skill.where);
       } else if (item.pull) {
         name.textContent = "#" + item.pull.number;
         about.textContent = item.pull.title;
@@ -193,7 +210,29 @@
     hide();
     box.dispatchEvent(new Event("input", {bubbles: true}));
   }
+  // The box waits as it is while the skill is read: he sees its words there, or why not.
+  async function expand(skill) {
+    const {from} = open, till = box.selectionStart, was = box.value;
+    hide();
+    let got = {};
+    try {
+      const response = await fetch("/api/workbench/skills?" + new URLSearchParams({folder: folder.value, name: skill.name}), {cache: "no-store"});
+      got = await response.json();
+      if (!response.ok) throw new Error(got.detail);
+    } catch (error) { window.BatonNotify.toast(got.detail || t("err_skill"), {kind: "bad"}); return; }
+    if (box.value !== was) return;                       // he went on writing
+    // On its own lines when it has several, so that the sentence around it still reads.
+    const lines = got.text.includes("\n"), before = was.slice(0, from), after = was.slice(till);
+    const text = (lines && /\S[^\S\n]*$/.test(before) ? "\n\n" : "") + got.text + (lines && after.trim() ? "\n\n" : after ? "" : " ");
+    box.focus();
+    box.setSelectionRange(from, till);
+    // As if he had written it: Ctrl+Z takes it back.
+    if (!document.execCommand("insertText", false, text)) box.setRangeText(text, from, till, "end");
+    box.dispatchEvent(new Event("input", {bubbles: true}));
+  }
   function choose(item) {
+    if (item.skill) { expand(item.skill); return; }
+    if (item.model) { write(item.model.mention + " "); return; }            // the server reads it (worker_requests.mentions)
     if (item.path) { write((/\s/.test(item.path) ? `@"${item.path}"` : "@" + item.path) + " "); return; }
     if (item.chat) {
       // What was said there goes as a document; the message names it.

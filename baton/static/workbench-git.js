@@ -8,7 +8,7 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
   const csrf = document.querySelector("[data-chat-root]").dataset.csrf;
   const where = make("div", "wb-branch"), side = make("div", "wb-git");
   box.append(where, side);
-  let state = null, turn = 0, timer = 0, working = false;
+  let state = null, turn = 0, timer = 0, working = false, stopping = false;
   const fetched = new Map();
   const label = action => t("git_" + action);
 
@@ -71,9 +71,11 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
       where.append(link);
     }
     if (step) {
-      const busy = make("span", "wb-doing", t("git_doing_" + step));
+      const busy = make("span", "wb-doing", stopping ? t("git_stopping") : t("git_doing_" + step)), had = side.contains(document.activeElement);
       busy.setAttribute("role", "status");
-      side.replaceChildren(busy);
+      side.classList.remove("is-split");
+      side.replaceChildren(busy, ...(working || state.stoppable ? [stopButton()] : []));
+      if (had) side.querySelector("button")?.focus();
       return;
     }
     if (!state.next) {
@@ -88,6 +90,22 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     const rest = ORDER.filter(a => state.can.includes(a) && a !== state.next);
     side.replaceChildren(main, ...(rest.length ? [menu(rest)] : []));
     side.classList.toggle("is-split", rest.length > 0);
+  }
+
+  // HX-89: stop what runs, from this page or another of his. What it had done stays done, and is said.
+  function stopButton() {
+    const stop = iconButton("stop", t("git_stop"), async () => {
+      if (stopping) return;
+      stopping = true;
+      draw(state?.doing || "push");
+      try {
+        const done = await send({action: "stop"});
+        if (!working) { state = done.state; window.BatonNotify.toast(done.said, {kind: "info"}); }       // else the one that began it says it
+      } catch (error) { window.BatonNotify.toast(error.message, {kind: "bad"}); }
+      finally { stopping = false; if (!working) { look(); changed(); } }
+    });
+    stop.disabled = stopping;
+    return stop;
   }
 
   // HX-68: a project that is only on this computer, with everything in commits, can go to GitHub.
@@ -129,6 +147,7 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     if (working) return;
     if (action.startsWith("commit")) return compose(action, opener);
     if (action === "push" && state.is_main) return confirmMain(opener);
+    if (action.endsWith("pr")) return pullRequest(action, opener);
     run({action});
   }
 
@@ -137,20 +156,24 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     draw(body.action.startsWith("commit") ? (body.message?.trim() ? "commit" : "message") : body.action.split("_")[0]);
     const poll = setInterval(async () => {
       const now = await ask("git", {folder: folder()}).catch(() => null);   // silent: the answer itself says how it ended
-      if (working && now?.doing) draw(now.doing);
+      if (working && now?.doing) { state = {...state, doing: now.doing, stoppable: now.stoppable}; draw(); }
     }, 1500);
     const tell = window.BatonNotify.toast;
     try {
       const done = await send(body);
       state = done.state;
+      if (done.said) return tell(done.said, {kind: "info", ms: 8000});                    // he stopped it
+      if (done.not_draft) tell(t("git_not_draft"), {kind: "info", ms: 12000});
       const last = done.done.at(-1);
       const said = done.commit && last !== "pr" ? t("git_done_" + last, {what: done.subject}) : t("git_done_" + last, {what: ""});
       tell(said, done.url ? {kind: "ok", ms: 12000, action: {label: t("git_open"), onClick: () => window.open(done.url, "_blank", "noopener")}} : {kind: "ok"});
     } catch (error) {
-      tell(error.message, {kind: "bad", ms: 15000});
+      // A hook of his that asks something: there he can answer it. The command is written, he presses Enter.
+      const there = error.data?.terminal && window.HuoTerminal?.type;
+      tell(error.message, {kind: "bad", ms: 20000, ...(there ? {action: {label: t("git_terminal"), onClick: () => there("git push -u origin HEAD")}} : {})});
     } finally {
       clearInterval(poll);
-      working = false;
+      working = stopping = false;
       look();
       changed();
     }
@@ -180,6 +203,49 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     d.open(make("p", "", t("git_main_push", {n: state.ahead})));
   }
 
+  // HX-89: the title, the description and whether it is a draft. What he leaves empty, Huo writes.
+  function pullFields() {
+    const field = (tag, name, more) => {
+      const input = make(tag, "wb-message"), label = make("label", "wb-field", t(name));
+      Object.assign(input, {placeholder: t("git_message_ph"), ...more});
+      label.append(input);
+      return [label, input];
+    };
+    const [named, title] = field("input", "pr_name", {type: "text", maxLength: 250}), [worded, text] = field("textarea", "pr_text", {rows: 7, maxLength: 60000});
+    const row = make("label", "wb-pick-all"), draft = make("input");
+    draft.type = "checkbox";
+    row.append(draft, make("span", "", t("pr_draft")));
+    return {title, text, parts: [named, worded, row], said: () => ({title: title.value.trim(), text: text.value, draft: draft.checked})};
+  }
+  function pullRequest(action, opener) {
+    const d = dialog(t("pr_title"), opener), fields = pullFields(), place = make("p", "wb-branch"), wrong = make("p", "wb-warn");
+    const go = () => { d.el.close(); run({action, ...fields.said()}); };
+    wrong.hidden = true;
+    wrong.setAttribute("role", "alert");
+    // Written now, to read it before there is one. His own words stay.
+    let wrote = {title: "", text: ""};
+    const write = make("button", "btn ghost small wb-pr-write", t("pr_write"));
+    write.type = "button";
+    write.prepend(window.HuoIcon.el("spark"));
+    write.addEventListener("click", async () => {
+      write.disabled = true;
+      write.lastChild.textContent = t("pr_writing");
+      wrong.hidden = true;
+      try {
+        const got = await send({action: "pull_text"});
+        for (const key of ["title", "text"]) if (!fields[key].value.trim() || fields[key].value === wrote[key]) fields[key].value = got[key];
+        wrote = got;
+      } catch (error) { wrong.textContent = error.message; wrong.hidden = false; }
+      write.disabled = false;
+      write.lastChild.textContent = t("pr_write");
+    });
+    place.append(window.HuoIcon.el("branch"), make("span", "wb-branch-name", state.branch), make("span", "wb-gap"), write);
+    d.button(label(action), "btn", go);
+    d.el.addEventListener("keydown", event => { if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); go(); } });
+    d.open(place, ...fields.parts, wrong);
+    fields.title.focus();
+  }
+
   async function compose(action, opener) {
     const d = dialog(t("git_commit_title"), opener);
     const files = make("div", "wb-pick"), message = make("textarea", "wb-message"), count = make("span", "muted small");
@@ -192,9 +258,10 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     const go = (branch = false) => {
       const all = data.more > 0 && chosen.size === data.files.filter(f => !f.locked).length;
       d.el.close();
-      run({action, message: message.value, branch, paths: [...chosen], all});
+      run({action, message: message.value, branch, paths: [...chosen], all, ...(fields ? fields.said() : {})});
     };
-    const parts = [];
+    const parts = [], fields = action === "commit_push_pr" ? pullFields() : null, its = make("details", "wb-pr-part");
+    if (fields) its.append(make("summary", "", t("pr_part")), ...fields.parts);
     let other = null;
     if (state.is_main && state.origin) {
       parts.push(make("p", "wb-warn", t("git_on_main", {branch: state.branch})));
@@ -231,7 +298,7 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     sync();
     const place = make("p", "wb-branch");
     place.append(window.HuoIcon.el("branch"), make("span", "wb-branch-name", state.branch));
-    d.open(place, ...parts, top, files, message);
+    d.open(place, ...parts, top, files, message, ...(fields ? [its] : []));
     message.focus();
     try {
       data = await ask("changes", {folder: folder(), scope: "working"});

@@ -15,6 +15,7 @@
     if (!response.ok) throw Object.assign(new Error(data.detail?.text || "HTTP " + response.status), { why: data.detail?.why });
     return data;
   }
+  const project = () => (document.querySelector("[data-oc-folder]") || document.querySelector(".task-form [name=repo]"))?.value || "";       // its names (HX-92)
 
   // ------------------------------------------------------------------ the recording
   // Any browser records in its own format; the server reads WAV: 16 kHz, one channel, 16 bits.
@@ -89,7 +90,9 @@
     look(button, "on");
     mine.live = live(button);
     try {
-      mine.media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const got = await window.HuoMic.open();
+      mine.media = got.media;
+      if (got.missing && now === mine) tell(T.mic_gone.replace("{name}", got.missing), { kind: "bad" });
     } catch (error) {
       if (now === mine) end("drop");
       tell(error?.name === "NotAllowedError" ? T.refused : T.none, { kind: "bad" });
@@ -133,7 +136,7 @@
     look(was.button, "writing");
     was.button.disabled = true;
     try {
-      const { text } = await call("/words", sound, "audio/wav");
+      const { text } = await call("/words?" + new URLSearchParams({ project: project() }), sound, "audio/wav");
       if (!text) { tell(T.nothing); return; }
       const box = was.box, from = box.selectionStart ?? box.value.length, to = box.selectionEnd ?? from;
       const before = box.value.slice(0, from), after = box.value.slice(to);

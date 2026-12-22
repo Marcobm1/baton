@@ -270,7 +270,7 @@ def clone(tmp_path, his, monkeypatch):  # noqa: F811
     hub, folder = tmp_path / "hub.git", tmp_path / "demo"
     # Only the network step goes to the local "GitHub": a rewrite in his config is one of the things that are refused.
     network = git_actions._network
-    monkeypatch.setattr(git_actions, "_network", lambda folder, args: network(folder, ["-c", f"url.{hub.as_posix()}.insteadOf=https://github.com/u/demo", *args]))
+    monkeypatch.setattr(git_actions, "_network", lambda folder, args, *rest, **more: network(folder, ["-c", f"url.{hub.as_posix()}.insteadOf=https://github.com/u/demo", *args], *rest, **more))
     _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(hub))
     folder.mkdir()
     _git(folder, "init", "-q", "-b", "main")

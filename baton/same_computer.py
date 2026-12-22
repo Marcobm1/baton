@@ -30,7 +30,8 @@ def own_addresses() -> frozenset[str]:
 
 def is_here(client: str, forwarded: str = "") -> bool:
     """`client` is who connected; `forwarded`, who a proxy of this computer (Tailscale Serve)
-    says it speaks for. It decides what is offered, never what is allowed."""
+    says it speaks for. It decides what is offered and, for a file outside the folder (HX-92), it is
+    asked besides his session and the page's token, never in their place."""
     who = _plain(client or "")
     if not who:
         return False

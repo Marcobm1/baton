@@ -79,6 +79,10 @@
 .pl-say { display: grid; gap: .5rem; }
 .pl-commits { list-style: none; margin: 0; padding: 0; } .pl-commits li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .6rem; margin: 0; padding: .5rem 0; } .pl-commits li + li { border-top: 1px solid var(--line); } .pl-commits .icon { width: 15px; height: 15px; margin-top: .2rem; } .pl-commits a { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; } .pl-commits a:hover { text-decoration: underline; } .pl-commits li > span { grid-column: 2; font-size: var(--fs-sm); }
 
+/* HX-89: a box of the description that can be ticked. */
+.pl-box { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; margin: -.25rem 0 -.25rem -.25rem; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; vertical-align: middle; cursor: pointer; }
+.pl-box:hover { background: var(--panel-2); filter: none; } .pl-box:disabled { opacity: .6; cursor: default; } .pl-box[aria-checked="true"] { color: var(--accent-text); }
+@media (pointer: coarse) { .pl-box { width: 2.2rem; height: 2.2rem; margin: -.5rem -.2rem -.5rem -.5rem; } }
 .pl-code { padding: 0; gap: 0; } .pl-code-bar { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 .8rem; border-bottom: 1px solid var(--line); } .pl-code-bar .btn .icon { width: 13px; height: 13px; } .pl-code > .pl-news { margin: .5rem .8rem; }
 .pl .wb-file-head { top: calc(var(--pl-top) + 52px + 35px); } .pl .wb-file { scroll-margin-top: 6rem; }
 .pl-seen { flex: none; display: inline-flex; align-items: center; gap: .3rem; min-height: 26px; padding: 0 .5rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--faint); font: 400 var(--fs-sm)/1 var(--sans); cursor: pointer; } .pl-seen .icon { width: 12px; height: 12px; opacity: .35; } .pl-seen:hover { background: var(--row-hover); color: var(--ink); filter: none; } .pl-seen[aria-pressed="true"] { color: var(--ink); } .pl-seen[aria-pressed="true"] .icon { opacity: 1; color: var(--ok); } .is-seen .wb-path { opacity: .6; }

@@ -222,7 +222,7 @@ def put_away(ctx: AppContext, folder: str) -> None:
         return
     data = ctx.settings.data_dir
     with db.connect(data) as conn:
-        if conn.execute("SELECT 1 FROM chat_threads WHERE folder_key = ? AND archived_at = 0 LIMIT 1", (folder,)).fetchone():
+        if conn.execute("SELECT 1 FROM chat_threads WHERE folder_key = ? AND archived_at = 0 AND done_at = 0 LIMIT 1", (folder,)).fetchone():
             return
     copy = next((c for c in chat_copies.every(data) if c["key"] == folder), None)
     if copy is None:

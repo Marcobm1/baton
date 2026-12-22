@@ -247,7 +247,7 @@ def test_agent_chats_periodic_reaper_and_turn_timeout(tmp_path):
     cancelled = []
 
     class HangingClient:
-        def request(self, method, params, timeout=None):
+        def request(self, method, params, timeout=None, stopped=None):
             assert method == "session/prompt" and timeout == 0.1
             raise agent_chat.AcpError("The agent did not answer session/prompt in 0 s.")
 

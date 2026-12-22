@@ -25,7 +25,7 @@ export function iconButton(name, label, run) {
 async function answer(url, options) {
   const response = await fetch(url, {credentials: "same-origin", cache: "no-store", ...options});
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(typeof data.detail === "string" ? data.detail : t("failed")), {status: response.status});
+  if (!response.ok) throw Object.assign(new Error(typeof data.detail === "string" ? data.detail : t("failed")), {status: response.status, data});
   return data;
 }
 export const ask = (path, values, options = {}, group = "workbench") =>
@@ -66,7 +66,11 @@ export function addToMessage(text) {
 // ---------------------------------------------------------------- the panel
 const here = new URL(import.meta.url);
 const views = await import(new URL("workbench-views.js" + here.search, here).href);
+const {reading} = await import(new URL("workbench-diff.js" + here.search, here).href);
 const surfaces = new Map();
+// HX-92: what is not of the folder and is only read: a file that went with a message, or one outside
+// that he opened by hand. Tab -> where it is asked for. They are not kept for the next visit.
+const loose = new Map();
 export function surface(id, info) {
   surfaces.set(id, info);
   if (panel.built) panel.offer();
@@ -117,8 +121,25 @@ const panel = {
       const path = id.slice(5);
       return {title: path.split("/").pop(), icon: "file", hint: path, mount: body => fileView(body, path)};
     }
+    const held = loose.get(id);
+    if (held) return {title: held.title, icon: held.icon, hint: held.path, mount: body => fileView(body, held.path, held)};
     if (id.startsWith("visual:")) return window.HuoVisual?.tab(id.slice(7));       // HX-63: one of this conversation
     return surfaces.get(id);
+  },
+  // HX-92: {at: "<chat>/<file>", name} of a message.
+  attached({at, name}) {
+    const id = "attached:" + at, cut = at.indexOf("/");
+    loose.set(id, {key: "attached:" + at.slice(0, cut), name: at.slice(cut + 1), title: name, path: name, icon: "clip"});
+    this.pick(id);
+  },
+  outside(said = "", line = 0, opener = document.activeElement) {
+    import(new URL("workbench-outside.js" + here.search, here).href).then(({choose}) => choose(said, opener, {make, t, ask, csrf: csrf(), open: got => {
+      const id = "outside:" + got.path;
+      loose.set(id, {key: got.folder, name: got.name, title: got.name, path: got.path, icon: "outside"});
+      if (this.live.has(id)) this.drop(id);          // asked again: with its new ticket
+      this.asked = {line};
+      this.pick(id);
+    }})).catch(error => window.BatonNotify.toast(t("failed"), {kind: "bad"}) || console.warn("Outside files failed to load:", error?.name));
   },
   width(px) {
     const top = Math.max(360, Math.min(innerWidth * .7, innerWidth - 700));
@@ -182,7 +203,7 @@ const panel = {
       return tab;
     }));
     this.strip.querySelector(".is-active")?.scrollIntoView({block: "nearest", inline: "nearest"});
-    save("tabs", this.tabs);
+    save("tabs", this.tabs.filter(id => !loose.has(id)));
     save("active", this.active);
   },
   keys(event) {
@@ -223,7 +244,7 @@ const panel = {
       ...(this.tabs.length > 1 ? [{text: t("tab_others"), icon: "x", run: () => shut(this.tabs.filter(one => one !== id))}] : []),
       ...(at < this.tabs.length - 1 ? [{text: t("tab_right"), icon: "x", run: () => shut(this.tabs.slice(at + 1))}] : []),
       ...(this.closed.length ? [null, {text: t("tab_back", {name: this.info(this.closed.at(-1)).title}), icon: "undo", run: () => this.pick(this.closed.pop())}] : []),
-      ...(id.startsWith("file:") ? [null, {text: t("copy_path"), icon: "copy", run: () => window.BatonNotify.copyAndTell(id.slice(5))}] : []),
+      ...(/^(?:file|outside):/.test(id) ? [null, {text: t("copy_path"), icon: "copy", run: () => window.BatonNotify.copyAndTell(id.slice(id.indexOf(":") + 1))}] : []),
     ]);
   },
   shown() { this.live.get(this.active)?.show?.(); },
@@ -272,7 +293,7 @@ const panel = {
   // The conversation, its folder or its files changed.
   refresh(moved) {
     if (moved) {
-      this.tabs.filter(id => /^(?:file|visual):/.test(id)).forEach(id => {
+      this.tabs.filter(id => /^(?:file|visual|attached):/.test(id)).forEach(id => {
         this.live.get(id)?.box.remove();
         this.live.delete(id);
         this.tabs.splice(this.tabs.indexOf(id), 1);
@@ -288,7 +309,7 @@ export {panel};
 
 // ------------------------------------------------------------ lines and comments
 const WRAP = "wrap", SPLIT = "split";
-const view = {wrap: saved(WRAP, true), split: saved(SPLIT, false), spaces: saved("spaces", true), drawn: saved("drawn", true)};
+const view = {wrap: saved(WRAP, true), split: saved(SPLIT, false), spaces: saved("spaces", true), drawn: saved("drawn", true), code: saved("code", false)};
 // A comment on a line or on several: dragging over the numbers, Shift+click, or its own + and −.
 const follow = (button, step) => {
   const {side} = button._line;
@@ -394,15 +415,17 @@ function number(path, line, text, side) {
   });
   return button;
 }
-// The words of a line, with its colours when its language is known.
-function words(text, html) {
+// The words of a line, with its colours when its language is known. `at`: which of the rows it is (workbench-diff.js).
+function words(text, html, at) {
   const node = make("span", "wb-text", html === undefined ? text : null);
+  node._at = at;
   if (html !== undefined) node.innerHTML = html;           // code-colour.js escaped it
   return node;
 }
 const CLASS = {"+": "is-add", "-": "is-del", "@": "is-hunk", " ": ""};
 function drawRows(rows, path) {
   const box = make("div", "wb-code");
+  box._path = path;
   box.tabIndex = 0;
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", path);
@@ -415,18 +438,21 @@ function drawRows(rows, path) {
       const first = make("span", "wb-n", old ?? "");
       if (kind === "-") row.append(number(path, old, text, "-"), make("span", "wb-n"));
       else row.append(first, number(path, now, text, "+"));
-      row.append(make("span", "wb-mark", kind), words(text, html[i]));
+      row.append(make("span", "wb-mark", kind), words(text, html[i], i));
     }
     box.append(row);
   }
   return box;
 }
+// HX-89: the tree of the changed files and the search in their lines, over the cards in `cards`.
+export const readingOf = (cards, more) => reading({make, iconButton, stats, t, open: saved("tree", false), keep: on => save("tree", on),
+  async reveal(path) { const held = cards().get(path); await held?.reveal(); return held?.box; }, ...more});
 // Two columns: a run of removed lines beside the run of added ones that follows it.
 function drawSplit(box, rows, path, html) {
   box.classList.add("is-split");
   const half = (cell, line, text, side, at) => {
     const part = make("div", "wb-half " + (cell === " " ? "" : CLASS[cell] || "is-void"));
-    if (cell) part.append(number(path, line, text, side), words(text, html[at]));
+    if (cell) part.append(number(path, line, text, side), words(text, html[at], at));
     return part;
   };
   let i = 0;
@@ -465,6 +491,7 @@ function toggle(name, label, on, change) {
 // One changed file: its name and counts, and its lines when it opens. `read` brings the lines; `drawn` adds to them (HX-66).
 export function fileCard(file, {open, read, visit, keep, drawn}) {
   const box = make("section", "wb-file"), head = make("div", "wb-file-head");
+  box.dataset.file = file.path;
   const fold = make("button", "wb-fold");
   fold.type = "button";
   const cut = file.path.lastIndexOf("/") + 1;
@@ -476,8 +503,10 @@ export function fileCard(file, {open, read, visit, keep, drawn}) {
   head.append(fold);
   if (visit && file.kind !== "deleted") head.append(iconButton("file", t("open_file", {path: file.path}), () => visit(file.path)));
   const inner = make("div", "wb-file-body");
+  let filling = null;
   box.append(head, inner);
-  async function fill() {
+  const fill = () => filling = lines();
+  async function lines() {
     if (!inner.childElementCount) inner.replaceChildren(make("p", "wb-note", "…"));
     try {
       const got = await read(file.path);
@@ -498,7 +527,8 @@ export function fileCard(file, {open, read, visit, keep, drawn}) {
     if (on) open.add(file.path); else open.delete(file.path);
     set(on);
   });
-  keep?.({reload: () => { if (open.has(file.path)) fill(); }, set, head});
+  // `reveal`: open, and its lines drawn.
+  keep?.({box, reload: () => { if (open.has(file.path)) fill(); }, set, head, reveal() { if (!open.has(file.path)) { open.add(file.path); set(true); } return filling; }});
   set(open.has(file.path));
   return box;
 }
@@ -609,20 +639,24 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
   const open = new Set(), cards = new Map();
   let data = null, turn = 0;
   const all = iconButton("expand", t("expand"), () => {
-    const wide = !data?.files.every(f => open.has(f.path));
+    const wide = !inSight().every(f => open.has(f.path));
     open.clear();
-    if (wide) data.files.slice(0, 40).forEach(f => open.add(f.path));
+    if (wide) inSight().slice(0, 40).forEach(f => open.add(f.path));
     draw();
   });
   const again = () => { data = null; open.clear(); load(false); };
   const looks = iconButton("sliders", t("looks"), () => window.HuoMenu.open(looks, t("looks"), [
     {text: t("wrap"), icon: "wrap", on: view.wrap, run: () => { view.wrap = !view.wrap; save(WRAP, view.wrap); list.classList.toggle("no-wrap", !view.wrap); }},
     ...(panel.sheet() ? [] : [{text: t("split"), icon: "columns", on: view.split, run: () => { view.split = !view.split; save(SPLIT, view.split); draw(); }}]),
+    {text: t("only_code"), icon: "code", on: view.code, run: () => { view.code = !view.code; save("code", view.code); draw(); }},
     {text: t("no_spaces"), icon: "space", on: !view.spaces, run: () => { view.spaces = !view.spaces; save("spaces", view.spaces); data = null; load(false); }},
     ...(scope.value === "branch" ? [null, {text: t("base_pending"), icon: "edit", on: chose.pending, run: () => { chose.pending = !chose.pending; save("pending", chose.pending); again(); }},
       {text: t("base_exact"), icon: "columns", on: chose.exact, run: () => { chose.exact = !chose.exact; again(); }}] : [])]));
   looks.setAttribute("aria-haspopup", "menu");
-  bar.append(scope, total, make("span", "wb-gap"), iconButton("reload", t("refresh"), () => load()), all, looks);
+  const patch = path => ask("patch", {...which(), path});
+  const read = readingOf(() => cards, {read: patch, root: () => list, scroller: () => list}), both = make("div", "wb-read"), beside = make("div", "wb-beside");
+  bar.append(scope, total, make("span", "wb-gap"), iconButton("reload", t("refresh"), () => load()), ...read.buttons, all, looks);
+  body.addEventListener("keydown", read.keys);
   const extra = make("div", "wb-actions");
   // HX-21: the Git button, in its own file; without it the changes are still read.
   const git = import(new URL("workbench-git.js" + here.search, here).href).then(({gitBar}) => {
@@ -635,7 +669,9 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     .then(([{lists}, {since}]) => lists({make, failure, ask, t, since, folder: panel.folder, thread: () => window.HuoThread?.() || "", commit: () => seen}))
     .catch(error => { past = null; throw error; });
   let seen = "";                                    // the commit he was reading, marked in the list
-  body.append(bar, extra, sub, list);
+  beside.append(read.tree, list);
+  both.append(beside);
+  body.append(bar, extra, sub, read.bar, both);
   sub.hidden = true;
   list.classList.toggle("no-wrap", !view.wrap);
   function to(value, more = {}, look = true) {
@@ -657,6 +693,7 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     if (state) git.then(made => made?.look());
     list.setAttribute("aria-busy", "true");
     all.hidden = total.hidden = listing();
+    if (listing()) read.files(null);
     try {
       if (scope.value === "commits" || scope.value === "turn") {
         const part = await history();
@@ -674,12 +711,13 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
       if (mine !== turn) return;
       // The same answer keeps the page as he left it: open files, the scroll, a comment.
       if (JSON.stringify(next) !== JSON.stringify(data)) { data = next; cards.clear(); draw(); }
-      else for (const card of cards.values()) card.reload?.();
+      else { for (const card of cards.values()) card.reload?.(); read.files(inSight()); }
       above(past && await past);
       document.dispatchEvent(new CustomEvent("huo:changes", {detail: data}));
     } catch (error) {
       if (mine !== turn) return;
       data = null;
+      read.files(null);
       list.replaceChildren(failure(error.message, () => load()));
       if (scope.value === "turn") above(past && await past.catch(() => null));        // silent: what failed is on the page already
     } finally { if (mine === turn) list.removeAttribute("aria-busy"); }
@@ -736,30 +774,42 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     return [chooser("branch", t(chose.exact ? "base_as" : "base_since", {name}), "", t("base_pick"), button => window.HuoBranches.open(button, {title: t("base_pick"),
       value: chose.base?.ref || "", auto: t("base_auto", {name: chose.base ? data.main || "" : data.base}), pick: one => { chose.base = one; again(); }}))];
   }
+  // "Only code": without the tests and what a program writes. They are counted apart, never dropped in silence.
+  const inSight = () => (data?.files || []).filter(f => !view.code || !f.aside);
+  function aside(n) {
+    const note = make("p", "wb-note wb-aside", n === 1 ? t("aside_one") : t("aside", {n})), show = make("button", "btn ghost small", t("aside_show"));
+    show.type = "button";
+    show.addEventListener("click", () => { view.code = false; save("code", false); draw(); });
+    note.append(show);
+    return note;
+  }
   function draw() {
     if (!data) return;
     const writing = list.querySelector(".wb-comment textarea");
     if (writing?.value.trim()) return;           // never under a comment he is writing
-    const top = list.scrollTop;
-    total.replaceChildren(stats(data.ins, data.del));
-    const label = t(data.files.length && data.files.every(f => open.has(f.path)) ? "collapse" : "expand");
+    const top = list.scrollTop, files = inSight(), away = data.files.length - files.length, sum = key => files.reduce((n, f) => n + f[key], 0);
+    total.replaceChildren(away ? stats(sum("ins"), sum("del")) : stats(data.ins, data.del));
+    const label = t(files.length && files.every(f => open.has(f.path)) ? "collapse" : "expand");
     all.title = label;
     all.setAttribute("aria-label", label);
     const said = data.commit && (data.commit.body || data.commit.merge) ? [make("p", "wb-commit-text", data.commit.body || t("commit_merge"))] : [];
     if (!data.git || !data.count) {
+      read.files(null);
       list.replaceChildren(...said, make("p", "wb-note", t(data.git ? "none" : "no_git")));
       return;
     }
-    list.replaceChildren(...said, ...data.files.map(card));
+    list.replaceChildren(...said, ...files.map(card), ...(away ? [aside(away)] : []));
     if (data.more) list.append(make("p", "wb-note", t("more", {n: data.more})));
     list.scrollTop = top;
+    read.files(files);
   }
-  const card = file => fileCard(file, {open, read: path => ask("patch", {...which(), path}),
+  const card = file => fileCard(file, {open, read: patch, drawn: read.drawn,
     visit: path => panel.pick("file:" + path), keep: held => cards.set(file.path, held)});
   let opening = null;
   // What opened the tab: a message's turn, a branch to compare with, or a commit to make.
   async function asked(what) {
     if (what.against) return to("branch", {base: what.against});
+    if (what.latest) return to("turn");                                 // HX-89: a turn of his ended (workbench-loader.js)
     if (what.commit) { await to("working"); return (await git)?.commit(); }
     to("turn", {}, false);
     const mine = ++turn;
@@ -774,7 +824,7 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
   return {
     // What was asked may be for the tab that opens next. And this one is shown twice when the panel
     // opens with it: the second time does not undo the first.
-    show() { const what = ["against", "commit", "message"].some(name => panel.asked?.[name]) && panel.take(); if (what) opening = asked(what).finally(() => { opening = null; }); else if (opening) return; else if (!data && !listing()) load(); else if (listing() && !list.querySelector(".wb-past")) load(); },
+    show() { const what = ["against", "commit", "message", "latest"].some(name => panel.asked?.[name]) && panel.take(); if (what) opening = asked(what).finally(() => { opening = null; }); else if (opening) return; else if (!data && !listing()) load(); else if (listing() && !list.querySelector(".wb-past")) load(); },
     refresh(moved) { if (moved) { Object.assign(chose, {turn: 0, commit: "", base: null}); picking = false; seen = ""; open.clear(); data = null; } load(); },
   };
 }});
@@ -787,9 +837,20 @@ surface("files", {title: t("files"), icon: "folder", mount(body) {
   search.placeholder = t("search");
   search.setAttribute("aria-label", t("search"));
   bar.append(search, iconButton("text-search", t("find"), () => { panel.asked = {focus: true, q: search.value.trim()}; panel.pick("find"); }),
+    ...(window.HuoEditor ? [iconButton("outside", t("outside"), event => panel.outside("", 0, event.currentTarget))] : []),          // HX-92: on this computer only
     iconButton("reload", t("refresh"), () => load()));
   body.append(bar, list);
   let timer = 0, turn = 0, filled = false;
+  // HX-92: dragged to the message, it is mentioned there as from "@" (chat-common.js).
+  const drags = (row, path) => {
+    row.draggable = true;
+    row.addEventListener("dragstart", event => {
+      event.stopPropagation();
+      event.dataTransfer.effectAllowed = "copy";
+      event.dataTransfer.setData("text/x-huo-path", path);
+      event.dataTransfer.setData("text/plain", path);
+    });
+  };
   const opened = new Set();
   function fileRow(path, name, depth, info = {}) {
     const row = make("button", "wb-entry" + (info.ignored ? " is-ignored" : ""));
@@ -798,6 +859,7 @@ surface("files", {title: t("files"), icon: "folder", mount(body) {
     row.append(window.HuoIcon.el(info.secret ? "lock" : "file"), make("span", "wb-base", name));
     if (info.dirname) row.append(make("span", "wb-dir", info.dirname));
     row.addEventListener("click", () => panel.pick("file:" + path));
+    drags(row, path);
     return row;
   }
   async function branch(into, path, depth) {
@@ -818,6 +880,7 @@ surface("files", {title: t("files"), icon: "folder", mount(body) {
         else opened.delete(full);
       };
       row.addEventListener("click", () => set(row.getAttribute("aria-expanded") !== "true"));
+      drags(row, full + "/");
       box.append(row, inner);
       set(opened.has(full));
       return box;
@@ -914,32 +977,41 @@ surface("pulls", {title: t("pulls"), icon: "pr", mount(body) {
 }});
 
 // ---------------------------------------------------------------- one file
-function fileView(body, path) {
+const csrf = () => document.querySelector("[data-chat-root]").dataset.csrf;
+// `held` (HX-92): it is not of the folder. `path` is then what he reads, and `at` what is asked for.
+function fileView(body, path, held = null) {
   const bar = make("div", "wb-bar"), list = make("div", "wb-list");
-  const name = make("span", "wb-path"), cut = path.lastIndexOf("/") + 1, csrf = document.querySelector("[data-chat-root]").dataset.csrf;
+  const name = make("span", "wb-path"), cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1;
+  const folder = held ? () => held.key : panel.folder, at = held?.name || path, sent = held?.icon === "clip";
   name.title = path;
+  if (held) {
+    const why = make("span", "wb-loose");
+    why.title = t(sent ? "attached_tag" : "outside_tag");
+    why.append(window.HuoIcon.el(sent ? "clip" : "lock"), make("span", "sr-only", why.title));
+    name.append(why);
+  }
   name.append(make("span", "wb-dir", path.slice(0, cut)), make("span", "wb-base", path.slice(cut)));
   let got = null, drawn = null, whole = false, editing = null, asked = 0;
-  const raw = more => "/api/workbench/raw?" + new URLSearchParams({folder: panel.folder(), path, ...more});
+  const raw = more => "/api/workbench/raw?" + new URLSearchParams({folder: folder(), path: at, ...more});
   const copy = iconButton("copy", t("copy"), () => window.BatonNotify.copyAndTell(got?.text || ""));
   const wrap = toggle("wrap", t("wrap"), view.wrap, on => { view.wrap = on; save(WRAP, on); list.classList.toggle("no-wrap", !on); });
   const looks = toggle("eye", t("drawn"), view.drawn, on => { view.drawn = on; save("drawn", on); draw(); });
   const edit = iconButton("edit", t("edit"), () => write());
   const more = iconButton("more", t("file_more"), () => window.HuoMenu.open(more, t("file_more"), [
-    ...(window.HuoEditor ? [{text: window.HuoEditor.label(), icon: "outside", run: () => window.HuoEditor.open(path)}] : []),
+    ...(window.HuoEditor && !held ? [{text: window.HuoEditor.label(), icon: "outside", run: () => window.HuoEditor.open(path)}] : []),
     {text: t("download"), icon: "download", run: () => { const link = make("a"); link.href = raw({download: "1"}); link.download = path.slice(cut); link.click(); }},
-    {text: t("copy_path"), icon: "copy", run: () => window.BatonNotify.copyAndTell(path)}]));
+    ...(sent ? [] : [{text: t("copy_path"), icon: "copy", run: () => window.BatonNotify.copyAndTell(path)}])]));
   more.setAttribute("aria-haspopup", "menu");
   copy.hidden = wrap.hidden = looks.hidden = edit.hidden = true;
-  bar.append(name, make("span", "wb-gap"), looks, edit, iconButton("at", t("mention"), () => addToMessage("`" + path + "` ")), copy, wrap, more);
+  bar.append(name, make("span", "wb-gap"), looks, edit, ...(sent ? [] : [iconButton("at", t("mention"), () => addToMessage("`" + path + "` "))]), copy, wrap, more);
   body.append(bar, list);
-  const tools = {make, t, folder: panel.folder};
+  const tools = {make, t, folder, loose: !!held};
 
   async function load() {
     list.classList.toggle("no-wrap", !view.wrap);
     if (editing) return;                                 // never under what he is writing
     try {
-      const next = await ask("file", {folder: panel.folder(), path, whole});
+      const next = await ask("file", {folder: folder(), path: at, whole});
       const key = JSON.stringify(next);
       if (editing || key === drawn || list.querySelector(".wb-comment textarea")?.value.trim()) return;
       drawn = key;
@@ -958,11 +1030,11 @@ function fileView(body, path) {
       image.alt = path;
       image.tabIndex = 0;
       image.setAttribute("role", "button");
-      image.src = "/api/workbench/image?" + new URLSearchParams({folder: panel.folder(), path, v: got.size});
+      image.src = "/api/workbench/image?" + new URLSearchParams({folder: folder(), path: at, v: got.size});
       list.replaceChildren(image);
       return;
     }
-    const seen = (!text || (view.drawn && got.as && !asked)) && views.render(got, path, tools);
+    const seen = (!text || (view.drawn && got.as && !asked)) && views.render(got, at, tools);
     if (seen) { list.replaceChildren(seen, ...(got.cut ? [make("p", "wb-note", t("cut"))] : [])); list.scrollTop = top; return; }
     if (!text) { list.replaceChildren(make("p", "wb-note", t(got.cut ? "cut" : "binary"))); return; }
     if (!got.text) { list.replaceChildren(make("p", "wb-note", t("empty_file"))); return; }
@@ -1025,7 +1097,7 @@ function fileView(body, path) {
       event.preventDefault();
       ok.disabled = true;
       try {
-        await ask.post("workbench/file", {folder: panel.folder(), path, text: area.value, mark}, csrf);
+        await ask.post("workbench/file", {folder: panel.folder(), path, text: area.value, mark}, csrf());
         window.BatonNotify.toast(t("saved"), {kind: "ok"});
         end();
         document.dispatchEvent(new CustomEvent("huo:saved"));

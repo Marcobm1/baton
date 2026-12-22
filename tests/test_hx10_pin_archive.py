@@ -32,7 +32,7 @@ def test_pinned_come_first_and_archived_leave_the_list_but_not_the_search(tmp_pa
     assert _ids(history, archived=True) == ["two"] and len(_ids(history, archived=None)) == 3
     found = history.list_threads(query="two")
     assert [(t["title"], t["archived"], t["pinned"]) for t in found] == [("two", True, False)]
-    assert history.count_threads() == {"kept": 2, "archived": 1}
+    assert history.count_threads() == {"kept": 2, "archived": 1, "done": 0}
     # Putting a chat somewhere is not activity.
     assert {t["id"]: t["updated_at"] for t in history.list_threads(archived=None)} == before
     # A pinned one is listed however old it is.

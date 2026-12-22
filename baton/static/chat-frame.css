@@ -210,7 +210,7 @@
   .paper-night .chat .composer .composer-chips [data-cc-chip="mode"] { order: 1; }
   .paper-night .chat .composer .composer-chips [data-chat-options] { order: 3; min-width: 44px; padding: 0; justify-content: center; }
   .paper-night .chat .composer .composer-chips [data-cc-chip="agent"] { order: 4; }
-  .paper-night .chat .composer .composer-chips .cc-chip-model { order: 5; }
+  .paper-night .chat .composer .composer-chips .cc-chip-model { order: 5; flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .paper-night .chat .composer .composer-chips [data-cc-chip="folder"] { display: none; }
 }
 .paper-night .chat .composer:has(textarea:placeholder-shown):not(:has(.attach-bar:not([hidden]))) .cc-send[data-mode="send"] { color: var(--ink) !important; opacity: 1; }
@@ -226,7 +226,7 @@
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips .cc-chip-model { margin-left: auto; }
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips:has(.is-warn, .is-bad) .cc-chip-also { display: none; }   /* the model's name before its effort */
   .paper-night .chat.has-thread:not([data-agent="local"]) .composer:not(.options-open) .cc-chip-model::before { content: ""; flex: none; width: 15px; height: 15px; margin-right: .25rem; background: var(--logo-ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
-  .paper-night .chat.has-thread .composer.options-open .composer-chips { flex-wrap: wrap; }
+  .paper-night .chat:is(.has-thread, [data-agent="local"]) .composer.options-open .composer-chips { flex-wrap: wrap; }
   /* A message that is too long says so on a line of its own, never on top of the model. */
   .paper-night .composer-bar:has(.cc-count:not([hidden])) { flex-wrap: wrap; }
   .paper-night .composer-bar:has(.cc-count:not([hidden])) .composer-right { flex: 1 0 100%; }
@@ -402,7 +402,9 @@
 .paper-night .composer-next:hover { background: var(--row-hover); color: var(--ink); filter: none; } .composer-next .icon { flex: none; width: 15px; height: 15px; color: var(--accent); }
 .composer-next span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-next kbd { flex: none; padding: .05rem .35rem; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); font: 400 var(--fs-sm)/1.4 var(--sans); }
-@media (max-width: 480px) { .composer-chips:has(.cc-kept:not([hidden])) .cc-chip-also { display: none; } }
+@media (max-width: 480px) { .composer-chips:has(.cc-kept:not([hidden])) .cc-chip-also { display: none; }
+  /* HX-92: a local model has a name where the others have a mark, and there is no room for the two: it waits in Options with the effort. */
+  .paper-night .chat[data-agent="local"] .composer:not(.options-open) .composer-chips :is([data-cc-chip="agent"], .cc-chip-also) { display: none; } }
 @media (max-width: 899px) { .paper-night .composer-chips .cc-kept { min-width: 38px; padding: 0 .1rem; gap: .1rem; } .paper-night .kept-take { flex-wrap: wrap; gap: 0 .75rem; } .kept-take span { flex: 1 0 100%; } .kept-take small { margin: 0; } .paper-night .kept-take, .paper-night .composer-next { min-height: 44px; } .paper-night .kept-drop { width: 44px; height: 44px; } .composer-next kbd { display: none; } .composer-next span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
 
 /* HX-61: subagents: a row in the conversation, a line over the box, and their tab. */
@@ -527,3 +529,50 @@
 .setup-stages:has(.setup-tool) > [data-key="copy"] .setup-time { margin-right: 4.5rem; } .is-preparing .turn-now { display: none; }
 .setup-acts { display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem .75rem .65rem; }
 @media (max-width: 899px) { .setup-head { min-height: 44px; } .setup-tool { width: 40px; min-height: 40px; } .setup-line { flex-wrap: wrap; min-height: 40px; } .setup-line > .setup-note { order: 1; flex: 1 0 calc(100% - 1.5rem); margin: -.45rem 0 .3rem 1.5rem; white-space: normal; } .setup-line > .setup-note:empty { display: none; } .setup-line > .setup-name { flex: 1; min-width: 0; } .setup-stages:has(.setup-tool) > [data-key="copy"] .setup-time { margin-right: 6rem; } .setup-acts { display: grid; grid-template-columns: 1fr 1fr; } .setup-acts .btn:last-child:nth-child(odd) { grid-column: 1 / -1; } .setup-acts .btn { min-height: 44px; justify-content: center; text-align: center; white-space: normal; } }
+/* HX-91: the list in his hands: done, groups, drag and drop, projects, last searches, what weighs on this computer. */
+.lk-steps { display: inline-flex; margin-left: auto; } .lk-steps[hidden] { display: none; }
+[data-list-projects].is-on { color: var(--accent-text); background: var(--accent-soft); }
+.ls-strain { color: var(--warn); }
+.thread-folder > summary > .icon:first-child { flex: none; width: 14px; height: 14px; margin-right: .45rem; color: var(--muted); }
+.thread-folder[data-group] { margin-bottom: .35rem; }
+.thread-done { display: none; }
+@media (hover: hover) and (min-width: 960px) {
+  .thread-done { position: absolute; top: .3rem; right: calc(.35rem + 25px); display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--muted); cursor: pointer; }
+  .thread-done:hover { background: var(--row-on); color: var(--ink); } .thread-done .icon { width: 16px; height: 16px; } .thread-folder .thread-done { top: .2rem; }
+  .thread-item:not(:hover):not(:focus-within) .thread-done, .is-picking .thread-done { opacity: 0; pointer-events: none; }
+  .thread-item:has(.thread-done):is(:hover, :focus-within) :is(.thread-where .thread-time, .thread-where .thread-dot) { visibility: hidden; }
+}
+.is-dragging .thread-item, .is-dragging summary { cursor: grabbing; }
+.is-dragged { opacity: .45; }
+.is-drop { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-sm); }
+.ls-drop-line { flex: none; height: 2px; margin: -1px .4rem; border-radius: 999px; background: var(--accent); pointer-events: none; }
+.ls-drops { flex: none; display: flex; gap: .4rem; padding: .5rem .65rem; }
+.ls-drop { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 38px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-sm); }
+.ls-drop .icon { width: 14px; height: 14px; }
+.ls-filter { position: fixed; inset: auto; margin: 0; width: min(19rem, calc(100vw - 1rem)); max-height: min(26rem, 70dvh); padding: .35rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.ls-filter:popover-open { display: flex; flex-direction: column; }
+.ls-filter-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.ls-filter-row, .ls-place { display: flex; align-items: center; gap: .55rem; min-height: 34px; padding: .2rem .5rem; border-radius: var(--radius-sm); font-size: var(--fs-base); cursor: pointer; }
+.ls-filter-row[hidden], .ls-place[hidden] { display: none; }
+.ls-filter-row:hover, .ls-place:hover, .ls-filter-all:hover { background: var(--panel-2); }
+:is(.ls-filter-row, .ls-place) input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }
+:is(.ls-filter-row, .ls-place) span:not(.thread-mono) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-filter-row small { margin-left: auto; padding-left: .5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-filter-all { flex: none; margin-top: .3rem; min-height: 34px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.ls-filter > input[type="search"], .ls-dialog > form > input[type="search"] { width: 100%; min-height: 34px; margin-bottom: .3rem; }
+.ls-past { flex: none; margin: 0 .65rem .5rem; padding: .3rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.ls-past-head { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: .1rem .4rem .2rem; font-size: var(--fs-sm); color: var(--muted); }
+.ls-past-head button { min-height: 24px; padding: 0 .3rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--accent-text); font: inherit; cursor: pointer; }
+.ls-past-one { display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 32px; padding: .2rem .4rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-size: var(--fs-base); text-align: left; cursor: pointer; }
+.ls-past-one:hover { background: var(--panel-2); } .ls-past-one .icon { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.ls-past-one span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-dialog form { display: grid; gap: .8rem; padding: 1.1rem; } .ls-dialog form > :is(p, h3) { margin: 0; }
+.ls-field { display: grid; gap: .3rem; font-size: var(--fs-sm); color: var(--muted); } .ls-field input { min-height: 40px; }
+.ls-icons { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; border: 0; } .ls-icons legend { padding: 0 0 .3rem; font-size: var(--fs-sm); color: var(--muted); }
+.ls-icon { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.ls-icon input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .ls-icon .icon { width: 16px; height: 16px; }
+.ls-icon:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); } .ls-icon:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ls-places { max-height: min(20rem, 45dvh); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .25rem; }
+.ls-new { justify-self: start; } .ls-wrong { color: var(--bad); }
+.ls-dialog .worker-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
+@media (pointer: coarse) { .ls-filter-row, .ls-place, .ls-filter-all, .ls-past-one, .ls-past-head button { min-height: 44px; } .ls-icon { width: 44px; height: 44px; } }

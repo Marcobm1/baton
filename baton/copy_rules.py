@@ -7,7 +7,7 @@ turns it on. What wins over all of them, and over the button that runs them now:
 - **Nothing that is only there goes** (`lost`): files changed, new or ignored (but what a tool makes again), a stash, a
   commit that GitHub does not have. GitHub is asked: what the copy remembers of it can be old, or written by anybody.
 - **Nothing in use goes** (`used`, given by the routes): a conversation open, a terminal, a workflow, a pull request that
-  is followed... nor one used in the last day, nor the copy of a conversation he pinned or put off.
+  is followed... nor one used in the last day, nor the copy of a conversation he pinned, put off or took back from Done.
 - **Nothing outside his folders of copies goes** (`placed`), and no link is followed.
 - **What cannot be checked stays**, and the report says why.
 
@@ -178,7 +178,7 @@ def chosen(data_dir: Path) -> dict[str, Any]:
 def about(data_dir: Path, copy: dict[str, Any]) -> dict[str, Any]:
     """{threads: its conversations, used: when it was last used}: a message, a commit or a look of git that wrote."""
     with db.connect(data_dir) as conn:
-        threads = [dict(r) for r in conn.execute("SELECT id, archived_at, pinned_at, snoozed_until, updated_at FROM chat_threads WHERE folder_key = ?", (copy["key"],))]
+        threads = [dict(r) for r in conn.execute("SELECT id, archived_at OR done_at AS away, pinned_at OR snoozed_until OR stays AND NOT archived_at AND NOT done_at AS held, updated_at FROM chat_threads WHERE folder_key = ?", (copy["key"],))]
     times = [t["updated_at"] for t in threads]
     for name in ("logs/HEAD", "index"):
         try:
@@ -193,11 +193,11 @@ def rule(copy: dict[str, Any], who: dict[str, Any], on: dict[str, Any], now: flo
     used, threads = max(copy["created_at"], who["used"]), who["threads"]
     if not on:
         return ""
-    if any(t["pinned_at"] or t["snoozed_until"] for t in threads):
+    if any(t["held"] for t in threads):
         raise Stay("held")
     if now - used < FRESH:
         return ""
-    if "clean_closed" in on and all(t["archived_at"] for t in threads):
+    if "clean_closed" in on and all(t["away"] for t in threads):
         return "away" if threads else "deleted"
     if "clean_quiet" in on and now - used >= on["clean_quiet"] * DAY:
         return "quiet"

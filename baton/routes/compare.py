@@ -1,4 +1,4 @@
-"""HX-06: one question to two agents, read as A and B without names (`chat_compare.py`).
+"""HX-06: one question to two or three agents, read as A, B and C without names (`chat_compare.py`).
 
 The answers are read with a GET the page repeats while they are written. Whose each one is
 does not leave the server before he chooses.
@@ -37,7 +37,7 @@ def _catalog(ctx: AppContext) -> list[dict[str, Any]]:
 @router.get("/api/chat-compares/form")
 async def compare_form(ctx: AppContext = CTX):
     """Who can be asked, for the two selects."""
-    return JSONResponse({"choices": await asyncio.to_thread(_catalog, ctx), "max": chat_compare.MAX_QUESTION},
+    return JSONResponse({"choices": await asyncio.to_thread(_catalog, ctx), "max": chat_compare.MAX_QUESTION, "most": len(chat_compare.LETTERS)},
                         headers=_PRIVATE)
 
 
@@ -81,18 +81,18 @@ async def _close_side(ctx: AppContext, side: Side) -> None:
 
 @router.post("/api/chat-compares")
 async def compare_start(request: Request, ctx: AppContext = CTX):
-    """Ask both. Nothing is saved in the conversation it was asked from."""
+    """Ask them. Nothing is saved in the conversation it was asked from."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
     question = str(body.get("question") or "").strip()
     if not question or len(question) > chat_compare.MAX_QUESTION:
         raise HTTPException(400, ctx.t["cmp_err_question"].format(n=chat_compare.MAX_QUESTION))
     raw = body.get("sides")
-    if not isinstance(raw, list) or len(raw) != 2:
+    if not isinstance(raw, list) or not chat_compare.LEAST <= len(raw) <= len(chat_compare.LETTERS):
         raise HTTPException(400, ctx.t["cmp_err_side"])
     catalog = await asyncio.to_thread(_catalog, ctx)
     sides = [await _side(ctx, one, catalog) for one in raw]
-    if len({(s.agent, s.model, s.effort) for s in sides}) == 1:
+    if len({(s.agent, s.model, s.effort) for s in sides}) < len(sides):
         raise HTTPException(400, ctx.t["cmp_err_same"])
     thread = str(body.get("thread") or "")
     source = await asyncio.to_thread(ctx.chat_history.get_thread, thread) if thread else None
@@ -160,12 +160,12 @@ async def compare_view(compare_id: str, ctx: AppContext = CTX):
 
 @router.post("/api/chat-compares/{compare_id}/choose")
 async def compare_choose(request: Request, compare_id: str, ctx: AppContext = CTX):
-    """He picks A, B or neither (""). Then, and only then, the names are told. A letter also
+    """He picks a letter or none (""). Then, and only then, the names are told. A letter also
     makes the chat that goes on from that answer; nothing is sent to its agent yet."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     letter = str((await _json_body(request)).get("side") or "")
     one = await _find(ctx, compare_id)
-    if letter and letter not in chat_compare.LETTERS:
+    if letter and letter not in chat_compare.LETTERS[:len(one.sides)]:
         raise HTTPException(400, ctx.t["cmp_err_side"])
     await asyncio.to_thread(one.settle, ctx.agent_chats.close)
     side = one.sides[chat_compare.LETTERS.index(letter)] if letter else None
@@ -203,7 +203,7 @@ def _go_on(ctx: AppContext, one: Compare, side: Side) -> str:
 
 @router.post("/api/chat-compares/{compare_id}/close")
 async def compare_close(request: Request, compare_id: str, ctx: AppContext = CTX):
-    """He leaves without deciding: both sessions end and nothing is kept."""
+    """He leaves without deciding: the sessions end and nothing is kept."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     one = ctx.compares.drop(compare_id)
     if one is not None:

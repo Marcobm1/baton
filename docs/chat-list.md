@@ -47,7 +47,31 @@ While any listed thread is `running` or `approval`, the sidebar refetches every 
 a hidden tab, while a delete waits for its Undo, and while a name is being typed, so the list is
 never redrawn under the owner).
 
+## In his hands (HX-91)
+
+| What | How |
+| --- | --- |
+| **Working** | What is in a turn is a section of its own, after what waits for him. |
+| **Done** | The check on a row, its menu, several at once or a drag. It goes to *Done*, at the foot of the list, folded. Writing in it brings it back; a search finds it. It is not *Archived*, which leaves the list. |
+| **Done by itself** | When the pull request it made is merged or closed. Not the pinned ones, those put off, those at work or waiting for him, nor one where he wrote after it ended. One can be told to stay (*Never put it away by itself*); Settings > Conversations turns it all off. |
+| **Groups** | A name and an icon. From the menu, or dropping one on another group. A group with nobody in it goes away. |
+| **Order** | *Move up* and *Move down*, or the mouse: the pinned ones, the groups and the projects. The rest keep going by their latest, or the list would stop saying what is new. |
+| **Only some projects** | The folder beside the search. A copy of a project counts as it. |
+| **Another project** | *Move to another project…*: from his next message it works there, and the agent is told where it was. Its files stay where they are. *New project…* makes one there and then. |
+| **Put off** | The moments the menu offers are his (Settings > Conversations), and one can wait until he brings it back. |
+| **Last searches** | Under the box while it is empty. They are kept in the browser. |
+| **Back and forward** | Those of the browser go through the conversations; an installed Huo has its own two buttons. |
+| **Too much on this computer** | A mark at the foot while the memory (94 %), the disk (97 %) or the processor (97 %, three looks in a row) stay there. It names the conversations and tasks that hold most memory, and can close one or be hushed. |
+
+How it knows which conversation made a pull request: the branch in which the last turn that changed files left its work (`chat_turns.made`). Every ten minutes it
+asks GitHub about at most a few of those branches, and stops when the hour's allowance is low. One it follows already tells it at once.
+
+`baton/chat_list.py` (groups, order, which ones ended), `baton/routes/chat_list.py`, `baton/snooze.py` (the moments), `baton/strain.py`, `static/chat-list.js`,
+`static/settings-moments.js`.
+
 ## Checks
+
+- `tests/test_hx91_list.py` and `tests/test_hx91_pages.py` (with a browser).
 
 - `tests/test_gn114_chat_list.py`: states for live fakes, failed set/cleared, sync of an error,
   the migration, strings in both chats.

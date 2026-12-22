@@ -104,3 +104,8 @@ html.js [data-save] { display: none; }
   .set-row { padding: .85rem .9rem; } .set-row:not(.is-wide):has(.worktree-days, .set-control > .btn:not([data-save]), .set-state) { flex-wrap: wrap; } .set-row p.set-state { align-items: flex-start; max-width: none; text-align: left; }
   .set-row .btn, .set-switch, .worktree-days input { min-height: 44px; } .set-switch { min-width: 44px; } .set-control:has(.worktree-days) { flex: 1 1 100%; justify-content: space-between; } .worktree-days { min-height: 44px; } .worktree-days input { font-size: 16px; } .mach-drawer > summary { padding-inline: .9rem; }
 }
+/* HX-59: this device's own notices. */
+.set-switch:has(:disabled) { opacity: .45; cursor: default; }
+.own-notices { flex-wrap: wrap; } .own-notices .set-text { flex: 1 1 18rem; }
+.own-notices ul { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; } .own-notices ul[hidden] { display: none; }
+.own-notices li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); }

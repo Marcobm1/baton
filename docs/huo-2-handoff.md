@@ -816,6 +816,10 @@ already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
 
 Two mistakes found on the way: the page of the chat never loaded `workspace-events.js`, so HX-57's change was only seen each minute; and a message saved while a name arrived wrote the old name back (`title` is now only set when it is empty).
 
+## HX-59 | Huo's own notices, on each device
+
+Read [own-notices.md](own-notices.md). `Notifier.push` is a third channel; `send_async(own=…)` says it otherwise, or `False` for none. `notify_unseen` is the approval told at once. Anything new that tells him something passes by `Notifier`, never by `WebPush` alone, so that his mutes and quiet hours hold.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -21,6 +21,7 @@ dependencies = [
   "pywinpty==3.1.2; sys_platform == 'win32'",
   "tzdata==2026.6",
   "pypdf==7.2.0",
+  "cryptography==51.0.1",
   "ai-townhall @ git+https://github.com/Marcobm1/townhall.git@19402c310e52fd97f20cd4a12b50765882723331",
 ]
 

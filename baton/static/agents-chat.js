@@ -830,10 +830,14 @@
     tick();
     nowTimer = setInterval(tick, 1000);
   }
+  var busyAt = 0;
   function setBusy(on) {
     var was = busy;
     busy = on;
     if (was !== on) showNow(on);
+    // HX-59: it ended while he looks elsewhere. An old turn read again on opening ends at once: no sound.
+    if (on && !was) busyAt = Date.now();
+    else if (was && !on && Date.now() - busyAt > 1500 && window.HuoNotices) window.HuoNotices.away("done");
     syncSend();
     renderContext();
     renderCold();
@@ -1866,7 +1870,9 @@
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
       }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
       setStatus(T.perm_title + " · " + (T.perm_keys || "1 / 2"));
+      if (window.HuoNotices) window.HuoNotices.away("asks");
     } else if (ev.type === "question") {
+      if (window.HuoNotices) window.HuoNotices.away("asks");
       // GN-163: Claude asks with options; answered only with them, or skipped.
       stopCurrentThink();
       toolsView.onQuestion(ev, function (reply) {

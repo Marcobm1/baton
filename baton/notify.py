@@ -17,6 +17,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import re
 import threading
 import time
 from dataclasses import asdict
@@ -29,6 +30,7 @@ import httpx
 
 from . import chat_approvals, chat_questions, db, prompt_links
 from .agents import AGENTS as AGENT_NAMES
+from .chat_history import plain_words
 from .config import DEFAULT_TITLE
 from .fix_round import TITLE_PREFIX, fix_failed
 from .notify_preferences import META_KEY, NotificationPreferences
@@ -93,6 +95,10 @@ class Notifier:
         self._preferences: NotificationPreferences | None = None
         # Allow once / Deny buttons on approval reminders (GN-139); None = no buttons.
         self.approvals: Any = None
+        # HX-59: Huo's own notices on his devices (`web_push.WebPush`); None = not here.
+        self.push: Any = None
+        # The name of a conversation, for a notice that says which one it is.
+        self.chat_title: Callable[[str], str] = lambda thread_id: ""
 
     # ------------------------------------------------------------ settings
     @property
@@ -269,7 +275,15 @@ class Notifier:
 
     @property
     def configured(self) -> bool:
-        return self.telegram_ready or self.webhook_ready
+        return self.telegram_ready or self.webhook_ready or self.push_ready
+
+    @property
+    def push_ready(self) -> bool:
+        try:
+            return self.push is not None and self.push.any()
+        except Exception as exc:
+            _log.warning("Could not read the devices that get notices (%s)", type(exc).__name__)
+            return False
 
     @property
     def channels(self) -> list[str]:
@@ -278,7 +292,42 @@ class Notifier:
             out.append("Telegram")
         if self.webhook_ready:
             out.append("Webhook")
+        if self.push_ready:
+            out.append(self.app_name)
         return out
+
+    def _own_notice(self, title: str, body: str) -> dict[str, Any]:
+        """HX-59: a notice as Huo's own app shows it: without the icon and the name, which the system
+        already puts there, and with its address as what a press opens."""
+        name = re.escape(self.app_name)
+        title = re.sub(rf"^[^\w¿¡]*(?:{name}\s*[·:]\s*)?", "", title)
+        link, lines = "/", []
+        for line in body.splitlines():
+            found = re.search(r"https?://\S+", line)
+            path = self._own_path(found.group(0)) if found else ""
+            if path:
+                link = path                    # "Open it at https://…": the press opens it
+                continue
+            if line.strip():
+                lines.append(line.strip())
+        return {"title": title or self.app_name, "body": "\n".join(lines), "link": link}
+
+    def _own_path(self, address: str) -> str:
+        """The path of an address of this Huo, or "" for any other."""
+        for base in filter(None, (self.public_url, LOCAL_URL)):
+            if address == base or address.startswith(base + "/"):
+                return address[len(base):] or "/"
+        return ""
+
+    def _send_push(self, title: str, body: str, own: dict[str, Any] | None, *, severity: str, approval: bool) -> tuple[bool, str]:
+        prefs = self.preferences
+        silent = not approval and (severity != "bad" or prefs.quiet_failures) and prefs.is_quiet()
+        notice = self._own_notice(title, body) | {k: scrub(v) if isinstance(v, str) else v for k, v in (own or {}).items()}
+        try:
+            return self.push.send(notice.pop("title"), notice.pop("body"), urgent=approval or severity == "bad", silent=silent, **notice)
+        except Exception as exc:
+            _log.warning("Huo's own notice failed (%s)", type(exc).__name__)
+            return False, f"{self.app_name}: {type(exc).__name__}"
 
     # ------------------------------------------------------------ formatting
     def format_alert(self, alert: dict[str, Any]) -> tuple[str, str]:
@@ -446,6 +495,7 @@ class Notifier:
         approval: bool = False,
         reply_markup: dict | None = None,
         on_telegram_message: Callable[[int, str], None] | None = None,
+        own: dict[str, Any] | bool | None = None,
     ) -> tuple[bool, list[str]]:
         """Send to all configured channels synchronously. Returns `(any_ok, messages)`.
 
@@ -454,7 +504,8 @@ class Notifier:
         passed through `secret_scrub.scrub` first (TL-18). Approvals bypass
         quiet hours; other Telegram deliveries check the clock here after any rewrite.
         `on_telegram_message(message_id, text)` gets Telegram's id of a message sent
-        without a photo, so it can be edited later (TL-19)."""
+        without a photo, so it can be edited later (TL-19).
+        `own`: what Huo's own notice says instead (`WebPush.send`), or False for none (HX-59)."""
         if not self.configured:
             return False, ["No notification channels configured."]
         # TL-18: the one gate every notice passes; keys an agent saw never leave.
@@ -481,6 +532,10 @@ class Notifier:
                 ok, msg = self._send_webhook(client, title, body, severity)
                 any_ok = any_ok or ok
                 results.append(msg)
+        if own is not False and self.push_ready:
+            ok, msg = self._send_push(title, body, own if isinstance(own, dict) else None, severity=severity, approval=approval)
+            any_ok = any_ok or ok
+            results.append(msg)
         return any_ok, results
 
     def send_async(
@@ -496,6 +551,7 @@ class Notifier:
         approval: bool = False,
         reply_markup: dict | None = None,
         on_telegram_message: Callable[[int, str], None] | None = None,
+        own: dict[str, Any] | bool | None = None,
     ) -> None:
         """`telegram_html_fn`, when given, builds the Telegram HTML on the worker
         thread (a slow model rewrite); `telegram_html` is used if it fails."""
@@ -513,7 +569,7 @@ class Notifier:
                                      type(exc).__name__)
                 ok, msgs = self.send_sync(title, body, severity=severity, photo=photo,
                                           telegram_html=report, approval=approval,
-                                          reply_markup=reply_markup, on_telegram_message=on_telegram_message)
+                                          reply_markup=reply_markup, on_telegram_message=on_telegram_message, own=own)
                 if not ok:
                     _log.warning("Notification delivery failed: %s", "; ".join(msgs))
                 if on_sent is not None:
@@ -1204,7 +1260,7 @@ class Notifier:
         if info.get("kind") == "question":
             # GN-163: answered only on the page, with its options; no Allow once / Deny here.
             title, body = self.format_question(info)
-            self.send_async(title, body, severity="warn", approval=True,
+            self.send_async(title, body, severity="warn", approval=True, own=self._own_permission(info),
                             reply_markup={"inline_keyboard": [open_row]} if open_row else None,
                             on_telegram_message=self._remember_message(info))
             return
@@ -1217,23 +1273,44 @@ class Notifier:
                 _log.warning("Could not add the Telegram approval buttons (%s)", type(exc).__name__)
         title, body = self.format_permission(info, buttons=markup is not None)
         rows = list((markup or {}).get("inline_keyboard") or []) + ([open_row] if open_row else [])
-        self.send_async(title, body, severity="warn", approval=True,
+        self.send_async(title, body, severity="warn", approval=True, own=self._own_permission(info),
                         reply_markup={"inline_keyboard": rows} if rows else None,
                         on_telegram_message=self._remember_message(info) if markup is not None else None)
+
+    def _own_chat(self, info: dict[str, Any], label: str, text: str) -> dict[str, Any]:
+        """HX-59: Huo's own notice about a conversation: its name, what happened, and the press opens it."""
+        agent, thread = str(info.get("agent") or ""), str(info.get("thread_id") or "")
+        name = str(info.get("agent_label") or AGENT_NAMES.get(agent, agent) or "Agent")
+        title = self.chat_title(thread) if thread else ""
+        said = f"{name} · {label}" if title else str(info.get("folder") or "")
+        return {"title": title or f"{label} · {name}", "body": "\n".join(filter(None, (said, text))),
+                "link": chat_approvals.thread_href(agent, thread) if agent else "/chat", "tag": f"chat-{thread or info.get('chat_id') or ''}"}
+
+    def _own_permission(self, info: dict[str, Any]) -> dict[str, Any]:
+        es, asks = self.lang == "es", info.get("kind") == "question"
+        label = ("Pregunta" if es else "Question") if asks else ("Pide permiso" if es else "Asks for approval")
+        questions = info.get("questions") if isinstance(info.get("questions"), list) else []
+        text = str(questions[0].get("question") or "") if questions and isinstance(questions[0], dict) else ""
+        text = text or str(info.get("command") or info.get("title") or "")
+        left = float(info.get("expires") or 0) - time.time()
+        return self._own_chat(info, label, " ".join(text.split())[:240]) | {"ttl": int(left) if left > 0 else 3600}
+
+    def notify_unseen(self, info: dict[str, Any]) -> None:
+        """HX-59: an approval or a question asked while no page shows its chat: Huo's own notice, at
+        once. Telegram keeps its wait; its reminder then takes this one's place, without a sound."""
+        self._own_only(self._own_permission(info) | {"again": True}, severity="warn", approval=True)
+
+    def _own_only(self, own: dict[str, Any], *, severity: str = "info", approval: bool = False) -> None:
+        if not self.push_ready:
+            return
+        threading.Thread(target=self._send_push, args=("", "", own), kwargs={"severity": severity, "approval": approval}, daemon=True).start()
 
     def format_chat(self, info: dict[str, Any]) -> tuple[str, str]:
         """One line for a chat that ended a long turn, met or hit a goal, or reached the usage limit."""
         es = self.lang == "es"
         kind = str(info.get("kind") or "turn")
         agent = str(info.get("agent_label") or info.get("agent") or "Agent")
-        names = {
-            "turn": ("Turno terminado", "Turn finished"),
-            "goal_done": ("Objetivo cumplido", "Goal met"),
-            "goal_blocked": ("Objetivo detenido", "Goal stopped"),
-            "goal_claimed": ("Objetivo dicho, no verificado", "Goal claimed, not verified"),
-            "limit": ("Límite de uso", "Usage limit"),
-        }
-        label = names.get(kind, names["turn"])[0 if es else 1]
+        label = self._chat_label(kind)
         title = f"💬 {self.app_name} · {label} · {agent}"
         lines: list[str] = []
         if info.get("folder"):
@@ -1247,6 +1324,16 @@ class Notifier:
         lines.append(self.chat_link(info) or f"{self.public_url or LOCAL_URL}/chat")
         return title, "\n".join(lines)
 
+    def _chat_label(self, kind: str) -> str:
+        names = {
+            "turn": ("Turno terminado", "Turn finished"),
+            "goal_done": ("Objetivo cumplido", "Goal met"),
+            "goal_blocked": ("Objetivo detenido", "Goal stopped"),
+            "goal_claimed": ("Objetivo dicho, no verificado", "Goal claimed, not verified"),
+            "limit": ("Límite de uso", "Usage limit"),
+        }
+        return names.get(kind, names["turn"])[0 if self.lang == "es" else 1]
+
     def notify_chat(self, info: dict[str, Any]) -> None:
         """Telegram line for a chat event (GN-158). Obeys the task mode, the chats switch and the mutes;
         a goal that stopped for the owner and the usage limit count as failures, the rest as news."""
@@ -1257,9 +1344,13 @@ class Notifier:
         bad = kind in ("goal_blocked", "goal_claimed", "limit")
         if not prefs.chats or not prefs.allows_task("failed" if bad else "done", str(info.get("repo") or "")):
             return
+        own = self._own_chat(info, self._chat_label(kind), " ".join(plain_words(str(info.get("text") or "")).split())[:240]) | {"again": True}
+        if info.get("short"):                   # HX-59: an ordinary answer, only for his own devices
+            self._own_only(own | {"short": True})
+            return
         title, body = self.format_chat(info)
         open_row = self.open_chat_row(info)
-        self.send_async(title, body, severity="bad" if bad else "info",
+        self.send_async(title, body, severity="bad" if bad else "info", own=own,
                         reply_markup={"inline_keyboard": [open_row]} if open_row else None)
 
     def send_test(self) -> tuple[bool, str]:

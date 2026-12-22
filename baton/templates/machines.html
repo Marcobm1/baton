@@ -166,6 +166,9 @@
   <label class="set-switch"><input type="checkbox" name="{{ name }}" value="true"{% if on %} checked{% endif %} role="switch" aria-label="{{ label }}" aria-describedby="{{ described }}" data-save-now></label>
   {%- endmacro %}
   {# HX-57: a small choice of his (own_settings.py): its two texts are own_<key> and own_<key>_hint. #}
+  {% macro live_switch(marks, name, hint) -%}
+  <label class="set-switch"><input type="checkbox" role="switch" {{ marks|safe }} aria-labelledby="{{ name }}" aria-describedby="{{ hint }}"></label>
+  {%- endmacro %}
   {% macro own_row(key) -%}
   {% set kind = own_kinds[key] %}
   <form method="post" action="/machines/own" class="set-row" id="own-{{ key }}" data-save-form>
@@ -340,6 +343,23 @@
 
     <section class="set-group" aria-labelledby="set-notices"><h3 id="set-notices">{{ t.set_notices }}</h3>
     <div class="set-card">
+    {# HX-59: this device's own notices; static/notices.js draws its state. #}
+    <section class="set-row own-notices" id="own-notices" data-own-notices aria-labelledby="own-notices-title"
+             data-missing="{{ t.own_push_missing }}" data-insecure="{{ t.own_push_insecure }}" data-install="{{ t.own_push_install }}" data-unsupported="{{ t.own_push_unsupported }}"
+             data-denied="{{ t.own_push_denied }}" data-refused="{{ t.own_push_refused }}" data-here="{{ t.own_push_here }}" data-failing="{{ t.own_push_failing }}" data-remove="{{ t.own_push_remove }}"
+             data-on="{{ t.own_push_on }}" data-saved="{{ t.own_saved }}">
+      <div class="set-text"><h4 id="own-notices-title">{{ t.own_push }}</h4><p id="own-notices-hint">{{ t.own_push_hint }}</p><p class="set-warn" data-notice-state hidden></p></div>
+      <div class="set-control"><button type="button" class="btn ghost small" data-notice-test disabled hidden>{{ t.own_push_test }}</button>{{ live_switch('data-notice-on disabled', 'own-notices-title', 'own-notices-hint') }}</div>
+      <ul data-notice-devices hidden></ul>
+    </section>
+    <section class="set-row" aria-labelledby="own-every-title">
+      <div class="set-text"><h4 id="own-every-title">{{ t.own_push_every }}</h4><p id="own-every-hint">{{ t.own_push_every_hint }}</p></div>
+      <div class="set-control">{{ live_switch('data-notice-every disabled', 'own-every-title', 'own-every-hint') }}</div>
+    </section>
+    <section class="set-row" aria-labelledby="own-sound-title">
+      <div class="set-text"><h4 id="own-sound-title">{{ t.own_sound }}</h4><p id="own-sound-hint">{{ t.own_sound_hint }}</p></div>
+      <div class="set-control">{{ live_switch('data-notice-sound', 'own-sound-title', 'own-sound-hint') }}</div>
+    </section>
     <details class="mach-drawer" id="notify" data-notify-box{% if notify_result %} open{% endif %}>
       <summary>
         <span>{{ t.ntf_title }}</span>

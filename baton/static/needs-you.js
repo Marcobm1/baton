@@ -348,6 +348,7 @@
     var baseTitle = document.title.replace(/^\(\d+\)\s/, "");
     var wanted = n ? "(" + n + ") " + baseTitle : baseTitle;
     if (document.title !== wanted) document.title = wanted;
+    if (window.HuoNotices) window.HuoNotices.badge(n);          // HX-59: the same count on the app's icon
     paintSnooze(map);
   }
 
@@ -366,6 +367,7 @@
     if (!fresh.length || !window.BatonNotify) return;
     var first = fresh[0];
     var text = fmt(shell.dataset.needsToast, first.title || first.key) + (fresh.length > 1 ? " (+" + (fresh.length - 1) + ")" : "");
+    if (window.HuoNotices) window.HuoNotices.ring("asks");
     window.BatonNotify.toast(text, { kind: "info", action: {
       label: shell.dataset.needsOpen || "Open", onClick: function () { window.location.href = first.href; } } });
   }

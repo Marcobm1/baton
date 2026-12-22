@@ -29,17 +29,18 @@ def chat_with_clock(**kwargs):
     return chat, sent, now
 
 
-def test_long_turn_sends_one_line_and_short_one_none():
+def test_long_turn_sends_one_line_and_a_short_one_only_to_his_devices():
     chat, sent, now = chat_with_clock()
     chat.emit("user", text="go")
     chat.emit("text", text="Finished the work.")
     now[0] += 30
     chat.emit("done", reason="end_turn")
-    assert sent == []
+    assert [s.get("short") for s in sent] == [True]         # HX-59: `Notifier.notify_chat` keeps it off Telegram
+    sent.clear()
     chat.emit("user", text="again")
     now[0] += 150
     chat.emit("done", reason="end_turn")
-    assert [s["kind"] for s in sent] == ["turn"]
+    assert [s["kind"] for s in sent] == ["turn"] and "short" not in sent[0]
     assert sent[0]["repo"] == "owner/repo" and sent[0]["seconds"] == 150
 
 

@@ -149,6 +149,11 @@ class PromptQueue:
                 return False
         if not self.steer(item["text"]):
             return False
+        # HX-62: writing into a turn that waits for his permission is his answer: not that, this.
+        with self.cond:
+            asks = [pid for pid in getattr(self, "pending", {}) if pid not in getattr(self, "_questions", {})]
+        for pid in asks:
+            self.answer(pid, False)
         with self.cond:
             if item in self.queue:
                 self.queue.remove(item)

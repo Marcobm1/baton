@@ -154,6 +154,7 @@ def test_the_handover_keeps_the_latest_and_leaves_out_the_rest():
 def test_the_page_offers_the_mode_between_turns():
     js = (Path(__file__).parents[1] / "baton" / "static" / "agents-chat.js").read_text(encoding="utf-8")
     assert '"/mode"' in js and 'm.meta === "mode"' in js
-    # The keyboard shortcut never switches a running conversation: a click in the chip does.
-    assert "onCycleMode: function (openChip) {\n      if (chat) return;" in js
+    # The keyboard shortcut never moves a running conversation to another place: a click in the menu
+    # does. In a running one it only changes what it asks (HX-62).
+    assert "asks.choose(levels[next % levels.length]); return; }\n      if (chat) return;" in js
     assert os.path.exists(Path(__file__).parents[1] / "baton" / "chat_handover.py")

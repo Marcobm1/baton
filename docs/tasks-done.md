@@ -514,3 +514,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-60] 2026-12-22 Writing: kept for later, into the turn, another at once, suggested, and a key noticed
 - [x] [HX-61] 2026-12-22 Subagents, each apart
 - [x] [HX-86] 2026-12-22 What he attaches reaches an agent in its container
+- [x] [HX-62] 2026-12-22 What a conversation asks him

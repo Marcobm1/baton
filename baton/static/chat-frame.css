@@ -422,3 +422,14 @@
 .ha-log > :is(.ag-tool, .ag-tool-group) + :is(.ag-tool, .ag-tool-group) { margin-top: -.55rem; } .ha-thought .msg-body { color: var(--muted); }
 .ha-end { margin: .2rem .4rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); } .ha-end h4 { margin: 0 0 .4rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
 @media (max-width: 899px) { .paper-night .helper-row { min-height: 44px; } .paper-night .helpers-open { min-height: 44px; } .paper-night .ha-back { min-height: 44px; } .helper-text { display: grid; gap: 0; } }
+
+/* HX-62: what a conversation asks him: on the card, on a step and in the menu of its mode. */
+.ag-perm-always { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: .6rem; padding-top: .55rem; border-top: 1px solid var(--line); }
+.ag-perm-always > .muted { flex: 1 0 100%; }
+.ag-perm-always .btn { max-width: 100%; gap: .4rem; } .ag-perm-always .btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-unasked { flex: none; margin-left: auto; color: var(--muted); font-size: var(--fs-sm); } .ag-unasked + .ag-status { margin-left: .5rem; }
+.asks-group { display: grid; gap: .25rem; padding-bottom: .5rem; } :is(.asks-group > .cc-pop-title, .asks-place) { padding: .35rem .5rem .2rem; } .asks-group + .asks-group, .asks-place { border-top: 1px solid var(--line); padding-top: .6rem; }
+.asks-rule { display: flex; align-items: center; gap: .5rem; min-height: 32px; padding-left: .5rem; font-size: var(--fs-md); } .asks-rule > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.asks-drop { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .asks-drop:hover { background: var(--panel-2); color: var(--ink); } .asks-drop .icon { width: 15px; height: 15px; }
+@media (pointer: coarse) { .asks-drop { width: 44px; height: 44px; } .ag-perm-always .btn { min-height: 44px; } }
+@media (min-width: 960px) { .paper-night .composer-chips [data-cc-chip="mode"] { max-width: 20rem; } }

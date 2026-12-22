@@ -73,6 +73,7 @@ from .chat_commands import OfferedCommands
 from .chat_context import COMPACT_COMMAND, ContextState
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
+from .chat_rules import ASK, Ask, Asks, site
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange
 from .task_report import is_quota_error
 from .usage import record_gemini
@@ -347,10 +348,12 @@ class Permission:
     expires: float
     timer: threading.Timer | None = None
     created: float = field(default_factory=time.time)   # when it was asked (GN-83: waiting time)
+    ask: Ask = ASK                                      # HX-62: what it is, for what he allowed in this conversation
+    offers: list[dict] = field(default_factory=list)    # and what its card offers to stop asking
 
 
 @dataclass
-class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands):
+class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Asks):
     # ACP has no system prompt: how to hand the owner a step (CH-06) goes at the end of
     # the first message of a new session instead.
     steps_in_prompt = True
@@ -663,9 +666,17 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             return
         raw = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
         _, diffs = _content(call.get("content"))
-        perm = Permission(id=secrets.token_urlsafe(16), rpc_id=rid, allow=option("allow_once"),
+        ask = self._ask_of(str(call.get("kind") or (tool or {}).get("kind") or ""), raw, [*paths, *(str(d.get("path") or "") for d in diffs)]) if once else ASK
+        if self.goes_on(ask):
+            self.client.respond(rid, {"outcome": {"outcome": "selected", "optionId": once}})
+            if tool:
+                with self.cond:
+                    self.tools[tool["id"]]["unasked"] = True
+                self.emit("tool", **tool, unasked=True)
+            return
+        perm = Permission(id=secrets.token_urlsafe(16), rpc_id=rid, allow=once,
                           deny=option("reject_once", "reject_always"),
-                          expires=time.time() + self.permission_timeout)
+                          expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask))
         perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
         perm.timer.daemon = True
         with self.cond:
@@ -678,8 +689,18 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                       command=str(raw.get("command") or "") if isinstance(raw.get("command"), str) else "",
                       input=_clip(_as_text(raw), 5000) if raw else "",
                       locations=(tool or {}).get("locations", []), diffs=diffs,
-                      can_allow=perm.allow is not None, expires=perm.expires)
+                      can_allow=perm.allow is not None, always=perm.offers, expires=perm.expires)
             perm.timer.start()
+
+    @staticmethod
+    def _ask_of(kind: str, raw: dict, paths: list[str]) -> Ask:
+        """HX-62: what an ACP agent asks, when it says it in a way that leaves no doubt."""
+        if kind == "edit":
+            # Its list is cut at some length: then it is not known that it is all of them.
+            return Ask("edit", paths=tuple(paths)) if 0 < len(paths) < 20 else ASK
+        if kind == "execute" and isinstance(raw.get("command"), str):
+            return Ask("command", raw["command"], cwd=str(raw.get("workdir") or raw.get("cwd") or ""))
+        return Ask("site", site(raw.get("url"))) if kind == "fetch" else ASK
 
     # ----------------------------------------------------- Baton -> agent
     def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:

@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-62: each conversation asks everything (as before), everything but editing, or only what the agent's own reviewer doubts; a card can allow a command or a program for that conversation, with a way back; pictures and files in an answer to a question
 - 2026-12-22: HX-86: pictures and files attached to a chat in Confirm or All permissions reach the agent; before, it was given a path of this computer that its container does not have
 - 2026-12-22: HX-71: the terminal: several together, find, clear, names, text size, a question before pasting several lines, and which shell opens
-- 2026-12-22: HX-72: search the text of a project's files from the chat: case, whole word, expressions, where to look, and open or quote a line
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -133,9 +133,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-62: What each conversation asks him (HX-62)
 - 2026-12-22 (claude-code): HX-86: Attached files reach an agent in its container (HX-86)
 - 2026-12-22 (claude-code): HX-71: workbench-screen.js, workbench-terminal.js, terminals.py, one stream for all, addon-search 0.16.0
 - 2026-12-22 (claude-code): HX-72: text_search.py, text_grep.py, GET /api/workbench/find, workbench-find.js, Ctrl+Shift+F
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
 - 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
-- 2026-12-22 (claude-code): HX-57: `chat_titles.py`, `own_settings.py`, the `chats` topic of the shared stream

@@ -904,6 +904,20 @@ Confirm and All permissions run in Docker with only the folder mounted, but a me
 - **An empty folder** goes when the conversation's agent closes.
 - Not tried with a real Docker here: the arguments are tested, and the paths with the fake agent.
 
+## HX-62 | What a conversation asks him
+
+Read [confirm-on-host.md](confirm-on-host.md), its last section, before touching this: it is a safeguard.
+
+- **One place:** `chat_rules.Asks`, a mixin of the three live chats. An agent's request becomes an `Ask` (`_ask_of` in each chat); `goes_on(ask)` says whether it waits for him, `offers(ask)` what its card can offer. A kind of request nobody described is `ASK`, which always asks.
+- **`ordinary_file`** decides what "editing" covers. A new agent must hand over **all** the files of a change, or none.
+- **`PROGRAMS`** is a list on purpose: a program that is not there can only be allowed as that exact command. A compound command never matches.
+- **`auto`:** `set_permission_mode` for Claude (if its answer names another mode, nothing changes and it says so); for Codex it goes in each `turn/start`, and going back is sent too because Codex keeps it. In the container Codex has no sandbox of its own, so there is nothing its reviewer would see: not offered.
+- **Kept** in `chat_threads.asks` with the place it was allowed in; new conversations start with `chat_asks` (Computers).
+- **On the page:** `static/chat-asks.js` (the menu), `ruleText` and the third row of the card in `chat-common.js`; keys 3 to 5; Shift+Tab goes round.
+- **Answers with files:** saved like a message's (`_save_attached`) and named with `seen_path`.
+- Left out: "always allow in this project" (it is per conversation), and showing Codex's reviewer's reasons.
+- Not tried with the real Claude Code and Codex from here; the messages come from the types of its SDK (0.3.355) and T3 Code's schema.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -1347,8 +1347,9 @@ SOFTWARE.
         lastThreads = threads || [];
         return;
       }
-      // Not under his finger: the list waits for the menu of one of its rows to close.
-      held = window.HuoMenu && window.HuoMenu.of(listEl) ? threads || [] : null;
+      // Not under his finger: the list waits for the menu of one of its rows to close, or for the row he
+      // moves aside to be back in its place (HX-82).
+      held = window.HuoMenu && window.HuoMenu.of(listEl) || listEl.querySelector(".is-swiping") ? threads || [] : null;
       if (held) return;
       draw(threads);
       drawnAs = now;
@@ -1356,8 +1357,10 @@ SOFTWARE.
       markToggle();
     }
     var held = null;
-    document.addEventListener("huo:menu-closed", function () {
-      if (held && !listEl.querySelector(".rename-input")) render(held);
+    ["huo:menu-closed", "huo:row-still"].forEach(function (name) {
+      document.addEventListener(name, function () {
+        if (held && !listEl.querySelector(".rename-input")) render(held);
+      });
     });
     function draw(threads) {
       listEl.innerHTML = "";

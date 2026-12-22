@@ -57,7 +57,7 @@
   var lastOwnText = "", limitCard = null;
   BC.setWords(T);
   var helpers = BC.createHelpers({ box: $("[data-helpers]"), thread: function () { return threadId; } });       // HX-61
-  var toolsView = BC.createToolsView(log, {
+  var toolsView = BC.createToolsView(log, { csrf: csrf,
     T: T,
     showToolName: true,
     onInsert: function (kind) {
@@ -1351,6 +1351,7 @@
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () {
           var name = hostRadio && hostRadio.checked ? T.host_label : fullRadio && fullRadio.checked ? T.full_label : T.confirm_label;
+          if (asks.short() && matchMedia("(max-width: 959px)").matches) return asks.short();      // its colour still says the place
           return [name, asks.short(), !(hostRadio && hostRadio.checked) && webOn() ? T.open_web_label : ""].filter(Boolean).join(" · ");
         },
         tone: function () {
@@ -1360,6 +1361,8 @@
         },
         isLocked: function () { return !!chat && (changing || busy && !asks.levels().length); },
         renderPopover: function (body, close) {
+          asks.draw(body, close);           // HX-62: first what changes at once; then the place, which is another session
+          if (asks.levels().length > 1) body.appendChild(el("span", "cc-pop-title asks-place", T.asks_place));
           var modes = [
             { val: "confirm", radio: confirmRadio, title: T.confirm_label, desc: confirmDesc(), danger: false },
             { val: "full", radio: fullRadio, title: T.full_label, desc: fullNote ? fullNote.textContent : T.full_off, danger: true },
@@ -1417,7 +1420,6 @@
             });
             body.appendChild(wrow);
           }
-          asks.draw(body, close);
           if (chat) body.appendChild(el("p", "cc-pop-note muted small", T.mode_switch_help));
         }
       },

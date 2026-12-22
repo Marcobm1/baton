@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import os
 import sys
 
@@ -14,6 +15,8 @@ from test_agents_phase2 import _wait
 from test_chat_layout_browser import chat_site
 from test_hx25_composer_menu import browser_only, chromium, huo  # noqa: F401
 from test_hx57_chat_names import _no_real_models  # noqa: F401
+
+PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
 
 @pytest.fixture(autouse=True)
@@ -226,22 +229,77 @@ def test_the_card_the_menu_and_the_keys(chromium, huo, width):  # noqa: F811
             _wait(lambda: not chat.busy)
             # Shift+Tab goes round; the chip says it.
             box.press("Shift+Tab")
-            expect(chip).to_contain_text("edits without asking")
+            expect(chip).to_contain_text("accepts edits")
             box.press("Shift+Tab")
-            expect(chip).to_contain_text("asks if in doubt")
+            expect(chip).to_contain_text("auto")
             box.press("Shift+Tab")
-            expect(chip).not_to_contain_text("asks if")
+            expect(chip).not_to_contain_text("auto")
             chip.click()
             menu = page.get_by_role("group", name="What it asks you")
             expect(menu.get_by_role("button")).to_have_count(3)
             menu.get_by_role("button", name="Everything but editing").click()
-            expect(chip).to_contain_text("edits without asking")
+            expect(chip).to_contain_text("accepts edits")
             chip.click()
             page.get_by_role("button", name="Ask again: Any “npm run lint …”").click()
             expect(page.locator(".asks-rule")).to_have_count(0)
             assert chat.rules == () and chat.level == "edits"
             page.reload()
-            expect(chip).to_contain_text("edits without asking")
+            expect(chip).to_contain_text("accepts edits")
+            assert not errors
+        finally:
+            page.close()
+
+
+def test_what_he_writes_into_the_turn_answers_the_card(huo):  # noqa: F811
+    app, client, headers = huo
+    for agent in ("claude-code", "codex"):
+        cid = _start(huo, agent)
+        chat = _say(huo, cid, "run make build")
+        asked = next(iter(chat.pending))
+        sent = client.post(f"/api/agents/{cid}/prompt", headers=headers, json={"text": "Not that, use make test", "steer": True})
+        assert sent.json()["steered"] is True
+        _wait(lambda: not chat.busy)
+        assert [e["outcome"] for e in chat.events if e["type"] == "permission_done" and e["id"] == asked] == ["denied"]
+        assert any(e["type"] == "user" and e.get("steered") for e in chat.events)
+    # Waiting its turn is not an answer.
+    chat = _say(huo, cid, "run make build")
+    assert client.post(f"/api/agents/{cid}/prompt", headers=headers, json={"text": "and then this"}).json()["steered"] is False
+    assert chat.pending
+    chat.user_stop()
+
+
+@browser_only
+def test_a_picture_in_his_own_answer(chromium, huo, tmp_path):  # noqa: F811
+    browser, expect = chromium
+    app = huo[0]
+    chat = app.state.agent_chats.get(_start(huo, "claude-code"))
+    picture = tmp_path / "like this.png"
+    picture.write_bytes(base64.b64decode(PIXEL))
+    with chat_site(app) as base:
+        page = browser.new_page(viewport={"width": 390, "height": 860})
+        page.set_default_timeout(8000)
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        try:
+            page.goto(base + f"/chat?agent=claude-code&thread={chat._thread_id}")
+            page.locator("[data-text]").fill("ask")
+            page.locator("[data-text]").press("Enter")
+            card = page.locator(".ag-question")
+            card.get_by_role("button", name="Something else…").click()
+            send = card.locator(".ag-perm-actions button:not(.ghost)")
+            expect(send).to_be_disabled()
+            card.locator('input[type="file"]').set_input_files(str(picture))
+            expect(card.locator(".attach-thumb")).to_have_count(1)
+            expect(send).to_be_enabled()
+            while send.inner_text().startswith("Next"):
+                send.click()
+                card.locator(".ag-q-opt").first.click()
+            send.click()
+            expect(card.locator(".ag-outcome")).to_have_count(1)
+            said = next(e for e in chat.events if e["type"] == "permission_done")["answers"]
+            path = next(iter(said.values())).removeprefix("[Attached file: ").removesuffix("]")
+            assert path.startswith(str(chat.upload_dir)) and os.path.isfile(path)
+            expect(card.locator("dd").first).to_have_text(os.path.basename(path))
             assert not errors
         finally:
             page.close()

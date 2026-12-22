@@ -506,7 +506,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         # GN-163: the question card.
         **{"q_" + key: t["ag_q_" + key] for key in (
             "title", "of", "multi", "other", "other_label", "next", "back", "send", "send_one", "skip",
-            "expires", "replied", "skipped", "timeout")},
+            "expires", "replied", "skipped", "timeout", "attach")},
         "input": t["ag_input"], "output": t["ag_output"], "command": t["ag_command"],
         "st_pending": t["ag_st_pending"], "st_in_progress": t["ag_st_in_progress"],
         "st_completed": t["ag_st_completed"], "st_failed": t["ag_st_failed"],
@@ -560,7 +560,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
             "ag_work_folder": t["ag_work_folder"], "ag_asks_no": t["ag_asks_no"], "unasked": t["ag_unasked"],
             **{key: t["ag_" + key] for key in (       # HX-62
-                "asks_title", "asks_each", "asks_each_about", "asks_edits", "asks_edits_about", "asks_auto", "asks_auto_about",
+                "asks_title", "asks_place", "asks_each", "asks_each_about", "asks_edits", "asks_edits_about", "asks_auto", "asks_auto_about",
                 "asks_short_edits", "asks_short_auto", "asks_rules", "asks_forget", "always_title", "always_edits", "always_command",
                 "always_program", "always_program_hint", "always_site", "always_search", "always_tool")},
             "settings_changing": t["ag_settings_changing"], "settings_failed": t["ag_settings_failed_line"],
@@ -1483,6 +1483,27 @@ async def chat_file(chat_id: str, name: str, ctx: AppContext = CTX):
                                  "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
+def _attached(ctx: AppContext, body: dict) -> tuple[list, list, list[Path]]:
+    """The pictures, documents and files that came with a message or an answer, checked."""
+    images = body.get("images") or []
+    if not isinstance(images, list):
+        raise HTTPException(400, "images must be a list of base64 data URLs")
+    try:
+        return images, from_page(body.get("documents")), chat_files.held(ctx.settings.data_dir, body.get("files"))
+    except DocumentError as exc:
+        raise _document_error(ctx, exc) from exc
+
+
+def _save_attached(ctx: AppContext, chat_id: str, images: list, documents: list, uploads: list[Path]) -> tuple[list[Path], list[Path], list[Path]]:
+    """Beside each other in the conversation's folder; the agent gets their paths and reads them itself."""
+    folder = Path(ctx.settings.data_dir) / "chat-uploads" / chat_id
+    try:
+        pictures = _save_chat_images(ctx.settings.data_dir, chat_id, images) if images else []
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return pictures, save_for_agent(folder, documents), chat_files.take(uploads, folder)
+
+
 @router.post("/api/agents/{chat_id}/prompt")
 async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
@@ -1491,14 +1512,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     if body.get("step") is not None:
         return await _answer_step(ctx, chat, body.get("step"))
     text = body.get("text")
-    raw_images = body.get("images") or []
-    if not isinstance(raw_images, list):
-        raise HTTPException(400, "images must be a list of base64 data URLs")
-    try:
-        documents = from_page(body.get("documents"))
-        uploads = await asyncio.to_thread(chat_files.held, ctx.settings.data_dir, body.get("files"))
-    except DocumentError as exc:
-        raise _document_error(ctx, exc) from exc
+    raw_images, documents, uploads = await asyncio.to_thread(_attached, ctx, body)
     if (not isinstance(text, str) or (not text.strip() and not raw_images and not documents and not uploads)
             or len(text) > MAX_PROMPT_CHARS):
         raise HTTPException(400, f"Write a message of up to {MAX_PROMPT_CHARS} characters.")
@@ -1518,16 +1532,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
                        await asyncio.to_thread(goal_check.checks_for, ctx.settings.data_dir, folder_key)):
         raise HTTPException(400, ctx.t["goal_err_check"])
     baseline = await asyncio.to_thread(goal_check.fingerprint, chat.folder) if check_name else None
-    attached_paths: list[Path] = []
-    if raw_images:
-        try:
-            attached_paths = await asyncio.to_thread(_save_chat_images, ctx.settings.data_dir, chat.id, raw_images)
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from exc
-    # A document's text is saved beside the images; the agent gets its path and reads it itself.
-    doc_paths = await asyncio.to_thread(
-        save_for_agent, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id, documents)
-    file_paths = await asyncio.to_thread(chat_files.take, uploads, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id)
+    attached_paths, doc_paths, file_paths = await asyncio.to_thread(_save_attached, ctx, chat.id, raw_images, documents, uploads)
     refs = [f"[Attached {kind}: {seen_path(chat, p)}]" for kind, paths in (("image", attached_paths), ("document", doc_paths), ("file", file_paths))
             for p in paths]
     files = [chat_files.entry(p) for p in (*attached_paths, *doc_paths, *file_paths)]
@@ -1784,6 +1789,19 @@ async def agents_asks(request: Request, chat_id: str, ctx: AppContext = CTX):
     return JSONResponse(_chat_payload(chat))
 
 
+def _answers(ctx: AppContext, chat, replies: Any) -> Any:
+    """HX-62: the answers with the files of each one saved, and named as the agent finds them."""
+    if not isinstance(replies, list) or len(replies) > chat_questions.MAX_QUESTIONS:
+        return replies                       # refused by who reads them
+    out = []
+    for reply in replies:
+        if not isinstance(reply, dict):
+            return replies
+        saved = _save_attached(ctx, chat.id, *_attached(ctx, reply))
+        out.append({"choices": reply.get("choices"), "other": reply.get("other"), "attached": [seen_path(chat, p) for paths in saved for p in paths]})
+    return out
+
+
 @router.post("/api/agents/{chat_id}/question")
 async def agents_question(request: Request, chat_id: str, ctx: AppContext = CTX):
     """Answer one question card (GN-163): `{id, answers: [{choices, other}]}`, one per
@@ -1800,7 +1818,7 @@ async def agents_question(request: Request, chat_id: str, ctx: AppContext = CTX)
         done = await asyncio.to_thread(lambda: chat.answer(question_id, False, note=note))
     else:
         try:
-            done = await asyncio.to_thread(chat.reply, question_id, body.get("answers"))
+            done = await asyncio.to_thread(chat.reply, question_id, await asyncio.to_thread(_answers, ctx, chat, body.get("answers")))
         except chat_questions.AnswerError as exc:
             raise HTTPException(400, f"These answers do not fit the questions: {exc}.") from exc
     if not done:

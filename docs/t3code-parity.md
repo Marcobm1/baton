@@ -23,7 +23,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-59 | Keep the PC awake for chats; badge, sound and notices of the app itself | done |
 | HX-60 | Drafts kept for later, queue or steer by default, send in the background, suggested next message, warning about a pasted key | done |
 | HX-61 | What each subagent does, apart, with its own list | done |
-| HX-62 | Accept edits, Auto, and "allow in this conversation"; files in an answer to a question | |
+| HX-62 | Accept edits, Auto, and "allow in this conversation"; files in an answer to a question | done |
 | HX-63 | Visuals an agent writes, shown in a closed frame; maths | |
 | HX-64 | Dictation, with the voice turned into text on this computer | |
 | HX-65 | Branches: list, switch, create, start a copy from one; commits; any earlier turn; another base | |

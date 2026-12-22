@@ -358,3 +358,23 @@ on this computer ([local-harness.md](local-harness.md#what-baton-enforces)).
 - The local harness's `run_command` in a `--network=none` container.
 - (Marco) Live check on the PC per agent: the two-sibling-folders test with an
   approved command and a child process, and a junction.
+
+## Since HX-62: not every action has to ask (2026-12-22)
+
+The owner asked for every function of T3 Code, and this is one: "accept edits", "auto" and "allow in this conversation". What was
+decided here stays the default (**each action asks**), and the place an agent works in did not change. What he can loosen, one
+conversation at a time (`baton/chat_rules.py`):
+
+| What it asks | What goes on without him | What still asks |
+|---|---|---|
+| Everything (default) | What he allowed from a card in this conversation: one exact command, a program of a short list with any arguments, a site, a web search, an MCP tool | All the rest |
+| Everything but editing | Adding or changing files inside the folder | Deleting, files with keys, files other programs obey (`.git`, `.vscode`, `.claude`, a shell's start file, `.npmrc`…), links and second names that lead outside; every command |
+| Only what is in doubt | What the agent's own reviewer lets through: Claude Code's auto mode, Codex's `auto_review` (on this computer, in its `workspace-write` sandbox) | What that reviewer leaves open |
+
+- **Who decides.** Baton, for the first two. Each request still comes over and gets one "allow once": no rule is written in the agent,
+  so nothing stays behind when the conversation ends, and an agent's own lists never grow. In doubt it asks.
+- **The risk that is left** is the one this page describes: `pytest` runs what the agent wrote a minute before. With "any `pytest …`"
+  or "everything but editing" on **this computer** he no longer sees that file before it runs. The card and the menu say so.
+- What Claude Code's own safety checks stop is never let through by a rule.
+- What was allowed in a place is forgotten in the other: a rule for the container says nothing about this computer.
+- What he writes into a turn that waits for his permission is his answer to it: that action is denied and the agent reads the message.

@@ -3621,7 +3621,26 @@ SOFTWARE.
 
       function answered(i) {
         var p = picks[i];
-        return p.choices.length > 0 || !!p.other.trim();
+        return !(p.own && p.own._files.busy()) && (p.choices.length > 0 || !!p.other.trim() || held(p) > 0);
+      }
+      function held(p) { var at = p.own && p.own._files; return at ? at.list().length + at.docs().length + at.files().length : 0; }
+      // HX-62: his own words, with pictures and files as in the message box.
+      function ownAnswer(p) {
+        var own = el("div", "ag-q-own");
+        own._changed = function () {};
+        var words = own._words = el("textarea", "ag-q-other");
+        words.rows = 2; words.maxLength = 1000;
+        words.value = p.other;
+        words.setAttribute("aria-label", T.q_other_label || "Your own answer");
+        var bar = el("div", "attach-bar"), pick = el("button", "btn small ghost"), input = el("input");
+        bar.hidden = input.hidden = input.multiple = true;
+        input.type = "file"; pick.type = "button";
+        pick.append(icon("clip"), T.q_attach || "Attach");
+        bar.dataset.attachBar = pick.dataset.attachBtn = input.dataset.attachInput = "";
+        own.append(words, bar, pick, input);
+        own._files = createAttachments(own, words, { csrf: opts.csrf, T: T, anyFile: true, maxImages: 10, onChange: function () { own._changed(); } });
+        words.addEventListener("input", function () { own._changed(); });
+        return own;
       }
       function lastStep() { return at === qs.length - 1; }
       function sync() {
@@ -3656,7 +3675,7 @@ SOFTWARE.
               return;
             }
             // One choice: it replaces the owner's own words, and a tap moves on (not on the last).
-            p.choices = [o.label]; p.other = ""; p.otherOpen = false;
+            p.choices = [o.label]; p.other = ""; p.otherOpen = false; p.own = null;
             if (!lastStep()) { at++; draw(); } else draw();
           });
           list.appendChild(b);
@@ -3666,26 +3685,25 @@ SOFTWARE.
         otherBtn.type = "button";
         otherBtn.setAttribute("aria-expanded", p.otherOpen ? "true" : "false");
         body.appendChild(otherBtn);
-        var other = el("textarea", "ag-q-other");
-        other.rows = 2; other.maxLength = 1000;
-        other.value = p.other;
-        other.hidden = !p.otherOpen;
-        other.setAttribute("aria-label", T.q_other_label || "Your own answer");
-        body.appendChild(other);
+        // Kept with its question while he goes back and forth: its files may still be going up.
+        if (!p.own) p.own = ownAnswer(p);
+        var own = p.own, other = own._words;
+        own.hidden = !p.otherOpen;
+        body.appendChild(own);
         otherBtn.addEventListener("click", function () {
           p.otherOpen = !p.otherOpen;
-          other.hidden = !p.otherOpen;
+          own.hidden = !p.otherOpen;
           otherBtn.setAttribute("aria-expanded", p.otherOpen ? "true" : "false");
           if (p.otherOpen) other.focus();
         });
-        other.addEventListener("input", function () {
+        own._changed = function () {
           p.other = other.value;
-          if (!q.multi && p.other.trim() && p.choices.length) {
+          if (!q.multi && (p.other.trim() || held(p)) && p.choices.length) {
             p.choices = [];
             list.querySelectorAll(".ag-q-opt").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
           }
           sync();
-        });
+        };
         sync();
       }
       function fail(err) {
@@ -3701,7 +3719,10 @@ SOFTWARE.
         if (!answered(at)) return;
         if (!lastStep()) { at++; draw(); return; }
         sending = true; sync();
-        var replies = picks.map(function (p) { return { choices: p.choices.slice(), other: p.other.trim() }; });
+        var replies = picks.map(function (p) {
+          var at = p.own && p.own._files;
+          return { choices: p.choices.slice(), other: p.other.trim(), images: at ? at.list() : [], documents: at ? at.docs() : [], files: at ? at.files() : [] };
+        });
         Promise.resolve(sendReply({ answers: replies })).catch(fail);
       });
       skip.addEventListener("click", function () {
@@ -3721,7 +3742,7 @@ SOFTWARE.
           qs.forEach(function (q) {
             dl.appendChild(el("dt", "", q.question));
             var a = answers && answers[q.question];
-            if (a) dl.appendChild(el("dd", "", a));
+            if (a) dl.appendChild(el("dd", "", a.replace(/\[Attached file: [^\]]*?([^\\/\]]+)\]/g, "$1")));      // the name is enough for him
           });
           body.appendChild(dl);
           var cls = outcome === "replied" ? "allowed" : outcome === "skipped" ? "denied" : outcome;

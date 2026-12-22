@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import io
 import os
+import struct
 import time
+import zlib
 
 import pytest
 
@@ -18,10 +19,10 @@ from test_agents_phase2 import _wait
 
 
 def png(width=640, height=400, colour=(40, 90, 160)):
-    from PIL import Image
-    out = io.BytesIO()
-    Image.new("RGB", (width, height), colour).save(out, "PNG")
-    return out.getvalue()
+    part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))  # noqa: E731
+    rows = (b"\0" + bytes(colour) * width) * height
+    return (b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b""))
 
 
 def data_url(raw):

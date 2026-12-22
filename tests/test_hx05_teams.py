@@ -14,7 +14,6 @@ from townhall.workflow import WorkflowState
 from baton import db, teams
 from baton.i18n import strings
 from test_chat_browser import chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
-from test_hx10_pin_archive import server  # noqa: F401
 from test_orchestration import confirm, create, make_app
 
 T = strings("en")

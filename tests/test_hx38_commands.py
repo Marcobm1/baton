@@ -89,6 +89,8 @@ def test_without_terminals_there_are_no_commands(tmp_path, monkeypatch):
 def test_he_saves_one_runs_it_and_runs_it_again(chromium, tmp_path, monkeypatch, width):  # noqa: F811
     from test_chat_layout_browser import chat_site
     browser, expect = chromium
+    # A short prompt: bash repaints a wrapped one when the window changes size, over the line above it.
+    monkeypatch.setenv("HOME", str(tmp_path))
     app = _app(tmp_path, monkeypatch, access_key="k-1")
     (tmp_path / "scratch" / "package.json").write_text('{"scripts": {"dev": "x"}}', encoding="utf-8")
     with chat_site(app) as base:

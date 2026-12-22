@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 import pytest
 
@@ -58,6 +59,19 @@ def test_the_picture_of_a_turn_stores_the_files_as_they_are(repo, tmp_path, monk
     monkeypatch.setattr(workbench, "planted", lambda folder: [])
     commit = checkpoints.capture(repo, checkpoints.ROOT + "x/1-before")
     assert not mark.exists() and _git(repo, "cat-file", "blob", commit + ":app.py") == "two"
+
+
+def test_an_edit_in_the_second_git_wrote_its_index_is_in_the_picture(repo):  # noqa: F811
+    """Same size, same second: git compares the content only if the index is not newer than the file,
+    so the copy the picture uses has to keep the index's time."""
+    while time.time() % 1 > .3:
+        time.sleep(.02)
+    (repo / "app.py").write_text("two\n", encoding="utf-8")
+    _git(repo, "add", "app.py")
+    (repo / "app.py").write_text("six\n", encoding="utf-8")
+    time.sleep(1.1)
+    commit = checkpoints.capture(repo, checkpoints.ROOT + "x/1-before")
+    assert _git(repo, "cat-file", "blob", commit + ":app.py") == "six"
 
 
 def test_a_missing_object_is_not_fetched_from_where_the_config_says(repo, tmp_path):  # noqa: F811

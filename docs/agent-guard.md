@@ -377,6 +377,10 @@ What remains, because it is git's own: a command in that folder outside Huo (his
 reads the repository's config, and so do Huo's writes after his click, which `planted()` refuses when
 it finds such a line. A chat in a copy of its own (HX-39) keeps his folder out of the agent's reach.
 
+The picture of a turn uses a copy of the index, and the copy now keeps the index's time. Git looks inside
+a file whose size and second did not change only when the index is not newer than it: with a newer copy, an
+edit of the same length in the second git wrote its index was missing from the picture, and from going back.
+
 Tests: `tests/test_gn234_safe_reads.py`.
 
 ## Verification

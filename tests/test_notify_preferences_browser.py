@@ -1,6 +1,7 @@
 """Opt-in no-JavaScript check of the notification settings on /machines (GN-117)."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -11,13 +12,14 @@ from test_queue_edits_browser import _serve
 
 pytestmark = pytest.mark.skipif(os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Opt-in browser checks")
 chromium = visual.chromium
+EXAMPLE = Path(__file__).resolve().parent.parent / "docs" / "learning-example"
 
 
 @pytest.mark.parametrize("lang", ["en", "es"])
 @pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("width", [360, 1280])
 def test_notification_preferences_without_scripts(chromium, tmp_path, monkeypatch, width, theme, lang):
-    app = web.create_app(Settings(data_dir=tmp_path, lang=lang, self_update=False,
+    app = web.create_app(Settings(data_dir=tmp_path, lang=lang, self_update=False, learning_dir=str(EXAMPLE),
                                   telegram_bot_token="dummy-token", telegram_chat_id="1"))
     monkeypatch.setattr(app.state.ctx.machines, "list_machines", lambda: [])
     browser, expect = chromium
@@ -41,6 +43,8 @@ def test_notification_preferences_without_scripts(chromium, tmp_path, monkeypatc
         form.locator('[name="quiet_enabled"]').check()
         form.locator('[name="quiet_start"]').fill("22:30")
         form.locator('[name="muted_repos"]').fill("example/repo")
+        expect(form.locator('[name="learn"]')).to_be_checked()          # LE-19
+        form.locator('[name="learn_at"]').fill("20:15")
         form.locator('button[type="submit"]').click()
         expect(card.locator('[role="status"]')).to_contain_text(
             "Preferencias de avisos guardadas." if lang == "es" else "Notification preferences saved.",
@@ -48,6 +52,7 @@ def test_notification_preferences_without_scripts(chromium, tmp_path, monkeypatc
         expect(mode).to_have_value("failures")
         expect(form.locator('[name="quiet_start"]')).to_have_value("22:30")
         expect(form.locator('[name="quiet_enabled"]')).to_be_checked()
+        expect(form.locator('[name="learn_at"]')).to_have_value("20:15")
         expect(form.locator('[name="muted_repos"]')).to_have_value("example/repo")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert form.evaluate("form => form.scrollWidth <= form.clientWidth")

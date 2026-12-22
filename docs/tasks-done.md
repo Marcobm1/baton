@@ -518,3 +518,7 @@ to these IDs; agents do not need to read it.
 - [x] [HX-62] 2026-12-22 What a conversation asks him
 - [x] [LE-20] 2026-12-22 Today's session: a few questions with an end (after: LE-09)
   ([what it asks and why](learning.md#todays-session-le-20-2026-12-22)).
+- [x] [LE-19] 2026-12-22 One message a day when today's session is waiting (after: LE-09, LE-20)
+  ([when it speaks](learning.md#a-reminder-a-day-le-19-2026-12-22)).
+- [x] [LE-23] 2026-12-22 Review boxes of 90 and 180 days, and the cards that had left come back (after: LE-09)
+  ([why](learning.md#review-queue-le-09-2026-12-13)).

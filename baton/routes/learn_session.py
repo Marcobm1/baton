@@ -24,6 +24,7 @@ from markupsafe import Markup, escape
 
 from ..learn_pages import library_url, term_names
 from ..learn_progress import continue_unit, course_progress, grade
+from ..learn_reminder import Waiting
 from ..learn_review import questions
 from ..learn_session import Item, Section, Session, answer_section, pick
 from ..learning import Course
@@ -48,6 +49,21 @@ def _next_items(ctx: AppContext, course: Course) -> list[Item]:
     snap = _store(ctx).snapshot()
     found = continue_unit(course, snap, course_progress(course, snap, _phase_titles(ctx.t)))
     return pick(course, snap, _reviews(ctx).queue(course), found[0] if found else None)
+
+
+def waiting(ctx: AppContext) -> Waiting | None:
+    """LE-19: what the daily message says there is to do; ``None`` when today's session is done or has nothing."""
+    course = ctx.learning.get() if ctx.learning is not None else None
+    if course is None:
+        return None
+    session = _sessions(ctx).current(course)
+    if session is not None:
+        shown = session.shown(course)
+        done = sum(1 for _, item in shown if item.answered)
+        return Waiting(place=done + 1, total=len(shown)) if session.pending(course) else None
+    items = _next_items(ctx, course)
+    reviews = sum(1 for item in items if item.why == "review")
+    return Waiting(reviews=reviews, new=len(items) - reviews) if items else None
 
 
 def _section(course: Course, item: Item) -> Section | None:

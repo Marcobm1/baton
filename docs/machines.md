@@ -236,6 +236,9 @@ Telegram report style. The native form works without JavaScript.
   many run, their models and the agent's 5-hour and weekly quota, and at most one more
   when more than this many run at once (default 3, 1–50). It is sent under "Failures
   only" too, never for a muted repository. See [subagent-notices.md](subagent-notices.md).
+- **Learn** (LE-19, only where Learn is set up): once a day, at the chosen time in the same zone, what today's
+  session has, unless it is done or there is nothing to ask. It waits for the end of quiet hours.
+  See [learning.md](learning.md#a-reminder-a-day-le-19-2026-12-22).
 - Quiet hours use Telegram's `disable_notification` at delivery time for text,
   photos and the plain-text retry of an HTML report. Approval requests stay
   audible. Failures and critical alerts stay audible by default and have a

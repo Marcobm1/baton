@@ -99,7 +99,7 @@ def test_a_question_names_its_quiz_terms_and_the_terms_in_its_text():
 
 # --- the boxes ------------------------------------------------------------------------------
 
-def test_a_miss_comes_back_after_1_3_7_16_and_35_days_then_leaves_the_queue(tmp_path):
+def test_a_miss_comes_back_after_longer_and_longer_waits_then_leaves_the_queue(tmp_path):
     client, clock = client_at(tmp_path)
     assert due(client) == []
     send_check(client, CHECK1, [1])                 # a miss in the part, on 1 December
@@ -119,10 +119,28 @@ def test_a_miss_comes_back_after_1_3_7_16_and_35_days_then_leaves_the_queue(tmp_
     assert card(client, CHECK1).learned and card(client, CHECK1).due == ""
     clock.now += 400 * 86400
     assert f"question:{CHECK1}" not in due(client)
-    # The intervals, read from the stored days: 1, 3, 7, 16 and 35 days apart.
+    # The intervals, read from the stored days: LE-09's, then 90 and 180 (LE-23).
     rows = reviews(client).export()["review_log"]
     days = [datetime.fromisoformat(r["reviewed_at"]).astimezone(MADRID).date() for r in rows if r["item"] == CHECK1]
-    assert [(b - a).days for a, b in zip(days, days[1:], strict=False)] == [3, 7, 16, 35]
+    assert [(b - a).days for a, b in zip(days, days[1:], strict=False)] == [3, 7, 16, 35, 90, 180]
+
+
+def test_a_card_that_left_when_35_days_was_the_last_box_waits_in_the_90_day_one(tmp_path):
+    """LE-23: until then a card right in the 35-day box was stored as box 5 with no day."""
+    client, clock = client_at(tmp_path)
+    send_check(client, CHECK1, [1])
+    due(client)
+    data = client.app.state.ctx.settings.data_dir
+    with db.connect(data) as conn:
+        conn.execute("UPDATE learn_reviews SET box = 5, due = '', reviewed_at = ?", (at(1, 23, 30),))
+    clock.set(20)
+    assert due(client) == []
+    kept = card(client, CHECK1)
+    assert kept.box == 5 and not kept.learned and kept.due == "2027-03-01"       # 1 December + 90 days
+    clock.set(date(2027, 3, 1))
+    assert set(due(client)) == {f"question:{CHECK1}", "term:reference"}
+    review(client, CHECK1, "2")
+    assert card(client, CHECK1).due == "2027-08-28"                              # + 180
 
 
 def test_a_miss_in_a_review_sends_it_and_its_terms_back_to_one_day(tmp_path):

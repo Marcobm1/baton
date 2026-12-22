@@ -8,7 +8,7 @@
   var bootEl = document.getElementById("chat-bootstrap");
   var boot = bootEl ? JSON.parse(bootEl.textContent) : {};
   var BC = window.BatonChat;
-  var el = BC.el, md = BC.md, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
+  var el = BC.el, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var createAssistantBubble = BC.createAssistantBubble;
   var csrf = root.dataset.csrf;
   function $(s) { return root.querySelector(s); }
@@ -316,7 +316,7 @@
         if (!answer.frame) answer.frame = requestAnimationFrame(function () {
           answer.frame = null;
           if (!answer.el.isConnected) return;
-          answer.el.innerHTML = md(answer.text);
+          BC.drawMd(answer.el, answer.text);
           logEl.scrollTop = logEl.scrollHeight;
         });
       } else if (ev.type === "notice" && ev.key === "aside_declined") {
@@ -1433,8 +1433,24 @@
     sidebar.setActive("");
   }
 
+  // HX-32: the end of a long chat is drawn now, the answers above it right after, from the
+  // newest up, in the time the page has free. Their height does not matter until they are
+  // on the screen (content-visibility), so nothing moves.
+  var DRAWN_NOW = 24, later = [], idle = window.requestIdleCallback || function (run) { return setTimeout(run, 1); };
+  var holds = !!(window.CSS && CSS.supports("overflow-anchor", "auto") && CSS.supports("content-visibility", "auto"));
+  function drawSaved(body, text, fromEnd) {
+    if (!holds || fromEnd <= DRAWN_NOW) return BC.drawMd(body, text);
+    later.push({ body: body, text: text });
+  }
+  function drawLater() {
+    var until = performance.now() + 8, one;
+    while (performance.now() < until && (one = later.pop())) if (one.body.isConnected) BC.drawMd(one.body, one.text);
+    if (later.length) idle(drawLater, { timeout: 300 });
+  }
+
   function renderSavedThread(th) {
     clearView();
+    later = [];
     threadId = th.id || "";
     drafts.switchTo(draftKey(threadId));
     header.setThread(threadId, th.title || "");
@@ -1527,12 +1543,12 @@
         if (m.tools && m.tools.length) {
           // Saved tool rows (UI-6): the same compact rows and diffs as live.
           savedTurn = savedTurn || BC.createTurnFold(T);
-          var saved = BC.createToolsView(b.tools, { T: T, showToolName: true, turn: savedTurn });
+          var saved = BC.createToolsView(b.tools, { T: T, showToolName: true, turn: savedTurn, lazy: true });
           m.tools.forEach(function (ev) { saved.onTool(ev); });
         }
         var savedParts = notes.split(slText(m.content || ""));
         var savedSteps = BC.splitSteps(BC.splitWorkerRequests(savedParts.text, true), true);
-        b.body.innerHTML = md(savedSteps.text);
+        drawSaved(b.body, savedSteps.text, all.length - index);
         notes.renderProposals(b.body, savedParts.proposals);
         BC.renderStepCards(b.body, savedSteps.steps, stepOpts);
         if (m.content) {
@@ -1543,6 +1559,7 @@
       }
     });
     foldSavedTurn();
+    if (later.length) idle(drawLater, { timeout: 300 });
     if (cameFrom && !wroteHere) note("muted small cont-first", (hasNote ? T.rev_first : T.cont_first).replace("{agent}", cameFrom));
     if (backHere) note("muted small cont-first", T.rw_first);
     if (forkWaits) note("muted small cont-first", T.fork_first + (forkNative ? " " + T.fork_native : ""));
@@ -1654,7 +1671,7 @@
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
       // A worker request (AO-08) is drawn as its own card from what the server saved.
       var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
-      m.bubble.body.innerHTML = md(stepped.text);
+      BC.drawMd(m.bubble.body, stepped.text);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
       if (m.text) {

@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-08, third piece: a saved chat is read without its agent, and the pages measured: quick, and silent while hidden ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - 2026-12-22: HX-08, second piece: Quotas, and a chat or task that failed, say if the provider has a problem of its own ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - 2026-12-22: HX-08, first piece: tasks that look like the same one, on the map and while he writes a new one ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - 2026-12-22: HX-07: the replay of a run, what stands out with the events it rests on, and another agent's opinion on request ([docs](docs/huo-2-handoff.md#hx-07--supervision)).
@@ -1053,6 +1054,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-07: `replay.py`, the Replay tab and the task page section, `run_opinions`. Next: HX-08.
 - 2026-12-22 (claude-code): HX-06 done: `chat_compare.py`, one question to two read-only sessions, names after the choice. Next: HX-07.
 - 2026-12-22 (claude-code): HX-06: `chat_given.py`, the Context tab, profiles in Notes. Next: two answers compared without names.
 - 2026-12-22 (claude-code): HX-05: `teams.py`, `saved_teams`, `/preview` on the mandate form, `limit_review`.

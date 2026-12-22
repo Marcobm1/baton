@@ -48,6 +48,24 @@ function setPlanFirst() {
   box.disabled = planFirst.hidden;
 }
 
+// AO-15: a race is for a repository, with no plan first. The line says how many runs it costs
+// and what each agent has left; with Claude Code and Codex both in it, nobody is left to judge.
+const race = document.querySelector("#race-box");
+function setRace() {
+  if (!race) return;
+  const selects = [...race.querySelectorAll("select")], where = form.elements.where.value;
+  const off = form.elements.repo.value.startsWith("folder:") || where === "cloud" || Boolean(planFirst && !planFirst.hidden && planFirst.querySelector("input").checked);
+  race.hidden = off;
+  for (const select of selects) select.disabled = off;
+  const ran = selects.map(select => select.value.split(":")[0]).filter(Boolean);
+  const line = race.querySelector("#race-cost"), all = [selectedAgent(), ...ran], quota = JSON.parse(race.dataset.quota);
+  line.hidden = !ran.length;
+  if (ran.length) {
+    const left = [...new Set(all)].filter(agent => quota[agent]).map(agent => form.querySelector(`input[value="local:${agent}"]`).closest(".choice").querySelector(".c-title").textContent.trim() + ": " + quota[agent]);
+    line.textContent = [race.dataset.cost.replace("%s", all.length), ...left].join(" · ")
+      + (all.includes("claude-code") && all.includes("codex") ? ". " + race.dataset.nobody : "");
+  }
+}
 // A work folder has no repository: no pull request, so nothing to review or
 // undo. Only the agents the server accepts there stay selectable.
 const folderNote = document.querySelector("#folder-note");
@@ -180,9 +198,11 @@ form.addEventListener("change", event => {
   if (event.target.name === "where") setAgent();
   if (event.target === model) setEfforts();
   if (event.target.name === "oc_model") setOpenCodeWarning();
+  setRace();
 });
 setFolder();
 setAgent();
+setRace();
 loadRecent();
 
 // Start with the recommended (or last used) model and effort. The server has

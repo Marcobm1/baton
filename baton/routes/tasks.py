@@ -43,6 +43,7 @@ from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
 from ..secret_scrub import scrub
 from ..sse import PING
+from . import race as race_routes
 from .deps import CTX, AppContext
 
 _log = logging.getLogger(__name__)
@@ -303,6 +304,8 @@ async def task_new(
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
         shared=shared and bool(title or details), ask_in_chat=ask_in_chat, chat_origin=chat_origin,
         quota_line=quota_line, start_after=start_after,
+        quota_texts={a: q["text"] for a, q in quota_line.items() if q},
+        racers=[] if original or work_pr or status_task_id else [a for a in race_routes.RACERS if not available.get(a, "missing")],
         start_after_text=next_step.clock_text(start_after) if start_after else "",
         # AO-07: a follow-up of a plan that was never approved plans first again.
         plan_first=task_plan.inherits(original), plan_agents=",".join(task_plan.AGENTS),
@@ -502,12 +505,16 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
     if task.where == "local" and (task.allowed or task.started_at):
         records = await asyncio.to_thread(run_trail.read, run_trail.journal_path(ctx.store.dir, task.id))
         trail = run_trail.view(task.allowed, records, ctx.t)
+    # AO-15: with the others in its race, the card decides: one of them is merged, not each.
+    race = await race_routes.view(ctx, task)
+    if race and next_action and next_action["kind"] == "merge_now":
+        next_action = None
     recurring_name = ""
     if task.recurring and ctx.recurring:
         recurring_name = (await asyncio.to_thread(ctx.recurring.names)).get(task.recurring, ctx.t["rt_gone"])
     return ctx.page(
         request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
-        recurring_name=recurring_name,
+        recurring_name=recurring_name, race=race,
         structured=structured, pr_state=pr_state, pr_files_url=pr_files_url,
         replay_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_o_") or k == "wb_failed"},
         trace=oversight.trace(task, structured, pr_state) if task.finished else None, decisions=decisions,
@@ -1022,6 +1029,7 @@ async def task_create(
     pr: int = Form(0),
     plan_first: str = Form(""),
     from_thread: str = Form(""),
+    racer: Annotated[list[str] | None, Form()] = None,
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
@@ -1090,6 +1098,12 @@ async def task_create(
 
     if pr_refusal:
         return back(pr_refusal)
+    # AO-15: the other agents that get this same task, each in its own copy.
+    against = race_routes.picks(racer)
+    if against and (in_folder or where == "cloud" or original or pr or status_task_id or plan_first):
+        return back(ctx.t["race_err_where"])
+    if len(against) > race_routes.MAX_EXTRA or any(a not in race_routes.RACERS for a, _ in against):
+        return back(ctx.t["race_err_who"])
 
     if where == "cloud":
         if not ctx.settings.cloud_tasks:
@@ -1118,8 +1132,11 @@ async def task_create(
         return back(ctx.t["plan_first_refused"])
     try:
         model, effort = await local_choice(ctx, repo, agent, model, effort, oc_model, original)
+        others = [(a, *await local_choice(ctx, repo, a, "" if a == "opencode" else m, "", m)) for a, m in against]
     except Refused as exc:
         return back(str(exc))
+    if len({(agent, model), *((a, m) for a, m, _ in others)}) != 1 + len(others):
+        return back(ctx.t["race_err_same"])
     task_id = new_id(title)
     if status_task_id:
         task_id += "-" + uuid4().hex[:12]
@@ -1133,10 +1150,12 @@ async def task_create(
                 plan_first=bool(plan_first), chat_thread_id=thread_id)
     # Queued; it starts now if its repository and a slot are free.
     try:
-        await asyncio.to_thread(ctx.runner.submit, task)
+        batch = await asyncio.to_thread(race_routes.siblings, ctx, task, others) if others else [task]
+        await asyncio.to_thread(ctx.runner.submit_batch, batch)
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     except UpdateInProgress as exc:
         raise HTTPException(503, ctx.t["update_testing"]) from exc
-    await asyncio.to_thread(chat_work.adopt, ctx.chat_history, task)
+    for one in batch:
+        await asyncio.to_thread(chat_work.adopt, ctx.chat_history, one)
     return RedirectResponse(f"/tasks/{task.id}", status_code=303)

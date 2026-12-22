@@ -66,6 +66,7 @@ from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
+from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
 from .routes import workers as workers_routes
 from .runner import (
@@ -94,6 +95,7 @@ from .learn_order import OptionOrder
 from .learn_pages import CourseCache
 from .learn_run import LearnRunner
 from .task_checks import TaskChecks
+from .race import Judging, checks as race_checks
 from .recurring import RecurringTasks
 
 ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
@@ -557,6 +559,16 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.globals["learn_in_nav"] = learning.in_nav
     steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
+    # AO-15: when the runs of a race have all ended, an agent that did not run compares them.
+    race_judge = Judging(
+        store, agent_chats, quota_left=quota_left,
+        available=lambda: {"claude-code": "" if find_claude() else "missing", "codex": "" if find_codex() else "missing"},
+        model_for=runner.reviewer_model,
+        label=lambda agent, model: race_routes.label(ctx, agent, model),
+        clone=lambda task: runner.repos.get(task.repo),
+        checks=lambda task: race_checks(hub, runner.repos.get(task.repo), task),
+        on_verdict=notifier.notify_race)
+
     ctx = AppContext(
         settings=settings,
         hub=hub,
@@ -603,6 +615,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # TL-15: the owner's named checks from the task page, in the Docker sandbox when ready.
         task_checks=task_checks,
         recurring=recurring,
+        race_judge=race_judge,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: catalog(agent),
         opencode_models_fn=lambda: opencode_models(),
@@ -645,6 +658,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("recurring tasks", recurring.tick)
         steps.run("tasks run again at reset and usage-limit holds", runner.dispatch_due)
         steps.run("left-open pull requests", runner.left_open.tick)
+        steps.run("races", race_judge.tick)
         steps.run("token usage", ctx.refresh_usage)
         steps.run("machines and alerts", _machines_and_alerts)
         steps.run("Docker engine", docker_watch.tick)

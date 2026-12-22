@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Race between agents, with a judge (AO-15)
+next: (Marco) Live check of the night of 2026-12-22 (HX-34)
 updated: 2026-12-22
 updated_by: claude-code
 open_source: true
@@ -17,15 +17,15 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: AO-15: the same task to two or three agents, a judge that did not run and does not know whose each is, and one press merges the one he picks
 - 2026-12-22: HX-35: a chat opens at its very end ([docs](docs/huo-2-handoff.md#hx-35--a-chat-opens-at-its-end)).
 - 2026-12-22: HX-08 done: Quotas says when each window runs out at this pace ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
-- 2026-12-22: HX-08, third piece: a saved chat is read without its agent, and the pages measured: quick, and silent while hidden ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
-  Live answers, "Compare two answers", "Another opinion" and the status of the providers.
+  Live answers, "Compare two answers", "Another opinion", a race (AO-15) and the status of the providers.
   [What each one does](docs/huo-2-handoff.md)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
@@ -42,9 +42,6 @@ links:
 - [ ] [AO-32] (Marco) Live check: agent-guard stops a real task (after: AO-14)
   [Plan](docs/agents-plan.md#ao-14)
 - [ ] [AO-33] (Marco) Live check: a goal on a named check (after: AO-13)
-- [ ] [AO-15] Race between agents, with a judge
-  Work, check: [Plan](docs/agents-plan.md#ao-15)
-  Recommended: claude-code, opus, high
 ### Shift left (SL)
 - [ ] [SL-02] (Marco) Live check: Shift left and Apply a global rule in a chat
 ### Workspace improvements (WS)
@@ -150,9 +147,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): AO-15: `baton/race.py`, `routes/race.py`, table `races`; merges stay his
 - 2026-12-22 (claude-code): HX-35: `createScroller` keeps the end while late cards arrive.
 - 2026-12-22 (claude-code): HX-08 done: `evidence.ahead`. Huo 2.0 has no open task but the live check (HX-34, Marco).
 - 2026-12-22 (claude-code): HX-08: `chat-saved.js`, timings with 500 chats and 3,000 tasks, `test_hx08_hidden_pages.py`.
 - 2026-12-22 (claude-code): HX-08: `provider_status.py`, `/api/providers/status`.
 - 2026-12-22 (claude-code): HX-08: `similar.py`, `/api/similar-tasks`, `tasks_apart`.
-- 2026-12-22 (claude-code): HX-07: `replay.py`, the Replay tab and the task page section, `run_opinions`. Next: HX-08.

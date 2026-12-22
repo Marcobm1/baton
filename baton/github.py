@@ -972,6 +972,13 @@ class Hub:
         if r.status_code != 201:
             raise GitHubError(f"GitHub did not save the comment ({r.status_code}).")
 
+    def close_pull(self, repo: str, number: int) -> None:
+        """Close a pull request without merging it. Its branch stays, so it can be opened again."""
+        r = httpx.patch(f"{API}/repos/{repo}/pulls/{number}", headers=self._sync_headers(),
+                        json={"state": "closed"}, timeout=30)
+        if r.status_code != 200:
+            raise GitHubError(f"GitHub did not close the pull request ({r.status_code}).", r.status_code)
+
     def labeled_issues(self, repo: str, label: str) -> list[dict]:
         """Open issues of `repo` carrying `label`, oldest first (the GN-202 task inbox).
 

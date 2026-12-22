@@ -473,3 +473,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-07] 2026-12-22 Supervision: replay of a run, findings with their events, an optional observer
 - [x] [HX-08] 2026-12-22 Other spaces and performance
 - [x] [HX-35] 2026-12-22 A chat opens at its very end
+- [x] [AO-15] 2026-12-22 Race between agents, with a judge

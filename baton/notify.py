@@ -1083,6 +1083,21 @@ class Notifier:
         title, body = self.format_left_open_wait(entry)
         self.send_async(title, body, severity="warn")
 
+    def notify_race(self, race: Any, tasks: list[Any]) -> None:
+        """AO-15: the judge of a race has said which one it recommends."""
+        repo = str(getattr(tasks[0], "repo", "") or "") if tasks else ""
+        if not tasks or not self.configured or not self.notify_tasks or not self.preferences.allows_task("done", repo):
+            return
+        es, best = self.lang == "es", next((t for t in tasks if t.id == race.verdict.get("winner")), None)
+        who = race.judge.get("label", "")
+        if best is None:
+            said = f"{who} no recomienda ninguna." if es else f"{who} recommends none of them."
+        else:
+            name = AGENT_NAMES.get(best.agent, best.agent) + (f" · {best.model}" if best.model else "")
+            said = f"{who} recomienda la de {name}. Tú eliges." if es else f"{who} recommends {name}'s. You choose."
+        link = f"{self.public_url or LOCAL_URL}/tasks/{(best or tasks[0]).id}#race"
+        self.send_async(f"{self.app_name} · {'Carrera' if es else 'Race'}: {tasks[0].title}"[:200], f"{said}\n{link}")
+
     def notify_flaky(self, entry: dict[str, Any]) -> None:
         """Hook for `Runner.on_flaky`: a test that passed only on the re-run."""
         if not self.configured or not self.notify_tasks:

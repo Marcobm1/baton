@@ -122,9 +122,11 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 
 ### HX-08 | Other spaces and performance
 
-- [ ] Projects: board, list, map, milestones and duplicate suggestions over
+- [x] Projects: board, list, map, milestones and duplicate suggestions over
   the same task IDs. Learn: contextual notes, review queue and links to
   projects. System: usage forecasts, provider health and integrations.
+  Left out: links from Learn to projects. They need a field in the topics of
+  the learning repository, and no topic would have it yet (Marco decides).
 - [x] Measure long threads before virtualization, defer unused modules and
   test reconnects. Evaluate a desktop shell only after measuring the web app.
 - Verify changing views preserves filters and task IDs, Learn can be off,

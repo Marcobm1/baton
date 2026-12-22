@@ -149,3 +149,27 @@ def test_in_quotas_it_is_always_said_and_one_not_read_is_only_a_link(chromium, s
         expect(page.locator('[data-provider="gemini"] [data-provider-status]')).to_have_count(0)
     finally:
         page.close()
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_quotas_says_when_a_window_runs_out_at_this_pace(chromium, server, monkeypatch, width):  # noqa: F811
+    browser, expect = chromium
+    base, _history = server
+    now, week = time.time(), 7 * 86400
+    monkeypatch.setattr(quotas, "all_windows", lambda *_a, **_k: [
+        quotas.Window("codex", "week", 60, now + week / 2, now, "codex-logs").view(now),
+        quotas.Window("codex", "5h", 20, now + 9000, now, "codex-logs").view(now),
+        quotas.Window("claude", "week", 60, now + week / 2, now - 7200, "statusline").view(now)])       # an old reading says nothing
+    page = browser.new_page(viewport={"width": width, "height": 860})
+    try:
+        page.goto(f"{base}/quotas")
+        ahead = page.locator('[data-provider="codex"] .q-ahead')
+        expect(ahead).to_have_count(2)
+        expect(ahead.nth(0)).to_contain_text("60")                      # 5 hours: 20 % in half of it
+        expect(ahead.nth(1)).to_contain_text("1d 4h")
+        moment = ahead.nth(1).locator("time")
+        assert moment.inner_text() != moment.get_attribute("title") and ":" in moment.inner_text()
+        expect(page.locator('[data-provider="claude"] .q-ahead')).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        page.close()

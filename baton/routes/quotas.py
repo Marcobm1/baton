@@ -8,7 +8,7 @@ import time
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import provider_status, quotas
+from .. import evidence, provider_status, quotas
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -31,6 +31,8 @@ async def quotas_page(request: Request, ctx: AppContext = CTX):
     gemini_error = ctx.gemini_error()
     windows = await asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home)
     now = time.time()
+    for window in windows:
+        window["ahead"] = evidence.ahead(window)
     return ctx.page(
         request, "quotas.html", "quotas",
         go_error=go_error,

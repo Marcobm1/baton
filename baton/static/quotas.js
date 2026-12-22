@@ -6,6 +6,16 @@
 (function () {
   "use strict";
   var page = document.querySelector(".quotas[data-now]");
+  // HX-08: a moment to come in his words ("tomorrow, 14:20"); the page has the date in case this fails.
+  document.querySelectorAll("[data-moment]").forEach(function (el) {
+    var at = new Date(Number(el.dataset.moment) * 1000), lang = document.documentElement.lang;
+    var day = new Date(at.getFullYear(), at.getMonth(), at.getDate()), today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var days = Math.round((day - today) / 86400000), clock = at.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    el.title = el.textContent;
+    el.textContent = (days >= 0 && days < 2 ? new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(days, "day")
+      : at.toLocaleDateString(lang, { weekday: "long", day: "numeric" })) + ", " + clock;
+  });
   var els = Array.prototype.slice.call(document.querySelectorAll("[data-resets-at]"));
   if (!page || !els.length) return;
   var offset = Number(page.dataset.now) - Date.now() / 1000;

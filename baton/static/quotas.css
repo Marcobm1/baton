@@ -3,3 +3,4 @@
 .quotas .q-logo { vertical-align: middle; margin-right: .45em; object-fit: contain; }
 .q-says { margin: .2rem 0 0; } .q-says [data-state="ok"] { color: var(--muted); }
 @media (max-width: 899px) { .q-says a { display: inline-flex; align-items: center; min-height: 44px; } }
+.q-ahead { margin: .1rem 0 0; }

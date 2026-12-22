@@ -128,3 +128,17 @@ def forecast(w):
     if not 0.1*span <= elapsed < span:
         return None
     return round(w["used"]*span/elapsed, 1)
+
+
+def ahead(w):
+    """HX-08: where the pace of `forecast` ends: {"at", "early_s"} when the window runs out before
+    its reset, {"left"} when it does not. None whenever `forecast` cannot say, or it is used up."""
+    demand = forecast(w)
+    if demand is None or w["used"] >= 100:
+        return None
+    if demand <= 100:
+        return {"at": None, "early_s": 0, "left": round(100 - demand)}
+    span = MINUTES[w["kind"]]*60
+    began = w["resets_at"] - span
+    at = began + (w["seen_at"] - began)*100/w["used"]
+    return {"at": at, "early_s": w["resets_at"] - at, "left": 0}

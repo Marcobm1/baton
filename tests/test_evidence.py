@@ -89,3 +89,17 @@ def test_browser(chromium, tmp_path, monkeypatch, width):
         server.should_exit = True
         worker.join(timeout=5)
         sock.close()
+
+
+def test_where_the_pace_ends():
+    """HX-08: half the window gone and 60 % used runs out at 83 % of it; 40 % used reaches the reset with 20 % left."""
+    began, span = 1_000_000.0, 7 * 86400
+    seen = began + span / 2
+    w = {"source": "codex-logs", "provider": "codex", "kind": "week", "age_s": 60, "expired_reading": False,
+         "resets_at": began + span, "seen_at": seen, "used": 60}
+    out = evidence.ahead(w)
+    assert out["left"] == 0 and round((out["at"] - began) / span, 3) == .833 and round(out["early_s"] / 86400, 2) == 1.17
+    assert out["at"] > seen
+    assert evidence.ahead(w | {"used": 40}) == {"at": None, "early_s": 0, "left": 20}
+    for change in ({"used": 100}, {"age_s": 5000}, {"resets_at": None}, {"source": "manual"}, {"seen_at": began + 60}):
+        assert evidence.ahead(w | change) is None

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Other spaces and performance (HX-08)
+next: Race between agents, with a judge (AO-15)
 updated: 2026-12-22
 updated_by: claude-code
 open_source: true
@@ -17,14 +17,16 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-08 done: Quotas says when each window runs out at this pace ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - 2026-12-22: HX-08, third piece: a saved chat is read without its agent, and the pages measured: quick, and silent while hidden ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - 2026-12-22: HX-08, second piece: Quotas, and a chat or task that failed, say if the provider has a problem of its own ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
-- 2026-12-22: HX-08, first piece: tasks that look like the same one, on the map and while he writes a new one ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-08] Other spaces and performance
+- [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
+  Live answers, "Compare two answers", "Another opinion" and the status of the providers.
+  [What each one does](docs/huo-2-handoff.md)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -148,9 +150,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-08 done: `evidence.ahead`. Huo 2.0 has no open task but the live check (HX-34, Marco).
 - 2026-12-22 (claude-code): HX-08: `chat-saved.js`, timings with 500 chats and 3,000 tasks, `test_hx08_hidden_pages.py`.
 - 2026-12-22 (claude-code): HX-08: `provider_status.py`, `/api/providers/status`.
 - 2026-12-22 (claude-code): HX-08: `similar.py`, `/api/similar-tasks`, `tasks_apart`.
 - 2026-12-22 (claude-code): HX-07: `replay.py`, the Replay tab and the task page section, `run_opinions`. Next: HX-08.
 - 2026-12-22 (claude-code): HX-06 done: `chat_compare.py`, one question to two read-only sessions, names after the choice. Next: HX-07.
-- 2026-12-22 (claude-code): HX-06: `chat_given.py`, the Context tab, profiles in Notes. Next: two answers compared without names.

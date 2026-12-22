@@ -471,3 +471,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-05] 2026-12-22 Team controls beside the conversation
 - [x] [HX-06] 2026-12-22 Context and comparison of answers
 - [x] [HX-07] 2026-12-22 Supervision: replay of a run, findings with their events, an optional observer
+- [x] [HX-08] 2026-12-22 Other spaces and performance

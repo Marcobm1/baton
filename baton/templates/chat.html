@@ -379,6 +379,7 @@
               {% endif %}
               <div class="composer-right">
                 {% if is_agent %}<span class="cc-count" data-char-count hidden aria-live="polite"></span>{% endif %}
+                {% if voice.on %}<button type="button" class="voice-btn" data-voice="[data-chat-root] [data-text]" hidden></button>{% endif %}
                 <button type="submit" class="btn cc-send" data-send aria-label="{{ t.chat_send }}" title="{{ t.chat_send }}"><span class="cc-send-icon" aria-hidden="true">{{ icon('send') }}</span><span class="cc-send-text">{{ t.chat_send }}</span></button>
               </div>
             </div>
@@ -465,6 +466,7 @@
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
+    {% if can_chat %}{% include "_voice.html" %}{% endif %}
     {% if 'shared' in request.query_params %}<script src="/static/chat-shared.js?v={{ css_v }}" defer></script>{% endif %}
   </div>
   {% if is_agent and can_chat %}

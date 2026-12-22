@@ -75,3 +75,10 @@
   .st-key-press, .st-key-act { min-height: 44px; } .st-key-act { width: 44px; }
   .st-log-bar input[type="search"] { min-height: 44px; font-size: var(--fs-field); } .st-log li { grid-template-columns: minmax(0, 1fr); } .st-brought li { flex-wrap: wrap; gap: 0 .6rem; } .st-brought span { flex: 1 1 100%; order: 3; }
 }
+
+/* HX-64: the speech models, and a row with words of his. */
+.set-control:has(> input[type="text"]) { flex: 0 1 20rem; } .set-control > input[type="text"] { flex: 1; min-width: 0; } @media (max-width: 899px) { .set-row:has(> .set-control > input[type="text"]) { flex-wrap: wrap; } .set-control:has(> input[type="text"]) { flex: 1 1 100%; } }
+[data-voice-models] ul { margin: 0; padding: 0; list-style: none; } .voice-model { display: flex; align-items: center; justify-content: space-between; gap: .6rem 1.2rem; padding: .7rem 1.1rem; border-top: 1px solid var(--line); }
+.voice-model > div:first-child { display: grid; gap: .15rem; flex: 1; min-width: 0; } .voice-model b { font-size: var(--fs-md); font-weight: 500; } .voice-model small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .voice-model progress { width: 100%; max-width: 22rem; }
+.voice-acts { display: flex; flex-wrap: wrap; gap: .4rem; } .voice-why:empty { display: none; } .voice-why { margin: 0; padding: .6rem 1.1rem; border-top: 1px solid var(--line); color: var(--bad); }
+@media (max-width: 600px) { .voice-model { flex-wrap: wrap; } .voice-acts { flex: 1 1 100%; } .voice-acts .btn { flex: 1; justify-content: center; min-height: 44px; } }

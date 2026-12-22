@@ -23,6 +23,7 @@
   <div class="set-control">
     {% if kind.default is boolean %}<label class="set-switch"><input type="checkbox" name="value" value="on"{% if own[key] %} checked{% endif %} role="switch" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now></label>
     {% elif kind.options %}<select name="value" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% for one in kind.options %}<option value="{{ one }}"{% if own[key] == one %} selected{% endif %}>{{ t['own_' ~ key ~ '_' ~ one] }}</option>{% endfor %}</select>
+    {% elif kind.long %}<input type="text" name="value" value="{{ own[key] }}" maxlength="{{ kind.long }}" placeholder="{{ t['own_' ~ key ~ '_place'] }}" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>
     {% else %}<input type="number" name="value" value="{{ own[key] }}" min="{{ kind.least }}" max="{{ kind.most }}" required aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% endif %}
     <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
   </div>
@@ -162,6 +163,18 @@
       <div class="set-control"><button type="button" class="btn small" data-project-do="sources">{{ icon('folder-add') }}{{ t.cp_add }}</button></div></div>
     </div>
     <div class="set-card" id="projects" data-projects></div>
+  {% endcall %}
+
+  {# HX-64: voice-models.js draws the models and how each download goes. #}
+  {% call panel('voice', t.voc_title) %}
+    <div class="set-card" id="voice-models" data-voice-models>
+      <div class="set-row"><div class="set-text"><h4>{{ t.voc_models }}</h4><p>{{ t.voc_models_hint }}</p>{% if not voice.server %}<p class="warn small">{{ t.voc_no_server }}</p>{% endif %}</div></div>
+      <ul></ul><p class="voice-why small" role="status"></p>
+      <script type="application/json">{{ {'state': voice, 'words': voice_words}|tojson }}</script>
+    </div>
+    <div class="set-card">
+    {% for key, kind in own_kinds.items() if kind.group == 'voice' %}{{ own_row(key) }}{% endfor %}
+    </div>
   {% endcall %}
 
   {% call panel('keys', t.keys_title) %}
@@ -636,5 +649,6 @@
 <script id="st-strings" type="application/json">{{ words|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 <script src="/static/settings.js?v={{ css_v }}" defer></script>
+<script src="/static/voice-models.js?v={{ css_v }}" defer></script>
 <script src="/static/devices.js?v={{ css_v }}" defer></script>
 {% endblock %}

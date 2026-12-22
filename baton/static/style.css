@@ -1702,3 +1702,17 @@ huo-math[display] { display: block; margin: .65rem 0; }
 .thread-mono[data-hue="1"] { --hue: var(--claude); } .thread-mono[data-hue="2"] { --hue: var(--ok); }
 .thread-mono[data-hue="3"] { --hue: var(--warn); } .thread-mono[data-hue="4"] { --hue: var(--bad); } .thread-mono[data-hue="5"] { --hue: var(--queued); }
 .thread-mono .icon { width: 70%; height: 70%; } .thread-mono.is-picture { background: none; } .thread-mono img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; }
+
+/* HX-64: the microphone, and what he sees while he dictates. */
+.voice-btn { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); filter: none; box-shadow: none; cursor: pointer; }
+.voice-btn[hidden] { display: none; } @media (hover: hover) { .voice-btn:hover { background: var(--row-hover); color: var(--ink); } } .voice-btn .icon { width: 16px; height: 16px; }
+.voice-btn[data-now="on"] { background: var(--accent-soft); color: var(--accent-text); } .voice-btn[data-now="writing"] .icon { animation: voice-turn 1s linear infinite; }
+@keyframes voice-turn { to { transform: rotate(1turn); } }
+.voice-live { display: inline-flex; align-items: center; gap: .6rem; min-width: 0; color: var(--muted); font-size: var(--fs-md); } .voice-live time { min-width: 2.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+.voice-drop { display: inline-grid; place-items: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); filter: none; box-shadow: none; cursor: pointer; } .voice-drop:hover { background: var(--row-hover); color: var(--ink); } .voice-drop .icon { width: 15px; height: 15px; }
+.voice-bars { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; height: 22px; overflow: hidden; } .voice-bars i { flex: none; width: 2px; height: calc(3px + 19px * var(--loud, 0)); border-radius: 1px; background: var(--accent); transition: height .09s linear; }
+.composer.is-dictating .composer-chips, .composer.is-dictating .cc-cold { display: none; } .composer.is-dictating :is(.composer-right, .voice-live) { flex: 1; min-width: 0; } .composer.is-dictating .voice-bars { flex: 1 1 0; min-width: 0; }
+.paper-night .chat .composer.is-dictating .composer-right .cc-send[data-mode] { background: var(--accent); opacity: 1; } .composer.is-dictating .cc-send .icon { color: var(--on-accent); }
+.voice-row { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; padding: 0 .5rem .45rem; } .voice-row:not(:has(.voice-btn:not([hidden]))) { display: none; }
+@media (max-width: 959px) { .voice-btn, .voice-drop { width: 44px; height: 44px; } .voice-btn .icon { width: 18px; height: 18px; } }
+@media (prefers-reduced-motion: reduce) { .voice-btn[data-now="writing"] .icon { animation: none; } .voice-bars i { transition: none; } }

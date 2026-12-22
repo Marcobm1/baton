@@ -129,6 +129,30 @@ def test_a_turn_cut_by_a_restart_goes_on_with_what_waited_behind_it(tmp_path, mo
         assert huo.client.get(f"/api/chat-threads/{tid}").json()["title"] == "hello"
 
 
+def test_what_is_kept_of_a_turn_stands_until_its_answer_is_saved(tmp_path, monkeypatch):
+    with Huo(tmp_path, monkeypatch) as huo:
+        chat, tid = huo.new()
+        huo.say(chat, "hello")
+        _wait(lambda: huo.kept(tid) == {} and len(huo.saved(tid)) == 2)
+        monkeypatch.setattr(huo.keeper, "_stop", threading.Event())
+        save = huo.keeper._save
+
+        def ends_after(chat, partial=False):
+            """The turn ends between the save and the look at what is under way."""
+            save(chat, partial)
+            chat._marks.turn, chat._marks.over = None, True
+
+        with huo.keeper._lock:
+            chat._marks.turn, chat._marks.over = {"text": "x", "note": "x", "did": True}, True
+            huo.keeper._put(tid, {"turn": chat._marks.turn})
+            monkeypatch.setattr(huo.keeper, "_save", ends_after)
+            huo.keeper._one(chat, False)
+            assert huo.kept(tid)["turn"]["note"] == "x"
+            monkeypatch.setattr(huo.keeper, "_save", save)
+            huo.keeper._one(chat, False)
+            assert huo.kept(tid) == {}
+
+
 def test_a_first_message_cut_before_its_agent_answered_goes_again(tmp_path, monkeypatch):
     with Huo(tmp_path, monkeypatch) as huo:
         chat, tid = huo.new()

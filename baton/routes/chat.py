@@ -246,6 +246,10 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
     thread = ctx.chat_history.get_thread(thread_id)
     if thread is not None and chat is not None:
         thread["live"] = {**_chat_payload(chat), "after": int(getattr(chat, "_persisted_seq", 0))}
+    if thread is not None and repo_key(thread.get("folder_key") or "") != (thread.get("folder_key") or ""):
+        # HX-39: its copy, for a page drawn before it was made; false when he deleted it.
+        copy = next((c for c in ctx.chat_folders() if c["key"] == thread["folder_key"]), None)
+        thread["copy"] = {k: copy[k] for k in ("key", "label", "branch")} if copy else False
     if thread is not None:
         # TL-20: the cold-cache figures, from the live agent when it knows them, else from
         # the last answer saved with the thread (its agent is closed after 30 idle minutes).
@@ -1065,12 +1069,13 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     if mode == "full":
         local_models = await _check_full_model(ctx, agent, model, setup=True)
     folders = {f["key"]: f for f in await asyncio.to_thread(ctx.chat_folders)}
-    folder = folders.get(str(body.get("folder") or ""))
-    if folder is None:
-        raise HTTPException(400, ctx.t["ag_err_folder"])
-    # HX-39: the copy this conversation worked in is gone, and its session with it.
+    # HX-39: a conversation goes on where it was, whatever folder a page drawn before knows of. When
+    # the copy it worked in is gone, and its session with it, it is in the repository and nowhere else.
     was = str((existing or {}).get("folder_key") or "") if existing and existing["agent"] == agent else ""
-    moved = bool(was) and was not in folders and repo_key(was) != was
+    moved = repo_key(was) != was and was not in folders
+    folder = folders.get(was) if repo_key(was) != was and not moved else folders.get(str(body.get("folder") or ""))
+    if folder is None or moved and folder["key"] != repo_key(was):
+        raise HTTPException(400, ctx.t["ag_err_folder"])
     if moved:
         resume = fork_from = ""
     path = folder["path"]
@@ -1137,8 +1142,9 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     _attach_thread(chat, tid)
     if existing and not resume:
         before = await _before(ctx, existing, folder, as_text=bool(forking and not fork_from))
-        if moved:
-            before = (chat_handover.left_copy(existing.get("messages") or [], folder["label"]), "conversation", "")
+        said = chat_handover.left_copy(existing.get("messages") or [], folder["label"]) if moved else ""
+        if said:
+            before = (said, "conversation", "")
         if before:
             chat._carry, chat._carry_kind, chat._carry_from = before
     # The owner's notes go with the first message of a new conversation (CH-09). One

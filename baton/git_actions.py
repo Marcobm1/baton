@@ -68,7 +68,7 @@ def state(folder: Path) -> dict[str, Any]:
         return {"git": False}
     branch = workbench.branch(folder)
     url = git(folder, ["config", "--get", "remote.origin.url"], ok=(0, 1)).strip()
-    changed = git(folder, ["status", "--porcelain", "-z", "--untracked-files=normal", "--no-renames"])
+    changed = workbench.status(folder, "--untracked-files=normal", "--no-renames")
     where = _git_dir(folder)
     main, remote = default_branch(folder), f"refs/remotes/origin/{branch}"
     out: dict[str, Any] = {
@@ -193,6 +193,7 @@ def _network(folder: Path, args: list[str]) -> str:
     """As the owner's own push: with the GitHub login `agent_env()` hides from agents, and his hooks."""
     env = {k: v for k in ("GITHUB_TOKEN", "GH_TOKEN") if (v := os.environ.get(k))}
     env["GCM_INTERACTIVE"] = "never"             # never a window nobody would see
+    env["GIT_NO_LAZY_FETCH"] = "0"               # a partial clone gets what a pull needs; `check()` came first
     hooks = _global_hooks()
     if hooks:
         args = ["-c", f"core.hooksPath={hooks}", *args]
@@ -206,7 +207,8 @@ def refused_files(paths: Iterable[str]) -> list[str]:
 def every_file(folder: Path) -> list[str]:
     """All that is not committed, for a folder with more changes than the page lists."""
     base = "HEAD" if _exists(folder, "HEAD") else workbench.EMPTY_TREE
-    out = git(folder, ["diff", "--no-ext-diff", "--no-renames", "--name-only", "-z", base, "--"])
+    with workbench.apart(folder) as env:
+        out = git(folder, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", workbench.SUBMODULES, "--name-only", "-z", base, "--"], env=env)
     out += git(folder, ["ls-files", "--others", "--exclude-standard", "-z"])
     return [p for p in dict.fromkeys(out.split("\0")) if p and not workbench.secret(p)]
 

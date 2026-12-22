@@ -11,8 +11,10 @@ Everything here only reads, runs on the owner's computer and answers to his sess
 Two things a folder an agent writes in must never do to the computer that reads it:
 
 - **Run something.** Git executes commands named in a repository's own config (a file monitor,
-  an external diff, a text converter, a filter). `git()` switches off the ones a read can
-  reach, and `planted()` names the rest, for the callers that write (HX-21, HX-22).
+  an external diff, a text converter, a filter). `git()` switches off the ones with one name.
+  A filter has any name, and git runs it to compare a file: what reads the files themselves goes
+  through `apart()`, which leaves the repository's config out (GN-234). `planted()` names what is
+  there, for the callers that write (HX-21, HX-22).
 - **Lead outside.** `inside()` resolves links and junctions and refuses a path that ends out of
   the folder. Files that hold keys by their name are listed but never opened.
 """
@@ -22,10 +24,13 @@ from __future__ import annotations
 import logging
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -80,7 +85,9 @@ class WorkbenchError(Exception):
 def git(folder: Path, args: list[str], *, env: dict[str, str] | None = None, data: str | None = None,
         timeout: float = GIT_TIMEOUT, ok: Iterable[int] = (0,)) -> str:
     """Run git in `folder` with nothing of the repository's own to execute. WorkbenchError "git"."""
-    run_env = {**agent_env(), "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C", **(env or {})}
+    # A missing object is an error: fetching it would go wherever the repository's config says.
+    run_env = {**agent_env(), "GIT_OPTIONAL_LOCKS": "0", "GIT_TERMINAL_PROMPT": "0", "GIT_NO_LAZY_FETCH": "1", "LC_ALL": "C",
+               **(env or {})}
     try:
         r = subprocess.run(["git", *SAFE, "-C", str(folder), *args], capture_output=True, text=True,
                            encoding="utf-8", errors="replace", timeout=timeout, env=run_env,
@@ -92,6 +99,62 @@ def git(folder: Path, args: list[str], *, env: dict[str, str] | None = None, dat
         log.info("Workbench: git %s exited with %s", args[0], r.returncode)
         raise WorkbenchError("git", 502, (r.stderr or "").strip()[-600:])
     return r.stdout
+
+
+# Values of the repository's config that change how its files compare, and run nothing.
+_PLAIN = re.compile(r"^(core\.(autocrlf|eol|safecrlf|filemode|symlinks|ignorecase|longpaths|precomposeunicode)|filter\.lfs\.clean)$")
+_LFS_CONFIG = '[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n'
+
+
+@contextmanager
+def apart(folder: Path) -> Iterator[dict[str, str]]:
+    """GN-234: the environment for git commands that read the files of `folder` (`diff`, `status`,
+    `add`): its objects, its index and its files, with a config of Huo's instead of the
+    repository's. An agent confined to its container can write that config, and a filter named
+    there would run here, out of the container, each time the page asked for the changes."""
+    asked = git(folder, ["rev-parse", "--path-format=absolute", "--show-object-format", "--git-path", "index",
+                         "--git-path", "objects", "--git-path", "info/exclude"]).splitlines()
+    if len(asked) != 4:
+        raise WorkbenchError("git", 502, "unexpected answer of rev-parse")
+    form, index, objects, exclude = asked[0], *map(Path, asked[1:])
+    here = head(folder)
+    config = ["[core]", f"\trepositoryformatversion = {0 if form == 'sha1' else 1}", "\tbare = false"]
+    lfs = ""
+    for record in git(folder, ["config", "--local", "--no-includes", "--list", "-z"], ok=(0, 1)).split("\0"):
+        name, _, value = record.partition("\n")
+        if not _PLAIN.match(name):
+            continue
+        if name == "filter.lfs.clean":
+            lfs = _LFS_CONFIG if value.strip().startswith("git-lfs ") else ""
+        elif re.fullmatch(r"[A-Za-z0-9]{0,12}", value):
+            config.append(f"\t{name.removeprefix('core.')} = {value}")
+    if form != "sha1":
+        config += ["[extensions]", f"\tobjectformat = {form}"]
+    with tempfile.TemporaryDirectory(prefix="huo-git-") as tmp:
+        own = Path(tmp)
+        for name in ("refs", "objects", "info"):
+            (own / name).mkdir()
+        (own / "HEAD").write_text((here or "ref: refs/heads/none") + "\n", encoding="utf-8", newline="\n")
+        (own / "config").write_text("\n".join(config) + "\n" + lfs, encoding="utf-8", newline="\n")
+        try:
+            if exclude.is_file():
+                shutil.copyfile(exclude, own / "info" / "exclude")
+            for shared in index.parent.glob("sharedindex.*"):      # a split index keeps part of itself there
+                shutil.copyfile(shared, own / shared.name)
+        except OSError as exc:
+            raise WorkbenchError("git", 502, type(exc).__name__) from exc
+        yield {"GIT_DIR": str(own), "GIT_WORK_TREE": str(folder), "GIT_INDEX_FILE": str(index),
+               "GIT_OBJECT_DIRECTORY": str(objects)}
+
+
+# Not into a submodule's folder: git would start another one there, with the submodule's config.
+SUBMODULES = "--ignore-submodules=dirty"
+
+
+def status(folder: Path, *args: str) -> str:
+    """`git status --porcelain -z` of a folder an agent writes in."""
+    with apart(folder) as env:
+        return git(folder, ["status", "--porcelain", "-z", SUBMODULES, *args], env=env)
 
 
 def is_repo(folder: Path) -> bool:
@@ -117,6 +180,13 @@ def planted(folder: Path) -> list[str]:
 
 def head(folder: Path) -> str:
     return git(folder, ["rev-parse", "--verify", "-q", "HEAD"], ok=(0, 1)).strip()
+
+
+def _commit(folder: Path, name: str) -> str:
+    """Its id: `apart()` knows no branch nor tag."""
+    if name in ("HEAD", EMPTY_TREE) or re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", name):
+        return name
+    return git(folder, ["rev-parse", "--verify", "-q", "--end-of-options", name + "^{commit}"]).strip()
 
 
 def main_branch(folder: Path) -> str:
@@ -151,11 +221,13 @@ def changes(folder: Path, scope: str = "working", base: str = "", to: str = "") 
     if not base:
         base, name = base_of(folder, scope)
     pair = [base, *([to] if to else [])]
-    diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "-z"]
-    numstat = git(folder, [*diff, "--numstat", *pair, "--"])
-    kinds = _kinds(git(folder, [*diff, "--name-status", *pair, "--"]))
-    status = "" if to else git(folder, ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"])
-    found = live_changes.parse(numstat, status, folder, limit=MAX_FILES)
+    diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", SUBMODULES, "-z"]
+    pair = [_commit(folder, one) for one in pair]
+    with apart(folder) as env:
+        numstat = git(folder, [*diff, "--numstat", *pair, "--"], env=env)
+        kinds = _kinds(git(folder, [*diff, "--name-status", *pair, "--"], env=env))
+        new = "" if to else git(folder, ["status", "--porcelain", "-z", SUBMODULES, "--untracked-files=all", "--no-renames"], env=env)
+    found = live_changes.parse(numstat, new, folder, limit=MAX_FILES)
     files = [{"path": f["path"], "ins": f["ins"], "del": f["del"], "binary": f["binary"],
               "kind": "added" if f["new"] else kinds.get(f["path"], "modified"), "new": f["new"],
               "locked": secret(f["path"])}
@@ -186,8 +258,10 @@ def patch(folder: Path, path: str, scope: str = "working", base: str = "", to: s
         base, _name = base_of(folder, scope)
     if secret(path):
         raise WorkbenchError("secret", 403)
-    out = git(folder, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", "-U3", base,
-                       *([to] if to else []), "--", ":(literal)" + path])
+    pair = [_commit(folder, one) for one in (base, *([to] if to else []))]
+    with apart(folder) as env:
+        out = git(folder, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", SUBMODULES, "-U3", *pair,
+                           "--", ":(literal)" + path], env=env)
     if not out and not to:
         return _new_file(folder, path)
     return patch_rows(out)

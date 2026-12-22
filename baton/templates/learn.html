@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% import "_learn.html" as L with context %}
 {% import "_macros.html" as m with context %}
-{#- LE-12: the overview, as "Home, top to bottom" in docs/learn-redesign.md: continue where
-    he left off, today's review and this week's study time, then every subject with its ring. -#}
+{#- LE-12: the overview, as "Home, top to bottom" in docs/learn-redesign.md: today's session
+    (LE-20), continue where he left off, today's review and this week's study time, then every
+    subject with its ring. -#}
 {% set learn_section = 'home' %}
 {% block refresh %}{% endblock %}
 {% block title %}{{ t.learn_nav }} · {{ title }}{% endblock %}
@@ -24,6 +25,29 @@
 {% endif %}
 
 {% if usable %}
+{% if session %}
+{# (0) LE-20: today's session, one button. While it is offered, "Continue" steps back (learn.css). #}
+<section class="learn-session-card{% if session.mode == 'done' %} is-done{% endif %}" aria-labelledby="learn-session-title">
+  {% if session.mode == 'done' %}
+  <h2 class="learn-session-label" id="learn-session-title">{{ t.learn_session_done }}</h2>
+  <p class="learn-session-title">{{ t.learn_session_score|format(session.right, session.total) }}</p>
+  {{ L.session_week(session.week) }}
+  {% if session.more %}{{ L.session_start(t.learn_session_more, 'btn ghost') }}{% endif %}
+  {% elif session.mode == 'resume' %}
+  <h2 class="learn-session-label" id="learn-session-title">{{ t.learn_session }}</h2>
+  <p class="learn-session-title">{{ t.learn_session_at|format(session.number, session.total) }}</p>
+  <a class="btn learn-session-go" href="/learn/session">{{ t.learn_continue }}</a>
+  {% else %}
+  <h2 class="learn-session-label" id="learn-session-title">{{ t.learn_session }}</h2>
+  <p class="learn-session-title">{{ L.session_size(session.count) }}</p>
+  <p class="learn-session-line">{% if session.review %}{{ t.learn_session_due|format(session.review) }}{% endif %}
+    {%- if session.review and session.new %} · {% endif %}
+    {%- if session.new %}{{ t.learn_session_new|format(session.new, session.topic) }}{% endif %}</p>
+  {{ L.session_start(t.learn_start, 'btn learn-session-go') }}
+  {% endif %}
+</section>
+{% endif %}
+
 {% if card %}
 {# (1) Continue: the next step, where it is, and the topic's four phases as a bar. #}
 <section class="learn-continue-card" aria-labelledby="learn-continue-title">

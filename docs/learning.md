@@ -12,7 +12,8 @@ topic quiz and progress (LE-04, see [Built](#built-le-04-2026-12-13)), widgets (
 answers corrected by an agent (LE-08, see [How an answer is corrected](#how-an-answer-is-corrected-le-08-2026-12-13)),
 the review queue (LE-09, see [Review queue](#review-queue-le-09-2026-12-13)), runnable
 `python run` blocks (LE-06 decided, LE-07 built, see [Runnable Python blocks](#runnable-python-blocks-le-07-2026-12-13))
-and options shown shuffled (LE-18, see [Shuffled options](#shuffled-options-le-18-2026-12-14)).
+options shown shuffled (LE-18, see [Shuffled options](#shuffled-options-le-18-2026-12-14)) and
+a daily session of five questions (LE-20, see [Today's session](#todays-session-le-20-2026-12-22)).
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -291,7 +292,7 @@ and `static/learn.js`.
 - **Topic resources**: the side box lists topic.yml `resources` first, then every library
   entry the parts, reading check and exercises cite, each once, each a link to its entry
   page (which has the web address). Glossary terms are not listed there.
-- **Reserved names**: a subject folder named `library` or `review` is a problem in
+- **Reserved names**: a subject folder named `library`, `review` or `session` is a problem in
   `baton learn check`, because those pages would hide it.
 - Two resources of different kinds may share an id (`book:x` and `course:x`); their page
   shows both.
@@ -343,7 +344,7 @@ Checks graded in the page, the topic quiz and study progress: `baton/learn_progr
   the POST answers with a 303 to the page that shows the result.
 - **Storage** (in `db.py`'s schema, created on an existing database the next time it opens):
   `learn_marks` (subject, topic, kind, item, time), `learn_answers` (every answer: question,
-  options chosen, right or not, time, quiz attempt or none) and `learn_quiz_attempts`
+  options chosen, right or not, time, quiz attempt or none, session or none since LE-20) and `learn_quiz_attempts`
   (question ids in the order asked, start, end, score, total). All keyed by the content's ids,
   so editing a text keeps its progress. An id the content no longer has is skipped when
   progress is computed; its rows stay and the export has them. An open attempt whose
@@ -356,8 +357,8 @@ Checks graded in the page, the topic quiz and study progress: `baton/learn_progr
   exercises done, the best quiz score and Start or Continue. Since LE-13 the rings of `/learn`,
   the subject page and the reading outline show seen and demonstrated instead of steps done
   ([the rule](learn-redesign.md#built-le-13-2026-12-13)); steps still drive "Continue".
-- **Continue** is the next unit not done in the topic touched last (any mark, answer or
-  attempt), else in the first topic, in course order, that is not done. Topics whose status
+- **Continue** is the next unit not done in the topic touched last (any mark, answer outside a
+  session or attempt), else in the first topic, in course order, that is not done. Topics whose status
   is `planned` or `done` are skipped (`done` means finished before Baton); the subject's
   status is not looked at, because Marco's planned subject "Fundamentos de ML" has an active
   review topic. With nothing studied the card says Start and leads to the first part.
@@ -633,6 +634,62 @@ Spanish and English name (`buffer`, `transformer`): the card then asks only for 
 Every one of the 132 questions (form and graded) and 73 term cards, the longest Spanish name 50 characters,
 fit 380 px with no console error; the queue of 205 cards was computed in 19 ms and `/learn/review` drew in
 at most 82 ms; the folder was unchanged.
+
+## Today's session (LE-20, 2026-12-22)
+
+`/learn` had 47 hours of theory behind its first button in one real course, and the smallest
+thing to do was a 40-minute part. The session is a way in that takes five minutes: one button,
+five questions, an end. `baton/learn_session.py` (what it asks, storage, where an answer is
+read), `routes/learn_session.py` (before the subject routes), `templates/learn_session.html`,
+the first card of `/learn` and `setupSession` in `static/learn.js`.
+
+| Address | What it does |
+|---|---|
+| `POST /learn/session/start` | Opens today's session, or the one left open today; 303 to it |
+| `/learn/session?s=<id>[&after=<n>]` | The next question, the answer to item `n` graded, or the result. Without `s`, today's latest; before one starts, what it would have (a GET starts nothing) |
+| `POST /learn/session/answer` | `session`, `n` and one of `choice`, `unknown` = 1 ("I don't know") or `knew` = 1 or 0 (a term, marked by him) |
+
+- **What it asks.** Up to 3 cards due today (questions before terms, but one term gets a place),
+  then checks of the theory he has never answered, starting at the topic of "Continue" and
+  following its subject. With more than 10 cards due, 4 reviews and 1 new. With nothing new left,
+  all reviews; with neither, no card. A quiz question is never asked here before its quiz.
+- **Questions before their text, on purpose.** Trying before reading helps with what was asked
+  and only with that (meta-analysis: g = 0.54 for the questions tried, 0.04 for the rest,
+  [St. Hilaire et al. 2024](https://doi.org/10.3758/s13423-023-02353-8)), and it needs the answer
+  afterwards. So each new question shows its explanation at once and a link to the section it
+  closes, "Read: The mechanism · about 6 min": the `##` above the check, with its share of the
+  part's `minutes` by length of text (`PartRenderer.outline`). A tag says "Before reading" while
+  the part is not marked read.
+- **"I don't know"** is a button next to "Check": a miss with no option chosen (`chosen` = `[]`), so
+  he never has to guess to go on, and a lucky guess does not count as known. Its verdict only says
+  "This is the answer."
+- **Fixed when it starts.** The list is stored in `learn_sessions` (one row: day, items with their
+  answers, start, end), so a reload, "Back" or the other device shows the same questions. Only the
+  first submit counts, and two presses of Start open one session (one write transaction each). An
+  item the content no longer has is skipped and not counted.
+- **Where answers go.** A review is a review: its card moves (LE-09). A new check is an answer of
+  its part (`learn_answers`), with the session's id in the new column `session`. That id keeps it
+  out of "studied last", so a session that asks around never moves "Continue".
+- **An end, and no streak.** After the last question: how many right, what comes back tomorrow with
+  where to read it, and the days with a session this week. "Finish" is the main button and "Another
+  session" the quiet one. A missed day costs nothing and is not mentioned; a session left halfway
+  stays, and the next day starts a new one (one begun before midnight can be ended from its page).
+- **Keys** (a PC): 1 to 9 choose, Enter checks and goes on; on a term, Enter turns the card and 1 or
+  2 marks it. Only while the focus is inside the question (WCAG 2.1.4), where the page puts it.
+  Without scripts every step is a form or a link.
+- **On `/learn`** the session is the filled button while there is one to do and "Continue" gets an
+  outline; once done, the card goes quiet and "Continue" is the filled one again.
+
+Alternatives not taken: a daily goal in minutes (time counts reading, not remembering, and an unmet
+goal is a small failure every day); a streak (a broken one is a reason to stop); choosing topics or
+size first (a decision before the first step is what this removes); asking everything due (after two
+weeks away that is a wall; the rest waits in `/learn/review`).
+
+**For the content**: a check is now asked on its own, before or long after its text, as the review
+queue already did. Its prompt must make sense alone: no "in the code above" or "in the table".
+
+Checked read-only on Marco's course with a temporary data folder: all 400 checks find their section
+(median 5 minutes), found in 0.3 s once per load; `/learn` draws in about 50 ms.
 
 ## Shuffled options (LE-18, 2026-12-14)
 
@@ -924,13 +981,14 @@ Live check on this PC with Docker up and his course: task LE-17 in `STATUS.md`.
 
 ## Pages
 
-- `/learn`: continue where he left off, today's review, study time this week, and every
+- `/learn`: today's session, continue where he left off, today's review, study time this week, and every
   subject with its ring (built, LE-04; redrawn in [LE-12](learn-redesign.md#built-le-12-2026-12-13)).
 - `/learn/<subject>`: goal, requirements, topics (planned ones are listed, greyed).
 - `/learn/<subject>/<topic>`: the four phases; parts one at a time, with a stop at
   the end of each; resources of the topic at the side (below, on a phone).
 - `/learn/library/<kind>` and `/learn/library/<kind>/<id>`: filter and search;
   each entry lists the topics that cite it (built, LE-03).
+- `/learn/session`: five questions with an end (built, [LE-20](#todays-session-le-20-2026-12-22)).
 - `/learn/review`: what is due today (built, [LE-09](#review-queue-le-09-2026-12-13)).
 - Ctrl+K on any Learn page (the search button on a phone): topics, parts, glossary terms
   and papers ([LE-15](#quick-search-le-15-2026-12-13)).

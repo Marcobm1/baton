@@ -75,6 +75,12 @@ links:
 - [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
   [Checks](docs/task-notes.md#le-11)
   Recommended: claude-code, sonnet, medium
+- [ ] [LE-21] Read a part by sections: each one a step with its minutes, and an honest place to stop (after: LE-20)
+  [Checks](docs/task-notes.md#le-21)
+- [ ] [LE-22] Python blocks he edits, checked by hidden tests (after: LE-07)
+  [Checks](docs/task-notes.md#le-22)
+- [ ] [LE-23] (Marco) Decide: after 35 days a card leaves the review for ever; add boxes of 90 and 180 days (after: LE-09)
+  [Checks](docs/task-notes.md#le-23)
 ### Team collaboration (TC)
 - [ ] [TC-15] Add execution dashboard (after: TC-10, TC-02)
   [Plan](docs/team-roadmap.md)

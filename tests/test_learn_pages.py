@@ -140,7 +140,7 @@ def test_overview_lists_subjects_topics_status_and_where_to_continue(tmp_path):
     body = main_of(make_client(tmp_path, EXAMPLE, "es").get("/learn").text)
     assert '<h1 class="learn-sr">Example course</h1>' in body
     # Nothing studied yet: "Start" leads to the first part (LE-04 makes it the next step).
-    card = body[body.index('class="learn-continue-card"'):body.index("</section>")]
+    card = body.split('class="learn-continue-card"')[1].split("</section>")[0]
     assert f'<a class="learn-continue" href="{PART1}">{ES["learn_start"]}</a>' in card
     assert ES["learn_home_start"] in card and "Lists: names, objects and copies" in card
     assert f'<a class="learn-subject-link" href="{SUBJECT}">Python basics</a>' in body

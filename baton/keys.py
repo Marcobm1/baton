@@ -49,10 +49,11 @@ COMMANDS: dict[str, Command] = {
     "term_find": Command("term", ("Ctrl+F",), True), "term_beside": Command("term", ("Ctrl+Shift+D",), True), "term_stack": Command("term", ("Ctrl+Shift+E",), True),
     "term_move": Command("term", ("Ctrl+Shift+← →",), True), "term_new": Command("term", ("Ctrl+Shift+Backquote",), True), "term_copy": Command("term", ("Ctrl+C",), True),
     "term_all": Command("term", ("Ctrl+Shift+A",), True), "term_ends": Command("term", ("Ctrl+Shift+Home / End",), True), "term_size": Command("term", ("Ctrl+＋ − 0",), True),
+    "flow_down": Command("flows", ("J",), True), "flow_up": Command("flows", ("K",), True), "flow_pick": Command("flows", ("1 … 5",), True),
     "area": Command("all", ("F6", "Ctrl+F6")), "area_before": Command("all", ("Shift+F6", "Ctrl+Shift+F6")), "settings": Command("all", ("Ctrl+,",)),
     "usage": Command("all", ("Ctrl+U",)), "theme": Command("all"), "keys": Command("all", ("Ctrl+/",)),
 }
-GROUPS = ("chats", "write", "panel", "term", "all")
+GROUPS = ("chats", "write", "panel", "term", "flows", "all")
 
 
 class Taken(ValueError):

@@ -7,6 +7,7 @@ no undo) and never in the cloud. TL-17: a template may name one check of the
 owner's `named-checks.json` for that repository as its condition, has a "most per
 week" number, and a Run now button. HX-79: it may write in a conversation instead, at more
 kinds of times, or when its own address is called; and a conversation shows what is on its way to it.
+HX-80: or begin one of his workflows (`routes/flows.py`), also when something is opened on GitHub.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import chat_rules, hooks, named_checks, recurring_when as when
+from .. import chat_rules, flows, hooks, named_checks, recurring_when as when
 from .. import recurring as rc
 from ..agent_chat import CHAT_AGENTS
 from ..agents import AGENTS
@@ -98,6 +99,8 @@ def when_text(x: rc.Template, zone: str, t: dict) -> str:
     """When it runs, as its row says it: "Monday to Friday · 09:00, 13:30"."""
     if x.timing == rc.HOOK:
         return t["rt_when_hook"]
+    if x.timing == rc.OPENED:
+        return t["rt_when_" + x.opened] % x.repo
     if x.timing == rc.ONCE:
         return t["rt_when_once"] % _clock_text(x.once_at, zone, t, day=False)
     if x.timing == rc.DAYS:
@@ -126,6 +129,7 @@ def _link(agent: str, thread_id: str) -> str:
 def _rows(ctx: AppContext, svc: rc.RecurringTasks, templates: list[rc.Template], zone: str, now: float) -> list[dict]:
     t, rows = ctx.t, []
     names = ctx.chat_history.titles([x.thread_id for x in templates if x.thread_id])
+    flow_names = {f["id"]: f["name"] for f in flows.every(ctx.settings.data_dir)} if any(x.flow_id for x in templates) else {}
     for x in templates:
         history = svc.history(x.id)
         done = x.timing == rc.ONCE and not x.enabled and x.last_slot is not None
@@ -139,13 +143,16 @@ def _rows(ctx: AppContext, svc: rc.RecurringTasks, templates: list[rc.Template],
             "week": svc.queued_this_week(x.id, now),
             "busy": svc.busy(x),
             "chat": {"link": _link(x.agent, x.thread_id), "title": names.get(x.thread_id) or t["rt_untitled"]} if x.thread_id in names else None,
-            "calls": [{"text": _call_text(c, zone, t), "event": c.event, "size": c.size} for c in svc.calls.last(x.id)] if x.timing == rc.HOOK else [],
+            "flow": flow_names.get(x.flow_id, ""),
+            "calls": [{"text": _call_text(c, zone, t), "event": c.event, "size": c.size} for c in svc.calls.last(x.id)] if x.timing in (rc.HOOK, rc.OPENED) else [],
         })
     # What was sent once and is over goes last.
     return sorted(rows, key=lambda r: r["done"])
 
 
 def _made(x: rc.Template, run: rc.Run) -> str:
+    if run.task_id.startswith("wf-"):
+        return f"/tasks/workflows?run={quote(run.task_id)}"
     return f"/tasks/{quote(run.task_id)}" if run.task_id else _link(x.agent, run.thread_id) if run.thread_id else ""
 
 
@@ -176,7 +183,7 @@ def _blank(ctx: AppContext, now: float, zone: str) -> dict[str, Any]:
     hour = datetime.fromtimestamp(now + 3600, rc.zone_info(zone)).replace(minute=0)
     return {"title": "", "details": "", "repo": "", "agent": "", "model": "", "effort": "", "weekdays": (0, 1, 2, 3, 4), "at": ["09:00"], "enabled": True,
             "only_if": "", "weekly_cap": rc.DEFAULT_CAP, "kind": rc.TASK, "timing": rc.DAYS, "every": "2", "every_unit": "h", "start": "", "end": "",
-            "once": f"{hour:%Y-%m-%dT%H:%M}", "thread_id": "", "folder": "", "asks": "each", "conditions": ""}
+            "once": f"{hour:%Y-%m-%dT%H:%M}", "thread_id": "", "folder": "", "asks": "each", "conditions": "", "flow_id": "", "opened": "issue"}
 
 
 def _of(x: rc.Template, blank: dict[str, Any], zone: str) -> dict[str, Any]:
@@ -184,7 +191,7 @@ def _of(x: rc.Template, blank: dict[str, Any], zone: str) -> dict[str, Any]:
     start, _, end = x.hours.partition("-")
     hours = x.every and x.every % 60 == 0
     return blank | {k: getattr(x, k) for k in ("title", "details", "repo", "agent", "model", "effort", "weekdays", "enabled", "only_if", "weekly_cap", "kind",
-                                               "timing", "thread_id", "folder", "asks", "conditions")} | {
+                                               "timing", "thread_id", "folder", "asks", "conditions", "flow_id")} | {"opened": x.opened or "issue",
         "at": x.at.split(" "), "start": start, "end": end, **({"every": str(x.every // 60 if hours else x.every), "every_unit": "h" if hours else "m"} if x.every else {}),
         **({"once": f"{datetime.fromtimestamp(x.once_at, rc.zone_info(zone)):%Y-%m-%dT%H:%M}"} if x.once_at else {})}
 
@@ -206,6 +213,12 @@ def _repeat(ctx: AppContext, thread_id: str) -> dict[str, Any]:
         return {}
     said = [m["content"] for m in thread["messages"] if m["role"] == "user" and not m["meta"] and not written_by(m)]
     return {"kind": rc.CHAT, "thread_id": thread_id, "title": (thread["title"] or "")[:rc.MAX_TITLE], "details": said[-1][:rc.MAX_DETAILS] if said else ""}
+
+
+def _flow(ctx: AppContext, flow_id: str) -> dict[str, Any]:
+    """"Begin it by itself…" of a workflow: it, and its values for him to fill."""
+    found = flows.get(ctx.settings.data_dir, flow_id)
+    return {"kind": rc.FLOW, "flow_id": flow_id, "title": found["name"], "details": "\n".join(f"{v['name']} = {' '.join(v['default'].split())}" for v in found["start"])} if found else {}
 
 
 async def _page(request: Request, ctx: AppContext, *, edit: str = "", error: str = "", saved: bool = False, ran: str = "", sent: str = "",
@@ -240,19 +253,20 @@ async def _page(request: Request, ctx: AppContext, *, edit: str = "", error: str
         request, "recurring.html", "tasks", rows=rows, editing=editing, e=SimpleNamespace(**e),
         error=error[:300], saved=saved, open_form=bool(editing or error or fill or new or not rows),
         ran=ran if _TASK_REF.fullmatch(ran) else "", sent=_link(wrote["agent"], sent) if wrote else "",
-        repos=repos, available=available, catalogs=catalogs, efforts=efforts,
+        repos=repos, every_repo=sorted({p.repo for p in projects}), available=available, catalogs=catalogs, efforts=efforts,
         oc_groups=opencode_groups(oc_list, ctx.t), zone=zone, weekdays=range(7),
         conditions=conditions, conditions_error=conditions_error, max_cap=rc.MAX_CHAT_CAP, task_cap=rc.MAX_CAP,
         marks=AGENT_MARKS, threads=await asyncio.to_thread(_threads, ctx, e["thread_id"]), folders=await asyncio.to_thread(_folders, ctx),
-        examples=EXAMPLES, address=(await asyncio.to_thread(ctx.reach.base, here) or here) + hooks.PATH if called else "", made=made, asks=rc.ASKS,
+        flows=await asyncio.to_thread(flows.every, ctx.settings.data_dir), examples=EXAMPLES, address=(await asyncio.to_thread(ctx.reach.base, here) or here) + hooks.PATH if called else "", made=made, asks=rc.ASKS,
     )
 
 
 @router.get(PAGE, response_class=HTMLResponse)
 async def recurring_page(request: Request, edit: str = "", error: str = "", saved: int = 0, ran: str = "", sent: str = "",
-                         new: int = 0, example: str = "", thread: str = "", typed: str = "", ctx: AppContext = CTX):
+                         new: int = 0, example: str = "", thread: str = "", flow: str = "", typed: str = "", ctx: AppContext = CTX):
     _service(ctx)
-    fill = _typed.get(typed) or (_example(ctx, example) if example in EXAMPLES else await asyncio.to_thread(_repeat, ctx, thread) if thread else None)
+    fill = _typed.get(typed) or (_example(ctx, example) if example in EXAMPLES else await asyncio.to_thread(_repeat, ctx, thread) if thread
+                                 else await asyncio.to_thread(_flow, ctx, flow) if flow else None)
     return await _page(request, ctx, edit=edit, error=error, saved=bool(saved), ran=ran, sent=sent, new=bool(new), fill=fill)
 
 
@@ -295,6 +309,9 @@ async def recurring_save(
     folder: str = Form(""),
     asks: str = Form("each"),
     call_if: str = Form(""),
+    flow: str = Form(""),
+    opened: str = Form("issue"),
+    opened_in: str = Form(""),
     template_id: str = Form(""),
     csrf: str = Form(""),
     ctx: AppContext = CTX,
@@ -307,13 +324,32 @@ async def recurring_save(
     typed = {"title": title, "details": details, "repo": repo, "agent": agent, "model": oc_model if agent == "opencode" else model, "effort": effort,
              "weekdays": tuple(int(d) for d in days or [] if d in set("0123456")), "at": [x for x in at or [] if x] or ["09:00"], "enabled": bool(enabled),
              "only_if": only_if, "weekly_cap": weekly_cap, "kind": kind, "timing": timing, "every": every, "every_unit": every_unit, "start": start, "end": end,
-             "once": once, "thread_id": thread, "folder": folder, "asks": asks, "conditions": call_if}
+             "once": once, "thread_id": thread, "folder": folder, "asks": asks, "conditions": call_if, "flow_id": flow, "opened": opened}
+    if timing == rc.OPENED:
+        typed["repo"] = opened_in
 
     def no(key: str, text: str = "") -> RedirectResponse:
         return _back(key, ctx, template_id, text=text, typed=typed)
 
     base = ""
-    if kind == rc.CHAT:
+    if kind == rc.FLOW:
+        # What it begins has its own agents and projects. Here only what is opened needs a repository, one of his.
+        found = await asyncio.to_thread(flows.get, ctx.settings.data_dir, flow)
+        if found is None:
+            return no("rt_invalid_flow")
+        names = [v["name"] for v in found["start"]]
+        try:
+            flows.check_values(details)
+        except ValueError as exc:
+            return no(str(exc))
+        if set(flows.values_of(details)) - set(names):
+            return no("", text=ctx.t["rt_invalid_names"].format(names=", ".join(names) or "—"))
+        repo = opened_in if timing == rc.OPENED else ""
+        if repo and repo not in {p.repo for p in (await ctx.hub.load())[0]}:
+            return no("rt_unknown_repo")
+        agent = model = effort = only_if = thread = folder = ""
+        asks = "each"
+    elif kind == rc.CHAT:
         try:
             repo, agent, model, effort, folder = await _conversation(ctx, thread, folder, agent, model, effort, oc_model, asks)
         except Refused as exc:
@@ -342,10 +378,11 @@ async def recurring_save(
             id=template_id or rc.new_template_id(), title=title.strip(), details=details, repo=repo, base=base, agent=agent,
             model=model, effort=effort, weekdays=rc.parse_weekdays(days or []) if timing in (rc.DAYS, rc.EVERY) else (0, 1, 2, 3, 4),
             at=when.parse_times(at or []) if timing == rc.DAYS else "09:00", enabled=bool(enabled), created_at=time.time(), only_if=only_if,
-            weekly_cap=rc.parse_cap(weekly_cap, rc.MAX_CHAT_CAP if kind == rc.CHAT else rc.MAX_CAP), kind=kind, timing=timing,
+            weekly_cap=rc.parse_cap(weekly_cap, rc.MAX_CAP if kind == rc.TASK else rc.MAX_CHAT_CAP), kind=kind, timing=timing,
             every=when.parse_every(every, every_unit) if timing == rc.EVERY else 0, hours=when.parse_hours(start, end) if timing == rc.EVERY else "",
             once_at=when.parse_once(once, svc.zone(), svc.clock()) if timing == rc.ONCE else 0.0, thread_id=thread, folder=folder,
-            asks=asks, conditions=call_if.replace("\r\n", "\n").strip() if timing == rc.HOOK else "")
+            asks=asks, conditions=call_if.replace("\r\n", "\n").strip() if timing in (rc.HOOK, rc.OPENED) else "",
+            flow_id=flow if kind == rc.FLOW else "", opened=opened if timing == rc.OPENED else "")
         await asyncio.to_thread(svc.save, template)
     except ValueError as exc:
         return no(str(exc))
@@ -400,6 +437,8 @@ async def recurring_run_now(request: Request, template_id: str, csrf: str = Form
         return _back("rt_run_updating", ctx)
     except ValueError as exc:   # rc.Refused, or the runner refusing the task
         return _back("", ctx, text=_why(ctx.t, str(exc)))
+    if isinstance(made, str) and made.startswith("wf-"):
+        return RedirectResponse(f"/tasks/workflows?run={quote(made)}", status_code=303)
     return RedirectResponse(f"{PAGE}?{f'ran={quote(made.id)}' if isinstance(made, Task) else f'sent={quote(made)}'}#tpl-{template_id}", status_code=303)
 
 

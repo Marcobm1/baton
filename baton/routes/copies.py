@@ -91,7 +91,11 @@ async def copy_of_pull(request: Request, ctx: AppContext = CTX):
     """HX-67: a copy on the branch of a pull request. His commands for a new copy (`npm install`) do not start
     in it: they would run what the pull request brings, and opening it runs nothing."""
     body = await _body(request, ctx)
-    repo, number = str(body.get("repo") or ""), body.get("number")
+    copy = await of_pull(ctx, str(body.get("repo") or ""), body.get("number"))
+    return private({k: copy[k] for k in ("key", "branch", "fork")}, 201)
+
+
+async def of_pull(ctx: AppContext, repo: str, number: Any) -> dict[str, Any]:
     try:
         if type(number) is not int or repo.count("/") != 1:
             raise PullError("asked", 400)
@@ -106,10 +110,9 @@ async def copy_of_pull(request: Request, ctx: AppContext = CTX):
     pull = {k: one[k] for k in ("number", "head", "base", "fork")} | {"open": one["state"] in ("open", "draft")}
     try:
         async with _making:
-            copy = await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, ctx.runner.repos.all()[key], pull=pull)
+            return await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, ctx.runner.repos.all()[key], pull=pull)
     except chat_copies.CopyError as exc:
         raise _error(ctx, exc) from exc
-    return private({k: copy[k] for k in ("key", "branch", "fork")}, 201)
 
 
 def _prepare(ctx: AppContext, copy: dict[str, Any]) -> list[dict[str, str]]:

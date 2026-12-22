@@ -374,7 +374,9 @@ _SCHEMA_SQL = (
         conditions TEXT NOT NULL DEFAULT '',
         fails INTEGER NOT NULL DEFAULT 0,
         hook_hash TEXT NOT NULL DEFAULT '',
-        hook_at REAL NOT NULL DEFAULT 0
+        hook_at REAL NOT NULL DEFAULT 0,
+        flow_id TEXT NOT NULL DEFAULT '',
+        opened TEXT NOT NULL DEFAULT ''
     )""",
     # TL-17: one line per handled slot or Run now press of a recurring template: what
     # happened (queued, busy, missed, capped, skipped, refused) and why. The weekly cap
@@ -405,6 +407,47 @@ _SCHEMA_SQL = (
         size INTEGER NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_recurring_calls ON recurring_calls(template_id, at)",
+    # HX-80: the workflows he writes (flows.py), and their runs (flow_runs.py). A run keeps the steps it began
+    # with (body) and what it was given; `at` is the step it is on. key: what began it, so that it begins once.
+    """CREATE TABLE IF NOT EXISTS flows (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        body TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        saved_at REAL NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS flow_runs (
+        id TEXT PRIMARY KEY,
+        flow_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        body TEXT NOT NULL,
+        given TEXT NOT NULL,
+        began TEXT NOT NULL,
+        about TEXT NOT NULL,
+        trust TEXT NOT NULL,
+        state TEXT NOT NULL,
+        at INTEGER NOT NULL DEFAULT 0,
+        why TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL,
+        changed_at REAL NOT NULL,
+        ended_at REAL NOT NULL DEFAULT 0
+    )""",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_flow_runs_key ON flow_runs(flow_id, key)",
+    "CREATE INDEX IF NOT EXISTS idx_flow_runs_state ON flow_runs(state, created_at)",
+    # One line for each time a step was done, or is being done (no ended_at yet).
+    """CREATE TABLE IF NOT EXISTS flow_steps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id TEXT NOT NULL,
+        step INTEGER NOT NULL,
+        state TEXT NOT NULL,
+        began_at REAL NOT NULL,
+        ended_at REAL NOT NULL DEFAULT 0,
+        until REAL NOT NULL DEFAULT 0,
+        result TEXT NOT NULL DEFAULT '',
+        thread_id TEXT NOT NULL DEFAULT '',
+        more TEXT NOT NULL DEFAULT '{}'
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_flow_steps ON flow_steps(run_id, id)",
     """CREATE TABLE IF NOT EXISTS known_logins (
         machine_id TEXT NOT NULL,
         login_key TEXT NOT NULL,
@@ -985,7 +1028,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     for name, kind in (("kind", "TEXT NOT NULL DEFAULT 'task'"), ("timing", "TEXT NOT NULL DEFAULT 'days'"), ("every", "INTEGER NOT NULL DEFAULT 0"),
                        ("hours", "TEXT NOT NULL DEFAULT ''"), ("once_at", "REAL NOT NULL DEFAULT 0"), ("thread_id", "TEXT NOT NULL DEFAULT ''"),
                        ("folder", "TEXT NOT NULL DEFAULT ''"), ("asks", "TEXT NOT NULL DEFAULT 'each'"), ("conditions", "TEXT NOT NULL DEFAULT ''"),
-                       ("fails", "INTEGER NOT NULL DEFAULT 0"), ("hook_hash", "TEXT NOT NULL DEFAULT ''"), ("hook_at", "REAL NOT NULL DEFAULT 0")):
+                       ("fails", "INTEGER NOT NULL DEFAULT 0"), ("hook_hash", "TEXT NOT NULL DEFAULT ''"), ("hook_at", "REAL NOT NULL DEFAULT 0"),
+                       ("flow_id", "TEXT NOT NULL DEFAULT ''"), ("opened", "TEXT NOT NULL DEFAULT ''")):         # HX-80
         if name not in rt_cols:
             conn.execute(f"ALTER TABLE recurring_templates ADD COLUMN {name} {kind}")
     run_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_runs)")}

@@ -1,7 +1,7 @@
 # Scheduled: tasks and messages that run by themselves (TL-16, 2026-12-20; HX-79, 2026-12-22)
 
-Since HX-79 the page is called **Scheduled** (`/tasks/recurring`, the same address). Each template does one of two things,
-queue a task or send a message to a conversation, and says when. The first half of this page is HX-79; the rules of the
+Since HX-79 the page is called **Scheduled** (`/tasks/recurring`, the same address). Each template does one of three things,
+queue a task, send a message to a conversation or begin one of his [workflows](workflows.md) (HX-80), and says when. The first half of this page is HX-79; the rules of the
 two older parts, further down, still hold.
 
 ## What it does, and when (HX-79)
@@ -14,6 +14,7 @@ two older parts, further down, still hold.
 | **Every so often** | Every 15 minutes at least, on those weekdays, all day or between two hours. It counts from the first hour (or midnight), not from the last run, so the page can say when. |
 | **Once** | A date and time. "Send later" of a conversation makes one of these. |
 | **When it is called** | Somebody calls its own address. See [below](#called-from-outside). |
+| **When something is opened on GitHub** | An issue or a pull request, in one repository. Only a workflow: see [there](workflows.md#what-begins-one). |
 
 The form keeps count of how many times a week that is, and proposes it as "Most per week" (up to 50 for a task, 700 for a
 message). Four examples fill the empty form.
@@ -87,7 +88,7 @@ curl -X POST https://<this computer>/api/hooks/a1b2c3d4 -H "Authorization: Beare
 ### Left out, on purpose
 
 Joining several calls in one, a secret of the sender's own, other signatures than HMAC-SHA256, a fresh session in the same conversation, sending into
-the turn that runs, files in a message for later, and an agent that makes its own schedules. Workflows are HX-80.
+the turn that runs, files in a message for later, and an agent that makes its own schedules.
 
 ### In the code
 

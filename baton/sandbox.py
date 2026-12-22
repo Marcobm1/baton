@@ -1,8 +1,9 @@
 """Isolated Docker sandbox for Agents chat ("All permissions" mode).
 
 Runs OpenCode ACP inside a disposable Linux container with:
-  - ONLY the chosen folder bind-mounted at `/workspace` (no host profile,
-    no Baton data, no Docker socket, no sibling folders);
+  - ONLY the chosen folder bind-mounted at `/workspace` and, read-only, what the
+    owner attached to this very conversation at `/uploads` (no host profile, no
+    other Baton data, no Docker socket, no sibling folders);
   - all Linux capabilities dropped (`--cap-drop=ALL`) and `no-new-privileges`;
   - PID and memory limits (`--pids-limit`, `--memory`);
   - `host.docker.internal` wired to the host gateway so local `llama-server`
@@ -23,6 +24,7 @@ import subprocess
 import threading
 import time
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +34,7 @@ from .ping import _NO_WINDOW
 DEFAULT_SANDBOX_IMAGE = "baton-opencode-sandbox:latest"
 DEFAULT_AGENTS_SANDBOX_IMAGE = "baton-agents-sandbox:latest"
 CONTAINER_WORKSPACE = "/workspace"
+CONTAINER_UPLOADS = "/uploads"          # HX-86: what he attached to this conversation, read-only
 CHAT_AGENT_FULL = "baton-chat-full"
 
 
@@ -549,6 +552,12 @@ GIT_SAFE_WORKSPACE = (
 )
 
 
+def _uploads_args(uploads: Sequence[Path]) -> list[str]:
+    """HX-86: each folder with files of this conversation, at `/uploads/<its name>`."""
+    return [a for folder in uploads if "," not in (src := os.path.realpath(folder))
+            for a in ("--mount", f"type=bind,src={src},dst={CONTAINER_UPLOADS}/{folder.name},readonly")]
+
+
 def sandbox_docker_command(
     folder: Path,
     image: str,
@@ -559,6 +568,7 @@ def sandbox_docker_command(
     docker_bin: str | None = None,
     signin_volume: bool = False,
     network_args: list[str] | None = None,
+    uploads: Sequence[Path] = (),
 ) -> list[str]:
     """Hardened `docker run` argv (never passed through a shell).
 
@@ -589,7 +599,7 @@ def sandbox_docker_command(
         # Match host UID/GID on Linux so --cap-drop=ALL can write to /workspace
         # and created files keep host ownership instead of root.
         args.extend(["--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp"])
-    args.extend(["--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}"])
+    args.extend(["--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}", *_uploads_args(uploads)])
     profile = AGENT_SANDBOX_PROFILES["opencode"] if signin_volume else None
     if profile is not None:
         args.extend(["--mount", f"type=volume,src={profile.volume},dst={profile.mount_dst}"])
@@ -613,12 +623,14 @@ def sandbox_agent_docker_command(
     container_name: str,
     docker_bin: str | None = None,
     network_args: list[str] | None = None,
+    uploads: Sequence[Path] = (),
 ) -> list[str]:
     """Hardened `docker run` argv for Claude Code, Codex, or Gemini inside Docker.
 
-    Mounts ONLY the canonical workspace folder at `/workspace` plus the single
-    agent's dedicated Docker named auth volume (never host profiles, Baton data,
-    other agents' volumes, Docker socket, or host secrets).
+    Mounts ONLY the canonical workspace folder at `/workspace`, the files of this
+    conversation read-only at `/uploads`, and the single agent's dedicated Docker
+    named auth volume (never host profiles, other Baton data, other agents'
+    volumes, Docker socket, or host secrets).
 
     `network_args` puts the container behind an egress route (Confirm, GN-193);
     without it the container gets Docker's default network.
@@ -637,6 +649,7 @@ def sandbox_agent_docker_command(
         "--memory=4g",
         *(network_args or []),
         "--mount", f"type=bind,src={src},dst={CONTAINER_WORKSPACE}",
+        *_uploads_args(uploads),
         "--mount", f"type=volume,src={profile.volume},dst={profile.mount_dst}",
         "-w", CONTAINER_WORKSPACE,
         *GIT_SAFE_WORKSPACE,

@@ -25,7 +25,7 @@ from ..chat_context import CompactError
 from ..chat_continue import ContinueError
 from ..chat_fork import ForkError
 from ..chat_notify import viewing
-from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
+from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
 from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
@@ -1240,12 +1240,13 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
     path = Path(os.path.realpath(path))
     if mode != "host":      # GN-235: what its git config runs, before a confined agent has the folder
         await asyncio.to_thread(ctx.git_lines.learn, path)
+    earlier = chat_files.folders_of(existing["messages"]) if existing else ()       # HX-86: what he attached before
     try:
         try:
             chat = await asyncio.to_thread(
                 ctx.agent_chats.create, path, folder["label"], model, effort, mode,
                 agent, local_models=local_models, folder_key=folder["key"], resume_id=resume or fork_from,
-                fork=bool(fork_from), open_web=open_web,
+                fork=bool(fork_from), open_web=open_web, earlier=earlier,
             )
         except ChatError as exc:
             if not fork_from or exc.key != "ag_err_start":
@@ -1257,7 +1258,7 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
             chat = await asyncio.to_thread(
                 ctx.agent_chats.create, path, folder["label"], model, effort, mode,
                 agent, local_models=local_models, folder_key=folder["key"], resume_id=resume,
-                open_web=open_web,
+                open_web=open_web, earlier=earlier,
             )
     except ChatError as exc:
         raise _agent_error(ctx, exc, _start_status(exc)) from exc
@@ -1497,8 +1498,8 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     doc_paths = await asyncio.to_thread(
         save_for_agent, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id, documents)
     file_paths = await asyncio.to_thread(chat_files.take, uploads, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id)
-    refs = [f"[Attached image: {p}]" for p in attached_paths] + [
-        f"[Attached document: {p}]" for p in doc_paths] + [f"[Attached file: {p}]" for p in file_paths]
+    refs = [f"[Attached {kind}: {seen_path(chat, p)}]" for kind, paths in (("image", attached_paths), ("document", doc_paths), ("file", file_paths))
+            for p in paths]
     files = [chat_files.entry(p) for p in (*attached_paths, *doc_paths, *file_paths)]
     prompt_text = f"{clean}\n\n" + "\n".join(refs) if refs else clean
     prompt_text = prompt_text.strip()
@@ -1863,6 +1864,7 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
         new = await asyncio.to_thread(
             ctx.agent_chats.create, chat.folder, folder_label, chat.model, chat.effort, mode,
             chat.agent, local_models=local_models, folder_key=folder_key, open_web=open_web,
+            earlier=chat_files.folders_of((thread or {}).get("messages") or []),
         )
     except ChatError as exc:
         raise _agent_error(ctx, exc, _start_status(exc)) from exc

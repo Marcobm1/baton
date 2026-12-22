@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+from .. import new_models
 from ..agents import AGENTS
 from ..task_models import opencode_groups, readable_model_name
 from .deps import AppContext
 
 
 def groups(ctx: AppContext, agent: str, *keep: str, families: set[str] | None = None) -> dict[str, Any]:
-    """The models of `agent` for the chat's list: {"groups", "labels", "efforts", "fav", "fast"}, favourites apart
-    at the top. OpenCode's go by who serves them, as it bills them."""
+    """The models of `agent` for the chat's list: {"groups", "labels", "efforts", "fav", "fast", "new"},
+    favourites apart at the top. OpenCode's go by who serves them, as it bills them."""
     kept, fast = ctx.agent_prefs["models"].get(agent) or {}, []
     if agent == "opencode":
         shown = ctx.offered_opencode(*keep)
@@ -31,7 +32,9 @@ def groups(ctx: AppContext, agent: str, *keep: str, families: set[str] | None = 
     for g in out:
         g["tab"] = "fav" if g.get("fav") else _tab(g)
         g["tab_label"] = g["label"] if g["included"] or g["payg"] else ctx.t["ag_other_providers"]
-    return {"groups": out, "labels": labels, "efforts": efforts, "fav": fav, "fast": fast}
+    # One he added by hand is not one the agent has begun to offer.
+    new = new_models.fresh(ctx.settings.data_dir, agent, [m for m in shown if m not in kept.get("own", ())])
+    return {"groups": out, "labels": labels, "efforts": efforts, "fav": fav, "fast": fast, "new": sorted(new)}
 
 
 def _tab(group: dict[str, Any]) -> str:

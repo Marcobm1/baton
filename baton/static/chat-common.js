@@ -2985,6 +2985,7 @@ SOFTWARE.
           var main = mk("span", "cc-pop-opt-main", text);
           row.appendChild(main);
           var right = mk("span", "cc-pop-opt-right");
+          if (extra.isNew && extra.isNew(val)) right.appendChild(mk("span", "cc-pop-tag news", str("model_new", "new")));
           if (opt.hasAttribute("data-payg")) right.appendChild(mk("span", "cc-pop-tag warn", "PAYG"));
           if (opt.dataset && opt.dataset.branch) {
             var tag = mk("span", "cc-pop-tag");

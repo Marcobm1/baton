@@ -434,7 +434,7 @@ async def chat_page(
         )
         listed = await asyncio.to_thread(groups, ctx, agent, *in_use, families=active_families)
         oc = {"available": True, "groups": listed["groups"], "model_labels": listed["labels"],
-              "fav": listed["fav"], "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
+              "fav": listed["fav"], "new": listed["new"], "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
               "confirm_setup": setup_text(ctx.t, confirm_setup), "sessions": []}
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
@@ -449,7 +449,7 @@ async def chat_page(
             oc = {
                 "available": True,
                 "folders": folders,
-                "groups": listed["groups"], "model_labels": listed["labels"], "efforts": listed["efforts"], "fav": listed["fav"], "fast": listed["fast"],
+                "groups": listed["groups"], "model_labels": listed["labels"], "efforts": listed["efforts"], "fav": listed["fav"], "fast": listed["fast"], "new": listed["new"],
                 "sandbox_ready": not setup,
                 "sandbox_setup": setup_text(ctx.t, setup),
                 "sessions": sessions,
@@ -532,7 +532,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "linked_prompt_note": t["linked_prompt_note"],   # GN-168
         "stop": t["chat_stop"], "send": t["chat_send"], "reasoning": t["chat_reasoning"],
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
-        "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],
+        "error": t["chat_error"], "model_new": t["agm_new"], "copy": t["chat_copy"], "copied": t["chat_copied"],
         "said_outside": t["chat_said_outside"], "code_run": t["chat_code_run"], "code_run_all": t["chat_code_run_all"], "table_copy": t["chat_table_copy"],
         "table_as_table": t["chat_table_as_table"], "table_as_csv": t["chat_table_as_csv"], "table_name": t["chat_table_name"],  # HX-55
         "table_as_picture": t["chat_table_as_picture"], "table_as_chat": t["chat_table_as_chat"],

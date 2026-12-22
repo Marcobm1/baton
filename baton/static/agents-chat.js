@@ -611,6 +611,7 @@
       if (got.efforts) effortsByModel = got.efforts;
       starred = got.fav;
       goFast = got.fast || [];
+      newModels = got.new || [];
       drawCatalog();
       restoreModel(was);
       syncComposer();
@@ -632,7 +633,7 @@
       syncComposer();
     });
   });
-  var starred = (boot.favourites || []).slice();
+  var starred = (boot.favourites || []).slice(), newModels = boot.new_models || [];          // HX-94: offered since less than two weeks
   drawCatalog();
   try {
     var prefs = JSON.parse(localStorage.getItem(PREFS) || "{}");
@@ -1597,7 +1598,7 @@
     labels: { locked: T.locked, filterModels: T.filter_models },
     chips: [
       { id: "agent", title: T.lbl_agent, select: agentSel, label: function () { return selectedLabel(agentSel); }, isLocked: function () { return !!chat; } },
-      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), star: window.HuoAgents && {
+      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), isNew: function (model) { return newModels.indexOf(model) >= 0; }, star: window.HuoAgents && {
           name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
           set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
         settings: window.HuoAgents && { href: "/settings#agent-" + agent, name: window.HuoAgents.words.agm_settings },

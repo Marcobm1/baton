@@ -90,7 +90,7 @@ def main() -> None:
                     wire.send("Network.emulateNetworkConditions", {"offline": False, "latency": 40, "downloadThroughput": 2_500_000, "uploadThroughput": 1_000_000})
                     wire.send("Emulation.setCPUThrottlingRate", {"rate": 4})
                     got: list = []
-                    wire.on("Network.loadingFinished", lambda e: got.append(e["encodedDataLength"]))
+                    wire.on("Network.loadingFinished", lambda e, got=got: got.append(e["encodedDataLength"]))
                     for kind in ("cold", "warm"):
                         got.clear()
                         page.goto(base + path, wait_until="load")

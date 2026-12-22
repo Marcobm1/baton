@@ -314,6 +314,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-pop-opt-right { display: inline-flex; align-items: center; gap: .3rem; flex: none; }
 .cc-pop-tag { font: 600 .66rem/1 var(--mono); color: var(--faint); background: var(--panel-2);
               border: 1px solid var(--line); border-radius: 999px; padding: .14rem .4rem; }
+.cc-pop-tag.news { color: var(--accent-text); }
 .cc-pop-tag.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, var(--line)); }
 .cc-pop-check { font-weight: 700; color: var(--accent); }
 

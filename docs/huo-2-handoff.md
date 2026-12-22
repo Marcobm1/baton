@@ -575,6 +575,16 @@ All of them use VS Code's form of address. None was opened with a real editor ye
 is the one to doubt (HX-34).
 Tests: `tests/test_hx40_editor.py`.
 
+## HX-41 | The ⋯ menu and the notices
+
+- **The menu** had up to fifteen lines in the order they were built. It has now five groups, each
+  line with its icon: this conversation; where it goes on; asking apart; how it is read; deleting.
+  "Continue in" names its ways as the details card does. "Delete" says what it deletes.
+- **Notices** ("Copied", "Undo"...) come out under the header of the chat. They used to cover the
+  message box and its buttons, on a phone the whole row. The other pages keep them at the bottom.
+
+Test: the menu's walk in `tests/test_accessibility.py`; `tests/test_hx41_menu_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

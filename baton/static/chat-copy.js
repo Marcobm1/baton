@@ -48,7 +48,7 @@
         await call("/api/workbench/copies/delete", {folder: key, sure});
         box.close();
         document.dispatchEvent(new CustomEvent("huo:copy-gone", {detail: {key, repo}}));
-        window.BatonNotify.toast(t("copy_deleted"));
+        window.BatonNotify.toast(t("copy_deleted"), {kind: "ok"});
       } catch (error) {
         sure = !!error.ask;                    // the second press is for what he has just read
         warn.textContent = error.message;

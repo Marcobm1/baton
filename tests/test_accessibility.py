@@ -205,29 +205,32 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 assert not page.locator("[data-chat-shell]").evaluate("el => el.classList.contains('sidebar-open')")
 
             # Chat overflow menu: Enter opens, focuses first item, ArrowDown navigates, Escape returns focus.
-            # Its items, in order: "Explore and hand off", "Convert to task", "New worker" (GN-212).
+            # Its items, in groups (HX-41): find and rename; then where the conversation goes on.
             chat_menu_trigger = page.locator("[data-chat-menu] > summary")
             pw.expect(chat_menu_trigger).to_have_attribute("aria-expanded", "false")
             chat_menu_trigger.focus()
             page.keyboard.press("Enter")
             pw.expect(chat_menu_trigger).to_have_attribute("aria-expanded", "true")
-            pw.expect(page.locator("[data-chat-review]")).to_be_focused()
+            pw.expect(page.locator("[data-chat-find]")).to_be_focused()
             page.keyboard.press("ArrowDown")
-            pw.expect(page.locator("[data-to-task]").first).to_be_focused()
-            page.keyboard.press("ArrowDown")
-            pw.expect(page.locator("[data-new-worker]")).to_be_focused()
+            pw.expect(page.locator("[data-thread-rename]")).to_be_focused()
+            page.keyboard.press("ArrowUp")
+            page.keyboard.press("ArrowUp")
+            pw.expect(page.locator("[data-thread-delete]")).to_be_focused()
             page.keyboard.press("Escape")
             pw.expect(chat_menu_trigger).to_have_attribute("aria-expanded", "false")
             pw.expect(chat_menu_trigger).to_be_focused()
 
             # Worker <dialog>: open via keyboard from overflow menu, verify aria-labelledby and focus return on Escape.
             page.keyboard.press("Enter")
-            pw.expect(page.locator("[data-chat-review]")).to_be_focused()
+            pw.expect(page.locator("[data-chat-find]")).to_be_focused()
             page.keyboard.press("End")
             page.keyboard.press("Home")
-            pw.expect(page.locator("[data-chat-review]")).to_be_focused()
-            page.keyboard.press("ArrowDown")
-            page.keyboard.press("ArrowDown")
+            pw.expect(page.locator("[data-chat-find]")).to_be_focused()
+            for _ in range(12):
+                if page.locator("[data-new-worker]").evaluate("el => el === document.activeElement"):
+                    break
+                page.keyboard.press("ArrowDown")
             pw.expect(page.locator("[data-new-worker]")).to_be_focused()
             page.keyboard.press("Enter")
             worker_dlg = page.locator("dialog.worker-dialog")

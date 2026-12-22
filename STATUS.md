@@ -17,15 +17,15 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-45: in the chat, select to quote or ask aside, type anywhere, ↑ for what you sent before, and read aloud
 - 2026-12-22: HX-44: a project command (npm install...) can run by itself in each new copy of the repository
 - 2026-12-22: HX-43: on a phone the queue takes half the room, and only a high or low priority is written
-- 2026-12-22: HX-42: the diagrams that agents write (Mermaid) are drawn in the chat and in debates
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
-  Live answers, "Compare two answers", "Another opinion", a race (AO-15), a chat in its own copy (HX-39), its editor (HX-40) and the status of the providers.
+  Live answers, "Compare two answers", "Another opinion", a race (AO-15), a chat in its own copy (HX-39), its editor (HX-40), read aloud (HX-45) and the status of the providers.
   [What each one does](docs/huo-2-handoff.md)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-45: `static/chat-hands.js`
 - 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
 - 2026-12-22 (claude-code): HX-43: `style.css` (`.queue-moves`), `task.html`
 - 2026-12-22 (claude-code): HX-42: `static/diagram.js`, `/diagram-frame`, Mermaid 13.0.0
 - 2026-12-22 (claude-code): HX-41: menu markup in `chat.html`, styles in `chat-frame.css`
 - 2026-12-22 (claude-code): HX-40: `same_computer.py`, `static/chat-editor.js`
-- 2026-12-22 (claude-code): HX-39: `chat_copies.py`, `static/chat-copy.js`; #471: a cold browser has a minute to answer

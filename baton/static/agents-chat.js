@@ -412,6 +412,13 @@
     if (state.id) api("/api/agents/" + encodeURIComponent(state.id) + "/close").catch(function () {});
     text.focus();
   }
+  document.addEventListener("huo:ask-aside", function (ev) {        // HX-45: about what he selected
+    openAside();
+    if (!aside) return;
+    aside.input.value = quoted(ev.detail.text) + "\n\n";
+    aside.input.focus();
+    aside.input.setSelectionRange(aside.input.value.length, aside.input.value.length);
+  });
   var asideBtn = $("[data-ask-aside]");
   if (asideBtn) asideBtn.addEventListener("click", function () {
     var menu = asideBtn.closest("details");

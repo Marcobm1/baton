@@ -505,6 +505,7 @@ page; `Ctrl+K` offers them by name with their keys.
 | Alt+↑, Alt+↓ | The conversation above or below in the list, also while he writes (the draft stays) |
 | Ctrl+B | Show or hide the list |
 | Ctrl+F | Find in this conversation (HX-36) |
+| ↑, with the box empty | What he sent before (HX-45) |
 | Ctrl+Shift+M | Model and effort |
 | Ctrl+D, Ctrl+P | Changes; find a file |
 | Ctrl+O | Open the folder in his editor, on the PC (HX-40) |
@@ -618,6 +619,22 @@ terminal of its own that a notice opens. The agent does not wait for it.
   terminal would be closed and what work would be lost. An agent at work still stops it.
 
 Tests: `tests/test_hx44_prepare.py`.
+
+## HX-45 | Reading and writing
+
+Small things T3 Code has and one misses at once (`static/chat-hands.js`):
+
+- **Selecting in an answer**, with a mouse, brings up "Quote", "Ask aside" (with the selection in the
+  question) and "Read". On a phone the system has its own menu, and "Quote" under the answer stays.
+- **Typing or pasting anywhere** in the chat goes to the message box. Not from another field, a menu, a
+  dialog, the terminal or the web view.
+- **↑ in the empty box** brings back what he sent before in this conversation, ↓ the way back. Once he
+  changes the text, the arrows move in it.
+- **Read aloud**, under each answer: without its code, in the language of the text, with a voice of the
+  device. The browser's online voices send the text to their maker, so they are never used; with no
+  other voice for that language, it says so.
+
+No voice was heard: the test browser has none (HX-34). Tests: `tests/test_hx45_hands_browser.py`.
 
 ## Update protocol
 

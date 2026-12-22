@@ -485,3 +485,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-42] 2026-12-22 The diagrams of an answer, drawn
 - [x] [HX-43] 2026-12-22 The queue on a phone takes half the room
 - [x] [HX-44] 2026-12-22 A project command that prepares each new copy
+- [x] [HX-45] 2026-12-22 Selecting, typing anywhere, earlier messages and reading aloud in the chat

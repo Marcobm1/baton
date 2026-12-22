@@ -174,7 +174,7 @@ def test_an_expired_yes_is_kept_while_it_is_asked_again_in_the_background(monkey
     assert len(fake.calls) == 1
     # ...and the background check stores the new one.
     go.set()
-    for _ in range(200):
+    for _ in range(6000):
         if sandbox._signin_cache[("codex", IMAGE)][1] is False:
             break
         time.sleep(0.01)

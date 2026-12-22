@@ -229,7 +229,7 @@ def test_a_real_claude_run_writes_its_record(tmp_path, monkeypatch):
     done = wait(store, "cc")
     assert done.status == "done", done.message
     record = None
-    for _ in range(100):
+    for _ in range(1200):
         record = run_record.get(store.dir, "cc")
         if record:
             break

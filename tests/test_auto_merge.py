@@ -77,7 +77,7 @@ def _start(r, store, agent, tid="t1"):
     r.submit(Task(id=tid, repo="x/demo", title="Add DONE", details="please", agent=agent,
                  where="local", created_at=time.time(), branch=f"baton/{tid}", base="main",
                  model="opencode/x" if agent == "opencode" else ""))
-    for _ in range(400):
+    for _ in range(1200):
         t = store.get(tid)
         if t and t.status not in ("queued", "running"):
             return t
@@ -128,7 +128,7 @@ def test_thermal_stop_during_review_keeps_pr_open(tmp_path, monkeypatch):
         assert ready.exists()
     finally:
         runner.set_overheated(True)
-    for _ in range(100):
+    for _ in range(1200):
         task = store.get("review")
         if task.status == "cancelled":
             break

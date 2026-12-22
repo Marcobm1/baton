@@ -276,7 +276,9 @@ describe("the window", only, () => {
     await until("its feed", () => other.asked.length >= 2);
     assert.deepEqual(other.asked[0], { wait: "0" }); // from the beginning: another Huo, another count
     await said(huo.address, "Saved");
-    await options.keyboard.press("Escape");
+    await page.waitForURL(`${huo.address}/`);
+    await page.waitForFunction(() => window.heard?.length);
+    await options.keyboard.press("Escape").catch(() => {}); // silent: the window goes before the key comes up
     await until("closed", () => app.windows().length === 1);
     await other.stop();
   });

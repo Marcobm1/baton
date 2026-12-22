@@ -418,7 +418,12 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ag-block pre { margin: .2rem 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm);
                 padding: .5rem .65rem; overflow: auto; max-height: 20rem; font: .8rem/1.48 var(--mono); white-space: pre-wrap;
                 overflow-wrap: anywhere; }
-@media (hover: hover) and (pointer: fine) { .ag-block pre { resize: vertical; } .ag-block pre[style*="height"] { max-height: none; } }      /* HX-88: pulled by its corner */
+/* HX-90: the lower edge of a long text, to make it taller or shorter. */
+.grip { display: grid; place-items: center; height: .8rem; border-radius: var(--radius-sm); cursor: row-resize; touch-action: none; user-select: none; }
+.grip::before { content: ""; width: 2.25rem; height: 3px; border-radius: var(--radius-sm); background: var(--faint); transition: background .15s; }
+.grip:hover::before, .grip:focus-visible::before, .grip.is-held::before { background: var(--accent); }
+.grip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (pointer: coarse) { .grip { height: 1.5rem; } }
 
 /* Inline diffs with line numbers and +/- stats. */
 .ag-diff-card { border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; background: var(--panel); }

@@ -1510,6 +1510,11 @@ SOFTWARE.
         more.setAttribute("aria-haspopup", "menu");
         more.setAttribute("aria-expanded", "false");
         more.appendChild(icon("more"));
+        function popout() { window.open(link.href, "_blank", "popup,width=780,height=900"); }
+        function copyPath() {
+          fetch("/api/workbench/path?" + new URLSearchParams({ folder: th.folder_key }), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.path; }); })
+            .then(function (path) { window.BatonNotify.copyAndTell(path); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+        }
         function openMenu() {
           var option = folderOption(th.folder_key), branch = option && option.dataset.branch;
           var say = function (text) { return function () { window.BatonNotify.copyAndTell(text); }; };
@@ -1528,14 +1533,11 @@ SOFTWARE.
             th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
             th.agent !== "local" && th.msg_count ? { text: T.repeat_menu || "Repeat a message…", icon: "recurring", run: function () { location.href = repeatOf(th.id); } } : null,        // HX-79
             window.HuoProjects.is(th.folder_key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: projectKey(th), from: more }); } } : null,
-            { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },
+            { text: T.new_window || "Open in its own window", icon: "window", run: popout },
             { text: T.copy_menu || "Copy", icon: "copy", items: [
               { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
               branch ? { text: (T.copy_branch || "Its branch") + ": " + branch, icon: "branch", run: say(branch) } : null,
-              th.folder_key ? { text: T.ans.copy_path, icon: "folder", run: function () {           // HX-88
-                fetch("/api/workbench/path?" + new URLSearchParams({ folder: th.folder_key }), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.path; }); })
-                  .then(function (path) { window.BatonNotify.copyAndTell(path); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
-              } } : null,
+              th.folder_key ? { text: T.ans.copy_path, icon: "folder", run: copyPath } : null,           // HX-88
               { text: T.copy_all || "What was said, in Markdown", icon: "file", run: function () {
                 fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/document", { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.text; }); })
                   .then(function (text) { window.BatonNotify.copyAndTell(text); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
@@ -1554,7 +1556,9 @@ SOFTWARE.
         // HX-81: the same from the keyboard, for the open one (chat-keys.js).
         if (th.id === activeId) window.HuoRow = {
           pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
-          link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); }
+          link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); },
+          popout: popout, path: th.folder_key ? copyPath : null, folder: th.folder_key || "",                                              // HX-90
+          retitle: th.msg_count || th.title ? function () { var button = document.querySelector("[data-thread-name]"); if (button) button.click(); else nameAgain(th.id, link); } : null
         };
         item.addEventListener("contextmenu", function (ev) {
           hideGlance();
@@ -3319,10 +3323,55 @@ SOFTWARE.
     };
   }
 
-  function toolBlock(label, body, cls) {
-    var d = el("div", "ag-block");
+  // HX-90: a long text is made taller or shorter by its lower edge: with the mouse, a finger or the arrows. A double
+  // click leaves it as it comes. `kept(height)` hears each change: what is drawn again gets it back in `height`.
+  var GRIP_LEAST = 48;
+  function grip(pre, label, height, kept) {
+    var bar = el("div", "grip"), from = null;
+    function most() { return Math.max(GRIP_LEAST, Math.min(pre.scrollHeight + pre.offsetHeight - pre.clientHeight, Math.round(innerHeight * .8))); }
+    function say() {
+      if (!pre.offsetHeight) return;                            // folded: there is nothing to measure
+      bar.setAttribute("aria-valuemax", String(Math.max(most(), pre.offsetHeight)));
+      bar.setAttribute("aria-valuenow", String(pre.offsetHeight));
+    }
+    function put(px) {
+      pre.style.height = px ? Math.max(GRIP_LEAST, Math.min(Math.round(px), most())) + "px" : "";
+      pre.style.maxHeight = px ? "none" : "";
+      say();
+      if (kept) kept(pre.style.height);
+    }
+    if (height) { pre.style.height = height; pre.style.maxHeight = "none"; }
+    bar.tabIndex = 0;
+    bar.title = label;
+    [["role", "separator"], ["aria-orientation", "horizontal"], ["aria-label", label], ["aria-valuemin", String(GRIP_LEAST)], ["aria-valuemax", "320"], ["aria-valuenow", "320"]]
+      .forEach(function (one) { bar.setAttribute(one[0], one[1]); });
+    bar.addEventListener("focus", say);
+    bar.addEventListener("pointerdown", function (ev) {
+      if (ev.button || from !== null) return;
+      bar.setPointerCapture(ev.pointerId);
+      from = ev.clientY - pre.offsetHeight;
+      bar.classList.add("is-held");
+    });
+    bar.addEventListener("pointermove", function (ev) { if (from !== null) put(ev.clientY - from); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) { bar.addEventListener(name, function () { from = null; bar.classList.remove("is-held"); }); });
+    bar.addEventListener("dblclick", function () { put(0); });
+    bar.addEventListener("keydown", function (ev) {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      var now = pre.offsetHeight, to = { ArrowUp: now - 32, ArrowDown: now + 32, PageUp: now - 160, PageDown: now + 160, Home: GRIP_LEAST, End: most() }[ev.key];
+      if (to === undefined) return;
+      ev.preventDefault();
+      put(Math.max(GRIP_LEAST, to));
+    });
+    return bar;
+  }
+  window.HuoGrip = grip;
+
+  // `tall`: the heights he gave to the texts of this step, for when it is drawn again.
+  function toolBlock(label, body, cls, T, tall) {
+    var d = el("div", "ag-block"), pre = el("pre", cls || "", body), text = String(body);
     d.appendChild(el("span", "label", label));
-    d.appendChild(el("pre", cls || "", body));
+    d.appendChild(pre);
+    if (tall && (text.length > 400 || text.split("\n").length > 4)) d.appendChild(grip(pre, (T && T.tall) || "Taller or shorter", tall[label], function (height) { tall[label] = height; }));
     return d;
   }
 
@@ -3568,12 +3617,12 @@ SOFTWARE.
       sum.addEventListener("click", function () { if (card._fill) card._fill(); });
     }
     function fillToolCard(card, ev) {
-      var body = el("div", "ag-tool-body");
+      var body = el("div", "ag-tool-body"), tall = card._tall = card._tall || {};
       if (showToolName && ev.name && ev.name !== ev.title) body.appendChild(toolBlock("tool", ev.name));
       var shown = String(ev.title || "").trim();
-      if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input));
+      if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, tall));
       (ev.diffs || []).forEach(function (d) { body.appendChild(diffBlock(d, T.diff_unchanged)); });
-      if (ev.output) body.appendChild(toolBlock(T.output || "Result", ev.output));
+      if (ev.output) body.appendChild(toolBlock(T.output || "Result", ev.output, "", T, tall));
       if (body.childNodes.length) card.appendChild(body);
       // Like Claude Code: an edit shows its diff straight away; reads and commands stay folded.
       // Only once, so a later status update never reopens a diff the user folded.
@@ -3700,9 +3749,9 @@ SOFTWARE.
         who.prepend(icon("bot"));
         box.appendChild(who);
       }
-      if (ev.command) box.appendChild(toolBlock(T.command || "Command", ev.command, "ag-cmd"));
+      if (ev.command) box.appendChild(toolBlock(T.command || "Command", ev.command, "ag-cmd", T, {}));
       (ev.diffs || []).forEach(function (d) { box.appendChild(diffBlock(d, T.diff_unchanged)); });
-      if (!ev.command && !(ev.diffs || []).length && ev.input) box.appendChild(toolBlock(T.input || "Arguments", ev.input));
+      if (!ev.command && !(ev.diffs || []).length && ev.input) box.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, {}));
       if ((ev.locations || []).length) box.appendChild(el("p", "muted small", ev.locations.join("\n")));
       var row = el("div", "ag-perm-actions");
       var yes = el("button", "btn small");

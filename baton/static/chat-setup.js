@@ -70,7 +70,7 @@
         row.append(out);
         if (whole) {
           out.dataset.of = one.id;
-          out.style.height = open.get(one.id);
+          row.append(window.HuoGrip(out, t("tall"), open.get(one.id), height => open.set(one.id, height)));
           requestAnimationFrame(() => {
             if (!out.style.height) out.style.height = Math.min(out.scrollHeight + 2, 224) + "px";
             out.scrollTop = out.scrollHeight;
@@ -95,7 +95,7 @@
       list.querySelectorAll(".setup-out.is-whole").forEach(el => { if (open.has(el.dataset.of)) open.set(el.dataset.of, el.style.height); });
       root.classList.toggle("is-preparing", held);
       const seen = [...list.querySelectorAll(".setup-out.is-whole")].map(el => el.scrollTop + el.clientHeight < el.scrollHeight - 8);
-      if (!seen.some(Boolean)) list.replaceChildren(...now.stages.map(stage));         // he is reading further up: do not move it
+      if (!seen.some(Boolean) && !list.querySelector(".grip.is-held")) list.replaceChildren(...now.stages.map(stage));         // he is reading further up: do not move it
       acts.replaceChildren();
       const button = (key, act, kind = "ghost") => {
         const b = make("button", "btn small " + kind, t(key));

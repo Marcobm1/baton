@@ -36,6 +36,8 @@ COMMANDS: dict[str, Command] = {
     "nth": Command("chats", ("Alt+1 … 9",), True), "recent": Command("chats", ("Alt+Backquote",)), "find": Command("chats", ("Ctrl+F",)),
     "jump": Command("chats", ("Ctrl+K",)), "list": Command("chats", ("Ctrl+B",)), "pin": Command("chats", ("Ctrl+Shift+P",)),
     "archive": Command("chats", ("Ctrl+Shift+S",)), "rename": Command("chats", ("F2",)), "link": Command("chats", ("Ctrl+Shift+L",)),
+    "retitle": Command("chats", ("Shift+F2",)), "popout": Command("chats", ("Alt+Shift+O",)), "path": Command("chats", ("Alt+Shift+C",)),
+    "pull_number": Command("chats", ("Alt+Shift+K",)),
     "undo": Command("chats", ("Ctrl+Z",)),
     "send": Command("write", ("Enter",), True), "other": Command("write", ("Ctrl+Enter",), True), "next": Command("write", ("Alt+Enter",), True),
     "line": Command("write", ("Shift+Enter",), True), "keep": Command("write", ("Ctrl+S",)), "before": Command("write", ("ArrowUp",), True),

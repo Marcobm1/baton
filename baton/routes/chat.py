@@ -551,7 +551,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{"q_" + key: t["ag_q_" + key] for key in (
             "title", "of", "multi", "other", "other_label", "next", "back", "send", "send_one", "skip",
             "expires", "replied", "skipped", "timeout", "attach")},
-        "input": t["ag_input"], "output": t["ag_output"], "command": t["ag_command"],
+        "input": t["ag_input"], "output": t["ag_output"], "tall": t["ag_tall"], "command": t["ag_command"],
         "st_pending": t["ag_st_pending"], "st_in_progress": t["ag_st_in_progress"],
         "st_completed": t["ag_st_completed"], "st_failed": t["ag_st_failed"],
         "grp_read": t["ag_grp_read"], "grp_search": t["ag_grp_search"], "grp_steps": t["ag_grp_steps"],

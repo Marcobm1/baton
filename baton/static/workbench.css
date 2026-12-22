@@ -98,7 +98,7 @@
 .is-flow .wb-files { max-height: 14rem; } .is-flow .wb-files + div { flex: 1; min-width: 0; }
 @container wb-read (min-width: 30rem) { .is-flow > .wb-beside { align-items: flex-start; } .is-flow .wb-files { position: sticky; top: calc(var(--pl-top, 0px) + 6rem); max-height: calc(100dvh - 8rem); } }
 @media (pointer: coarse) { .wb-leaf { min-height: 2.5rem; } }
-.wb-lookfor-box { flex: 1; min-width: 0; min-height: 2rem; font-size: var(--fs-sm); }
+.wb-lookfor-box { flex: 1; min-width: 0; min-height: 2rem; padding-block: .25rem; font-size: var(--fs-sm); }
 .wb-lookfor-n { flex: none; min-width: 2.6rem; color: var(--muted); font-size: var(--fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
 .wb-aside { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .7rem; }
 ::highlight(huo-diff) { background-color: color-mix(in srgb, var(--warn) 30%, transparent); }

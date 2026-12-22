@@ -1517,7 +1517,7 @@ SOFTWARE.
             { text: T.bulk_select || "Select", icon: "select", run: function () { pick(th.id); } },
             false,
             { text: labels.rename || "Rename", icon: "edit", run: rename },
-            th.msg_count ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
+            th.msg_count || th.title ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
             false,
             th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
             { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },

@@ -15,7 +15,7 @@
 {% block refresh %}{% if named_checks and named_checks.running %}<meta http-equiv="refresh" content="5">{% elif race and task.finished and not race.chosen and not race.verdict %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
 {% block styles %}{% if trace %}<link rel="stylesheet" href="/static/replay.css?v={{ css_v }}">{% endif %}{% endblock %}
 {% block main %}
-<div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if task.status_project_id %}<a class="back-link back-to-map" href="/p/{{ task.status_project_id|urlencode }}?tab=map{% if task.status_task_id %}#{{ task.status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
+<div class="task-top"><div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if task.status_project_id %}<a class="back-link back-to-map" href="/p/{{ task.status_project_id|urlencode }}?tab=map{% if task.status_task_id %}#{{ task.status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
 {# GN-155: "Next for you: … →" to the oldest other task that waits on the owner. The server
    lists a few, oldest first, and shows the first; static/needs-you.js shows instead the
    first one this device has not put off with "Later" (none: the line goes). #}
@@ -25,7 +25,7 @@
   {% for n in next_items %}<a class="next-for-you-link" href="{{ n.href }}" data-next-key="{{ n.key }}"{% if not loop.first %} hidden{% endif %}>
     <span class="next-for-you-label">{{ t.next_for_you }}</span> <span class="next-for-you-title">{{ n.title }}</span> <span aria-hidden="true">→</span></a>{% endfor %}
 </nav>
-{% endif %}
+{% endif %}</div>
 {# GN-112: opening a task that waits on the owner counts as seeing it (static/needs-you.js). #}
 {% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
 <article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}
@@ -215,7 +215,7 @@
       <input type="hidden" name="line" value="{{ pending.item.line }}">
       <input type="hidden" name="sha" value="{{ pending.project.status_sha }}">
       <input type="hidden" name="back" value="/tasks/{{ task.id|urlencode }}">
-      <button type="submit" class="btn">{{ icon('check') }} {{ t.mark_item_done }}</button>
+      <button type="submit" class="btn{% if next_step %} ghost{% endif %}">{{ icon('check') }} {{ t.mark_item_done }}</button>
       <a class="btn ghost" href="/tasks/new?followup={{ task.id|urlencode }}">{{ t.continue_task }}</a>
     </form>
   </div>

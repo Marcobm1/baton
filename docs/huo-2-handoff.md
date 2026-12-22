@@ -672,6 +672,15 @@ it refused is still an alert at the top. The numbers of a machine are in one lin
 
 Tests: `tests/test_worktree_cleanup_browser.py`.
 
+## HX-49 | A task's page is the page
+
+The whole task was a box with more boxes inside. Now the page itself is the task (`article.detail[data-task-id]`
+in `pages-frame.css`): its title, the next step, what the agent said, and the long parts (timeline, the run
+again, details) as rows of one box. "Next for you" is beside "← Tasks" on a PC. When the page already has a next
+step, "Mark as done" is no longer a second filled button.
+
+Tests: those of the task page; `test_gn155_snooze.py` for "Next for you".
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

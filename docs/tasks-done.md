@@ -491,4 +491,5 @@ to these IDs; agents do not need to read it.
 - [x] [GN-235] 2026-12-22 What is new in a repository and would make git run a program
 - [x] [HX-47] 2026-12-22 A task in two lines
 - [x] [HX-48] 2026-12-22 The machines page in rows
+- [x] [HX-49] 2026-12-22 A task's page is the page
 - [x] [GN-236] 2026-12-22 Hooks named in the config, and what only looks like Git LFS

@@ -353,6 +353,21 @@ _SCHEMA_SQL = (
         first_seen REAL NOT NULL,
         PRIMARY KEY(machine_id, login_key)
     )""",
+    """CREATE TABLE IF NOT EXISTS chat_helpers (
+        thread_id TEXT NOT NULL,
+        id TEXT NOT NULL,
+        view TEXT NOT NULL,
+        log TEXT NOT NULL,
+        at REAL NOT NULL,
+        PRIMARY KEY (thread_id, id)
+    )""",
+    """CREATE TABLE IF NOT EXISTS chat_stash (
+        id TEXT PRIMARY KEY,
+        text TEXT NOT NULL,
+        attachments INTEGER NOT NULL DEFAULT 0,
+        tokens TEXT NOT NULL DEFAULT '',
+        at REAL NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS push_devices (
         id TEXT PRIMARY KEY,
         endpoint TEXT NOT NULL,

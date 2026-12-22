@@ -130,6 +130,9 @@ def main() -> None:
                     "subtype": "success", "request_id": rid, "response": {"backgrounded": moved}}})
                 if moved:
                     running["moved"] = True
+        elif sub == "stop_task":
+            send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {}}})
+            stopped.add(req.get("task_id"))
         elif sub == "cancel_async_message" and not args.old_cli:
             gone = [w for w in waiting if w.get("uuid") == req.get("message_uuid")]
             for w in gone:
@@ -152,6 +155,41 @@ def main() -> None:
         return False
 
     running: dict = {}
+    stopped: set = set()
+
+    def team(background: bool) -> None:
+        """HX-61: two subagents at once, as the CLI tells of them (the types of its SDK, 0.3.355)."""
+        calls = {name: f"toolu_{uuid.uuid4().hex[:6]}" for name in ("routes", "tests")}
+        asked = {"routes": ("Find the routes", "Explore"), "tests": ("Try the login", "general-purpose")}
+        send({"type": "assistant", "message": {"content": [{"type": "text", "text": "I split it. "}] + [
+            {"type": "tool_use", "id": tid, "name": "Agent", "input": {
+                "description": asked[name][0], "subagent_type": asked[name][1], "prompt": f"Do this: **{asked[name][0]}**",
+                **({"run_in_background": True} if background and name == "tests" else {})}} for name, tid in calls.items()]}})
+        for name, tid in calls.items():
+            send({"type": "system", "subtype": "task_started", "task_id": f"task-{name}-{tid}", "tool_use_id": tid, "description": asked[name][0],
+                  "task_type": "local_agent", "subagent_type": asked[name][1], "is_backgrounded": background and name == "tests"})
+        inside = "toolu_in" + uuid.uuid4().hex[:4]
+        send({"type": "assistant", "parent_tool_use_id": calls["routes"], "message": {"content": [
+            {"type": "thinking", "thinking": "Where do they live"}, {"type": "text", "text": "I look in `routes/`."},
+            {"type": "tool_use", "id": inside, "name": "Grep", "input": {"pattern": "@router"}}], "usage": {"input_tokens": 900000}}})
+        send({"type": "user", "parent_tool_use_id": calls["routes"], "message": {"content": [{"type": "tool_result", "tool_use_id": inside, "content": "12 matches"}]}})
+        send({"type": "system", "subtype": "task_progress", "task_id": f"task-routes-{calls['routes']}", "tool_use_id": calls["routes"], "description": "x",
+              "usage": {"total_tokens": 5400, "tool_uses": 1, "duration_ms": 900}, "last_tool_name": "Grep"})
+        if background:
+            send({"type": "user", "tool_use_result": {"status": "async_launched"}, "message": {"content": [
+                {"type": "tool_result", "tool_use_id": calls["tests"], "content": "Async agent launched"}]}})
+        else:
+            run = "toolu_in" + uuid.uuid4().hex[:4]
+            inp = {"command": "pytest -q", "description": "Run the tests"}
+            send({"type": "assistant", "parent_tool_use_id": calls["tests"], "message": {"content": [{"type": "tool_use", "id": run, "name": "Bash", "input": inp}]}})
+            allowed = ask_permission("Bash", inp, "Run the tests", run)[0]
+            send({"type": "user", "parent_tool_use_id": calls["tests"], "message": {"content": [
+                {"type": "tool_result", "tool_use_id": run, "content": "2 passed" if allowed else "denied", "is_error": not allowed}]}})
+            send({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": calls["tests"], "content": [{"type": "text", "text": "The login works."}]}]}})
+        send({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": calls["routes"], "content": [{"type": "text", "text": "There are **12** routes."}]}]}})
+        send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Both are at it." if background else "Both came back."}]}})
+        if background:
+            running["later"] = (f"task-tests-{calls['tests']}", calls["tests"])
 
     def ask_permission(tool_name: str, tool_input: dict, desc: str, tid: str, blocked: str = "") -> tuple[bool, dict]:
         nonlocal interrupted
@@ -381,6 +419,8 @@ def main() -> None:
                 list_call("TaskUpdate", {"taskId": "2", "status": "completed"}, {"success": True, "taskId": "2"})
                 list_call("TaskUpdate", {"taskId": "3", "status": "deleted"}, {"success": True, "taskId": "3"})
                 send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Updated."}]}})
+        elif text in ("team", "team later"):
+            team(text == "team later")
         elif text == "ask":
             # AskUserQuestion as 2.1.331 sent it on 2026-12-08 (GN-163): a `can_use_tool`
             # request in Confirm and in Full mode alike; the answers come back in `updatedInput`.
@@ -466,6 +506,19 @@ def main() -> None:
             "modelUsage": {"claude-fake-1": {"contextWindow": 200000, "inputTokens": 3, "costUSD": 0.01},
                            "claude-fake-helper": {"contextWindow": 100000}},
         })
+        if running.get("later"):
+            # The one in the background goes on after the turn; its end wakes the conversation.
+            task, tid = running.pop("later")
+            for _ in range(100):
+                m = read_msg(0.03)
+                if m is None:
+                    return
+                if m is not _EMPTY and mid_turn(m) or task in stopped or (cwd / "go-on").exists():
+                    break
+            ended = "stopped" if task in stopped else "completed"
+            send({"type": "system", "subtype": "task_notification", "task_id": task, "tool_use_id": tid, "status": ended, "output_file": "", "summary": f"The tests: {ended}"})
+            send({"type": "assistant", "message": {"content": [{"type": "text", "text": f"The background one {ended}."}]}})
+            send({"type": "result", "subtype": "success", "session_id": session_id, "result": "done"})
 
 
 if __name__ == "__main__":

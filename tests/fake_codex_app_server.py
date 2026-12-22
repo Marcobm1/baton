@@ -287,6 +287,22 @@ def main() -> None:
                                               "status": "declined"}}})
                     send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": "Edit declined."}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+            elif text == "team":
+                # HX-61: a subagent is a thread of its own on the same connection (Codex's app-server
+                # protocol). Its turn ends before the conversation's.
+                kid, kid_turn = f"kid-{uuid.uuid4().hex[:6]}", "kid-turn"
+                tell = lambda method, thread, **rest: send({"jsonrpc": "2.0", "method": method, "params": {"threadId": thread, **rest}})  # noqa: E731
+                call = {"id": "spawn-1", "type": "collabAgentToolCall", "tool": "spawnAgent", "senderThreadId": thread_id, "receiverThreadIds": [kid],
+                        "prompt": "Look for the routes", "model": "gpt-6-luna", "status": "completed", "agentsStates": {kid: {"status": "running", "message": None}}}
+                tell("item/completed", thread_id, item=call)
+                send({"jsonrpc": "2.0", "method": "thread/started", "params": {"thread": {"id": kid, "source": {"subAgent": {"thread_spawn": {
+                    "parent_thread_id": thread_id, "depth": 1, "agent_nickname": "Scout", "agent_role": "explorer"}}}}}})
+                tell("turn/started", kid, turn={"id": kid_turn})
+                tell("item/completed", kid, item={"id": "c1", "type": "commandExecution", "command": "rg router", "status": "completed", "exitCode": 0, "aggregatedOutput": "12"})
+                tell("item/agentMessage/delta", kid, delta="There are 12 routes.")
+                tell("turn/completed", kid, turn={"id": kid_turn, "status": "completed"})
+                tell("item/agentMessage/delta", thread_id, delta="Scout found 12.")
+                tell("turn/completed", thread_id, turn={"status": "completed"})
             elif text == "env":
                 leaked = sorted(k for k in os.environ
                                 if k.upper().startswith("BATON_") or k.upper() in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"))

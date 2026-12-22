@@ -334,7 +334,8 @@
         <div class="chat-dock-inner">
           <button type="button" class="scroll-bottom" data-scroll-bottom hidden aria-label="{{ t.chat_scroll_bottom }}">{{ icon('down') }}</button>
           <div class="cc-plan" data-plan hidden></div>
-          {% if is_agent %}<div class="cc-goal" data-goal hidden aria-live="polite"></div>{% endif %}
+          {% if is_agent %}<div class="cc-goal" data-goal hidden aria-live="polite"></div>
+          <div class="cc-helpers" data-helpers hidden></div>{% endif %}
           <div class="cc-queue" data-queue hidden aria-live="polite"></div>
           <form class="chat-input composer" data-form>
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
@@ -371,6 +372,7 @@
               </div>
             </div>
             <div id="chat-options" class="chat-options">
+                <button type="button" class="cc-chip" data-more-ways aria-haspopup="menu" aria-expanded="false" title="{{ t.more_ways }}">{{ icon('send') }}<span class="cc-chip-label">{{ t.more_ways }}</span></button>
                 {% if is_agent %}
                 {# TL-20: what is left of this chat's quota; filled by the page from /api/chat-quota. #}
                 <a class="cc-chip cc-quota" href="/quotas" data-quota-chip hidden></a>
@@ -410,7 +412,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
@@ -435,6 +437,8 @@
     {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
+    <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>
   {% if is_agent and can_chat %}

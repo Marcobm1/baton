@@ -1037,6 +1037,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-61: what each subagent of Claude or Codex says and does is apart from the conversation, with a strip, a panel tab and Stop
+- 2026-12-22: HX-60: messages kept for later on every device; what he writes goes into the turn or waits, as he chooses; send and start another; a suggested one; a word before a key goes
+- 2026-12-22: HX-58: the list: put off until a time, several at once, states with words, projects that stay first, a glance, the last ones with Alt, its width
 - 2026-12-22: HX-57: a small model names each new conversation, and again when he asks
 - 2026-12-22: HX-56: the side panel shows Markdown, pages, tables, PDF, notebooks and Office words, and edits a file
 - 2026-12-22: HX-55: a file named in an answer or in the terminal opens in the panel at its line
@@ -1088,6 +1091,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-56: `file_views.py`, `workbench-views.js`, `frame.js`
+- 2026-12-22 (claude-code): HX-55: `chat-files.js`, `menu.js`, `Names.said`
+- 2026-12-22 (claude-code): HX-55: `chat-files.js`, `menu.js`, `Names.said`
 - 2026-12-22 (claude-code): HX-54: `chat_files.py`, `viewer.js`; [all of T3 Code](docs/t3code-parity.md) as a list of pieces
 - 2026-12-22 (claude-code): HX-53: `chat_mentions.py`, menus `@` and `#`, drop and paste in `chat-common.js`
 - 2026-12-22 (claude-code): GN-238: `routes/once.py`, table `sent_forms`

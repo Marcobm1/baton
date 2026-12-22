@@ -43,6 +43,8 @@ class Setting:
 
 SETTINGS: dict[str, Setting] = {
     "chat_names": Setting(True),          # a model names each new conversation
+    "chat_busy": Setting("queue", ("queue", "steer")),       # what he writes while the agent works
+    "chat_suggest": Setting(False),       # a model suggests his next message (it uses quota)
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
 }

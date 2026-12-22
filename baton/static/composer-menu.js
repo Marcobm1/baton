@@ -32,6 +32,8 @@
     ["context", "contexto notas perfil profile notes", "layers", () => window.HuoPanel && {click: () => window.HuoPanel.open("context")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
     ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
+    ["keep", "guardar luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.keep()}],
+    ["kept", "guardados luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.kept()}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],
     ["usage", "uso tokens coste cost gasto", "ranking", () => ({click: () => location.assign("/quotas#usage")})],         // HX-73: what he wrote waits as a draft
     ["usage-limits", "límites limites cuotas quotas", "quotas", () => ({click: () => location.assign("/quotas#limits")})],

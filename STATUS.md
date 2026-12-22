@@ -134,8 +134,8 @@ links:
 
 ## Log
 - 2026-12-22 (claude-code): HX-73: usage.py, usage_history.py, usage_prices.py, usage_page.py, _usage.html, usage.js; docs/usage.md
+- 2026-12-22 (claude-code): HX-61: Subagents each apart in the chat (HX-61)
+- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
 - 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
 - 2026-12-22 (claude-code): HX-57: `chat_titles.py`, `own_settings.py`, the `chats` topic of the shared stream
-- 2026-12-22 (claude-code): HX-56: `file_views.py`, `workbench-views.js`, `frame.js`
-- 2026-12-22 (claude-code): HX-55: `chat-files.js`, `menu.js`, `Names.said`

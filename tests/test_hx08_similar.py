@@ -46,7 +46,7 @@ def _tasks(*rows):
 
 
 def test_titles_match_by_meaning_words_in_both_languages():
-    assert similar.words("Las conversaciones más LARGAS") == {"conver", "largas"}
+    assert similar.words("Las conversaciones más LARGAS") == {"conver", "larga"} and similar.words("textos") == similar.words("texto")
     assert similar.words("Fix the search of articles") == {"fix", "search", "articl"}
     rows = _tasks(("A", "Buscar dentro del texto", False, ()), ("B", "Búsqueda dentro de textos", False, ()),
                   ("C", "Buscar dentro del texto del artículo", True, ()), ("D", "Tema oscuro", False, ()))

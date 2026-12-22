@@ -48,7 +48,8 @@ def finished(archive: str) -> list[Known]:
 
 def words(text: str) -> frozenset[str]:
     plain = "".join(c for c in unicodedata.normalize("NFKD", (text or "").casefold()) if not unicodedata.combining(c))
-    return frozenset(w[:_STEM] for w in re.findall(r"[a-z0-9]+", plain) if (len(w) > 2 or w.isdigit()) and w not in _STOP)
+    return frozenset((w[:-1] if len(w) > 3 and w.endswith("s") else w)[:_STEM] for w in re.findall(r"[a-z0-9]+", plain)
+                     if (len(w) > 2 or w.isdigit()) and w not in _STOP)
 
 
 def _weights(all_words: Iterable[frozenset[str]]) -> dict[str, float]:

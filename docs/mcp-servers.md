@@ -49,9 +49,8 @@ list of what that container may reach (`egress.py`), for that conversation only.
 
 Every tool of these servers asks, in the modes that ask, and "allow in this conversation" is for that one tool.
 
-- **Claude Code** asks by itself, but a folder can have a `.claude/settings.local.json` that allows them, and that file can come with a
-  repository: with it, the tool ran and nobody was asked (seen on 2.1.355). So Huo also gives it an `ask` rule for each server,
-  which wins over any `allow`. In "Auto" the rule goes, because there its own reviewer looks at everything.
+- **Claude Code** gets an `ask` rule for each server, which wins over whatever his own settings allow. In "Auto" the rule goes, because
+  there its own reviewer looks at everything.
 - **Codex** does not ask for a tool that says of itself that it only reads. `default_tools_approval_mode = "prompt"` makes it ask for all.
   Its question comes as `mcpServer/elicitation/request`, which Huo now answers; anything else a server asks for that way is told no.
 - **OpenCode** denies what it is not allowed: `<server>_*` is added as "ask", under every rule of Huo's own.

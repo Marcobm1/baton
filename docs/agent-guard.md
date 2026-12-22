@@ -95,7 +95,8 @@ call as JSON on stdin before running it; exit code 2 with a reason on stderr
 refuses the call. Hooks run in every permission mode, which matters here: Huo
 starts Claude Code with `--dangerously-skip-permissions` and Codex with
 `--dangerously-bypass-approvals-and-sandbox`, so a permission *prompt* would
-never be seen, but a hook still answers.
+never be seen, but a hook still answers. The conversations on this computer have it
+too since 2026-12-22: until then they started without his settings, and so without it.
 
 The hook reads the command the way git will: it splits `&&`, `;`, `|`, looks
 inside `bash -lc '…'`, `powershell -Command "…"` and `cmd /c`, skips git's own

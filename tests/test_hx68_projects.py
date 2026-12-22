@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import httpx
@@ -55,7 +57,7 @@ def place(huo, tmp_path, monkeypatch, his):  # noqa: F811
     root, disk = tmp_path / "code", tmp_path / "github"
     root.mkdir()
     disk.mkdir()
-    his.write_text(his.read_text(encoding="utf-8") + f'[url "file://{disk}/"]\n\tinsteadOf = https://github.com/\n', encoding="utf-8")
+    his.write_text(his.read_text(encoding="utf-8") + f'[url "{disk.as_uri()}/"]\n\tinsteadOf = https://github.com/\n', encoding="utf-8")
     ctx = app.state.ctx
     monkeypatch.setattr(ctx.settings, "local_root", str(root))
     monkeypatch.setattr(ctx.settings, "github_token", "t")
@@ -64,7 +66,7 @@ def place(huo, tmp_path, monkeypatch, his):  # noqa: F811
     ctx.clones.protocol = "file"
     # Git says the folder behind the address; Huo's own check of where a push goes has to see the address.
     named = git_actions._remote_repo
-    monkeypatch.setattr(git_actions, "_remote_repo", lambda url: named(url.replace(f"file://{disk}/", "https://github.com/")))
+    monkeypatch.setattr(git_actions, "_remote_repo", lambda url: named(url.replace(f"{disk.as_uri()}/", "https://github.com/")))
     app.state.hub = Hub(disk).use(monkeypatch)
     return app, client, headers, root, disk
 
@@ -210,11 +212,11 @@ def test_a_clone_that_fails_or_is_cancelled_leaves_nothing(place, monkeypatch, t
     failed = cloned(client, clone("ana/none").json()["id"])
     assert failed["state"] == "failed" and failed["error"] and list(root.iterdir()) == []
     # A git that never ends, until he cancels it.
-    slow = tmp_path / "bin"
-    slow.mkdir()
-    (slow / "git").write_text('#!/bin/sh\nfor last; do :; done\nmkdir -p "$last/.git"\nprintf "Receiving objects:  42%% (42/100), 3.10 MiB | 1 MiB/s\\r" >&2\nsleep 60\n', encoding="utf-8")
-    (slow / "git").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{slow}{os.pathsep}{os.environ['PATH']}")
+    slow = tmp_path / "slow_git.py"
+    slow.write_text("import pathlib, sys, time\npathlib.Path(sys.argv[1], '.git').mkdir(parents=True)\n"
+                    "sys.stderr.write('Receiving objects:  42% (42/100), 3.10 MiB | 1 MiB/s\\r')\nsys.stderr.flush()\ntime.sleep(60)\n", encoding="utf-8")
+    real = subprocess.Popen
+    monkeypatch.setattr(subprocess, "Popen", lambda args, *a, **k: real([sys.executable, str(slow), args[-1]] if args[0] == "git" and "clone" in args else args, *a, **k))
     one = clone("ana/web").json()
     now = lambda: next(c for c in client.get(NEW + "/clones").json()["clones"] if c["id"] == one["id"])  # noqa: E731
     _wait(lambda: now()["percent"] == 42)

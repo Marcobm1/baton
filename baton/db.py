@@ -237,6 +237,25 @@ _SCHEMA_SQL = (
         finished_at REAL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_learn_sessions_day ON learn_sessions(day)",
+    # LE-24: the helper on a part's page (learn_help.py): what he asked, from where, and the reply.
+    """CREATE TABLE IF NOT EXISTS learn_help (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        part TEXT NOT NULL,
+        section TEXT NOT NULL,
+        check_id TEXT NOT NULL,
+        picked TEXT NOT NULL,
+        question TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        answer TEXT NOT NULL,
+        quote TEXT NOT NULL,
+        quote_at TEXT NOT NULL,
+        ask TEXT NOT NULL,
+        model TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_help_part ON learn_help(subject, topic, part)",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,

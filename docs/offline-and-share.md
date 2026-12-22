@@ -1,4 +1,4 @@
-# "Can't reach Huo" page and the Android share target (GN-118, 2026-12-04)
+# "Can't reach Huo" page and what other apps share (GN-118, HX-85)
 
 Two small things for the installed app on the phone. Idea from the
 [Orca and T3 Code review](orca-t3code-review-2.md#accepted-gn-107-to-gn-121); neither tool has a PWA
@@ -22,39 +22,43 @@ How it works:
   that throws, or answers 502/503/504 **without** the `X-Huo` header, it returns the offline page. A gateway
   error from a proxy in front of Huo counts as "can't reach"; Huo's own 502/503 pages carry `X-Huo: 1`
   (middleware `mark_huo` in `web.py`) and are shown as they are. Everything else (API calls, event streams,
-  files, form posts) is never touched.
+  files, form posts) is never touched, but for what another app shares (below).
 - **It never stores anything.** The offline page is a string inside the worker, built by `pwa.offline_document`
   from the translations and the title (HTML-escaped). There is no Cache API use at all, and on activation it
   deletes any cache that might exist. A cached copy of a task or a chat would be a stale and private copy
   sitting on the phone; the alternative (an app-shell cache that opens offline) was left out for that reason.
 
-## The Android share target
+## What other apps share (HX-85)
 
-The manifest has a `share_target`: `GET /share` with `title`, `text` and `url`. Once the app is installed,
-Chrome on Android lists it in the share sheet. Share a page, a message or some selected text and New task
-opens with the form filled in and a line "Shared from another app. Read it before sending".
+The installed app is in the share sheet of Android, and in Windows' and ChromeOS's with Chrome or Edge, for words, addresses,
+pictures and files. What is shared opens a new conversation with all of it in the message, in the project he chooses there as
+always, and a line: "Shared from another app. Read it before you send it." From that line it can go to **another
+conversation**, which he picks in the list itself, with its search; or be **a task**, when it is only words. iOS has no such thing for a web app.
 
-- `pwa.shared_draft` makes the draft: the shared title becomes the task name; the text and the address
-  (added when Android did not already put it in the text) become the details. With no title, the first line of
-  the text names the task (80 characters). Control characters are dropped, the title is cut at 200 and the
-  details at 5000, the form's own limits.
-- It is a **GET** because a share target cannot send Huo's form token. That is safe because `/share` only
-  fills a form: nothing is created until the owner presses send, which needs the token as always. The form
-  is rendered by `/share` itself instead of redirecting, so a long shared text does not have to fit in a
-  second address.
-- Shared text comes from other apps and pages, so it is **untrusted**. It is escaped in the page and it
-  reaches an agent only after the owner has read it and sent it.
-- Signed out: the login redirect keeps the address (`/login?next=/share?...`), so the share survives it.
-- Desktop browsers ignore `share_target`; use New task as usual. iOS does not support it.
+- The manifest's `share_target` is a **POST** of a form with files. The browser sends it by itself, without Huo's token, so it
+  never gets to Huo: the service worker (`baton/pwa.py`) takes it, keeps it **in memory**, and sends the page to
+  `/chat?shared=1`, which asks for it (`static/chat-shared.js`) and gets it once. From there each file goes as anything he
+  attaches: with the token, the composer's limits and their messages. Nothing is written on the phone, not even in the browser's cache.
+- The worker lives a few minutes for it, enough to sign in or for the PC to wake up. If it is gone, or there was no worker, the
+  page says to share it again. `POST /share` on the server reads nothing and says the same.
+- It is **untrusted**: another app, or a page that sends that form, decides what is in it. It only fills the box. The words pass
+  through `POST /api/shared-words`, which takes out the characters nobody sees (`prompt_links`) and says how many there were.
+- To another conversation: the message is kept as "for later" (`chat_stash.py`) and the other page takes it (`#take=<id>`); what
+  he was writing there stays above. Escape leaves it where it was.
+- `/share?title=…&text=…&url=…` (GET) is New task filled in, "As a task", and what an app installed before this still opens:
+  Chrome takes some days to read a new manifest. `pwa.shared_draft` makes the title (80 characters of the first line
+  without one) and the details, with the form's limits. Signing in on the way keeps the address.
 
-The drafts of [GN-107](drafts.md) leave a form the server filled in alone, so a share is never replaced by
-an old saved draft.
+A message that a link brings (`/chat?prompt=…`) starts a conversation too: it went into the last one that was open, and without
+an agent in the address it was lost on the way to the last agent he had used.
 
 ## Check
 
 - `tests/test_gn118_offline_share.py`: the draft rules, the manifest, `/share` (prefilled, escaped, login
   round trip, nothing created), the worker (public, no storage calls, only navigations, localised and escaped
   page), `X-Huo`, registration, the strings.
+- `tests/test_hx85_share.py`: the manifest, the server's side, and in real Chromium a form with files that the worker takes, to
+  a new conversation, to another one and to a task.
 - `tests/test_offline_browser.py` (opt-in, `BATON_VISUAL_SMOKE=1`): real Chromium installs the worker, Huo
   stops, opening a page shows the offline page (fits 390 px, `caches.keys()` is empty), and when Huo returns
   on the same port the page reloads by itself.

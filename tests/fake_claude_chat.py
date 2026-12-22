@@ -63,7 +63,7 @@ def main() -> None:
     ap.add_argument("--permission-mode", default="manual")
     ap.add_argument("--permission-prompt-tool", default="stdio")
     ap.add_argument("--strict-mcp-config", action="store_true")
-    ap.add_argument("--setting-sources", default="local")
+    ap.add_argument("--setting-sources", default="user")
     ap.add_argument("--disallowedTools", default="")
     ap.add_argument("--append-system-prompt", default="")
     ap.add_argument("--model", default="claude-sonnet-4-6")
@@ -157,7 +157,7 @@ def main() -> None:
     running: dict = {}
     stopped: set = set()
     mcp_servers: dict = {}
-    always_ask: list = []           # HX-69: the servers whose tools ask, whatever the settings of the folder allow
+    always_ask: list = []           # HX-69: the servers whose tools ask, whatever his settings allow
 
     def team(background: bool) -> None:
         """HX-61: two subagents at once, as the CLI tells of them (the types of its SDK, 0.3.355)."""

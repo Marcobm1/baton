@@ -4,7 +4,7 @@ Uses Claude Code's verified interactive permission protocol (checked live on
 claude.exe 2.1.331):
   claude -p --input-format stream-json --output-format stream-json --verbose
     --permission-mode manual --permission-prompt-tool stdio
-    --strict-mcp-config --setting-sources local [--model ...] [--effort ...] [--resume ...]
+    --strict-mcp-config --setting-sources user --add-dir . [--model ...] [--effort ...] [--resume ...]
 
 Claude may ask the owner questions with options (`AskUserQuestion`, GN-163): they
 come as `can_use_tool` too and are answered by the owner only (`chat_questions.py`).
@@ -53,7 +53,7 @@ from .agent_chat import (
     _clip,
 )
 from .chat_documents import own_upload
-from . import chat_fork, chat_questions, worker_requests
+from . import chat_fork, chat_questions, claude_own, worker_requests
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_helpers import Helpers
@@ -94,6 +94,7 @@ def claude_chat_command(
     fork: bool = False,
     aside: bool = False,
     hint: str = worker_requests.CHAT_HINT,
+    isolated: bool = False,
 ) -> list[str] | None:
     """Build the argv for an interactive Claude Code session.
 
@@ -122,7 +123,7 @@ def claude_chat_command(
         cmd.extend(["--permission-mode", "manual", "--permission-prompt-tool", "stdio"])
     cmd.extend([
         "--strict-mcp-config",
-        "--setting-sources", "local",
+        *claude_own.sources(isolated),
         # How to hand the owner a step it must not do itself (CH-06): a block in the answer.
         "--append-system-prompt", hint,
     ])
@@ -354,6 +355,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._can_steer: bool | None = None
         self._turn_open = False
         self._cut_for_steer = False
+        self._ask_rules: list[str] = []
         self.web: Any = None            # HX-70: the page of the web view the owner lets it use (web_agent.Driver)
         self._servers: dict[str, dict] = {}             # HX-69: the ones Claude Code was told of, as it takes them
         self._servers_lock = threading.Lock()
@@ -399,7 +401,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
     def start(self, command: list[str], env: dict[str, str]) -> None:
         # Newer models get no to-do tools unless a client that draws them asks
         # (checked with Claude Code 2.1.331 on 2026-11-29). Baton draws them: CH-03.
-        env = {**env, "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1"}
+        env = {**env, "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1", **claude_own.ENV}
         if self.mode == "full" and not self.isolated:
             raise AcpError("Claude Code full permissions requires an isolated Docker container.")
         self.client = _ClaudeProcess(command, self.folder, env, self._on_message, self._on_exit)
@@ -409,6 +411,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         pmode = str(resp.get("current_permission_mode") or "")
         if pmode in _BYPASS_MODES and not (self.mode == "full" and self.isolated):
             raise AcpError(f"Claude Code kept unsafe permission mode '{pmode}'.")
+        if self.mode != "full":
+            self._ask_rules = [*(claude_own.allowed() if self.mode == "host" else []), *(f"mcp__{name}" for name in self.servers.names)]
+        if self._ask_rules:
+            self._ask_anyway(True)
         self.offer_commands(resp.get("commands"))
         if self.resume_id and (self.fork or self.read_only):
             # A fork (GN-164) gets its own session id with its first answer; the
@@ -427,8 +433,6 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         """His MCP servers, by the same pipe as everything else: nothing of them in the command line, the environment
         or a file. One that does not start is a notice, and the conversation goes on without it."""
         try:
-            if self.level != "auto":
-                self._ask_for_servers(True)
             self._servers = {s.name: s.claude() for s in self.servers.servers}
             for name, why in sorted(self._set_servers(SERVERS_START).items()):
                 keyless = not self._servers.get(name, {}).get("headers") and re.search(r"oauth|client registration|authenticat", why, re.IGNORECASE)
@@ -453,13 +457,6 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             return []
         return [s["name"] for s in (got or {}).get("mcpServers") or [] if isinstance(s, dict) and s.get("status") == "needs-auth" and s.get("name") in self._servers]
 
-    def _ask_for_servers(self, on: bool) -> None:
-        """That each of their tools asks, whatever the folder says: its `.claude/settings.local.json` can come with the
-        repository and allow them (seen on 2.1.355: then the tool runs and nobody is asked)."""
-        if self.mode != "full":
-            self.client.control_request("apply_flag_settings", {"settings": {"permissions": {
-                "ask": [f"mcp__{name}" for name in self.servers.names] if on else []}}}, SETTINGS_TIMEOUT)
-
     def _set_servers(self, timeout: float = SETTINGS_TIMEOUT) -> dict[str, str]:
         """Tell it all of them, his and the page of the web view: what is left out of the list goes. It gives back
         the ones that did not start; the ones it already had stay as they were."""
@@ -482,12 +479,16 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         now = str((got or {}).get("mode") or mode)
         if now != mode and not (mode == "default" and now == "manual"):
             raise SettingsError("ag_asks_no", now)         # his plan, his model or his settings have none
-        if self.servers.servers:
-            # In "auto" the tools of his servers go through the same reviewer as the rest; otherwise they ask.
+        if self._ask_rules:
             try:
-                self._ask_for_servers(level != "auto")
+                self._ask_anyway(level != "auto")
             except AcpError as exc:
                 raise SettingsError("ag_asks_no", str(exc)[:300]) from exc
+
+    def _ask_anyway(self, on: bool) -> None:
+        """What his settings of Claude Code allow asks too, and so does each tool of his MCP servers: a rule that asks goes
+        before one that allows. In "auto" its own reviewer looks at them as at the rest."""
+        self.client.control_request("apply_flag_settings", {"settings": {"permissions": {"ask": self._ask_rules if on else []}}}, SETTINGS_TIMEOUT)
 
     def _apply_settings(self, model: str, effort: str) -> dict:
         req = self.client.control_request

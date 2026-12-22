@@ -1033,6 +1033,16 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - `data-key-title="terminal"` on a button writes its shortcut in its title; `data-key-text` writes only the keys.
 - The setting `chat_enter`: with "line", Enter starts a line and Ctrl+Enter sends.
 
+## HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer
+
+- A session cookie is `v4.<gen>.<first>.<exp>.<device>.<nonce>.<sig>`. **Ask `ctx.read_session(request)`, never `read_session_token` alone**: it also
+  refuses the devices that were signed out (`baton/devices.py`) and notes their last use.
+- To sign a browser in use `routes/auth.sign_in`, which puts it on the list too.
+- `/pair` is public like `/login`, with the same limit; its page needs `Referrer-Policy: same-origin`, because with `no-referrer` a browser
+  sends `Origin: null` in the form and `check_origin` refuses it.
+- `baton/reach.py` asks the `tailscale` program at most once a minute; tests replace `reach.program`.
+- `baton/qr.py` draws any short text (`qr.svg(text, label)`), up to 213 bytes.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -65,9 +65,9 @@ def _session_cookies(response) -> list[str]:
 
 def test_token_carries_its_first_sign_in_and_is_capped_at_180_days():
     tok = auth.make_session_token(KEY, generation=2, now=1000)
-    assert tok.startswith("v3.2.1000.")
+    assert tok.startswith("v4.2.1000.")
     session = auth.read_session_token(tok, KEY, generation=2, now=1001)
-    assert session == auth.Session(generation=2, issued=1000, expires=1000 + auth.SESSION_MAX_AGE)
+    assert session == auth.Session(generation=2, issued=1000, expires=1000 + auth.SESSION_MAX_AGE, device=session.device)
     # A token made 170 days after the first sign-in ends at day 180, not day 200.
     late = auth.make_session_token(KEY, now=1000 + 170 * DAY, issued=1000)
     assert auth.read_session_token(late, KEY, now=1000 + 171 * DAY).expires == 1000 + 180 * DAY
@@ -82,7 +82,7 @@ def test_v2_tokens_still_work_and_date_their_first_sign_in_from_the_end():
     key = hmac.new(KEY.encode(), b"baton-session-v1", hashlib.sha256).digest()
     old = f"{payload}.{hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()}"
     session = auth.read_session_token(old, KEY, now=2000)
-    assert session == auth.Session(generation=0, issued=1000, expires=1000 + auth.SESSION_MAX_AGE)
+    assert session == auth.Session(generation=0, issued=1000, expires=1000 + auth.SESSION_MAX_AGE, device=session.device)
 
 
 def test_twenty_days_left_is_not_renewed():
@@ -92,11 +92,11 @@ def test_twenty_days_left_is_not_renewed():
 
 def test_ten_days_left_gets_a_new_token_that_verifies():
     now = 1000 + 20 * DAY
-    session = auth.Session(generation=3, issued=1000, expires=1000 + 30 * DAY)
+    session = auth.Session(generation=3, issued=1000, expires=1000 + 30 * DAY, device="abc")
     token, max_age = auth.renew_session_token(session, KEY, now=now)
     assert max_age == 30 * DAY
     renewed = auth.read_session_token(token, KEY, generation=3, now=now)
-    assert renewed == auth.Session(generation=3, issued=1000, expires=now + 30 * DAY)
+    assert renewed == auth.Session(generation=3, issued=1000, expires=now + 30 * DAY, device=session.device)
 
 
 def test_no_renewal_past_180_days_from_the_first_sign_in():

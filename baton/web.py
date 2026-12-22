@@ -39,6 +39,7 @@ from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, 
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
+from .devices import Devices
 from .docker_watch import DockerWatch
 from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
@@ -50,7 +51,6 @@ from .auth import (
     LoginRateLimiter,
     SessionGeneration,
     push_seal,
-    read_session_token,
     renew_session_token,
     safe_next_path,
     stable_token,
@@ -71,6 +71,7 @@ from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
 from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
+from .reach import Reach
 from .routes import AppContext, register_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import agent_tools as agent_tools_routes
@@ -498,6 +499,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # GN-205: Bearer tokens that may only GET the four status endpoints.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = strings(settings.lang, settings.title)
+    devices = Devices(settings.data_dir)
+    devices.on_end = notifier.push.end_session
 
     templates.env.globals.update(
         t=t, title=settings.title, version=__version__, lang=settings.lang, csrf=csrf_token,
@@ -666,6 +669,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         templates=templates,
         t=t,
         speak=speak,
+        devices=devices,
+        reach=Reach(settings.public_url, 0),
         shortcuts=shortcuts,
         csrf_token=csrf_token,
         login_csrf=login_csrf,
@@ -930,8 +935,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             return await call_next(request)
         if path == "/login" and request.method in ("GET", "HEAD", "POST"):
             return await call_next(request)
-        session = read_session_token(request.cookies.get(COOKIE_NAME), access_key,
-                                     generation=session_generation.value)
+        if path == "/pair" and request.method in ("GET", "HEAD", "POST"):        # HX-77: it asks for a code of its own
+            return await call_next(request)
+        session = ctx.read_session(request)
         if session is not None:
             response = await call_next(request)
             # TL-06: a used cookie with under 15 days left gets a fresh one (same

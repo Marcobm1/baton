@@ -859,7 +859,7 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: var(-
 .login-card p { margin: 0; }
 /* TL-01: the page a refused action answers a browser with (error.html). */
 .error-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.login-form { display: grid; gap: .6rem; margin-top: .2rem; }
+.login-form { display: grid; gap: .6rem; margin-top: .2rem; } .login-form .btn { justify-content: center; }
 .login-form label { font-size: var(--fs-md); color: var(--muted); font-weight: 500; }
 .login-form input[type="password"] { width: 100%; padding: .55rem .7rem; border-radius: var(--radius-sm);
   border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; }

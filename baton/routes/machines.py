@@ -220,8 +220,9 @@ async def sign_out_all(request: Request, csrf: str = Form(""), ctx: AppContext =
         raise HTTPException(404, "Sign-in is off: there are no sessions to end.")
     session = ctx.read_session(request)
     await asyncio.to_thread(ctx.sessions.bump)
+    await asyncio.to_thread(ctx.devices.end_others, session.device if session else "")
     response = RedirectResponse("/settings?signedout=1#sessions", status_code=303)
-    ctx.set_session_cookie(request, response, issued=session.issued if session else None)
+    ctx.set_session_cookie(request, response, issued=session.issued if session else None, device=session.device if session else "")
     return response
 
 

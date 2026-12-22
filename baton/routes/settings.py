@@ -36,7 +36,7 @@ _ROWS = (
     ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-still", "look", "st_look_still", ""),
     ("agents", "agents", "agv_title", ""),
     ("own-notices", "notices", "own_push", "own_push_hint"), ("notify", "notices", "ntf_title", "ntf_quiet_hours"),
-    ("sessions", "access", "so_title", "so_hint"), ("api-tokens", "access", "apitok_title", "apitok_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),
+    ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),
     ("disk", "storage", "st_disk", ""), ("worktrees", "storage", "wt_title", "wt_hint"), ("compact", "storage", "st_compact", "st_compact_hint"),
     ("self-update", "updates", "update_title", ""), ("brought", "updates", "st_brought", ""), ("licences", "updates", "st_licences", ""),
     ("day", "diagnostics", "st_day", ""), ("programs", "diagnostics", "st_programs", "st_programs_top"), ("log", "diagnostics", "st_log", "st_log_find"),
@@ -109,11 +109,12 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         places_max=places.MAX_PLACES,
         places_notice={"saved": t["pl_saved"], "invalid": t["pl_invalid"]}.get(ask.get("places", ""), ""),
         auth_enabled=ctx.auth_enabled,
+        signed_in=ctx.devices.list(session.device if (session := ctx.read_session(request) if ctx.auth_enabled else None) else ""),
         signed_out_notice=t["so_done"] if ask.get("signedout") == "1" else "",
         api_tokens=tokens, api_token_created=api_token_created, api_token_error=api_token_error,
         api_token_revoked=ask.get("token") == "revoked",
         shortcuts=ctx.shortcuts.page(), shortcut_groups=[(group, t[f"keys_group_{group}"]) for group in keys.GROUPS],
-        words={key: t[key] for key in t if key.startswith("stj_")},
+        words={key: t[key] for key in t if key.startswith(("stj_", "dvj_"))},
     )
 
 

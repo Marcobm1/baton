@@ -40,7 +40,8 @@ async def push_add(request: Request, ctx: AppContext = CTX):
     try:
         device = await asyncio.to_thread(
             push.add, body.get("subscription"), agent=request.headers.get("user-agent", ""),
-            every=every if isinstance(every, bool) else None, issued=session.issued if session else 0)
+            every=every if isinstance(every, bool) else None, issued=session.issued if session else 0,
+            session=session.device if session else "")
     except ValueError:
         raise HTTPException(400, ctx.t["own_push_refused"]) from None
     return JSONResponse({"device": device}, headers=PRIVATE)

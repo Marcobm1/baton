@@ -327,18 +327,28 @@
       </p>
     </section>
     {% endif %}
-    <section class="set-row" id="sessions" aria-labelledby="sessions-title">
-      <div class="set-text">
-        <h4 id="sessions-title">{{ t.so_title }}</h4>
-        <p>{{ t.so_hint if auth_enabled else t.so_off }}</p>
-        {% if signed_out_notice %}<p class="mach-ok" role="status">{{ signed_out_notice }}</p>{% endif %}
-      </div>
+    {# HX-77: devices.js draws the QR code and the address, renames a device and signs it out. #}
+    <section class="set-row is-wide st-devices" id="sessions" aria-labelledby="sessions-title" data-devices data-auth="{{ '1' if auth_enabled else '' }}">
+      <div class="st-row-head"><h4 id="sessions-title">{{ t.so_title }}</h4>
+        <button type="button" class="btn small" data-device-add hidden>{{ icon('plus') }}{{ t.dv_add }}</button></div>
+      <p>{{ t.dv_hint if auth_enabled else t.so_off }}</p>
+      {% if signed_out_notice %}<p class="mach-ok" role="status">{{ signed_out_notice }}</p>{% endif %}
+      <div class="dv-offer" data-device-offer hidden></div>
       {% if auth_enabled %}
-      <form method="post" action="/machines/sign-out-all" class="set-control" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">
+      <ul data-device-list>
+        {% for one in signed_in %}
+        <li data-device="{{ one.id }}"><span class="dv-name">{{ one.name }}{% if one.mine %} <small>{{ t.dv_mine }}</small>{% endif %}</span><span class="muted">{{ one.seen|when }}</span></li>
+        {% endfor %}
+      </ul>
+      <form method="post" action="/machines/sign-out-all" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button type="submit" class="btn ghost small">{{ t.so_button }}</button>
       </form>
       {% endif %}
+    </section>
+    <section class="set-row" id="reach" aria-labelledby="reach-title" data-reach hidden>
+      <div class="set-text"><h4 id="reach-title">{{ t.dv_reach }}</h4><p data-reach-line role="status">{{ t.st_measuring }}</p></div>
+      <div class="set-control" data-reach-acts></div>
     </section>
     <section class="set-row is-wide" id="api-tokens" aria-labelledby="api-tokens-title">
       <h4 id="api-tokens-title">{{ t.apitok_title }}</h4>
@@ -557,4 +567,5 @@
 <script id="st-strings" type="application/json">{{ words|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 <script src="/static/settings.js?v={{ css_v }}" defer></script>
+<script src="/static/devices.js?v={{ css_v }}" defer></script>
 {% endblock %}

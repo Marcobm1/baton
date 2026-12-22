@@ -199,6 +199,8 @@ function setup(tools, signal) {
     const refused = !cancelled && choice && choice.reason ? hint(choice) : "";
     drag = null;
     cancelAnimationFrame(current.frame);
+    // Now, and not in reset(): after a saved move the list is replaced and reset() never runs.
+    document.body.classList.remove("queue-dragging");
     if (cancelled || !choice || choice.same || choice.reason) {
       if (refused) error.textContent = refused;
       reset(!reduced);

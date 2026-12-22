@@ -17,7 +17,8 @@ pytestmark = pytest.mark.skipif(
 )
 
 ARTIFACTS = Path(__file__).resolve().parents[1] / ".baton-artifacts"
-BUTTONS = 'button, [role="button"], a.btn, input:is([type="button"], [type="submit"], [type="reset"])'
+# Not the marks of a long chat (HX-46): a line each, with its words only for a screen reader.
+BUTTONS = 'button:not(.chat-marks button), [role="button"], a.btn, input:is([type="button"], [type="submit"], [type="reset"])'
 
 # Sample computed CSS colors, including color-mix(), in sRGB. Compare the
 # foreground and background after compositing translucent fills and opacity.

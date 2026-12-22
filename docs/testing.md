@@ -125,8 +125,12 @@ update check was the only place they ran. The `browser` job in
 Playwright expects, and then every test file that mentions Playwright or
 Chromium. It sets `BATON_REQUIRE_BROWSER=1`: `tests/conftest.py` then turns a
 "no Playwright/Chromium" skip into a failure, so the job cannot go green
-without running them. Opt-in checks (`BATON_VISUAL_SMOKE=1`) stay skipped
-there, as on Huo.
+without running them. 
+
+It sets `BATON_VISUAL_SMOKE=1` too since GN-237. GN-212 left those rendered checks (217) for whoever asked for
+them, as they still are on Huo's own update check; nobody did, and nine of them no longer matched the page. Two rules they taught on the
+way: a rendered check of the timer turns the event stream off (`window.EventSource = undefined`; with it the page asks
+every 45 s), and one that types in a terminal gives it a short prompt (`HOME`).
 
 To run them like CI on your PC: `BATON_REQUIRE_BROWSER=1 pytest -q tests/test_task_search.py`.
 Never run a bare `pytest -q` in the foreground of an agent's terminal while

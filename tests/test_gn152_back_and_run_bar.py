@@ -156,7 +156,9 @@ def test_run_bar_two_step_stop(phone):
     page.wait_for_timeout(300)
     assert posts == ["POST"]
 
-    # The link drops: the bar says so and offers Retry.
+    # The link drops: the bar says so and offers Retry. (The real answer to Stop comes back to this page.)
+    page.goto(base + "/tasks/t1")
+    expect(bar).to_be_visible()
     page.evaluate("document.querySelector('[data-conn-status]').dataset.state = 'error'")
     expect(bar.locator("[data-run-lost]")).to_be_visible()
     expect(bar.locator("[data-run-retry]")).to_be_visible()

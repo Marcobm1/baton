@@ -251,6 +251,8 @@ def test_xterm_is_the_published_file_and_the_texts_match():
 def test_he_types_leaves_and_comes_back(chromium, tmp_path, monkeypatch, width):  # noqa: F811
     from test_chat_layout_browser import chat_site
     browser, expect = chromium
+    # A short prompt: bash repaints a wrapped one when the window changes size, over the line above it.
+    monkeypatch.setenv("HOME", str(tmp_path))
     app = _app(tmp_path, monkeypatch, access_key="k-1")
     with chat_site(app) as base:
         context = browser.new_context(viewport={"width": width, "height": 820}, has_touch=width < 600, is_mobile=width < 600)

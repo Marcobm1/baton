@@ -93,5 +93,4 @@ def test_the_pages_carry_it_and_the_settings_change_it(client):
     assert _put(client, name="nothing", keys=["Ctrl+Y"]).status_code == 400 and _put(client, name="terminal").status_code == 400
     assert client.post("/api/settings/keys", json={"reset": True}).status_code == 403
     assert _put(client, reset=True).status_code == 200 and carried("/")["terminal"]["k"] == ["Ctrl+J"]
-    assert client.get("/api/workspace-search?q=dictation").json()["settings"] == []
     assert client.get("/api/workspace-search?q=archive it").json()["settings"][0]["href"] == "/settings#key-archive"

@@ -45,6 +45,35 @@ a few minutes, go point by point, give no corrected code and ignore the pasted l
 Optional `terms` on a check block, validated like quiz `terms`, so a missed check brings its terms to review
 ([why](learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
 
+## LE-21
+
+A part of 30 to 40 minutes is one step today: "Continue" says "part 1 of 4 · about 40 min". Its sections (`##`) are
+already 5 minutes in the middle (`PartRenderer.outline` gives ids, titles and length). Show the part as those steps:
+the reading outline with the minutes and a mark for each section read, "Continue" with the section and its minutes
+("El mecanismo · unos 10 min"), and under each section's check a quiet "Leave it here" that keeps the place and goes home.
+The content format does not change and the stop at the end of the part stays.
+
+Check: tests for the marks, for a part edited meanwhile (a section that is gone or new) and for a part with no `##`;
+a browser test at 320, 380 and 1280 px. A section read never counts as demonstrated.
+
+## LE-22
+
+A fence such as `python check` with starter code he edits, a Run button and tests he does not see: they run in the same
+sandbox as LE-07 and answer which one failed and with what values. It changes two rules of LE-07 that must be decided
+first and written in [learning.md](learning.md#runnable-python-blocks-le-07-2026-12-13): the page would send code (his own,
+to the container with no network), and the tests live in the content but must never reach the page before he passes.
+Hints by steps (a nudge, the approach, the line) belong to the same block.
+
+Check: the tests' text is in no response before a pass; the limits of LE-07 hold with his code; works on a phone keyboard.
+
+## LE-23
+
+A card right five times in a row leaves the queue 62 days after its miss (1 + 3 + 7 + 16 + 35) and is never asked again. For
+something he wants to keep for years that is short: in the study with the longest tests, the best gap was 5 to 10 % of the
+time until the test ([Cepeda et al. 2008](https://doi.org/10.1111/j.1467-9280.2008.02209.x)), so one to three months for a year or more.
+Proposed: boxes of 90 and 180 days, and learned cards re-enter at 90. Cost: about two more reviews per card in a year.
+He set the current steps, so he decides. FSRS stays for later: it needs hundreds of reviews to fit.
+
 ## GN-229
 
 Seen on Marco's Huo on 2026-12-20: the badge says "Needs you: 40" and `GET /api/needs` lists 40 `<id>:pr` keys going back

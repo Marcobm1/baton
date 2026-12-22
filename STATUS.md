@@ -19,8 +19,8 @@ links:
 
 ## Done recently
 - 2026-12-22: HX-76: a chat cut by an update or a power cut goes on by itself; Huo no longer restarts under a chat at work
+- 2026-12-22: LE-20: Learn starts with today's session: five questions in about five minutes, with an end, "I don't know", and where to read each answer
 - 2026-12-22: HX-74: each agent says its version and updates with a press, and its models are chosen, starred or added by hand
-- 2026-12-22: HX-60: messages kept for later on every device; what he writes goes into the turn or waits, as he chooses; send and start another; a suggested one; a word before a key goes
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -75,6 +75,12 @@ links:
 - [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
   [Checks](docs/task-notes.md#le-11)
   Recommended: claude-code, sonnet, medium
+- [ ] [LE-21] Read a part by sections: each one a step with its minutes, and an honest place to stop (after: LE-20)
+  [Checks](docs/task-notes.md#le-21)
+- [ ] [LE-22] Python blocks he edits, checked by hidden tests (after: LE-07)
+  [Checks](docs/task-notes.md#le-22)
+- [ ] [LE-23] (Marco) Decide: after 35 days a card leaves the review for ever; add boxes of 90 and 180 days (after: LE-09)
+  [Checks](docs/task-notes.md#le-23)
 ### Team collaboration (TC)
 - [ ] [TC-15] Add execution dashboard (after: TC-10, TC-02)
   [Plan](docs/team-roadmap.md)
@@ -134,8 +140,8 @@ links:
 
 ## Log
 - 2026-12-22 (claude-code): HX-76: chat_kept.py keeps what each chat is in the middle of; chat_revive.py opens one again; settings to go on after a limit and to compact.
+- 2026-12-22 (claude-code): LE-20: `learn_session.py`, `routes/learn_session.py`, table `learn_sessions`, column `learn_answers.session`; tasks LE-21 to LE-23
 - 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
 - 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
 - 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
-- 2026-12-22 (claude-code): HX-57: `chat_titles.py`, `own_settings.py`, the `chats` topic of the shared stream

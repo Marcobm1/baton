@@ -41,9 +41,9 @@ RESOURCES_FILE = "resources.yml"
 PAPER_KINDS = ("technical", "policy")
 PAPER_STATUSES = ("read", "reading", "pending")
 LIBRARY_PRIORITIES = ("high", "medium", "low")
-# /learn/library/... and /learn/review are pages of their own; a subject folder with
-# one of these names would be hidden behind them (LE-03).
-RESERVED_SUBJECTS = ("library", "review")
+# /learn/library/..., /learn/review and /learn/session are pages of their own; a subject
+# folder with one of these names would be hidden behind them (LE-03).
+RESERVED_SUBJECTS = ("library", "review", "session")
 
 # [[target]] or [[target|shown text]]; inside a Markdown table the pipe is written \|.
 # The shown text is inline Markdown and may hold single brackets, as in

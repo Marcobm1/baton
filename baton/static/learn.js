@@ -324,6 +324,41 @@
     });
   }
 
+  // --- today's session (LE-20) -----------------------------------------------------------
+
+  // Keys while the focus is inside the question: 1 to 9 choose an option, Enter checks it
+  // (the form's own behaviour) and, once graded, goes on. On a term, Enter turns the card
+  // over and 1 or 2 marks it. Without scripts it is a plain form.
+  function setupSession() {
+    var page = document.querySelector("[data-learn-session]");
+    var card = page && page.querySelector(".learn-check");
+    if (!card) return;
+    var back = card.querySelector("details");
+    var options = card.querySelectorAll('input[name="choice"], .learn-card-marks button');
+    var next = card.querySelector("[data-learn-next]");
+    var verdict = card.querySelector(".learn-verdict");
+    if (options.length) page.classList.add("has-keys");
+    if (verdict) {
+      verdict.focus({ preventScroll: true });
+      var box = verdict.getBoundingClientRect();
+      if (box.bottom > window.innerHeight * 0.75) verdict.scrollIntoView({ block: "center" });
+    } else {
+      card.setAttribute("tabindex", "-1");
+      card.focus({ preventScroll: true });
+    }
+    card.addEventListener("keydown", function (event) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (/^[1-9]$/.test(event.key) && options[event.key - 1] && (!back || back.open)) {
+        event.preventDefault();
+        options[event.key - 1].focus();
+        options[event.key - 1].click();
+      } else if (event.key === "Enter" && !event.target.closest("a, button, summary, input")) {
+        if (next) next.click();
+        else if (back) back.open = true;
+      }
+    });
+  }
+
   // --- checks (LE-04) ------------------------------------------------------------------
 
   function setupChecks() {
@@ -973,6 +1008,7 @@
 
   setupTerms();
   setupChecks();
+  setupSession();
   setupFilter();
   setupWidgets();
   setupAnswers();

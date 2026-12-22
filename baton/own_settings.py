@@ -56,6 +56,12 @@ SETTINGS: dict[str, Setting] = {
     "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
+    # HX-90: the copies of the conversations that go by themselves (`copy_rules.py`). Each apart, and none until he says so.
+    "clean_merged": Setting(False, group="clean"),          # its pull request was merged or closed
+    "clean_closed": Setting(False, group="clean"),          # its conversations were put away or deleted
+    "clean_own": Setting(False, group="clean"),             # no commit was made in it
+    "clean_quiet": Setting("never", ("never", "7", "14", "30", "90"), group="clean"),       # nobody used it in days
+    "logs_keep": Setting("always", ("always", "30", "90", "180", "365"), group="clean"),    # days of logs (`old_files.py`)
     "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
     # HX-78: other agents and scripts of this computer use the conversations; how free the ones they start are, and how many an hour.
     "outside": Setting(False, group="outside"),

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -12,6 +13,9 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Iterable, Iterator
 
+import psutil
+
+from . import db
 from .git_lock import GitLockError, is_lock_error, run_locked
 from .ping import _NO_WINDOW
 
@@ -117,6 +121,61 @@ def git_run(cwd: Path, *args: str, check: bool = True) -> str:
     return r.stdout.strip()
 
 
+# What git ignores and a tool makes again. Anything else it ignores (a .env, a result) is only there.
+AGAIN = frozenset({"node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".turbo", ".parcel-cache"})
+
+# HX-90: why a worktree is kept, as the page says it (`cr_<key>`).
+REASONS = {
+    "the configured clone itself": "outside",
+    "not a linked Git worktree at the expected path": "outside",
+    "the worktree path changed during the check": "outside",
+    "checked out on a different branch": "other_branch",
+    "the checkout does not match the registered branch": "other_branch",
+    "locked or marked prunable by Git": "locked",
+    "not registered with this repository": "unread",
+    "contains changes, untracked files, or ignored files": "some_changes",
+    "has files that Git was told not to look at": "some_hidden",
+    "a stash belongs to its branch, or may belong to it": "stash",
+    "HEAD is not known to be published on origin": "some_commits",
+    "Git left the folder in place": "busy",
+    "its pull request is being followed": "pull",
+    "a chat works in it": "chat",
+    "a program works in it": "program",
+    "local clone not configured": "no_clone",
+    "the configured clone is in a work folder": "outside",
+}
+
+
+def made_again(name: str) -> bool:
+    """Whether an ignored file or folder comes back by itself: `npm install`, a cache."""
+    parts = name.strip("/").split("/")
+    return bool(AGAIN & set(parts)) or any(part.endswith(".egg-info") for part in parts)
+
+
+def somebody_in(path: Path) -> bool:
+    """A program works in that folder: his own terminal or editor, which Huo did not open."""
+    here = os.path.normcase(os.path.realpath(path))
+    for proc in psutil.process_iter():
+        try:
+            cwd = os.path.normcase(proc.cwd() or "")
+        except (psutil.Error, OSError):         # silent: somebody else's program, which does not say
+            continue
+        if cwd == here or cwd.startswith(here + os.sep):
+            return True
+    return False
+
+
+def stashed(repo_dir: Path, branch: str, git: Callable[..., str]) -> bool:
+    """Whether a stash belongs to a branch. All the worktrees of a clone share their stashes, and each only says in its
+    message where it was made: one that names another branch that exists is of that one, and any other may be of this."""
+    if not git(repo_dir, "for-each-ref", "--format=%(refname)", "refs/stash"):
+        return False
+    said = [line for line in git(repo_dir, "stash", "list", "--format=%gs").splitlines() if line.strip()]
+    others = set(git(repo_dir, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").splitlines()) - {branch}
+    names = [found[1] if (found := re.match(r"(?:WIP on|On) ([^:]+): ", line)) else "" for line in said]
+    return not names or any(name not in others for name in names)
+
+
 def task_worktree_path(data_dir: Path, task: Task) -> Path | None:
     """Derive the path even for old records that cleared it before removal."""
     if (task.where != "local" or task.branch != f"baton/{task.id}"
@@ -153,14 +212,20 @@ def remove_clean_worktree(
             return "not registered with this repository"
         if git(wt, "symbolic-ref", "HEAD") != f"refs/heads/{branch}":
             return "the checkout does not match the registered branch"
-        if git(wt, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--ignored",
-               "--ignore-submodules=none"):
+        left = git(wt, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all", "--ignored", "--ignore-submodules=none", "-z")
+        if any(one and not (one.startswith("!! ") and made_again(one[3:])) for one in left.split("\0")):
             return "contains changes, untracked files, or ignored files"
+        if any(line[:1].islower() or line[:1] == "S" for line in git(wt, "ls-files", "-v").splitlines()):
+            return "has files that Git was told not to look at"
+        if stashed(repo_dir, branch, git):
+            return "a stash belongs to its branch, or may belong to it"
         # A local branch alone only protects commits until somebody deletes it.
         # Use the clone's record of origin so maintenance needs no network or credentials.
         if require_published and not git(wt, "for-each-ref", "--count=1", "--format=%(refname)",
                                          "--contains=HEAD", "refs/remotes/origin/"):
             return "HEAD is not known to be published on origin"
+        if somebody_in(wt):
+            return "a program works in it"
         if not preview:
             if wt.resolve() != wt:
                 return "the worktree path changed during the check"
@@ -175,9 +240,10 @@ def remove_clean_worktree(
 def prune_task_worktrees(
     store: TaskStore, repos: LocalRepos, *, apply: bool = False,
     finished_before: float | None = None, work_folders: Iterable[Path] = (),
-    on_candidate: Callable[[Path], None] | None = None,
+    on_candidate: Callable[[Path], None] | None = None, in_use: Callable[[Task, Path], str] = lambda task, wt: "",
 ) -> Iterator[tuple[str, str]]:
-    """Yield the result for each existing worktree belonging to a finished local task."""
+    """Yield the result for each existing worktree belonging to a finished local task. `in_use` gives a reason
+    to keep one that only the server knows."""
     folders = {folder.expanduser().resolve() for folder in work_folders}
     tasks = store.all()
     active = [task for task in tasks if task.status in ("running", "queued")]
@@ -199,8 +265,8 @@ def prune_task_worktrees(
             elif any(repo.resolve().is_relative_to(folder) for folder in folders):
                 reason = "the configured clone is in a work folder"
             else:
-                reason = remove_clean_worktree(repo, wt, task.branch, preview=not apply, require_published=True)
-        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                reason = _followed(store.dir, task) or in_use(task, wt) or remove_clean_worktree(repo, wt, task.branch, preview=not apply, require_published=True)
+        except (OSError, RuntimeError, subprocess.SubprocessError, sqlite3.Error) as exc:
             yield task.id, f"Kept ({type(exc).__name__}): Git or the worktree could not be checked or removed"
             continue
         if reason:
@@ -212,6 +278,16 @@ def prune_task_worktrees(
             if on_candidate is not None:
                 on_candidate(wt)
             yield task.id, "Would remove"
+
+
+def _followed(data_dir: Path, task: Task) -> str:
+    """Read just before each one: he can start to follow a pull request while the others are cleaned."""
+    number = re.search(r"/pull/(\d+)(?:\D|\Z)", task.pr_url or "")
+    if not number:
+        return ""
+    with db.connect(data_dir) as conn:
+        found = conn.execute("SELECT 1 FROM pull_watches WHERE LOWER(repo) = LOWER(?) AND number = ? LIMIT 1", (task.repo, int(number[1]))).fetchone()
+    return "its pull request is being followed" if found else ""
 
 
 def parse_numstat(output: str, max_paths: int = 50) -> dict | None:
@@ -263,6 +339,9 @@ def remove_worktree_fallback(wt: Path, *, sleep: Callable[[float], None] = time.
     """Remove a worktree directory directly when `git worktree remove` hits locks or read-only files."""
     def _clear_readonly(func, path, _exc):
         try:
+            info = os.lstat(path)
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                return                       # chmod would change what it points at, which is somewhere else
             os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
             func(path)
         except OSError:

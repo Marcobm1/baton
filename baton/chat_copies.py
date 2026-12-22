@@ -16,13 +16,17 @@ reset, a deleted branch) can reach his folder.
   fork's comes on a branch of the copy's own. Opening it runs nothing of what it brings (`_from_pull`).
 - A copy being made or deleted has another name on the disk (`.making`, `.gone`), so what is offered is
   always whole. `sweep()` clears what a stop in the middle left; it never touches a finished copy.
+- HX-90: new copies can live in another folder he chose (`copy_place.py`); each one remembers its own. What may be
+  deleted by itself, and what never is, is in `copy_rules.py`: there a copy is put `.aside` for the last look.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import re
 import secrets
+import stat
 import time
 import unicodedata
 from pathlib import Path
@@ -39,7 +43,8 @@ MAX_MB = 2000                   # of history: more would take minutes and fill t
 CLONE_SECONDS = 600
 ORIGIN_HEAD = "refs/remotes/origin/HEAD"
 CAME = "refs/huo/came"          # the tags that came with the copy: their commits are his already
-MAKING, GONE = ".making", ".gone"
+MAKING, GONE, ASIDE = ".making", ".gone", ".aside"
+PLACE = "copies_place"           # HX-90: the folder he chose for the new ones, in the `meta` table
 SHOWN = 4                       # names of ignored files said before deleting
 _ID = re.compile(r"[0-9a-f]{8}\Z")
 _REPO = re.compile(r"[\w.-]+/[\w.-]+\Z")
@@ -59,16 +64,51 @@ class CopyError(Exception):
         self.key, self.status, self.words = key, status, words
 
 
-def path_of(data_dir: Path, repo: str, id_: str) -> Path:
+def usual(data_dir: Path) -> Path:
+    return Path(data_dir).resolve() / FOLDER
+
+
+def chosen(data_dir: Path) -> str:
+    """The folder he chose for the new ones, or "" for the usual one. It was checked when he chose it (`copy_place.check`)."""
+    return db.meta_value(data_dir, PLACE) or ""
+
+
+def folders(data_dir: Path) -> list[Path]:
+    """Every folder that has copies, or will have: the usual one, where he had them before and where they go now."""
+    with db.connect(data_dir) as conn:
+        kept = [r["place"] for r in conn.execute("SELECT DISTINCT place FROM chat_copies WHERE place != '' ORDER BY place")]
+    return list(dict.fromkeys([usual(data_dir), *(Path(one) for one in [*kept, chosen(data_dir)] if one)]))
+
+
+def elsewhere(data_dir: Path) -> list[Path]:
+    """The ones outside Huo's data, for whoever looks at that anyway."""
+    return folders(data_dir)[1:] if (Path(data_dir) / "baton.sqlite3").is_file() else []
+
+
+def is_link(path: Path) -> bool:
+    """A symbolic link or a Windows junction: what is there is somewhere else."""
+    try:
+        info = os.lstat(path)
+    except OSError:                          # silent: there is nothing
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def path_of(data_dir: Path, repo: str, id_: str, place: str = "") -> Path:
     """Always worked out from the id: no path comes from outside."""
     if not _REPO.match(repo) or not _ID.match(id_):
         raise CopyError("gone", 404)
-    return Path(data_dir).resolve() / FOLDER / f"{repo.split('/')[1]}-{id_}"
+    return (Path(place) if place else usual(data_dir)) / f"{repo.split('/')[1]}-{id_}"
+
+
+def like_one(name: str) -> bool:
+    """Whether a folder is called like a finished copy."""
+    return bool(re.fullmatch(r"[\w.-]+-[0-9a-f]{8}", name))
 
 
 def _row(data_dir: Path, row: Any) -> dict[str, Any]:
     return {"id": row["id"], "key": f"{row['repo']}@{row['id']}", "repo": row["repo"], "branch": row["branch"],
-            "start": row["start"], "path": path_of(data_dir, row["repo"], row["id"]), "created_at": row["created_at"],
+            "start": row["start"], "path": path_of(data_dir, row["repo"], row["id"], row["place"]), "created_at": row["created_at"],
             "pull": row["pull"], "fork": row["fork"]}
 
 
@@ -159,7 +199,8 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str =
     if len(every(data_dir)) >= MAX_COPIES:
         raise CopyError("many", n=MAX_COPIES)
     id_ = secrets.token_hex(4)
-    final, branch = path_of(data_dir, repo, id_), branch_name(hint, id_, prefix)
+    place = chosen(data_dir)
+    final, branch = path_of(data_dir, repo, id_, place), branch_name(hint, id_, prefix)
     target = final.with_name(final.name + MAKING)
     try:
         try:
@@ -202,8 +243,8 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str =
         _git(target, "checkout", "--quiet", "--no-track", "-b", branch)
         move(target, final)
         with db.connect(data_dir) as conn:
-            conn.execute("INSERT INTO chat_copies (id, repo, branch, start, created_at, pull, fork) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                         (id_, repo, branch, start, time.time(), pull["number"] if pull else 0, pull["fork"] if pull else ""))
+            conn.execute("INSERT INTO chat_copies (id, repo, branch, start, created_at, pull, fork, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                         (id_, repo, branch, start, time.time(), pull["number"] if pull else 0, pull["fork"] if pull else "", place))
     except (workbench.WorkbenchError, OSError) as exc:
         _log.warning("A copy of %s could not be made (%s)", repo, type(exc).__name__)
         erase(target)
@@ -241,6 +282,11 @@ def remove(data_dir: Path, key: str) -> None:
         move(copy["path"], gone)
     except OSError as exc:
         raise CopyError("busy") from exc
+    drop(data_dir, copy, gone)
+
+
+def drop(data_dir: Path, copy: dict[str, Any], gone: Path) -> None:
+    """The end of one that has its last name already."""
     with db.connect(data_dir) as conn:
         conn.execute("DELETE FROM chat_copies WHERE id = ?", (copy["id"],))
     if not erase(gone):
@@ -260,15 +306,25 @@ def move(path: Path, to: Path) -> None:
 
 
 def sweep(data_dir: Path) -> None:
-    """At the start: what a stop in the middle of making or deleting a copy left."""
-    folder = Path(data_dir) / FOLDER
-    for path in folder.iterdir() if folder.is_dir() else ():
-        if path.name.endswith((MAKING, GONE)):
-            erase(path)
+    """At the start: what a stop in the middle of making or deleting a copy left. One that was put aside for its
+    last look gets its name back."""
+    for folder in folders(data_dir):
+        try:
+            inside = [] if is_link(folder) else list(folder.iterdir())
+        except OSError:                      # silent: it has had none yet, or its disk is not connected
+            continue
+        for path in inside:
+            if path.name.endswith((MAKING, GONE)) and _ID.match(path.stem[-8:]):
+                erase(path)
+            elif path.name.endswith(ASIDE) and not os.path.lexists(path.with_suffix("")):
+                try:
+                    move(path, path.with_suffix(""))
+                except OSError as exc:
+                    _log.warning("A copy put aside could not get its name back (%s): %s", type(exc).__name__, path.name)
 
 
 def erase(path: Path) -> bool:
     """With another try for what Windows holds for a moment and for git's read-only objects."""
-    if path.is_symlink():
+    if is_link(path):
         return False
     return not path.exists() or worktree.remove_worktree_fallback(path)

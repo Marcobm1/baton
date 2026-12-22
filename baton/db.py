@@ -635,7 +635,9 @@ _SCHEMA_SQL = (
         start TEXT NOT NULL,
         created_at REAL NOT NULL,
         pull INTEGER NOT NULL DEFAULT 0,
-        fork TEXT NOT NULL DEFAULT ''
+        fork TEXT NOT NULL DEFAULT '',
+        place TEXT NOT NULL DEFAULT '',          -- HX-90: its folder, when it is not the usual one
+        setup TEXT NOT NULL DEFAULT ''           -- and how its preparation is, as JSON (`copy_setup.py`)
     )""",
     # HX-68: what he decided about a project of the chat, and where the ones he added are (`projects.py`).
     """CREATE TABLE IF NOT EXISTS own_projects (
@@ -1051,6 +1053,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # HX-67: the pull request a copy was opened for, and the fork its code comes from.
         conn.execute("ALTER TABLE chat_copies ADD COLUMN pull INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE chat_copies ADD COLUMN fork TEXT NOT NULL DEFAULT ''")
+    if "place" not in copy_cols:
+        # HX-90: the folder a copy lives in when it is not the usual one, and how its preparation is.
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN place TEXT NOT NULL DEFAULT ''")
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN setup TEXT NOT NULL DEFAULT ''")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")

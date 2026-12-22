@@ -6,7 +6,7 @@
   <span class="mobile-loc-cur" title="{{ session.topic }}">{{ session.topic }}</span>
 {%- endblock %}
 {% block refresh %}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/answer.css?v={{ css_v }}"><link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 
 {% block main %}
 {% import "_macros.html" as m with context %}
@@ -41,7 +41,7 @@
 </div>
 
 {% if session.status == 'interrupted' %}
-<section class="th-card">
+<section class="th-card th-read">
   <p class="warn" role="status">{{ t.th_interrupted_note }}</p>
   {% if recovery %}
   <p>{{ t.th_resume_saved }} · {{ session.turns|length }} · {{ t.th_mode_demo if recovery.demo else t.th_resume_real }}</p>
@@ -59,22 +59,14 @@
 {% endif %}
 
 {% if session.status == 'running' %}
-<section class="th-card">
-  <div class="th-live-head">
-    <h2>{{ t.th_live }}</h2>
-    <span id="th-live-status" class="th-pill is-running">{{ t.th_live_connecting }}</span>
-  </div>
-  <button type="button" class="btn ghost small" hidden id="th-unread"></button>
-  <div id="th-live-log" class="th-live" tabindex="0"
-       data-events-url="/api/townhall/{{ session.id }}/events"
-       data-status-url="/api/townhall/{{ session.id }}">{{ t.th_live_connecting }}</div>
-</section>
-<script id="th-live-i18n" type="application/json">{{ live_i18n | tojson }}</script>
-<script src="/static/townhall.js?v={{ css_v }}" defer></script>
+<div class="th-live-head">
+  <span id="th-live-status" class="th-pill is-running" role="status">{{ t.th_live_connecting }}</span>
+  <button type="button" class="btn small" hidden id="th-unread"></button>
+</div>
 {% endif %}
 
 {% if session.partial %}
-<section class="th-card">
+<section class="th-card th-read">
   <h2>{{ t.th_partial }}</h2>
   {% if session.missing_participant_ids %}
   <p>{{ t.th_missing }} · {% for p in session.participants if p.id in session.missing_participant_ids %}{{ p.name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
@@ -93,26 +85,26 @@
 
 {% if session.conclusion %}
 {% set c = session.conclusion %}
-<section class="th-card">
+<section class="th-card th-read">
   <h2>{{ t.th_conclusion }}</h2>
-  {% if session.synthesis_failed %}<pre class="th-turn-body">{{ c.conclusion }}</pre>{% else %}<p>{{ c.conclusion }}</p>{% endif %}
+  {% if session.synthesis_failed %}<pre class="th-turn-body">{{ c.conclusion }}</pre>{% else %}<div class="th-said" data-md>{{ c.conclusion }}</div>{% endif %}
 
   <h3>{{ t.th_summary }}</h3>
-  <p class="muted">{{ c.summary }}</p>
+  <div class="th-said" data-md>{{ c.summary }}</div>
 
   {% if c.agreements %}
   <h3>{{ t.th_agreements }}</h3>
-  <ul class="th-bullets">{% for item in c.agreements %}<li>{{ item }}</li>{% endfor %}</ul>
+  <ul class="th-bullets">{% for item in c.agreements %}<li data-md>{{ item }}</li>{% endfor %}</ul>
   {% endif %}
 
   {% if c.disagreements %}
   <h3>{{ t.th_disagreements }}</h3>
-  <ul class="th-bullets">{% for item in c.disagreements %}<li>{{ item }}</li>{% endfor %}</ul>
+  <ul class="th-bullets">{% for item in c.disagreements %}<li data-md>{{ item }}</li>{% endfor %}</ul>
   {% endif %}
 
   {% if c.action_items %}
   <h3>{{ t.th_actions }}</h3>
-  <ol class="th-bullets">{% for item in c.action_items %}<li>{{ item }}</li>{% endfor %}</ol>
+  <ol class="th-bullets">{% for item in c.action_items %}<li data-md>{{ item }}</li>{% endfor %}</ol>
   {% endif %}
 
   <p class="muted small">{{ t.th_moderator }}: {{ c.moderator_name }}</p>
@@ -121,7 +113,7 @@
 
 {% if session.guest_selection %}
 {% set g = session.guest_selection %}
-<section class="th-card">
+<section class="th-card th-read">
   <h2>{{ t.th_guest_election }} · <code>{{ g.chosen_model }}</code> <span class="th-pill">{{ g.method }}</span></h2>
   <ul class="th-bullets">
     {% for v in g.votes %}
@@ -135,17 +127,51 @@
 </section>
 {% endif %}
 
-<section class="th-card" id="th-transcript">
-  <h2>{{ t.th_transcript }}</h2>
+{# TC-13: the debate as a conversation. static/debate.js draws the Markdown, the filter and the
+   turns that arrive; without scripts it is all here as it was written. #}
+<section class="th-conversation" id="th-transcript">
+  <div class="th-talk-head"><h2>{{ t.th_transcript }}</h2>
+    <div class="th-tools" hidden>
+      <div class="th-who" role="group" aria-label="{{ t.th_who }}">
+        <button type="button" data-who="" aria-pressed="true">{{ t.th_everyone }}</button>
+        {% for p in session.participants %}<button type="button" data-who="{{ p.id }}" aria-pressed="false">{{ p.name }}</button>{% endfor %}
+      </div>
+      <button type="button" data-brief aria-pressed="false">{{ t.th_brief }}</button>
+    </div>
+  </div>
   {% if transcript_turns %}
+  <div class="th-talk">
+    {% set here = namespace(part='') %}
     {% for tr in transcript_turns %}
-    <details class="th-turn" open data-turn='{{ [tr.phase, tr.round_num, tr.participant_id, tr.model] | tojson }}'>
-      <summary>[{{ tr.phase }} · #{{ tr.round_num }}] {{ tr.participant_name }} <span class="muted small">({{ tr.model }})</span></summary>
-      <pre class="th-turn-body">{% if tr.error %}Error: {{ tr.error }}{% else %}{{ tr.content }}{% endif %}</pre>
-    </details>
+    {% set part = tr.phase ~ (' ' ~ tr.round_num if tr.phase == 'debate' else '') %}
+    {% if part != here.part %}{% set here.part = part %}<h3 class="th-part" data-part="{{ part }}">{{ t.get('th_part_' ~ tr.phase, tr.phase)|replace('%s', tr.round_num) }}</h3>{% endif %}
+    <article class="th-turn{% if tr.error %} is-failed{% endif %}" data-turn='{{ [tr.phase, tr.round_num, tr.participant_id, tr.model] | tojson }}' data-who="{{ tr.participant_id }}" data-part="{{ part }}">
+      <header class="th-turn-head"><span class="th-face" data-tone="{{ people.get(tr.participant_id, 0) }}" aria-hidden="true">{{ tr.participant_name[:1]|upper }}</span><strong>{{ tr.participant_name }}</strong>
+        <span class="th-turn-meta">{{ tr.model }}{% if tr.duration_seconds >= 1 %} · {{ tr.duration_seconds|round|int }} s{% endif %}</span></header>
+      <div class="th-turn-body">{% if tr.error %}Error: {{ tr.error }}{% else %}{{ tr.content }}{% endif %}</div>
+    </article>
     {% endfor %}
+  </div>
   {% else %}
   <p class="muted" id="th-empty-transcript">{{ t.th_no_turns }}</p>
   {% endif %}
 </section>
+
+{% if session.status == 'running' %}
+<details class="th-tech">
+  <summary>{{ t.th_tech }}</summary>
+  <div id="th-live-log" class="th-live" tabindex="0"
+       data-events-url="/api/townhall/{{ session.id }}/events"
+       data-status-url="/api/townhall/{{ session.id }}">{{ t.th_live_connecting }}</div>
+</details>
+{% endif %}
+<script id="chat-strings" type="application/json">{{ {'copy': t.chat_copy, 'code_wrap': t.chat_code_wrap, 'code_show_all': t.chat_code_show_all}|tojson }}</script>
+<script id="th-talk-i18n" type="application/json">{{ talk_i18n | tojson }}</script>
+<script src="/static/code-colour.js?v={{ css_v }}" defer></script>
+<script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+<script src="/static/debate.js?v={{ css_v }}" defer></script>
+{% if session.status == 'running' %}
+<script id="th-live-i18n" type="application/json">{{ live_i18n | tojson }}</script>
+<script src="/static/townhall.js?v={{ css_v }}" defer></script>
+{% endif %}
 {% endblock %}

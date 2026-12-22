@@ -146,7 +146,7 @@ Each turn is checkpointed. Completion, cancellation and failure notifications fo
 
 Approval grants a fresh debate time window and synthesis timeout. Already committed turns, including guest votes and failures, are reused under the original ID. An in-flight call without a committed reply can be repeated. Remaining turns may see newer workspace contents. A saved synthesis needs no new call.
 
-TC-08 streams committed debate replies, excluding votes and synthesis. The viewer de-duplicates against the initial HTML, appends plain text, defers hidden-tab rendering and offers a result button when the reader is viewing earlier events or selecting text.
+TC-08 streams committed debate replies, excluding votes and synthesis. The viewer de-duplicates against the initial HTML, draws each one as the chat would (TC-13), defers hidden-tab rendering and offers a result button when the reader is viewing earlier events or selecting text.
 
 ## History measurements
 

@@ -214,25 +214,33 @@
   overflow-y: auto;
 }
 
-.th-turn {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--panel-2);
-  padding: .65rem .85rem;
-  margin: .55rem 0;
-}
-.th-turn summary {
-  cursor: pointer;
-  font-weight: 600;
-  list-style-position: outside;
-}
-.th-turn-body {
-  margin: .55rem 0 0;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  font: .92rem/1.55 var(--sans);
-  color: var(--ink);
-}
+/* TC-13: the debate as a conversation, in the measures of the chat (answer.css). */
+.th-conversation { max-width: 46rem; margin-top: 1.4rem; } .th-read { max-width: 46rem; }
+.th-bullets li.msg-body > p { margin: 0; }
+.th-talk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+.th-talk-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 620; }
+.th-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; min-width: 0; } .th-tools[hidden] { display: none; }
+.th-who { display: flex; flex-wrap: wrap; gap: .15rem; }
+.th-tools button { min-height: 28px; padding: .1rem .6rem; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); }
+.th-tools button:hover { background: var(--row-hover); color: var(--ink); filter: none; } .th-tools button[aria-pressed="true"] { background: var(--row-on); color: var(--ink); }
+.th-part { display: flex; align-items: center; gap: .8rem; margin: 1.6rem 0 1rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--faint); }
+.th-part::after { content: ""; flex: 1; border-top: 1px solid var(--line); } .th-part[hidden], .th-turn[hidden] { display: none; }
+.th-turn { margin: 0 0 1.5rem; }
+.th-turn-head, .th-waiting p { display: flex; align-items: center; gap: .5rem; min-height: 28px; margin: 0 0 .35rem; font-size: var(--fs-base); }
+.th-turn-head strong { font-weight: 600; } .th-turn-meta { min-width: 0; font-size: var(--fs-sm); color: var(--faint); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.th-face { --hue: var(--muted); flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: color-mix(in srgb, var(--hue) 18%, transparent); color: var(--hue); font: 600 var(--fs-sm)/1 var(--sans); }
+.th-face[data-tone="1"] { --hue: var(--accent); } .th-face[data-tone="2"] { --hue: var(--info); } .th-face[data-tone="3"] { --hue: var(--ok); }
+.th-face[data-tone="4"] { --hue: var(--warn); } .th-face[data-tone="5"] { --hue: var(--bad); }
+.th-turn-head button { min-height: 28px; padding: .1rem .5rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--faint); font: 450 var(--fs-sm)/1.4 var(--sans); }
+.th-turn-head button:hover { background: var(--row-hover); color: var(--ink); filter: none; } .th-turn-head .th-copy { margin-left: auto; } .th-turn-head .th-open { display: none; }
+@media (hover: hover) { .th-turn-head .th-copy { opacity: 0; } .th-turn:is(:hover, :focus-within) .th-copy { opacity: 1; } }
+.th-turn-body:not(.msg-body), .th-said:not(.msg-body) { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--fs-base)/1.625 var(--sans); }
+.th-turn-body, .th-waiting { padding-left: calc(24px + .5rem); } .th-waiting { padding-left: 0; } .th-turn.is-failed .th-turn-body { color: var(--bad); }
+.is-brief .th-turn:not(.is-open) .th-turn-body { max-height: 5em; overflow: hidden; -webkit-mask-image: linear-gradient(black 45%, transparent); mask-image: linear-gradient(black 45%, transparent); }
+.is-brief .th-turn-head .th-open { display: inline-block; margin-left: auto; } .is-brief .th-turn-head .th-copy { margin-left: 0; }
+.th-tech { max-width: 46rem; margin-top: 1rem; } .th-tech summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); } .th-tech[open] summary { margin-bottom: .5rem; }
+#th-unread:not([hidden]) { position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 5; box-shadow: var(--shadow); }
+@media (max-width: 899px) { #th-unread:not([hidden]) { bottom: calc(5rem + env(safe-area-inset-bottom)); } .th-turn-body { padding-left: 0; } :is(.th-tools, .th-turn-head) button { min-height: 44px; } }
 
 .th-bullets {
   margin: .3rem 0 .6rem 1.25rem;

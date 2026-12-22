@@ -36,6 +36,7 @@ def test_live_transcript_preserves_reader_and_batches_hidden_tab(chromium):
           };
         }""")
         page.add_script_tag(path=str(Path(__file__).parents[1] / "baton/static/stream.js"))
+        page.add_script_tag(path=str(Path(__file__).parents[1] / "baton/static/debate.js"))
         page.add_script_tag(path=str(Path(__file__).parents[1] / "baton/static/townhall.js"))
         page.evaluate("""() => {
           for(let i=1;i<=200;i++) turn(i);

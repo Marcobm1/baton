@@ -163,7 +163,7 @@ def test_text_and_background_use_the_right_kind_of_token():
     # cannot slip past the two lists above. Plain accent never sits on its own tint.
     allowed_text = {*TEXTS, "on-primary", "on-accent", "text", "text-secondary", "text-muted", "review", "st-color",
                     "code-comment", "code-string", "code-number", "code-word", "code-call", "code-name",
-                    "hue"}      # a project's mark: decorative, its name is beside it (HX-30)
+                    "hue"}      # the mark of a project (HX-30) or of who speaks (TC-13): decorative, its name is beside it
     for name in HUO_SHEETS:
         for selector, body in rules((STATIC / name).read_text(encoding="utf-8")):
             for used in re.findall(r"(?:^|[;\s])color:\s*var\(--([a-z0-9-]+)\)", body):

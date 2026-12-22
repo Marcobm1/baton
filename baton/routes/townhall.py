@@ -457,6 +457,10 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         "unread": ctx.t["th_unread"],
         "result": ctx.t["th_show_result"],
     }
+    people = {p.id: n % 6 + 1 for n, p in enumerate(rec.participants)}      # the tone of each speaker
+    talk_i18n = {"people": people, "copy": ctx.t["chat_copy"], "whole": ctx.t["th_whole"], "less": ctx.t["th_less"],
+                 "thinking": ctx.t["th_live_thinking"],
+                 **{f"phase_{k}": ctx.t[f"th_part_{k}"] for k in ("independent", "debate", "open_floor", "synthesis")}}
     return ctx.page(
         request,
         "townhall_detail.html",
@@ -467,6 +471,8 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         folder_key=folder_key,
         repo_key=repo_key,
         live_i18n=live_i18n,
+        people=people,
+        talk_i18n=talk_i18n,
         chat_origin=await asyncio.to_thread(chat_work.origin, ctx.store.dir, chat_work.DEBATE, session_id),
     )
 

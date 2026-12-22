@@ -475,3 +475,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-35] 2026-12-22 A chat opens at its very end
 - [x] [AO-15] 2026-12-22 Race between agents, with a judge
 - [x] [GN-214] 2026-12-22 Forbid other sites from framing Huo
+- [x] [TC-13] 2026-12-22 Show live conversation

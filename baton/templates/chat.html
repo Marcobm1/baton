@@ -96,7 +96,6 @@
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
             <div id="chat-menu-pop" class="chat-menu-pop" role="menu">
               <button type="button" class="chat-menu-item" role="menuitem" data-chat-review>{{ 'Explorar y preparar relevo' if lang == 'es' else 'Explore and hand off' }}</button>
-              <button type="button" class="chat-menu-item" role="menuitem" data-chat-find title="Ctrl+F">{{ t.find_label }}</button>
               <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
               {% if is_agent %}<button type="button" class="chat-menu-item worker-menu" role="menuitem" data-new-worker>{{ t.worker_form_title }}</button>{% endif %}
               {# HX-04: the other two ways a conversation goes on. Each opens its form; none starts anything. #}
@@ -112,6 +111,7 @@
                   <option value="problems">{{ t.ag_steps_problems }}</option>
                 </select></label>{% endif %}
               <label class="chat-menu-item chat-menu-check"><input type="checkbox" data-keep-top checked> {{ t.chat_keep_top }}</label>
+              <button type="button" class="chat-menu-item" role="menuitem" data-chat-find title="Ctrl+F">{{ t.find_label }}</button>
               <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
               <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
             </div>

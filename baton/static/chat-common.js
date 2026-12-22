@@ -1364,7 +1364,8 @@ SOFTWARE.
           box.appendChild(hint);
         }
         listEl.appendChild(box);
-        return;
+        if (q || showArchived() || !away.length) return;
+        if (!only) box.remove();                     // all of them put off: their group below says so
       }
       var seenMap = readSeen();
       var byProject = grouping && grouping.value === "project";
@@ -1661,9 +1662,7 @@ SOFTWARE.
           pinnedProjects = d.pinned_projects || [];
           render(d.threads);
           remember();
-          // One that is back is seen when he opens it.
-          var open = lastThreads.find(function (t) { return t.id === activeId; });
-          if (open && open.back && !document.hidden) { open.back = false; place(open, { snoozed_until: 0 }, true); }
+          seenBack();
           if (activeId && opts.onActiveMeta) {
             var match = d.threads.find(function (t) { return t.id === activeId; });
             if (match) opts.onActiveMeta(match);
@@ -1698,7 +1697,16 @@ SOFTWARE.
     document.addEventListener("baton-threads-changed", function () { refresh(); });
 
     // The one he left may keep a draft now (HX-58).
-    document.addEventListener("huo:thread", function () { setTimeout(function () { if (!still()) render(lastThreads); }, 60); });
+    document.addEventListener("huo:thread", function () {
+      setTimeout(function () { seenBack(); if (!still()) render(lastThreads); }, 60);
+    });
+    // One that is back is seen when he opens it.
+    function seenBack() {
+      var open = lastThreads.find(function (t) { return t.id === activeId; });
+      if (!open || !open.back || document.hidden) return;
+      open.back = false;
+      place(open, { snoozed_until: 0 }, true);
+    }
 
     // While some conversation is busy, keep the dots and times fresh. Never redraw the list
     // under a name being typed or an open menu, in a hidden tab, or while a delete waits for its Undo.

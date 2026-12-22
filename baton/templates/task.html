@@ -453,7 +453,7 @@
     <div data-replay-place></div>
   </details>
   <script id="replay-strings" type="application/json">{{ replay_strings|tojson }}</script>{% endif %}
-  <details id="task-details">
+  <details class="card" id="task-details">
     <summary>{{ t.task_details_short }}</summary>
     {% if task.details %}<h3>{{ t.objective }}</h3><div class="md">{{ task.details|md|safe }}</div>{% endif %}
     {% if task.branch %}<p>{{ t.branch }} <code>{{ task.branch }}</code></p>{% endif %}

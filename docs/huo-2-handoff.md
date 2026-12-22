@@ -601,6 +601,12 @@ theme. "Code" turns it back, a press on it opens it larger, and "Copy" copies it
 
 Tests: `tests/test_hx42_diagrams.py`, with a diagram that tries to run and to call out.
 
+## HX-43 | The queue on a phone
+
+A queued task took two more lines on a phone: one for "Priority · normal" and one for the handle.
+The handle is now beside the task, and only a high or a low priority is written, on every screen.
+Three tasks fit where one and a half did. In a task's page the three folds at the end look the same.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -483,3 +483,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-40] 2026-12-22 The chat's folder and files in his editor
 - [x] [HX-41] 2026-12-22 The chat's menu in groups, and notices that do not cover the message box
 - [x] [HX-42] 2026-12-22 The diagrams of an answer, drawn
+- [x] [HX-43] 2026-12-22 The queue on a phone takes half the room

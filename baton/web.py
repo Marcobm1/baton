@@ -82,6 +82,7 @@ from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
 from .routes import cleaning as cleaning_routes
+from .routes import copies as copies_routes
 from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
@@ -724,7 +725,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     recurring.chats = recurring_chat_routes.Chats(ctx)       # HX-79: the messages it sends to conversations
     flows.doer, flows.on_waits = flow_steps_routes.Doer(ctx), notifier.notify_flow
     recurring.on_paused = notifier.notify_paused
-    ctx.cleaner = cleaning_routes.cleaner(ctx)               # HX-90
+    ctx.setups = copies_routes.setups(ctx)                   # HX-90
+    runner.add_update_guard(ctx.setups.making)
+    ctx.cleaner = cleaning_routes.cleaner(ctx)
     # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))

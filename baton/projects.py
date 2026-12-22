@@ -77,7 +77,7 @@ def rows(data_dir: Path) -> dict[str, dict[str, Any]]:
     """What he decided about each project, by its key."""
     with db.connect(data_dir) as conn:
         return {r["key"]: {"key": r["key"], "path": r["path"], "name": r["name"], "icon": _read(r["icon"]), "start": _read(r["start"]),
-                           "prefix": r["prefix"], "hidden": bool(r["hidden"]), "follow": bool(r["follow"])}
+                           "prefix": r["prefix"], "sparse": r["sparse"], "hidden": bool(r["hidden"]), "follow": bool(r["follow"])}
                 for r in conn.execute("SELECT * FROM own_projects ORDER BY added_at, key")}
 
 
@@ -319,6 +319,15 @@ def prefix(raw: Any) -> str:
     if text and (len(text) > 40 or not _PREFIX.match(text) or ".." in text or ".lock" in text or text.endswith(".")):
         raise ProjectError("prefix", 400)
     return "" if text == chat_copies.PREFIX else text
+
+
+def sparse(raw: Any) -> str:
+    """HX-90: the patterns of the files a new copy has, one a line, as git's sparse checkout reads them; "" for all of them."""
+    lines = [line.strip() for line in str(raw or "").splitlines()]
+    lines = list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
+    if len(lines) > 60 or any(len(line) > 200 or not line.isprintable() for line in lines) or lines and all(line.startswith("!") for line in lines):
+        raise ProjectError("sparse", 400)
+    return "\n".join(lines)
 
 
 def start(raw: Any) -> dict[str, str]:

@@ -220,9 +220,19 @@ async def command_save(request: Request, ctx: AppContext = CTX):
     await folder_of(ctx, key)
     try:
         return private(await asyncio.to_thread(project_commands.save, ctx.settings.data_dir, key, body.get("name"), body.get("command"), str(body.get("id") or ""),
-                                               on_copy=body.get("on_copy") is True))
+                                               on_copy=body.get("on_copy") is True, more=_extras(ctx, body)))
     except project_commands.CommandError as exc:
-        raise HTTPException(404 if exc.key == "cmd_gone" else 400, ctx.t["wb_err_" + exc.key]) from exc
+        raise HTTPException(404 if exc.key == "cmd_gone" else 409 if exc.key.startswith("cmd_key") else 400, ctx.t["wb_err_" + exc.key]) from exc
+
+
+def _extras(ctx: AppContext, body: dict[str, Any]) -> dict[str, Any] | None:
+    """HX-90: what else he says of it. A page that says none of it leaves it as it was."""
+    if not set(body) & set(project_commands.MORE):
+        return None
+    more = project_commands.extras(body)
+    if more.get("key") and ctx.shortcuts.taken(more["key"]):
+        raise project_commands.CommandError("cmd_key_huo")
+    return more
 
 
 @router.post("/api/project-commands/{command_id}/delete")

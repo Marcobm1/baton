@@ -53,6 +53,12 @@ class Stay(Exception):
 
 # ------------------------------------------------------------------ what never goes
 
+class Words(dict):
+    """What a reason says of one copy; a word it lacks is left out."""
+    def __missing__(self, key: str) -> str:
+        return ""
+
+
 def placed(data_dir: Path, copy: dict[str, Any]) -> None:
     """It is a folder of its own right inside one of his folders of copies, with the name Huo gave it, and no link leads there."""
     path = Path(copy["path"])

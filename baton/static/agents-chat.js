@@ -1509,6 +1509,7 @@
     });
   }
   function stopTurn() {
+    if (busy && !chat && window.HuoSetup && window.HuoSetup.stop()) return;      // HX-90: its copy is still being made
     if (!(busy && chat)) return;
     var target = chat;
     // AO-08: with unfinished workers, Stop offers "Also cancel N workers" first.
@@ -1926,6 +1927,7 @@
     if (cameFrom && !wroteHere) note("muted small cont-first", (hasNote ? T.rev_first : T.cont_first).replace("{agent}", cameFrom));
     if (backHere) note("muted small cont-first", T.rw_first);
     if (copyGone) note("muted small cont-first", window.HuoCopy.gone());
+    if (th.copy && window.HuoSetup) window.HuoSetup.look(th.folder_key, add, function () { return threadId === th.id; });
     if (forkWaits) note("muted small cont-first", T.fork_first + (forkNative ? " " + T.fork_native : ""));
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
@@ -2098,6 +2100,12 @@
   }
   // His message is in the conversation at once, before its agent has started. The real one takes its place.
   var sendingBox = null, sendingFrom = null;
+  // HX-90: the card of the copy goes under the message that asked for it.
+  function setupUnder(message) {
+    var card = log.querySelector(".setup-card.is-first");
+    if (card) message.after(card);
+    return card;
+  }
   function sending(words) {
     clearTimeout(sendingFrom);
     if (sendingBox) { sendingBox.remove(); sendingBox = null; }
@@ -2109,6 +2117,7 @@
       sendingBox = el("article", "msg msg-user is-sending");
       sendingBox.append(el("div", "msg-body", words), el("span", "msg-state", T.ans.sending));
       add(sendingBox);
+      setupUnder(sendingBox);
       scroller.sent(sendingBox);
     }, 250);
   }
@@ -2134,6 +2143,7 @@
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
       var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by, ev.sched);
+      var setup = setupUnder(sentBox); if (setup) setup.classList.remove("is-first");
       if (ev.unread) sentBox.insertBefore(el("span", "msg-state msg-unread", T.ans.unread), sentBox.querySelector(".msg-meta"));
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
@@ -2336,9 +2346,11 @@
     note("muted small ag-starting", T.starting);
     if (!threadId && window.HuoCopy) {         // HX-39: in a copy of its own, made now
       var starting = log.querySelector(".ag-starting");
-      await window.HuoCopy.ready(text.value, function (words) { starting.textContent = words; }, function () { return mine === view; });
+      starting.hidden = true;
+      var ready = await window.HuoCopy.ready(text.value, agent, function (card) { card.classList.add("is-first"); add(card); }, function () { return mine === view; });
       if (mine !== view) throw left();
-      starting.textContent = T.starting;
+      if (!ready) throw Object.assign(new Error("cancelled"), { cancelled: true });
+      starting.hidden = false;
     }
     var made = await api("/api/agents", {
       agent: agent, model: modelSel.value, effort: effortSel.value,
@@ -2442,6 +2454,12 @@
       sending();
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
+      if (e.cancelled) {                       // HX-90: he does not want the copy; his message is still in the box
+        empty.hidden = !!log.querySelector(":scope > *:not([data-empty])");
+        setBusy(false);
+        text.focus();
+        return;
+      }
       if (waits(e, how)) { setBusy(false); return; }
       note("warn", T.error + " " + e.message);
       if (e.status === 404) { forget(); lock(null); }

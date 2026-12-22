@@ -603,6 +603,7 @@ _SCHEMA_SQL = (
         name TEXT NOT NULL,
         command TEXT NOT NULL,
         on_copy INTEGER NOT NULL DEFAULT 0,      -- HX-44
+        more TEXT NOT NULL DEFAULT '',           -- HX-90: JSON, what else he says of it (`project_commands.extras`)
         created_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_project_commands_folder ON project_commands(folder)",
@@ -647,6 +648,7 @@ _SCHEMA_SQL = (
         icon TEXT NOT NULL DEFAULT '',
         start TEXT NOT NULL DEFAULT '',
         prefix TEXT NOT NULL DEFAULT '',
+        sparse TEXT NOT NULL DEFAULT '',         -- HX-90: the files its copies have
         hidden INTEGER NOT NULL DEFAULT 0,
         follow INTEGER NOT NULL DEFAULT 0,
         added_at REAL NOT NULL DEFAULT 0
@@ -1013,6 +1015,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "on_copy" not in {row[1] for row in conn.execute("PRAGMA table_info(project_commands)")}:
         # HX-44: the command also runs by itself in each new copy of its repository.
         conn.execute("ALTER TABLE project_commands ADD COLUMN on_copy INTEGER NOT NULL DEFAULT 0")
+    if "more" not in {row[1] for row in conn.execute("PRAGMA table_info(project_commands)")}:
+        conn.execute("ALTER TABLE project_commands ADD COLUMN more TEXT NOT NULL DEFAULT ''")      # HX-90
     if "race_id" not in cols:
         # AO-15: the race it runs in (`race.py`); "" for other tasks.
         conn.execute("ALTER TABLE tasks ADD COLUMN race_id TEXT NOT NULL DEFAULT ''")
@@ -1053,6 +1057,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # HX-67: the pull request a copy was opened for, and the fork its code comes from.
         conn.execute("ALTER TABLE chat_copies ADD COLUMN pull INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE chat_copies ADD COLUMN fork TEXT NOT NULL DEFAULT ''")
+    if "sparse" not in {row[1] for row in conn.execute("PRAGMA table_info(own_projects)")}:
+        conn.execute("ALTER TABLE own_projects ADD COLUMN sparse TEXT NOT NULL DEFAULT ''")          # HX-90
     if "place" not in copy_cols:
         # HX-90: the folder a copy lives in when it is not the usual one, and how its preparation is.
         conn.execute("ALTER TABLE chat_copies ADD COLUMN place TEXT NOT NULL DEFAULT ''")

@@ -30,6 +30,7 @@ from typing import Any
 import psutil
 
 from .ping import agent_env
+from .secret_scrub import scrub
 from .sse import Bell
 
 log = logging.getLogger(__name__)
@@ -112,6 +113,18 @@ def ending(kind: str, command: str) -> str:
     if kind in ("pwsh", "powershell"):
         return command + "; if ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }"
     return command + (" & exit" if kind == "cmd" else "; exit $status" if kind == "fish" else "; exit $?")
+
+
+# What a terminal draws with: colours, moves, titles.
+_DRAWN = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[()][0-9A-B]|\x1b[@-Z\\^_=>78]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def printed(text: str, typed: str) -> str:
+    """What a command printed, without the line that ran it (`ending`), what only draws and what looks like a key."""
+    text = _DRAWN.sub("", text.replace("\r\n", "\n"))
+    text = "\n".join(line.rsplit("\r", 1)[-1] for line in text.split("\n"))           # a line that was written over
+    text = text.rpartition(typed)[2] if typed in text else text
+    return scrub(re.sub(r"\n(?:exit|logout)\s*\Z", "", text).strip())
 
 
 def environment() -> dict[str, str]:

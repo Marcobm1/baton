@@ -453,6 +453,7 @@
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>
     {% if terminal_ready %}<script src="/static/chat-run.js?v={{ css_v }}" defer></script>{% endif %}
+    <script src="/static/chat-setup.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-copy.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-git-lines.js?v={{ css_v }}" defer></script>
     {% if editor_ready %}<script src="/static/chat-editor.js?v={{ css_v }}" defer></script>{% endif %}

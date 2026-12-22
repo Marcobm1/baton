@@ -29,6 +29,7 @@ import secrets
 import stat
 import time
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -181,17 +182,28 @@ def _leave_out(target: Path, base: str, theirs: str) -> None:
     if not orders:
         return
     # Written by hand: `git sparse-checkout` would add a second config file.
-    _git(target, "config", "--local", "core.sparseCheckout", "true")
-    lines = ["/*", *("!/" + re.sub(r"([\\*?\[\] ])", r"\\\1", name).replace("\n", "?") for name in orders)]
     listed = target / ".git" / "info" / "sparse-checkout"
+    his = _git(target, "config", "--local", "--get", "core.sparseCheckout", ok=(0, 1)) == "true"          # `_patterns`
+    lines = [*(listed.read_text(encoding="utf-8").splitlines() if his else ["/*"]), *("!/" + re.sub(r"([\\*?\[\] ])", r"\\\1", name).replace("\n", "?") for name in orders)]
+    _git(target, "config", "--local", "core.sparseCheckout", "true")
     listed.parent.mkdir(exist_ok=True)
     listed.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")          # on Windows too: git reads a CR as part of the name
 
 
+def _patterns(target: Path, lines: list[str]) -> None:
+    """HX-90: only the files these patterns name are written to the disk (git's sparse checkout, one pattern a line). Before `_leave_out`, whose lines win."""
+    _git(target, "config", "--local", "core.sparseCheckout", "true")
+    listed = target / ".git" / "info" / "sparse-checkout"
+    listed.parent.mkdir(exist_ok=True)
+    listed.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
 def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str = "", name: str = "",
-           pull: dict[str, Any] | None = None, prefix: str = "") -> dict[str, Any]:
+           pull: dict[str, Any] | None = None, prefix: str = "", *, sparse: list[str] | None = None,
+           stop: Callable[[], bool] = lambda: False) -> dict[str, Any]:
     """`start` is a branch of `branches.every()` or a commit; without it, where his folder is. `pull`: {number, head, base, fork, open} of the pull request to open it on (HX-67). The one there is for it
-    already is given again, with whatever he has in it."""
+    already is given again, with whatever he has in it. HX-90: `sparse` are the patterns of the files it has; `stop` is
+    looked at between steps."""
     if pull and (there := _of_pull(data_dir, repo, pull)):
         return there
     if not _REPO.match(repo):
@@ -202,7 +214,12 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str =
     place = chosen(data_dir)
     final, branch = path_of(data_dir, repo, id_, place), branch_name(hint, id_, prefix)
     target = final.with_name(final.name + MAKING)
+
+    def go_on() -> None:
+        if stop():
+            raise CopyError("stopped")
     try:
+        go_on()
         try:
             start = branches.resolve(source, start) if start else workbench.head(source)
             if start and name:
@@ -220,6 +237,7 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str =
             raise CopyError("big", mb=megabytes)
         target.parent.mkdir(parents=True, exist_ok=True)
         _git(source, "clone", "--quiet", "--no-hardlinks", "--no-checkout", "--", str(source), str(target), timeout=CLONE_SECONDS)
+        go_on()
         # What `clone` calls origin is his folder: put GitHub's branches, as he last saw them, in their place.
         # origin/HEAD, which says which one is the main branch, is a pointer and is written apart.
         _git(target, "symbolic-ref", "--delete", ORIGIN_HEAD, ok=(0, 1, 128))
@@ -230,26 +248,51 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str =
             _git(target, "symbolic-ref", ORIGIN_HEAD, main)
         url = _git(source, "config", "--local", "--get", "remote.origin.url", ok=(0, 1))
         _git(target, "remote", *(("set-url", "origin", _without_password(url)) if url else ("remove", "origin")))
-        for name in _CARRIED:
-            value = _git(source, "config", "--local", "--get", name, ok=(0, 1))
+        for setting in _CARRIED:
+            value = _git(source, "config", "--local", "--get", setting, ok=(0, 1))
             if value:
-                _git(target, "config", "--local", name, value)
+                _git(target, "config", "--local", setting, value)
+        if sparse:
+            _patterns(target, sparse)
         if pull:
             start, branch = _from_pull(target, repo, pull, id_)
+        go_on()
         # Only its own branch: a `main` here would be one more place where his could be wrong.
         _git(target, "checkout", "--quiet", "--detach", start, timeout=CLONE_SECONDS)
         for other in _git(target, "for-each-ref", "refs/heads", "--format=%(refname:lstrip=2)").splitlines():
             _git(target, "branch", "--quiet", "-D", "--", other)
         _git(target, "checkout", "--quiet", "--no-track", "-b", branch)
+        if sparse and not any(line.startswith("H ") for line in _git(target, "ls-files", "-v").splitlines()):
+            raise CopyError("sparse")
+        go_on()
         move(target, final)
         with db.connect(data_dir) as conn:
             conn.execute("INSERT INTO chat_copies (id, repo, branch, start, created_at, pull, fork, place) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                          (id_, repo, branch, start, time.time(), pull["number"] if pull else 0, pull["fork"] if pull else "", place))
+    except CopyError:
+        erase(target)
+        raise
     except (workbench.WorkbenchError, OSError) as exc:
         _log.warning("A copy of %s could not be made (%s)", repo, type(exc).__name__)
         erase(target)
         raise CopyError("git", 502) from exc
     return get(data_dir, f"{repo}@{id_}")
+
+
+def call_it(data_dir: Path, copy: dict[str, Any], words: str, prefix: str = "") -> str:
+    """HX-90: give its branch the name a model wrote, which comes some seconds after the copy is made. Only while nobody
+    has used the first one: it is where the copy is, with no commit of its own, and GitHub has none called like it. The
+    name it has then."""
+    path, old, new = copy["path"], copy["branch"], branch_name(words, copy["id"], prefix)
+    git = lambda *args: _git(path, *args, ok=(0, 1, 128))  # noqa: E731
+    used = git("symbolic-ref", "--quiet", "HEAD") != f"refs/heads/{old}" or git("rev-parse", "HEAD") != copy["start"] \
+        or git("config", "--local", "--get", f"branch.{old}.merge") or git("rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{old}")
+    if used or new == old or git("check-ref-format", "--branch", new) != new or git("rev-parse", "--verify", "--quiet", f"refs/heads/{new}"):
+        return old
+    _git(path, "branch", "-m", old, new)
+    with db.connect(data_dir) as conn:
+        conn.execute("UPDATE chat_copies SET branch = ? WHERE id = ?", (new, copy["id"]))
+    return new
 
 
 def only_here(copy: dict[str, Any]) -> dict[str, Any]:

@@ -284,6 +284,7 @@ async def undo(ctx: AppContext, chat: Any, copy: dict[str, Any] | None) -> None:
         await asyncio.to_thread(ctx.chat_history.delete_thread, chat._thread_id)
     if copy is not None:
         try:
+            await asyncio.to_thread(chat_copies.check, ctx.settings.data_dir, copy["key"])          # HX-90: not with work in it
             await asyncio.to_thread(chat_copies.remove, ctx.settings.data_dir, copy["key"])
         except chat_copies.CopyError as exc:
             _log.warning("The copy of a conversation that did not start stays (%s)", exc.key)

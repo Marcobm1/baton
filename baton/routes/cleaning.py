@@ -31,6 +31,8 @@ def _chat_in(ctx: AppContext, path: Path) -> bool:
 def used(ctx: AppContext, copy: dict[str, Any]) -> None:
     """Stay with the first thing that works in a copy, or is going to."""
     data_dir, key, repo = ctx.settings.data_dir, copy["key"], copy["repo"].lower()
+    if ctx.setups.at_work(key):
+        raise Stay("preparing")
     if _chat_in(ctx, copy["path"]):
         raise Stay("chat")
     if any(not t.ended for t in ctx.terminals.of(key)):
@@ -107,15 +109,12 @@ def _worded(ctx: AppContext, report: dict[str, Any]) -> dict[str, Any] | None:
 
     def line(one: dict[str, Any]) -> dict[str, Any]:
         text = ctx.t.get("cr_" + str(one["why"]), ctx.t["cr_unread"])
-        return {"name": one["repo"], "branch": one["branch"], "why": text.format_map(_Words(one.get("words") or {})), "size": one.get("size", 0)}
+        return {"name": one["repo"], "branch": one["branch"], "why": text.format_map(copy_rules.Words(one.get("words") or {})), "size": one.get("size", 0)}
     kept = [one for one in report["kept"] if one["why"] != "rule"]
     return {"at": report["at"], "by": report["by"], "gone": [line(one) for one in report["gone"]], "kept": [line(one) for one in kept],
             "rest": len(report["kept"]) - len(kept), "more": report.get("more", 0)}
 
 
-class _Words(dict):
-    def __missing__(self, key: str) -> str:
-        return ""
 
 
 def _open(ctx: AppContext) -> set[str]:

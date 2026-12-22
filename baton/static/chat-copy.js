@@ -83,25 +83,29 @@
 
   window.HuoCopy = {
     known,
-    // Before the first message goes: the folder he chose, or a copy of it made now.
-    // `still` says whether that conversation is the one on the screen: a copy can take minutes.
-    async ready(hint, waiting, still) {
-      if (!option()?.hasAttribute("data-repo") || !wanted()) return;
-      waiting(t("copy_making"));
-      const made = await call("/api/workbench/copies", {folder: folder.value, hint, start: base?.ref || "", name: called.value.trim().replace(/\s+/g, "-")});
-      const from = [...folder.options].find(each => each.value === made.key.split("@")[0]);
-      known(made, from);
-      if (!still()) { window.BatonNotify.toast(t("copy_made"), {kind: "ok"}); return; }
-      folder.value = made.key;
-      choice.querySelector("input").checked = true;         // the next conversation chooses again
-      byHand = false;
-      base = null;
-      called.value = "";
-      folder.dispatchEvent(new Event("change", {bubbles: true}));
-      // HX-44: his commands for a new copy (npm install...) are running in terminals of it.
-      const first = made.preparing?.[0];
-      if (first) window.BatonNotify.toast(t("copy_preparing", {names: made.preparing.map(one => one.name).join(", ")}),
-        {kind: "info", ms: 8000, action: {label: t("copy_see"), onClick: () => window.HuoTerminal.show(first.id)}});
+    // Before the first message goes: the folder he chose, or a copy of it made now, with its card in the
+    // conversation (HX-90, `chat-setup.js`). `still` says whether that conversation is the one on the screen: a copy can
+    // take minutes. Whether it is ready; false when he cancelled it.
+    async ready(hint, agent, put, still) {
+      if (!option()?.hasAttribute("data-repo") || !wanted()) return true;
+      const repo = folder.value, settled = () => {
+        choice.querySelector("input").checked = true;       // the next conversation chooses again
+        byHand = false;
+        base = null;
+        called.value = "";
+      };
+      const how = await window.HuoSetup.begin({folder: repo, hint, agent, start: base?.ref || "", name: called.value.trim().replace(/\s+/g, "-")}, put, still, made => {
+        known(made, [...folder.options].find(each => each.value === repo));
+        if (!still()) { window.BatonNotify.toast(t("copy_made"), {kind: "ok"}); return; }
+        folder.value = made.key;
+        folder.dispatchEvent(new Event("change", {bubbles: true}));
+      });
+      if (!still()) return true;
+      if (how !== "copy" && folder.value !== repo) { folder.value = repo; folder.dispatchEvent(new Event("change", {bubbles: true})); }
+      if (how === "cancel") { if (option().hasAttribute("data-repo")) choice.querySelector('[value="copy"]').checked = true; show(); return false; }
+      settled();
+      show();
+      return true;
     },
     // From the list of branches: the next message starts a copy of it.
     from(key, one, name = "") {

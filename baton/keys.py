@@ -93,6 +93,10 @@ class Keys:
             return {name: {"i": i, "g": one.group, "k": list(own.get(name, one.keys)), **({"f": 1} if one.fixed else {}), **({"o": 1} if name in own else {})}
                     for i, (name, one) in enumerate(COMMANDS.items())}
 
+    def taken(self, press: str) -> str:
+        """The name of what has this press now, or ""."""
+        return next((name for name in COMMANDS if press in self.of(name) or name == "nth" and re.fullmatch(r"Alt\+[1-9]", press)), "")
+
     def put(self, name: str, keys: list[str]) -> list[str]:
         """These presses for `name`. The names of those that lost one of them. KeyError: there is no such
         thing, or it is fixed. ValueError: not a press. Taken: it is of a fixed one."""

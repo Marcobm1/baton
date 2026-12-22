@@ -1308,6 +1308,8 @@ the arrows (`HuoGrip`, instead of HX-88's corner, which only a mouse had). Keys 
 
 - Tests: `tests/test_hx90_*.py`. `test_hx90_rules.py` has the refusals and `test_hx90_cleaning.py` those of use and of the worktrees of tasks. Each check of a
   copy was taken out once, one by one, and a test failed each time.
+- Found while merging: a page of Learn read the marks and the corrections at the same time, so a correction that arrived in between came with its step not done
+  (`test_learn_correct_browser` failed now and then). Corrections are read first now. The Windows job of the CI may take 45 minutes, not 30: the suite grew and nothing hung.
 
 ## HX-92 | The message box: what was still missing against T3 Code
 

@@ -305,6 +305,8 @@ def test_nothing_in_a_visual_gets_out_or_reaches_huo(chromium, server, outside):
             <script>{REPORT} const root = document.createElement("div").attachShadow({{mode: "closed"}}); document.body.append(root.host);
             root.innerHTML = '<iframe srcdoc="<script>top.postMessage(1, \\'*\\')<' + '/script>"></iframe>';
             setTimeout(() => say("left", document.querySelectorAll("iframe").length + root.querySelectorAll("iframe").length + window.length), 400)</script>""",
+        "Miente": """<p id=ok>ok</p><script>setTimeout(() => ["javascript:top.owned=1", "data:text/html,x", "/settings"].forEach((link, i) =>
+            setTimeout(() => parent.postMessage({huo: {link}}, "*"), i * 120)), 200)</script>""",
         "Enlace": f"<p id=ok>ok</p><a id=a href='{http_}/link' target=_top>ir</a><a id=b href='javascript:top.owned=1'>js</a><script>document.getElementById('a').click()</script>",
     }
     context, page = _open(browser, *server, "\n\n".join(visual(html, title) for title, html in attacks.items()), theme="dark",
@@ -329,6 +331,10 @@ def test_nothing_in_a_visual_gets_out_or_reaches_huo(chromium, server, outside):
             box[title].scroll_into_view_if_needed()
             expect(box[title].locator(".visual-note")).to_contain_text("Dejó de responder")
             expect(box[title].locator("pre")).to_be_visible()
+        # What it says of itself is not believed: only the address of a page of the web becomes a link.
+        box["Miente"].scroll_into_view_if_needed()
+        page.wait_for_timeout(900)
+        assert box["Miente"].locator(".visual-note a").count() == 0
         # A link is not followed: he sees where it goes, and opens it himself. A script cannot press it.
         link = box["Enlace"]
         link.scroll_into_view_if_needed()
@@ -484,6 +490,13 @@ def test_the_page_finds_the_same_formulas_and_keeps_their_text(chromium, server)
         for said, tex in BLOCKS.items():
             assert _tex(page.evaluate("t => BatonChat.md(t)", said)) == [tex], said
         assert "<img" not in page.evaluate("BatonChat.md('$x_1<img src=x onerror=alert(1)>$')")
+        # In the words of a picture, a link or a path, a formula is text: a mark there would close the attribute.
+        for said in ("![a $x=1 onerror=owned=1 src=y$](a.png)", "![a](<a) $x_1 onerror=owned=1$ b.png>)", "[a](<b) $x_1 onmouseover=owned=1$ c>)",
+                     "[$x_1$ a](<b) $x_1 onmouseover=owned=1$ c>)", "[a $x=1 onclick=owned=1$](https://a.es/$x_1$)", "https://a.es/$x_1 onclick=owned=1$"):
+            got = page.evaluate("""said => { const box = document.createElement('div'); box.innerHTML = BatonChat.md(said);
+                return [...box.querySelectorAll('*')].flatMap(one => [...one.attributes].filter(a => /^on/.test(a.name) || one.localName !== 'huo-math' && a.value.includes('huo-math')
+                    || /[\uE000\uE001]|%EE%80/.test(a.value)).map(a => one.localName + ' ' + a.name + '=' + a.value)); }""", said)
+            assert got == [], said
 
         body = page.locator(".msg-assistant .msg-body")
         expect(body.locator("huo-math .katex")).to_have_count(4)

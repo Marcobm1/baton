@@ -91,7 +91,7 @@
     const tex = text.slice(i + 1, end);
     return looks(tex) ? [end + 1, tex, false] : null;
   }
-  const NEXT = /https?:\/\/\S+|\]\([^)\n]*\)|\\\\|\\\$|\\[([]|\$/g;
+  const NEXT = /https?:\/\/\S+|\]\(<[^>\n]*>\)|\]\([^)\n]*\)|\\\\|\\\$|\\[([]|\$/g;
   function around(text, run) {
     if (!/[$\\]/.test(text) || text.includes("\uE000")) return run(text);
     const found = [];
@@ -102,10 +102,13 @@
       const got = sign[0].length < 3 && sign[0] !== "\\\\" && find(text, sign.index);
       if (!got) { if (text.startsWith("$$", sign.index)) NEXT.lastIndex = sign.index + 2; continue; }
       out += text.slice(from, sign.index) + "\uE000" + found.length + "\uE001";
-      found.push(tag(got[1], got[2], text.slice(sign.index, got[0])));
+      const said = text.slice(sign.index, got[0]);
+      found.push([tag(got[1], got[2], said), esc(said)]);
       from = NEXT.lastIndex = got[0];
     }
-    return run(out + text.slice(from)).replace(/\uE000(\d+)\uE001/g, (all, n) => found[n]);
+    // Inside a tag (the words of a picture, a path) it goes as text: a mark there would close the attribute.
+    // What `run` gives has every "<" and ">" of the answer escaped, so a tag ends at the first ">".
+    return run(out + text.slice(from)).replace(/<[^>]*>|\uE000(\d+)\uE001/g, (all, n) => n ? found[n][0] : all.replace(/\uE000(\d+)\uE001/g, (mark, m) => found[m][1]));
   }
   function block(lines, i) {
     const first = lines[i].trim(), open = first.slice(0, 2), close = open === "$$" ? "$$" : open === "\\[" ? "\\]" : "";

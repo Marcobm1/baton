@@ -209,7 +209,9 @@
       if (inner.here) one.answered = one.asked;
       if (typeof inner.over === "boolean") said("over", inner.over);
       if (inner.key === "Escape") said("key", "Escape");
-      for (const what of ["error", "refused", "link"]) if (typeof inner[what] === "string") said(what, inner[what].slice(0, what === "link" ? 2000 : 300));
+      for (const what of ["error", "refused"]) if (typeof inner[what] === "string") said(what, inner[what].slice(0, 300));
+      // The page can write these messages itself: what becomes a link is looked at here.
+      if (typeof inner.link === "string" && inner.link.length <= 2000 && /^https?:\/\//i.test(inner.link)) said("link", inner.link);
     };
     // Not Huo's page (no connection, his key gone): it never says it is ready.
     frame.addEventListener("load", () => setTimeout(() => { if (!one.ready && frame.isConnected) end("failed"); }, 3000));

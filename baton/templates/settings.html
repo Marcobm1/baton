@@ -152,6 +152,25 @@
     </div>
   {% endcall %}
 
+  {% call panel('keys', t.keys_title) %}
+    <div class="set-card">
+    {% for key, kind in own_kinds.items() if kind.group == 'keys' %}{{ own_row(key) }}{% endfor %}
+    </div>
+    {# HX-81: settings.js writes the presses of each one and lets him change them; without it they are only read. #}
+    <div data-keys>
+    <p class="muted small st-note st-keys-note">{{ t.st_keys_note }} <button type="button" class="btn ghost small" data-keys-reset hidden>{{ t.st_keys_reset }}</button></p>
+    {% for group, name in shortcut_groups %}
+    <h4 class="st-keys-group">{{ name }}</h4>
+    <div class="set-card st-keys">
+      {% for id, one in shortcuts.items() if one.g == group %}
+      <div class="set-row" id="key-{{ id }}" data-key="{{ id }}"><div class="set-text"><h4>{{ t['keys_' ~ id] }}</h4></div>
+        <div class="set-control" data-key-now>{% for press in one.k %}<kbd>{{ press }}</kbd>{% endfor %}</div></div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    </div>
+  {% endcall %}
+
   {% call panel('notices', t.set_notices) %}
     <div class="set-card">
     {# HX-59: this device's own notices; static/notices.js draws its state. #}

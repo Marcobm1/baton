@@ -34,7 +34,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_workers, error_pages, keys, next_step, own_settings, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -550,6 +550,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
+    shortcuts = keys.Keys(settings.data_dir)                               # HX-81
+    templates.env.globals["keys_now"] = shortcuts.page
     templates.env.globals["once"] = lambda: secrets.token_urlsafe(16)      # GN-238: the mark of a page's form
     # TL-03: the build this process serves, <commit7>-<css_v>. Pages carry it in
     # <meta name="huo-build"> and every answer in X-Huo-Build, so a page left open
@@ -664,6 +666,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         templates=templates,
         t=t,
         speak=speak,
+        shortcuts=shortcuts,
         csrf_token=csrf_token,
         login_csrf=login_csrf,
         access_key=access_key,

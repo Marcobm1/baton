@@ -159,7 +159,7 @@
     return true;
   }
   document.addEventListener("keydown", function (event) {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.code !== "KeyF") return;
+    if (!window.HuoKey.is(event, "find")) return;
     if (event.target.closest(".chat-find, .wb-term, .wb-term-stage, .wb-web-stage, [role=dialog]") || document.querySelector("dialog[open]")) return;
     if (open()) event.preventDefault();
   });

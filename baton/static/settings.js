@@ -137,6 +137,7 @@
   }
 
   const starts = {
+    keys() { shortcuts(); },
     storage() {
       const box = $("[data-disk]"), line = $("[data-disk-line]");
       box.hidden = false;
@@ -162,6 +163,81 @@
     },
     diagnostics() { programs(); log(); }
   };
+
+  // HX-81: press "Change" and then the keys. Esc leaves it as it was.
+  function shortcuts() {
+    const box = $("[data-keys]"), all = $("[data-keys-reset]"), rows = [...box.querySelectorAll("[data-key]")];
+    let now = JSON.parse(document.getElementById("huo-keys").textContent), stop = null;
+    const button = (icon, name, press) => {
+      const node = make("button", "st-key-act");
+      node.type = "button";
+      node.append(window.HuoIcon.el(icon));
+      node.title = name;
+      node.setAttribute("aria-label", name);
+      node.addEventListener("click", press);
+      return node;
+    };
+    async function save(row, body) {
+      try {
+        const got = await api("keys", {name: row ? row.dataset.key : "", ...body});
+        now = got.keys;
+        window.HuoKey.take(now);
+        draw();
+        if (got.lost.length) window.BatonNotify.toast(say(T.stj_key_lost, {name: got.lost.join(", ")}));
+        else if (!row) window.BatonNotify.toast(T.stj_key_all, {kind: "ok"});
+      } catch (error) { draw(); window.BatonNotify.toast(error.message, {kind: "bad"}); }
+      row?.querySelector(".st-key-press, .st-key-act")?.focus();
+    }
+    function record(row, at) {
+      stop?.();
+      const place = row.querySelector("[data-key-now]"), one = now[row.dataset.key], field = make("button", "st-key-press is-waiting", T.stj_key_press);
+      field.type = "button";
+      const keys = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === "Escape" && !event.ctrlKey && !event.altKey && !event.metaKey) { stop(); draw(); row.querySelector(".st-key-press, .st-key-act")?.focus(); return; }
+        if (/^(Control|Shift|Alt|Meta|AltGraph|Dead|CapsLock)$/.test(event.key)) return;       // still on the way
+        const press = window.HuoKey.name(event);
+        if (!press || !/^(Ctrl\+|Alt\+|(Shift\+)?F\d)/.test(press)) { field.textContent = T.stj_key_more; return; }
+        stop();
+        save(row, {keys: at < one.k.length ? one.k.map((k, i) => i === at ? press : k) : [...one.k, press]});
+      };
+      stop = () => { field.removeEventListener("keydown", keys); stop = null; };
+      field.addEventListener("keydown", keys);
+      field.addEventListener("blur", () => { if (stop) { stop(); draw(); } });
+      place.replaceChildren(field);
+      field.focus();
+    }
+    function draw() {
+      rows.forEach(row => {
+        const one = now[row.dataset.key], place = row.querySelector("[data-key-now]"), name = row.querySelector("h4").textContent;
+        const caps = press => window.HuoKey.parts(press).map(part => make("kbd", "", part));
+        if (one.f) { place.replaceChildren(...one.k.flatMap(caps)); return; }
+        const shown = one.k.map((press, i) => {
+          const node = make("button", "st-key-press");
+          node.type = "button";
+          node.title = T.stj_key_change;
+          node.setAttribute("aria-label", name + ": " + window.HuoKey.parts(press).join(" ") + ". " + T.stj_key_change);
+          node.append(...caps(press));
+          node.addEventListener("click", () => record(row, i));
+          return node;
+        });
+        if (!shown.length) {
+          const none = make("button", "st-key-press is-none", T.stj_key_none);
+          none.type = "button";
+          none.setAttribute("aria-label", name + ": " + T.stj_key_none + ". " + T.stj_key_change);
+          none.addEventListener("click", () => record(row, 0));
+          shown.push(none);
+        }
+        place.replaceChildren(
+          ...(one.o ? [button("undo", T.stj_key_reset + ": " + name, () => save(row, {reset: true}))] : []), ...shown,
+          ...(one.k.length ? [button("x", T.stj_key_drop + ": " + name, () => save(row, {keys: one.k.slice(0, -1)}))] : []));
+      });
+      all.hidden = !Object.values(now).some(one => one.o);
+    }
+    all.addEventListener("click", () => save(null, {reset: true}));
+    draw();
+  }
 
   function programs() {
     const box = $("[data-programs]"), about = $("[data-programs-huo]"), mine = $("[data-programs-mine]"), top = $("[data-programs-top]");

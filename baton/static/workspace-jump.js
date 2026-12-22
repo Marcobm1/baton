@@ -328,8 +328,7 @@
     button.addEventListener("click", () => open());
   });
   document.addEventListener("keydown", event => {
-    if (!learn && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
-        event.key.toLowerCase() === "k" && !event.isComposing) {
+    if (!learn && window.HuoKey.is(event, "jump")) {
       event.preventDefault();
       open();
     }

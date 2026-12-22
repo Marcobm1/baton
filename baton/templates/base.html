@@ -61,6 +61,9 @@
   {% if nav != 'learn' and not standalone_chat %}<link rel="stylesheet" href="/static/pages-frame.css?v={{ css_v }}">{% endif %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
+  {# HX-81: which press is for what (baton/keys.py), for every script that listens to one. #}
+  <script id="huo-keys" type="application/json" data-left="{{ t.keys_key_left }}">{{ keys_now()|tojson }}</script>
+  <script src="/static/keys.js?v={{ css_v }}" defer></script>
   {# GN-146: the one toast and the one copy helper (BatonNotify). #}
   <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" data-undo="{{ t.chat_undo }}" defer></script>
   <script src="/static/ago.js?v={{ css_v }}" data-now="{{ t.time_now }}" data-ago="{{ t.time_ago }}" defer></script>
@@ -302,7 +305,7 @@
         {{ icon('sidebar') }}
       </button>
     </div>
-    <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }} (Ctrl+K)">{{ icon('search') }}<span class="side-text">{{ t.jump }}</span><kbd class="side-text">Ctrl K</kbd></button>
+    <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}" data-key-title="jump">{{ icon('search') }}<span class="side-text">{{ t.jump }}</span><kbd class="side-text" data-key-text="jump">Ctrl K</kbd></button>
     <nav id="side-nav" class="side-nav" aria-label="{{ t.nav_panel }}">
       {{ spaces() }}
     </nav>

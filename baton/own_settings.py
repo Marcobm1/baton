@@ -44,6 +44,7 @@ class Setting:
 SETTINGS: dict[str, Setting] = {
     "chat_names": Setting(True),          # a model names each new conversation
     "chat_asks": Setting("each", ("each", "edits", "auto")),       # HX-62: what a new conversation asks him
+    "chat_enter": Setting("send", ("send", "line"), group="keys"),       # HX-81: Enter sends, or starts a line
     "chat_busy": Setting("queue", ("queue", "steer")),       # what he writes while the agent works
     "chat_suggest": Setting(False),       # a model suggests his next message (it uses quota)
     "chat_limit": Setting(False),         # HX-76: one stopped by a usage limit goes on when it resets

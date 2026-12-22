@@ -660,7 +660,7 @@ SOFTWARE.
   // HX-58: Ctrl+Z takes back the last thing put away, while its Undo is there and he is not writing.
   var lastUndo = null;
   document.addEventListener("keydown", function (ev) {
-    if (!lastUndo || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== "z") return;
+    if (!lastUndo || !window.HuoKey.is(ev, "undo")) return;
     var box = ev.target.closest && ev.target.closest("input, textarea, [contenteditable]");
     if ((box && box.value !== "") || Date.now() > lastUndo.until) return;
     ev.preventDefault();
@@ -1338,6 +1338,7 @@ SOFTWARE.
     });
     function draw(threads) {
       listEl.innerHTML = "";
+      window.HuoRow = null;
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });
       hideGlance();
@@ -1540,6 +1541,11 @@ SOFTWARE.
           ].filter(function (it) { return it !== null; }).map(function (it) { return it || null; }));
         }
         more.addEventListener("click", function (ev) { ev.stopPropagation(); openMenu(); });
+        // HX-81: the same from the keyboard, for the open one (chat-keys.js).
+        if (th.id === activeId) window.HuoRow = {
+          pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
+          link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); }
+        };
         item.addEventListener("contextmenu", function (ev) {
           hideGlance();
           if (ev.shiftKey || ev.target.closest("input")) return;    // Shift + right button: the browser's own menu
@@ -3056,12 +3062,16 @@ SOFTWARE.
     function hint() { textarea.setAttribute("enterkeyhint", isTouch() ? "enter" : "send"); }
     hint();
     if (touchQuery && touchQuery.addEventListener) touchQuery.addEventListener("change", hint);
+    // HX-81: he can have Enter for a new line. Then Ctrl+Enter sends, and with Shift it does the other thing.
+    var chat = document.querySelector("[data-chat-root]"), lines = !!chat && chat.dataset.enter === "line";
     textarea.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
-      if (isTouch() && !e.ctrlKey && !e.metaKey) return;   // a new line
+      if (e.key !== "Enter" || e.isComposing) return;
+      var ctrl = e.ctrlKey || e.metaKey;
+      if (e.shiftKey && !(lines && ctrl)) return;
+      if ((isTouch() || lines) && !ctrl && !(lines && e.altKey)) return;   // a new line
       e.preventDefault();
       // HX-60: Ctrl+Enter does the other thing while the agent works; Alt+Enter sends and starts another.
-      onSend({ other: e.ctrlKey || e.metaKey, next: e.altKey });
+      onSend({ other: ctrl && (!lines || e.shiftKey), next: e.altKey });
     });
     // Tapping send must not blur the field, so the keyboard stays up after every message.
     var form = textarea.form;

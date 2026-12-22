@@ -30,6 +30,7 @@ from ..chat_history import ChatHistory
 from ..chat_titles import Namer
 from ..chat_reviewed import Once
 from ..config import Settings, work_folder_slug
+from ..keys import Keys
 from ..live_changes import LiveChanges
 from ..local_harness import LocalHarnessManager
 from ..chat_notes import Notes
@@ -90,6 +91,7 @@ class AppContext:
     templates: Jinja2Templates
     t: dict[str, str]
     speak: Callable[[str], None]          # change the language of all of it (HX-75)
+    shortcuts: Keys                       # which press is for what (HX-81)
     csrf_token: str
     login_csrf: str
     access_key: str

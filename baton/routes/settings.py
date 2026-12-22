@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import diagnostics, own_settings, places, restart_continue
+from .. import diagnostics, keys, own_settings, places, restart_continue
 from ..agents import AGENTS
 from ..worktree_cleanup import MAX_DAYS
 from . import agent_tools
@@ -22,7 +22,7 @@ router = APIRouter()
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 # (section, its name, its icon), in the order of the page.
-SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"),
+SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("keys", "keys_title", "keyboard"),
             ("notices", "set_notices", "bell"), ("access", "set_access", "lock"), ("storage", "st_storage", "disk"),
             ("updates", "st_updates", "reload"), ("diagnostics", "st_diagnostics", "activity"))
 
@@ -42,12 +42,12 @@ _ROWS = (
     ("day", "diagnostics", "st_day", ""), ("programs", "diagnostics", "st_programs", "st_programs_top"), ("log", "diagnostics", "st_log", "st_log_find"),
     ("background-errors", "diagnostics", "bg_errors_title", ""), ("flaky-tests", "diagnostics", "flaky_title", ""),
 )
-_OWN = {"chats": "chats", "computer": "storage"}
+_OWN = {"chats": "chats", "computer": "storage", "keys": "keys"}
 _TAGS = re.compile(r"<[^>]+>")
 
 
 def rows() -> list[tuple[str, str, str, str]]:
-    return [*_ROWS, *((f"own-{key}", _OWN[one.group], f"own_{key}", f"own_{key}_hint") for key, one in own_settings.SETTINGS.items() if one.group in _OWN)]
+    return [*_ROWS, *((f"key-{name}", "keys", f"keys_{name}", "") for name, one in keys.COMMANDS.items() if not one.fixed), *((f"own-{key}", _OWN[one.group], f"own_{key}", f"own_{key}_hint") for key, one in own_settings.SETTINGS.items() if one.group in _OWN)]
 
 
 def find(t: dict[str, str], words: list[str], limit: int = 5) -> list[dict[str, str]]:
@@ -112,6 +112,7 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         signed_out_notice=t["so_done"] if ask.get("signedout") == "1" else "",
         api_tokens=tokens, api_token_created=api_token_created, api_token_error=api_token_error,
         api_token_revoked=ask.get("token") == "revoked",
+        shortcuts=ctx.shortcuts.page(), shortcut_groups=[(group, t[f"keys_group_{group}"]) for group in keys.GROUPS],
         words={key: t[key] for key in t if key.startswith("stj_")},
     )
 
@@ -152,6 +153,24 @@ async def language(request: Request, language: str = Form(""), csrf: str = Form(
         raise HTTPException(400, "Unknown language") from exc
     ctx.speak(language)
     return RedirectResponse("/settings?language=saved#language", status_code=303)
+
+
+@router.post("/api/settings/keys")
+async def shortcuts(request: Request, ctx: AppContext = CTX):
+    """HX-81: {"name", "keys": [...]} puts them, {"name", "reset": true} as they come, {"reset": true} all of them."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+        name, wanted = str(body.get("name") or ""), body.get("keys")
+        if body.get("reset") is True:
+            lost = await asyncio.to_thread(ctx.shortcuts.reset, name)
+        else:
+            lost = await asyncio.to_thread(ctx.shortcuts.put, name, wanted if isinstance(wanted, list) else [None])
+    except keys.Taken as exc:
+        raise HTTPException(409, ctx.t["stj_key_taken"].format(name=ctx.t["keys_" + exc.by])) from exc
+    except (KeyError, ValueError, AttributeError, TypeError) as exc:
+        raise HTTPException(400, ctx.t["stj_key_no"]) from exc
+    return _json({"keys": ctx.shortcuts.page(), "lost": [ctx.t["keys_" + one] for one in lost]})
 
 
 @router.post("/settings/compact")

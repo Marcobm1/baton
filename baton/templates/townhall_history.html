@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ t.thh_title }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/townhall">{{ t.townhall_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.thh_short }}</span>
+{%- endblock %}
+{% block refresh %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
+{# TC-17: debates and objectives in one list. A plain form, so an address is a search and works without scripts. #}
+{% macro choose(name, label, all, options, now) %}
+<label><span>{{ label }}</span>
+  <select name="{{ name }}"><option value="">{{ all }}</option>{% for value, text in options %}<option value="{{ value }}"{% if value == now %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+{% endmacro %}
+{% block main %}
+<div class="page-head page-head-back"><a class="back-link" href="/townhall">← {{ t.townhall_nav }}</a></div>
+<div class="page-head"><h2>{{ t.thh_title }}</h2></div>
+<form class="thh-form" method="get" action="/townhall/history" role="search">
+  <div class="thh-q">{{ icon('search') }}
+    <input type="search" name="q" aria-label="{{ t.thh_q }}" value="{{ request.query_params.get('q', '')[:200] }}" minlength="3" maxlength="200" placeholder="{{ t.thh_q }}"></div>
+  <div class="thh-by">
+  {% if kinds %}{{ choose('kind', t.thh_kind, t.thh_all, [('debate', t.thh_k_debate), ('objective', t.thh_k_objective)], f.kind) }}{% endif %}
+  {% set ns = namespace(o=[]) %}{% for p in projects %}{% set ns.o = ns.o + [(p, p|repo_label)] %}{% endfor %}
+  {{ choose('project', t.thh_project, t.thh_all, ns.o, f.project) }}
+  {% set ns.o = [] %}{% for a in agents %}{% set ns.o = ns.o + [(a, names.get(a, a))] %}{% endfor %}
+  {{ choose('agent', t.thh_agent, t.thh_all, ns.o, f.agent) }}
+  {% set ns.o = [] %}{% for one in results %}{% set ns.o = ns.o + [(one, t['thh_r_' ~ one])] %}{% endfor %}
+  {{ choose('result', t.thh_result, t.thh_all, ns.o, f.result) }}
+  <label><span>{{ t.thh_since }}</span><input type="date" name="since" value="{{ f.since }}"></label>
+  <label><span>{{ t.thh_until }}</span><input type="date" name="until" value="{{ f.until }}"></label>
+  <span class="thh-go"><button class="btn small">{{ t.thh_search }}</button>
+  {% if f.any %}<a class="btn ghost small" href="/townhall/history">{{ t.empty_clear_filter }}</a>{% endif %}</span>
+  </div>
+</form>
+{% if items %}
+<ul class="th-list thh-list">
+  {% for i in items %}
+  <li class="th-item" data-kind="{{ i.kind }}">
+    <span class="thh-icon" aria-hidden="true">{{ icon('townhall' if i.kind == 'debate' else 'tasks') }}</span>
+    <div>
+      <a href="{{ i.url }}"><strong>{{ i.title }}</strong></a>
+      {% if i.said %}<p class="small thh-said">{{ i.said.text }}</p>{% endif %}
+      <div class="muted small">{% for a in i.agents %}<span class="agent-mark" data-mark="{{ marks[a] }}" title="{{ names.get(a, a) }}" aria-hidden="true"></span> {% endfor %}{{ i.at|when }} · {{ t.get('th_mode_name_' ~ i.mode, i.mode) if i.kind == 'debate' else t.thh_k_objective }}{% if i.project %} · {{ i.project|repo_label }}{% endif %}</div>
+      {% if i.tasks %}<p class="small thh-tasks">{{ t.thh_tasks }}: {% for one in i.tasks %}<a href="/tasks/{{ one.id|urlencode }}">{{ one.title }}</a> <span class="muted">{{ t.get('st_' ~ one.status, one.status) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    </div>
+    <span class="th-pill is-{{ i.state }}">{{ t.get(('th_st_' if i.kind == 'debate' else 'or_st_') ~ i.state, i.state) }}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="empty-state is-compact" data-empty-state="team-history">
+  <span class="empty-icon" aria-hidden="true">{{ icon('townhall') }}</span>
+  <h3 class="empty-title">{{ t.thh_none if f.any else t.empty_th_title }}</h3>
+  {% if f.any %}<div class="empty-actions"><a class="btn ghost small" href="/townhall/history">{{ t.empty_clear_filter }}</a></div>{% endif %}
+</div>
+{% endif %}
+{% if f.page > 1 or more %}
+<nav class="th-actions" aria-label="{{ t.thh_title }}">
+  {% if f.page > 1 %}<a class="btn ghost small" href="{{ f.address(f.page - 1) }}">← {{ t.th_newer_page }}</a>{% endif %}
+  <span class="muted small">{{ t.th_page_number }} {{ f.page }}</span>
+  {% if more %}<a class="btn ghost small" href="{{ f.address(f.page + 1) }}">{{ t.th_older_page }} →</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

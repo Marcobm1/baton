@@ -496,3 +496,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-236] 2026-12-22 Hooks named in the config, and what only looks like Git LFS
 - [x] [GN-237] 2026-12-22 CI runs the rendered checks
 - [x] [HX-51] 2026-12-22 A project's page is the page
+- [x] [TC-17] 2026-12-22 Search team history (after: TC-10)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from contextlib import closing
+from contextlib import closing, suppress
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -15,9 +15,10 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from townhall import Participant, SessionConfig, render_markdown
 
-from .. import chat_work, quotas
+from .. import chat_work, quotas, team_history
 from ..workflow_bridge import DEFAULT_QUOTA_MAX_AGE
 from ..task_store import UpdateInProgress
+from ..task_card import AGENT_MARKS
 from ..task_models import opencode_groups, readable_model_name
 from ..townhall_bridge import (
     DEFAULT_GUEST_POOL,
@@ -97,6 +98,16 @@ def _folder_key_for_workspace(ctx: AppContext, workspace: str) -> str:
         except OSError:
             continue
     return ""
+
+
+def _folder_names(ctx: AppContext) -> dict[str, str]:
+    """The folders a debate may have read, by their path, as `owner/repo`."""
+    out: dict[str, str] = {}
+    for item in _debate_folders(ctx):
+        with suppress(OSError):
+            out[str(Path(item["path"]).resolve())] = item["key"]
+        out[str(item["path"])] = item["key"]
+    return out
 
 
 def _filter_guest_pool(pool: Iterable[str], exclude_models: Iterable[str]) -> list[str]:
@@ -426,6 +437,33 @@ async def townhall_create(
     return RedirectResponse(f"/townhall/{sid}", status_code=303)
 
 
+@router.get("/townhall/history", response_class=HTMLResponse)
+async def townhall_history(request: Request, ctx: AppContext = CTX):
+    """TC-17: debates and objectives in one list, newest first, with what he looks for."""
+    f = team_history.Filters.read(request.query_params)
+    path, orch = ctx.townhall.store.db_path, ctx.orchestration
+    room = f.page * team_history.PAGE + 1
+
+    def read() -> tuple[list[dict], list[str]]:
+        names = _folder_names(ctx)
+        found = team_history.debates(path, f, room, names) if f.kind != "objective" else []
+        if orch and f.kind != "debate":
+            found = sorted(found + team_history.objectives(orch, f, room), key=lambda i: i["at"], reverse=True)
+        shown = found[room - 1 - team_history.PAGE:room]
+        tasks = team_history.tasks_of(ctx.store.dir, ctx.store, [i["id"] for i in shown if i["kind"] == "debate"])
+        for item in shown:
+            item["tasks"] = tasks.get(item["id"], [])
+        return shown, team_history.projects(path, names, orch)
+
+    items, projects = await asyncio.to_thread(read)
+    return ctx.page(
+        request, "townhall_history.html", "townhall", f=f, items=items[:team_history.PAGE],
+        more=len(items) > team_history.PAGE, projects=projects, kinds=team_history.KINDS if orch else (),
+        agents=team_history.AGENTS, results=(*team_history.RESULTS, team_history.OPEN), marks=AGENT_MARKS,
+        names=PROVIDER_LABELS,
+    )
+
+
 @router.get("/townhall/{session_id}.md")
 async def townhall_markdown(session_id: str, ctx: AppContext = CTX):
     rec = await asyncio.to_thread(ctx.townhall.store.get, session_id)
@@ -470,6 +508,7 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         recovery=recovery,
         transcript_turns=transcript_turns,
         folder_key=folder_key,
+        came_out=(await asyncio.to_thread(team_history.tasks_of, ctx.store.dir, ctx.store, [session_id])).get(session_id, []),
         repo_key=repo_key,
         live_i18n=live_i18n,
         people=people,

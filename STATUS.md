@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: TC-17: search the debates and the objectives, and see which tasks came out of a debate
 - 2026-12-22: HX-51: a project's page without a box around it, with the map at full width
 - 2026-12-22: GN-237: CI also runs the 217 rendered checks of the pages, which nobody was running
-- 2026-12-22: HX-50: a new task is written as a message in the chat, and each agent has its logo
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -87,9 +87,6 @@ links:
 - [ ] [TC-16] Inspect graph and list (after: TC-15)
   [Plan](docs/team-roadmap.md)
   Recommended: codex, gpt-6.2-sol, high
-- [ ] [TC-17] Search team history (after: TC-10)
-  [Plan](docs/team-roadmap.md)
-  Recommended: codex, gpt-6.2-sol, high
 - [ ] [TC-18] Test mobile and keyboard (after: TC-12, TC-13, TC-14, TC-16, TC-17)
   [Plan](docs/team-roadmap.md)
   Recommended: codex, gpt-6.2-sol, high
@@ -141,9 +138,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): TC-17: `/townhall/history`, `team_history.py`, table `debate_tasks`
 - 2026-12-22 (claude-code): HX-51: `.project-detail` in `pages-frame.css`
 - 2026-12-22 (claude-code): GN-237: `ci.yml` (`BATON_VISUAL_SMOKE`), six tests brought up to the page
 - 2026-12-22 (claude-code): HX-50: `task_new.html`, `.task-compose` in `pages-frame.css`
 - 2026-12-22 (claude-code): HX-49: `task.html` (`.task-top`), `pages-frame.css`
 - 2026-12-22 (claude-code): HX-48: `machines.html`, `.set-row` in `machines.css`
-- 2026-12-22 (claude-code): HX-47: `pages-frame.css` (`#tasks-live`), `next_step.soon`

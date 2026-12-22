@@ -197,7 +197,8 @@
   </section>
 
   <section class="th-card" id="th-history">
-    <h2>{{ t.th_history }}</h2>
+    <div class="thh-head"><h2>{{ t.th_history }}</h2>
+      {% if sessions or objectives %}<a class="btn ghost small" href="/townhall/history">{{ icon('search') }} {{ t.thh_open }}</a>{% endif %}</div>
     <p id="th-list-sync" class="muted small" role="status" hidden></p>
     {% if sessions %}
     <ul class="th-list">

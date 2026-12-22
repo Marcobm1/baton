@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import asyncio
+import re
 import secrets
 import threading
 import time
@@ -146,7 +147,8 @@ class AppContext:
         if name in ("tasks.html", "projects.html"):
             response.headers.add_vary_header("X-Huo-Live")
         if partial and status_code == 200:
-            tag = '"' + hashlib.sha256(response.body).hexdigest() + '"'
+            # The age in seconds moves by itself and the page counts on from it (ago.js): not a change.
+            tag = '"' + hashlib.sha256(re.sub(rb' data-ago="\d+"', b"", response.body)).hexdigest() + '"'
             response.headers["ETag"] = tag
             response.headers["Cache-Control"] = "private, no-store"
             if request.headers.get("If-None-Match") == tag:

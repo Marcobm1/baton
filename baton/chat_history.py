@@ -592,6 +592,11 @@ class ChatHistory:
             conn.execute("UPDATE chat_threads SET folder_key = ?, folder_label = ?, session_id = '' WHERE id = ?",
                          (folder_key[:120], folder_label[:120], thread_id))
 
+    def start_over(self, thread_id: str) -> None:
+        """HX-83: his "/clear": what follows is a new session, with no list of steps and an empty context."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("UPDATE chat_threads SET session_id = '', plan = '', cache = '', failed = 0 WHERE id = ?", (thread_id,))
+
     def update_session(self, thread_id: str, session_id: str) -> None:
         if not thread_id or not session_id:
             return

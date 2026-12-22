@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import next_step
+from . import chat_fresh, next_step
 from .agents import AGENTS, FOLDER_AGENTS, FOLDER_PREFIX
 
 FROM_META = "continued-from"
@@ -75,6 +75,13 @@ def source_link(thread: dict[str, Any] | None) -> dict[str, str] | None:
     return link
 
 
+def origin(thread: dict[str, Any] | None) -> dict[str, str] | None:
+    """The thread this one carries on, whatever was said since (HX-83): one that has to be told again what
+    was said is told that too. Not after he started over."""
+    return next((parse_link(str(m.get("content") or "")) for m in chat_fresh.since((thread or {}).get("messages") or [])
+                 if m.get("role") == "system" and m.get("meta") == FROM_META), None)
+
+
 def allowed_agents(folder_key: str) -> tuple[str, ...]:
     """The chat agents that may work in this folder: a work folder takes only the agents
     that may run there without a review (as for workers and tasks)."""
@@ -105,5 +112,5 @@ def check(source: dict[str, Any] | None, target_agent: str, chat_agents: tuple[s
     if target_agent not in allowed_agents(str(source.get("folder_key") or "")):
         raise ContinueError("cont_err_folder")
     if not any(m.get("role") in ("user", "assistant") and str(m.get("content") or "").strip()
-               for m in source.get("messages") or []):
+               for m in chat_fresh.since(source.get("messages") or [])):
         raise ContinueError("cont_err_empty")

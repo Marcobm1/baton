@@ -16,7 +16,7 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parents[1] / "baton" / "static"
 TOKENS_CSS = STATIC / "paper-night.css"
 HUO_SHEETS = ("style.css", "daily.css", "quotas.css", "models.css", "machines.css", "chat.css",
-              "townhall.css", "answer.css", "task-map.css", "chat-frame.css", "workbench.css", "pages-frame.css")
+              "townhall.css", "answer.css", "task-map.css", "chat-frame.css", "workbench.css", "workbench-web.css", "pages-frame.css")
 ALL_SHEETS = (*HUO_SHEETS, "learn.css")
 
 RGBA = tuple[float, float, float, float]

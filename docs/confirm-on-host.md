@@ -376,5 +376,8 @@ conversation at a time (`baton/chat_rules.py`):
 - **The risk that is left** is the one this page describes: `pytest` runs what the agent wrote a minute before. With "any `pytest …`"
   or "everything but editing" on **this computer** he no longer sees that file before it runs. The card and the menu say so.
 - What Claude Code's own safety checks stop is never let through by a rule.
+- **The page of the web view** (HX-70): "Let the agent use it" is his answer for that page's tools (`mcp__huo_web__…`) in that
+  conversation, so they do not ask one by one. Taken back, they are denied. They only open addresses of this computer and are only
+  offered here, not in the container ([workbench.md](workbench.md#a-page-of-the-pc-hx-24-hx-70)).
 - What was allowed in a place is forgotten in the other: a rule for the container says nothing about this computer.
 - What he writes into a turn that waits for his permission is his answer to it: that action is denied and the agent reads the message.

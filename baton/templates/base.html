@@ -34,7 +34,7 @@
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
       if (look === "mono") d.dataset.look = look;
       {# HX-75: sizes, widths and letters chosen on /settings for this device (theme.js). #}
-      ["ui", "chat", "code", "wide", "lines", "font", "mono", "still"].forEach(function (key) {
+      ["ui", "chat", "code", "wide", "lines", "font", "mono", "still", "awake", "buzz"].forEach(function (key) {
         if (/^[a-z]{1,8}$/.test(type[key] || "")) d.setAttribute("data-type-" + key, type[key]);
       });
       {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}
@@ -61,6 +61,8 @@
   {% if nav != 'learn' and not standalone_chat %}<link rel="stylesheet" href="/static/pages-frame.css?v={{ css_v }}">{% endif %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
+  {# HX-63: formulas, on any page. The library itself comes only when there is one. #}
+  <script src="/static/maths.js?v={{ css_v }}" defer></script>
   {# HX-81: which press is for what (baton/keys.py), for every script that listens to one. #}
   <script id="huo-keys" type="application/json" data-left="{{ t.keys_key_left }}">{{ keys_now()|tojson }}</script>
   <script src="/static/keys.js?v={{ css_v }}" defer></script>
@@ -208,6 +210,14 @@
 {%- elif name == 'disk' %}<path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/>
 {%- elif name == 'activity' %}<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>
 {%- elif name == 'settings' %}<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>
+{%- elif name == 'point' %}<path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/>
+{%- elif name == 'devices' %}<path d="M10 14v4"/><path d="M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7"/><path d="M7 18h4"/><rect x="15" y="9" width="7" height="12" rx="2"/>
+{%- elif name == 'contrast' %}<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12z"/>
+{%- elif name == 'wider' %}<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/>
+{%- elif name == 'unplugged' %}<path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/>
+{%- elif name == 'console' %}<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+{%- elif name == 'rotate' %}<path d="M12 5H6a2 2 0 0 0-2 2v3"/><path d="m9 8 3-3-3-3"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+{%- elif name == 'cloudoff' %}<path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/>
 {%- elif name == 'send' %}<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>
 {%- elif name == 'stop' %}<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>
 {%- endif %}</svg>

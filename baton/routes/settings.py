@@ -38,6 +38,7 @@ _ROWS = (
     ("look-chat", "look", "st_look_chat", ""), ("look-code", "look", "st_look_code", "st_look_code_hint"),
     ("look-wide", "look", "st_look_wide", "st_look_wide_hint"), ("look-lines", "look", "st_look_lines", ""),
     ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-still", "look", "st_look_still", ""),
+    ("look-awake", "look", "st_look_awake", "st_look_awake_hint"), ("look-buzz", "look", "st_look_buzz", "st_look_buzz_hint"),
     ("agents", "agents", "agv_title", ""),
     ("own-notices", "notices", "own_push", "own_push_hint"), ("notify", "notices", "ntf_title", "ntf_quiet_hours"),
     ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"),

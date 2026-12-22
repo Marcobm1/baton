@@ -1,7 +1,7 @@
 # Open task instructions
 
 Full instructions moved from [STATUS.md](../STATUS.md) on 2026-12-15. Keep the existing IDs and acceptance checks.
-GN-230 to GN-233, DS-03 and LE-19 are parked (Marco, 2026-12-20): they are not in STATUS.md until he asks for them.
+GN-230 to GN-233 and DS-03 are parked (Marco, 2026-12-20): they are not in STATUS.md until he asks for them.
 
 ## GN-137
 
@@ -44,6 +44,27 @@ a few minutes, go point by point, give no corrected code and ignore the pasted l
 
 Optional `terms` on a check block, validated like quiz `terms`, so a missed check brings its terms to review
 ([why](learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
+
+## LE-21
+
+A part of 30 to 40 minutes is one step today: "Continue" says "part 1 of 4 · about 40 min". Its sections (`##`) are
+already 5 minutes in the middle (`PartRenderer.outline` gives ids, titles and length). Show the part as those steps:
+the reading outline with the minutes and a mark for each section read, "Continue" with the section and its minutes
+("El mecanismo · unos 10 min"), and under each section's check a quiet "Leave it here" that keeps the place and goes home.
+The content format does not change and the stop at the end of the part stays.
+
+Check: tests for the marks, for a part edited meanwhile (a section that is gone or new) and for a part with no `##`;
+a browser test at 320, 380 and 1280 px. A section read never counts as demonstrated.
+
+## LE-22
+
+A fence such as `python check` with starter code he edits, a Run button and tests he does not see: they run in the same
+sandbox as LE-07 and answer which one failed and with what values. It changes two rules of LE-07 that must be decided
+first and written in [learning.md](learning.md#runnable-python-blocks-le-07-2026-12-13): the page would send code (his own,
+to the container with no network), and the tests live in the content but must never reach the page before he passes.
+Hints by steps (a nudge, the approach, the line) belong to the same block.
+
+Check: the tests' text is in no response before a pass; the limits of LE-07 hold with his code; works on a phone keyboard.
 
 ## GN-229
 
@@ -139,13 +160,3 @@ fix small, colours only in `static/paper-night.css`; add the rest as DS tasks.
 
 Check: a browser test that fails on sideways scroll at 390 px on each of those pages; the audit page lists every page
 and mode looked at; at most six small screenshots in the repository.
-
-## LE-19
-
-From [ideas](ideas.md), number 8. At most one Telegram message a day, when the quiet hours end (09:00 in his time zone if
-they are off), and only when `learn_review.ReviewStore.queue` has cards due: how many, and a link to `/learn/review`
-built from `BATON_PUBLIC_URL`. A switch with the other notification settings, off by default. Nothing when Learn is not
-set up.
-
-Check: tests with a fake clock: cards due gives one message; none due, switch off or a restart on the same local day
-gives none. Mark idea 8 as shipped.

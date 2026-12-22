@@ -20,10 +20,24 @@ DIAGRAM_CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'
                "frame-ancestors 'self'; sandbox allow-scripts")
 
 
+# HX-63: the wall around a page an agent wrote (static/frame.js). That page is a frame inside this one
+# and has this same policy: scripts and styles of its own, pictures it carries, and no address at all,
+# not even to go to.
+VISUAL_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
+              "media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts")
+
+
 @router.get("/diagram-frame")
 async def diagram_frame(request: Request, ctx: AppContext = CTX):
     response = ctx.page(request, "diagram_frame.html", "chat")
     response.headers["Content-Security-Policy"] = DIAGRAM_CSP
+    return response
+
+
+@router.get("/visual-frame")
+async def visual_frame(request: Request, ctx: AppContext = CTX):
+    response = ctx.page(request, "visual_frame.html", "chat")
+    response.headers["Content-Security-Policy"] = VISUAL_CSP
     return response
 
 

@@ -12,7 +12,8 @@ topic quiz and progress (LE-04, see [Built](#built-le-04-2026-12-13)), widgets (
 answers corrected by an agent (LE-08, see [How an answer is corrected](#how-an-answer-is-corrected-le-08-2026-12-13)),
 the review queue (LE-09, see [Review queue](#review-queue-le-09-2026-12-13)), runnable
 `python run` blocks (LE-06 decided, LE-07 built, see [Runnable Python blocks](#runnable-python-blocks-le-07-2026-12-13))
-and options shown shuffled (LE-18, see [Shuffled options](#shuffled-options-le-18-2026-12-14)).
+options shown shuffled (LE-18, see [Shuffled options](#shuffled-options-le-18-2026-12-14)) and
+a daily session of five questions (LE-20, see [Today's session](#todays-session-le-20-2026-12-22)).
 
 ## Decisions (Marco, 2026-12-13)
 
@@ -95,6 +96,7 @@ readable without Baton:
 | ```` ```check ```` (YAML) | An inline question, graded in the page |
 | ```` ```python run ```` | Code he can run from the page, in the Docker sandbox ([LE-07](#runnable-python-blocks-le-07-2026-12-13)) |
 | ```` ```widget ```` (YAML: `src`, `title`, `height`) | An interactive piece, in a sandboxed frame |
+| `$…$`, `$$…$$` (or `\(…\)`, `\[…\]`) | A formula in TeX, drawn in the page; `$5` and `$HOME` stay text ([HX-63](visuals.md#formulas)) |
 
 **A `check` block / a `quiz.yml` question**: `id`, `type` (`single`, `multi`),
 `prompt`, `options`, `answer` (1-based index, or a list for `multi`), `explain`.
@@ -291,7 +293,7 @@ and `static/learn.js`.
 - **Topic resources**: the side box lists topic.yml `resources` first, then every library
   entry the parts, reading check and exercises cite, each once, each a link to its entry
   page (which has the web address). Glossary terms are not listed there.
-- **Reserved names**: a subject folder named `library` or `review` is a problem in
+- **Reserved names**: a subject folder named `library`, `review` or `session` is a problem in
   `baton learn check`, because those pages would hide it.
 - Two resources of different kinds may share an id (`book:x` and `course:x`); their page
   shows both.
@@ -343,7 +345,7 @@ Checks graded in the page, the topic quiz and study progress: `baton/learn_progr
   the POST answers with a 303 to the page that shows the result.
 - **Storage** (in `db.py`'s schema, created on an existing database the next time it opens):
   `learn_marks` (subject, topic, kind, item, time), `learn_answers` (every answer: question,
-  options chosen, right or not, time, quiz attempt or none) and `learn_quiz_attempts`
+  options chosen, right or not, time, quiz attempt or none, session or none since LE-20) and `learn_quiz_attempts`
   (question ids in the order asked, start, end, score, total). All keyed by the content's ids,
   so editing a text keeps its progress. An id the content no longer has is skipped when
   progress is computed; its rows stay and the export has them. An open attempt whose
@@ -356,8 +358,8 @@ Checks graded in the page, the topic quiz and study progress: `baton/learn_progr
   exercises done, the best quiz score and Start or Continue. Since LE-13 the rings of `/learn`,
   the subject page and the reading outline show seen and demonstrated instead of steps done
   ([the rule](learn-redesign.md#built-le-13-2026-12-13)); steps still drive "Continue".
-- **Continue** is the next unit not done in the topic touched last (any mark, answer or
-  attempt), else in the first topic, in course order, that is not done. Topics whose status
+- **Continue** is the next unit not done in the topic touched last (any mark, answer outside a
+  session or attempt), else in the first topic, in course order, that is not done. Topics whose status
   is `planned` or `done` are skipped (`done` means finished before Baton); the subject's
   status is not looked at, because Marco's planned subject "Fundamentos de ML" has an active
   review topic. With nothing studied the card says Start and leads to the first part.
@@ -577,18 +579,25 @@ answers; every page fit 380 px in both themes with long code and output; the fol
 | `POST /learn/review/question` | `subject`, `topic`, `question`, `choice`: one review, graded on the server; 303 to `/learn/review?after=<subject>/<topic>/<question>`, the question graded |
 | `POST /learn/review/term` | `term`, `knew` = 1 or 0: he marks the card himself |
 
-**Leitner boxes.** A card sits in a box, and box n waits 1, 3, 7, 16 or 35 days. A miss
+**Leitner boxes.** A card sits in a box, and box n waits 1, 3, 7, 16, 35, 90 or 180 days. A miss
 puts it in the first box (back tomorrow); a right review moves it one box on; right in the
-35-day box, it is learned and leaves the queue. A missed check or quiz question enters with
+180-day box, it is learned and leaves the queue. A missed check or quiz question enters with
 the glossary terms it names (a quiz question's `terms`, and every `[[id]]` in its prompt,
 options and explanation). Alternatives not taken:
 
 - **SM-2 / Anki** (a "how hard was it" grade from 0 to 5 and an ease factor per card): finer
   intervals, but a grade to choose after every card and a schedule he cannot predict. The task
-  set fixed steps (1, 3, 7, 16, 35 days) that he can read on every card.
+  set fixed steps (1, 3, 7, 16, 35 days; 90 and 180 since LE-23) that he can read on every card.
 - **FSRS** (a fitted memory model, Anki's newer default): the best schedules, but it needs
   hundreds of reviews to fit its parameters and a library to run; his queue starts with tens.
 - **One fixed interval** (everything again in a week): no spacing, so easy cards waste time.
+
+**Why 90 and 180 (LE-23, 2026-12-22).** With 35 days as the last box, a card right five times in a row
+was asked for the last time 62 days after its miss. In the study with the longest tests, the best gap
+between reviews was 5 to 10 % of the time until a test a year away
+([Cepeda et al. 2008](https://doi.org/10.1111/j.1467-9280.2008.02209.x)), so one to three months for
+something to keep for a year or more. The price is about two more reviews per card in its first year. A card that had already left (box 5 with no day)
+waits 90 days from its last review; if that day has passed, it is due.
 
 What Leitner loses: it does not learn from him (a card that is hard for him waits as long as an
 easy one in the same box), and one miss sends a card back to the start, however long it lasted.
@@ -620,7 +629,6 @@ easy one in the same box), and one miss sends a card back to the start, however 
   shows the Spanish name; "Show the answer" (a `<details>`, so no script is needed) opens the English
   name, the definition and "I knew it" / "I didn't", two equal buttons so the page does not nudge.
   `/learn` shows a "Review" card with the number due once anything is in the queue, else nothing.
-- No notification yet: a Telegram reminder is an idea in [ideas.md](ideas.md).
 
 What Marco's course showed that the example did not (checked read-only on 2026-12-13, with a
 temporary data folder and a moved clock): 132 questions (82 checks, 50 quiz questions). **None of the
@@ -633,6 +641,86 @@ Spanish and English name (`buffer`, `transformer`): the card then asks only for 
 Every one of the 132 questions (form and graded) and 73 term cards, the longest Spanish name 50 characters,
 fit 380 px with no console error; the queue of 205 cards was computed in 19 ms and `/learn/review` drew in
 at most 82 ms; the folder was unchanged.
+
+## Today's session (LE-20, 2026-12-22)
+
+`/learn` had 47 hours of theory behind its first button in one real course, and the smallest
+thing to do was a 40-minute part. The session is a way in that takes five minutes: one button,
+five questions, an end. `baton/learn_session.py` (what it asks, storage, where an answer is
+read), `routes/learn_session.py` (before the subject routes), `templates/learn_session.html`,
+the first card of `/learn` and `setupSession` in `static/learn.js`.
+
+| Address | What it does |
+|---|---|
+| `POST /learn/session/start` | Opens today's session, or the one left open today; 303 to it |
+| `/learn/session?s=<id>[&after=<n>]` | The next question, the answer to item `n` graded, or the result. Without `s`, today's latest; before one starts, what it would have (a GET starts nothing) |
+| `POST /learn/session/answer` | `session`, `n` and one of `choice`, `unknown` = 1 ("I don't know") or `knew` = 1 or 0 (a term, marked by him) |
+
+- **What it asks.** Up to 3 cards due today (questions before terms, but one term gets a place),
+  then checks of the theory he has never answered, starting at the topic of "Continue" and
+  following its subject. With more than 10 cards due, 4 reviews and 1 new. With nothing new left,
+  all reviews; with neither, no card. A quiz question is never asked here before its quiz.
+- **Questions before their text, on purpose.** Trying before reading helps with what was asked
+  and only with that (meta-analysis: g = 0.54 for the questions tried, 0.04 for the rest,
+  [St. Hilaire et al. 2024](https://doi.org/10.3758/s13423-023-02353-8)), and it needs the answer
+  afterwards. So each new question shows its explanation at once and a link to the section it
+  closes, "Read: The mechanism · about 6 min": the `##` above the check, with its share of the
+  part's `minutes` by length of text (`PartRenderer.outline`). A tag says "Before reading" while
+  the part is not marked read.
+- **"I don't know"** is a button next to "Check": a miss with no option chosen (`chosen` = `[]`), so
+  he never has to guess to go on, and a lucky guess does not count as known. Its verdict only says
+  "This is the answer."
+- **Fixed when it starts.** The list is stored in `learn_sessions` (one row: day, items with their
+  answers, start, end), so a reload, "Back" or the other device shows the same questions. Only the
+  first submit counts, and two presses of Start open one session (one write transaction each). An
+  item the content no longer has is skipped and not counted.
+- **Where answers go.** A review is a review: its card moves (LE-09). A new check is an answer of
+  its part (`learn_answers`), with the session's id in the new column `session`. That id keeps it
+  out of "studied last", so a session that asks around never moves "Continue".
+- **An end, and no streak.** After the last question: how many right, what comes back tomorrow with
+  where to read it, and the days with a session this week. "Finish" is the main button and "Another
+  session" the quiet one. A missed day costs nothing and is not mentioned; a session left halfway
+  stays, and the next day starts a new one (one begun before midnight can be ended from its page).
+- **Keys** (a PC): 1 to 9 choose, Enter checks and goes on; on a term, Enter turns the card and 1 or
+  2 marks it. Only while the focus is inside the question (WCAG 2.1.4), where the page puts it.
+  Without scripts every step is a form or a link.
+- **On `/learn`** the session is the filled button while there is one to do and "Continue" gets an
+  outline; once done, the card goes quiet and "Continue" is the filled one again.
+
+Alternatives not taken: a daily goal in minutes (time counts reading, not remembering, and an unmet
+goal is a small failure every day); a streak (a broken one is a reason to stop); choosing topics or
+size first (a decision before the first step is what this removes); asking everything due (after two
+weeks away that is a wall; the rest waits in `/learn/review`).
+
+### A reminder a day (LE-19, 2026-12-22)
+
+`baton/learn_reminder.py`, a step of the minute tick, and `waiting` in `routes/learn_session.py` (what
+there is to do). One message a day on the channels of the other notices (Telegram, the webhook, his
+devices), at the time set in Settings, Notices (09:00 in his time zone by default):
+
+    Huo · Today's session
+    5 questions · about 5 min
+    To review: 3 · New: 2
+    [Today's session]
+
+- **It speaks only when it is useful**: Learn is set up, something can be asked, and today's session
+  is not done. One left halfway says where he is ("You are on question 3 of 5").
+- **One decision a day**, stored in `meta` (`learn_reminder_day`), so a restart repeats nothing. A
+  computer that was off at that time decides when it comes back. In quiet hours it waits for their
+  end. A message that fails is tried again every ten minutes.
+- **It never counts missed days.** A message that reproaches is one he learns to ignore.
+- **On by default**, unlike the first proposal: it needs Learn and a channel, both set by him, and
+  he asked for it. The switch is with the other notices.
+
+Alternatives not taken: the end of the quiet hours as the time (they are for sleeping; the moment he
+studies is another one, and off by default they gave no time); the first question inside the message
+(its Markdown and code do not survive Telegram, and an answer there would skip the explanation).
+
+**For the content**: a check is now asked on its own, before or long after its text, as the review
+queue already did. Its prompt must make sense alone: no "in the code above" or "in the table".
+
+Checked read-only on Marco's course with a temporary data folder: all 400 checks find their section
+(median 5 minutes), found in 0.3 s once per load; `/learn` draws in about 50 ms.
 
 ## Shuffled options (LE-18, 2026-12-14)
 
@@ -924,13 +1012,14 @@ Live check on this PC with Docker up and his course: task LE-17 in `STATUS.md`.
 
 ## Pages
 
-- `/learn`: continue where he left off, today's review, study time this week, and every
+- `/learn`: today's session, continue where he left off, today's review, study time this week, and every
   subject with its ring (built, LE-04; redrawn in [LE-12](learn-redesign.md#built-le-12-2026-12-13)).
 - `/learn/<subject>`: goal, requirements, topics (planned ones are listed, greyed).
 - `/learn/<subject>/<topic>`: the four phases; parts one at a time, with a stop at
   the end of each; resources of the topic at the side (below, on a phone).
 - `/learn/library/<kind>` and `/learn/library/<kind>/<id>`: filter and search;
   each entry lists the topics that cite it (built, LE-03).
+- `/learn/session`: five questions with an end (built, [LE-20](#todays-session-le-20-2026-12-22)).
 - `/learn/review`: what is due today (built, [LE-09](#review-queue-le-09-2026-12-13)).
 - Ctrl+K on any Learn page (the search button on a phone): topics, parts, glossary terms
   and papers ([LE-15](#quick-search-le-15-2026-12-13)).

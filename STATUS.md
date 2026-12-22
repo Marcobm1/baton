@@ -75,6 +75,10 @@ links:
 - [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
   [Checks](docs/task-notes.md#le-11)
   Recommended: claude-code, sonnet, medium
+- [ ] [LE-21] Read a part by sections: each one a step with its minutes, and an honest place to stop (after: LE-20)
+  [Checks](docs/task-notes.md#le-21)
+- [ ] [LE-22] Python blocks he edits, checked by hidden tests (after: LE-07)
+  [Checks](docs/task-notes.md#le-22)
 ### Team collaboration (TC)
 - [ ] [TC-15] Add execution dashboard (after: TC-10, TC-02)
   [Plan](docs/team-roadmap.md)
@@ -137,5 +141,5 @@ links:
 - 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.
 - 2026-12-22 (claude-code): HX-81: HX-81: shortcuts that can be changed, new keys, F6 between areas, Enter can start a line.
 - 2026-12-22 (claude-code): HX-75: HX-75: one settings page with search; language at once; sizes and widths of each device; log, programs, disk and charts.
-- 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
-- 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
+- 2026-12-22 (claude-code): HX-82: chat-outbox.js, chat-swipe.js, phone.js, routes/once.py, docs/on-the-phone.md
+- 2026-12-22 (claude-code): HX-83: chat_fresh.py, chat-read.js, chat-fresh.js, chat-save.js, docs/reading-aloud.md; Gemini and OpenCode remember a conversation that is taken up again

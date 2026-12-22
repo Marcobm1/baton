@@ -47,6 +47,7 @@ SETTINGS: dict[str, Setting] = {
     "chat_enter": Setting("send", ("send", "line"), group="keys"),       # HX-81: Enter sends, or starts a line
     "chat_busy": Setting("queue", ("queue", "steer")),       # what he writes while the agent works
     "chat_suggest": Setting(False),       # a model suggests his next message (it uses quota)
+    "chat_visuals": Setting(True),        # HX-63: agents are told they may draw in an answer, and it is drawn
     "chat_limit": Setting(False),         # HX-76: one stopped by a usage limit goes on when it resets
     "chat_compact": Setting("never", ("never", "70", "80", "90")),       # compact by itself from this % of its context
     "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold

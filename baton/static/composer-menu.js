@@ -17,7 +17,8 @@
     ["agent", "agente claude codex", "person", press('[data-cc-chip="agent"]')],
     ["folder", "carpeta project proyecto", "folder", press('[data-cc-chip="folder"]')],
     ["mode", "permisos permissions confirm", "check", press('[data-cc-chip="mode"]')],
-    ["new", "clear limpiar nueva", "plus", press("[data-new]")],
+    ["new", "nueva otra", "plus", press("[data-new]")],
+    ["clear", "limpiar fresh session sesion nueva empezar cero", "eraser", () => window.HuoFresh?.can() && {click: () => window.HuoFresh.arm()}],          // HX-83
     ["compact", "compactar context contexto", "archive", press("[data-ctx-compact]")],
     ["restart", "reiniciar agente stuck atascado", "refresh", press("[data-agent-restart]:not([hidden])")],
     ["fork", "bifurcar branch", "branch", last("[data-msg-fork]")],

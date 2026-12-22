@@ -112,13 +112,16 @@ SOFTWARE.
     (img.closest(".md-shot") || img).replaceWith(said);
   }, true);
 
+  function marked(text) {
+    return saidFiles(pictures(links(esc(text)
+      .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
+      .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"))));
+  }
   function inline(raw) {
     return raw.split(/(`[^`\n]+`)/).map(function (part, i) {
       if (i % 2) return "<code>" + esc(part.slice(1, -1)) + "</code>";
-      return saidFiles(pictures(links(esc(part)
-        .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
-        .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"))));
+      return window.HuoMaths ? window.HuoMaths.around(part, marked) : marked(part);      // HX-63
     }).join("");
   }
 
@@ -151,7 +154,19 @@ SOFTWARE.
     var text = code.join("\n");
     return window.HuoCode && (closed || code.length <= OPEN_COLOURED) ? window.HuoCode.paint(text, lang) : esc(text);
   }
-  function codeBlock(lang, code, closed) {
+  // HX-63: ```html visual <title>, for visuals.js to draw. Any other HTML of an answer is code.
+  var VISUAL = /^visual(?:\s+(.*))?$/i, lineWord = function (n) { return (str("vis", {}).lines || "{n}").replace("{n}", n); };
+  function visualOf(lang, rest) {
+    var said = /^(?:html|svg)$/i.test(lang) && VISUAL.exec(rest.trim());
+    return said ? { kind: lang.toLowerCase(), title: (said[1] || "").replace(/^(["'])(.*)\1$/, "$2").replace(/^title=/i, "").trim().slice(0, 200) } : null;
+  }
+  // Its place while the agent writes it.
+  function visualWait(visual, code) {
+    var words = str("vis", {});
+    return '<div class="visual-wait">' + iconHtml("image") + '<span class="visual-name">' + esc(visual.title || words.label || "Visual") + '</span><span class="visual-count" aria-hidden="true">' +
+      esc((words.coming || "") + " · " + lineWord(code.length)) + "</span></div>";
+  }
+  function codeBlock(lang, code, closed, visual) {
     var long = code.length > CODE_FOLD, folded = long && !openCode[codeKey(lang, code)];
     var wrap = codeWrap();
     var head = '<div class="code-head"><span class="code-lang">' + esc(lang || "code") + '</span>' +
@@ -164,17 +179,18 @@ SOFTWARE.
     return '<div class="code-block' + (wrap ? " is-wrap" : "") + (folded ? " is-folded" : "") + '"' +
            (long ? ' data-code-key="' + esc(codeKey(lang, code)) + '"' : "") +
            // HX-42: a whole diagram, for diagram.js to draw.
-           (closed && String(lang).toLowerCase() === "mermaid" ? ' data-diagram=""' : "") + '>' + head +
+           (closed && String(lang).toLowerCase() === "mermaid" ? ' data-diagram=""' : "") +
+           (visual ? ' data-visual="' + esc(visual.title) + '" data-kind="' + visual.kind + '"' + (closed ? "" : " data-cut") : "") + '>' + head +
            '<pre><code>' + codeHtml(lang, code, closed) + '</code></pre>' + more + '</div>';
   }
 
   var LIST_RE = /^([ \t]*)([-*+]|(\d+)[.)])\s+(.*)$/;
   function indentOf(ws) { return ws.replace(/\t/g, "    ").length; }
 
-  function md(src) { return mdBlocks(src).join(""); }
+  function md(src) { return mdBlocks(src).join(""); }     // no visuals here: nothing scans it
   // The same HTML in pieces, one per top-level element, so a growing answer only draws again
-  // the pieces that changed (HX-32, `drawMd`).
-  function mdBlocks(src) {
+  // the pieces that changed (HX-32, `drawMd`). `live`: more of it is coming.
+  function mdBlocks(src, live) {
     var blocks = [], open = "", lines = String(src || "").replace(/\r/g, "").split("\n"), i = 0;
     // TL-02: a stack of open lists, one per indent level. Each <li> stays open so a deeper
     // list nests inside it; "start" carries the first number of every ordered list.
@@ -231,7 +247,7 @@ SOFTWARE.
     }
 
     while (i < lines.length) {
-      var line = lines[i], fence = line.match(/^\s*```\s*([\w+#.-]*)/);
+      var line = lines[i], fence = line.match(/^\s*```\s*([\w+#.-]*)[ \t]*(.*)$/);
       if (fence) {
         flushAll();
         var lang = fence[1] || "";
@@ -239,7 +255,17 @@ SOFTWARE.
         for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
         var closed = i < lines.length;
         i++;
-        put(codeBlock(lang, code, closed));
+        var visual = window.HuoVisual && visualOf(lang, fence[2]);
+        put(visual && !closed && live ? visualWait(visual, code) : codeBlock(lang, code, closed, visual));
+        continue;
+      }
+
+      var maths = window.HuoMaths && window.HuoMaths.block(lines, i);
+      if (maths) {
+        flushPara(); flushQuote();
+        if (!/^[ \t]{2,}/.test(line)) closeList();        // under an item, it is the item's
+        put(maths.html);
+        i = maths.next;
         continue;
       }
 
@@ -331,8 +357,8 @@ SOFTWARE.
 
   // Draw `src` in `body`, keeping the elements that did not change. A long answer that grows
   // stays as fast as a short one, and what the owner selected or scrolled in it stays put.
-  function drawMd(body, src) {
-    var next = mdBlocks(src), old = body._mdBlocks, same = 0;
+  function drawMd(body, src, live) {
+    var next = mdBlocks(src, live), old = body._mdBlocks, same = 0;
     if (!old || body.children.length !== old.length) {
       body.innerHTML = next.join("");
     } else {
@@ -344,6 +370,7 @@ SOFTWARE.
       if (same < next.length) body.insertAdjacentHTML("beforeend", next.slice(same).join(""));
     }
     if (window.HuoDiagram && body.querySelector('[data-diagram=""]')) window.HuoDiagram.scan(body);
+    if (window.HuoVisual && (body._hasVisual || body.querySelector("[data-visual]"))) { body._hasVisual = true; window.HuoVisual.scan(body); }
     if (window.HuoFiles) window.HuoFiles.scan(body);
     // One element per piece, or the next call draws everything again.
     body._mdBlocks = body.children.length === next.length ? next : null;
@@ -1550,6 +1577,11 @@ SOFTWARE.
           ].filter(function (it) { return it !== null; }).map(function (it) { return it || null; }));
         }
         more.addEventListener("click", function (ev) { ev.stopPropagation(); openMenu(); });
+        item.huoSwipe = {                                       // HX-82: with a finger (chat-swipe.js)
+          left: th.archived ? null : { text: T.archive || "Archive", icon: "archive", run: function () { archive(th); } },
+          right: th.archived ? { text: T.unarchive || "Back to history", icon: "undo", run: function () { place(th, { archived: false }); } }
+            : { text: th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", icon: "pin", run: function () { place(th, { pinned: !th.pinned }); } }
+        };
         // HX-81: the same from the keyboard, for the open one (chat-keys.js).
         if (th.id === activeId) window.HuoRow = {
           pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
@@ -2060,12 +2092,14 @@ SOFTWARE.
     var bar = root.querySelector("[data-attach-bar]");
     var items = [];
     var docs = [];       // read documents, plus {pending: true} and {error: "..."} chips
+    var notes = [];      // HX-70: what he said of a page of the web view, each with its picture
     var MAX_DOCS = 5, MAX_FILES = 10, MAX_IMAGES = opts.maxImages || 4;
     // HX-54: an agent opens any file with its own tools, so it takes all of them.
     if (opts.anyFile && input) input.removeAttribute("accept");
     if (!btn || !input || !bar) {
       return { list: function () { return []; }, docs: function () { return []; }, files: function () { return []; }, busy: function () { return false; },
         clear: function () {}, addText: function () { return false; }, addPicture: function () {}, addChat: function () { return false; },
+        addNote: function () { return false; }, words: function (typed) { return typed; },
         setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
     }
     function changed() { if (opts.onChange) opts.onChange(); }
@@ -2110,7 +2144,7 @@ SOFTWARE.
     }
     function renderBar() {
       bar.innerHTML = "";
-      bar.hidden = items.length === 0 && docs.length === 0;
+      bar.hidden = items.length === 0 && docs.length === 0 && notes.length === 0;
       items.forEach(function (url, idx) {
         var wrap = document.createElement("span");
         wrap.className = "attach-thumb";
@@ -2137,7 +2171,55 @@ SOFTWARE.
       docs.forEach(function (doc) {
         bar.appendChild(docChip(doc, function () { docs.splice(docs.indexOf(doc), 1); renderBar(); changed(); }));
       });
+      notes.forEach(function (one) { bar.appendChild(noteChip(one)); });
     }
+    // HX-70: a note goes with its picture and says where it is. A press on its words changes them.
+    function noteChip(one) {
+      var chip = el("span", "attach-note");
+      if (one.image) {
+        var open = el("button", "shot"), img = document.createElement("img");
+        open.type = "button";
+        open.setAttribute("aria-label", T.img_open || "Open the picture");
+        open._keepMarks = function (marked) { one.image = marked; renderBar(); changed(); };
+        img.src = one.image;
+        img.alt = "";
+        open.appendChild(img);
+        chip.appendChild(open);
+      } else chip.appendChild(icon(one.kind === "web-log" ? "console" : "point"));
+      var said = el(one.text ? "button" : "span", "attach-note-words");
+      said.appendChild(el("span", "attach-doc-name", one.text || one.title));
+      said.appendChild(el("span", "attach-doc-meta", one.text ? one.title + " · " + one.about : one.about));
+      if (one.text) {
+        said.type = "button";
+        said.title = one.text;
+        said.addEventListener("click", function () {
+          var field = el("textarea", "attach-note-edit");
+          field.rows = 2;
+          field.value = one.text;
+          field.setAttribute("aria-label", one.title);
+          function done(keep) { if (!field.isConnected) return; if (keep && field.value.trim()) one.text = field.value.trim(); renderBar(); changed(); }
+          field.addEventListener("blur", function () { done(true); });
+          field.addEventListener("keydown", function (ev) {
+            if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            done(ev.key === "Enter");
+            textarea.focus();
+          });
+          said.replaceWith(field);
+          field.focus();
+        });
+      }
+      chip.appendChild(said);
+      var rm = el("button", "attach-rm");
+      rm.type = "button";
+      rm.setAttribute("aria-label", T.remove || "Remove");
+      rm.appendChild(icon("x"));
+      rm.addEventListener("click", function () { notes.splice(notes.indexOf(one), 1); renderBar(); changed(); });
+      chip.appendChild(rm);
+      return chip;
+    }
+    function drawn() { return notes.filter(function (one) { return one.image; }); }
     var MAX_IMG_BYTES = 4 * 1024 * 1024;
     // Say why a picture was not attached instead of dropping it silently (GN-167).
     function refuse(file, why) {
@@ -2169,7 +2251,7 @@ SOFTWARE.
     var inOrder = Promise.resolve();
     function addImage(file) {
       if (file.size <= 0) { refuse(file, T.img_broken || "the browser could not read it"); return; }
-      if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+      if (items.length + drawn().length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
       // One after another: they stay in the order he chose them.
       inOrder = inOrder.then(function () { return shrink(file); }).then(function (out) {
         if (out.size > MAX_IMG_BYTES) { refuse(file, T.img_too_big || "it is still over 4 MB after shrinking"); return; }
@@ -2179,7 +2261,7 @@ SOFTWARE.
         reader.onerror = function () { refuse(file, T.img_broken || "the browser could not read it"); };
         reader.onload = function () {
           if (typeof reader.result !== "string") { refuse(file, T.img_broken || "the browser could not read it"); return; }
-          if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+          if (items.length + drawn().length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
           items.push(reader.result);
           renderBar();
           changed();
@@ -2338,10 +2420,26 @@ SOFTWARE.
       addChat: addChat,
       // A picture made on the page (marked in the viewer, the web view's camera).
       addPicture: function (url) {
-        if (items.length >= MAX_IMAGES) { refuse({ name: "" }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+        if (items.length + drawn().length >= MAX_IMAGES) { refuse({ name: "" }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
         items.push(url);
         renderBar();
         changed();
+      },
+      // HX-70: {kind, text, title, about, image, block(number of its picture)}. False when there is no room.
+      addNote: function (one) {
+        if (one.image && items.length + drawn().length >= MAX_IMAGES) { refuse({ name: one.title }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return false; }
+        notes.push(one);
+        renderBar();
+        changed();
+        return true;
+      },
+      // His message with what he said in each note, and apart, in a block, what was read from the page.
+      words: function (typed) {
+        var several = notes.length > 1, shown = items.length;
+        return [typed].concat(notes.map(function (one, i) {
+          var block = "```" + one.kind + "\n" + one.block(one.image ? ++shown : 0) + "\n```";
+          return one.text ? (several ? (i + 1) + ". " : "") + one.text + "\n" + block : block;
+        })).filter(Boolean).join("\n\n");
       },
       // The files of a message he takes back to edit.
       bring: function (sent) {
@@ -2354,14 +2452,14 @@ SOFTWARE.
         });
       },
       files: function () { return docs.filter(function (d) { return d.token; }).map(function (d) { return d.token; }); },
-      list: function () { return items.slice(); },
+      list: function () { return items.concat(drawn().map(function (one) { return one.image; })); },
       docs: function () { return ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }); },
       // True while a chosen document is still being read: sending now would leave it out.
       busy: function () { return docs.some(function (d) { return d.pending; }); },
-      clear: function () { items = []; docs = []; renderBar(); changed(); },
+      clear: function () { items = []; docs = []; notes = []; renderBar(); changed(); },
       // HX-60: all of it, to keep for later, and back.
       snapshot: function () {
-        return { images: items.slice(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
+        return { images: this.list(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
           files: docs.filter(function (d) { return d.token; }).map(function (d) { return { token: d.token, name: d.name, size: d.size }; }) };
       },
       restore: function (was) {
@@ -3152,6 +3250,27 @@ SOFTWARE.
 
   // A very long message of the owner's (a pasted log) folds to a few lines with "Show more".
   var FOLD_CHARS = 900, FOLD_LINES = 12;
+  // HX-70: in one of his messages, what was read from a page is one line that opens.
+  function foldNotes(body, plain) {
+    var said = /```(web-note|web-log)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
+    while ((found = said.exec(plain))) {
+      var before = plain.slice(at, found.index).trim(), lines = found[2].split("\n"), box = el("details", "msg-note"), head = el("summary");
+      if (before) { parts.appendChild(el("span", "msg-note-said", before)); rest += before + "\n"; }
+      head.appendChild(icon(found[1] === "web-log" ? "console" : "point"));
+      var where = (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
+      head.appendChild(el("span", "", where));
+      box.appendChild(head);
+      box.appendChild(el("pre", "", found[2]));
+      parts.appendChild(box);
+      at = found.index + found[0].length;
+    }
+    if (!at) return plain;
+    var last = plain.slice(at).trim();
+    if (last) parts.appendChild(el("span", "msg-note-said", last));
+    body.replaceChildren(parts);
+    return rest + last;
+  }
+
   function foldLong(body, plain, T) {
     var text = String(plain || "");
     if (!body || (text.length < FOLD_CHARS && text.split("\n").length <= FOLD_LINES)) return;
@@ -3196,7 +3315,7 @@ SOFTWARE.
       meta: metaEl,
       metaText: metaSpan,
       thinkTimer: thinkTimer,
-      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); attachQuoteButton(metaEl, getText, T); if (window.HuoRead) window.HuoRead.attach(metaEl); }
+      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); attachQuoteButton(metaEl, getText, T); if (window.HuoRead) window.HuoRead.attach(metaEl); if (window.HuoSave) window.HuoSave.attach(metaEl, getText); }
     };
   }
 
@@ -4548,7 +4667,7 @@ SOFTWARE.
     answerAction: answerAction,
     attachCopyButton: attachCopyButton,
     attachQuoteButton: attachQuoteButton,
-    foldLong: foldLong,
+    foldLong: foldLong, foldNotes: foldNotes,
     createAssistantBubble: createAssistantBubble,
     createToolsView: createToolsView,
     createHelpers: createHelpers, helperWords: helperWords, words: words, setWords: function (T) { Object.assign(words, T); },

@@ -84,7 +84,7 @@ export function mount(body, {make, iconButton, failure, ask, t, thread}) {
       pieces.said = {type: event.type, text: "", into};
     }
     pieces.said.text = (event.undo ? pieces.said.text.slice(0, -event.undo) : pieces.said.text) + (event.text || "");
-    BC.drawMd(pieces.said.into, pieces.said.text);
+    BC.drawMd(pieces.said.into, pieces.said.text, true);
   }
   function drawOne({helper, log, now}) {
     if (!pieces) build(helper);

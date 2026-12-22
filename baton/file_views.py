@@ -203,6 +203,28 @@ def write(folder: Path, rel: str, text: str, was: str) -> dict[str, Any]:
     return {"mark": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
 
+def create(folder: Path, rel: str, text: str) -> dict[str, Any]:
+    """HX-83: a new text file of the folder, with the folders it needs. Never over one that is there."""
+    if rel.startswith("/") or not clean(rel):
+        raise WorkbenchError("path", 400)
+    rel = clean(rel)
+    target = inside(folder, rel)
+    if secret(rel) or secret(target.name):
+        raise WorkbenchError("secret", 403)
+    data = text.replace("\r\n", "\n").encode("utf-8")
+    if len(data) > MAX_SAVE:
+        raise WorkbenchError("long", 413)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "xb") as f:
+            f.write(data)
+    except FileExistsError as exc:
+        raise WorkbenchError("exists", 409) from exc
+    except (OSError, ValueError) as exc:
+        raise WorkbenchError("write", 409) from exc
+    return {"path": rel, "size": len(data)}
+
+
 def full(target: Path) -> str:
     """A long text whole, up to MAX_FULL."""
     with io.open(target, "rb") as f:

@@ -58,6 +58,7 @@ from urllib.parse import quote
 from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 
+from . import maths
 from .learn_pages import library_url, term_language, term_names
 from .learn_order import OptionOrder
 from .learn_progress import Answer
@@ -129,10 +130,12 @@ def _no_second_h1(state) -> None:
 
 
 _URL_SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:", re.I)
+_SECTION = re.compile(r'<h2 id="(s-[^"]+)">')     # LE-20: where a section starts in a drawn part
+_TAG = re.compile(r"<[^>]+>")
 
 
 def _build_markdown() -> MarkdownIt:
-    md = MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False}).enable("table")
+    md = maths.enable(MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False}).enable("table"))
     md.inline.ruler.before("link", "learn_ref", _references_rule)
     md.core.ruler.after("block", "learn_alerts", _alerts_rule)
     md.core.ruler.after("block", "learn_headings", _no_second_h1)
@@ -254,6 +257,26 @@ class PartRenderer:
             return Markup("".join(self.block(block) for block in part.blocks))
         finally:
             self._part = None
+
+    def outline(self, part: Part) -> tuple[dict[str, str], dict[str, int], dict[str, str]]:
+        """LE-20: which section each check of ``part`` closes, with the ids its page gives.
+
+        ``(section id -> title, section id -> characters of text, check id -> section id)``;
+        ``""`` stands for what comes before the first heading. Use a renderer of its own."""
+        self._part, self.sections = part, []
+        sizes, where, current = {"": 0}, {}, ""
+        try:
+            for block in part.blocks:
+                if isinstance(block, Question):
+                    where[block.id] = current
+                    continue
+                before, *rest = _SECTION.split(self.block(block))
+                sizes[current] += len(_TAG.sub("", before))
+                for current, text in zip(rest[::2], rest[1::2], strict=True):
+                    sizes[current] = len(_TAG.sub("", text))
+        finally:
+            self._part = None
+        return dict(self.sections), sizes, where
 
     def statement(self, exercise: Exercise) -> Markup:
         """An exercise or reading check: its statement only. The rubric is never read here."""
@@ -439,12 +462,13 @@ class PartRenderer:
                 f'<div class="learn-check-prompt" id="check-{escape(question.id)}-prompt">{self.inline(question.prompt)}</div>\n')
 
     def question_form(self, question: Question, *, action: str, title: str, hidden: dict[str, Any] | None = None,
-                      script: bool = False) -> str:
+                      script: bool = False, unknown: bool = False) -> str:
         """A question to answer: prompt, options as radio buttons or checkboxes, and a submit button.
 
         Never has ``answer`` or ``explain``. ``hidden`` adds form fields (the quiz's attempt).
         LE-18: each option's ``value`` and ``id`` carry the place it is drawn at (1, 2...),
-        never its YAML index, which would tell the written order."""
+        never its YAML index, which would tell the written order. LE-20: ``unknown`` adds
+        "I don't know" after the submit button (so Enter still checks the answer)."""
         qid = escape(question.id)
         kind = "checkbox" if question.type == "multi" else "radio"
         required = " required" if kind == "radio" else ""
@@ -457,12 +481,14 @@ class PartRenderer:
         inputs = "".join(f'<input type="hidden" name="{escape(k)}" value="{escape(v)}">' for k, v in fields.items())
         messages = (f' data-learn-check data-msg-choose="{escape(self.t["learn_check_choose"])}"'
                     f' data-msg-failed="{escape(self.t["learn_check_failed"])}"') if script else ""
+        skip = (f'<button type="submit" class="btn ghost" name="unknown" value="1" formnovalidate>'
+                f'{escape(self.t["learn_session_unknown"])}</button>') if unknown else ""
         return (f'<section class="learn-check" id="check-{qid}" data-question="{qid}">\n'
                 f'<form class="learn-check-form" method="post" action="{escape(action)}"{messages}>{inputs}\n'
                 f'{self._head(question, title)}'
                 f'<fieldset class="learn-check-fieldset" aria-labelledby="check-{qid}-prompt">\n'
                 f'<ol class="learn-check-options">{options}</ol>\n</fieldset>\n'
-                f'<p class="learn-check-actions"><button type="submit">{escape(self.t["learn_check_submit"])}</button>'
+                f'<p class="learn-check-actions"><button type="submit">{escape(self.t["learn_check_submit"])}</button>{skip}'
                 f'<span class="learn-check-error" role="alert" hidden></span></p>\n'
                 f'</form>\n</section>\n')
 
@@ -473,7 +499,8 @@ class PartRenderer:
         ``again`` is the address of "Try again" (a check); ``after`` is HTML that
         follows (the quiz's next step). Each mark is a word, not only a colour. ``chosen``
         and the answer are YAML indices (as stored); the rows follow the same shown order
-        as the form (LE-18)."""
+        as the form (LE-18). LE-20: no option chosen is "I don't know", a miss with nothing to
+        correct, so its verdict only points at the answer."""
         qid = escape(question.id)
         kind = "checkbox" if question.type == "multi" else "radio"
         rows = []
@@ -492,6 +519,8 @@ class PartRenderer:
                         f'<span class="learn-option-text">{self.inline(option)}</span>{tags}</span></li>')
         verdict = self.t["learn_check_right"] if correct else self.t["learn_check_wrong"]
         state = "is-right" if correct else "is-wrong"
+        if not correct and not chosen:
+            verdict, state = self.t["learn_session_answer"], "is-open"
         again_html = (f'<p class="learn-check-actions"><a class="btn ghost small" href="{escape(again)}"'
                       f' data-learn-again>{escape(self.t["learn_check_again"])}</a></p>\n') if again else ""
         return (f'<section class="learn-check is-graded {state}" id="check-{qid}" data-question="{qid}">\n'

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from . import chat_fresh
 from .chat_history import written_by
 
 MAX_MESSAGE_CHARS = 4000     # one message, cut in the middle beyond this
@@ -60,7 +61,7 @@ def _clip(text: str, limit: int) -> str:
 def _body(messages: list[dict[str, Any]], labels: dict[str, str]) -> tuple[str, int]:
     """(the messages as labelled blocks, how many old ones were left out). ("", 0) when nothing was said."""
     lines: list[str] = []
-    for m in messages:
+    for m in chat_fresh.since(messages):         # HX-83: he may have started over in it
         role, content = str(m.get("role") or ""), str(m.get("content") or "").strip()
         if role not in labels or not content:
             continue
@@ -95,6 +96,21 @@ def transcript(messages: list[dict[str, Any]], before: str, after: str) -> str:
         f"{MODES.get(before, before)}. This one runs {MODES.get(after, after)}. Nothing from the earlier "
         "session carries over except what is written below: the owner's messages and your answers, "
         "oldest first."
+    )
+    return _block(head, body, dropped)
+
+
+def reopened(messages: list[dict[str, Any]], folder: str) -> str:
+    """The block for a chat whose session cannot be opened again (HX-83): the agent keeps none that outlives
+    its program, or it is gone, or it was made in the other place."""
+    body, dropped = _body(messages, LABELS)
+    if not body:
+        return ""
+    where = " ".join(str(folder or "").split())[:200]
+    head = (
+        f"This conversation goes on after a pause{f', in the same folder ({where})' if where else ''}. The session you had "
+        "is closed, and nothing from it carries over except what is written below: the owner's messages and your "
+        "answers, oldest first. Files may have changed since; check them before you rely on what was said."
     )
     return _block(head, body, dropped)
 

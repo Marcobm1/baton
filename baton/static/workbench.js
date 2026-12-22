@@ -117,6 +117,7 @@ const panel = {
       const path = id.slice(5);
       return {title: path.split("/").pop(), icon: "file", hint: path, mount: body => fileView(body, path)};
     }
+    if (id.startsWith("visual:")) return window.HuoVisual?.tab(id.slice(7));       // HX-63: one of this conversation
     return surfaces.get(id);
   },
   width(px) {
@@ -271,7 +272,7 @@ const panel = {
   // The conversation, its folder or its files changed.
   refresh(moved) {
     if (moved) {
-      this.tabs.filter(id => id.startsWith("file:")).forEach(id => {
+      this.tabs.filter(id => /^(?:file|visual):/.test(id)).forEach(id => {
         this.live.get(id)?.box.remove();
         this.live.delete(id);
         this.tabs.splice(this.tabs.indexOf(id), 1);
@@ -527,8 +528,8 @@ if (document.querySelector("[data-terminal-toggle]")) surface("terminal", {title
 let webAsked = "";
 surface("web", {title: t("web"), icon: "globe", mount(body) {
   let view = null, shown = false;
-  import(new URL("workbench-web.js" + here.search, here).href).then(({mount}) => {
-    view = mount(body, {make, iconButton, failure, ask, t, folder: panel.folder, sheet: () => panel.sheet(), close: () => panel.close()});
+  import(new URL("workbench-web.js" + here.search, here).href).then(async ({mount}) => {
+    view = await mount(body, {make, iconButton, failure, ask, t, folder: panel.folder, sheet: () => panel.sheet(), close: () => panel.close()});
     if (shown) view.show(webAsked);
     webAsked = "";
   }).catch(error => body.append(failure(t("failed"))) || console.warn("Web view failed to load:", error?.name));

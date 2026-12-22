@@ -254,6 +254,20 @@ async def file_save(request: Request, ctx: AppContext = CTX):
     return private(await answer(ctx, file_views.write, where, body["path"], body["text"], body["mark"]))
 
 
+@router.post("/api/workbench/new")
+async def file_new(request: Request, ctx: AppContext = CTX):
+    """HX-83: an answer he keeps as a file of the folder."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not all(isinstance(body.get(k), str) for k in ("folder", "path", "text")):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    where = await folder_of(ctx, body["folder"])
+    return JSONResponse(await answer(ctx, file_views.create, where, body["path"], body["text"]), status_code=201, headers={"Cache-Control": "no-store"})
+
+
 @router.get("/api/workbench/raw")
 async def raw(folder: str = FOLDER, path: str = PATH, download: bool = False, ctx: AppContext = CTX):
     """The file as it is: a PDF, sound or video to show, or any file to keep."""

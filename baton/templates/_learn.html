@@ -50,6 +50,45 @@
 </nav>
 {%- endmacro %}
 
+{# LE-09: a glossary term as a card he marks himself: its name, then the answer once he asks for it.
+   ``fields`` are the form's hidden values besides the token. #}
+{% macro term_card(term, action, fields) -%}
+<section class="learn-check learn-card" id="term-{{ term.id }}" aria-labelledby="term-{{ term.id }}-front">
+  <p class="learn-check-title">{{ t.learn_review_term }}</p>
+  <p class="learn-card-front" id="term-{{ term.id }}-front" lang="es">{{ term.es }}</p>
+  <p class="learn-meta">{{ t.learn_review_recall }}</p>
+  <details class="learn-card-back">
+    <summary class="btn">{{ t.learn_review_show }}</summary>
+    <p class="learn-card-en" lang="en">{{ term.en }}</p>
+    <p class="learn-card-def">{{ term.definition }}</p>
+    <form class="learn-card-marks" method="post" action="{{ action }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% for name, value in fields.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      <button type="submit" class="btn ghost" name="knew" value="1">{{ t.learn_review_knew }}</button>
+      <button type="submit" class="btn ghost" name="knew" value="0">{{ t.learn_review_missed }}</button>
+    </form>
+  </details>
+</section>
+{%- endmacro %}
+
+{# LE-20: starts a session (or opens the one left today). #}
+{% macro session_start(label, cls='btn') -%}
+<form class="learn-session-start" method="post" action="/learn/session/start">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="{{ cls }}">{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{# LE-20: the days of this week with a session, in words and as seven dots. #}
+{% macro session_week(week) -%}
+<p class="learn-session-week"><span>{{ week.text }}</span>
+  <span class="learn-session-days" aria-hidden="true">{% for done in week.days %}<span{% if done %} class="is-done"{% endif %}></span>{% endfor %}</span></p>
+{%- endmacro %}
+
+{% macro session_size(count) -%}
+{{ t.learn_session_size_one if count == 1 else t.learn_session_size|format(count, count) }}
+{%- endmacro %}
+
 {# The glossary terms this page shows, for the popovers in static/learn.js. Call it after the content. #}
 {% macro term_data(render) -%}
 {% set data = render.term_data() %}

@@ -274,26 +274,6 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .composer-menu-none { padding: .6rem; font-size: var(--fs-sm); color: var(--muted); }
 @media (max-width: 1099px) { .composer-menu-row { min-height: 44px; } }
 
-/* A page of the PC (HX-24). */
-.wb-web-bar { margin: 0; }
-.wb-web-bar .wb-search { flex: 1; min-width: 6rem; }
-.wb-web-bar .wb-web-size { min-width: 0; max-width: 7.5rem; }
-.wb-web-bar.is-loading { background: linear-gradient(90deg, transparent, var(--accent), transparent) 0 100% / 40% 2px no-repeat; }
-.wb-web-stage { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--panel-2); }
-.wb-web-page { display: block; background: var(--panel); touch-action: none; cursor: default; }
-.wb-web-page[hidden] { display: none; }
-.wb-web-stage .wb-start { align-self: center; }
-.wb-web-stage .wb-start .small { margin-left: auto; }
-/* It holds the keyboard; what he writes is seen in the page. */
-.wb-web-keys { position: absolute; inset: auto auto 0 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; font-size: 16px; }
-.wb-web-note { position: absolute; inset: auto .6rem .6rem; margin: 0; padding: .5rem .7rem; border: 1px solid var(--line);
-  border-radius: var(--radius-sm); background: var(--panel); font-size: var(--fs-sm); box-shadow: var(--shadow); }
-.wb-web-note[hidden] { display: none; }
-.wb-web-stage:has(.wb-web-keys:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
-@media (prefers-reduced-motion: no-preference) { .wb-web-bar.is-loading { animation: wb-web-loading 1.1s linear infinite; }
-  @keyframes wb-web-loading { from { background-position: -40% 100%; } to { background-position: 140% 100%; } } }
-@media (max-width: 599px) { .wb-web-bar { flex-wrap: wrap; } .wb-web-bar .wb-search { flex: 1 1 55%; } }
-
 /* --- Work (HX-04): the timeline of what came out of the chat, and each piece inside ---- */
 .wk { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 1.5rem; }
 .wk-line { list-style: none; margin: 0; padding: .6rem .5rem; }

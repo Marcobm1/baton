@@ -328,3 +328,27 @@ def test_every_reading_string_is_in_both_languages():
     assert len(keys) > 25
     for key in keys:
         assert EN.get(key) and ES.get(key) and EN[key] != ES[key], key
+
+
+# --- LE-16: the continue card -----------------------------------------------------------------
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_home_says_the_section_he_was_in(tmp_path, lang, course_copy):  # noqa: F811
+    t = EN if lang == "en" else ES
+    client = make_client(tmp_path, course_copy, lang)
+    def phase_line():
+        home = html.unescape(main_of(client.get("/learn").text))
+        return re.search(r'<p class="learn-continue-phase">(.*?)</p>', home)[1]
+    phase = t["learn_in_phase"] % ("Theory" if lang == "en" else "Teoría", 1)
+    assert phase_line() == phase
+    first = re.search(r'<h2 id="(s-[^"]+)">(.*?)</h2>', html.unescape(client.get(PART1).text))
+    section, text = first[1], re.sub("<[^>]+>", "", first[2])
+    store = reading(client)
+    store.save_position(SUBJECT_ID, TOPIC_ID, PART1_ID, section, 0.4)
+    assert phase_line() == t["learn_resume_at"] % text                      # as the part itself says it
+    store.save_position(SUBJECT_ID, TOPIC_ID, PART1_ID, "s-gone-since", 0.4)
+    assert phase_line() == phase                                            # the text no longer has it
+    store.save_position(SUBJECT_ID, TOPIC_ID, PART1_ID, "", 0.1)
+    assert phase_line() == phase                                            # before the first heading
+    store.save_position(SUBJECT_ID, TOPIC_ID, PART2_ID, section, 0.4)
+    assert phase_line() == phase                                            # another part's

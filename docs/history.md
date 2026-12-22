@@ -1037,6 +1037,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: GN-236: Huo runs no hook written in a repository's config (new in git 2.54), and a large file (Git LFS) comes back when you go back
+- 2026-12-22: GN-236: Huo runs no hook written in a repository's config (new in git 2.54), and a large file (Git LFS) comes back when you go back
+- 2026-12-22: HX-46: on a PC, a mark at the edge of a long chat for each message you sent, to jump to it
 - 2026-12-22: HX-46: on a PC, a mark at the edge of a long chat for each message you sent, to jump to it
 - 2026-12-22: HX-45: in the chat, select to quote or ask aside, type anywhere, ↑ for what you sent before, and read aloud
 - 2026-12-22: HX-44: a project command (npm install...) can run by itself in each new copy of the repository
@@ -1070,6 +1073,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
+- 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
 - 2026-12-22 (claude-code): HX-43: `style.css` (`.queue-moves`), `task.html`
 - 2026-12-22 (claude-code): HX-42: `static/diagram.js`, `/diagram-frame`, Mermaid 13.0.0
 - 2026-12-22 (claude-code): HX-41: menu markup in `chat.html`, styles in `chat-frame.css`

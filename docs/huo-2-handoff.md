@@ -661,6 +661,17 @@ A queued task says "starts tomorrow at 06:28" and not the whole date (`next_step
 
 Tests: `tests/test_task_rows_browser.py`, `tests/test_next_step.py`.
 
+## HX-48 | The machines page in rows
+
+It was one box for each setting, of three widths. Now, as T3 Code's settings: groups with a name ("This
+computer", "Access and security", "Notices", "Upkeep"), each a box of rows with what the setting is and does
+at the left and its control at the right (`machines.html`, `.set-row` in `machines.css`). A switch, and the days
+beside it, are saved when they change; without scripts each keeps its Save. The forms, their addresses and
+the anchors (`#keep-awake`, `#notify`...) are the same. The guard's row is with the other access settings; what
+it refused is still an alert at the top. The numbers of a machine are in one line when they fit.
+
+Tests: `tests/test_worktree_cleanup_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

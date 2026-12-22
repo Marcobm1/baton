@@ -1149,7 +1149,6 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22 (claude-code): HX-86: Attached files reach an agent in its container (HX-86)
 - 2026-12-22 (claude-code): HX-73: usage.py, usage_history.py, usage_prices.py, usage_page.py, _usage.html, usage.js; docs/usage.md
 - 2026-12-22 (claude-code): HX-61: Subagents each apart in the chat (HX-61)
-- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
 - 2026-12-22 (claude-code): HX-55: `chat-files.js`, `menu.js`, `Names.said`
 - 2026-12-22 (claude-code): HX-54: `chat_files.py`, `viewer.js`; [all of T3 Code](docs/t3code-parity.md) as a list of pieces
 - 2026-12-22 (claude-code): HX-53: `chat_mentions.py`, menus `@` and `#`, drop and paste in `chat-common.js`

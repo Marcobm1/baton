@@ -324,10 +324,10 @@ def test_what_is_in_the_middle_goes_first(site, monkeypatch):
     with pytest.raises(rc.Skip, match="rt_why_held"):
         ready()
     mine.queue, mine.queue_held = [], False
-    monkeypatch.setattr(quotas, "all_windows", lambda *a: [{"provider": "claude", "kind": "5h", "left": 0, "verdict": "exhausted", "resets_at": time.time() + 3600, "resets_in_s": 3600}])
-    with pytest.raises(rc.Skip, match="Claude Code has no quota left until"):
-        ready()
-    monkeypatch.undo()
+    with monkeypatch.context() as spent:
+        spent.setattr(quotas, "all_windows", lambda *a: [{"provider": "claude", "kind": "5h", "left": 0, "verdict": "exhausted", "resets_at": time.time() + 3600, "resets_in_s": 3600}])
+        with pytest.raises(rc.Skip, match="Claude Code has no quota left until"):
+            ready()
     site.chats.close(mine.id)
     monkeypatch.setattr(site.chats, "agent_sandbox_command", None)
     with pytest.raises(rc.NotYet, match="rt_why_container") as exc:

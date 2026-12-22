@@ -130,7 +130,9 @@ without running them.
 It sets `BATON_VISUAL_SMOKE=1` too since GN-237. GN-212 left those rendered checks (217) for whoever asked for
 them, as they still are on Huo's own update check; nobody did, and nine of them no longer matched the page. Two rules they taught on the
 way: a rendered check of the timer turns the event stream off (`window.EventSource = undefined`; with it the page asks
-every 45 s), and one that types in a terminal gives it a short prompt (`HOME`).
+every 45 s), and one that types in a terminal gives it a short prompt (`HOME`). And two faults
+they found in Huo itself: a drag of the queue left the page with the grabbing hand and no text to select, and a tab just
+opened next to another took the first change it was told of for a "connected" and showed it up to 45 s later.
 
 To run them like CI on your PC: `BATON_REQUIRE_BROWSER=1 pytest -q tests/test_task_search.py`.
 Never run a bare `pytest -q` in the foreground of an agent's terminal while

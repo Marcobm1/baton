@@ -75,17 +75,19 @@ def opened(browser_here, shop):  # noqa: F811
 
 # ------------------------------------------------------------------ without a browser
 
-def test_only_what_runs_on_this_computer_opens():
+def test_with_an_agent_only_what_runs_on_this_computer_opens():
     mine = frozenset({"192.168.1.5"})
     for url in ("http://localhost:5173/a", "https://127.0.0.1", "http://[::1]:80/", "http://app.localhost:1", "http://127.8.9.1", "http://192.168.1.5:3000", "http://0.0.0.0:8"):
         assert outside(url, mine, frozenset({8787})) == "", url
     for url in ("http://example.com", "https://localhost.example.com", "http://192.168.1.6", "http://10.0.0.1", "http://127.0.0.1.nip.io", "ftp://localhost", "file:///etc/passwd",
                 "http://169.254.169.254/", "http://localhost:x", "javascript:1", "http://2130706433"):
         assert outside(url, mine) == "web_outside", url
-    assert outside("http://127.0.0.1:8787/chat", mine, frozenset({8787})) == "web_self"         # not Huo inside Huo
+    for held in (True, False):
+        assert outside("http://127.0.0.1:8787/chat", mine, frozenset({8787}), held) == "web_self"         # not Huo inside Huo
+    # He goes where he likes, to what is a page.
+    assert outside("https://example.com/a", mine, held=False) == "" == outside("http://192.168.1.6", mine, held=False)
+    assert outside("file:///etc/passwd", held=False) == "web_address" == outside("http://localhost:x", held=False)
     assert web_view.address("5173/orders?a=1") == "http://localhost:5173/orders?a=1"
-    with pytest.raises(WebError, match="web_outside"):
-        WebViews().open("https://example.com", 390, 800, 1, True)
 
 
 def test_what_a_page_says_is_cut_and_without_keys():
@@ -120,8 +122,9 @@ def test_a_password_is_never_in_what_the_page_says():
 
 # ------------------------------------------------------------------ the real one
 
-def test_a_page_cannot_take_him_out(opened):
+def test_a_page_cannot_take_an_agent_out(opened):
     page, look = opened.page, opened.look
+    page.driver = SimpleNamespace(said={}, over=lambda: None)
     for link, to in (("out", "http://example.com/a"), ("red", "http://example.com/b")):
         opened.js(f"document.getElementById('{link}').click()")
         look.until(lambda w, to=to: w.data["tell"] == {"key": "web_outside", "url": to})
@@ -141,6 +144,37 @@ def test_a_page_cannot_take_him_out(opened):
     opened.views._huo = frozenset({opened.port})
     with pytest.raises(WebError, match="web_self"):
         page.go(opened.home)
+
+
+def test_he_goes_out_and_the_agent_stays_behind(opened, tmp_path, monkeypatch):
+    """No test leaves this computer: here 127.0.0.1 is what the internet is."""
+    page, look, away, told = opened.page, opened.look, f"http://127.0.0.1:{opened.port}/", []
+    real = web_view.outside
+    monkeypatch.setattr(web_view, "outside", lambda url, *a: real(url.replace("127.0.0.1", "example.com"), *a))
+    page.act({"do": "trust"})
+    look.until(lambda w: w.data["title"] == "Shop" and not w.data["loading"])
+    assert page._trusts
+    opened.js(f"location.href = '{away}other'")
+    look.until(lambda w: w.data["url"] == away + "other" and w.data["title"] == "other" and not w.data["loading"])
+    assert page._trusts is False                                               # a certificate made at home is for home
+    with pytest.raises(WebError, match="web_input"):
+        page.act({"do": "trust"})
+    page.code = "net::ERR_CERT_AUTHORITY_INVALID"
+    assert page._why() == "untrusted"
+    with pytest.raises(SettingsError, match="web_agent_outside"):
+        web_agent.give(page, _chat(tmp_path), str)
+    # Back at home he gives it, and the page takes itself back to the one outside: the agent has it no more.
+    page.go(opened.home)
+    look.until(lambda w: w.data["title"] == "Shop" and not w.data["loading"])
+    page.driver = SimpleNamespace(said={}, over=lambda: told.append(True))
+    with pytest.raises(WebError, match="web_outside"):
+        page.go(away + "third")
+    opened.js("history.back()")
+    look.until(lambda w: w.data["agent"] is None or w.data["tell"])
+    assert page.driver is None or page.url == opened.home                      # out of the browser's memory, or asked for and refused
+    page.driver, told[:] = SimpleNamespace(said={}, over=lambda: told.append(True)), []
+    page._event("Page.frameNavigated", {"frame": {"url": away, "securityOrigin": away[:-1]}})
+    assert page.driver is None and look.until(lambda w: told == [True])
 
 
 def test_when_it_does_not_come_it_says_why(opened):
@@ -313,8 +347,8 @@ def test_the_routes_are_for_his_session(tmp_path, monkeypatch):
             assert client.post(f"/api/web/x/{path}", json={}).status_code == 403
             assert client.post(f"/api/web/x/{path}", json={}, headers=headers).status_code == 410
         assert client.get("/api/web/x/log").status_code == 410
-        got = client.post("/api/web", json={"url": "https://example.com"}, headers=headers)
-        assert got.status_code == 400 and got.json()["detail"] == strings("en")["wb_err_web_outside"]
+        got = client.post("/api/web", json={"url": "http://localhost/"}, headers=headers)          # the port it answers on here
+        assert got.status_code == 400 and got.json()["detail"] == strings("en")["wb_err_web_self"]
 
 
 @browser_only

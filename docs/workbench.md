@@ -244,7 +244,7 @@ Not tried with a real Claude Code or Codex.
 On the phone, `localhost:5173` is the phone. The Web tab of the panel shows the page as the PC sees
 it, and he uses it from there: taps, scroll, the keyboard. It begins with where he has been in this
 folder and with the development servers that are listening, the folder's first, and takes any address
-of this computer or just a port. A `localhost` link pressed in the terminal from another device opens here.
+or just a port. A `localhost` link pressed in the terminal from another device opens here.
 
 - **Pointing at something of it.** The arrow button, and then: resting on a thing draws its outline, a
   press picks it, dragging picks an area. He writes what he wants there and it waits in his message as a
@@ -270,13 +270,13 @@ drawn by Huo over the picture, so nothing is added to the page.
 
 **Safety.**
 
-- **Only this computer's addresses**: `localhost`, `*.localhost`, 127.x, `::1` and the PC's own network
-  addresses. Each page asks before it goes anywhere, so a link, a redirect or a new window cannot leave
-  either: he stays where he was, and it offers to open it in his browser. (Before HX-70 any address
-  opened.) What a page loads for itself, a font or a map in a frame, is not touched. Nor does it open Huo
-  itself: whoever had that page would be pressing Huo's buttons.
-- The browser is driven through two pipes only Huo holds (`--remote-debugging-pipe`), not a port
-  another program of the PC could use.
+- **Where it goes.** He opens what he likes, as in T3 Code. Never Huo itself: whoever had that page would be
+  pressing Huo's buttons. **While an agent uses it, only this computer's addresses**: `localhost`,
+  `*.localhost`, 127.x, `::1` and the PC's own network addresses. Each page asks before it goes anywhere, so a
+  link, a redirect or a new window cannot take the agent out either: it stays where it was, and Huo offers to
+  open that address in his own browser. A page of the internet cannot be given to an agent, and one that gets
+  there anyway (going back to a page from before) takes the permission away. What a page loads for itself, a font
+  or a map in a frame, is not touched.
 - It has an empty profile, deleted at the end: none of his sessions, no extension, no downloads. Each page
   has cookies of its own.
 - **What a page says is data.** Its text, names and console are cut, freed of invisible characters and of
@@ -284,7 +284,7 @@ drawn by Huo over the picture, so nothing is added to the page.
   which nothing in them can close. They are kept in memory only.
 - **Fields.** What one holds is never read. While he writes in a password field, neither it, a piece of it
   nor the keys show in the console or the requests, even if the page prints them; it goes covered in a picture.
-- "Open it anyway", for a certificate made at home, holds for that page and what it loads until it is closed.
+- "Open it anyway", for a certificate made at home, is only for this computer's pages, and holds until the page is closed or goes to another site.
 - Only `http` and `https`. Only his session. It ends five minutes after nobody uses it, and with Huo.
 
 **An agent can use it**, if he says so in "…": that page, in that conversation, until he takes it back, the

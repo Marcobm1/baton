@@ -9,9 +9,9 @@ The browser is driven through a pair of pipes only Huo holds (`--remote-debuggin
 port that another program of the computer could use. It has its own empty profile, deleted when it
 ends: none of his sessions. It ends when nobody has looked for some minutes.
 
-HX-70: it opens only addresses of this computer (`outside()`), wherever the address comes from: what
-he writes, a link, a redirect or a window the page opens. Each page has cookies and storage of its
-own. What the page says (console, failed requests, the element he points at) stays in memory, cut
+HX-70: he goes where he likes, but never to Huo's own page; while an agent uses the page, it opens only
+addresses of this computer (`outside()`), wherever the address comes from: what is written, a link, a
+redirect or a window the page opens. Each page has cookies and storage of its own. What the page says (console, failed requests, the element he points at) stays in memory, cut
 and without what looks like a key (`web_log.py`); `static/web-inside.js` is what reads it there.
 """
 
@@ -116,14 +116,16 @@ def own_addresses() -> frozenset[str]:
         return frozenset()
 
 
-def outside(url: str, addresses: frozenset[str] = frozenset(), huo: frozenset[int] = frozenset()) -> str:
-    """Why this address is not opened, or "". Only this computer's are, and never Huo's own page: whoever
-    has the page (an agent, for one) would be pressing the buttons of Huo."""
+def outside(url: str, addresses: frozenset[str] = frozenset(), huo: frozenset[int] = frozenset(), held: bool = True) -> str:
+    """Why this address is not opened, or "". Never Huo's own page: whoever has it would be pressing the
+    buttons of Huo. With the page `held` by an agent, only this computer's: what a page of the internet
+    says is somebody else's words, and an address is a way to send things out."""
+    refused = "web_outside" if held else "web_address"
     try:
         parts = urlsplit(url)
         host, port = (parts.hostname or "").rstrip("."), parts.port or (443 if parts.scheme == "https" else 80)
     except ValueError:
-        return "web_outside"
+        return refused
     here = host == "localhost" or host.endswith(".localhost") or host in addresses
     if not here:
         try:
@@ -132,8 +134,10 @@ def outside(url: str, addresses: frozenset[str] = frozenset(), huo: frozenset[in
             here = ip.is_loopback or ip.is_unspecified or str(ip) in addresses
         except ValueError:
             here = False
-    if parts.scheme not in ("http", "https") or not here:
-        return "web_outside"
+    if parts.scheme not in ("http", "https"):
+        return refused
+    if not here:
+        return refused if held else ""
     return "web_self" if port in huo else ""
 
 
@@ -342,7 +346,7 @@ class Page:
     """One open page: its last picture, its address, what it says, and what he does on it."""
 
     def __init__(self, browser: Browser, url: str, width: int, height: int, scale: float, mobile: bool,
-                 refuse: Callable[[str], str] = outside, scheme: Any = ""):
+                 refuse: Callable[[str, bool], str], scheme: Any = ""):
         self.id, self.browser, self._refuse = secrets.token_urlsafe(12), browser, refuse
         self.seen_at = time.monotonic()
         self.url, self.title, self.loading, self.failed, self.note = url, "", True, "", ""
@@ -353,6 +357,7 @@ class Page:
         self.scale = 1.0         # a page wider than a phone is drawn smaller there, and a press goes in the page's own pixels
         self.log = PageLog()
         self.driver: Any = None                        # the agent he lets use it (web_agent.py)
+        self._trusts = False                           # a certificate made at home, for this computer's pages
         self._at, self._before, self._document, self._world, self._popups = "", ("", ""), "", 0, set()
         self._going = False                            # to a page that has not come yet
         self._origins: list[str] = []
@@ -403,6 +408,8 @@ class Page:
                 else:
                     self.url, self.failed, self.code = frame["url"] + frame.get("urlFragment", ""), "", ""
                 self._at, self.log.origin, self._going = self.url, origin, False
+                if self.driver is not None and not self.failed and not self.here(self.url):
+                    self.let_go()                # one he had asked for before giving it, or kept from before
                 self._history()
             elif method == "Page.navigatedWithinDocument":
                 if params.get("frameId") != self.target:
@@ -442,12 +449,28 @@ class Page:
 
     def _document_asked(self, params: dict[str, Any]) -> None:
         url = str((params.get("request") or {}).get("url") or "")
-        refused = self._refuse(url) if params.get("frameId") == self.target else ""       # a frame inside is part of the page
+        main = params.get("frameId") == self.target                  # a frame inside is part of the page
+        refused = self._refused(url) if main else ""
         if not refused:
+            if main and self._trusts and not self.here(url):
+                self._trusts = False
+                self._send("Security.setIgnoreCertificateErrors", {"ignore": False})
             self._send("Fetch.continueRequest", {"requestId": params["requestId"]})
             return
         self._send("Fetch.failRequest", {"requestId": params["requestId"], "errorReason": "Aborted"})
         self.said(refused, url)
+
+    def here(self, url: str) -> bool:
+        return not self._refuse(url, True)
+
+    def _refused(self, url: str) -> str:
+        return self._refuse(url, self.driver is not None)
+
+    def let_go(self) -> None:
+        """The agent has it no more; its program is told apart, because it answers when it can."""
+        driver, self.driver = self.driver, None
+        if driver is not None:
+            threading.Thread(target=driver.over, name="web-agent-over", daemon=True).start()
 
     def said(self, key: str, url: str = "") -> None:
         """Say one thing once. With nothing open yet, it is what is on the page instead."""
@@ -478,10 +501,14 @@ class Page:
             if popup not in self._popups and url.startswith(("http://", "https://")):
                 self._popups.add(popup)
                 self.browser.send("Target.closeTarget", {"targetId": popup})
-                if refused := self._refuse(url):
+                if refused := self._refused(url):
                     self.said(refused, url)
                 else:
                     self.go(url)
+
+    def _why(self) -> str:
+        found = why(self.code)
+        return "untrusted" if found == "certificate" and not self.here(self.url) else found
 
     def redraw(self) -> None:
         with self._more:
@@ -502,7 +529,7 @@ class Page:
             ack, self._ack = self._ack, None
             data = {"url": self.url, "loading": self.loading, "failed": self.failed, "note": self.note, "closed": self.closed,
                     "title": self.title, "back": self.back, "forward": self.forward, "answered": self.answered,
-                    "why": why(self.code) if self.failed == "web_unreachable" else "", "code": self.code.removeprefix("net::"),
+                    "why": self._why() if self.failed == "web_unreachable" else "", "code": self.code.removeprefix("net::"),
                     "tell": self.tell, "said": self.log.counts(), "agent": self.driver.said if self.driver else None}
             if self.frame and self.drawn > turn:
                 data["frame"] = self.frame
@@ -539,7 +566,7 @@ class Page:
 
     # ------------------------------------------------------------------ using
     def go(self, url: str) -> None:
-        if refused := self._refuse(url):
+        if refused := self._refused(url):
             raise WebError(refused, 400)
         with self._more:
             if not self._going:
@@ -610,7 +637,10 @@ class Page:
         elif do == "stop":
             self._send("Page.stopLoading", {})
         elif do == "trust":
-            # A certificate made at home. It is a page of this computer, and it holds only until it is closed.
+            # A certificate made at home: only for a page of this computer, and until it is closed or he leaves for another.
+            if not self.here(self.url):
+                raise WebError("web_input", 400)
+            self._trusts = True
             self._call("Security.setIgnoreCertificateErrors", {"ignore": True})
             self.go(self.url)
         elif do == "empty":
@@ -757,8 +787,7 @@ class Page:
 
     def close(self) -> None:
         self.browser.listeners.pop(self.session, None)
-        if self.driver is not None:
-            threading.Thread(target=self.driver.over, name="web-agent-over", daemon=True).start()     # it asks the agent's program
+        self.let_go()
         self.ended()
         try:
             self.browser.send("Target.disposeBrowserContext", {"browserContextId": self.context})      # and all it had
@@ -780,8 +809,8 @@ class WebViews:
         for page in list(self._pages.values()):
             page.ended()
 
-    def refuse(self, url: str) -> str:
-        return outside(url, self._addresses, self._huo)
+    def refuse(self, url: str, held: bool) -> str:
+        return outside(url, self._addresses, self._huo, held)
 
     def _told(self, method: str, params: dict[str, Any]) -> None:
         about = params.get("targetInfo") or {}
@@ -796,7 +825,7 @@ class WebViews:
         with self._lock:
             self._huo = self._huo | {huo} if huo else self._huo
             self._addresses = own_addresses()
-            if refused := self.refuse(url):
+            if refused := self.refuse(url, False):
                 raise WebError(refused, 400)
             self._pages = {k: p for k, p in self._pages.items() if not p.closed}
             if len(self._pages) >= MAX_PAGES:

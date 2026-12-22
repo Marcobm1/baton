@@ -117,7 +117,12 @@ class Driver:
         return {"content": out if isinstance(out, list) else [{"type": "text", "text": out}], "isError": False}
 
     def over(self) -> None:
-        take(self.page)
+        """Its program is told that the page is no longer its."""
+        try:
+            self.chat.take_web(self)
+        except Exception as exc:
+            # The tools are refused already; the program only keeps their names a while longer.
+            log.info("Web view: the agent was not told that the page is no longer its (%s)", type(exc).__name__)
 
     def _show(self, doing: str, what: str = "", at: list[int] | None = None) -> None:
         self.said = {"doing": doing, "what": what, "at": at}
@@ -269,6 +274,8 @@ def give(page: Page, chat: Any, words: Callable[[str], str]) -> None:
         raise SettingsError("web_agent_none")
     if not callable(getattr(chat, "give_web", None)) or getattr(chat, "mode", "") != "host" or getattr(chat, "isolated", True) or getattr(chat, "read_only", False):
         raise SettingsError("web_agent_not_here")
+    if not page.here(page.url):
+        raise SettingsError("web_agent_outside")
     take(page)
     if chat.web is not None:
         take(chat.web.page)
@@ -288,8 +295,4 @@ def take(page: Page) -> None:
     if driver is None:
         return
     page.redraw()
-    try:
-        driver.chat.take_web(driver)
-    except Exception as exc:
-        # The tools are refused already; the program only keeps their names a while longer.
-        log.info("Web view: the agent was not told that the page is no longer its (%s)", type(exc).__name__)
+    driver.over()

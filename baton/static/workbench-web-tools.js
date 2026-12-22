@@ -68,7 +68,7 @@ export function trouble({make, t, about, servers, open, again, trust, stop}) {
     does.append(one);
   };
   box.setAttribute("role", key === "waiting" ? "status" : "alert");
-  card.append(window.HuoIcon.el({outside: "outside", waiting: "clock", certificate: "lock", file: "file"}[key] || "unplugged"), make("h3", "", say("web_t_" + key)), make("p", "", say("web_d_" + key)));
+  card.append(window.HuoIcon.el({outside: "outside", waiting: "clock", certificate: "lock", untrusted: "lock", file: "file"}[key] || "unplugged"), make("h3", "", say("web_t_" + key)), make("p", "", say("web_d_" + key)));
   if (key === "waiting") button(t("web_stop"), stop, true);
   else if (key === "not_https" && url) button(t("web_as_http"), () => open("http" + url.href.slice(5)), true);
   else if (key !== "outside" && key !== "self") button(t("retry"), again, true);

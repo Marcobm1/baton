@@ -1256,7 +1256,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-90: a copy is seen while it is prepared, rules (all off) clean the copies without losing what is only there, and a saved command has icon, key and address
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-22 (claude-code): HX-91: chat_list.py, snooze.py, strain.py, routes/chat_list.py, static/chat-list.js, static/settings-moments.js, docs/chat-list.md; tests/test_hx91_list.py, tests/test_hx91_pages.py
 - 2026-12-22 (claude-code): LE-26: `learn_source.py`, `learn_log.py`, `routes/learn_log.py`, `learn-log.js`, three tables, `BATON_LEARN_READ_MODEL` and `_EFFORT`, optional `reads_for` in `course.yml`

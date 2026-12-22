@@ -123,3 +123,51 @@ Measured in-process on the same machine against `main` (`788837f`) vs this branc
 | `hub.load` (cold, 12 repos @ 35 ms RTT) | 282.11 | 262.45 | 1.07× | −7.0% (29→29 HTTP) |
 | `hub.load` (TTL refresh, 10 unchanged / 2 changed) | 273.04 | 183.06 | 1.49× | −33.0% (29→7 HTTP) |
 
+---
+
+# Opening a page on a slow phone (HX-98, 2026-12-23)
+
+The other two passes measured the server with one page at a time and before the chat had its list, its settings and its
+panels. `python -m scripts.bench_open` measures what he waits for: a real Chromium, its processor four times slower, the
+network of a phone (40 ms, 20 Mbit/s), a list of 40 conversations and one of 60 messages with code and tables. "Cold" has
+nothing kept (the first visit after an update of Huo), "warm" is any other.
+
+## Where the time went
+
+| Cause | Cost for each `/chat` |
+|---|---:|
+| `own_settings.everything()` asked for his 38 settings one by one, and each `meta_value` opens and closes the database | 89 ms |
+| `shutil.which` for `docker` (four times), `llama-server` and `opencode`: some 2,000 questions to the disk each | 45 ms |
+| The words of the page: `Words` was read as a `Mapping`, which asks for the language once for each of 5,800 words, some twenty times | 40 ms |
+| Whoever closes the last connection has to copy SQLite's journal into the file, and between two requests every one was the last | 1 ms for each read, about 30 |
+| Each icon was read from its text again, some hundreds in a chat | 45 ms with the slow processor |
+
+And in Settings, `git log` for "What the last updates brought", 35 ms.
+
+## What changed
+
+- `db.meta_values()` reads several in one question; `own_settings.everything()` uses it.
+- `programs.which()` remembers for 30 s where a program is, and looks each time that it is still there. Another PATH is another question.
+- `Words` gives the dictionary of the language of who asks, once for each pass over it.
+- `db.held_open()`: while Huo serves, one connection that asks nothing stays open, so no other is the last. Not a pool: a
+  connection used again could keep reading an old state if something held a cursor of it, and that is a mistake that would not be seen.
+- `diagnostics.brought()` remembers what a commit brought. `icons.js` reads each icon once and copies it.
+
+## Before and after (medians of 3, milliseconds)
+
+| | First paint | The answer is there | Page busy |
+|---|---:|---:|---:|
+| A chat, warm | 392 -> 180 | 735 -> 398 | 276 -> 134 |
+| A chat, cold | 596 -> 332 | 1445 -> 1096 | 422 -> 293 |
+
+The server alone: `/chat` 215 -> 60, `/settings` 175 -> 45, `/tasks` 19 -> 16, `/` 16 -> 12.
+`tests/test_hx98_light.py` counts how often a page opens the database and looks for a program, so it does not depend on
+how fast the computer is.
+
+## Left as is
+
+- **The 70 scripts of a chat stay apart.** Joined they would save some 300 ms of a cold visit over HTTP/1.1. His phone comes
+  through Tailscale's https, which is HTTP/2 and asks for all at once, and on the computer there is no distance. It would
+  need a build step or a server that joins them, and each has its strings in `document.currentScript`.
+- **A new version changes the address of every file**, also of those that are the same: one visit with 500 KB after each
+  update. An address for each file would need every module to know those of the ones it asks for.

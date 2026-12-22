@@ -1431,6 +1431,13 @@ against (HX-96, HX-97), and [self-update.md](self-update.md#what-he-sees-of-an-u
   of seconds, and a version that fails would never touch what runs.
 - Tests: `tests/test_hx95_update.py`, `tests/test_hx95_update_browser.py`, `tests/test_hx95_rows_browser.py`.
 
+## HX-98 | Lighter to open (2026-12-23)
+
+[performance.md](performance.md#opening-a-page-on-a-slow-phone-hx-98-2026-12-23) has the causes, the numbers and what was left. For whoever goes on:
+
+- Several settings at once: `own_settings.everything()` or `db.meta_values()`. A program of the PATH in something a page asks: `programs.which()`, not `shutil.which()`.
+- `python -m scripts.bench_open --only chat` before and after a change of the chat page. `tests/test_hx98_light.py` fails if a page opens the database many more times.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

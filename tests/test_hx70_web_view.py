@@ -248,6 +248,7 @@ def test_its_console_and_failed_requests_without_the_password(opened):
 def test_light_or_dark_a_clean_start_and_apart_from_the_others(opened):
     page, js = opened.page, opened.js
     dark = "matchMedia('(prefers-color-scheme: dark)').matches"
+    page.dress("light")                                                           # by itself it is as this computer is
     assert js(dark) is False
     page.dress("dark")
     assert js(dark) is True

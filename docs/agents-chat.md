@@ -579,6 +579,9 @@ all conversations and one per folder.
   model gets them in its system message. The page and the saved history show
   the message as it was typed. A conversation that is taken up again does not
   get them a second time, and with no notes nothing is added at all.
+- **Profiles and what goes** (HX-06): the Context tab of the side panel shows each piece Huo
+  adds, lets him leave one out for a chat, and offers his profiles (`~/.baton/notes/profiles/`).
+  See [the handoff](huo-2-handoff.md#hx-06--context-and-comparison).
 - **The chip** shows "Notes", "Notes: off" (unticked: this browser starts
   conversations without them) or "Notes: review".
 

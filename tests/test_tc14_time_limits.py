@@ -13,7 +13,7 @@ from townhall import CallableAdapter, SessionConfig, TownHallEngine
 
 import test_chat_browser as visual
 from baton import i18n
-from baton.townhall_bridge import DEFAULT_TURN_TIMEOUT_SECONDS, build_core_participants, short_time, total_seconds
+from baton.townhall_bridge import DEFAULT_TURN_TIMEOUT_SECONDS, ActiveTownHall, build_core_participants, short_time, total_seconds
 from test_queue_edits_browser import _serve
 from test_townhall import _make_app, _wait
 
@@ -68,7 +68,8 @@ def test_both_forms_say_it(tmp_path, monkeypatch, lang):
 def test_a_running_debate_says_until_when(tmp_path, monkeypatch):
     app = _make_app(tmp_path, monkeypatch, lang="en")
     ctx = app.state.ctx
-    hold = []
+    hold, begun, begin = [], [], ActiveTownHall.begin
+    monkeypatch.setattr(ActiveTownHall, "begin", lambda self, *a: (begin(self, *a), begun.append(a)))
 
     def wait(request):
         hold.append(request)
@@ -80,12 +81,14 @@ def test_a_running_debate_says_until_when(tmp_path, monkeypatch):
     before = time.time()
     sid = ctx.townhall.start_session(config)
     active = ctx.townhall.get_active(sid)
+    # Counted again when the engine starts: making its copy of the folder comes before.
+    _wait(lambda: begun == [(300, 240), (300, 240)])
     assert before + 300 <= active.closes_at <= time.time() + 300 and 239 < active.ends_by - active.closes_at < 241
     with TestClient(app) as client:
         page = client.get(f"/townhall/{sid}").text
         shown = re.search(r"<span data-ends>debate until (\d\d:\d\d), synthesis by (\d\d:\d\d) at the latest", page)
-        assert shown[1] == time.strftime("%H:%M", time.localtime(active.closes_at))
-        assert shown[2] == time.strftime("%H:%M", time.localtime(active.ends_by))
+        for text, moment in ((shown[1], active.closes_at), (shown[2], active.ends_by)):
+            assert text == time.strftime("%H:%M", time.localtime(moment + 60 - moment % 60 if moment % 60 else moment))
         ctx.townhall.cancel_session(sid)
         _wait(lambda: ctx.townhall.store.get(sid).status == "cancelled")
         assert "data-ends" not in client.get(f"/townhall/{sid}").text

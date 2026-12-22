@@ -40,7 +40,7 @@
     <div>
       <a href="{{ i.url }}"><strong>{{ i.title }}</strong></a>
       {% if i.said %}<p class="small thh-said">{{ i.said.text }}</p>{% endif %}
-      <div class="muted small">{% for a in i.agents %}<span class="agent-mark" data-mark="{{ marks[a] }}" title="{{ names.get(a, a) }}" aria-hidden="true"></span> {% endfor %}{{ i.at|when }} · {{ t.get('th_mode_name_' ~ i.mode, i.mode) if i.kind == 'debate' else t.thh_k_objective }}{% if i.project %} · {{ i.project|repo_label }}{% endif %}</div>
+      <div class="muted small">{% for a in i.agents %}<span class="agent-mark" data-mark="{{ marks[a] }}" role="img" title="{{ names.get(a, a) }}" aria-label="{{ names.get(a, a) }}"></span> {% endfor %}{{ i.at|when }} · {{ t.get('th_mode_name_' ~ i.mode, i.mode) if i.kind == 'debate' else t.thh_k_objective }}{% if i.project %} · {{ i.project|repo_label }}{% endif %}</div>
       {% if i.tasks %}<p class="small thh-tasks">{{ t.thh_tasks }}: {% for one in i.tasks %}<a href="/tasks/{{ one.id|urlencode }}">{{ one.title }}</a> <span class="muted">{{ t.get('st_' ~ one.status, one.status) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
     </div>
     <span class="th-pill is-{{ i.state }}">{{ t.get(('th_st_' if i.kind == 'debate' else 'or_st_') ~ i.state, i.state) }}</span>

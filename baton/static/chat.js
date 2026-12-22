@@ -394,12 +394,14 @@
     if (composer) composer.sync();
     history.replaceState(null, "", "/chat?agent=local&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
+    document.dispatchEvent(new CustomEvent("huo:thread", { detail: { id: threadId } }));      // chat-find.js
   }
 
   function startNew() {
     clearQueue();
     abortActive();
     threadId = "";
+    document.dispatchEvent(new CustomEvent("huo:thread", { detail: { id: "" } }));
     drafts.switchTo(draftKey(""));
     lastUsedTokens = 0;
     attachments.clear();

@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-36: a search also looks at what was said in every chat and opens at the place; Ctrl+F finds in the open one
 - 2026-12-22: TC-13: a debate reads as a conversation, with Markdown, who is thinking, a filter by speaker and a brief view
 - 2026-12-22: GN-214: another site can no longer show Huo in a frame
-- 2026-12-22: AO-15: the same task to two or three agents, a judge that did not run and does not know whose each is, and one press merges the one he picks
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-36: `ChatHistory._said`, `static/chat-find.js`
 - 2026-12-22 (claude-code): TC-13: `static/debate.js`, `static/answer.css` shared with the chat
 - 2026-12-22 (claude-code): GN-214: `frame-ancestors 'self'` and `X-Frame-Options` on every page; a Learn widget keeps its own policy
 - 2026-12-22 (claude-code): AO-15: `baton/race.py`, `routes/race.py`, table `races`; merges stay his
 - 2026-12-22 (claude-code): HX-35: `createScroller` keeps the end while late cards arrive.
 - 2026-12-22 (claude-code): HX-08 done: `evidence.ahead`. Huo 2.0 has no open task but the live check (HX-34, Marco).
-- 2026-12-22 (claude-code): HX-08: `chat-saved.js`, timings with 500 chats and 3,000 tasks, `test_hx08_hidden_pages.py`.

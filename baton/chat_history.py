@@ -11,6 +11,7 @@ import json
 import re
 import secrets
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -116,6 +117,32 @@ def _cache_from_db(raw: str) -> dict[str, Any]:
     return {"used": _whole(value.get("used")), "ttl": _whole(value.get("ttl")), "at": _when(value.get("at"))}
 
 
+# HX-36: what a letter also stands for in a search, so "busqueda" finds "Búsqueda".
+_ALSO = {"a": "áàäâãå", "c": "ç", "e": "éèëê", "i": "íìïî", "n": "ñ", "o": "óòöôõ", "u": "úùüû", "y": "ýÿ"}
+MIN_TEXT_QUERY, MAX_TEXT_QUERY = 3, 200
+
+
+def text_pattern(query: str) -> re.Pattern[str]:
+    """The query as it can be written in a message: any case, any accents, and spaces, bold or code
+    marks between its words."""
+    plain = "".join(c for c in unicodedata.normalize("NFD", query.lower()) if not unicodedata.combining(c))
+    words = ["".join(f"[{c}{_ALSO[c]}]" if c in _ALSO else re.escape(c) for c in word) for word in plain.split()]
+    return re.compile(r"[*`]*\s[\s*`]*".join(words), re.IGNORECASE)
+
+
+def around(text: str, start: int, end: int, *, before: int = 40, after: int = 90) -> dict[str, Any]:
+    """The words around a match on one line: {"text", "at", "len"} (in UTF-16 units, as the page counts)."""
+    left, hit, right = text[max(0, start - before):start], text[start:end], text[end:end + after]
+    if start > before:
+        left = "…" + left.split(" ", 1)[-1]
+    if end + after < len(text):
+        right = right.rsplit(" ", 1)[0] + "…"
+    left, right = (re.sub(r"[#*`|>]+ ?", "", x) for x in (left, right))        # Markdown's own marks
+    left, hit, right = (re.sub(r"\s+", " ", x) for x in (left, re.sub(r"[*`]+", "", hit), right))
+    left = left.lstrip()
+    return {"text": left + hit + right, "at": len(left.encode("utf-16-le")) // 2, "len": len(hit.encode("utf-16-le")) // 2}
+
+
 class ChatHistory:
     """Thread-safe CRUD for persistent chat threads and messages in baton.sqlite3."""
 
@@ -149,13 +176,43 @@ class ChatHistory:
                     LIMIT ?""",
                 (*args, limit),
             ).fetchall()
+            found = self._said(conn, q, {r["id"] for r in rows}, limit - len(rows)) if MIN_TEXT_QUERY <= len(q) <= MAX_TEXT_QUERY else {}
+            if found:
+                marks = ",".join("?" * len(found))
+                more = {r["id"]: r for r in conn.execute(
+                    f"""SELECT t.*, (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count,
+                               (SELECT MAX(m.created_at) FROM chat_messages m
+                                WHERE m.thread_id = t.id AND m.role = 'assistant') AS answered_at
+                        FROM chat_threads t WHERE t.id IN ({marks})""", tuple(found))}
+                rows = [*rows, *(more[ref] for ref in found if ref in more)]
         # The plan and the cache are for an open thread; the list does not carry them.
         out = []
         for r in rows:
             item = {k: (bool(v) if k == "failed" else v) for k, v in dict(r).items()
                     if k not in ("plan", "cache", "pinned_at", "archived_at")}
             item["pinned"], item["archived"] = r["pinned_at"] > 0, r["archived_at"] > 0
+            if r["id"] in found:
+                item["found"] = found[r["id"]]
             out.append(item)
+        return out
+
+    @staticmethod
+    def _said(conn, query: str, skip: set[str], room: int) -> dict[str, dict[str, Any]]:
+        """HX-36: the conversations where he or the agent wrote `query`, the latest first, each with
+        the words around it. One message each; those in `skip` were found by their title."""
+        out: dict[str, dict[str, Any]] = {}
+        if room <= 0:
+            return out
+        pattern = text_pattern(query)
+        conn.create_function("huo_said", 1, lambda text: pattern.search(text or "") is not None, deterministic=True)
+        for row in conn.execute("SELECT thread_id, content FROM chat_messages WHERE role IN ('user', 'assistant')"
+                                " AND huo_said(content) ORDER BY id DESC"):
+            if row["thread_id"] in skip or row["thread_id"] in out:
+                continue
+            hit = pattern.search(row["content"])
+            out[row["thread_id"]] = around(row["content"], hit.start(), hit.end())
+            if len(out) >= room:
+                break
         return out
 
     def count_threads(self) -> dict[str, int]:

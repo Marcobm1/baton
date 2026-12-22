@@ -1162,9 +1162,18 @@ SOFTWARE.
           top.insertBefore(pin, when);
         }
         dressRow(th, link, top, title, meta);
+        if (th.found) {                                     // HX-36: what was said in it, not its title
+          var said = document.createElement("span"), hit = document.createElement("mark"), text = th.found.text || "";
+          said.className = "thread-found";
+          hit.textContent = text.slice(th.found.at, th.found.at + th.found.len);
+          said.append(text.slice(0, th.found.at), hit, text.slice(th.found.at + th.found.len));
+          link.append(said);
+          link.href += "#find=" + encodeURIComponent(hit.textContent);
+        }
         link.addEventListener("click", function (ev) {
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();
+            window.HuoFindNext = th.found ? th.found.text.slice(th.found.at, th.found.at + th.found.len) : "";
             activeId = th.id;
             markSeen(th, true);
             render(lastThreads);

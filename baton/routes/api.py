@@ -48,7 +48,7 @@ async def workspace_search(q: str = Query("", max_length=100), ctx: AppContext =
     (projects, _), tasks, threads = await asyncio.gather(
         ctx.hub.load(), asyncio.to_thread(ctx.store.search_titles, q.strip()),
         asyncio.to_thread(ctx.chat_history.list_threads, limit=5, query=q.strip()))
-    threads = [{"id": t["id"], "agent": t["agent"], "title": t["title"]} for t in threads]
+    threads = [{"id": t["id"], "agent": t["agent"], "title": t["title"], **({"found": t["found"]} if "found" in t else {})} for t in threads]
     matches = [{"id": p.id, "title": p.status.name, "repo": p.repo} for p in projects
                if all(word in f"{p.status.name} {p.repo} {p.id}".casefold() for word in words)]
     if not matches and len(words) == 1 and len(words[0]) >= 4:

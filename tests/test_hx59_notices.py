@@ -186,7 +186,8 @@ def test_a_chat_he_is_not_looking_at_says_so_at_once(huo, tmp_path):  # noqa: F8
     note.send_async = lambda *a, **k: sent.append(a)
     note.notify_chat({"kind": "turn", "agent": "codex", "short": True, "text": "x"})
     assert sent == []                                                        # an ordinary answer is not for Telegram
-    assert len(service.got) == 2
+    _wait(lambda: len(service.got) > 2)                                      # but his devices hear of it
+    assert [browser.read(r.content)["body"] for r in service.got[2:]] == ["x"]
     chat.viewers = 0
 
 

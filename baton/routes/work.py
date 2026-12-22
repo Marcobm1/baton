@@ -12,15 +12,16 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 
-from .. import chat_work, chat_workers, run_record, task_card, task_plan, workbench
+from .. import artifacts, chat_work, chat_workers, replay, run_record, run_trail, task_card, task_plan, workbench
 from ..agents import is_folder_task
 from ..github import parse_pr_url
 from ..orchestration import PROVIDER_LABELS, OrchestrationError
 from ..pr_patch import valid_sha
 from ..task_store import Task
 from ..worktree import task_worktree_path
+from .compare import _catalog, _close_side, _open, _side
 from .deps import CTX, AppContext
 from .tasks import _load_log_and_report
 from .workbench import PATH, answer, private
@@ -178,6 +179,75 @@ async def task_checks(task_id: str, ctx: AppContext = CTX):
         "own": [{"name": name, "outcome": r.get("outcome") or "error", "at": r.get("finished_at") or 0} for name, r in own.items()],
         "review": (task.review or "").strip()[:MAX_REVIEW],
     })
+
+
+def _record(ctx: AppContext, task: Task) -> tuple[list[dict], dict | None]:
+    """The run's saved tool calls and its report's sections."""
+    return run_trail.read(run_trail.journal_path(ctx.store.dir, task.id)), artifacts.parse_structured_report(task.summary or "")
+
+
+@router.get("/api/work/task/{task_id}/replay")
+async def task_replay(task_id: str, ctx: AppContext = CTX):
+    """HX-07: the run event by event, and what stands out in it. Read from what is saved: playing
+    it on the page asks the server for nothing more."""
+    task = await _task(ctx, task_id)
+    calls, report = await asyncio.to_thread(_record, ctx, task)
+    seen = await asyncio.to_thread(replay.view, task, calls, report)
+    asking = await _observed(ctx, task, calls)
+    return private({**seen, "running": not task.finished, "asking": asking, "opinion": await asyncio.to_thread(replay.opinion, ctx.store.dir, task.id),
+                    "choices": await asyncio.to_thread(_catalog, ctx) if task.finished else []})
+
+
+async def _observed(ctx: AppContext, task: Task, calls: list[dict]) -> dict[str, str] | None:
+    """The observer at work on this task. Once it has ended, what it said is saved and it is closed."""
+    side = ctx.observers.get(task.id)
+    if side is None:
+        return None
+    if side.state == "working":
+        return {"label": side.label}
+    if ctx.observers.pop(task.id, None) is None:
+        return None
+    said, line = side.read(), replay.events(task, calls)
+    await _close_side(ctx, side)
+    if side.state != "done" and not said:
+        return {"label": side.label, "error": side.error or ctx.t["cmp_err_none"]}
+    found = replay.opinions(said, line)
+    await asyncio.to_thread(replay.save_opinion, ctx.store.dir, task.id, side.label, found, replay.claims(said) - len(found))
+    return None
+
+
+@router.post("/api/work/task/{task_id}/observe")
+async def task_observe(request: Request, task_id: str, ctx: AppContext = CTX):
+    """HX-07: one agent, in a read-only session of its own in an empty folder, reads the record and
+    says what to look at. What it says is an opinion: it changes nothing about the task."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    task = await _task(ctx, task_id)
+    if not task.finished:
+        raise HTTPException(409, ctx.t["obs_err_running"])
+    if task.id in ctx.observers:
+        raise HTTPException(409, ctx.t["obs_err_busy"])
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    side = await _side(ctx, body, await asyncio.to_thread(_catalog, ctx))
+    calls, report = await asyncio.to_thread(_record, ctx, task)
+    line = replay.events(task, calls)
+    if not line:
+        raise HTTPException(409, ctx.t["obs_err_empty"])
+    # Where the conversation runs is where he let agents run: its container, or this computer.
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, task.chat_thread_id) if task.chat_thread_id else None
+    empty = Path(ctx.settings.data_dir) / "observer"
+    empty.mkdir(parents=True, exist_ok=True)
+    ctx.observers[task.id] = side
+    try:
+        await _open(ctx, side, {"path": empty, "label": "observer", "key": "observer"},
+                    "host" if (thread or {}).get("mode") == "host" else "confirm", replay.observer_prompt(task, line, report))
+    except Exception:
+        ctx.observers.pop(task.id, None)
+        await _close_side(ctx, side)
+        raise
+    return private({"asking": {"label": side.label}})
 
 
 async def _copy(ctx: AppContext, task: Task) -> Path | None:

@@ -114,7 +114,7 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 
 ### HX-07 | Supervision
 
-- [ ] Replay recorded events and link each finding to its evidence.
+- [x] Replay recorded events and link each finding to its evidence.
   Add an optional independent observer using AO journals and WS signals.
   Show uncertainty and keep unvalidated findings advisory.
 - Verify a recorded run replays without calling tools, sending messages

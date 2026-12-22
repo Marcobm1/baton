@@ -468,6 +468,15 @@ that is running keeps its stream, slower, so its tab can say when it ends.
 Tests: `tests/test_hx08_similar.py`, `tests/test_hx08_provider_status.py`,
 `tests/test_hx08_saved_chat.py`, `tests/test_hx08_hidden_pages.py`.
 
+## HX-35 | A chat opens at its end
+
+A conversation was put at its end before the last cards had their buttons, so its last lines stayed
+under the box (21 px on a desktop, 56 on a phone). `createScroller` now keeps it there for five
+seconds, or until he touches the page, whichever comes first: opening something near the end never
+moves it. The card at the side no longer says "+0 −0" when nothing changed.
+
+Test: `tests/test_hx35_chat_end_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -424,8 +424,11 @@ SOFTWARE.
       if (!anchor) release();
       return !!anchor;
     }
+    var settling = 0, lastTop = 0;
     function sync() {
       var dist = distanceFromBottom();
+      // Up and away from the end, by whatever means: it is no longer the end he wants.
+      if (sc) { if (sc.scrollTop < lastTop - 2 && dist > 2) settling = 0; lastTop = sc.scrollTop; }
       // His own scroll to the end, once the answer is longer than the screen: follow again.
       if (anchored() && Date.now() > quietUntil && spacerHeight() === 0 && dist < 110) release();
       pinned = !anchored() && dist < 110;
@@ -441,8 +444,20 @@ SOFTWARE.
         btn.hidden = true;
       });
     }
+    // A chat that has just been put at its end stays there while the page finishes: a worker's
+    // card gets its buttons, a picture its height, the box its row of chips. The first thing he
+    // does ends that, so opening something near the end never moves it from under his finger.
+    function mine() { settling = 0; }
+    if (sc && window.ResizeObserver) {
+      var keep = new ResizeObserver(function () {
+        if (Date.now() < settling && !anchor && distanceFromBottom() > 1) { scrollToBottom(false); pinned = true; }
+      });
+      keep.observe(sc);
+      if (sc.firstElementChild) keep.observe(sc.firstElementChild);
+      ["wheel", "touchstart", "pointerdown", "keydown"].forEach(function (name) { document.addEventListener(name, mine, { passive: true, capture: true }); });
+    }
     function follow(force) {
-      if (force) release();
+      if (force) { release(); settling = Date.now() + 5000; }
       if (anchored()) {
         fitSpacer();
         if (btn) btn.hidden = distanceFromBottom() < 180;
@@ -469,6 +484,8 @@ SOFTWARE.
         if (btn) btn.hidden = true;
       },
       release: release,
+      // Something else on the page is what he should see (a search result, a task's place).
+      elsewhere: function () { settling = 0; pinned = false; },
       pin: function () { pinned = true; }
     };
   }

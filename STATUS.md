@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-35: a chat opens at its very end ([docs](docs/huo-2-handoff.md#hx-35--a-chat-opens-at-its-end)).
 - 2026-12-22: HX-08 done: Quotas says when each window runs out at this pace ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - 2026-12-22: HX-08, third piece: a saved chat is read without its agent, and the pages measured: quick, and silent while hidden ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
-- 2026-12-22: HX-08, second piece: Quotas, and a chat or task that failed, say if the provider has a problem of its own ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -150,9 +150,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-35: `createScroller` keeps the end while late cards arrive.
 - 2026-12-22 (claude-code): HX-08 done: `evidence.ahead`. Huo 2.0 has no open task but the live check (HX-34, Marco).
 - 2026-12-22 (claude-code): HX-08: `chat-saved.js`, timings with 500 chats and 3,000 tasks, `test_hx08_hidden_pages.py`.
 - 2026-12-22 (claude-code): HX-08: `provider_status.py`, `/api/providers/status`.
 - 2026-12-22 (claude-code): HX-08: `similar.py`, `/api/similar-tasks`, `tasks_apart`.
 - 2026-12-22 (claude-code): HX-07: `replay.py`, the Replay tab and the task page section, `run_opinions`. Next: HX-08.
-- 2026-12-22 (claude-code): HX-06 done: `chat_compare.py`, one question to two read-only sessions, names after the choice. Next: HX-07.

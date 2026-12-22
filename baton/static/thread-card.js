@@ -22,7 +22,8 @@
     parts.push(place);
     if (option?.dataset.branch) {
       const git = make("section"), counts = make("span", "wb-stats");
-      counts.append(make("span", "wb-ins", "+" + (changes?.ins || 0)), make("span", "wb-del", "−" + (changes?.del || 0)));
+      if (changes?.ins) counts.append(make("span", "wb-ins", "+" + changes.ins));
+      if (changes?.del) counts.append(make("span", "wb-del", "−" + changes.del));
       git.append(row("branch", option.dataset.branch), row("commit", "Commit", null, () => window.HuoPanel.open("changes")),
         row("diff", say("Cambios", "Changes"), counts, () => window.HuoPanel.open("changes")));
       parts.push(git);

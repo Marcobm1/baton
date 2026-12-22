@@ -34,7 +34,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, next_step, pwa, quotas,
+from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
@@ -664,6 +664,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             recent_samples_fn=lambda mid: machines.recent_samples(mid, hours=24.0, limit=120),
         )
 
+    def _tidy_chats():
+        days = own_settings.get(settings.data_dir, "chat_tidy")
+        if days != "never":
+            busy = {str(getattr(c, "_thread_id", "")) for c in agent_chats.open_chats() if c.busy or c.pending}
+            chat_history.tidy(int(days), busy)
+
     pruned = {"at": -86400.0}
 
     def _quota_tick():
@@ -679,6 +685,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Docker engine", docker_watch.tick)
         steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
+        steps.run("old chats", _tidy_chats)
         if time.monotonic() - pruned["at"] > 86400:
             pruned["at"] = time.monotonic()
             steps.run("chat checkpoints", lambda: checkpoints.prune([Path(f["path"]) for f in ctx.chat_folders()]))

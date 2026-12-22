@@ -657,7 +657,24 @@ SOFTWARE.
     });
   }
   // The one toast (static/notify.js, GN-146): an error is red with role=alert.
+  // HX-58: Ctrl+Z takes back the last thing put away, while its Undo is there and he is not writing.
+  var lastUndo = null;
+  document.addEventListener("keydown", function (ev) {
+    if (!lastUndo || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== "z") return;
+    var box = ev.target.closest && ev.target.closest("input, textarea, [contenteditable]");
+    if ((box && box.value !== "") || Date.now() > lastUndo.until) return;
+    ev.preventDefault();
+    var one = lastUndo;
+    lastUndo = null;
+    if (one.ui && one.ui.close) one.ui.close();
+    one.run();
+  });
   function showUndoBar(message, undoLabel, isError, onUndo) {
+    var ui = undoBar(message, undoLabel, isError, onUndo);
+    lastUndo = undoLabel && onUndo ? { run: onUndo, ui: ui, until: Date.now() + UNDO_MS + 500 } : lastUndo;
+    return ui;
+  }
+  function undoBar(message, undoLabel, isError, onUndo) {
     return window.BatonNotify.toast(message, {
       kind: isError ? "bad" : "info",
       ms: isError ? 0 : UNDO_MS + 500,
@@ -774,7 +791,7 @@ SOFTWARE.
     }
     tellViewing();
     var timer = null;
-    var lastThreads = [];
+    var lastThreads = [], away = [], pinnedProjects = [];      // `away`: the ones he put off (HX-58)
     var opener = null;
 
     // Desktop history is a column. Only the mobile overlay owns a Back entry.
@@ -838,11 +855,20 @@ SOFTWARE.
     // HX-39: a copy of a repository (`owner/repo@id`) belongs to its project.
     function projectKey(th) { return String(th.folder_key || "").replace(/@[0-9a-f]{8}$/, ""); }
 
+    function folderOption(key) {
+      var folder = document.querySelector("[data-oc-folder]");
+      return folder && Array.from(folder.options).find(function (o) { return o.value === key; });
+    }
+    function projectName(th) {
+      var full = th.folder_label || shortAgent(th.agent);
+      return (projectKey(th) !== (th.folder_key || "") ? projectKey(th) : full).split("/").pop();
+    }
+
     // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
-    function dressRow(th, link, top, title, meta) {
+    function dressRow(th, link, top, title, meta, inProject) {
       var where = document.createElement("span"), project = document.createElement("span");
       var full = th.folder_label || shortAgent(th.agent), copy = projectKey(th) !== (th.folder_key || "");
-      var name = (copy ? projectKey(th) : full).split("/").pop();
+      var name = projectName(th);
       where.className = "thread-where";
       project.className = "thread-project";
       project.textContent = name;
@@ -850,8 +876,7 @@ SOFTWARE.
       where.append(projectMark(name), project);
       Array.from(top.children).forEach(function (el) { if (el !== title) where.appendChild(el); });
       meta.replaceChildren();
-      var folder = document.querySelector("[data-oc-folder]");
-      var option = folder && Array.from(folder.options).find(function (o) { return o.value === th.folder_key; });
+      var option = folderOption(th.folder_key);
       var left = document.createElement("span");
       left.className = "thread-branch";
       var tag = th.archived && !showArchived() ? (T.archived_tag || "Archived") : "";
@@ -863,7 +888,14 @@ SOFTWARE.
       logo.title = shortAgent(th.agent) + (th.model ? " · " + th.model : "");
       logo.setAttribute("role", "img");
       logo.setAttribute("aria-label", logo.title);
-      if (left.textContent) {
+      if (inProject) {                  // under its project's name: one line, as the project is said above
+        var row = document.createElement("span"), at = where.querySelector(".thread-time");
+        row.className = "thread-line";
+        title.title = title.textContent;
+        row.append.apply(row, Array.from(where.querySelectorAll(".thread-dot, .thread-pin")).concat([title, at, logo]));
+        if (left.textContent && copy) { left.replaceChildren(icon("foldergit")); left.title = option.dataset.branch; row.insertBefore(left, at); }
+        link.append(row);
+      } else if (left.textContent) {
         meta.append(left, logo);
         link.append(where, title, meta);
       } else {                          // nothing for a third line: the mark goes beside the title
@@ -898,8 +930,9 @@ SOFTWARE.
     }
     var GROUP_LABEL = { today: ["groupToday", "Today"], yesterday: ["groupYesterday", "Yesterday"], earlier: ["groupEarlier", "Earlier"] };
     // HX-14: a state is read, not guessed from a dot. It takes the place of the time.
-    var WORD = { running: "word_running", approval: "word_approval", failed: "word_failed" };
+    var WORD = { running: "word_running", approval: "word_approval", failed: "word_failed", question: "word_question", limit: "word_limit", draft: "word_draft" };
     var STATE_LABEL = { running: ["stateRunning", "Running"], approval: ["stateApproval", "Waiting for your approval"],
+                        question: ["stateQuestion", "It asks you something"], limit: ["stateLimit", "Stopped at the usage limit"],
                         failed: ["stateFailed", "Failed"], unread: ["stateUnread", "New reply"] };
     // "New reply" (GN-157), per device: id -> seconds when this device last saw the chat
     // (-1 = marked unread by hand). A chat with no entry counts as seen at the first load.
@@ -937,7 +970,12 @@ SOFTWARE.
     // A failure he has opened since is no longer news (HX-14); the chat itself still shows it.
     function stateOf(th, seen) {
       var state = localState[th.id] || th.state || "";
-      return state === "failed" && seen[th.id] >= th.updated_at ? "" : state;
+      return (state === "failed" || state === "limit") && seen[th.id] >= th.updated_at ? "" : state;
+    }
+    // HX-58: what he left written in it, in this browser.
+    function hasDraft(th) {
+      if (th.id === activeId || !window.BatonDrafts || !window.BatonDrafts.has) return false;
+      return window.BatonDrafts.has("chat:" + th.agent + ":" + th.id);
     }
 
     var grouping = document.querySelector("[data-history-view]");
@@ -959,76 +997,18 @@ SOFTWARE.
       });
     }
     function showArchived() { return !!grouping && grouping.value === "archived"; }
+    var awayOpen = false, only = "";            // HX-58: the ones he put off; one project alone
     var PAGE = 60, shown = PAGE, total = 0;     // HX-11: how many are asked for, how many there are
 
-    // ---- One actions menu for every row (HX-10) ----
-    var rowMenu = document.createElement("div"), menuFrom = null;
-    rowMenu.className = "row-menu";
-    rowMenu.id = "row-menu";
-    rowMenu.setAttribute("role", "menu");
-    rowMenu.setAttribute("popover", "auto");
-    document.body.appendChild(rowMenu);
-    rowMenu.addEventListener("toggle", function (ev) {
-      if (ev.newState === "open") return;
-      if (menuFrom) menuFrom.setAttribute("aria-expanded", "false");
-      var had = rowMenu.contains(document.activeElement) || document.activeElement === document.body;
-      if (had && menuFrom && menuFrom.isConnected) menuFrom.focus({ preventScroll: true });
-      menuFrom = null;
-    });
-    rowMenu.addEventListener("keydown", function (ev) {
-      if (ev.key === "Escape") {      // only the menu closes, not the drawer behind it
-        ev.preventDefault();
-        ev.stopPropagation();
-        rowMenu.hidePopover();
-        return;
-      }
-      if (["ArrowDown", "ArrowUp", "Home", "End"].indexOf(ev.key) < 0) return;
-      ev.preventDefault();
-      var items = Array.from(rowMenu.children), i = items.indexOf(document.activeElement);
-      var next = ev.key === "Home" ? 0 : ev.key === "End" ? items.length - 1
-        : (i + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
-      items[next].focus();
-    });
-    // `items` are [label, icon, action, danger].
-    function openRowMenu(button, name, items) {
-      rowMenu.innerHTML = "";
-      rowMenu.setAttribute("aria-label", (T.row_menu || "Actions") + ": " + name);
-      items.forEach(function (it) {
-        var b = document.createElement("button");
-        b.type = "button";
-        b.setAttribute("role", "menuitem");
-        b.tabIndex = -1;
-        if (it[3]) b.className = "danger";
-        b.appendChild(icon(it[1]));
-        b.appendChild(document.createTextNode(it[0]));
-        b.addEventListener("click", function () {
-          var from = menuFrom;
-          rowMenu.hidePopover();
-          menuFrom = from;
-          it[2]();
-          menuFrom = null;
-        });
-        rowMenu.appendChild(b);
-      });
-      menuFrom = button;
-      rowMenu.showPopover();
-      button.setAttribute("aria-expanded", "true");
-      // Under the button, or above it when there is no room; always inside the window.
-      var r = button.getBoundingClientRect(), h = rowMenu.offsetHeight, w = rowMenu.offsetWidth;
-      var top = r.bottom + 4 + h > window.innerHeight - 8 ? r.top - h - 4 : r.bottom + 4;
-      rowMenu.style.top = Math.max(8, top) + "px";
-      rowMenu.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + "px";
-      rowMenu.firstChild.focus({ preventScroll: true });
-    }
     // Pin or archive; the row moves at once when the server has saved it.
-    function place(th, change) {
+    function place(th, change, quiet) {
       return fetch("/api/chat-threads/" + encodeURIComponent(th.id), {
         method: "PATCH", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
         body: JSON.stringify(change)
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "");
-          return refresh();
+          return quiet ? null : refresh();
         });
       }).then(function () { return true; }, function (e) {
         showUndoBar((e && e.message) || T.place_failed || "Could not save the change.", "", true);
@@ -1042,6 +1022,182 @@ SOFTWARE.
         });
       });
     }
+
+    // ---- Put off (HX-58): it leaves the list and comes back by itself, on every device ----
+    function clock(days, hour) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; }
+    function snoozeTimes() {
+      var now = new Date(), out = [{ text: T.sn_hour, at: new Date(now.getTime() + 3600000) }];
+      if (now.getHours() < 19) out.push({ text: T.sn_tonight, at: clock(0, 20) });
+      out.push({ text: T.sn_tomorrow, at: clock(1, 9) });
+      var monday = (8 - now.getDay()) % 7 || 7;
+      if (monday > 1) out.push({ text: T.sn_monday, at: clock(monday, 9) });
+      return out;
+    }
+    function when(at) {
+      return new Date(at * 1000).toLocaleString(T.lang || undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    }
+    function snooze(list, at) {
+      var until = Math.round(at.getTime() / 1000);
+      Promise.all(list.map(function (th) { return place(th, { snoozed_until: until }, true); })).then(function (done) {
+        refresh();
+        if (done.every(Boolean)) showUndoBar((T.sn_done || "Put off until {when}").replace("{when}", when(until)), labels.undo || "Undo", false, function () {
+          Promise.all(list.map(function (th) { return place(th, { snoozed_until: 0 }, true); })).then(function () { refresh(); });
+        });
+      });
+    }
+    function snoozeItems(list) {
+      return snoozeTimes().map(function (one) {
+        return { text: one.text, icon: "clock", hint: one.at.toLocaleTimeString(T.lang || undefined, { hour: "2-digit", minute: "2-digit" }), run: function () { snooze(list, one.at); } };
+      }).concat([null, { text: T.sn_pick || "Choose…", icon: "clock", run: function () { pickTime(list); } }]);
+    }
+    function pickTime(list) {
+      var dialog = document.createElement("dialog"), form = document.createElement("form"), field = document.createElement("input");
+      var head = document.createElement("h3"), foot = document.createElement("div"), stop = document.createElement("button"), ok = document.createElement("button");
+      var local = function (d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+      dialog.className = "worker-dialog sn-dialog";
+      head.textContent = T.sn_title || "Put off until…";
+      head.id = "sn-title";
+      dialog.setAttribute("aria-labelledby", head.id);
+      field.type = "datetime-local";
+      field.required = true;
+      field.min = local(new Date(Date.now() + 60000));
+      field.value = local(clock(1, 9));
+      field.setAttribute("aria-label", head.textContent);
+      foot.className = "worker-dialog-actions";
+      stop.type = "button"; stop.className = "btn ghost"; stop.textContent = T.sn_cancel || "Cancel";
+      ok.type = "submit"; ok.className = "btn"; ok.textContent = T.sn_ok || "Put off";
+      stop.addEventListener("click", function () { dialog.close(); });
+      form.addEventListener("submit", function (ev) { ev.preventDefault(); var at = new Date(field.value); dialog.close(); snooze(list, at); });
+      dialog.addEventListener("close", function () { dialog.remove(); });
+      foot.append(stop, ok);
+      form.append(head, field, foot);
+      dialog.appendChild(form);
+      document.body.appendChild(dialog);
+      dialog.showModal();
+    }
+
+    // ---- Several at once (HX-58): Shift+click, or "Select" in a row's menu ----
+    var picked = new Set(), pickedFrom = "", bulk = null;
+    function rowsShown() { return Array.from(listEl.querySelectorAll(".thread-item:not([hidden])")); }
+    function pick(id, range) {
+      if (range && pickedFrom) {
+        var ids = rowsShown().map(function (el) { return el.dataset.threadId; }), a = ids.indexOf(pickedFrom), b = ids.indexOf(id);
+        if (a >= 0 && b >= 0) ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(function (one) { picked.add(one); });
+      } else if (picked.has(id)) picked.delete(id); else picked.add(id);
+      pickedFrom = id;
+      drawPicked();
+    }
+    function unpick() { picked.clear(); pickedFrom = ""; drawPicked(); }
+    function drawPicked() {
+      listEl.classList.toggle("is-picking", picked.size > 0);
+      listEl.querySelectorAll(".thread-item").forEach(function (el) {
+        var on = picked.has(el.dataset.threadId);
+        el.classList.toggle("is-picked", on);
+        var link = el.querySelector(".thread-link");
+        if (picked.size) link.setAttribute("aria-pressed", String(on)); else link.removeAttribute("aria-pressed");
+      });
+      if (!picked.size) { if (bulk) bulk.remove(); bulk = null; return; }
+      if (!bulk) {
+        bulk = document.createElement("div");
+        bulk.className = "thread-bulk";
+        bulk.setAttribute("role", "toolbar");
+        bulk.setAttribute("aria-label", T.bulk || "The selected ones");
+        listEl.after(bulk);
+      }
+      var chosen = function () { return all().filter(function (th) { return picked.has(th.id); }); };
+      var button = function (name, label, run) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "lk-icon";
+        b.title = label;
+        b.setAttribute("aria-label", label);
+        b.appendChild(icon(name));
+        b.addEventListener("click", function () { run(b); });
+        return b;
+      };
+      var count = document.createElement("span"), drop = button("trash", T.bulk_delete || "Delete", function (b) {
+        // Many at once have no Undo, so it is pressed twice.
+        if (!b.dataset.sure) {
+          b.dataset.sure = "1";
+          b.replaceChildren((T.bulk_sure || "Delete {n}?").replace("{n}", picked.size));
+          setTimeout(function () { if (b.isConnected) drawPicked(); }, 5000);
+          return;
+        }
+        var list = chosen();
+        unpick();
+        Promise.all(list.map(function (th) {
+          return fetch("/api/chat-threads/" + encodeURIComponent(th.id), { method: "DELETE", headers: { "X-Baton-CSRF": csrf } });
+        })).then(function (rs) {
+          if (rs.some(function (r) { return !r.ok; })) showUndoBar(labels.deleteFailed || "Could not delete the conversation.", "", true);
+          if (list.some(function (th) { return th.id === activeId; }) && opts.onDeletedActive) { activeId = ""; opts.onDeletedActive(); }
+          refresh();
+        });
+      });
+      count.className = "thread-bulk-n";
+      count.setAttribute("role", "status");
+      count.textContent = (T.bulk_n || "{n} selected").replace("{n}", picked.size);
+      bulk.replaceChildren(count,
+        button("archive", T.archive || "Archive", function () {
+          var list = chosen().filter(function (th) { return !th.archived; });
+          unpick();
+          Promise.all(list.map(function (th) { return place(th, { archived: true }, true); })).then(function (done) {
+            refresh();
+            if (done.some(Boolean)) showUndoBar((T.bulk_archived || "{n} archived").replace("{n}", done.filter(Boolean).length), labels.undo || "Undo", false, function () {
+              Promise.all(list.map(function (th) { return place(th, { archived: false, pinned: !!th.pinned }, true); })).then(function () { refresh(); });
+            });
+          });
+        }),
+        button("clock", T.sn_title || "Put off until…", function (b) { var list = chosen(); window.HuoMenu.open(b, T.sn_title || "Put off until…", snoozeItems(list).map(function (it) {
+          return it && Object.assign({}, it, { run: function () { unpick(); it.run(); } });
+        })); }),
+        button("unread", labels.markUnread || "Mark unread", function () { var seen = readSeen(); picked.forEach(function (id) { seen[id] = -1; }); writeSeen(seen); unpick(); render(lastThreads); }),
+        drop, button("x", T.bulk_stop || "Stop selecting", unpick));
+    }
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape" && picked.size && !ev.defaultPrevented) { ev.preventDefault(); unpick(); }
+    });
+
+    // ---- A glance (HX-58): the pointer rests on a row ----
+    var glance = document.createElement("div"), glanceTimer = 0, glanceOn = "";
+    glance.className = "thread-glance";
+    glance.setAttribute("popover", "manual");
+    glance.setAttribute("aria-hidden", "true");          // the row says the same with its own words
+    document.body.appendChild(glance);
+    function hideGlance() { clearTimeout(glanceTimer); glanceOn = ""; if (glance.matches(":popover-open")) glance.hidePopover(); }
+    function showGlance(th, item) {
+      glanceOn = th.id;
+      fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/card", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || glanceOn !== th.id || !item.isConnected || (window.HuoMenu && window.HuoMenu.isOpen())) return;
+        var line = function (cls, text, name) { var p = document.createElement("p"); p.className = cls; if (name) p.appendChild(icon(name)); p.appendChild(document.createTextNode(text)); return p; };
+        var option = folderOption(th.folder_key), facts = [line("tg-title", th.title || labels.untitled || "Untitled")];
+        if (d.said) facts.push(line("tg-said", (d.said.role === "user" ? (T.gl_you || "You: ") : "") + d.said.text));
+        if (th.folder_label) facts.push(line("tg-fact", th.folder_label, "folder"));
+        if (option && option.dataset.branch) facts.push(line("tg-fact", option.dataset.branch, "branch"));
+        facts.push(line("tg-fact", shortAgent(th.agent) + (th.model ? " · " + th.model : "") + (th.effort ? " · " + th.effort : ""), "person"));
+        (d.pulls || []).forEach(function (p) { facts.push(line("tg-fact", p.title + (p.merged ? " · " + (T.gl_merged || "merged") : ""), "pr")); });
+        facts.push(line("tg-fact", when(th.updated_at) + " · " + (T.gl_messages || "{n} messages").replace("{n}", th.msg_count), "clock"));
+        glance.replaceChildren.apply(glance, facts);
+        glance.showPopover();
+        var r = item.getBoundingClientRect();
+        glance.style.left = r.right + 10 + "px";
+        glance.style.top = Math.max(8, Math.min(r.top, window.innerHeight - glance.offsetHeight - 8)) + "px";
+      }).catch(function () { /* silent: a glance that cannot be shown */ });
+    }
+    listEl.addEventListener("scroll", hideGlance, { passive: true });
+    window.addEventListener("blur", hideGlance);
+
+    // ---- The last ones he had open, for the switcher (chat-recent.js) ----
+    var RECENT_KEY = "huo-recent-chats";
+    function remember() {
+      var th = all().find(function (t) { return t.id === activeId; });
+      if (!th) return;
+      try {
+        var list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter(function (t) { return t && t.id !== th.id; });
+        list.unshift({ id: th.id, agent: th.agent, title: th.title || "", where: projectName(th) });
+        localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 12)));
+      } catch (e) { /* silent: no storage, no switcher */ }
+    }
+    function all() { return lastThreads.concat(away); }
 
     // Adapted from T3 Code, apps/web/src/components/Sidebar.logic.ts,
     // groupSidebarThreadsByProject. Huo has one folder key per thread.
@@ -1058,9 +1214,19 @@ SOFTWARE.
       return Array.from(folderByProject.values());
     }
 
+    // HX-58: a new conversation where another one is: its project, or the same copy.
+    function newIn(key) { return "/chat?agent=" + encodeURIComponent(currentAgent === "local" ? "claude-code" : currentAgent) + "&folder=" + encodeURIComponent(key); }
+    function pinProject(key, on) {
+      fetch("/api/chat-projects", { method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf }, body: JSON.stringify({ key: key, pinned: on }) })
+        .then(function (r) { if (!r.ok) throw new Error(""); return refresh(); })
+        .catch(function () { showUndoBar(T.place_failed || "Could not save the change.", "", true); });
+    }
+
     function renderProjects(threads, appendThread) {
       var searching = !!(searchEl && searchEl.value.trim());
       var folders = groupSidebarThreadsByProject(threads);
+      var first = function (folder) { return pinnedProjects.indexOf(folder.key) >= 0 ? 0 : 1; };
+      folders = folders.map(function (f, i) { return [f, i]; }).sort(function (a, b) { return first(a[0]) - first(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
       var names = new Set(), duplicates = new Set();
       folders.forEach(function (folder) {
         if (names.has(folder.label)) duplicates.add(folder.label);
@@ -1079,7 +1245,48 @@ SOFTWARE.
         var name = header.appendChild(document.createElement("span"));
         name.textContent = duplicates.has(folder.label) && key ? key : folder.label;
         name.title = key || folder.label;
+        if (first(folder) === 0) { var mark = icon("pin"); mark.classList.add("thread-pin"); header.appendChild(mark); }
         header.appendChild(document.createElement("small")).textContent = folder.threads.length;
+        // What goes on inside, for when it is closed: the most pressing of its states.
+        var seenNow = readSeen(), order = ["approval", "question", "limit", "failed", "running", "unread"], inside = folder.threads.map(function (th) {
+          return stateOf(th, seenNow) || (isUnread(th, seenNow) && th.id !== activeId ? "unread" : "");
+        }).filter(Boolean).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })[0];
+        if (inside) {
+          var sum = document.createElement("span");
+          sum.className = "thread-dot";
+          sum.dataset.state = inside;
+          sum.setAttribute("role", "img");
+          sum.setAttribute("aria-label", labels[STATE_LABEL[inside][0]] || STATE_LABEL[inside][1]);
+          sum.title = sum.getAttribute("aria-label");
+          header.appendChild(sum);
+        }
+        if (key) {
+          var tools = document.createElement("span"), add = document.createElement("a"), dots = document.createElement("button");
+          tools.className = "thread-folder-tools";
+          add.href = newIn(key);
+          add.className = "thread-act";
+          add.title = (T.new_in || "New conversation in {name}").replace("{name}", folder.label);
+          add.setAttribute("aria-label", add.title);
+          add.appendChild(icon("plus"));
+          dots.type = "button";
+          dots.className = "thread-act";
+          dots.title = (T.row_menu || "Actions") + ": " + folder.label;
+          dots.setAttribute("aria-label", dots.title);
+          dots.setAttribute("aria-haspopup", "menu");
+          dots.setAttribute("aria-expanded", "false");
+          dots.appendChild(icon("more"));
+          dots.addEventListener("click", function (ev) {
+            ev.preventDefault();
+            var on = pinnedProjects.indexOf(key) >= 0;
+            window.HuoMenu.open(dots, dots.title, [
+              { text: on ? T.unpin || "Unpin" : T.pin_project || "Keep this project first", icon: "pin", run: function () { pinProject(key, !on); } },
+              /^[^/]+\/[^/]+$/.test(key) ? { text: T.open_project || "Open the project", icon: "projects", run: function () { location.href = "/p/" + key.split("/").map(encodeURIComponent).join("/"); } } : null,
+              { text: T.only_this || "Show only this project", icon: "filter", run: function () { only = key; draw(lastThreads); drawnAs = ""; } }
+            ].filter(Boolean));
+          });
+          tools.append(add, dots);
+          header.appendChild(tools);
+        }
         var extra = [];
         folder.threads.forEach(function (th, index) {
           var row = appendThread(th, section);
@@ -1111,7 +1318,7 @@ SOFTWARE.
     function render(threads) {
       var scroll = listEl.scrollTop;
       var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
-        localState, readSeen(), Object.keys(hiddenThreads), Array.from(folded), Array.from(expanded),
+        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, only, (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
         (threads || []).map(function (th) { return relTime(th.updated_at) + dayGroup(th.updated_at); })]);
       if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
         lastThreads = threads || [];
@@ -1123,10 +1330,20 @@ SOFTWARE.
       markToggle();
     }
     function draw(threads) {
-      if (rowMenu.matches(":popover-open")) rowMenu.hidePopover();
+      if (window.HuoMenu) window.HuoMenu.close();
       listEl.innerHTML = "";
       lastThreads = threads || [];
-      threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id]; });
+      threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });
+      hideGlance();
+      if (only) {                                    // HX-58: only one project, until he takes it off
+        var chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "thread-only";
+        chip.title = T.only_off || "Show every project";
+        chip.append(icon("filter"), only.split("/").pop(), icon("x"));
+        chip.addEventListener("click", function () { only = ""; drawnAs = ""; draw(lastThreads); });
+        listEl.appendChild(chip);
+      }
       if (!threads.length) {
         var box = document.createElement("div");
         box.className = "thread-empty";
@@ -1154,14 +1371,16 @@ SOFTWARE.
           box.appendChild(hint);
         }
         listEl.appendChild(box);
-        return;
+        if (q || showArchived() || !away.length) return;
+        if (!only) box.remove();                     // all of them put off: their group below says so
       }
       var seenMap = readSeen();
       var byProject = grouping && grouping.value === "project";
       function appendThread(th, target, lifted) {
         if (th.id === activeId) { markSeen(th, false); seenMap = readSeen(); }
         var state = stateOf(th, seenMap);
-        if (!state && isUnread(th, seenMap)) state = "unread";
+        if (!state && (isUnread(th, seenMap) || (th.back && th.id !== activeId))) state = "unread";
+        var draft = (!state || state === "unread") && hasDraft(th);
         var item = document.createElement("div");
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
         item.dataset.threadId = th.id;
@@ -1188,8 +1407,10 @@ SOFTWARE.
         top.appendChild(title);
         var when = document.createElement("time");
         when.className = "thread-time small muted";
-        when.textContent = WORD[state] ? T[WORD[state]] || STATE_LABEL[state][1] : relTime(th.updated_at);
+        when.textContent = WORD[state] ? T[WORD[state]] || STATE_LABEL[state][1] : draft ? T.word_draft || "Draft" : th.back ? T.word_back || "Back" : relTime(th.updated_at);
         if (WORD[state]) when.dataset.state = state;
+        else if (draft) when.dataset.state = "draft";
+        if (th.goal && state === "running") when.textContent += " " + th.goal;
         if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
         top.appendChild(when);
         var meta = document.createElement("span");
@@ -1202,7 +1423,7 @@ SOFTWARE.
           pin.classList.add("thread-pin");
           top.insertBefore(pin, when);
         }
-        dressRow(th, link, top, title, meta);
+        dressRow(th, link, top, title, meta, byProject && !lifted && !th.found);
         if (th.found) {                                     // HX-36: what was said in it, not its title
           var said = document.createElement("span"), hit = document.createElement("mark"), text = th.found.text || "";
           said.className = "thread-found";
@@ -1211,7 +1432,18 @@ SOFTWARE.
           link.append(said);
           link.href += "#find=" + encodeURIComponent(hit.textContent);
         }
+        if (window.matchMedia("(hover: hover) and (min-width: 960px)").matches) {
+          item.addEventListener("pointerenter", function () { clearTimeout(glanceTimer); glanceTimer = setTimeout(function () { showGlance(th, item); }, 650); });
+          item.addEventListener("pointerleave", hideGlance);
+          item.addEventListener("pointerdown", hideGlance);
+        }
         link.addEventListener("click", function (ev) {
+          if (ev.shiftKey || picked.size) {
+            ev.preventDefault();
+            if (!picked.size && activeId && activeId !== th.id) { pickedFrom = activeId; picked.add(activeId); }
+            pick(th.id, ev.shiftKey);
+            return;
+          }
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();
             window.HuoFindNext = th.found ? th.found.text.slice(th.found.at, th.found.at + th.found.len) : "";
@@ -1271,21 +1503,39 @@ SOFTWARE.
         more.setAttribute("aria-label", more.title);
         more.setAttribute("aria-haspopup", "menu");
         more.setAttribute("aria-expanded", "false");
-        more.setAttribute("aria-controls", "row-menu");
         more.appendChild(icon("more"));
         function openMenu() {
-          openRowMenu(more, title.textContent, [
-            th.archived ? [T.unarchive || "Back to history", "undo", function () { place(th, { archived: false }); }]
-              : [th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", "pin", function () { place(th, { pinned: !th.pinned }); }],
-            [labels.markUnread || "Mark unread", "unread", markUnread],
-            [labels.rename || "Rename", "edit", rename],
-            th.msg_count ? [T.name_again || "Another name", "spark", function () { nameAgain(th.id, link); }] : null,
-            th.archived ? null : [T.archive || "Archive", "archive", function () { archive(th); }],
-            [labels.del || "Delete", "trash", remove, true]
-          ].filter(Boolean));
+          var option = folderOption(th.folder_key), branch = option && option.dataset.branch;
+          var say = function (text) { return function () { window.BatonNotify.copyAndTell(text); }; };
+          window.HuoMenu.open(more, more.title, [
+            th.archived ? { text: T.unarchive || "Back to history", icon: "undo", run: function () { place(th, { archived: false }); } }
+              : { text: th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", icon: "pin", run: function () { place(th, { pinned: !th.pinned }); } },
+            th.archived ? null : { text: T.archive || "Archive", icon: "archive", run: function () { archive(th); } },
+            th.archived ? null : th.snoozed_until && !th.back ? { text: T.sn_wake || "Bring back now", icon: "undo", run: function () { place(th, { snoozed_until: 0 }); } }
+              : { text: T.sn_menu || "Put off", icon: "clock", items: snoozeItems([th]) },
+            { text: labels.markUnread || "Mark unread", icon: "unread", run: markUnread },
+            { text: T.bulk_select || "Select", icon: "select", run: function () { pick(th.id); } },
+            false,
+            { text: labels.rename || "Rename", icon: "edit", run: rename },
+            th.msg_count ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
+            false,
+            th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
+            { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },
+            { text: T.copy_menu || "Copy", icon: "copy", items: [
+              { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
+              branch ? { text: (T.copy_branch || "Its branch") + ": " + branch, icon: "branch", run: say(branch) } : null,
+              { text: T.copy_all || "What was said, in Markdown", icon: "file", run: function () {
+                fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/document", { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.text; }); })
+                  .then(function (text) { window.BatonNotify.copyAndTell(text); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+              } },
+              { text: T.copy_id || "Its identifier", icon: "copy", run: say(th.id) }].filter(Boolean) },
+            false,
+            { text: labels.del || "Delete", icon: "trash", danger: true, run: remove }
+          ].filter(function (it) { return it !== null; }).map(function (it) { return it || null; }));
         }
         more.addEventListener("click", function (ev) { ev.stopPropagation(); openMenu(); });
         item.addEventListener("contextmenu", function (ev) {
+          hideGlance();
           if (ev.shiftKey || ev.target.closest("input")) return;    // Shift + right button: the browser's own menu
           ev.preventDefault();
           openMenu();
@@ -1338,7 +1588,7 @@ SOFTWARE.
       if (!searching && !showArchived()) {
         lift("needs", T.group_needs || "Needs you", function (th) {
           var state = stateOf(th, seenMap);
-          return state === "approval" || (state === "failed" && th.id !== activeId);
+          return state === "approval" || state === "question" || ((state === "failed" || state === "limit" || (th.back && !state)) && th.id !== activeId);
         });
         lift("pinned", T.group_pinned || "Pinned", function (th) { return th.pinned; });
       }
@@ -1365,6 +1615,23 @@ SOFTWARE.
         listEl.appendChild(older);
       }
       if (!byProject) foldEarlier(earlier);
+      // HX-58: the ones he put off, behind their count, the next to come back first.
+      if (away.length && !searching && !showArchived()) {
+        var head = heading("away", ""), fold = document.createElement("button"), n = document.createElement("span");
+        n.className = "thread-group-n";
+        n.textContent = away.length;
+        fold.type = "button";
+        fold.setAttribute("aria-expanded", String(awayOpen));
+        fold.append(T.group_away || "Put off", n, icon("right"));
+        fold.addEventListener("click", function () { awayOpen = !awayOpen; drawnAs = ""; render(lastThreads); });
+        head.appendChild(fold);
+        if (awayOpen) away.filter(function (th) { return !hiddenThreads[th.id]; }).forEach(function (th) {
+          var row = appendThread(th, listEl), at = row.querySelector(".thread-time");
+          at.textContent = when(th.snoozed_until);
+          at.removeAttribute("data-state");
+        });
+      }
+      if (picked.size) drawPicked();
     }
     // HX-14: with the list closed, its button says that a chat waits, failed or answered.
     function markToggle() {
@@ -1372,7 +1639,7 @@ SOFTWARE.
       var news = lastThreads.some(function (th) {
         if (th.id === activeId || th.archived) return false;
         var state = stateOf(th, seen);
-        return state === "approval" || state === "failed" || (!state && isUnread(th, seen));
+        return ["approval", "question", "failed", "limit"].indexOf(state) >= 0 || (!state && isUnread(th, seen));
       });
       toggleBtns.forEach(function (b) { b.classList.toggle("has-news", news); });
     }
@@ -1398,7 +1665,11 @@ SOFTWARE.
         .then(function (d) {
           if (!d || !Array.isArray(d.threads)) return;
           total = Number(d.total) || 0;
+          away = d.snoozed || [];
+          pinnedProjects = d.pinned_projects || [];
           render(d.threads);
+          remember();
+          seenBack();
           if (activeId && opts.onActiveMeta) {
             var match = d.threads.find(function (t) { return t.id === activeId; });
             if (match) opts.onActiveMeta(match);
@@ -1432,10 +1703,22 @@ SOFTWARE.
     // A delete started, was undone or went through (here or from the header menu).
     document.addEventListener("baton-threads-changed", function () { refresh(); });
 
+    // The one he left may keep a draft now (HX-58).
+    document.addEventListener("huo:thread", function () {
+      setTimeout(function () { seenBack(); if (!still()) render(lastThreads); }, 60);
+    });
+    // One that is back is seen when he opens it.
+    function seenBack() {
+      var open = lastThreads.find(function (t) { return t.id === activeId; });
+      if (!open || !open.back || document.hidden) return;
+      open.back = false;
+      place(open, { snoozed_until: 0 }, true);
+    }
+
     // While some conversation is busy, keep the dots and times fresh. Never redraw the list
     // under a name being typed or an open menu, in a hidden tab, or while a delete waits for its Undo.
     function still() {
-      return document.hidden || pendingDelete || listEl.querySelector(".rename-input") || rowMenu.matches(":popover-open");
+      return document.hidden || pendingDelete || listEl.querySelector(".rename-input") || (window.HuoMenu && window.HuoMenu.isOpen()) || picked.size > 0;
     }
     // HX-57: a conversation changed, here or on another device: the list follows at once.
     var soon = 0;
@@ -1446,7 +1729,7 @@ SOFTWARE.
     var POLL_MS = 5000;
     setInterval(function () {
       if (still()) return;
-      if (lastThreads.some(function (th) { return th.state === "running" || th.state === "approval"; })) refresh();
+      if (lastThreads.some(function (th) { return ["running", "approval", "question"].indexOf(th.state) >= 0; })) refresh();
     }, POLL_MS);
     // Once a minute, and when he comes back to the page: another device may have started or
     // finished something (HX-14), and the times drift.
@@ -1465,8 +1748,9 @@ SOFTWARE.
         activeId = id || "";
         tellViewing();
         // Opening a chat reads it, even one marked unread by hand.
-        var th = lastThreads.find(function (t) { return t.id === activeId; });
+        var th = all().find(function (t) { return t.id === activeId; });
         if (th) { markSeen(th, true); render(lastThreads); } else markActive();
+        remember();
       },
       closeDrawer: function () { setOpen(false); }
     };

@@ -256,7 +256,7 @@ def test_the_width_is_kept_and_moves_with_the_keyboard(chromium, site):  # noqa:
         panel = page.locator("[data-workbench]")
         expect(panel).to_be_visible()
         before = panel.bounding_box()["width"]
-        page.get_by_role("separator").focus()
+        page.get_by_role("separator", name="Panel width").focus()
         page.keyboard.press("ArrowLeft")
         assert panel.bounding_box()["width"] == before + 24
         page.reload()

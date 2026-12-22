@@ -47,6 +47,7 @@
     ["chats", "new", ["Ctrl", "Shift", "O"], ctrl("KeyO", true), press("[data-sidebar-new], [data-new]")],
     ["chats", "up", ["Alt", "↑"], alt("ArrowUp"), go(-1)],
     ["chats", "down", ["Alt", "↓"], alt("ArrowDown"), go(1)],
+    ["chats", "recent", ["Alt", T.key_left || "`"], null, null],
     ["chats", "find", ["Ctrl", "F"], null, { can: function () { return Boolean(window.HuoFind); }, run: function () { window.HuoFind.open(); } }],
     ["chats", "jump", ["Ctrl", "K"], null, null],
     ["chats", "list", ["Ctrl", "B"], ctrl("KeyB"), press("[data-sidebar-toggle]")],

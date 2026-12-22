@@ -324,7 +324,8 @@ _SCHEMA_SQL = (
         cache TEXT NOT NULL DEFAULT '',
         pinned_at REAL NOT NULL DEFAULT 0,
         archived_at REAL NOT NULL DEFAULT 0,
-        title_by TEXT NOT NULL DEFAULT ''
+        title_by TEXT NOT NULL DEFAULT '',
+        snoozed_until REAL NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -832,7 +833,7 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "title_by" not in thread_cols:
         # HX-57: who wrote its name: "" its first message, "model", "owner" or "given" (a fork, a link).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN title_by TEXT NOT NULL DEFAULT ''")
-    for column in ("pinned_at", "archived_at"):
+    for column in ("pinned_at", "archived_at", "snoozed_until"):      # HX-58: until when he put it off
         if thread_cols and column not in thread_cols:
             # HX-10: when he pinned or archived the conversation (0 = not).
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} REAL NOT NULL DEFAULT 0")

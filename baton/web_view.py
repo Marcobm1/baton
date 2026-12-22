@@ -37,6 +37,7 @@ log = logging.getLogger(__name__)
 MAX_PAGES = 4
 IDLE = 300.0                 # seconds without anybody looking
 CALL = 15.0
+START = 60.0                 # the first answer: a browser that is not in memory is slow to come
 QUALITY = 70
 SIZE = (240, 2560)
 MAX_TEXT = 5000
@@ -191,7 +192,7 @@ class Browser:
             raise WebError("web_start", 502) from exc
         threading.Thread(target=self._listen, name="web-view", daemon=True).start()
         try:
-            self.call("Browser.setDownloadBehavior", {"behavior": "deny"})
+            self.call("Browser.setDownloadBehavior", {"behavior": "deny"}, wait=START)
         except WebError:
             self.close()
             raise
@@ -248,10 +249,10 @@ class Browser:
                 raise WebError("web_ended", 410) from exc
             return self._next
 
-    def call(self, method: str, params: dict[str, Any] | None = None, session: str = "") -> dict[str, Any]:
+    def call(self, method: str, params: dict[str, Any] | None = None, session: str = "", wait: float = 0) -> dict[str, Any]:
         slot: dict[str, Any] = {"done": threading.Event()}
         number = self.send(method, params, session, slot)
-        if not slot["done"].wait(CALL):
+        if not slot["done"].wait(wait or CALL):
             with self._lock:
                 self._waiting.pop(number, None)
             log.warning("Web view: %s had no answer", method)

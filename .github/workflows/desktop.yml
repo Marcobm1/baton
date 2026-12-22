@@ -18,9 +18,14 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Three parts at once: against a false Huo, against a real one, and the installer.
   app:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [window, real, installed]
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     permissions:
       contents: read
     defaults:
@@ -36,33 +41,37 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
-      - run: npm test
+      - if: matrix.part == 'window'
+        run: npm test
       # No package runs a script of its own, but the one that gets Electron (its checksums come with the package).
       - run: npm ci --ignore-scripts
       - run: node node_modules/electron/install.js
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - if: matrix.part == 'real'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: pip install -e .
+      - if: matrix.part == 'real'
+        run: pip install -e .
         working-directory: .
       - name: A screen of a usual size
         shell: pwsh
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "It stays as it is: $_" }
-      - name: The app against a false Huo and a real one
-        run: node --test --test-concurrency=1 test/app/window.test.js test/app/real.test.js
       # The installer that will be published, and an older one for it to replace.
-      - run: npx --no-install electron-builder --win nsis --publish never --config.extraMetadata.version="$VERSION"
-      - run: npx --no-install electron-builder --win nsis --publish never --config.extraMetadata.version=0.0.1 --config.directories.output=dist-old
-      - name: The installer, an update and its removal
-        run: node --test test/app/installed.test.js
+      - if: matrix.part == 'installed'
+        run: |
+          npx --no-install electron-builder --win nsis --publish never --config.extraMetadata.version="$VERSION"
+          npx --no-install electron-builder --win nsis --publish never --config.extraMetadata.version=0.0.1 --config.directories.output=dist-old
+      - run: node --test --test-force-exit --test-timeout=120000 test/app/${{ matrix.part }}.test.js
+        timeout-minutes: 8
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.part }}
           path: apps/desktop/shots
           retention-days: 14
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: matrix.part == 'installed'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
           path: |

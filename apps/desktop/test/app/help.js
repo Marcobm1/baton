@@ -28,6 +28,7 @@ export async function launch(data, { args = [], lang = "en-US" } = {}) {
     colorScheme: null, // or Playwright says "light" over what Windows says
     timeout: 60000,
   });
+  app.context().setDefaultTimeout(10000);
   app.process().stdout.on("data", (text) => process.env.HUO_LOUD && process.stdout.write(text));
   await app.evaluate(({ app: it, shell }) => {
     globalThis.shown = [];

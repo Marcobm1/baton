@@ -1311,8 +1311,9 @@ SOFTWARE.
         lastThreads = threads || [];
         return;
       }
-      // Not under his finger: the list waits for the menu of one of its rows to close.
-      held = window.HuoMenu && window.HuoMenu.of(listEl) ? threads || [] : null;
+      // Not under his finger: the list waits for the menu of one of its rows to close, or for the row he
+      // moves aside to be back in its place (HX-82).
+      held = window.HuoMenu && window.HuoMenu.of(listEl) || listEl.querySelector(".is-swiping") ? threads || [] : null;
       if (held) return;
       draw(threads);
       drawnAs = now;
@@ -1320,8 +1321,10 @@ SOFTWARE.
       markToggle();
     }
     var held = null;
-    document.addEventListener("huo:menu-closed", function () {
-      if (held && !listEl.querySelector(".rename-input")) render(held);
+    ["huo:menu-closed", "huo:row-still"].forEach(function (name) {
+      document.addEventListener(name, function () {
+        if (held && !listEl.querySelector(".rename-input")) render(held);
+      });
     });
     function draw(threads) {
       listEl.innerHTML = "";
@@ -2065,7 +2068,7 @@ SOFTWARE.
     if (!btn || !input || !bar) {
       return { list: function () { return []; }, docs: function () { return []; }, files: function () { return []; }, busy: function () { return false; },
         clear: function () {}, addText: function () { return false; }, addPicture: function () {}, addChat: function () { return false; },
-        addNote: function () { return false; }, words: function (typed) { return typed; },
+        addNote: function () { return false; }, add: function () {}, words: function (typed) { return typed; },
         setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
     }
     function changed() { if (opts.onChange) opts.onChange(); }
@@ -2383,6 +2386,7 @@ SOFTWARE.
       if (link) ev.dataTransfer.setData("text/x-huo-title", (link.querySelector("[data-title], .thread-title, .trow-title") || link).textContent.trim().slice(0, 120));
     });
     return {
+      add: addFiles,            // HX-85: what another app shared
       addChat: addChat,
       // A picture made on the page (marked in the viewer, the web view's camera).
       addPicture: function (url) {
@@ -4703,16 +4707,19 @@ SOFTWARE.
   var wanted = params.get("agent") || (params.get("model") ? "local" : "") || (params.get("thread") ? sw.value : "");
   try {
     var last = localStorage.getItem("baton-chat-agent"), boot = JSON.parse((document.getElementById("chat-bootstrap") || {}).textContent || "{}");
-    // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one; and a
-    // link to a folder keeps its folder.
-    if (!wanted && !boot.chosen_here && last && last !== sw.value) {
-      location.replace("/chat?agent=" + encodeURIComponent(last) + (params.get("folder") ? "&folder=" + encodeURIComponent(params.get("folder")) : ""));
+    // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one.
+    // The rest of the address goes along: a message that a link brings was lost here. What another app shares is
+    // given once, so that page stays (HX-85).
+    if (!wanted && !boot.chosen_here && !boot.shared && last && last !== sw.value) {
+      params.set("agent", last);
+      location.replace("/chat?" + params);
       return;
     }
     localStorage.setItem("baton-chat-agent", sw.value);
   } catch (e) {}
   sw.addEventListener("change", function () {
     try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) {}
-    location.href = "/chat?agent=" + encodeURIComponent(sw.value);
+    // What another app shared goes along while nobody has taken it (HX-85).
+    location.href = "/chat?agent=" + encodeURIComponent(sw.value) + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");
   });
 })();

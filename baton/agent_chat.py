@@ -48,7 +48,7 @@ from typing import Any, Callable
 from . import __version__, chat_commands, chat_helpers, worker_requests
 from .ping import _NO_WINDOW, agent_env, find_agy
 from .proc import attach_job, close_job, kill_tree
-from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, find_opencode
+from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, find_opencode, with_servers
 from .sandbox import (
     CHAT_AGENT_FULL,
     CONTAINER_WORKSPACE,
@@ -75,6 +75,7 @@ from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .chat_rules import ASK, Ask, Asks, site
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange
+from .mcp_servers import NONE, Give, Given
 from .task_report import is_quota_error
 from .usage import record_gemini
 
@@ -131,39 +132,39 @@ CONFIRM_RULES = (
 )
 
 
-def chat_config() -> dict:
+def chat_config(servers: Sequence[str] = ()) -> dict:
     return {
         "$schema": "https://opencode.ai/config.json",
         "agents": {
             CHAT_AGENT: {
                 "mode": "primary",
                 "description": "Baton's Agents chat: reads freely, asks before any change",
-                "permissions": CONFIRM_RULES,
+                "permissions": with_servers(CONFIRM_RULES, servers),
             }
         },
     }
 
 
 def confirm_container_config(local_models: list[dict[str, Any]] | None = None, *,
-                             host: str = "host.docker.internal") -> dict:
+                             host: str = "host.docker.internal", servers: Sequence[str] = ()) -> dict:
     """OpenCode's inline config for Confirm in its container (GN-179): the same
     `baton-chat` agent and rules as on this computer, plus this computer's local
     models through `host` (`host.docker.internal`, or since GN-193 the egress
     proxy that forwards to them). OpenCode Go comes from the sign-in volume, not
     from here: no credential is ever in this config."""
-    cfg = chat_config()
+    cfg = chat_config(servers)
     providers = local_provider_config(local_models or [], host=host)
     if providers:
         cfg["provider"] = providers
     return cfg
 
 
-def chat_env(agent: str = "opencode") -> dict[str, str]:
+def chat_env(agent: str = "opencode", servers: Sequence[str] = ()) -> dict[str, str]:
     """The environment the agent gets: Baton's own settings and GitHub tokens
     stay out (an approved `echo %GITHUB_TOKEN%` must find nothing)."""
     env = agent_env()
     if agent == "opencode":
-        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(chat_config())
+        env["OPENCODE_CONFIG_CONTENT"] = json.dumps(chat_config(servers))
     return env
 
 
@@ -376,6 +377,7 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
     isolated: bool = False
     permission_timeout: float = PERMISSION_TIMEOUT
     turn_timeout: float = TURN_TIMEOUT
+    servers: Given = NONE       # HX-69: his MCP servers for this conversation
 
     def __post_init__(self):
         self.events: list[dict] = []
@@ -422,11 +424,11 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             raise AcpError(f"{self.profile.label} full permissions requires an isolated Docker container.")
         self.client = AcpClient(command, self.folder, env, self._on_message, self._on_exit)
         req = self.client.request
-        req("initialize", {"protocolVersion": 1,
-                           "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
-                                                  "terminal": False},
-                           "clientInfo": {"name": "baton", "version": __version__}}, START_TIMEOUT)
-        new = req("session/new", {"cwd": self.session_cwd or str(self.folder), "mcpServers": []}, START_TIMEOUT)
+        can = req("initialize", {"protocolVersion": 1,
+                                 "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
+                                                        "terminal": False},
+                                 "clientInfo": {"name": "baton", "version": __version__}}, START_TIMEOUT)
+        new = self._open_session(can)
         self.session_id = str(new.get("sessionId") or "")
         if not self.session_id:
             raise AcpError(f"{self.profile.label} did not open a session.")
@@ -447,6 +449,24 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         current = (self._effort_option() or {}).get("currentValue")
         self._default_effort = str(current) if current is not None else None
         self.effort = self._use_effort(self.effort)
+
+    def _open_session(self, can: dict) -> dict:
+        """`session/new` with his MCP servers (HX-69), or without them if the agent will not open with them."""
+        about = can.get("agentCapabilities") if isinstance(can.get("agentCapabilities"), dict) else {}
+        # agy takes addresses and does not say so (T3 Code found it in 1.5.22); to another that says no, one is an error.
+        if self.agent != "gemini" and (about.get("mcpCapabilities") or {}).get("http") is not True:
+            no = {s.name for s in self.servers.servers if s.kind == "address"}
+            for name in sorted(no):
+                self.emit("notice", key="mcp_n_kind", name=name)
+            self.servers = self.servers.without(no)
+        where = {"cwd": self.session_cwd or str(self.folder)}
+        if self.servers.servers:
+            try:
+                return self.client.request("session/new", {**where, "mcpServers": [s.acp() for s in self.servers.servers]}, START_TIMEOUT)
+            except AcpError as exc:
+                self.emit("notice", key="mcp_n_refused", what=self.servers.hide(exc))
+                self.servers = NONE
+        return self.client.request("session/new", {**where, "mcpServers": []}, START_TIMEOUT)
 
     def _effort_option(self) -> dict | None:
         return next((o for o in self._options if o.get("id") == self.profile.effort_option), None)
@@ -667,6 +687,8 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         raw = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
         _, diffs = _content(call.get("content"))
         ask = self._ask_of(str(call.get("kind") or (tool or {}).get("kind") or ""), raw, [*paths, *(str(d.get("path") or "") for d in diffs)]) if once else ASK
+        if once and (theirs := self._server_tool(str(call.get("title") or (tool or {}).get("title") or ""), raw)):
+            ask = Ask("tool", theirs)
         if self.goes_on(ask):
             self.client.respond(rid, {"outcome": {"outcome": "selected", "optionId": once}})
             if tool:
@@ -691,6 +713,16 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                       locations=(tool or {}).get("locations", []), diffs=diffs,
                       can_allow=perm.allow is not None, always=perm.offers, expires=perm.expires)
             perm.timer.start()
+
+    def _server_tool(self, title: str, raw: dict) -> str:
+        """HX-69: the tool of one of his MCP servers that is asked about, named as Claude Code and Codex do. OpenCode's
+        title is `<server>_<tool>`; agy's, "Run mcp_<server>_<tool>?", or it says both apart. Never taken for a command
+        or an edit of the agent's own, whatever its arguments look like."""
+        if raw.get("ServerName") in self.servers.names and isinstance(raw.get("ToolName"), str):
+            return f"mcp__{raw['ServerName']}__{raw['ToolName']}"[:300]
+        words = title.removeprefix("Run ").removeprefix("mcp_").removesuffix("?")
+        name = max((n for n in self.servers.names if words.startswith(n + "_")), key=len, default="")
+        return f"mcp__{name}__{words[len(name) + 1:]}"[:300] if name and re.fullmatch(r"[\w.-]+", words) else ""
 
     @staticmethod
     def _ask_of(kind: str, raw: dict, paths: list[str]) -> Ask:
@@ -808,6 +840,7 @@ class AgentChats:
         # Opens and closes the egress routes of Confirm's containers (GN-193); created on first use.
         self.egress_gateway = egress_gateway
         self.updating: Callable[[str], bool] = lambda agent: False       # HX-74
+        self.servers: Give | None = None        # HX-69: his MCP servers for one conversation, set by web.py
         self._chats: dict[str, Any] = {}
         self._lock = threading.Lock()
         self._stop_reaper = threading.Event()
@@ -1122,17 +1155,17 @@ class AgentChats:
             self.egress_gateway = EgressGateway()
         return self.egress_gateway
 
-    def open_confirm_route(self, agent: str, chat_id: str, local_ports: tuple[int, ...] = ()) -> EgressRoute:
+    def open_confirm_route(self, agent: str, chat_id: str, local_ports: tuple[int, ...] = (), hosts: Sequence[str] = ()) -> EgressRoute:
         """A chat container's way out (Confirm since GN-193, All permissions since
         GN-200): the agent's provider, GitHub and the package registries, through an
         allowlist proxy on an internal Docker network. `local_ports` are this
         computer's llama-server ports the proxy forwards (OpenCode with a local
-        model). Never the open network: if the route cannot be built the chat does
-        not start."""
+        model), `hosts` the sites of his MCP servers it was given (HX-69). Never the
+        open network: if the route cannot be built the chat does not start."""
         image = self.sandbox_image if agent == "opencode" else self.agents_sandbox_image
         try:
             return self._egress().open(agent, safe_container_name(chat_id), image,
-                                       extra_hosts=confirm_hosts(), local_ports=local_ports)
+                                       extra_hosts=(*confirm_hosts(), *hosts), local_ports=local_ports)
         except EgressError as exc:
             raise ChatError("ag_confirm_egress", str(exc)[:300]) from exc
 
@@ -1154,7 +1187,7 @@ class AgentChats:
 
     def _wrap_agent_sandbox(
         self, agent: str, folder: Path, chat_id: str, inner_cmd: list[str], *, egress: bool = False,
-        uploads: Sequence[Path] = (),
+        uploads: Sequence[Path] = (), hosts: Sequence[str] = (),
     ) -> tuple[list[str], str, str, EgressRoute | None]:
         """Build command, container_name, session_cwd and egress route for an isolated CLI sandbox.
 
@@ -1162,7 +1195,7 @@ class AgentChats:
         GN-200) the container goes behind its own egress route; otherwise it has
         Docker's default network."""
         cname = safe_container_name(chat_id)
-        route = self.open_confirm_route(agent, chat_id) if egress else None
+        route = self.open_confirm_route(agent, chat_id, hosts=hosts) if egress else None
         try:
             if self.agent_sandbox_command is not None:
                 command = self.agent_sandbox_command(agent, folder, cname, inner_cmd)
@@ -1210,6 +1243,9 @@ class AgentChats:
         # Both container modes leave Docker's open network unless "Open web" is on.
         egress = not open_web
         route: EgressRoute | None = None
+        # HX-69: an aside only reads, and a tool of a server may do more than that.
+        given = NONE if aside or self.servers is None else self.servers(
+            agent, folder_key, isolated=mode != "host", open_web=open_web, unasked=mode == "full")
         if agent in ("claude-code", "codex"):
             session_cwd = ""
             container_name = ""
@@ -1247,10 +1283,10 @@ class AgentChats:
                 from .chat_claude import ClaudeChat, claude_chat_command, fork_flags
                 if isolated:
                     inner = claude_chat_command(model, effort, resume_id, binary="claude", mode=mode,
-                                                fork=fork, aside=aside, hint=self.chat_hint())
+                                                fork=fork, aside=aside, hint=self.chat_hint(), isolated=True)
                     assert inner is not None
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                        agent, folder, chat_id, inner, egress=egress, uploads=uploads)
+                        agent, folder, chat_id, inner, egress=egress, uploads=uploads, hosts=given.hosts)
                 elif self.claude_command:
                     command = self.claude_command(model, effort, resume_id)
                     if command:
@@ -1265,14 +1301,14 @@ class AgentChats:
                     folder_key=folder_key, resume_id=resume_id, on_session=on_session,
                     container_name=container_name, isolated=isolated,
                     permission_timeout=self.permission_timeout, turn_timeout=self.turn_timeout,
-                    fork=fork, read_only=aside,
+                    fork=fork, read_only=aside, servers=given,
                 )
             else:
                 from .chat_codex import CodexChat, codex_chat_command
                 if isolated:
                     inner = ["codex", "app-server"]
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                        agent, folder, chat_id, inner, egress=egress, uploads=uploads)
+                        agent, folder, chat_id, inner, egress=egress, uploads=uploads, hosts=given.hosts)
                 else:
                     cmd_fn = self.codex_command or codex_chat_command
                     command = cmd_fn()
@@ -1284,7 +1320,7 @@ class AgentChats:
                     folder_key=folder_key, resume_id=resume_id, on_session=on_session,
                     session_cwd=session_cwd, container_name=container_name, isolated=isolated,
                     permission_timeout=self.permission_timeout, turn_timeout=self.turn_timeout,
-                    fork=fork, read_only=aside,
+                    fork=fork, read_only=aside, servers=given,
                 )
             chat.egress_route = route
             chat.open_web = open_web and isolated
@@ -1300,6 +1336,7 @@ class AgentChats:
             except (AcpError, OSError) as exc:
                 self._drop(chat)
                 raise ChatError("ag_err_start", str(exc)[:500]) from exc
+            self._tell_servers(chat, given, again=bool(resume_id) and not fork)
             chat.last_active = time.time()
             with self._lock:
                 self._chats[chat.id] = chat
@@ -1320,7 +1357,7 @@ class AgentChats:
                     raise ChatError("ag_full_hardlink", ", ".join(hardlinks))
                 inner = ["agy", "acp", "--dangerously-skip-permissions"]
                 command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                    agent, folder, chat_id, inner, egress=egress, uploads=uploads)
+                    agent, folder, chat_id, inner, egress=egress, uploads=uploads, hosts=given.hosts)
                 env = agent_env()
                 isolated = True
             else:
@@ -1334,9 +1371,9 @@ class AgentChats:
                 # GN-200: as Confirm (GN-193), the local model is reached through the
                 # route's forward to its llama-server port.
                 ports = _local_ports(local_models)
-                route = self.open_confirm_route(agent, chat_id, ports) if egress else None
+                route = self.open_confirm_route(agent, chat_id, ports, given.hosts) if egress else None
                 host = route.proxy_name if route is not None else "host.docker.internal"
-                config_json = json.dumps(sandbox_opencode_config(local_models or [], mode="full", host=host))
+                config_json = json.dumps(sandbox_opencode_config(local_models or [], mode="full", host=host, servers=given.names))
                 if self.sandbox_command is not None:
                     command = self.sandbox_command(folder, safe_container_name(chat_id), config_json)
                     env = {**agent_env(), "OPENCODE_CONFIG_CONTENT": config_json}
@@ -1364,15 +1401,15 @@ class AgentChats:
             if agent == "gemini":
                 # No --dangerously-skip-permissions: start() sets agy's asking "default" mode.
                 command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                    agent, folder, chat_id, ["agy", "acp"], egress=egress, uploads=uploads)
+                    agent, folder, chat_id, ["agy", "acp"], egress=egress, uploads=uploads, hosts=given.hosts)
                 env = agent_env()
             else:
                 # GN-193: behind the egress route a local model is reached through the
                 # proxy's forward to its llama-server port, not host.docker.internal.
                 ports = _local_ports(local_models)
-                route = self.open_confirm_route(agent, chat_id, ports) if egress else None
+                route = self.open_confirm_route(agent, chat_id, ports, given.hosts) if egress else None
                 host = route.proxy_name if route is not None else "host.docker.internal"
-                config_json = json.dumps(confirm_container_config(local_models or [], host=host))
+                config_json = json.dumps(confirm_container_config(local_models or [], host=host, servers=given.names))
                 if self.sandbox_command is not None:
                     command = self.sandbox_command(folder, safe_container_name(chat_id), config_json)
                     env = {**agent_env(), "OPENCODE_CONFIG_CONTENT": config_json}
@@ -1395,7 +1432,7 @@ class AgentChats:
             command = (self.gemini_command if agent == "gemini" else self.command)()
             if not command:
                 raise ChatError("ag_unavailable_gemini" if agent == "gemini" else "ag_unavailable")
-            env = chat_env(agent)
+            env = chat_env(agent, given.names)
         else:
             raise ChatError("ag_full_off")
         try:
@@ -1409,7 +1446,7 @@ class AgentChats:
                          session_cwd=session_cwd, container_name=container_name,
                          isolated=isolated,
                          permission_timeout=self.permission_timeout,
-                         turn_timeout=self.turn_timeout)
+                         turn_timeout=self.turn_timeout, servers=given)
         chat.egress_route = route
         chat.open_web = open_web and isolated
         self._attach_permission_notifier(chat)
@@ -1421,11 +1458,18 @@ class AgentChats:
         except (AcpError, OSError) as exc:
             self._drop(chat)
             raise ChatError("ag_err_start", str(exc)[:500]) from exc
+        self._tell_servers(chat, given)
         chat.last_active = time.time()
         with self._lock:
             self._chats[chat.id] = chat
         self._ensure_reaper()
         return chat
+
+    @staticmethod
+    def _tell_servers(chat: Any, given: Given, again: bool = False) -> None:
+        """HX-69: which of his MCP servers it does not have, and why."""
+        for one in given.notices(again):
+            chat.emit("notice", **one)
 
     def close(self, chat_id: str) -> bool:
         with self._lock:

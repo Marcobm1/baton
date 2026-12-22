@@ -60,10 +60,12 @@ def test_limits_and_control_characters():
 
 # --- the manifest names the share target -------------------------------------
 
-def test_manifest_has_a_get_share_target(make_client):
+def test_manifest_takes_words_and_files(make_client):
     target = make_client().get("/manifest.webmanifest").json()["share_target"]
-    assert target == {"action": "/share", "method": "GET",
+    files = target["params"].pop("files")
+    assert target == {"action": "/share", "method": "POST", "enctype": "multipart/form-data",
                       "params": {"title": "title", "text": "text", "url": "url"}}
+    assert [f["name"] for f in files] == ["files"] and {"image/*", "text/*", "application/*"} <= set(files[0]["accept"])
 
 
 # --- /share fills New task and starts nothing --------------------------------

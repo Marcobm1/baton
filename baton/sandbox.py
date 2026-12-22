@@ -28,7 +28,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule
+from . import claude_own
+from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, with_servers
 from .ping import _NO_WINDOW
 
 DEFAULT_SANDBOX_IMAGE = "baton-opencode-sandbox:latest"
@@ -57,7 +58,7 @@ AGENT_SANDBOX_PROFILES: dict[str, AgentSandboxProfile] = {
     "claude-code": AgentSandboxProfile(
         volume="baton-sandbox-claude-auth",
         mount_dst="/home/agent/.claude",
-        env={"CLAUDE_CONFIG_DIR": "/home/agent/.claude", "DISABLE_AUTOUPDATER": "1"},
+        env={"CLAUDE_CONFIG_DIR": "/home/agent/.claude", "DISABLE_AUTOUPDATER": "1", **claude_own.ENV},
         login_cmd=("claude",),
         # Exit 0 when signed in, 1 and "Not logged in" otherwise (Claude Code 2.1).
         status_cmd=("claude", "auth", "status", "--text"),
@@ -515,10 +516,10 @@ def local_provider_config(local_models: list[dict[str, Any]], *,
 
 def sandbox_opencode_config(local_models: list[dict[str, Any]], *,
                             mode: str = "full",
-                            host: str = "host.docker.internal") -> dict[str, Any]:
-    """Inline OpenCode config injected into the isolated container."""
+                            host: str = "host.docker.internal", servers: Sequence[str] = ()) -> dict[str, Any]:
+    """Inline OpenCode config injected into the isolated container. `servers` (HX-69): his MCP servers it was given."""
     agent_name = CHAT_AGENT_FULL if mode == "full" else "baton-chat"
-    rules = FULL_RULES if mode == "full" else None
+    rules = with_servers(FULL_RULES, servers, "allow") if mode == "full" else None
     cfg: dict[str, Any] = {
         "$schema": "https://opencode.ai/config.json",
         "agents": {

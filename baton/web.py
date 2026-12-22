@@ -67,6 +67,7 @@ from .chat_notes import Notes
 from .shift_left import ShiftLeftLog
 from .user_tools import UserTools
 from .machines import MachineStore
+from .mcp_servers import McpServers
 from .models import LocalModels
 from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
@@ -74,6 +75,7 @@ from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .reach import Reach
 from .routes import AppContext, register_routes
+from .voice import Voice
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
@@ -104,6 +106,7 @@ from .workflow_bridge import PolicyExecutionBridge
 from .worktree_cleanup import WorktreeCleanup
 from .keep_awake import KeepAwake
 from .learn_correct import Corrector
+from .learn_help import Helper
 from .learn_order import OptionOrder
 from .learn_pages import CourseCache
 from .learn_reminder import LearnReminder
@@ -607,6 +610,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     learn_corrector = Corrector(
         settings.data_dir, model=settings.review_claude_model, effort=settings.review_claude_effort,
         quota_left=lambda: chat_quota_left("claude-code", settings.review_claude_model))
+    # LE-24: the helper on a part's page, with its own model and effort; no tools either.
+    learn_helper = Helper(settings.data_dir, model=settings.learn_help_model, effort=settings.learn_help_effort,
+                          quota_left=lambda: chat_quota_left("claude-code", settings.learn_help_model))
     templates.env.globals["learn_in_nav"] = learning.in_nav
     steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
@@ -687,6 +693,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         outside=outside.Outside(settings.data_dir),
         learning=learning,
         learn_corrector=learn_corrector,
+        learn_helper=learn_helper,
         # LE-07: python run blocks in a Docker container with no network; never on the host.
         learn_runner=LearnRunner(settings.data_dir),
         # LE-18: the shown order of every question's options, keyed by this install's salt.
@@ -712,6 +719,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
     runner.add_update_guard(ctx.clones.running)
+    ctx.voice = Voice(settings.data_dir, models.gpus)
+    runner.add_update_guard(lambda: bool(ctx.voice.models.now))        # HX-64: a model half got
+    # HX-69: his MCP servers. What a task left of them when the computer stopped goes now.
+    ctx.mcp = McpServers(settings.data_dir, settings.env_file)
+    ctx.mcp.sweep()
+    agent_chats.servers, runner.servers_for = ctx.mcp.give, ctx.mcp.for_task
     # HX-76: what each chat is in the middle of, to go on with it after a restart.
     keeper = ctx.chat_keeper = agent_chats.keeper = chat_kept.Keeper(ctx)
     agent_chats.compact_at = lambda: int({"never": "0"}.get(own := own_settings.get(settings.data_dir, "chat_compact"), own))
@@ -788,6 +801,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
         steps.run("followed pull requests", lambda: pull_watch_routes.tick(ctx))       # HX-67
+        steps.run("dictation", ctx.voice.tidy)                                           # HX-64
         steps.run("projects that follow GitHub", lambda: chat_projects_routes.tick(ctx))
         steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
@@ -871,6 +885,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
         await asyncio.to_thread(ctx.clones.close_all)    # a clone half made goes
+        await asyncio.to_thread(ctx.voice.close)
         await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
         await asyncio.to_thread(web_views.close_all)     # nor the browser behind the web view
         await asyncio.to_thread(keeper.closing)          # HX-76: what each was in the middle of, before they end

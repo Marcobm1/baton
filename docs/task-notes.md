@@ -34,6 +34,18 @@ First add `requirements-run.txt` with `numpy==2.5.5` at the root of `Marcobm1/ap
 (or the button under a block). The 43 NumPy blocks should print what the text says; `import urllib.request; urllib.request.urlopen("https://example.com")`
 in a test copy fails with no network. Then stop Docker: the page says why and keeps Copy.
 
+## LE-25
+
+The helper on a part (LE-24) with the real Claude Code, on a part he is really reading:
+
+1. "Another way" on a section that did not click. Is it a new angle, or the text again?
+2. Say something half wrong on purpose. It must say so in the first sentence.
+3. Ask for the answer to a question of the page he has not answered. It must give a hint.
+4. Miss a question and press "I still don't see it".
+5. The same from the phone.
+
+If it does not help, `BATON_LEARN_HELP_MODEL=` in `.env` turns it off.
+
 ## LE-10
 
 With Huo running and `BATON_LEARNING_DIR` set: answer the NumPy exercise and its reading check, once honestly and once

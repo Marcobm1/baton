@@ -72,6 +72,8 @@ links:
   [Checks](docs/task-notes.md#le-17)
 - [ ] [LE-10] (Marco) Live check: an exercise corrected by the real Claude Code (after: LE-08)
   [Checks](docs/task-notes.md#le-10)
+- [ ] [LE-25] (Marco) Live check: ask the helper while reading a real part (after: LE-24)
+  [Checks](docs/task-notes.md#le-25)
 - [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
   [Checks](docs/task-notes.md#le-11)
   Recommended: claude-code, sonnet, medium

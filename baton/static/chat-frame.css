@@ -504,3 +504,10 @@
 /* HX-82: a message that waits for the connection. */
 .outbox-bar { flex-wrap: wrap; } .outbox-bar p { flex: 1 1 14rem; } .outbox-bar .btn { flex: none; }
 @media (max-width: 599px) { .outbox-bar p { flex-basis: calc(100% - 2rem); } .outbox-bar .btn { flex: 1; justify-content: center; min-height: 44px; } }
+
+/* HX-85: what another app shared, and the list while he chooses where it goes. */
+.chat-page .shared-note, :root .cc-card .shared-note, :root p.shared-note.small { max-width: none; }
+.shared-note .draft-discard, .shared-pick .draft-discard { min-height: 1.75rem; padding: 0 .3rem; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 500; filter: none; box-shadow: none; cursor: pointer; }
+.shared-note .draft-discard:hover, .shared-pick .draft-discard:hover { text-decoration: underline; }
+.shared-pick { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .25rem .5rem .4rem; padding: .3rem .4rem .3rem .65rem; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-md); }
+@media (max-width: 959px) { .shared-note .draft-discard, .shared-pick .draft-discard { min-height: 44px; } }

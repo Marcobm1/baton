@@ -139,6 +139,10 @@
   const starts = {
     keys() { shortcuts(); },
     projects() { window.HuoProjects.mount($("[data-projects]")); },
+    mcp() {
+      const box = $("[data-mcp]");
+      import(box.dataset.mcp).then(m => m.mount(box)).catch(error => { console.warn("The MCP servers failed to load:", error?.name); window.BatonNotify.toast(T.stj_failed, {kind: "bad"}); });
+    },
     storage() {
       const box = $("[data-disk]"), line = $("[data-disk-line]");
       box.hidden = false;

@@ -49,11 +49,13 @@ from ..sse import PING
 from . import once
 from . import race as race_routes
 from .deps import CTX, AppContext
+from .voice import button as voice_button
 
 _log = logging.getLogger(__name__)
 router = APIRouter()
 LOG_LINES = 200
 HIDDEN_POLL_MULTIPLIER = 10
+SHARED_LIMIT = 100_000          # characters of what another app shared: as much as the chat's box takes
 
 
 @router.get("/tasks", response_class=HTMLResponse)
@@ -124,14 +126,34 @@ async def edit_queue(request: Request, ids: Annotated[list[str], Form()],
 @router.get("/share", response_class=HTMLResponse)
 async def share_target(request: Request, title: str = "", text: str = "", url: str = "",
                        ctx: AppContext = CTX):
-    """GN-118: Android's share sheet opens New task with what was shared, prefilled.
+    """What another app shared, as a task ("As a task" in the chat, or an app installed before HX-85).
 
-    GET with the content in the query (a share target cannot send a CSRF token). It only
-    fills the form: nothing starts until the owner reads it and sends it. Rendered here and
-    not redirected, so a long shared text never has to fit in a second address.
+    GET with the content in the query. It only fills the form: nothing starts until the owner
+    reads it and sends it.
     """
     draft_title, draft_details = pwa.shared_draft(title, text, url)
     return await task_new(request, title=draft_title, details=draft_details, shared=True, ctx=ctx)
+
+
+@router.post("/share")
+async def share_missed():
+    """HX-85: a share is taken by the service worker (`pwa.py`). One that gets here found none: it has no token
+    of Huo's, so nothing of it is read, and the page says to share it again."""
+    return RedirectResponse("/chat?shared=0", status_code=303)
+
+
+@router.post("/api/shared-words")
+async def shared_words(request: Request, ctx: AppContext = CTX):
+    """HX-85: {title, text, url} as one message, without what cannot be seen in it (`prompt_links`)."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError as exc:
+        raise HTTPException(400, ctx.t["shr_none"]) from exc
+    parts = [body.get(name) for name in ("title", "text", "url")] if isinstance(body, dict) else []
+    words = pwa.shared_words(*[part if isinstance(part, str) else "" for part in parts]) if parts else ""
+    return JSONResponse({"text": prompt_links.clean_prompt(words, SHARED_LIMIT), "hidden": prompt_links.hidden_marks(words)},
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.get("/tasks/new", response_class=HTMLResponse)
@@ -304,7 +326,7 @@ async def task_new(
     ask_in_chat = (prompt_links.chat_href("\n\n".join(p for p in (title, details) if p))
                    if shared and (title or details) else "")
     return ctx.page(
-        request, "task_new.html", "tasks", repos=repos, selected=repo,
+        request, "task_new.html", "tasks", repos=repos, selected=repo, voice=await asyncio.to_thread(voice_button, ctx),
         folders=[] if status_task_id else folders, folder_agents=FOLDER_AGENTS,
         local=local, available=available, oc_models=oc_list, oc_groups=oc_groups,
         oc_selected=oc_default, oc_payg_initial=oc_default.startswith("opencode/"),

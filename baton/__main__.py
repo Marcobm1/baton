@@ -742,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
     from . import thread_cli
     thread_cli.add(sub)
 
-    args = ap.parse_args(argv)
+    args = ap.parse_args(thread_cli.words(sys.argv[1:] if argv is None else argv))
     return args.fn(args)
 
 

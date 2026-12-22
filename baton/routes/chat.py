@@ -50,6 +50,7 @@ from .deps import CTX, AppContext
 from . import workers as workers_routes
 from .model_lists import groups
 from .pulls import brought, usual_agent
+from .voice import button as voice_button
 from .workbench import here
 
 router = APIRouter()
@@ -371,8 +372,10 @@ async def chat_page(
     if agent is None:
         if active_thread and active_thread["agent"] in VALID_AGENTS:
             agent = active_thread["agent"]
-        elif folder:                   # HX-68: a link to a folder is for an agent
+        elif folder or "shared" in request.query_params:       # HX-68, HX-85: a folder, and any file, are for an agent
+            usable = [a for a, why in (await asyncio.to_thread(_agent_availability, ctx)).items() if not why]
             agent = await asyncio.to_thread(usual_agent, ctx)
+            agent = agent if agent in usable or not usable else usable[0]
         else:
             agent = "local"
     if not model and active_thread and active_thread["agent"] == "local" and active_thread["model"]:
@@ -479,7 +482,7 @@ async def chat_page(
                 if start else None),
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
         chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        own_enter=own["chat_enter"], more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
@@ -585,6 +588,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "done_reason": t["ag_done_reason"], "closed": t["ag_closed"],
             "ag_effort_missing": t["ag_effort_missing"], "ag_resumed": t["ag_resumed"],
             "web_agent_on": t["wb_web_agent_on"], "web_agent_off": t["wb_web_agent_off"],
+            **{key: text for key, text in t.items() if key.startswith("mcp_n_")},       # HX-69
             "full_off": t["ag_full_off"], "full_help": t["ag_full_help"],
             "full_off_agent": t["ag_full_off_agent"], "full_help_agent": t["ag_full_help_agent"],
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],

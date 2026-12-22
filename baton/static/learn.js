@@ -105,7 +105,8 @@
 
     function mode() {
       if (PHONE.matches) return "sheet";
-      if (slot && RAIL.matches && slot.getClientRects().length) return "docked";
+      var covered = document.documentElement.classList.contains("learn-helping");      // LE-24: the helper is on the rail
+      if (slot && RAIL.matches && !covered && slot.getClientRects().length) return "docked";
       return "pop";
     }
 
@@ -194,7 +195,8 @@
     // rail on a wide reading screen, else next to the term.
     function present(term) {
       shown = mode();
-      var home = shown === "docked" ? slot : document.body;
+      // LE-24: a term in the helper's reply, on a phone: the sheet opens inside its modal panel.
+      var home = shown === "docked" ? slot : (shown === "sheet" && term.closest("dialog[open]")) || document.body;
       if (pop.parentNode !== home) home.appendChild(pop);
       pop.classList.toggle("is-sheet", shown === "sheet");
       pop.classList.toggle("is-docked", shown === "docked");
@@ -803,14 +805,15 @@
       var to = next ? docTop(next) : docTop(article) + article.offsetHeight;
       return [from, Math.max(1, to - from)];
     }
-    function where() {
-      var y = window.scrollY + barBottom() + 8;
+    function where(down) {
+      var y = window.scrollY + barBottom() + 8 + (down || 0);
       var current = null;
       for (var i = 0; i < heads.length && docTop(heads[i]) <= y; i++) current = heads[i];
       var range = span(current);
       var ratio = Math.max(0, Math.min(1, (y - range[0]) / range[1]));
       return {section: current ? current.id : "", ratio: Math.round(ratio * 10000) / 10000};
     }
+    window.LearnReading = {where: where};        // LE-24: the helper sends the section he is in
     function spot(at) {
       var head = at.section ? document.getElementById(at.section) : null;
       if (at.section && (!head || heads.indexOf(head) < 0)) return null;     // the section left the part

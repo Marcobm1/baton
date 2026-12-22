@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Callable
 
@@ -63,6 +64,12 @@ NO_GIT_CHANGES = ["git commit*", "git push*", "git checkout*", "git switch*", "g
 
 def _rule(action: str, effect: str, resource: str = "*") -> dict:
     return {"action": action, "resource": resource, "effect": effect}
+
+
+def with_servers(rules: list[dict], servers: Sequence[str], effect: str = "ask") -> list[dict]:
+    """HX-69: OpenCode names the tools of an MCP server `<server>_<tool>`. The first rule denies everything,
+    and theirs goes right after it, so that every rule of Baton's still wins over them."""
+    return [*rules[:1], *(_rule(f"{name}_*", effect) for name in servers), *rules[1:]]
 
 
 # Tested 2026-11-23: OpenCode's own tools (opencode_worktree_remove…) still

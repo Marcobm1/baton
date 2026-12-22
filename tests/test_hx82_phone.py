@@ -149,6 +149,7 @@ def test_a_row_is_archived_or_pinned_with_a_finger(phone):
     page.locator(".sidebar-toggle, [data-sidebar-open]").first.click()
     rows = page.locator(".thread-item")
     expect(rows).to_have_count(4)
+    page.wait_for_function("document.querySelector('.thread-item').getBoundingClientRect().left >= 0")       # the drawer has come in
     foot = page.locator(".lk-foot")
     assert foot.evaluate("f => f.scrollWidth <= f.clientWidth && f.lastElementChild.getBoundingClientRect().right <= f.getBoundingClientRect().right")
     first = rows.first.locator(".thread-title").inner_text()
@@ -156,9 +157,20 @@ def test_a_row_is_archived_or_pinned_with_a_finger(phone):
     tall = rows.first.bounding_box()["height"]
     _swipe(page, 0, -120, up=False)
     under, row = page.locator(".thread-swipe").bounding_box(), rows.first.bounding_box()
-    assert row["height"] == tall and under["y"] >= row["y"] and under["height"] <= tall and under["width"] <= row["width"]
+    assert abs(row["height"] - tall) < 1 and under["y"] > row["y"] - 1 and under["height"] < tall + 1 and under["width"] < row["width"] + 1
+    # The list changes meanwhile: his row stays under his finger, and what is new comes when it is back.
+    late = history.create_thread(agent="claude-code", model="claude-sonnet-4-6", effort="low", folder_key="scratch", title="Nueva")["id"]
+    history.append_message(late, "user", "x")
+    with page.expect_response("**/api/chat-threads?*"):
+        page.evaluate("document.dispatchEvent(new Event('baton-threads-changed'))")
+    page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(page.locator(".thread-swipe")).to_have_count(1)
     page.evaluate("dispatchEvent(new PointerEvent('pointercancel', {pointerId: 5}))")
     expect(page.locator(".thread-swipe")).to_have_count(0)
+    expect(rows).to_have_count(5)
+    history.delete_thread(late)
+    page.evaluate("document.dispatchEvent(new Event('baton-threads-changed'))")
+    expect(rows).to_have_count(4)
     _swipe(page, 0, -40)                                        # not far enough
     page.wait_for_timeout(300)
     expect(rows).to_have_count(4)

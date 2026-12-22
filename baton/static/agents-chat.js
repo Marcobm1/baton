@@ -2166,7 +2166,7 @@
     } else if (ev.type === "asks") {
       asks.set(ev); return;
     } else if (ev.type === "notice") {
-      note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || "").replace("{reason}", ev.reason || "?"));
+      note("muted small", (T[ev.key] || ev.key).replace(/\{(\w+)\}/g, (all, name) => ev[name] || (name === "reason" ? "?" : "")));
     } else if (ev.type === "resend") {
       if (limitCard) { limitCard.settle(ev.state); if (ev.state !== "scheduled" && ev.state !== "cancelled") limitCard = null; }
       return;
@@ -2533,6 +2533,8 @@
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+    // What a link or another app brings starts a conversation: it does not go into the last one (HX-85).
+    if (boot.linked_prompt || boot.shared) saved = null;
     // The draft belongs to the resumed conversation if there is one, else to a new chat.
     if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {

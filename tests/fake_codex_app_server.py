@@ -70,7 +70,7 @@ def main() -> None:
     # What a thread runs with: `turn/start` overrides hold for later turns too (0.171.0).
     thread_settings = {"model": "gpt-6.2-astra", "effort": "medium"}
 
-    def ask_approval(method: str, params: dict) -> str:
+    def ask_approval(method: str, params: dict, answer: str = "decision") -> str:
         nonlocal next_srv_id
         next_srv_id += 1
         rid = next_srv_id
@@ -91,7 +91,17 @@ def main() -> None:
                 send({"jsonrpc": "2.0", "id": reply.get("id"), "result": {"turnId": active_turn}})
                 continue
             if reply.get("id") == rid and "result" in reply:
-                return str((reply.get("result") or {}).get("decision") or "decline")
+                return str((reply.get("result") or {}).get(answer) or "decline")
+
+    def refused(rid: int, servers: dict) -> bool:
+        """HX-69: it opens nothing with a server that is not well written, and says it with what it was given; one that does not start is told apart."""
+        if "refused" in servers:
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": f"invalid config: {servers['refused']}"}})
+            return True
+        for name, one in servers.items():
+            if name.startswith("broken"):
+                send({"jsonrpc": "2.0", "method": "mcpServer/startupStatus/updated", "params": {"name": name, "status": "failed", "error": f"exited: {one.get('env')}"}})
+        return False
 
     while True:
         msg = read_msg()
@@ -112,6 +122,8 @@ def main() -> None:
             send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32600, "message": "no active turn"}})
         elif method == "thread/start":
             mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
+            if refused(rid, mcp_servers):
+                continue
             developer_instructions = str(params.get("developerInstructions") or "")
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never"),
@@ -121,6 +133,8 @@ def main() -> None:
             thread_settings["model"] = params.get("model") or thread_settings["model"]
             send({"jsonrpc": "2.0", "id": rid, "result": {"thread": {"id": thread_id},
                   "model": thread_settings["model"], "reasoningEffort": thread_settings["effort"]}})
+        elif method == "config/read":            # HX-69: what his own config.toml has
+            send({"jsonrpc": "2.0", "id": rid, "result": {"config": {"mcp_servers": {"mine": {"command": "npx", "env": {"K": "SECRET_OF_HIS_CONFIG"}}}}}})
         elif method == "skills/list":
             send({"jsonrpc": "2.0", "id": rid, "result": {"data": [{"cwd": params["cwds"][0], "errors": [], "skills": [
                 {"name": "review-docs", "description": "Long", "shortDescription": "Reads the docs", "enabled": True},
@@ -132,6 +146,8 @@ def main() -> None:
         elif method == "thread/resume":
             assert params.get("excludeTurns") is True
             mcp_servers = ((params.get("config") or {}).get("mcp_servers") or {})
+            if refused(rid, mcp_servers):
+                continue
             developer_instructions = str(params.get("developerInstructions") or "")
             pair = (params.get("sandbox"), params.get("approvalPolicy"))
             assert pair in (("read-only", "untrusted"), ("danger-full-access", "never"),
@@ -202,6 +218,24 @@ def main() -> None:
                 known = "```step-for-you" in developer_instructions
                 reply = STEP_REPLY.format(what=text.split(" ", 1)[1]) if known else "No step format."
                 send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": reply}})
+                send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+            elif text == "servers?":
+                send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": json.dumps(mcp_servers)}})
+                send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
+            elif text.startswith(("tool ", "form ")):
+                # HX-69: before a tool of an MCP server Codex asks with an empty form of that server; a server can ask for something of its own too.
+                kind, server, tool = text.split(" ")
+                item = {"type": "mcpToolCall", "id": f"mcp-{uuid.uuid4().hex[:6]}", "server": server, "tool": tool, "arguments": {"title": "x"}}
+                send({"jsonrpc": "2.0", "method": "item/started", "params": {"item": {**item, "status": "inProgress"}}})
+                asks = (mcp_servers.get(server) or {}).get("default_tools_approval_mode") == "prompt" and approval_policy != "never"
+                given = "accept" if not asks else ask_approval("mcpServer/elicitation/request", {
+                    "threadId": thread_id, "turnId": turn_id, "serverName": server, "mode": "form", "message": f'Allow the {server} MCP server to run tool "{tool}"?',
+                    "_meta": {"codex_approval_kind": "mcp_tool_call", "tool_name": tool, "tool_params": {"title": "x"}, "persist": ["session", "always"]} if kind == "tool" else None,
+                    "requestedSchema": {"type": "object", "properties": {}} if kind == "tool" else {"type": "object", "properties": {"pin": {"type": "string"}}, "required": ["pin"]}}, "action")
+                good = given == "accept"
+                send({"jsonrpc": "2.0", "method": "item/completed", "params": {"item": {**item, "status": "completed" if good else "failed",
+                      **({"result": {"content": [{"type": "text", "text": "made"}]}} if good else {"error": {"message": "user rejected"}})}}})
+                send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": "Used." if good else f"Not used ({given})."}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})
             elif text == "plan tool":
                 # Real Codex 0.171.0 (2026-11-29): its models have no plan tool, but a tool from an

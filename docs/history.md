@@ -1037,7 +1037,15 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-69: MCP servers are written once in Settings, with their agents and projects, a try-out and a way to bring in the ones an agent has; every new conversation gets them, and they ask as always
+- 2026-12-22: HX-64: A microphone beside Send and in New task: what he says is written where he was writing, by this computer, with a model downloaded once from Settings.
+- 2026-12-22: HX-85: Pictures, files and words shared from another app of the phone or the PC open in the message of a new conversation, and go to another one or to a task.
 - 2026-12-22: HX-77: Settings → Access and security: each signed-in device with its name and last use, signed out by itself; a QR code to add a phone without the key; and the address the others use, asked to Tailscale.
+- 2026-12-22: HX-68: projects are added, cloned, created and put on GitHub (private by default) from the page; each has its own agent, model, permissions, copy, icon and pin, and can follow GitHub
+- 2026-12-22: HX-78: Claude Code, Codex or a script on this computer can list, read, start, answer, wait for and stop conversations, off until he turns it on ([docs](docs/outside-agents.md))
+- 2026-12-22: LE-24: a helper on each part in Learn: it explains with the text at hand, gives hints for what is pending, and shows the sentence it leans on
+- 2026-12-22: LE-19 and LE-23: a message a day when today's session in Learn is waiting; what he learned comes back after 90 and 180 days
+- 2026-12-22: LE-20: Learn starts with today's session: five questions in about five minutes, with an end, "I don't know", and where to read each answer
 - 2026-12-22: HX-81: Settings → Keyboard shortcuts: press one and then the new keys; new ones for pinning, archiving, renaming, effort, tabs and the first nine; F6 between areas; Enter can start a line.
 - 2026-12-22: HX-82: A message sent with no connection goes by itself when it is back, and never twice; a conversation is archived or pinned with a swipe; the screen can stay on while an agent works; a short vibration when it ends or needs him
 - 2026-12-22: HX-83: Read aloud has a bar (pause, speed, voice), colours the word it is at and goes on from a pressed one; /clear starts a new session in the same chat; an answer is saved as a file; a table goes as a picture or for a chat
@@ -1127,6 +1135,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-69: baton/mcp_servers.py, mcp_try.py, mcp_read.py, mcp_start.py, routes/mcp.py, static/mcp-servers.js; docs/mcp-servers.md
+- 2026-12-22 (claude-code): HX-64: HX-64: voice.py, routes/voice.py, static/voice.js, voice-models.js, docs/dictation.md; a section Dictation in Settings
+- 2026-12-22 (claude-code): HX-85: HX-85: pwa.py (the worker takes the share), static/chat-shared.js, POST /api/shared-words, docs/offline-and-share.md; a prompt link is no longer lost
+- 2026-12-22 (claude-code): HX-75: HX-75: one settings page with search; language at once; sizes and widths of each device; log, programs, disk and charts.
+- 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
 - 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
 - 2026-12-22 (claude-code): HX-78: `baton thread`, `baton mcp`, `outside.py`, `routes/outside.py`, tokens with a scope of their own, limits and the section in Settings
 - 2026-12-22 (claude-code): HX-82: chat-outbox.js, chat-swipe.js, phone.js, routes/once.py, docs/on-the-phone.md
@@ -1136,9 +1149,17 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22 (claude-code): HX-63: `chat_visuals.py`, `maths.py`, `static/visuals.js`, `static/frame.js`, `static/maths.js`, KaTeX 0.19.1, `docs/visuals.md`
 - 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
 - 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
+- 2026-12-22 (claude-code): LE-24: `learn_help.py`, `learn-help.js`, table `learn_help`, `BATON_LEARN_HELP_MODEL` and `_EFFORT`, optional `reader` in `course.yml`
 - 2026-12-22 (claude-code): tests: since #514 a PC that may not make links skipped every test, before each self-update too; now only those about links (`_skipping_symlink`)
 - 2026-12-22 (claude-code): LE-19, LE-23: `learn_reminder.py`, `learn` and `learn_at` in the notification preferences, `INTERVALS` up to 180 days
 - 2026-12-22 (claude-code): LE-20: `learn_session.py`, `routes/learn_session.py`, table `learn_sessions`, column `learn_answers.session`; tasks LE-21 to LE-23
+- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
+- 2026-12-22 (claude-code): HX-78: `baton thread`, `baton mcp`, `outside.py`, `routes/outside.py`, tokens with a scope of their own, limits and the section in Settings
+- 2026-12-22 (claude-code): HX-82: chat-outbox.js, chat-swipe.js, phone.js, routes/once.py, docs/on-the-phone.md
+- 2026-12-22 (claude-code): HX-83: chat_fresh.py, chat-read.js, chat-fresh.js, chat-save.js, docs/reading-aloud.md; Gemini and OpenCode remember a conversation that is taken up again
+- 2026-12-22 (claude-code): HX-70: baton/web_view.py, web_log.py, web_agent.py, static/web-inside.js, static/workbench-web*.js
+- 2026-12-22 (claude-code): HX-63: `chat_visuals.py`, `maths.py`, `static/visuals.js`, `static/frame.js`, `static/maths.js`, KaTeX 0.19.1, `docs/visuals.md`
+- 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
 - 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
 - 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.

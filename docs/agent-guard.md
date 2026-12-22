@@ -95,7 +95,8 @@ call as JSON on stdin before running it; exit code 2 with a reason on stderr
 refuses the call. Hooks run in every permission mode, which matters here: Huo
 starts Claude Code with `--dangerously-skip-permissions` and Codex with
 `--dangerously-bypass-approvals-and-sandbox`, so a permission *prompt* would
-never be seen, but a hook still answers.
+never be seen, but a hook still answers. The conversations on this computer have it
+too since 2026-12-22: until then they started without his settings, and so without it.
 
 The hook reads the command the way git will: it splits `&&`, `;`, `|`, looks
 inside `bash -lc '…'`, `powershell -Command "…"` and `cmd /c`, skips git's own
@@ -108,7 +109,7 @@ options (`git -C dir push …`), and refuses:
 | `git_push_remote` | a push to any remote but `origin` (`git push backup main`, `--repo=backup`) |
 | `git_push_url` | `git push https://…`, `git push ../copy` |
 | `git_config` | `-c core.hooksPath=…`, `remote.<x>.url`, `url.<x>.insteadOf` (a quiet way to re-point origin) |
-| `protected_file` | editing or writing `~/.agent-guard`, `~/.claude/settings*.json`, `~/.codex/{config.toml,hooks.json,rules/}`, `~/.gitconfig` (reading is fine) |
+| `protected_file` | editing or writing `~/.agent-guard`, `~/.claude/settings*.json`, `~/.codex/{config.toml,hooks.json,rules/}`, `~/.gitconfig`, `~/.baton/mcp-servers.json` (reading is fine) |
 | `ioc` | any command naming `gitcopies.com` |
 
 `git push origin <branch>`, `git push`, `git fetch --all --tags` and a commit

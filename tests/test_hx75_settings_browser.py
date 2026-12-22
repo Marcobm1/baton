@@ -139,7 +139,7 @@ def test_the_language_is_changed_with_one_choice(chromium, site):  # noqa: F811
     browser, expect = chromium
     tab = _open(browser, site, "/settings", 1280)
     try:
-        tab.get_by_label("Language").select_option("es")
+        tab.get_by_label("Language", exact=True).select_option("es")
         tab.wait_for_url("**/settings?language=saved#language")
         expect(tab.get_by_role("heading", name="Ajustes", exact=True).first).to_be_visible()
         expect(tab.locator("#language .mach-ok")).to_be_visible()

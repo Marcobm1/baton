@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from typing import Any
@@ -20,6 +21,11 @@ from .thread_client import Huo, Problem, data_folder, keep_token, read_message
 DONE, FAILED, OWNER, BUSY = 0, 1, 2, 3
 SLICE = 25                      # seconds of each question to Huo while it waits
 WAIT = 600
+
+
+def words(argv: list[str]) -> list[str]:
+    """What he wrote, with each id that begins with a dash as its link: one of 64 does, and argparse takes it for an option."""
+    return [f"/chat?thread={one}" if re.fullmatch(r"-[\w-]{15}", one, re.ASCII) else one for one in argv] if argv[:1] == ["thread"] else argv
 
 
 def add(sub: Any) -> None:

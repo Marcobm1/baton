@@ -1,0 +1,3 @@
+{# HX-64: dictation, on a page with a microphone (`data-voice` names its text box). #}
+{% if voice.on %}<script id="voice-strings" type="application/json" data-ready="{{ voice.ready|tojson }}">{{ voice.words|tojson }}</script>
+<script src="/static/voice.js?v={{ css_v }}" defer></script>{% endif %}

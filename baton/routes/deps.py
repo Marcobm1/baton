@@ -123,6 +123,7 @@ class AppContext:
     outside: Any = None         # outside.Outside (HX-78): the limits of what other agents do with the conversations
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
     learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
+    learn_helper: Any = None     # learn_help.Helper (LE-24): questions about the part he is reading
     learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox
     learn_order: Any = None      # learn_order.OptionOrder (LE-18): options shown shuffled, stable
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
@@ -134,6 +135,8 @@ class AppContext:
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
     pulls: Any = None           # pulls.Pulls (HX-66): pull requests and issues of every repository
     clones: Any = None          # project_sources.Clones (HX-68)
+    voice: Any = None           # voice.Voice (HX-64)
+    mcp: Any = None             # mcp_servers.McpServers (HX-69): his MCP servers, for the agents of the chats and tasks
     following: Any = None       # project_sources.Following: the projects that keep up with GitHub by themselves
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None

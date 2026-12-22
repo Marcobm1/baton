@@ -25,7 +25,7 @@ links:
 ## Next
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
-  An answer shown while Claude writes it; "Compare two answers"; "Another opinion" in a task's Replay; the providers' status in Quotas.
+  Live answers, "Compare two answers", "Another opinion" and the status of the providers.
   [What each one does](docs/huo-2-handoff.md)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)

@@ -15,9 +15,9 @@ from .deps import CTX, AppContext
 router = APIRouter()
 
 
-def sign_in(ctx: AppContext, request: Request, response: Response) -> None:
+def sign_in(ctx: AppContext, request: Request, response: Response, *, looks: bool = False) -> None:
     """A new device: in the list of them (HX-77), and with its cookie."""
-    ident = new_id()
+    ident = new_id(looks)
     ctx.devices.allows(ident, request.headers.get("user-agent", ""))
     ctx.set_session_cookie(request, response, device=ident)
 

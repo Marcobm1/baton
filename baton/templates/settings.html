@@ -407,7 +407,7 @@
       {% if auth_enabled %}
       <ul data-device-list>
         {% for one in signed_in %}
-        <li data-device="{{ one.id }}"><span class="dv-name">{{ one.name }}{% if one.mine %} <small>{{ t.dv_mine }}</small>{% endif %}</span><span class="muted">{{ one.seen|when }}</span></li>
+        <li data-device="{{ one.id }}"><span class="dv-name">{{ one.name }}{% if one.mine %} <small>{{ t.dv_mine }}</small>{% elif one.looks %} <small>{{ t.dvj_looks_tag }}</small>{% endif %}</span><span class="muted">{{ one.seen|when }}</span></li>
         {% endfor %}
       </ul>
       <form method="post" action="/machines/sign-out-all" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">

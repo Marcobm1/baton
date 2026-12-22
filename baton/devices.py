@@ -7,6 +7,10 @@ the list: the list is not what lets it in. One that was ended stays ended until 
 Adding a phone: a signed-in page asks for a code. It works once, for five minutes, and only its hash is
 kept, in memory. The code goes in the fragment of the address, which no server or proxy sees, and the phone
 gives it back with a press, so that something that only opens the address (a preview) does not use it up.
+
+A device can be added only to look (HX-93): conversations, tasks and quotas, without writing, pressing or reading
+what is of the computer (its files, its terminals, the settings). That is written in the name it gets here, which
+the signature of its cookie covers: a list that is lost, or put back from a copy, never makes it more than it was.
 """
 
 from __future__ import annotations
@@ -26,6 +30,23 @@ from .web_push import device_name
 SEEN_EVERY = 600.0            # seconds between two notes of its last use on the disk
 CODE_LIFE = 300.0
 NAME_LIMIT = 60
+LOOKS = "look"                # how the name of one that only looks begins; the others are hexadecimal
+# What one that only looks does not open: what is of this computer, and what is there only to do something.
+CLOSED = ("/settings", "/notes", "/tools", "/share", "/tasks/new", "/approvals", "/openapi.json", "/api/settings", "/api/devices", "/api/mcp-servers",
+          "/api/terminals", "/api/web", "/api/workbench", "/api/outside", "/api/project-commands", "/api/chat-notes", "/api/chat-stash",
+          "/api/chat-projects/browse", "/api/chat-projects/clones", "/api/push", "/machines/inspection")
+
+
+def only_looks(ident: str) -> bool:
+    return ident.startswith(LOOKS)
+
+
+def may_look(method: str, path: str) -> bool:
+    """Whether a device that only looks can ask for this. To go out is the one thing it can do."""
+    if method not in ("GET", "HEAD"):
+        return method == "POST" and path == "/logout"
+    path = "/" + path.strip("/").lower()
+    return not any(path == one or path.startswith(one + "/") for one in CLOSED)
 
 
 class Devices:
@@ -33,7 +54,7 @@ class Devices:
         self.data_dir, self.clock = data_dir, clock
         self._lock = threading.Lock()
         self._all: dict[str, dict[str, Any]] = {}
-        self._code: tuple[str, float] | None = None
+        self._code: tuple[str, float, bool] | None = None
         self.on_end: Callable[[str], None] = lambda ident: None      # its own notices end with it
         if data_dir is not None:
             with db.connect(data_dir) as conn:
@@ -70,7 +91,7 @@ class Devices:
         """The ones signed in, this one first and then the latest used."""
         old = self.clock() - SESSION_MAX_AGE
         with self._lock:
-            rows = [{k: one[k] for k in ("id", "name", "made", "seen")} | {"mine": one["id"] == mine}
+            rows = [{k: one[k] for k in ("id", "name", "made", "seen")} | {"mine": one["id"] == mine, "looks": only_looks(one["id"])}
                     for one in self._all.values() if not one["ended"] and one["seen"] > old]
         return sorted(rows, key=lambda one: (not one["mine"], -one["seen"]))
 
@@ -103,32 +124,32 @@ class Devices:
         return sum(self.end(ident) for ident in others)
 
     # ------------------------------------------------------------- one more
-    def offer(self) -> tuple[str, float]:
-        """A new code and when it ends. The one before stops working."""
+    def offer(self, looks: bool = False) -> tuple[str, float]:
+        """A new code and when it ends, for one that will only look or not. The one before stops working."""
         code, until = secrets.token_urlsafe(24), self.clock() + CODE_LIFE
         with self._lock:
-            self._code = hashlib.sha256(code.encode()).hexdigest(), until
+            self._code = hashlib.sha256(code.encode()).hexdigest(), until, looks
         return code, until
 
     def withdraw(self) -> None:
         with self._lock:
             self._code = None
 
-    def take(self, code: str) -> bool:
-        """Use the code up. False when it is not the one, it ended or it was used."""
+    def take(self, code: str) -> str:
+        """Use the code up: "all" or "look", what its device will be. "" when it is not the one, it ended or it was used."""
         given = hashlib.sha256(str(code or "").encode("utf-8", "replace")).hexdigest()
         with self._lock:
             if self._code is None:
-                return False
-            kept, until = self._code
+                return ""
+            kept, until, looks = self._code
             if self.clock() > until:
                 self._code = None
-                return False
+                return ""
             if not secrets.compare_digest(given, kept):
-                return False
+                return ""
             self._code = None
-            return True
+            return "look" if looks else "all"
 
 
-def new_id() -> str:
-    return secrets.token_hex(8)
+def new_id(looks: bool = False) -> str:
+    return (LOOKS if looks else "") + secrets.token_hex(8)

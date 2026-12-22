@@ -250,6 +250,122 @@ def cmd_learn_build_runner(args) -> int:
     return 0
 
 
+def _here(args):
+    """HX-93: (settings, port) of the Huo of this installation, from whatever folder this is run in."""
+    from .service import ROOT
+    from .thread_client import SERVING
+
+    if "BATON_ENV_FILE" not in os.environ and (ROOT / ".env").is_file():
+        os.environ["BATON_ENV_FILE"] = str(ROOT / ".env")
+    settings = _settings()
+    port = args.port
+    if not port:
+        try:
+            port = int(json.loads((settings.data_dir / SERVING).read_text(encoding="utf-8"))["port"])
+        except (OSError, ValueError, KeyError, TypeError):      # silent: it has not started here yet
+            port = 8787
+    return settings, port
+
+
+def cmd_status(args) -> int:
+    from . import qr
+    from .reach import Reach
+    from .service import Service, ServiceError
+    from .watchdog import answering_build, health_url
+
+    s, port = _here(args)
+    here = health_url("127.0.0.1", port).removesuffix("/healthz")
+    build, reach = answering_build(here + "/healthz"), Reach(s.public_url, port)
+    other = reach.base()
+    starts = None
+    if os.name == "nt":
+        try:
+            service = Service(s.scheduled_task, port=port)
+            task = service.installed()
+            starts = "no" if not task else "yes" if service.is_ours(task) else "another"
+        except ServiceError as exc:
+            print(f"baton: {exc}", file=sys.stderr)
+    if args.json:
+        print(json.dumps({"up": bool(build), "build": build, "here": here, "other": other, "tailscale": reach.look()["state"],
+                          "starts_with_windows": starts, "data": str(s.data_dir)}, indent=2))
+        return 0 if build else 1
+    print("Huo            " + (f"up ({build.partition('-')[0]})" if build else "not running: baton service restart, or baton serve"))
+    print(f"This computer  {here}")
+    print(f"Other devices  {other or 'no address yet: Settings > Access and security'}")
+    if starts is not None:
+        print("With Windows   " + {"yes": "yes", "no": "no: baton service install", "another": f"the task {s.scheduled_task} starts another one"}[starts])
+    print(f"Its data       {s.data_dir}")
+    if other and build and sys.stdout.isatty():
+        try:
+            print("\n" + qr.text(other + "/"))
+            # What runs here as him, an agent too, could make itself a session with a code given here.
+            print("A device that is not signed in yet needs the code of Settings > Access and security.")
+        except (ValueError, UnicodeEncodeError):                # silent: the address is above
+            pass
+    return 0 if build else 1
+
+
+def cmd_doctor(args) -> int:
+    from . import doctor
+
+    s, port = _here(args)
+    found = doctor.look(s, port=port)
+    done = doctor.fix(s, found) if args.fix else []
+    if args.json:
+        print(json.dumps({"found": found, "done": done}, indent=2))
+    else:
+        wide = max(len(one["name"]) for one in found)
+        for one in found:
+            print(f"{ {'ok': ' ok ', 'note': 'note', 'bad': ' NO '}[one['state']]}  {one['name']:<{wide}}  {one['said']}")
+            if one["do"] and not (done and one.get("fix")):
+                print(f"{'':<{wide + 8}}{one['do']}")
+        for each in done:
+            print(each)
+    return 1 if any(one["state"] == "bad" for one in found) else 0
+
+
+def _under_way(data_dir: Path) -> int:
+    """How many tasks an order to stop would cut."""
+    from .task_store import TaskStore
+
+    return sum(task.status == "running" for task in TaskStore(data_dir).all()) if (data_dir / "baton.sqlite3").is_file() else 0
+
+
+def cmd_service(args) -> int:
+    from .service import Service, ServiceError
+
+    if os.name != "nt":
+        print("baton service: only on Windows. Elsewhere run `baton serve` from systemd or launchd.", file=sys.stderr)
+        return 2
+    s, port = _here(args)
+    try:
+        service = Service(s.scheduled_task, port=port)
+        if args.do == "status":
+            task, build = service.installed(), service.answers()
+            print(f"Starts with Windows: {'no' if not task else 'yes' if service.is_ours(task) else 'the task of that name runs something else'}")
+            print("Running: " + (f"yes, {service.url.removesuffix('/healthz')} ({build.partition('-')[0]})" if build else "no"))
+            print(f"Log: {s.data_dir / 'baton.log'}")
+            return 0 if task and build else 1
+        if args.do in ("restart", "uninstall") and not args.yes and (busy := _under_way(s.data_dir)):
+            print(f"baton service: {busy} task(s) under way would stop. Wait for them, or add --yes.", file=sys.stderr)
+            return 1
+        if args.do == "install":
+            said = {"same": "It was already installed, and it runs.", "installed": "Installed. Huo is already open, so it starts by itself from the next time you sign in.",
+                    "started": f"Installed and running: {service.url.removesuffix('/healthz')}",
+                    "silent": f"Installed, but it does not answer yet. Look at {s.data_dir / 'baton.log'}"}[done := service.install(force=args.force)]
+            print(said)
+            return 1 if done == "silent" else 0
+        if args.do == "restart":
+            up = service.restart()
+            print("Running again." if up else f"It does not answer yet. Look at {s.data_dir / 'baton.log'}")
+            return 0 if up else 1
+        print(f"Taken away. What Huo keeps stays in {s.data_dir}" if service.uninstall() else "It was not installed.")
+        return 0
+    except ServiceError as exc:
+        print(f"baton service: {exc}", file=sys.stderr)
+        return 1
+
+
 def cmd_status_compact(args) -> int:
     from .status import size_warnings
     from .status_compact import compact_file
@@ -613,8 +729,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--owner-tag", help="owner prefix of checklist lines (default: BATON_OWNER_TAG or '(Owner)')")
     p.set_defaults(fn=cmd_check)
 
-    p = sub.add_parser("status", help="maintain a STATUS.md")
-    status_sub = p.add_subparsers(dest="status_cmd", required=True)
+    p = sub.add_parser("status", help="whether Huo is up and the address other devices use (or maintain a STATUS.md)")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--port", type=int, help="default: the one the running Huo says, or 8787")
+    p.set_defaults(fn=cmd_status)
+    status_sub = p.add_subparsers(dest="status_cmd")
     c = status_sub.add_parser(
         "compact", help="move finished tasks, old decisions and old log lines to docs/ archives")
     c.add_argument("path", nargs="?", default="STATUS.md")
@@ -623,6 +742,19 @@ def main(argv: list[str] | None = None) -> int:
     c = status_sub.add_parser("review", help="find open tasks completed or made obsolete in other projects")
     c.add_argument("--interactive", action="store_true", help="offer to mark one listed task done")
     c.set_defaults(fn=cmd_status_review)
+
+    p = sub.add_parser("doctor", help="look at this installation: what is not right and what to do")
+    p.add_argument("--fix", action="store_true", help="give back the disk the database no longer uses")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--port", type=int, help="default: the one the running Huo says, or 8787")
+    p.set_defaults(fn=cmd_doctor)
+
+    p = sub.add_parser("service", help="start Huo with Windows: install, status, restart, uninstall")
+    p.add_argument("do", choices=["install", "status", "restart", "uninstall"])
+    p.add_argument("--port", type=int, help="default: the one the running Huo says, or 8787")
+    p.add_argument("--force", action="store_true", help="install: replace a scheduled task of that name")
+    p.add_argument("--yes", action="store_true", help="restart, uninstall: also with work under way")
+    p.set_defaults(fn=cmd_service)
 
     p = sub.add_parser("learn", help="work with the Learn section's course folder")
     learn_sub = p.add_subparsers(dest="learn_cmd", required=True)

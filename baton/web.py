@@ -38,9 +38,10 @@ from townhall.workflow import ResourceKind
 from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
+from .agent_health import AgentHealth
 from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
-from .devices import Devices
+from .devices import Devices, may_look, only_looks
 from .docker_watch import DockerWatch
 from .elsewhere import Elsewhere
 from .flow_runs import Flows, needs_items
@@ -533,7 +534,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     )
 
     def agent_words() -> dict[str, str]:
-        return {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+        return {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_", "agh_")}
 
     def speak(lang: str) -> None:
         """Change the language of everything that is running (HX-75). The words are replaced in the same
@@ -726,6 +727,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         opencode_models_fn=lambda: list(agent_prefs.with_own(prefs(), "opencode", dict.fromkeys(opencode_models(), {}))),
         offer_fn=_offer,
         agent_versions=agent_versions,
+        agent_health=AgentHealth(agent_versions),
         find_opencode_fn=finders["opencode"],
         find_agy_fn=finders["gemini"],
         find_claude_fn=finders["claude-code"],
@@ -1017,6 +1019,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             return await call_next(request)
         session = ctx.read_session(request)
         if session is not None:
+            if only_looks(session.device):          # HX-93
+                if not may_look(request.method, path):
+                    return error_pages.refused(request, 403, t["dv_looks_no"])
+                request.state.looks = True
             response = await call_next(request)
             # TL-06: a used cookie with under 15 days left gets a fresh one (same
             # generation and first sign-in). Public paths and Bearer requests

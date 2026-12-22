@@ -1,5 +1,15 @@
 // HX-08: a saved conversation whose agent cannot be used now (its CLI is gone, or lists no
-// models). It can still be read, and carried on in another agent. No composer, nothing starts.
+// models), or a device that only looks (HX-93). It can still be read, and carried on in another agent. No composer,
+// nothing starts.
+(() => {
+  // The page with the message box starts its list itself; without one, the list is started here.
+  const root = document.querySelector("[data-chat-root]"), boot = JSON.parse(document.getElementById("chat-bootstrap")?.textContent || "{}");
+  if (!root) return;
+  const T = JSON.parse(document.getElementById("chat-strings").textContent), BC = window.BatonChat, agent = root.dataset.agent || "local";
+  const go = thread => { location.href = "/chat?agent=" + encodeURIComponent(agent) + (thread ? "&thread=" + encodeURIComponent(thread.id) : ""); };
+  BC.initSidebar({csrf: root.dataset.csrf, agent, activeId: boot.active_thread?.id || "", initialThreads: boot.threads || [], T, labels: BC.listLabels(T),
+    onNew: () => go(), onSelect: go, onDeletedActive: () => go()});
+})();
 (() => {
   const box = document.querySelector("[data-saved-thread]"), root = document.querySelector("[data-chat-root]");
   const thread = JSON.parse(document.getElementById("chat-bootstrap")?.textContent || "{}").active_thread;

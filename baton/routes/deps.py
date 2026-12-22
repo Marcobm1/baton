@@ -112,6 +112,7 @@ class AppContext:
     offer_fn: Callable[..., dict] = lambda agent, models, keep=(): models
     chat_keeper: Any = None      # HX-76: chat_kept.Keeper
     agent_versions: Any = None   # AgentUpdates
+    agent_health: Any = None     # AgentHealth (HX-93)
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
     townhall_catalog: tuple | None = None

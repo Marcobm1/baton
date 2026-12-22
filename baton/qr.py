@@ -147,6 +147,18 @@ def _penalty(grid: list[list[bool]]) -> int:
     return points + 10 * int(abs(dark - 50) // 5)
 
 
+def text(said: str) -> str:
+    """HX-93: the code for a terminal, two rows in each line. Its margin is drawn too: half of the terminals are dark."""
+    grid = matrix(said)
+    wide = len(grid) + 4
+    rows = [[False] * wide] * 2 + [[False, False, *row, False, False] for row in grid] + [[False] * wide] * 2
+    if len(rows) % 2:
+        rows.append([False] * wide)
+    # Light is what is painted, so it reads the same on black and on white: the colours are asked for by name.
+    lines = ("".join(" ▄▀█"[(not low) + 2 * (not high)] for high, low in zip(rows[at], rows[at + 1], strict=True)) for at in range(0, len(rows), 2))
+    return "\n".join(f"\x1b[97;40m{line}\x1b[0m" for line in lines)
+
+
 def svg(text: str, label: str) -> str:
     """The code as an image, with the light margin it needs. Its two colours are of the page (`--qr-…`)."""
     from html import escape

@@ -362,10 +362,20 @@ def _no_real_status_pages(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_task_scheduler(monkeypatch):
+    # HX-93: `baton service` starts and stops the Huo of whoever runs the tests. tests/test_hx93_cli.py gives it another.
+    from baton import service
+
+    monkeypatch.setattr(service, "_schtasks", lambda *args: pytest.fail("a test asked the real Task Scheduler"))
+
+
+@pytest.fixture(autouse=True)
 def _no_real_agent_versions(monkeypatch):
     # HX-74: the pages ask which version of each CLI is here and which one npm has. No test runs a
     # real CLI or asks a registry; tests/test_hx74_agents.py gives both their answers.
-    from baton import agent_updates
+    from baton import agent_health, agent_updates
 
     monkeypatch.setattr(agent_updates, "read_version", lambda exe: "")
     monkeypatch.setattr(agent_updates, "fetch_latest", lambda package: "")
+    # HX-93: nor asks one whether he is signed in; tests/test_hx93_health.py does, to a program of its own.
+    monkeypatch.setattr(agent_health, "state_of", lambda agent, exe, version="": "" if exe else "missing")

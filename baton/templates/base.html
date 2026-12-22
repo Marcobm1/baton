@@ -88,7 +88,7 @@
 </head>
 {# GN-112: what waits on the owner ("<id>:pr" / "<id>:checkpoint", task_card.needs_owner_key).
    The badges show this count without scripts; static/needs-you.js leaves out what was seen. #}
-<body{% if nav %} class="page-{{ nav }}"{% endif %}>
+<body{% if nav %} class="page-{{ nav }}"{% endif %}{% if request.state.looks %} data-looks{% endif %}>
 {% endif %}
 {% set needs_keys = needs_you_keys() if needs_you_keys is defined and nav != 'learn' and (not live_only or nav == 'tasks') else [] %}
 {% macro icon(name) -%}

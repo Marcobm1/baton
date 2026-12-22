@@ -785,6 +785,27 @@ SOFTWARE.
     return input;
   }
 
+  // The words of the list, for whoever starts it.
+  function listLabels(T) {
+    return {
+      empty: T.history_empty,
+      emptyHint: T.history_empty_hint,
+      searchEmpty: T.search_empty,
+      clearSearch: T.clear_search,
+      untitled: T.untitled,
+      rename: T.rename,
+      del: T.del,
+      deleted: T.deleted,
+      undo: T.undo,
+      deleteFailed: T.delete_failed,
+      renameFailed: T.rename_failed,
+      renameLabel: T.rename_label,
+      groupToday: T.group_today, groupYesterday: T.group_yesterday, groupEarlier: T.group_earlier,
+      stateRunning: T.state_running, stateApproval: T.state_approval, stateFailed: T.state_failed, stateQuestion: T.state_question, stateLimit: T.state_limit, stateUnread: T.state_unread, markUnread: T.mark_unread,
+      timeNow: T.time_now, timeMin: T.time_min, timeHour: T.time_hour, timeDay: T.time_day
+    };
+  }
+
   // Sidebar thread history controller shared by local and agents chat.
   function initSidebar(opts) {
     var shell = document.querySelector("[data-chat-shell]");
@@ -4863,7 +4884,7 @@ SOFTWARE.
     soonItems: soonItems, ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
-    initSidebar: initSidebar, initHeader: initHeader,
+    initSidebar: initSidebar, listLabels: listLabels, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock, diffLines: diffLines,
     bindCharCount: bindCharCount, keepTop: keepTop, setKeepTop: setKeepTop,

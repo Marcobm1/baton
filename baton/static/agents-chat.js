@@ -2050,23 +2050,7 @@
     activeId: (boot.active_thread && boot.active_thread.id) || "",
     initialThreads: boot.threads || [],
     T: T,
-    labels: {
-      empty: T.history_empty,
-      emptyHint: T.history_empty_hint,
-      searchEmpty: T.search_empty,
-      clearSearch: T.clear_search,
-      untitled: T.untitled,
-      rename: T.rename,
-      del: T.del,
-      deleted: T.deleted,
-      undo: T.undo,
-      deleteFailed: T.delete_failed,
-      renameFailed: T.rename_failed,
-      renameLabel: T.rename_label,
-      groupToday: T.group_today, groupYesterday: T.group_yesterday, groupEarlier: T.group_earlier,
-      stateRunning: T.state_running, stateApproval: T.state_approval, stateFailed: T.state_failed, stateQuestion: T.state_question, stateLimit: T.state_limit, stateUnread: T.state_unread, markUnread: T.mark_unread,
-      timeNow: T.time_now, timeMin: T.time_min, timeHour: T.time_hour, timeDay: T.time_day
-    },
+    labels: BC.listLabels(T),
     onNew: function () {
       opening++;
       clearView();
@@ -2289,6 +2273,7 @@
         note("warn", T.error + " " + ev.text);
         // HX-08: if its provider says it has a problem, that may be why.
         var failed = log.lastElementChild;
+        if (window.HuoHealth) window.HuoHealth.look();         // HX-93: or he is no longer signed in
         if (window.HuoProvider) window.HuoProvider.line(agent).then(function (says) {
           if (says && failed && failed.isConnected) failed.append(document.createElement("br"), says);
         });

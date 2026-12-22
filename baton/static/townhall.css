@@ -412,3 +412,9 @@
 .team-info small { line-height:1.45; }
 .team-suggest:has(button:disabled) { display:none; }
 .team-recap { max-height:7rem; overflow:auto; }
+
+/* HX-05: saved teams and what a mandate could take, on the mandate form. */
+.orch-team-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; } .orch-team-row select { flex: 1; min-width: 12rem; }
+.orch-team > p { margin: .35rem 0 0; } .orch-team > p:empty { display: none; }
+.orch-preview { padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-md); } .orch-preview h3 { margin: 0 0 .35rem; }
+.orch-preview ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; } .orch-preview .is-warn { color: var(--warn); }

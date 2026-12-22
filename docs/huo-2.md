@@ -92,10 +92,10 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 
 ### HX-05 | Team controls
 
-- [ ] Reuse AO plans, worker requests, checks and replanning. Add saved
+- [x] Reuse AO plans, worker requests, checks and replanning. Add saved
   teams, a dependency view, side questions and an explicit mandate edit.
   Preserve the director's authority boundaries and independent reviews.
-- [ ] Preview time, concurrency, retries and available usage estimates.
+- [x] Preview time, concurrency, retries and available usage estimates.
   Offer a reviewed handoff packet on quota exhaustion. Never infer an
   exact subscription balance from token totals.
 - Verify changing workers needs explicit context selection, an unavailable

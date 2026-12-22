@@ -106,6 +106,7 @@
       lastText: function () { return lastOwnText; },
       // GN-166: "Continue in Codex" takes the conversation along, not only the last message.
       continueIn: threadId ? continueIn : null,
+      review: reviewFor,
       // A send is due: has the turn started? (The page may have been asleep or on another device.)
       poll: function () {
         if (!chat) return;
@@ -138,6 +139,7 @@
         window.location.href = res.href;
       });
   }
+  function reviewFor(target) { document.dispatchEvent(new CustomEvent("huo:handoff", { detail: { agent: target } })); }
   function showContinue() {
     if (!threadId) return;
     var old = log.querySelector(".continue-card");
@@ -149,7 +151,7 @@
           .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "HTTP " + r.status); return j.targets || []; }); });
       },
       go: function (target) { return continueIn(target, text.value.trim()); },
-      review: function (target) { document.dispatchEvent(new CustomEvent("huo:handoff", { detail: { agent: target } })); },
+      review: reviewFor,
       onClose: function () { text.focus(); }
     });
     add(card.el);

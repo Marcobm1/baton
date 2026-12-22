@@ -18,8 +18,8 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import chat_work
-from ..orchestration import PROVIDER_LABELS, OrchestrationError, WorkspaceHardlinksError
+from .. import chat_work, next_step, quotas, teams
+from ..orchestration import LEAD_PROVIDERS, PROVIDER_LABELS, OrchestrationError, WorkspaceHardlinksError
 from ..sandbox import setup_text
 from ..sse import PING
 from .deps import CTX, AppContext
@@ -205,6 +205,61 @@ async def api_orchestration_events(objective_id: str, request: Request, after: i
         stream(), media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+# ------------------------------------------------------------------ teams (HX-05)
+
+@router.get("/api/teams")
+async def teams_list(ctx: AppContext = CTX):
+    return JSONResponse({"teams": await asyncio.to_thread(teams.saved, ctx.store.dir)})
+
+
+@router.post("/api/teams")
+async def teams_save(request: Request, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise HTTPException(400, ctx.t["mt_err_team"])
+    try:
+        team = await asyncio.to_thread(teams.save, ctx.store.dir, body.get("name"), body.get("team"), LEAD_PROVIDERS)
+    except teams.TeamError as exc:
+        raise HTTPException(400, ctx.t[str(exc)]) from exc
+    return JSONResponse(team, status_code=201)
+
+
+@router.delete("/api/teams/{team_id}")
+async def teams_forget(request: Request, team_id: int, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if not await asyncio.to_thread(teams.forget, ctx.store.dir, team_id):
+        raise HTTPException(404, ctx.t["mt_err_gone"])
+    return JSONResponse({"ok": True})
+
+
+@router.get("/api/townhall/orchestrations/{objective_id}/preview")
+async def orchestration_preview(
+    objective_id: str, worker: str = "", worker_model: str = "", max_attempts: int = 2, max_concurrent: int = 1,
+    max_turns: int = 30, max_minutes: int = 30, hours: int = 8, ctx: AppContext = CTX,
+):
+    """What the mandate on the form could take. Reads only: it approves and starts nothing."""
+    snap = await _snapshot(ctx, objective_id)
+    try:
+        team = teams.clean({"worker": worker, "worker_model": worker_model, "max_attempts": max_attempts, "hours": hours,
+                            "max_concurrent": max_concurrent, "max_turns": max_turns, "max_minutes": max_minutes}, LEAD_PROVIDERS)
+    except teams.TeamError as exc:
+        raise HTTPException(400, ctx.t[str(exc)]) from exc
+    if not snap["plan"]:
+        return JSONResponse({"lines": []})
+    available, windows, past = await asyncio.gather(
+        asyncio.to_thread(ctx.runner.agents_available),
+        asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home),
+        asyncio.to_thread(teams.past, ctx.store.dir))
+    quota = next_step.quota_lines(available, windows, ctx.t).get(worker)
+    lines = teams.preview([one["layer"] for one in snap["plan"]["tasks"]], team, ctx.t, past=past, quota=quota,
+                          missing=available.get(worker) or "")
+    return JSONResponse({"lines": lines}, headers={"Cache-Control": "no-store"})
 
 
 @router.post("/townhall/orchestrations/{objective_id}/recommend")

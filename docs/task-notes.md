@@ -45,11 +45,6 @@ a few minutes, go point by point, give no corrected code and ignore the pasted l
 Optional `terms` on a check block, validated like quiz `terms`, so a missed check brings its terms to review
 ([why](learning.md#review-queue-le-09-2026-12-13)). Check: a test and the format table. Changes the format: Marco may drop it.
 
-## LE-16
-
-`learn_home.continue_card`: for a part with a stored position (`learn_reading`), name its section, not the phase.
-Check: a unit test and the `/learn` page test.
-
 ## GN-229
 
 Seen on Marco's Huo on 2026-12-20: the badge says "Needs you: 40" and `GET /api/needs` lists 40 `<id>:pr` keys going back

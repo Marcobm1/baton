@@ -199,6 +199,18 @@ def _chosen(ctx: AppContext, topic: Topic, question: Question, raw: Any) -> list
     return _order(ctx).original(topic.subject, topic.id, question, parse_choice(question, raw))
 
 
+def _section_he_left(ctx: AppContext, course: Course, topic: Topic, part_id: str) -> str:
+    """LE-16: the heading he was under in this part, as the part's own page names it. "" at the start,
+    or when the text no longer has it."""
+    position = _reading(ctx).position(topic.subject, topic.id, part_id)
+    part = next((p for p in written_parts(topic) if p.id == part_id), None)
+    if part is None or position is None or not position.section:
+        return ""
+    render = PartRenderer(course, ctx.t, topic=topic)
+    render.part(part)                       # the course keeps what it draws: only the first time costs
+    return dict(render.sections).get(position.section, "")
+
+
 async def _snapshot(ctx: AppContext) -> Snapshot:
     return await asyncio.to_thread(_store(ctx).snapshot)
 
@@ -257,8 +269,9 @@ async def learn_home(request: Request, ctx: AppContext = CTX):
     card = None
     if found:
         topic, unit = found
+        section = await asyncio.to_thread(_section_he_left, ctx, course, topic, unit.id) if unit.kind == "part" else ""
         card = continue_card(_subject(course, topic.subject), topic, unit, progress[(topic.subject, topic.id)],
-                             titles)
+                             titles, section)
     scores = course_scores(course_evidence(course, snap, corrected))
     return ctx.page(
         request, "learn.html", "learn", course=course, usable=usable(course), queue=queue,

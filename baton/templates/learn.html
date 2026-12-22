@@ -34,7 +34,7 @@
     {%- if card.minutes %} · {{ t.learn_about_minutes|format(card.minutes) }}{% endif %}
     {%- else %} · {{ card.subject.title }}{% endif %}</p>
   {{ L.phase_bar(card.phases) }}
-  <p class="learn-continue-phase">{{ t.learn_in_phase|format(card.phase.title, card.phase_number) }}</p>
+  <p class="learn-continue-phase">{% if card.section %}{{ t.learn_resume_at|format(card.section) }}{% else %}{{ t.learn_in_phase|format(card.phase.title, card.phase_number) }}{% endif %}</p>
   <a class="learn-continue" href="{{ card.unit.url }}">{{ t.learn_continue if card.started else t.learn_start }}</a>
 </section>
 {% endif %}

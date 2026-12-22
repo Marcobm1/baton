@@ -47,6 +47,7 @@ class ContinueCard:
     part_number: int = 0           # for a part: n of m, and its minutes
     parts_total: int = 0
     minutes: int | None = None
+    section: str = ""              # LE-16: for a part he left halfway, the heading he was under
 
     @property
     def phase(self) -> PhaseBar:
@@ -63,8 +64,9 @@ def phase_bars(progress: TopicProgress, titles: dict[str, str]) -> list[PhaseBar
 
 
 def continue_card(subject: Subject, topic: Topic, unit: Unit, progress: TopicProgress,
-                  titles: dict[str, str]) -> ContinueCard:
-    """``titles`` names the four phases in the UI language (theory, reading-check, exercises, quiz)."""
+                  titles: dict[str, str], section: str = "") -> ContinueCard:
+    """``titles`` names the four phases in the UI language (theory, reading-check, exercises, quiz);
+    ``section`` is the text of the heading he was under, when the unit is a part."""
     phases = phase_bars(progress, titles)
     card = ContinueCard(topic, subject, unit, progress.started, phases, PHASES.index(UNIT_PHASE[unit.kind]) + 1)
     if unit.kind == "part":
@@ -72,6 +74,7 @@ def continue_card(subject: Subject, topic: Topic, unit: Unit, progress: TopicPro
         number = next((i for i, p in enumerate(parts, 1) if p.id == unit.id), 0)
         card.part_number, card.parts_total = number, len(parts)
         card.minutes = parts[number - 1].minutes if number else None
+        card.section = section
     return card
 
 

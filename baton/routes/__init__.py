@@ -5,8 +5,13 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from . import (
+<<<<<<< HEAD
     agent_tools, api, auth, chat, chat_projects, compare, copies, devices, flows, hooks, learn, learn_session, machines, models, notes, orchestration, outside, projects, pull_watch, pulls, push, quotas, race, ranking, recurring, settings, shift_left, tasks,
     terminals, tools, townhall, web_view, work, workbench, workers, workspace,
+=======
+    agent_tools, api, auth, chat, chat_projects, compare, copies, devices, hooks, learn, learn_session, machines, mcp, models, notes, orchestration, outside, projects, pull_watch, pulls, push, quotas, race, ranking, recurring, settings, shift_left, tasks,
+    terminals, tools, townhall, voice, web_view, work, workbench, workers, workspace,
+>>>>>>> claude/hx-88-answers
 )
 from .deps import AppContext
 
@@ -27,6 +32,7 @@ ROUTERS = (
     settings.router,
     chat.router,
     chat_projects.router,
+    mcp.router,
     workers.router,
     work.router,
     compare.router,
@@ -38,6 +44,7 @@ ROUTERS = (
     pulls.router,
     pull_watch.router,
     outside.router,
+    voice.router,
     hooks.router,
     shift_left.router,
     orchestration.router,

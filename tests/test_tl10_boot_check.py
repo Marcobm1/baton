@@ -101,6 +101,35 @@ def test_wait_for_needs_the_new_commit_not_any_answer():
     assert clock.now == 60
 
 
+def test_with_nobody_there_it_is_started_once_more_and_only_once():
+    new, clock, asked = "b" * 40, _Clock(), []
+
+    def probe(url):
+        return "aaaaaaa-css" if clock.now < 6 else "bbbbbbb-css" if asked and clock.now > asked[0] + 8 else ""
+    assert watchdog.wait_for("u", new, 120, 2, probe=probe, clock=clock, sleep=clock.sleep, again=lambda: asked.append(clock.now))
+    assert len(asked) == 1 and 45 <= asked[0] - 4 <= 47           # counted from the old server's last answer
+    # One that answers, even with the old commit, is there: it is not started again. Nor is it twice.
+    clock, asked = _Clock(), []
+    assert not watchdog.wait_for("u", new, 120, 2, probe=lambda url: "aaaaaaa-css", clock=clock, sleep=clock.sleep, again=lambda: asked.append(1))
+    assert not asked
+    clock = _Clock()
+    assert not watchdog.wait_for("u", new, 120, 2, probe=lambda url: "", clock=clock, sleep=clock.sleep, again=lambda: asked.append(1))
+    assert asked == [1] and clock.now == 120
+
+
+def test_the_second_start_asks_the_task_and_never_stops_the_check(monkeypatch, capsys):
+    ran = Mock(return_value=Mock(returncode=0))
+    monkeypatch.setattr(watchdog.subprocess, "run", ran)
+    watchdog.start_again("Baton")
+    assert ran.call_args.args[0] == ["schtasks", "/Run", "/TN", "Baton"] and "started the task again (exit 0)" in capsys.readouterr().out
+    ran.side_effect = OSError("no scheduler")
+    watchdog.start_again("Baton")
+    assert "could not start the task again (OSError)" in capsys.readouterr().out
+    ran.reset_mock()
+    watchdog.start_again("Baton & calc")
+    ran.assert_not_called()
+
+
 def test_health_probe_reads_the_build_header():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):

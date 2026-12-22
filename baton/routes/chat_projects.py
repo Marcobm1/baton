@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from .. import own_settings, project_sources, projects, workbench
 from ..agents import AGENTS
 from ..chat_rules import levels_for
+from ..mcp_servers import McpError
 from ..projects import ProjectError
 from ..pulls import PullError
 from ..workbench import WorkbenchError
@@ -348,6 +349,10 @@ def _rekey(ctx: AppContext, old: str, new: str) -> None:
         if (getattr(chat, "folder_key", "") or getattr(chat, "_notes_folder", ("",))[0]) == old:
             ctx.agent_chats.close(chat.id)
     projects.rekey(ctx.settings.data_dir, ctx.notes, old, new)
+    try:
+        ctx.mcp.rekey(old, new)
+    except McpError as exc:
+        _log.warning("The MCP servers of a project that is on GitHub now keep its old name (%s)", exc.key)
     ctx.runner.repos.forget()
 
 

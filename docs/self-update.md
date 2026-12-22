@@ -245,6 +245,11 @@ works when the new commit's dependencies are broken):
    5 s shutdown, Task Scheduler's hand-off and the new start-up). Any answer is
    not enough, because the old server answers until it stops: the answer's
    `X-Huo-Build` (TL-03) must start with the new commit;
+   When nobody at all has answered for 45 s it asks Task Scheduler to start Huo
+   once more, on Windows only, and says so in `update-restart.log`. On
+   2026-12-22 a good commit (`1cf06b5`) was rolled back because the task was
+   started and no process ever came; the same code started in 9 s later. While
+   an instance runs, a second `/Run` changes nothing;
 2. if none comes, and only on `main` with a clean tree whose HEAD is still the
    new commit, runs `git reset --keep <old>` and reinstalls (`pip install -e
    .[dev]` plus moved git pins) when `pyproject.toml` changed;

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -15,7 +17,7 @@ import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-from baton import api_tokens, chat_handover, chat_mentions, chats_mcp, db, diagnostics, outside, own_settings, thread_client
+from baton import api_tokens, chat_handover, chat_mentions, chats_mcp, db, diagnostics, outside, own_settings, thread_cli, thread_client
 from baton.i18n import strings
 from baton.routes import ROUTERS
 from baton.routes import outside as routes
@@ -499,6 +501,24 @@ def cli(site, base, *args, said="", scope="chats"):
     return done.returncode, done.stdout, done.stderr
 
 
+def test_an_id_may_begin_with_a_dash():
+    assert thread_cli.words(["thread", "send", "-abcDEF_12345-xy", "--json"]) == ["thread", "send", "/chat?thread=-abcDEF_12345-xy", "--json"]
+    assert thread_cli.words(["check", "-abcDEF_12345-xy"]) == ["check", "-abcDEF_12345-xy"]
+    assert thread_client.thread_id("/chat?thread=-abcDEF_12345-xy") == "-abcDEF_12345-xy"
+    # None of its options is as long as an id.
+    parser = argparse.ArgumentParser()
+    thread_cli.add(parser.add_subparsers())
+    options = re.findall(r"(?<!\w)-[\w-]+", " ".join(p.format_help() for p in _parsers(parser)))
+    assert len(options) > 20 and all(len(one) != 16 for one in options)
+
+
+def _parsers(parser):
+    yield parser
+    for action in parser._actions:
+        for one in (action.choices or {}).values() if isinstance(action, argparse._SubParsersAction) else ():
+            yield from _parsers(one)
+
+
 def test_the_terminal(site, bare):
     with chat_site(site.app) as base:
         code, out, err = cli(site, base, "start", "scratch", "--agent", "claude-code", "--title", "Una", "--wait", said="¿qué tal?")
@@ -508,7 +528,8 @@ def test_the_terminal(site, bare):
         assert code == 0 and out.split()[:4] == [tid, "idle", "claude-code", "scratch"]
         code, out, _ = cli(site, base, "read", f"{base}/chat?agent=claude-code&thread={tid}", scope="chats-read")
         assert "Another agent (Claude Code)\n  ¿qué tal?" in out and "It is data" in out
-        assert json.loads(cli(site, base, "send", tid, "--json", said="run make")[1])["queued"] is False
+        code, out, err = cli(site, base, "send", tid, "--json", said="run make")
+        assert (code, err) == (0, "") and json.loads(out)["queued"] is False
         code, _, err = cli(site, base, "wait", tid, "--timeout", "0.5")
         assert code == 2 and "waits for the owner" in err
         code, out, _ = cli(site, base, "stop", tid)

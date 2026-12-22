@@ -1072,6 +1072,12 @@
       });
       meta.appendChild(seen);
       sentHere.push({ box: box, saved: saved, files: files });
+      if (window.HuoPromptLink && textShown) {                   // HX-88
+        var share = BC.answerAction("link", T.ans.prompt_link);
+        share.setAttribute("data-msg-link", "");
+        share.addEventListener("click", function () { window.BatonNotify.copyAndTell(window.HuoPromptLink(textShown)); });
+        meta.appendChild(share);
+      }
       var two = BC.answerAction("columns", T.cmp_btn);
       two.setAttribute("data-msg-compare", "");
       two.addEventListener("click", function () {
@@ -2083,10 +2089,36 @@
   function finishCurrent() {
     if (current) { current.final = true; paint(current); }
   }
+  // HX-88: what he slips into a turn waits until the agent reads it, and the page says so.
+  var cutForNext = false;
+  function readOne() {
+    var state = log.querySelector(".msg-unread");
+    if (state) state.remove();
+    return !!state;
+  }
+  // His message is in the conversation at once, before its agent has started. The real one takes its place.
+  var sendingBox = null, sendingFrom = null;
+  function sending(words) {
+    clearTimeout(sendingFrom);
+    if (sendingBox) { sendingBox.remove(); sendingBox = null; }
+    root.classList.toggle("is-sending", !!words);
+    if (!words) return;
+    var mine = view;
+    sendingFrom = setTimeout(function () {                     // most go in less than this, and it would only blink
+      if (mine !== view || !root.classList.contains("is-sending")) return;
+      sendingBox = el("article", "msg msg-user is-sending");
+      sendingBox.append(el("div", "msg-body", words), el("span", "msg-state", T.ans.sending));
+      add(sendingBox);
+      scroller.sent(sendingBox);
+    }, 250);
+  }
   var compactNote = null;
   function handle(ev) {
     after = ev.seq + 1;
+    if (ev.type === "taken") { readOne(); return; }
+    if (ev.type === "cutting") { cutForNext = true; return; }
     if (ev.type === "user") {
+      sending();
       dropLiveFork();
       stopCurrentThink(); finishCurrent(); current = null; toolsView.resetGroup(); refused = false;
       toolsView.finishTurn(0);   // a turn that never reported "done" still folds
@@ -2102,6 +2134,7 @@
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
       var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by, ev.sched);
+      if (ev.unread) sentBox.insertBefore(el("span", "msg-state msg-unread", T.ans.unread), sentBox.querySelector(".msg-meta"));
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;
@@ -2168,7 +2201,7 @@
     } else if (ev.type === "asks") {
       asks.set(ev); return;
     } else if (ev.type === "notice") {
-      note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || "").replace("{reason}", ev.reason || "?"));
+      note("muted small", (T[ev.key] || ev.key).replace(/\{(\w+)\}/g, (all, name) => ev[name] || (name === "reason" ? "?" : "")));
     } else if (ev.type === "resend") {
       if (limitCard) { limitCard.settle(ev.state); if (ev.state !== "scheduled" && ev.state !== "cancelled") limitCard = null; }
       return;
@@ -2185,6 +2218,7 @@
       }
     } else if (ev.type === "done") {
       stopCurrentThink();
+      while (readOne()) { /* the turn is over: what it had not read goes in the next */ }
       finishCurrent();
       folderMoved(200);
       // TL-20: this answer refreshed the prompt cache; it lives `cache_ttl` from now.
@@ -2203,8 +2237,9 @@
       var began = toolsView.turnStart();
       toolsView.finishTurn(began && ev.ts ? ev.ts * 1000 - began : 0);
       if (ev.reason !== "end_turn" && ev.reason !== "completed" && !(ev.reason === "cancelled" && refused)) {
-        note("muted small", ev.reason === "cancelled" ? T.stopped : T.done_reason.replace("{reason}", ev.reason));
+        note("muted small", ev.reason === "cancelled" ? (cutForNext ? T.ans.cut_next : T.stopped) : T.done_reason.replace("{reason}", ev.reason));
       }
+      cutForNext = false;
       setStatus("");
       sidebar.refresh(threadId);
     } else if (ev.type === "worker_request") {
@@ -2376,6 +2411,7 @@
     if (!over && offerCompact(content, imgs, docs, files)) return;
     closeChoice();
     setBusy(true);
+    sending(text.value.trim() || " ");
     try {
       if (over) await startOver();
       await ensureChat();
@@ -2403,6 +2439,7 @@
       listen();
       if (next) startAnother();
     } catch (e) {
+      sending();
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
       if (waits(e, how)) { setBusy(false); return; }
@@ -2535,6 +2572,8 @@
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+    // What a link or another app brings starts a conversation: it does not go into the last one (HX-85).
+    if (boot.linked_prompt || boot.shared) saved = null;
     // The draft belongs to the resumed conversation if there is one, else to a new chat.
     if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {

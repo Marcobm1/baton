@@ -1311,8 +1311,9 @@ SOFTWARE.
         lastThreads = threads || [];
         return;
       }
-      // Not under his finger: the list waits for the menu of one of its rows to close.
-      held = window.HuoMenu && window.HuoMenu.of(listEl) ? threads || [] : null;
+      // Not under his finger: the list waits for the menu of one of its rows to close, or for the row he
+      // moves aside to be back in its place (HX-82).
+      held = window.HuoMenu && window.HuoMenu.of(listEl) || listEl.querySelector(".is-swiping") ? threads || [] : null;
       if (held) return;
       draw(threads);
       drawnAs = now;
@@ -1320,8 +1321,10 @@ SOFTWARE.
       markToggle();
     }
     var held = null;
-    document.addEventListener("huo:menu-closed", function () {
-      if (held && !listEl.querySelector(".rename-input")) render(held);
+    ["huo:menu-closed", "huo:row-still"].forEach(function (name) {
+      document.addEventListener(name, function () {
+        if (held && !listEl.querySelector(".rename-input")) render(held);
+      });
     });
     function draw(threads) {
       listEl.innerHTML = "";
@@ -1529,6 +1532,10 @@ SOFTWARE.
             { text: T.copy_menu || "Copy", icon: "copy", items: [
               { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
               branch ? { text: (T.copy_branch || "Its branch") + ": " + branch, icon: "branch", run: say(branch) } : null,
+              th.folder_key ? { text: T.ans.copy_path, icon: "folder", run: function () {           // HX-88
+                fetch("/api/workbench/path?" + new URLSearchParams({ folder: th.folder_key }), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.path; }); })
+                  .then(function (path) { window.BatonNotify.copyAndTell(path); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+              } } : null,
               { text: T.copy_all || "What was said, in Markdown", icon: "file", run: function () {
                 fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/document", { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.text; }); })
                   .then(function (text) { window.BatonNotify.copyAndTell(text); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
@@ -2065,7 +2072,7 @@ SOFTWARE.
     if (!btn || !input || !bar) {
       return { list: function () { return []; }, docs: function () { return []; }, files: function () { return []; }, busy: function () { return false; },
         clear: function () {}, addText: function () { return false; }, addPicture: function () {}, addChat: function () { return false; },
-        addNote: function () { return false; }, words: function (typed) { return typed; },
+        addNote: function () { return false; }, add: function () {}, words: function (typed) { return typed; },
         setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
     }
     function changed() { if (opts.onChange) opts.onChange(); }
@@ -2151,32 +2158,47 @@ SOFTWARE.
         img.alt = "";
         open.appendChild(img);
         chip.appendChild(open);
-      } else chip.appendChild(icon(one.kind === "web-log" ? "console" : "point"));
-      var said = el(one.text ? "button" : "span", "attach-note-words");
+      } else chip.appendChild(icon(one.icon || (one.kind === "web-log" ? "console" : "point")));
+      var said = el(one.text || one.go ? "button" : "span", "attach-note-words");
       said.appendChild(el("span", "attach-doc-name", one.text || one.title));
       said.appendChild(el("span", "attach-doc-meta", one.text ? one.title + " · " + one.about : one.about));
-      if (one.text) {
-        said.type = "button";
-        said.title = one.text;
-        said.addEventListener("click", function () {
-          var field = el("textarea", "attach-note-edit");
-          field.rows = 2;
-          field.value = one.text;
-          field.setAttribute("aria-label", one.title);
-          function done(keep) { if (!field.isConnected) return; if (keep && field.value.trim()) one.text = field.value.trim(); renderBar(); changed(); }
-          field.addEventListener("blur", function () { done(true); });
-          field.addEventListener("keydown", function (ev) {
-            if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
-            ev.preventDefault();
-            ev.stopPropagation();
-            done(ev.key === "Enter");
-            textarea.focus();
-          });
-          said.replaceWith(field);
-          field.focus();
+      var pen = null;
+      function write() {
+        var field = el("textarea", "attach-note-edit");
+        field.rows = 2;
+        field.value = one.text;
+        field.setAttribute("aria-label", one.edit ? T.ans.cite_say : one.title);
+        if (one.edit) field.placeholder = T.ans.cite_say + "…";
+        function done(keep) { if (!field.isConnected) return; if (keep && (field.value.trim() || one.edit)) one.text = field.value.trim(); renderBar(); changed(); }
+        field.addEventListener("blur", function () { done(true); });
+        field.addEventListener("keydown", function (ev) {
+          if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          done(ev.key === "Enter");
+          textarea.focus();
         });
+        said.replaceWith(field);
+        if (pen) pen.hidden = true;
+        field.focus();
+      }
+      if (one.text || one.go) {
+        said.type = "button";
+        said.title = one.go ? one.about : one.text;
+        said.addEventListener("click", one.go || write);
       }
       chip.appendChild(said);
+      if (one.edit) {             // HX-88
+        pen = el("button", "attach-note-pen");
+        pen.type = "button";
+        pen.setAttribute("aria-label", T.ans.cite_say);
+        pen.title = T.ans.cite_say;
+        pen.appendChild(icon("edit"));
+        pen.addEventListener("click", write);
+        chip.appendChild(pen);
+        chip.classList.add("has-pen");
+        if (one.fresh !== false) { one.fresh = false; setTimeout(write); }        // what he says of it comes next
+      }
       var rm = el("button", "attach-rm");
       rm.type = "button";
       rm.setAttribute("aria-label", T.remove || "Remove");
@@ -2383,6 +2405,7 @@ SOFTWARE.
       if (link) ev.dataTransfer.setData("text/x-huo-title", (link.querySelector("[data-title], .thread-title, .trow-title") || link).textContent.trim().slice(0, 120));
     });
     return {
+      add: addFiles,            // HX-85: what another app shared
       addChat: addChat,
       // A picture made on the page (marked in the viewer, the web view's camera).
       addPicture: function (url) {
@@ -3229,12 +3252,12 @@ SOFTWARE.
   var FOLD_CHARS = 900, FOLD_LINES = 12;
   // HX-70: in one of his messages, what was read from a page is one line that opens.
   function foldNotes(body, plain) {
-    var said = /```(web-note|web-log)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
+    var said = /```(web-note|web-log|cite)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
     while ((found = said.exec(plain))) {
       var before = plain.slice(at, found.index).trim(), lines = found[2].split("\n"), box = el("details", "msg-note"), head = el("summary");
       if (before) { parts.appendChild(el("span", "msg-note-said", before)); rest += before + "\n"; }
-      head.appendChild(icon(found[1] === "web-log" ? "console" : "point"));
-      var where = (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
+      head.appendChild(icon({ "web-log": "console", cite: "quote" }[found[1]] || "point"));
+      var where = found[1] === "cite" ? lines.join(" ") : (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
       head.appendChild(el("span", "", where));
       box.appendChild(head);
       box.appendChild(el("pre", "", found[2]));
@@ -4703,16 +4726,19 @@ SOFTWARE.
   var wanted = params.get("agent") || (params.get("model") ? "local" : "") || (params.get("thread") ? sw.value : "");
   try {
     var last = localStorage.getItem("baton-chat-agent"), boot = JSON.parse((document.getElementById("chat-bootstrap") || {}).textContent || "{}");
-    // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one; and a
-    // link to a folder keeps its folder.
-    if (!wanted && !boot.chosen_here && last && last !== sw.value) {
-      location.replace("/chat?agent=" + encodeURIComponent(last) + (params.get("folder") ? "&folder=" + encodeURIComponent(params.get("folder")) : ""));
+    // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one.
+    // The rest of the address goes along: a message that a link brings was lost here. What another app shares is
+    // given once, so that page stays (HX-85).
+    if (!wanted && !boot.chosen_here && !boot.shared && last && last !== sw.value) {
+      params.set("agent", last);
+      location.replace("/chat?" + params);
       return;
     }
     localStorage.setItem("baton-chat-agent", sw.value);
   } catch (e) {}
   sw.addEventListener("change", function () {
     try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) {}
-    location.href = "/chat?agent=" + encodeURIComponent(sw.value);
+    // What another app shared goes along while nobody has taken it (HX-85).
+    location.href = "/chat?agent=" + encodeURIComponent(sw.value) + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");
   });
 })();

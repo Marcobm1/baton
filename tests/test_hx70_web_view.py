@@ -154,7 +154,7 @@ def test_he_goes_out_and_the_agent_stays_behind(opened, tmp_path, monkeypatch):
     page.act({"do": "trust"})
     look.until(lambda w: w.data["title"] == "Shop" and not w.data["loading"])
     assert page._trusts
-    opened.js(f"location.href = '{away}other'")
+    opened.js(f"setTimeout(() => {{ location.href = '{away}other' }})")
     look.until(lambda w: w.data["url"] == away + "other" and w.data["title"] == "other" and not w.data["loading"])
     assert page._trusts is False                                               # a certificate made at home is for home
     with pytest.raises(WebError, match="web_input"):
@@ -169,7 +169,7 @@ def test_he_goes_out_and_the_agent_stays_behind(opened, tmp_path, monkeypatch):
     page.driver = SimpleNamespace(said={}, over=lambda: told.append(True))
     with pytest.raises(WebError, match="web_outside"):
         page.go(away + "third")
-    opened.js("history.back()")
+    opened.js("setTimeout(() => history.back())")                              # the answer is given before the page goes
     look.until(lambda w: w.data["agent"] is None or w.data["tell"])
     assert page.driver is None or page.url == opened.home                      # out of the browser's memory, or asked for and refused
     page.driver, told[:] = SimpleNamespace(said={}, over=lambda: told.append(True)), []
@@ -248,6 +248,7 @@ def test_its_console_and_failed_requests_without_the_password(opened):
 def test_light_or_dark_a_clean_start_and_apart_from_the_others(opened):
     page, js = opened.page, opened.js
     dark = "matchMedia('(prefers-color-scheme: dark)').matches"
+    page.dress("light")                                                           # by itself it is as this computer is
     assert js(dark) is False
     page.dress("dark")
     assert js(dark) is True

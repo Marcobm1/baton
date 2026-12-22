@@ -21,6 +21,7 @@ class Setting:
     least: int = 0                        # a whole number between the two
     most: int = 0
     group: str = "chats"
+    long: int = 0                         # or words of his, this long at most
 
     def read(self, raw: str) -> Any:
         """The value behind what is kept or sent, or ValueError."""
@@ -32,6 +33,8 @@ class Setting:
             if raw not in self.options:
                 raise ValueError(raw)
             return raw
+        if self.long:
+            return " ".join(raw.split())[:self.long]
         number = int(raw)
         if not self.least <= number <= self.most:
             raise ValueError(raw)
@@ -58,6 +61,12 @@ SETTINGS: dict[str, Setting] = {
     "outside": Setting(False, group="outside"),
     "outside_mode": Setting("each", ("each", "same", "full"), group="outside"),
     "outside_hour": Setting(6, least=1, most=30, group="outside"),
+    # HX-64: dictation (`voice.py`): the language he speaks, his own words, the model and where it runs.
+    "voice_on": Setting(True, group="voice"),
+    "voice_language": Setting("auto", ("auto", "es", "en", "fr", "de", "it", "pt", "ja", "zh", "ko", "nl", "ru", "ar"), group="voice"),
+    "voice_words": Setting("", long=1000, group="voice"),
+    "voice_where": Setting("auto", ("auto", "card", "cpu"), group="voice"),
+    "voice_model": Setting("small", ("small", "large"), group="voice-model"),
     # HX-71: what "+" opens in the terminal; chosen in its menu, which lists the ones this computer has.
     "terminal_shell": Setting("first", ("first", "pwsh", "powershell", "cmd", "gitbash", "bash", "zsh", "fish", "sh", "own"), group="terminal"),
 }

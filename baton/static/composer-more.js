@@ -243,7 +243,10 @@
 
   // ------------------------------------------------------------------ a link that brings a message
   // Into a conversation that already has a draft, it asks first.
+  // HX-85: or the kept message that he sent here from another one. Read now: opening a conversation cleans the address.
+  const brought = /^#take=([a-f0-9]{16})$/.exec(location.hash)?.[1];
   function linked(boot, note) {
+    if (brought) { take(brought); return; }
     if (!boot.linked_prompt) return;
     const line = document.createElement("p");
     line.className = "small muted linked-prompt-note";

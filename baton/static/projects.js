@@ -39,14 +39,21 @@ async function call(path, what) {
   if (!response.ok) throw Object.assign(new Error(typeof got.detail === "string" ? got.detail : t("failed")), {data: got});
   return got;
 }
-async function words() {
-  if (T) return;
+let styled = null;
+// The look of a dialog like this one, once for the page. The MCP servers (HX-69) are written in another of them.
+function look() {
+  if (styled) return styled;
   const sheet = make("link");
   sheet.rel = "stylesheet";
   sheet.href = new URL("projects.css" + here.search, here).href;
-  const styled = new Promise(done => { sheet.onload = sheet.onerror = done; });
+  styled = new Promise(done => { sheet.onload = sheet.onerror = done; });
   document.head.append(sheet);
-  const [got] = await Promise.all([fetch(AT + "/words" + here.search).then(r => r.json()), styled]);
+  return styled;
+}
+export {make, press, field, input, problem, look};
+async function words() {
+  if (T) return;
+  const [got] = await Promise.all([fetch(AT + "/words" + here.search).then(r => r.json()), look()]);
   T = got;
 }
 async function load() { data = await call(AT); data.projects.forEach(dress); }

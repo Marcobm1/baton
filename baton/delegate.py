@@ -26,7 +26,7 @@ import sys
 
 from .ping import _NO_WINDOW, agent_env
 from .ranking import cli_ranking
-from .agents import ALWAYS_DENIED, OPENCODE_CONFIG, READ_RULES, _rule, find_opencode, opencode_models
+from .agents import ALWAYS_DENIED, OPENCODE_CONFIG, OPENCODE_ENV, READ_RULES, _rule, find_opencode, opencode_models
 
 WEB_RULES = [_rule("webfetch", "allow"), _rule("websearch", "allow")]
 
@@ -65,7 +65,7 @@ def run(model: str, prompt: str, cwd: str, write: bool = False, timeout: int = 9
     ranking = cli_ranking()
     job = ranking.start(model, kind, prompt)
     print(f"Delegation #{job} (baton rate {job} --help)", file=sys.stderr, flush=True)
-    env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config(web))
+    env |= {"OPENCODE_CONFIG_CONTENT": json.dumps(config(web)), **OPENCODE_ENV}
     try:
         # stdin closed: OpenCode would otherwise wait for more input.
         p = subprocess.run(command(exe, model, prompt, write), cwd=cwd, env=env,

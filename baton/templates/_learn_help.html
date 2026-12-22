@@ -1,0 +1,17 @@
+{#- LE-24: what he asked the helper about this part and what it said, oldest first. Needs
+    helper (routes/learn.py, _help_panel). The page draws it once and static/learn-help.js
+    puts it again after each question. A quote is a link to its section: the server found
+    it there, letter by letter; an explanation without one says so. -#}
+{% for x in helper.exchanges %}
+<article class="learn-help-item" id="help-{{ x.id }}" tabindex="-1">
+  <div class="learn-help-asked">
+    {% if x.picked %}<blockquote>{{ x.picked|truncate(220) }}</blockquote>{% endif %}
+    <p>{{ x.question }}</p>
+  </div>
+  {% if x.kind != 'explained' %}<p class="learn-help-label is-{{ x.kind }}">{{ t['learn_help_' ~ x.kind] }}</p>{% endif %}
+  <div class="learn-prose">{{ helper.render.markdown(x.answer) }}</div>
+  {% if x.quote %}<p class="learn-help-quote"><span>{{ t.learn_help_quote }}</span> <a href="#{{ x.quote_at or 'learn-part-top' }}" data-learn-help-quote>{{ x.quote|replace('**', '')|replace('`', '') }}</a></p>
+  {% elif x.kind == 'explained' %}<p class="learn-help-quote is-none">{{ t.learn_help_no_quote }}</p>{% endif %}
+  {% if x.ask %}<p class="learn-help-ask"><strong>{{ t.learn_help_ask }}</strong> {{ helper.render.inline(x.ask) }}</p>{% endif %}
+</article>
+{% endfor %}

@@ -21,6 +21,7 @@ With `--gemini` it acts like `agy acp` instead: Gemini models, the effort as
 `thought_level`, agy's modes (starting in "auto", so Baton must pick
 "default") and token usage in each `session/prompt` answer.
 """
+import fnmatch
 import json
 import os
 import re
@@ -52,6 +53,7 @@ else:
     EFFORT, EFFORTS = "effort", ["none", "low", "high", "default"]
     state = {"model": "opencode-go/glm-5.3", "mode": "build", EFFORT: "default"}
 history = []
+given = []          # the MCP servers it was opened with
 next_id = [1000]
 context = {"used": 0, "size": 10000}
 hints = []        # one entry per message that carried <huo-steps>
@@ -181,6 +183,17 @@ def prompt(sid, text):
             update(sid, sessionUpdate="tool_call_update", toolCallId=tid, status="failed",
                    rawOutput={"output": f"permission {choice}"})
             say(sid, f"Not written ({choice}).")
+    elif text == "servers?":
+        say(sid, json.dumps(given))
+    elif words[0] == "tool":
+        # HX-69: OpenCode calls it <server>_<tool>, and Baton's rules say what it does with it; agy always asks.
+        name = f"{words[1]}_{words[2]}"
+        rules = [r["effect"] for r in (full_agent if state["mode"] == "baton-chat-full" else agent).get("permissions", []) if fnmatch.fnmatchcase(name, r["action"])]
+        call = {"toolCallId": f"t-tool-{len(history)}", "title": f"Run mcp_{name}?" if GEMINI else name, "kind": "execute" if GEMINI else "other", "status": "pending",
+                "rawInput": {"command": "pytest", "title": "x"}}
+        effect = "ask" if GEMINI else rules[-1] if rules else "deny"
+        choice = "once" if effect == "allow" else "deny" if effect == "deny" or not any(s["name"] == words[1] for s in given) else ask(sid, call)
+        say(sid, "Used." if choice == "once" else f"Not used ({choice}).")
     elif words[0] == "run":
         cmd = text[4:]
         call = {"toolCallId": "t-run", "title": cmd, "kind": "execute", "status": "pending",
@@ -238,9 +251,14 @@ for line in sys.stdin:
     msg = json.loads(line)
     method, params, rid = msg.get("method"), msg.get("params") or {}, msg.get("id")
     if method == "initialize":
-        send({"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": 1, "agentCapabilities": {}}})
+        send({"jsonrpc": "2.0", "id": rid, "result": {"protocolVersion": 1, "agentCapabilities": {
+            "mcpCapabilities": {"http": True}} if not GEMINI and "--no-addresses" not in sys.argv else {}}})
     elif method == "session/new":
         assert Path(params["cwd"]) == CWD, (params["cwd"], CWD)
+        given[:] = params["mcpServers"]
+        if any(s["name"] == "refused" or "--no-addresses" in sys.argv and s.get("type") == "http" for s in given):       # HX-69
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": f"invalid params: {given}"}})
+            continue
         send({"jsonrpc": "2.0", "id": rid, "result": {"sessionId": sid, "configOptions": options()}})
         update(sid, sessionUpdate="available_commands_update", availableCommands=[
             {"name": "goal", "description": "Run until the goal is met"},

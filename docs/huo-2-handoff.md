@@ -1142,6 +1142,49 @@ Read [chat-projects.md](chat-projects.md).
 - Not tried on Windows: a clone cancelled half way, and the login of Git Credential Manager in a clone of a private repository.
 - Tests: `tests/test_hx68_projects.py`; "github.com" there is a folder of the disk.
 
+## HX-85 | Share files and pictures from another app to a chat or a task
+
+- The browser sends a share by itself, without Huo's token. So the service worker takes the form and Huo never sees it; the page asks the worker and attaches
+  the files as if he had chosen them. The alternative, a route that stores uploads without a token, was not worth its risk.
+- In memory only: the rule that the worker stores nothing stays. The cost: after a few minutes, or if the browser stops the worker, he shares again.
+- Another conversation is picked in the list itself (its search, groups and projects are there already), not in a second list.
+- Fixed on the way: `/chat?prompt=…` went into the last open conversation, and without `agent` it was lost in the hop to the last agent used.
+- Left out: files into a task (a task takes only words), and iOS, where a web app cannot be in the share sheet.
+- Not tried on his phone: the share sheet itself. The form it sends is what the test sends.
+
+## HX-64 | Dictation, with the voice turned into text on this computer
+
+- llama.cpp's own server writes down speech, and he has it for the local models: no other program to install, trust or keep up to date.
+- The models are pinned (commit, size, SHA-256) and come at his press. Tried for real: the download from Hugging Face and the 0.6B with llama.cpp of 22/12, on a processor.
+- The server lives five minutes after the last word, has its own port and its own key for each run, and uses the graphics card only when it fits beside what is there.
+- The recording is never on the disk. When something fails, the page still has it and offers to try again.
+- Left out: the recording itself to a model, services on the internet with keys, going over the text with another model, and writing while he speaks.
+
+## HX-69 | One list of MCP servers for every agent
+
+**How it works.** `/settings#mcp` keeps one list (`mcp-servers.json` in the data folder, 0600, outside the database). A server is a program of
+this computer or an http(s) address, with its agents, its projects and a switch. When a conversation opens, `mcp_servers.give` decides which it
+gets and each agent takes them its own way, always through its standard input: Claude Code by `mcp_set_servers`, Codex by the `config` of
+`thread/start|resume|fork`, the ACP agents by `session/new`. A task of Claude Code or Codex reads a private file that goes when it ends. His own
+config files and terminals are never touched. The whole of it is in `docs/mcp-servers.md`; the risks, in `docs/security.md`.
+
+**Decisions.**
+- *They ask in every mode that asks.* Claude Code would accept a rule of the repository that allows a server's tools, so Huo adds an `ask` rule
+  for each server, which wins. Codex is told `prompt`, and its question arrives as an `mcpServer/elicitation/request`. OpenCode gets an `ask` rule.
+- *One switch, off, for where nobody is asked*: the tasks and the conversations with All permissions. Two switches would be the same question twice.
+- *In a container only https addresses work*, and their site is let through for that conversation. A program is not there: the page says so and
+  the conversation has a notice.
+- *No value comes back to the page*, so there is no "secret" box to tick. A name in `${NAME}` is shown, since it is not the value. If an
+  address moves to another site, its saved headers are dropped, or they would be sent there.
+- *Keys of Anthropic, OpenAI and Google AI are refused*, by their shape and by the name of the variable.
+- *A server that fails is a notice.* Claude Code's first message waits for them up to 25 s; the others do not wait.
+
+**Checked with the real Claude Code** (2.1.355, no network, an invented API). Codex, OpenCode and Gemini only against their published schema and
+the fake ones of the tests: the first real conversation of each with a server is worth a look.
+
+**Left out.** Signing in to a server with OAuth (it is said when one asks), SSE, MCP Apps, a marketplace, T3 Code's gateway that starts servers on
+demand and its list of tools per conversation, and the servers in the tasks of OpenCode and Gemini.
+
 ## HX-79 | Scheduled: messages to a conversation, every so often, once, and when another program calls
 
 Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
@@ -1165,6 +1208,39 @@ Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
 - **Not tried:** a real sender of webhooks, real agents, Windows with Tailscale, a real phone. A very short answer in an open, idle page shows only at the next
   load (it was so in HX-78).
 - Tests: `tests/test_hx79_scheduled.py`.
+
+## HX-84 | A window or the screen in the message, with /capture
+
+- The browser asks him what to show each time. Huo takes one frame, ends the capture at once and gives the picture to the message as if he had pasted it, so the
+  same limits hold. Tried here with a real screen and a real tab in Chromium.
+- *Offered only where it works:* a phone, or Huo opened by http from another device, has no such thing in the browser, and the command is not in the list.
+- **Left out:** the shortcut that works outside Huo and the text of the window (T3 Code has a desktop program for them; in Windows, `Win+Shift+S` and paste does the
+  first). The emulator of a phone beside the chat, because his computer has no Android tools. The link for a guest, because it needs his computer open to
+  the internet: that is his to decide.
+- Tests: `tests/test_hx84_capture.py`.
+
+## HX-87 | OpenCode opens without the plugins and servers of the folder
+
+- OpenCode 2.6.6 runs what `opencode.json` and `.opencode/` of a folder say as soon as it opens there, before any message (tried here without network). A folder can come
+  from anybody, so Huo starts it with `OPENCODE_DISABLE_PROJECT_CONFIG=1` everywhere: conversations, tasks, `baton delegate` and the containers.
+- That switch also leaves out the folder's `AGENTS.md`. A conversation gets it (or `CLAUDE.md`) with his first message, as one more piece of the Context tab; a task was already told to read it.
+- **The others, tried on the same day:** Claude Code had the same and more (`baton/claude_own.py`). Codex 0.179 runs nothing of a folder he has not trusted in Codex, and
+  Huo opens it in a way that does not trust it. Gemini (agy 1.6.2) ran nothing when it opened; what it does after a message was not tried.
+- Tests: `tests/test_hx87_opencode_folder.py`.
+
+## HX-88 | What he does with an answer, and how each message is
+
+- **Links.** With a mouse, each link of an answer has a menu: in the web view, in the browser, copy. From another
+  device a link to `localhost` opens in the web view, as those of the terminal did. A finger held on a link keeps the phone's own menu.
+- **Comment a part.** The bar over a selection has "Comment": the part goes in his message as one more note (the ones of the web view, HX-70), he writes what he says of it, and a
+  press on it goes back to where it was. For the agent it is a `cite` block under his words.
+- **Its Markdown** is in the menu of "Keep as a file". **Its folder** is in "Copy" of a conversation's menu. **Copy as a link** is under each message he sent.
+- **How his message is.** It is in the conversation as soon as he sends it, and the box keeps it until somebody has it (`sending()`). One slipped into a turn says that it waits
+  until Claude Code reads it (`taken`, from the echo it already gave); the others give no such sign, and nothing is said. A turn that ended because of "Send now" says so (`cutting`).
+- **Long outputs** keep their beginning and, more of it, their end (`_clip_output`): that is where a test says what failed. The box of an output grows by its corner.
+- **Left out:** loading older turns on demand (only what is seen is drawn since HX-16, and that was the slow part); T3 Code's card to link two computers, its messages between
+  threads and its templates, which Huo has no use for.
+- Tests: `tests/test_hx88_answers.py`.
 
 ## HX-80 | Workflows he writes
 

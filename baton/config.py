@@ -10,10 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
-def _load_dotenv(path: Path, only: str | None = None) -> bool:
-    """Minimal .env loader: KEY=VALUE lines; later lines in .env win, real env vars never overridden."""
-    if not path.is_file():
-        return False
+def read_dotenv(path: Path) -> dict[str, str]:
+    """What a .env file says now: KEY=VALUE lines, the last one of each name."""
     entries: dict[str, str] = {}
     for raw in path.read_text(encoding="utf-8-sig").splitlines():
         line = raw.strip()
@@ -25,11 +23,18 @@ def _load_dotenv(path: Path, only: str | None = None) -> bool:
             value = value[1:].split(value[0], 1)[0]
         elif " #" in value:
             value = value.split(" #", 1)[0].rstrip()
-        key = key.strip()
-        if key and (only is None or key == only):
+        if key := key.strip():
             entries[key] = value
-    for key, value in entries.items():
-        os.environ.setdefault(key, value)
+    return entries
+
+
+def _load_dotenv(path: Path, only: str | None = None) -> bool:
+    """Minimal .env loader: later lines in .env win, real env vars never overridden."""
+    if not path.is_file():
+        return False
+    for key, value in read_dotenv(path).items():
+        if only is None or key == only:
+            os.environ.setdefault(key, value)
     return True
 
 
@@ -131,6 +136,9 @@ class Settings:
     # local-AI work before merging (empty = the CLI's own default).
     review_claude_model: str = "opus"
     review_claude_effort: str = "medium"
+    # LE-24: model and effort of the helper on a part's page in Learn (empty model = no helper).
+    learn_help_model: str = "claude-sonnet-5-6"
+    learn_help_effort: str = "low"
     # Checklist prefix for owner-only actions in STATUS.md (e.g. "(Owner)").
     owner_tag: str = "(Owner)"
     # Scratch folder offered by the Agents chat next to the local repositories.
@@ -246,6 +254,8 @@ class Settings:
             max_parallel=max(1, int(os.environ.get("BATON_MAX_PARALLEL", "3") or 3)),
             review_claude_model=os.environ.get("BATON_REVIEW_CLAUDE_MODEL", "opus").strip(),
             review_claude_effort=os.environ.get("BATON_REVIEW_CLAUDE_EFFORT", "medium").strip().lower(),
+            learn_help_model=os.environ.get("BATON_LEARN_HELP_MODEL", "claude-sonnet-5-6").strip(),
+            learn_help_effort=os.environ.get("BATON_LEARN_HELP_EFFORT", "low").strip().lower(),
             owner_tag=normalize_owner_tag(os.environ.get("BATON_OWNER_TAG", "")),
             chat_scratch=os.environ.get("BATON_CHAT_SCRATCH", "").strip(),
             work_folders=parse_work_folders(os.environ.get("BATON_WORK_FOLDERS", "")),

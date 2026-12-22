@@ -381,6 +381,7 @@
               {% endif %}
               <div class="composer-right">
                 {% if is_agent %}<span class="cc-count" data-char-count hidden aria-live="polite"></span>{% endif %}
+                {% if voice.on %}<button type="button" class="voice-btn" data-voice="[data-chat-root] [data-text]" hidden></button>{% endif %}
                 <button type="submit" class="btn cc-send" data-send aria-label="{{ t.chat_send }}" title="{{ t.chat_send }}"><span class="cc-send-icon" aria-hidden="true">{{ icon('send') }}</span><span class="cc-send-text">{{ t.chat_send }}</span></button>
               </div>
             </div>
@@ -426,7 +427,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
@@ -437,6 +438,7 @@
     <script src="/static/chat-read.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-save.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-fresh.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-answers.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-hands.js?v={{ css_v }}" defer></script>
     <script src="/static/phone.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-swipe.js?v={{ css_v }}" defer></script>
@@ -462,11 +464,15 @@
     <script src="/static/chat-later.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
+    <script src="/static/capture.js?v={{ css_v }}" defer></script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if 'shared' in request.query_params %}<script id="shared-strings" type="application/json">{{ shared_strings|tojson }}</script>{% endif %}
     {% if is_agent and can_chat %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
+    {% if can_chat %}{% include "_voice.html" %}{% endif %}
+    {% if 'shared' in request.query_params %}<script src="/static/chat-shared.js?v={{ css_v }}" defer></script>{% endif %}
   </div>
   {% if is_agent and can_chat %}
   {# HX-20: the side panel. Empty until it is opened (static/workbench.js). #}

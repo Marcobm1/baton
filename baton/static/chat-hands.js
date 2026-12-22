@@ -31,6 +31,7 @@
     return b;
   }
   act("quote", say("Citar", "Quote"), function (one) { one.msg.querySelector("[data-msg-quote]").click(); });
+  if (window.HuoCite) act("edit", say("Comentar", "Comment"), function (one) { window.HuoCite(one.msg, one.text); });       // HX-88
   var asideBtn = root.querySelector("[data-ask-aside]");
   var ask = asideBtn && act("chat", say("Preguntar aparte", "Ask aside"), function (one) { document.dispatchEvent(new CustomEvent("huo:ask-aside", { detail: { text: one.text } })); });
   if (window.HuoRead) act("speaker", say("Leer", "Read"), function (one) { window.HuoRead.part(one.msg, one.range); });

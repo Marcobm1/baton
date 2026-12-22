@@ -25,12 +25,12 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-61 | What each subagent does, apart, with its own list | done |
 | HX-62 | Accept edits, Auto, and "allow in this conversation"; files in an answer to a question | done |
 | HX-63 | Visuals an agent writes, shown in a closed frame; maths | done |
-| HX-64 | Dictation, with the voice turned into text on this computer | |
+| HX-64 | Dictation, with the voice turned into text on this computer | done |
 | HX-65 | Branches: list, switch, create, start a copy from one; commits; any earlier turn; another base | done |
 | HX-66 | Pull requests and issues of every repository: diffs, reviews, comments, checks, merge method, close, draft | done |
 | HX-67 | Watch a pull request from a chat; open one in its own copy | done |
 | HX-68 | Projects from the page: add, clone, create, publish; own agent, model, mode and copy; pin, icon; keep them current | done |
-| HX-69 | One list of MCP servers for every agent | |
+| HX-69 | One list of MCP servers for every agent | done |
 | HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it | done |
 | HX-71 | Terminal: search, split, keys, shell | done |
 | HX-72 | Search inside the files of a project | done |
@@ -45,9 +45,19 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-81 | Change the shortcuts; F6 between areas; the missing keys | done |
 | HX-82 | Phone: swipe a row, send when the connection is back, screen on, vibration | done |
 | HX-83 | Reading aloud with a bar; `/clear` in the same chat; plans to a file; what is left of the tables | done |
-| HX-84 | A window of the PC captured into the message; emulator beside the chat; a guest link | |
-| HX-85 | Share files and pictures from another app to a chat or a task | |
+| HX-84 | A window of the PC captured into the message | done. The emulator beside the chat waits for Android tools on his computer, and the link for a guest, for him to decide: it opens his computer to the internet |
+| HX-85 | Share files and pictures from another app to a chat or a task | done |
 | HX-86 | What he attaches reaches an agent in its container (a mistake found on the way) | done |
+| HX-87 | What a folder brings for OpenCode does not run when it opens (a mistake found on the way) | done |
+| HX-88 | Answers: links to this computer in the web view, a menu on each link, tick a task list, the source of an answer, states of a message, long chats on demand | done |
+| HX-89 | Git: title, text and draft before the pull request, templates and rules for commits, stop a push, find in a diff, only code, the tree beside it, GitHub's own page | |
+| HX-90 | Copies and cleaning: their commands seen and tried again, wait for them, cleaning by what happened, logs, commands with key, icon and address | |
+| HX-91 | The list: put away with its pull request, sections, order and groups of his own, move a chat to a project, how loaded the computer is | |
+| HX-92 | The message box and goals: pause a goal, long texts, camera, skills and models by name inside a sentence, what a new agent is told of an old chat | |
+| HX-93 | Agents, devices and look: what is wrong with an agent and how to put it right, `baton doctor` and `baton status`, a device with less, language of each one, themes | |
+
+On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left
+out on purpose, and [148 are still missing or half there](t3code-parity/recount.md). HX-88 to HX-93 are those.
 
 ## Stays out, and why
 

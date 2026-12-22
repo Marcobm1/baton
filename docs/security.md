@@ -185,6 +185,7 @@ and only one shows Codex's plan (`baton/plan_mcp.py`).
   in it is run or followed.
 - Any further tool for agents (a "step for you" card, for example) is a new
   decision, because a tool that does something is a different risk.
+  The servers he adds himself are another matter: see "MCP servers" below (HX-69).
 
 ## Documents attached to a chat (CH-08, 2026-11-29)
 
@@ -269,3 +270,32 @@ hand over a harmful command. So:
 - A goal stops when a step is handed over, so nothing continues on its own
   past something only the owner can do.
 
+
+## MCP servers (HX-69, 2026-12-22)
+
+[mcp-servers.md](mcp-servers.md) says what they are and how each agent gets them. They change two things: programs he adds run on this
+computer as him, and Huo keeps keys of other services. What holds them:
+
+- **Only he adds one**, from the page and with its token. No file of a repository can: `.mcp.json` and the like are not read.
+  `agent-guard` refuses an agent that writes `~/.baton/mcp-servers.json`.
+- **Where the keys are.** In `mcp-servers.json` of the data folder, as they are, readable only by his user (`0600`; on Windows his
+  folder already is). Not in the database. This is the same protection `.env` has: a program that runs as him can read it. With `${NAME}`
+  the key stays in `.env` and the list has only its name.
+- **Never shown again.** The page gets that there is a value, not which. A saved value is sent only to the site it was written for: changing
+  the address to another one asks for it again.
+- **Never in a command line**, which every program of this computer can read, **nor in the agent's environment**, where any command it runs
+  finds it. A conversation's agent gets them through its standard input. A task's, in a file of `mcp-run/` with the same permissions, which
+  goes when the task ends (and at the next start, if the computer stopped). The headers of an address go to a task of Codex in its environment,
+  with the order to leave them empty for the commands it runs.
+- **A key in the arguments or in an address is refused** when it is recognised, with where to put it.
+- **Not in errors, logs or conversations**: what a server or an agent says about a failure goes through `Given.hide()`, which takes out the
+  values, and `secret_scrub`.
+- **No key of an AI provider.** What looks like one of Anthropic, OpenAI or Google's models is not saved, nor passed on when a variable has it.
+  Nor are Huo's own settings (`BATON_*`).
+- **The program is the one of this computer.** It starts in the conversation's folder, so its whole path is worked out before: a repository
+  cannot put an `npx` of its own in the way. A path that begins in the folder is refused.
+- **Found in your agents** reads their files, takes the servers and lets go of the rest. No value leaves `mcp_read.py`.
+
+**Not protected.** A server is not confined: a bad one can do anything he can. `npx` looks in the folder's own `node_modules` before the
+internet. An agent that wants the keys of its servers can find them, because it holds them. And a server with a key that writes (GitHub's, for
+example) can change things without passing by `agent-guard`, which looks at git: that is why its tools ask, and why where nothing asks it is out.

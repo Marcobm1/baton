@@ -143,7 +143,13 @@ def chat_server(tmp_path, monkeypatch):
             assert not worker.is_alive(), "Visual smoke test server did not shut down"
 
 
+# A button halfway through its fade has a contrast of its own; what counts is how it stays.
+AT_REST = """() => Promise.all(document.getAnimations()
+    .filter(a => Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => {})))"""
+
+
 def contrast_failures(page, state):
+    page.evaluate(AT_REST)
     buttons = page.locator(BUTTONS).evaluate_all(BUTTON_CONTRAST)
     assert buttons, f"No visible buttons in the {state} view"
     return [f"{state}: {b['label']!r} ({b['selector']}): {b['ratio']:.2f}:1"

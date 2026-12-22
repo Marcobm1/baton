@@ -802,6 +802,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                     headers = list(message.get("headers") or [])
                     headers.append((b"x-huo", b"1"))
                     headers.append((b"x-huo-build", _build))   # TL-03
+                    if not is_static:
+                        # GN-214: no other site may show Huo in a frame, where a press could be
+                        # stolen. An answer with a policy of its own (a Learn widget) keeps it.
+                        headers.append((b"x-frame-options", b"SAMEORIGIN"))
+                        if not any(h[0].lower() == b"content-security-policy" for h in headers):
+                            headers.append((b"content-security-policy", b"frame-ancestors 'self'"))
                     if is_static and message.get("status") == 200:
                         cc = b"public, max-age=31536000, immutable" if is_versioned else b"no-cache"
                         headers = [h for h in headers if h[0].lower() != b"cache-control"]

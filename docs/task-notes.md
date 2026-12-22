@@ -23,12 +23,6 @@ As GN-201 (docs/agent-guard.md#all-permissions-gn-201-2026-12-09), with Docker u
 `Marcobm1/pilot-sandbox`; off: example.com 403, PyPI 200, the model still answers (OpenCode through `--forward`); on: example.com 200.
 Also switch Open web on in a running chat (new container, line in the chat). Record the table in docs/agent-guard.md.
 
-## GN-214
-
-Huo sets no frame policy today (found in LE-05). Add `Content-Security-Policy: frame-ancestors 'self'` (and `X-Frame-Options: SAMEORIGIN`
-for old browsers) to every page in a `web.py` middleware, leaving the widget CSP of `learn_widgets` alone. Check: a test that pages carry it,
-the LE-05 browser tests still pass (the widget frame is same-site), and a page of another origin cannot frame `/`.
-
 ## GN-211
 
 With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,

@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: GN-214: another site can no longer show Huo in a frame
 - 2026-12-22: AO-15: the same task to two or three agents, a judge that did not run and does not know whose each is, and one press merges the one he picks
 - 2026-12-22: HX-35: a chat opens at its very end ([docs](docs/huo-2-handoff.md#hx-35--a-chat-opens-at-its-end)).
-- 2026-12-22: HX-08 done: Quotas says when each window runs out at this pace ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -63,9 +63,6 @@ links:
 ### Agent security (SE)
 - [ ] [GN-204] Live check GN-200 with Codex and OpenCode in All permissions (after: GN-201)
   [Checks](docs/task-notes.md#gn-204)
-  Recommended: claude-code, sonnet, medium
-- [ ] [GN-214] Forbid other sites from framing Huo
-  [Checks](docs/task-notes.md#gn-214)
   Recommended: claude-code, sonnet, medium
 - [ ] [GN-211] (Marco) Live check: inbox issue, Allow on Telegram, Claude Code in the sandbox, PR left open (after: GN-207)
   [Checks](docs/task-notes.md#gn-211)
@@ -147,9 +144,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): GN-214: `frame-ancestors 'self'` and `X-Frame-Options` on every page; a Learn widget keeps its own policy
 - 2026-12-22 (claude-code): AO-15: `baton/race.py`, `routes/race.py`, table `races`; merges stay his
 - 2026-12-22 (claude-code): HX-35: `createScroller` keeps the end while late cards arrive.
 - 2026-12-22 (claude-code): HX-08 done: `evidence.ahead`. Huo 2.0 has no open task but the live check (HX-34, Marco).
 - 2026-12-22 (claude-code): HX-08: `chat-saved.js`, timings with 500 chats and 3,000 tasks, `test_hx08_hidden_pages.py`.
 - 2026-12-22 (claude-code): HX-08: `provider_status.py`, `/api/providers/status`.
-- 2026-12-22 (claude-code): HX-08: `similar.py`, `/api/similar-tasks`, `tasks_apart`.

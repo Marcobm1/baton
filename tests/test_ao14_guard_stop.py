@@ -155,7 +155,7 @@ def _calls(record: Path) -> list[dict]:
 
 
 def _until(check, what):
-    for _ in range(600):
+    for _ in range(2400):       # a minute: on GitHub's Windows a run can take fifteen seconds to get there
         if check():
             return
         time.sleep(0.025)

@@ -128,6 +128,7 @@ class AppContext:
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
     race_judge: Any = None       # race.Judging (AO-15)
     recurring: Any = None        # recurring.RecurringTasks (TL-16): templates on Tasks > Recurring
+    flows: Any = None            # flow_runs.Flows (HX-80): the runs of his workflows
     continue_once: Once = field(default_factory=Once)   # HX-09: one new chat per press of Continue in
     provider_status: ProviderStatus = field(default_factory=ProviderStatus)     # HX-08
     observers: dict = field(default_factory=dict)     # HX-07: task id -> the observer reading its record now

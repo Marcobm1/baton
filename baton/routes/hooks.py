@@ -13,8 +13,8 @@ import logging
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .. import hooks
-from ..recurring import HOOK, NotYet, Refused, Said, Skip, Template
+from .. import flows, hooks
+from ..recurring import FLOW, HOOK, NotYet, Refused, Said, Skip, Template
 from .deps import CTX, AppContext
 
 _log = logging.getLogger(__name__)
@@ -83,9 +83,10 @@ async def called(request: Request, template_id: str, ctx: AppContext = CTX):
     return JSONResponse({"status": outcome, **({"reason": reason} if reason else {})}, status_code=status)
 
 
-def _take(ctx: AppContext, template: Template, call: hooks.Call) -> tuple[str, str, int]:
+def _take(ctx: AppContext, template: Template, call: hooks.Call, *, about: dict | None = None, his: bool = False) -> tuple[str, str, int]:
     """(what was done, why, the status of the answer) with one call of somebody who knows the secret. The answer
-    says it in a word: his conversations and his limits are not the caller's business."""
+    says it in a word: his conversations and his limits are not the caller's business. `about` and `his` (HX-80): it is
+    no call but an issue or a pull request that was opened, and whether he opened it."""
     svc, tid = ctx.recurring, template.id
     if svc.calls.known(tid, call.delivery):
         svc.calls.add(tid, hooks.AGAIN, "", call)
@@ -98,13 +99,15 @@ def _take(ctx: AppContext, template: Template, call: hooks.Call) -> tuple[str, s
         svc.calls.add(tid, hooks.REFUSED, "rt_call_hour", call)
         return hooks.REFUSED, "too_many", 429
     given, shown = hooks.fill(template.details, call)
-    if not shown.strip() and template.details.strip():
+    if template.kind != FLOW and not shown.strip() and template.details.strip():
         svc.calls.add(tid, hooks.REFUSED, "rt_call_empty", call)
         return hooks.REFUSED, "empty", 422
     # Written down before it starts: the same delivery that comes meanwhile is the same one.
     line = svc.calls.add(tid, hooks.ACCEPTED, "", call)
+    said = Said(given, shown, line) if template.kind != FLOW else Said(
+        "", "", line, flows.values_of(template.details, call, his=his), f"call:{call.delivery or line}", about or {})
     try:
-        svc.called(tid, Said(given, shown, line))
+        svc.called(tid, said)
     except Refused as exc:
         svc.calls.change(line, hooks.REFUSED, str(exc))
         return (hooks.REFUSED, "busy", 503) if isinstance(exc, NotYet) else (hooks.REFUSED, "off" if isinstance(exc, Skip) else "refused", 409)

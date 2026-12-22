@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-78: Claude Code, Codex or a script on this computer can list, read, start, answer, wait for and stop conversations, off until he turns it on ([docs](docs/outside-agents.md))
 - 2026-12-22: HX-77: Settings → Access and security: each signed-in device with its name and last use, signed out by itself; a QR code to add a phone without the key; and the address the others use, asked to Tailscale.
 - 2026-12-22: HX-81: Settings → Keyboard shortcuts: press one and then the new keys; new ones for pinning, archiving, renaming, effort, tabs and the first nine; F6 between areas; Enter can start a line.
 - 2026-12-22: HX-82: A message sent with no connection goes by itself when it is back, and never twice; a conversation is archived or pinned with a swipe; the screen can stay on while an agent works; a short vibration when it ends or needs him
@@ -1127,6 +1128,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
 - 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
 - 2026-12-22 (claude-code): HX-78: `baton thread`, `baton mcp`, `outside.py`, `routes/outside.py`, tokens with a scope of their own, limits and the section in Settings
 - 2026-12-22 (claude-code): HX-82: chat-outbox.js, chat-swipe.js, phone.js, routes/once.py, docs/on-the-phone.md

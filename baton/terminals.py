@@ -106,6 +106,14 @@ def shell(kind: str = "") -> Shell:
     raise TerminalError("term_no_shell", 404)
 
 
+def ending(kind: str, command: str) -> str:
+    """HX-80: `command` as it is typed in the shell `kind` when somebody waits for how it ends: the shell ends after
+    it, with its exit code."""
+    if kind in ("pwsh", "powershell"):
+        return command + "; if ($?) { exit 0 } elseif ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 }"
+    return command + (" & exit" if kind == "cmd" else "; exit $status" if kind == "fish" else "; exit $?")
+
+
 def environment() -> dict[str, str]:
     env = agent_env()
     for name in ("VIRTUAL_ENV", "PYTHONHOME", "NO_COLOR", "TERM_PROGRAM"):

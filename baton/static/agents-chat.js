@@ -1028,13 +1028,15 @@
     return value.split("\n").filter(function (line) { return names.indexOf(line) < 0 && !/^\[\d+ image\(s\)\]$/.test(line); }).join("\n").trim();
   }
   // HX-79: what a recurring template sent, by its time or because its address was called, with the way to it.
+  function byWhat(sched) { return /^wf-/.test(sched.id) ? T.by_flow : sched.hook ? T.by_hook : T.by_timer; }
   function schedLink(words, sched) {
     var a = el("a", "", words.replace("{who}", sched.name || "?"));
-    a.href = "/tasks/recurring#tpl-" + encodeURIComponent(sched.id);
+    // HX-80: a step of a workflow says its run and its line, "wf-1a2b3c4d.12".
+    a.href = /^wf-/.test(sched.id) ? "/tasks/workflows?run=" + encodeURIComponent(sched.id.split(".")[0]) : "/tasks/recurring#tpl-" + encodeURIComponent(sched.id);
     return a;
   }
   function savedSched(meta) {
-    var found = /^(timer|hook):([a-f0-9]{8}):(.*)$/.exec(meta || "");
+    var found = /^(timer|hook):([a-f0-9]{8}|wf-[a-f0-9]{8}\.\d+):(.*)$/.exec(meta || "");
     return found ? { hook: found[1] === "hook", id: found[2], name: found[3] } : null;
   }
   function userMessage(saved, goal, n, max, step, files, by, sched) {
@@ -1044,7 +1046,7 @@
     var box = add(el("article", "msg msg-user" + (by || sched ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
     if (by || sched) {                        // HX-78: another agent's, not his: nothing to edit or go back to
       var who = el("div", "msg-tag");
-      who.append(window.HuoIcon.el(by ? "bot" : sched.hook ? "globe" : "clock"), by ? T.by_msg.replace("{who}", by) : schedLink(sched.hook ? T.by_hook : T.by_timer, sched));
+      who.append(window.HuoIcon.el(by ? "bot" : sched.hook ? "globe" : "clock"), by ? T.by_msg.replace("{who}", by) : schedLink(byWhat(sched), sched));
       box.appendChild(who);
     }
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
@@ -1464,7 +1466,7 @@
     items.forEach(function (item) {
       var row = el("div", "cc-queue-item");
       var shown = item.step ? (item.step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", item.text) : item.text;
-      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : item.sched ? (item.sched.hook ? T.by_hook : T.by_timer).replace("{who}", item.sched.name) + ": " : "") + shown);
+      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : item.sched ? byWhat(item.sched).replace("{who}", item.sched.name) + ": " : "") + shown);
       if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
       row.appendChild(body);
       var actions = el("div", "cc-queue-actions");

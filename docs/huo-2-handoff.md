@@ -1166,6 +1166,27 @@ Read [recurring-tasks.md](recurring-tasks.md): its first half is this piece.
   load (it was so in HX-78).
 - Tests: `tests/test_hx79_scheduled.py`.
 
+## HX-80 | Workflows he writes
+
+Read [workflows.md](workflows.md) first: the steps, what a run does and what holds it.
+
+- **Data, not a program.** `flows.clean()` is the only reader (the page, a text and a copy go through it) and says all that is wrong at once, with keys the page
+  puts in words. The text form is JSON: the standard library reads it, and an agent writes it without mistakes of indentation.
+- **Where things are:** `flow_runs.py` is the engine and knows nothing of chats or terminals; `routes/flow_steps.py` (`Doer`) does the steps with what there was:
+  `recurring_chat.Chats` for messages, `terminals.py` with the saved command for commands. The tests of the engine use a pretend `Doer`.
+- **What begins one by itself is a template of Scheduled** with the kind `flow`: switch, most per week, history and secret were there. The new timing `opened`
+  asks GitHub once a minute, only while one is on, through `ctx.pulls` (its cache and its pauses), and goes in by the same `hooks._take` as a call.
+- **A restart.** Each step is a row, written before it is done. `sending` with no answer: the mark `<run>.<line>` is looked for in the messages and in what
+  waits, and it is sent again only if nobody has it. `sent`: HX-76 goes on with the conversation and the run waits
+  (`chat_keeper.going_on()` is asked before anything else: the conversation is open and quiet for an instant before it is told to go on). A command: it pauses, nobody knows how far it got.
+- **Somebody else's words** make a run `others`: they go in a frame, and before a command it pauses for *Run it*. A fork's (`fork`) never runs one.
+- **Decisions he may want to change:** one that waits for him keeps its place, so with "runs at once" 1 the next waits in the queue; a command that fails pauses unless
+  a later condition looks at it; a step never works on this computer itself; the page is a tab of Scheduled, not another entry of the menu.
+- **Left out:** the list is at the end of the doc. The largest are code in a step, steps at the same time and a workflow inside another: each needs an engine
+  of another size, and a loop with a limit and a condition cover the chains he asked for.
+- **Not tried:** real agents, real GitHub, a real phone, and Windows: there the exit code of a command comes from the line `terminals.ending()` adds for PowerShell.
+- Tests: `tests/test_hx80_flows.py`. The restart one builds Huo twice on the same data, with an update and with a power cut.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -29,6 +29,9 @@ HX-12 adds a chat that waits for a permission or an answer:
 with `chat-` counts on the Chat link and the rest on Tasks, so each badge is on the place
 where he can act.
 
+HX-80 adds a run of a [workflow](workflows.md) that asks him or is paused: `wf-<id>:<step line>`
+(`flow_runs.needs_items`). It counts on Tasks, where a line over the list says which.
+
 ## Seen state
 
 Seen keys live in the browser's `localStorage` (`baton-needs-seen`), not on the

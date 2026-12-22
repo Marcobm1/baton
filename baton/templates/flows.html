@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% set recurring_page = true %}{% set flows_page = true %}
+{# HX-80: his workflows and their runs. static/flows.js draws it; the editor is another script, loaded when it opens. #}
+{% block title %}{{ t.fl_title }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/tasks/recurring">{{ t.rt_nav }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.fl_title }}</span>
+{%- endblock %}
+{% block refresh %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/recurring.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/flows.css?v={{ css_v }}">{% endblock %}
+{% block main %}
+<div class="page-head rt-head fl-head"><h2>{{ t.rt_title }}</h2>{% include "_scheduled_tabs.html" %}
+  <nav class="fl-views" data-views aria-label="{{ t.fl_views }}"></nav></div>
+<div class="fl" data-flows data-csrf="{{ csrf }}"></div>
+<script id="fl-strings" type="application/json">{{ texts|tojson }}</script>
+<script id="fl-first" type="application/json">{{ first|tojson }}</script>
+<script src="/static/menu.js?v={{ css_v }}" defer></script>
+<script type="module" src="/static/flows.js?v={{ css_v }}"></script>
+{% endblock %}

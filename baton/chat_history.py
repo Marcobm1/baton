@@ -361,6 +361,18 @@ class ChatHistory:
         with db.connect(self.data_dir) as conn:
             conn.execute("UPDATE chat_threads SET stopped_at = ? WHERE id = ?", (time.time(), thread_id))
 
+    def go_on(self, thread_id: str) -> None:
+        """HX-80: he said "try again" in a workflow that was waiting in it: his Stop ends there."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("UPDATE chat_threads SET stopped_at = 0 WHERE id = ?", (thread_id,))
+
+    def with_mark(self, sched_id: str) -> str:
+        """The conversation that has the message sent by itself with this id, or nothing."""
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT thread_id FROM chat_messages WHERE role = 'user' AND (meta GLOB ? OR meta GLOB ?) LIMIT 1",
+                               (f"{TIMER}{sched_id}:*", f"{HOOK}{sched_id}:*")).fetchone()
+        return row["thread_id"] if row else ""
+
     def stopped(self, thread_id: str) -> bool:
         with db.connect(self.data_dir) as conn:
             return conn.execute(

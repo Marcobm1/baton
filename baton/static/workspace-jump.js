@@ -150,6 +150,7 @@
   const pages = Array.from(document.querySelectorAll("#side-nav a"), a => ({
     title: a.querySelector(".side-text").textContent, href: a.getAttribute("href")
   }));
+  pages.push({title: labels.flows, href: "/tasks/workflows"});        // HX-80: half of a page of the menu
 
   // A control the owner could press right now: shown, enabled, not inside a closed part.
   function pressable(el) {

@@ -42,6 +42,7 @@ from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
 from .devices import Devices
 from .docker_watch import DockerWatch
+from .flow_runs import Flows, needs_items
 from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
 from .background import Steps, secret_values
@@ -74,6 +75,7 @@ from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .reach import Reach
 from .routes import AppContext, register_routes
+from .routes import flow_steps as flow_steps_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
@@ -450,6 +452,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     task_checks = TaskChecks(settings.data_dir, image=settings.agents_sandbox_image)
     recurring = RecurringTasks(settings.data_dir, runner, zone=lambda: runner.user_zone(),
                                condition=task_checks.run_in_folder)
+    # HX-80: his workflows. A template above says when one begins by itself; this goes on with the runs that began.
+    flows = recurring.flows = Flows(settings.data_dir, zone=recurring.zone)
+    runner.add_update_guard(flows.running)
     runner.on_flaky = notifier.notify_flaky   # GN-173
     # GN-228: a notice when a task opens subagents; the threshold for the second one.
     runner.on_subagents = notifier.notify_subagents
@@ -590,7 +595,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # HX-12: a chat's approval or question runs out, so it goes first.
         labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
         items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, labels)
-                 + worker_requests.needs_items(settings.data_dir, t["wreq_needs"]))
+                 + worker_requests.needs_items(settings.data_dir, t["wreq_needs"]) + needs_items(flows, t))
         if state is not None:
             state._needs_you_requests = items
         return items
@@ -600,6 +605,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.globals["needs_owner_key"] = task_card.needs_owner_key
     templates.env.globals["needs_you_next"] = pass_context(
         lambda ctx, exclude_id="": _requests_for(ctx)[:3] + task_card.next_for_you(_waiting_for(ctx), exclude_id))
+    templates.env.globals["needs_flows"] = pass_context(lambda ctx: [x for x in _requests_for(ctx) if x["key"].startswith("wf-")])      # HX-80
     static_v = templates.env.globals["css_v"]
     # LE-02: the Learn section, only when BATON_LEARNING_DIR is set and its course loads.
     learning = CourseCache(settings.learning_dir)
@@ -694,6 +700,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # TL-15: the owner's named checks from the task page, in the Docker sandbox when ready.
         task_checks=task_checks,
         recurring=recurring,
+        flows=flows,
         race_judge=race_judge,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: agent_prefs.with_own(prefs(), agent, catalog(agent)),
@@ -707,6 +714,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
     recurring.chats = recurring_chat_routes.Chats(ctx)       # HX-79: the messages it sends to conversations
+    flows.doer, flows.on_waits = flow_steps_routes.Doer(ctx), notifier.notify_flow
     recurring.on_paused = notifier.notify_paused
     # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
@@ -753,7 +761,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         days = own_settings.get(settings.data_dir, "chat_tidy")
         if days != "never":
             busy = {str(getattr(c, "_thread_id", "")) for c in agent_chats.open_chats() if c.busy or c.pending}
-            chat_history.tidy(int(days), busy | recurring.threads())
+            chat_history.tidy(int(days), busy | recurring.threads() | flows.threads())
 
     pruned = {"at": -86400.0}
 
@@ -768,6 +776,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # not skip the scheduler or the Town Hall schedules, and it is logged.
         steps.run("map tasks", _dispatch_map_tasks)
         steps.run("recurring tasks", recurring.tick)
+        steps.run("workflows", flows.tick)
+        steps.run("issues and pull requests that begin a workflow", lambda: flow_steps_routes.opened(ctx))
         steps.run("tasks run again at reset and usage-limit holds", runner.dispatch_due)
         steps.run("left-open pull requests", runner.left_open.tick)
         steps.run("races", race_judge.tick)
@@ -870,6 +880,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if telegram_approvals is not None:
             await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
+        await asyncio.to_thread(flows.close)             # HX-80: before what its steps wait for ends
         await asyncio.to_thread(ctx.clones.close_all)    # a clone half made goes
         await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
         await asyncio.to_thread(web_views.close_all)     # nor the browser behind the web view

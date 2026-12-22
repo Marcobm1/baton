@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from .. import project_commands
 from ..auth import COOKIE_NAME, verify_session_token
 from ..sse import PING, PING_SECONDS
 from ..terminals import TerminalError
@@ -52,8 +53,16 @@ async def terminal_open(request: Request, ctx: AppContext = CTX):
     body = await _body(request, ctx)
     key = str(body.get("folder") or "")
     path = await folder_of(ctx, key)
+    command = None
+    if body.get("command"):                      # HX-38: one of his commands, by its id
+        command = await asyncio.to_thread(project_commands.get, ctx.settings.data_dir, key, str(body["command"]))
+        if command is None:
+            raise HTTPException(404, ctx.t["wb_err_cmd_gone"])
     try:
-        terminal = await asyncio.to_thread(ctx.terminals.open, key, path, body.get("cols", 100), body.get("rows", 30))
+        terminal = await asyncio.to_thread(ctx.terminals.open, key, path, body.get("cols", 100), body.get("rows", 30),
+                                           name=command["name"] if command else "", command_id=command["id"] if command else "")
+        if command:
+            terminal.write(command["command"] + "\r")
     except TerminalError as exc:
         raise _error(ctx, exc) from exc
     return JSONResponse(terminal.to_dict(), status_code=201, headers={"Cache-Control": "no-store"})
@@ -123,3 +132,36 @@ async def terminal_close(request: Request, terminal_id: str, ctx: AppContext = C
     await _body(request, ctx)
     await asyncio.to_thread(ctx.terminals.close, terminal_id)
     return JSONResponse({"ok": True})
+
+
+# ------------------------------------------------------- HX-38: his commands in a folder
+
+@router.get("/api/project-commands")
+async def commands_of(folder: str = FOLDER, ctx: AppContext = CTX):
+    """His, the terminals open for them, and what the project's own files suggest."""
+    _allowed(ctx)
+    path = await folder_of(ctx, folder)
+    mine = await asyncio.to_thread(project_commands.of, ctx.settings.data_dir, folder)
+    alive = {t.command_id: t.id for t in ctx.terminals.of(folder) if t.command_id and not t.ended}
+    return private({"commands": [{**c, "terminal": alive.get(c["id"], "")} for c in mine],
+                    "suggested": await asyncio.to_thread(project_commands.suggested, path, mine)})
+
+
+@router.post("/api/project-commands")
+async def command_save(request: Request, ctx: AppContext = CTX):
+    body = await _body(request, ctx)
+    key = str(body.get("folder") or "")
+    await folder_of(ctx, key)
+    try:
+        return private(await asyncio.to_thread(project_commands.save, ctx.settings.data_dir, key, body.get("name"), body.get("command"), str(body.get("id") or "")))
+    except project_commands.CommandError as exc:
+        raise HTTPException(404 if exc.key == "cmd_gone" else 400, ctx.t["wb_err_" + exc.key]) from exc
+
+
+@router.post("/api/project-commands/{command_id}/delete")
+async def command_delete(request: Request, command_id: str, ctx: AppContext = CTX):
+    body = await _body(request, ctx)
+    key = str(body.get("folder") or "")
+    await folder_of(ctx, key)
+    await asyncio.to_thread(project_commands.remove, ctx.settings.data_dir, key, command_id)
+    return private({"ok": True})

@@ -53,6 +53,7 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
     probe.remove();
     return out;
   }
+  let wanted = "";                       // HX-38: the terminal asked for by its id, shown at the next look
   const open = new Set();
   const repaint = () => setTimeout(() => { const now = theme(); open.forEach(one => { one.term.options.theme = now; }); }, 60);
   new MutationObserver(repaint).observe(document.documentElement, {attributes: true, attributeFilter: ["class", "data-theme"]});
@@ -220,7 +221,7 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
     function draw() {
       strip.replaceChildren(...list.map(info => {
         const on = info.id === now?.info.id, tab = make("div", "wb-tab" + (on ? " is-active" : "") + (info.ended ? " is-over" : ""));
-        const name = `${info.name} ${info.number}`, choose = make("button", "wb-tab-name");
+        const name = info.command ? info.name : `${info.name} ${info.number}`, choose = make("button", "wb-tab-name");
         choose.type = "button";
         choose.setAttribute("role", "tab");
         choose.setAttribute("aria-selected", String(on));
@@ -295,7 +296,10 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
         const known = new Map(list.map(info => [info.id, info]));
         for (const [id, one] of screens) if (!got.some(info => info.id === id) && !one.info.ended) { one.dispose(); screens.delete(id); if (now === one) now = null; }
         list = [...got.map(info => known.get(info.id) || info), ...list.filter(info => info.ended && screens.has(info.id) && !got.some(one => one.id === info.id))];
-        if (now) { draw(); now.show(focus); }
+        const asked = list.find(info => info.id === wanted);
+        wanted = "";
+        if (asked) use(asked, focus, true);
+        else if (now) { draw(); now.show(focus); }
         else if (list.length) use(list[list.length - 1], focus);
         else if (!stage.querySelector(".wb-note")) await create(focus);
       } catch (error) { if (mine === turn) { clear(); stage.append(failure(error.message, () => { clear(); look(focus); })); } }
@@ -352,5 +356,5 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
     const view = mount(inside, folder, {hide: handle.hide});
     return handle;
   }
-  return {mount, drawer};
+  return {mount, drawer, want(id) { wanted = id; }};
 }

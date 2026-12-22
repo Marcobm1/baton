@@ -82,24 +82,35 @@
   if (!terminal) return;
   let view = null, opening = false;
   const drawerKey = "huo-terminal-open";
+  const failed = error => {
+    console.warn("Terminal failed to load:", error?.name);
+    window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
+  };
+  async function under() {
+    const tools = await (await import(url)).terminalModule();
+    view ||= tools.drawer(drawer, where, on => {
+      terminal.setAttribute("aria-expanded", String(on));
+      try { localStorage.setItem(drawerKey, on ? "1" : "0"); } catch { /* This page only. */ }
+      if (!on) document.querySelector("[data-chat-root] [data-text]")?.focus();
+    });
+    return tools;
+  }
   async function terminals(focus = true) {
     if (!wide()) return open("terminal");
     if (opening) return;
     if (view?.isOpen()) return view.hide();
     opening = true;
-    try {
-      const tools = await import(url);
-      view ||= (await tools.terminalModule()).drawer(drawer, where, on => {
-        terminal.setAttribute("aria-expanded", String(on));
-        try { localStorage.setItem(drawerKey, on ? "1" : "0"); } catch { /* This page only. */ }
-        if (!on) document.querySelector("[data-chat-root] [data-text]")?.focus();
-      });
-      view.open(focus);
-    } catch (error) {
-      console.warn("Terminal failed to load:", error?.name);
-      window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
-    } finally { opening = false; }
+    try { await under(); view.open(focus); }
+    catch (error) { failed(error); }
+    finally { opening = false; }
   }
+  // HX-38: the terminal a command was opened in, wherever terminals are shown here.
+  window.HuoTerminal = {async show(id) {
+    try {
+      (await under()).want(id);
+      if (wide()) view.open(true); else await open("terminal");
+    } catch (error) { failed(error); }
+  }};
   terminal.addEventListener("click", () => terminals());
   document.addEventListener("keydown", event => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.code !== "KeyJ") return;

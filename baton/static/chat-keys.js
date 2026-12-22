@@ -62,6 +62,7 @@
     })],
     ["panel", "side", ["Ctrl", "Alt", "B"], null, press("[data-panel-toggle]")],
     ["panel", "terminal", ["Ctrl", "J"], null, press("[data-terminal-toggle]")],
+    ["panel", "editor", ["Ctrl", "O"], ctrl("KeyO"), { can: function () { return Boolean(window.HuoEditor); }, run: function () { window.HuoEditor.open(); } }],
     ["all", "keys", ["Ctrl", "/"], function (e) {
       var writing = e.target.closest("input, textarea, select, [contenteditable]");
       return !e.altKey && (e.key === "/" && (e.ctrlKey || e.metaKey) || e.key === "?" && !e.ctrlKey && !e.metaKey && !writing);

@@ -45,6 +45,7 @@ from ..sse import PING
 from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
 from . import workers as workers_routes
+from .workbench import here
 
 router = APIRouter()
 _SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META})   # only the server writes them
@@ -408,7 +409,7 @@ async def chat_page(
         keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
-        terminal_ready=ctx.terminal_ready,
+        terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
         card_strings={key: ctx.t[key] for key in ctx.t if key.startswith("cw_") and not key.startswith("cw_scope")},
     )
 

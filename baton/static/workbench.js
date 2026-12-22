@@ -648,7 +648,8 @@ function fileView(body, path) {
   let text = "", drawn = null;
   const copy = iconButton("copy", t("copy"), () => window.BatonNotify.copyAndTell(text));
   const wrap = toggle("wrap", t("wrap"), view.wrap, on => { view.wrap = on; save(WRAP, on); list.classList.toggle("no-wrap", !on); });
-  bar.append(name, make("span", "wb-gap"), iconButton("at", t("mention"), () => addToMessage("`" + path + "` ")), copy, wrap);
+  const outside = window.HuoEditor ? [iconButton("outside", window.HuoEditor.label(), () => window.HuoEditor.open(path))] : [];
+  bar.append(name, make("span", "wb-gap"), ...outside, iconButton("at", t("mention"), () => addToMessage("`" + path + "` ")), copy, wrap);
   body.append(bar, list);
   async function load() {
     list.classList.toggle("no-wrap", !view.wrap);

@@ -19,6 +19,17 @@
     const option = folder.selectedOptions[0], parts = [];
     const place = make("section");
     place.append(row("folder", option?.textContent || ""), row("terminal", say("Abrir terminal", "Open a terminal"), null, () => document.querySelector("[data-terminal-toggle]")?.click()));
+    if (window.HuoEditor) {
+      const line = make("div", "tc-pair"), other = make("button", "tc-other");
+      other.type = "button";
+      other.title = say("Elegir el editor", "Choose the editor");
+      other.setAttribute("aria-label", other.title);
+      other.setAttribute("aria-haspopup", "menu");
+      other.append(window.HuoIcon.el("down"));
+      other.addEventListener("click", () => window.HuoEditor.pick(other));
+      line.append(row("outside", window.HuoEditor.label(), null, () => window.HuoEditor.open()), other);
+      place.append(line);
+    }
     parts.push(place);
     if (option?.dataset.branch) {
       const git = make("section"), counts = make("span", "wb-stats");
@@ -63,6 +74,7 @@
   toggle.addEventListener("click", () => show(card.hidden, true));
   folder.addEventListener("change", () => { if (!card.hidden) look(); });
   document.addEventListener("huo:changes", event => { if (event.detail.scope === "working") { changes = event.detail; if (!card.hidden) draw(); } });
+  document.addEventListener("huo:editor", () => { if (!card.hidden) draw(); });
   let saved = null; try { saved = localStorage.getItem(key); } catch { /* Open when there is room. */ }
   if (matchMedia("(min-width: 1360px)").matches && saved !== "0" && thread() || saved === "1" && matchMedia("(min-width: 1100px)").matches) show(true);
 })();

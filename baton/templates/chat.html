@@ -397,6 +397,7 @@
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>
     {% if terminal_ready %}<script src="/static/chat-run.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/chat-copy.js?v={{ css_v }}" defer></script>
+    {% if editor_ready %}<script src="/static/chat-editor.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}

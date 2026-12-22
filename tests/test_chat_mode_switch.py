@@ -144,7 +144,8 @@ def test_the_handover_keeps_the_latest_and_leaves_out_the_rest():
                  {"role": "assistant", "content": "y" * 9000}]
     text = chat_handover.transcript(messages, "confirm", "full")
     assert text.startswith("<earlier-conversation>") and text.endswith("</earlier-conversation>")
-    assert "message 29" in text and "message 0 " not in text and "were left out" in text
+    assert "message 29" in text and "message 1 " not in text and "were left out" in text
+    assert "message 0 " in text                            # what he asked for first always goes (HX-92)
     assert "confirm full" not in text                      # Baton's own lines stay out
     assert "characters left out" in text                   # one long answer, cut in the middle
     assert len(text) < chat_handover.MAX_TOTAL_CHARS + 6000

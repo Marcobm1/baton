@@ -218,7 +218,7 @@ class GoalState:
         self._goal_changed()
         return True
 
-    def resume_goal(self, wrap: Callable[[str], str] = str) -> bool:
+    def resume_goal(self, wrap: Callable[[str], str] = str, attached: list | None = None) -> bool:
         """Go on with one he paused or that stopped before it was met. False: the turn that was running when he
         paused it still is. `wrap` puts before the message what an agent that has just started must know."""
         with self.cond:   # type: ignore[attr-defined]
@@ -240,7 +240,7 @@ class GoalState:
         text = AGAIN.format(objective=goal["objective"]) + continue_text(1, goal["max"])
         try:
             # `queued`: nobody saves it when it is sent, as with the other automatic ones.
-            self.prompt(wrap(text), note=f"1/{goal['max']}", queued=True, goal="continue", n=1, max=goal["max"])   # type: ignore[attr-defined]
+            self.prompt(wrap(text), note=f"1/{goal['max']}", queued=True, goal="continue", n=1, max=goal["max"], **({"files": attached} if attached else {}))   # type: ignore[attr-defined]
         except RuntimeError:
             self.goal = before
             self._goal_changed()

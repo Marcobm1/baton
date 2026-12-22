@@ -406,6 +406,7 @@
     </section>
     {% if is_agent and can_chat and terminal_ready %}<section class="wb-drawer" data-terminal-drawer aria-label="{{ t.wb_terminal }}" hidden></section>{% endif %}
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
+    {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>

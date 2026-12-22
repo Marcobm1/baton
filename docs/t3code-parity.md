@@ -1,0 +1,57 @@
+# Everything T3 Code does, in Huo
+
+On 2026-12-22 Marco asked for all of T3 Code's functions in Huo. Five readers compared T3 Code (`1e3b5b8d`, MIT) with Huo
+(`7deeb0d`), feature by feature: 662 rows in [composer and conversation](t3code-parity/a-composer.md),
+[conversations and notices](t3code-parity/b-conversations.md), [panel, git and projects](t3code-parity/c-panel-git.md),
+[usage, agents and settings](t3code-parity/d-settings.md) and [phone, remote and outside agents](t3code-parity/e-phone-remote.md).
+That day 169 were whole, 150 half there, 293 missing and 50 do not apply. Some appear in two tables. The tables are a photograph of
+that day: this page says what has been built since. The list of things left out in [the fourth review](t3code-review-4.md) no longer holds,
+except what is below under "Stays out".
+
+Huo keeps its own name, logo, colours and words. What is copied is what it does.
+
+## Pieces, in order
+
+| Piece | What it brings | State |
+| --- | --- | --- |
+| HX-53 | `@` conversations and folders, `#` pull requests, files dropped on the chat | done |
+| HX-54 | Pictures and files stay with their message; viewer with zoom and marks; any file; pictures in answers | done |
+| HX-55 | A file named in an answer or in the terminal opens in the panel; run a command of an answer; copy a table | |
+| HX-56 | Panel: rendered Markdown, HTML, CSV and PDF, syntax colours, download, hide spaces, comments on several lines, edit and save | |
+| HX-57 | Conversation names written by a model, and again on request | |
+| HX-58 | The list: snooze, put away by itself, drafts, limit and question states, new chat per project, several at once, copy link, branch or path, recent switcher, own window | |
+| HX-59 | Keep the PC awake for chats; badge, sound and notices of the app itself; share files to Huo | |
+| HX-60 | Drafts kept for later, queue or steer by default, send in the background, suggested next message, warning about a pasted key | |
+| HX-61 | What each subagent does, apart, with its own list | |
+| HX-62 | Accept edits, Auto, and "allow in this conversation"; files in an answer to a question | |
+| HX-63 | Visuals an agent writes, shown in a closed frame; maths | |
+| HX-64 | Dictation, with the voice turned into text on this computer | |
+| HX-65 | Branches: list, switch, create, start a copy from one; commits; any earlier turn; another base | |
+| HX-66 | Pull requests and issues of every repository: diffs, reviews, comments, checks, merge method, close, draft | |
+| HX-67 | Watch a pull request from a chat; open one in its own copy | |
+| HX-68 | Projects from the page: add, clone, create, publish; own agent, model, mode and copy; pin, icon; keep them current | |
+| HX-69 | One list of MCP servers for every agent | |
+| HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it | |
+| HX-71 | Terminal: search, split, keys, shell | |
+| HX-72 | Search inside the files of a project | |
+| HX-73 | Usage by period with its own history, what it would cost by API, cache savings, filters | |
+| HX-74 | Agents: version, update, check again, on or off; favourite, hidden and own models; default and fallback; speed | |
+| HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage | |
+| HX-76 | Chats go on after a restart; go on by themselves after a limit; compact by themselves | |
+| HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer | |
+| HX-78 | Other agents and the terminal can start, read and answer conversations (MCP, `baton thread`) | |
+| HX-79 | A message on a schedule into a conversation, intervals, webhooks | |
+| HX-80 | Workflows he writes | |
+| HX-81 | Change the shortcuts; F6 between areas; the missing keys | |
+| HX-82 | Phone: swipe a row, send when the connection is back, screen on, vibration | |
+| HX-83 | Reading aloud with a bar; `/clear` in the same chat; plans to a file; what is left of the tables | |
+| HX-84 | A window of the PC captured into the message; emulator beside the chat; a guest link | |
+
+## Stays out, and why
+
+- **AI provider accounts**: signing in from Huo, their OAuth, several accounts pooled, redeeming limit credits, an API key to write titles.
+  Huo never reads, stores or sends those credentials ([security](security.md)); it says which command to run.
+- **A company behind it**: relay with accounts and paid plans, managed policy, telemetry, feedback to the maker, release channels.
+- **A native app**: home screen widgets, live activities, store updates. A web app on the home screen cannot do them.
+- **Other machines or systems**: moving a thread between computers, load balancing, SSH hosts, macOS and Linux pieces.
+- **Linear and Jira**, and the merge queue of an organisation: there is no such account.

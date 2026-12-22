@@ -132,7 +132,7 @@ class PromptQueue:
             with self.cond:
                 if item in self.queue:
                     self.queue.remove(item)
-            self.emit("user", text=item["text"], note=item["note"], queued=True, steered=True)
+            self.emit("user", text=item["text"], note=item["note"], queued=True, steered=True, **item.get("flags", {}))
             self._queue_changed()
             return "steered"
         with self.cond:

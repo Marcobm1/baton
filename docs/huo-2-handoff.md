@@ -750,6 +750,20 @@ already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
   box (`createAttachments` in `chat-common.js`, `window.HuoAttach`). Only links of this same Huo count.
 - Tests: `tests/test_hx53_mentions.py`.
 
+## HX-54 | Pictures and files of a message
+
+- What goes with a message stays with it. `chat_messages.files` holds a JSON list (`at` = `<chat>/<name>` under `<data>/chat-uploads/`, name,
+  kind, size), events of type `user` carry `files`, and the page draws them above the text (`attachments.renderSent`). Closing the agent no
+  longer deletes them; deleting the conversation does, unless a fork still shows them (`chat_files.forget`).
+- An agent takes any file: what is not text (or is too long) is uploaded raw to `POST /api/chat-files` with its progress, waits in
+  `chat-uploads/held/<token>` (a day at most) and moves beside the others when the message goes. 50 MB a file, 10 files, 10 pictures.
+  `GET /api/chat-files/{chat}/{name}` serves pictures as pictures, documents as plain text and everything else as a download, always sandboxed.
+- `static/viewer.js` is the one picture viewer (it replaced `lightbox.js`): wheel, pinch, double click, arrows, copy, download, and marks
+  (pen, arrow, box, text). It opens `.shot`, `.md-shot`, `.wb-image` and `[data-lightbox-src]`; `m.viewer()` puts it in a page.
+- `![alt](path)` in an answer shows a picture of the chat's folder (`workbench.named` reads the path as agents write it). One from the web
+  stays a link: loading it would tell its server that the answer was read.
+- Tests: `tests/test_hx54_pictures.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

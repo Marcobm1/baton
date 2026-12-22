@@ -33,6 +33,7 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from . import live_changes
 from .folder_changes import SKIP_DIRS
@@ -334,6 +335,26 @@ def clean(rel: str) -> str:
     if any(p.lower() == ".git" for p in parts):
         raise WorkbenchError("path")
     return rel
+
+
+def named(folder: Path, said: str) -> str:
+    """HX-54: a path as an agent writes it (absolute, with "\\", from "./", as a link) as one of the
+    page's. An absolute one out of the folder is refused; `inside` judges the rest."""
+    path = str(said or "").strip().strip("<>")
+    if path.lower().startswith("file://"):
+        path = path[7:].lstrip("/") if re.match(r"(?i)file:///[a-z]:", path) else path[7:]
+    if "%" in path:
+        path = unquote(path)
+    path = path.replace("\\", "/")
+    root = os.path.realpath(folder).replace(os.sep, "/")
+    if re.match(r"^(?:/|[A-Za-z]:/)", path):
+        for base in {root, str(folder).replace("\\", "/")}:
+            if os.path.normcase(path).startswith(os.path.normcase(base.rstrip("/") + "/")):
+                return path[len(base.rstrip("/")) + 1:]
+        raise WorkbenchError("path", 403)
+    while path.startswith("./"):
+        path = path[2:]
+    return path
 
 
 def inside(folder: Path, rel: str) -> Path:

@@ -29,7 +29,7 @@
   var scrollBtn = $("[data-scroll-bottom]");
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
-  var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, onChange: function () { syncSend(); } });
+  var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, anyFile: true, maxImages: 10, onChange: function () { syncSend(); } });
   window.HuoAttach = attachments;      // HX-53: the "@" menu adds conversations
   // TL-11: "n / 20,000" from 90 % of what the server takes; past it the text can go as a document.
   var charCount = BC.bindCharCount(text, $("[data-char-count]"), {
@@ -888,7 +888,14 @@
     return (T["goal_end_" + reason] || T.goal_end_ended).replace("{detail}", detail || "").trim();
   }
   // What the owner wrote as a goal carries a small label; an automatic "continue" is drawn apart.
-  function userMessage(textShown, goal, n, max, step) {
+  // HX-54: the names of what went with a message are in its text; here the files themselves are shown.
+  function withoutNames(value, files) {
+    if (!files || !files.length) return value;
+    var names = files.map(function (f) { return "[" + f.name.replace(/\.pdf\.txt$/, ".pdf") + "]"; });
+    return value.split("\n").filter(function (line) { return names.indexOf(line) < 0 && !/^\[\d+ image\(s\)\]$/.test(line); }).join("\n").trim();
+  }
+  function userMessage(saved, goal, n, max, step, files) {
+    var textShown = withoutNames(saved, files);
     var auto = goal === "continue" || !!step;
     if (!auto) lastOwnText = textShown;       // what "Switch to" carries to another agent (GN-116)
     var box = add(el("article", "msg msg-user" + (auto ? " msg-auto" : "")));
@@ -897,19 +904,20 @@
     var shown = goal === "continue" ? T.goal_continue.replace("{n}", n).replace("{max}", max)
       : step ? (step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", textShown) : textShown;
     var bodyEl = el("div", "msg-body", shown);
-    box.appendChild(bodyEl);
+    if (files && files.length) attachments.renderSent(box, files);
+    if (shown || !(files && files.length)) box.appendChild(bodyEl);
     if (!auto) BC.foldLong(bodyEl, shown, T);
     if (!auto) {
       var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
       BC.attachCopyButton(meta, function () { return textShown; }, T);
       var back = BC.answerAction("edit", T.rw_btn);
       back.setAttribute("data-msg-rewind", "");
-      back.addEventListener("click", function () { editFrom(box, textShown, back); });
+      back.addEventListener("click", function () { editFrom(box, saved, back, files); });
       meta.appendChild(back);
       var two = BC.answerAction("columns", T.cmp_btn);
       two.setAttribute("data-msg-compare", "");
       two.addEventListener("click", function () {
-        messageId(box, textShown).then(function (id) { compareFrom(textShown, id, box); })
+        messageId(box, saved).then(function (id) { compareFrom(textShown, id, box); })
           .catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
       });
       meta.appendChild(two);
@@ -940,7 +948,7 @@
     if (paths.length > 8) list.appendChild(el("li", "muted", T.rw_more.replace("{n}", paths.length - 8)));
     return box;
   }
-  function editFrom(box, shown, opener) {
+  function editFrom(box, shown, opener, sent) {
     if (!threadId) return;
     var dialog = el("dialog", "worker-dialog rw-dialog"), plan = null, id = "";
     var head = el("h3", "", T.rw_title), files = el("div", "rw-plan"), actions = el("div", "worker-dialog-actions");
@@ -979,8 +987,8 @@
       [only, all].forEach(function (b) { b.disabled = true; });
       api("/api/chat-threads/" + encodeURIComponent(threadId) + "/rewind", { message: id, stamp: withFiles ? plan.stamp : "" })
         .then(function (res) {
-          window.BatonDrafts.stash(draftKey(res.thread), res.text);
-          try { sessionStorage.setItem("huo-rewound", JSON.stringify({ thread: res.thread, undo: res.undo, files: res.files })); }
+          window.BatonDrafts.stash(draftKey(res.thread), withoutNames(res.text, sent));
+          try { sessionStorage.setItem("huo-rewound", JSON.stringify({ thread: res.thread, undo: res.undo, files: res.files, bring: sent || [] })); }
           catch (e) { /* silent: without the message there is no Undo, the chat is in Archived */ }
           window.location.href = res.href;
         }).catch(function (e) {
@@ -998,7 +1006,9 @@
     var done = null;
     try { done = JSON.parse(sessionStorage.getItem("huo-rewound") || "null"); sessionStorage.removeItem("huo-rewound"); }
     catch (e) { return; }
-    if (!done || done.thread !== threadId || !window.BatonNotify) return;
+    if (!done || done.thread !== threadId) return;
+    if (done.bring && done.bring.length) attachments.bring(done.bring);       // its pictures and files too
+    if (!window.BatonNotify) return;
     var said = !done.files ? T.rw_done : done.files === 1 ? T.rw_done_one : T.rw_done_files.replace("{n}", done.files);
     window.BatonNotify.toast(said, { kind: "info", ms: 20000, action: { label: T.undo, onClick: function () {
       api("/api/chat-threads/" + encodeURIComponent(done.thread) + "/rewind/undo", { undo: done.undo })
@@ -1062,7 +1072,7 @@
     if (choiceBox) choiceBox.remove();
     choiceBox = null;
   }
-  function offerCompact(content, imgs, docs) {
+  function offerCompact(content, imgs, docs, files) {
     var pct = contextPct();
     var band = pct >= 90 ? 90 : pct >= 80 ? 80 : 0;
     if (!band || band <= declinedBand || goalTurns || !(context && context.can_compact)) return false;
@@ -1085,7 +1095,7 @@
       if (!chat || busy) return;
       setBusy(true);
       api("/api/agents/" + encodeURIComponent(chat.id) + "/compact")
-        .then(function () { listen(); enqueue(content, imgs, docs); })
+        .then(function () { listen(); enqueue(content, imgs, docs, files); })
         .catch(function (e) { note("warn", T.error + " " + e.message); setBusy(false); });
     });
     choice(T.ctx_send_anyway, "ghost ctx-choice-send", function () {
@@ -1151,7 +1161,7 @@
   // draft waits in the queue and goes right after, as with "Compact first, then send".
   async function compactCold() {
     if (busy || attachments.busy()) return;
-    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs();
+    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs(), files = attachments.files();
     coldKept = true;
     closeChoice();
     setBusy(true);
@@ -1160,12 +1170,12 @@
       if (!(chat.context && chat.context.can_compact)) {
         // This agent cannot compact now: nothing is lost, the message goes as written.
         setBusy(false);
-        if (content || imgs.length || docs.length) ask();
+        if (content || imgs.length || docs.length || files.length) ask();
         return;
       }
       await api("/api/agents/" + encodeURIComponent(chat.id) + "/compact");
       listen();
-      if (content || imgs.length || docs.length) enqueue(content, imgs, docs);
+      if (content || imgs.length || docs.length || files.length) enqueue(content, imgs, docs, files);
     } catch (e) {
       if (e.left) return;
       var s = log.querySelector(".ag-starting"); if (s) s.remove();
@@ -1215,7 +1225,7 @@
 
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
-  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
+  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length || attachments.files().length); }
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
     if (charCount) charCount();
@@ -1628,7 +1638,7 @@
         else if (stepped) {
           BC.settleStep(log, stepped[2], stepped[1], T);
           userMessage(m.content || "", "", 0, 0, stepped[1]);
-        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "").dataset.messageId = m.id;
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files).dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
         if (workers.renderSaved(m)) return;
@@ -1832,7 +1842,7 @@
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
-      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step);
+      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files);
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;
@@ -2044,21 +2054,21 @@
   async function ask() {
     var content = text.value.trim();
     var imgs = attachments.list();
-    var docs = attachments.docs();
-    if ((!content && !imgs.length && !docs.length) || attachments.busy()) return;
+    var docs = attachments.docs(), files = attachments.files();
+    if ((!content && !imgs.length && !docs.length && !files.length) || attachments.busy()) return;
     if (busy) {
       // A goal starts a loop: it is not queued behind the turn that is running.
       if (goalTurns) note("warn", T.goal_err_busy);
-      else enqueue(content, imgs, docs);
+      else enqueue(content, imgs, docs, files);
       return;
     }
-    if (offerCompact(content, imgs, docs)) return;
+    if (offerCompact(content, imgs, docs, files)) return;
     closeChoice();
     setBusy(true);
     try {
       await ensureChat();
       await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", {
-        text: content, images: imgs, documents: docs, notes: notes.choice(), goal: goalTurns || undefined,
+        text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), goal: goalTurns || undefined,
         goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined });
       notes.reset();          // HX-06: what he left out, and the profile, were for this conversation
       goalTurns = 0;          // one message, one goal: the next message is ordinary again
@@ -2081,10 +2091,10 @@
 
   // The agent is working: the message waits in the conversation's queue.
   var enqueueing = false;
-  function enqueue(content, imgs, docs) {
+  function enqueue(content, imgs, docs, files) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, notes: notes.choice() })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice() })
       .then(function (res) {
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);

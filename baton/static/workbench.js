@@ -662,6 +662,8 @@ function fileView(body, path) {
       if (got.kind === "image" && !got.cut) {
         const image = make("img", "wb-image");
         image.alt = path;
+        image.tabIndex = 0;
+        image.setAttribute("role", "button");
         image.src = "/api/workbench/image?" + new URLSearchParams({folder: panel.folder(), path, v: got.size});
         list.replaceChildren(image);
         return;

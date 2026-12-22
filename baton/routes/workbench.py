@@ -174,7 +174,7 @@ async def file(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
 @router.get("/api/workbench/image")
 async def image(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
     where = await folder_of(ctx, folder)
-    target, mime = await answer(ctx, workbench.image, where, path)
+    target, mime = await answer(ctx, lambda: workbench.image(where, workbench.named(where, path)))
     return FileResponse(target, media_type=mime, headers={
         "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
         "Content-Security-Policy": "default-src 'none'; sandbox"})

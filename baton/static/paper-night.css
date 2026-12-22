@@ -242,3 +242,9 @@
 /* Lora is for reading, in Learn. The rest of Huo speaks with one voice. */
 .paper-night body:not(.page-learn) { --font-reading: var(--font-ui); }
 .paper-night body.page-learn { --font-code: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
+
+/* Marks drawn on a picture (HX-54): over any picture, so the same by day and by night. */
+.vw-dot.is-bad { color: #D9402F; }
+.vw-dot.is-accent { color: #2F6FD9; }
+.vw-dot.is-ok { color: #1F9D55; }
+.vw-dot.is-ink { color: #161616; }

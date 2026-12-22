@@ -334,7 +334,8 @@ _SCHEMA_SQL = (
         reasoning TEXT NOT NULL,
         meta TEXT NOT NULL,
         created_at REAL NOT NULL,
-        tools TEXT NOT NULL DEFAULT ''
+        tools TEXT NOT NULL DEFAULT '',
+        files TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, id ASC)",
     # HX-22: each turn of a chat, with git's picture of its folder before and after it.
@@ -813,6 +814,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # Tool calls of an assistant turn (JSON list), so a reopened chat
         # shows the same tool rows and diffs it showed live (UI-6).
         conn.execute("ALTER TABLE chat_messages ADD COLUMN tools TEXT NOT NULL DEFAULT ''")
+    if msg_cols and "files" not in msg_cols:
+        # HX-54: the pictures and files that went with one of his messages (JSON list).
+        conn.execute("ALTER TABLE chat_messages ADD COLUMN files TEXT NOT NULL DEFAULT ''")
     thread_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_threads)")}
     if thread_cols and "plan" not in thread_cols:
         # The agent's latest plan (JSON list), so a reopened chat shows its panel again (CH-03).

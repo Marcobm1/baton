@@ -257,8 +257,11 @@ def test_chat_visual_smoke(chromium, chat_server, layout, width, height, theme):
         expect(chips).to_have_count(2)
         expect(chips.nth(0)).to_contain_text("notes.md")
         expect(chips.nth(0)).to_contain_text("tokens")
-        # ...a file that is neither text nor PDF says why, in place...
-        expect(page.locator(".attach-doc.is-error")).to_contain_text("Only text, code and PDF")
+        # ...a file that is neither text nor PDF goes as it is (HX-54), and one with keys says why not...
+        expect(chips.nth(1)).to_contain_text("2 kB")
+        chips.nth(1).locator(".attach-rm").click()
+        page.set_input_files("[data-attach-input]", [{"name": ".env", "mimeType": "text/plain", "buffer": b"KEY=1"}])
+        expect(page.locator(".attach-doc.is-error")).to_contain_text(".env are not attached")
         failures += contrast_failures(page, "documents")
         page.screenshot(path=ARTIFACTS / f"chat-documents-{layout}-{theme}.png", animations="disabled")
         page.locator(".attach-doc.is-error .attach-rm").click()

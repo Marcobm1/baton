@@ -2105,6 +2105,12 @@ SOFTWARE.
         back.addEventListener("click", function () { insertPasted(doc); });
         chip.appendChild(back);
       }
+      if (onRemove && doc.error && doc.again) {            // HX-92
+        var retry = el("button", "attach-doc-insert", T.retry || "Try again");
+        retry.type = "button";
+        retry.addEventListener("click", function () { again(doc); textarea.focus(); });
+        chip.appendChild(retry);
+      }
       if (onRemove) {
         var rm = el("button", "attach-rm");
         rm.type = "button";
@@ -2258,6 +2264,15 @@ SOFTWARE.
         });
       });
     }
+    // HX-92: what failed because of the connection, or of Huo, can go again: a press, or when the connection is back.
+    function passing(status) { return !status || status >= 500 || status === 408 || status === 429; }
+    function again(doc) {
+      var go = doc.again;
+      delete doc.error; delete doc.again;
+      doc.pending = true;
+      go();
+    }
+    window.addEventListener("online", function () { docs.filter(function (d) { return d.error && d.again; }).forEach(again); });
     function roomForDoc() { return docs.filter(function (d) { return !d.error && !d.token && !d.raw; }).length < MAX_DOCS; }
     // HX-54: a file that is not text (or is too long to be read here) goes as it is, with its progress.
     var AS_IT_IS = ["not_text", "too_large", "text_too_large", "pdf_no_text", "pdf_password", "pdf_unreadable"];
@@ -2280,7 +2295,11 @@ SOFTWARE.
         var got = {};
         try { got = JSON.parse(up.responseText || "{}"); } catch (_e) { got = {}; }     // silent: said below
         delete entry.pending; delete entry.sentPart;
-        if (up.status === 200) Object.assign(entry, got); else entry.error = got.detail || T.doc_err_broken || "The file could not be sent.";
+        if (up.status === 200) Object.assign(entry, got);
+        else {
+          entry.error = got.detail || (up.status ? T.doc_err_broken : T.file_cut) || "The file could not be sent.";
+          if (passing(up.status)) entry.again = function () { addRaw(file, entry); };
+        }
         renderBar();
         changed();
       });
@@ -2293,6 +2312,10 @@ SOFTWARE.
       var entry = { name: file.name, pending: true };
       if (typeof pasted === "string") entry.pasted = pasted;
       docs.push(entry);
+      readDocument(file, entry);
+      return true;
+    }
+    function readDocument(file, entry) {
       renderBar();
       changed();
       function fail(message) { delete entry.pending; entry.error = message; renderBar(); changed(); }
@@ -2306,7 +2329,7 @@ SOFTWARE.
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) {
             if (!r.ok && opts.anyFile && AS_IT_IS.indexOf(j.why) >= 0) { if (docs.indexOf(entry) >= 0) addRaw(file, entry); return null; }
-            if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
+            if (!r.ok) throw Object.assign(new Error(j.detail || "HTTP " + r.status), { status: r.status });
             return j;
           });
         }).then(function (info) {
@@ -2315,10 +2338,12 @@ SOFTWARE.
           Object.assign(entry, info);
           renderBar();
           changed();
-        }).catch(function (e) { fail(e.message); });
+        }).catch(function (e) {
+          if (passing(e.status)) entry.again = function () { readDocument(file, entry); };
+          fail(e.status ? e.message : T.file_cut || e.message);
+        });
       };
       if (opts.anyFile && file.size > 8 * 1024 * 1024) addRaw(file, entry); else reader.readAsDataURL(file);
-      return true;
     }
     // TL-11: text over PASTE_DOC_CHARS becomes "pasted-1.txt", read by the server like a
     // chosen file (chat_documents.py), so a long log or file costs one chip, not the message.
@@ -2348,12 +2373,18 @@ SOFTWARE.
     }
     btn.addEventListener("click", function () { if (!textarea.disabled) input.click(); });
     input.addEventListener("change", function () { addFiles(input.files); input.value = ""; });
+    // HX-92: with Ctrl+Shift+V a long text goes into the box as text. The paste follows its press.
+    var plainAt = 0;
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Shift" && ev.key !== "Control" && ev.key !== "Meta") plainAt = window.HuoKey && window.HuoKey.is(ev, "paste_text") ? Date.now() : 0;
+    }, true);
     textarea.addEventListener("paste", function (ev) {
       var clip = ev.clipboardData && ev.clipboardData.files;
       if (clip && clip.length) { ev.preventDefault(); addFiles(clip); return; }
       var pasted = ev.clipboardData ? ev.clipboardData.getData("text/plain") : "";
       // A link to another of his conversations brings what was said in it.
       if (chatOf(pasted) && !textarea.value && addChat(chatOf(pasted), "")) { ev.preventDefault(); return; }
+      if (Date.now() - plainAt < 1000) return;
       // With five documents already, the paste stays text rather than being lost.
       if (pasted.length > PASTE_DOC_CHARS && roomForDoc()) { ev.preventDefault(); addText(pasted); }
     });

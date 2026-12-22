@@ -543,7 +543,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
             "older", "archived_empty", "archived_tag", "row_menu", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
-        "img_refused": t["img_refused"], "img_max": t["img_max"], "img_open": t["img_open"], "file_max": t["file_max"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
+        "img_refused": t["img_refused"], "img_max": t["img_max"], "img_open": t["img_open"], "file_max": t["file_max"], "file_cut": t["file_cut"], "retry": t["file_again"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
         **{key: t[key] for key in (
             "step_title", "step_where", "step_copy", "step_copied", "step_copy_failed", "step_done", "step_skip",

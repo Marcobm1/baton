@@ -128,8 +128,8 @@ def test_big_paste_becomes_a_document(chromium, claude_app):  # noqa: F811
     base, data = claude_app
     context, page, expect = _phone(chromium, base)
     try:
-        pasted = "\n".join(f"log line {n:05d} " + "x" * 40 for n in range(600))   # ~30,000 characters
-        assert len(pasted) > 30000
+        pasted = "\n".join(f"log line {n:05d} " + "x" * 40 for n in range(2200))   # over the 120,000 a message takes
+        assert len(pasted) > 120_000
         # A small paste stays text.
         assert page.evaluate(PASTE, "short text") is False
 
@@ -151,7 +151,7 @@ def test_big_paste_becomes_a_document(chromium, claude_app):  # noqa: F811
         count = page.locator("[data-char-count]")
         expect(count).to_be_visible()
         expect(count).to_have_class("cc-count is-over")
-        expect(count.locator(".cc-count-num")).to_have_text(f"{len(pasted):,} / 20,000")
+        expect(count.locator(".cc-count-num")).to_have_text(f"{len(pasted):,} / 120,000")
         if SHOTS:
             page.screenshot(path=str(SHOTS / "tl11-counter-over.png"))
         count.locator(".cc-count-doc").click()
@@ -161,10 +161,10 @@ def test_big_paste_becomes_a_document(chromium, claude_app):  # noqa: F811
         expect(chip.locator(".attach-doc-meta")).to_contain_text("tokens")
 
         # From 90 % of the limit the counter shows, under it in the warning colour.
-        area.fill("a" * 18500)
+        area.fill("a" * 110_500)
         expect(count).to_be_visible()
         expect(count).to_have_class("cc-count")
-        expect(count.locator(".cc-count-num")).to_have_text("18,500 / 20,000")
+        expect(count.locator(".cc-count-num")).to_have_text("110,500 / 120,000")
         expect(count.locator(".cc-count-doc")).to_be_hidden()
         area.fill("hello")
         expect(count).to_be_hidden()

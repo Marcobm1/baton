@@ -51,7 +51,7 @@ jobs:
         with:
           python-version: "3.13"
       - if: matrix.part == 'real'
-        run: pip install -e .
+        run: git fetch -q --depth 1 origin claude/hx-95-look && git checkout -q FETCH_HEAD -- baton && pip install -e .
         working-directory: .
       - name: A screen of a usual size
         shell: pwsh

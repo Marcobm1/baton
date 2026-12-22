@@ -196,10 +196,14 @@ def by_itself(data_dir: Path, thread_id: str, on: bool) -> bool:
 
 
 def save(data_dir: Path, row: dict[str, Any], seen: dict[str, Any], now: float) -> bool:
-    """What a look found, unless he stopped it or followed another one meanwhile."""
+    """What a look found, unless he stopped it or followed another one meanwhile, or another look (the
+    minute's and his own press) was faster: the one that comes second says nothing."""
     with db.connect(data_dir) as conn:
-        return conn.execute("UPDATE pull_watches SET seen = ?, looked_at = ? WHERE thread_id = ? AND created_at = ?",
-                            (json.dumps(seen), now, row["thread_id"], row["created_at"])).rowcount > 0
+        done = conn.execute("UPDATE pull_watches SET seen = ?, looked_at = ? WHERE thread_id = ? AND created_at = ? AND looked_at = ?",
+                            (json.dumps(seen), now, row["thread_id"], row["created_at"], row["looked_at"])).rowcount > 0
+    if done:
+        row["looked_at"] = now              # this look goes on
+    return done
 
 
 def claim(data_dir: Path, row: dict[str, Any]) -> int:

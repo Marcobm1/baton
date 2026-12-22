@@ -4,6 +4,7 @@
 {% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 
 {% block main %}
+{% import "_macros.html" as m with context %}
 <nav class="team-nav" aria-label="{{ t.team_team }}">
   <a href="#team">{{ icon('chat') }} {{ t.team_team }}</a>
   <a href="#council">{{ icon('townhall') }} {{ t.th_title }}</a>
@@ -98,16 +99,17 @@
     {% for error in choice_errors %}<p role="alert" class="warn">{{ error }}</p>{% endfor %}
     <form class="th-form" method="post" action="/townhall" data-th-form data-draft="townhall-new">
       <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if chat_origin %}<input type="hidden" name="from_thread" value="{{ chat_origin.id }}">{{ m.from_chat(chat_origin, t.cw_scope_debate) }}{% endif %}
 
       <div data-step="0">
       <label for="th-topic">{{ t.th_topic }}</label>
-      <textarea id="th-topic" name="topic" required placeholder="{{ t.th_topic_ph }}"></textarea>
+      <textarea id="th-topic" name="topic" required placeholder="{{ t.th_topic_ph }}">{{ chat_draft.topic if chat_draft else '' }}</textarea>
 
       <label for="th-folder">{{ t.th_folder }}</label>
       <select id="th-folder" name="folder">
         <option value="">{{ t.th_no_folder }}</option>
         {% for f in folders %}
-        <option value="{{ f.key }}">{{ f.label }}{% if f.branch %} ({{ f.branch }}){% endif %}</option>
+        <option value="{{ f.key }}"{% if chat_draft and chat_draft.folder == f.key %} selected{% endif %}>{{ f.label }}{% if f.branch %} ({{ f.branch }}){% endif %}</option>
         {% endfor %}
       </select>
 
@@ -235,12 +237,13 @@
   </ul>
   {% endif %}
   {{ history_nav(op, more_objectives, 'op', 'orchestrations', t.or_title) }}
-  <details class="th-sched-new"{% if not objectives or orch_error %} open{% endif %}>
+  <details class="th-sched-new"{% if not objectives or orch_error or chat_origin %} open{% endif %}>
     <summary>{{ t.or_new }}</summary>
     {% if orch_error %}<div class="orch-flash" role="alert" data-orch-create-error>{{ orch_error }}</div>{% endif %}
     {% if orch_workspaces %}
     <form class="th-form" method="post" action="/townhall/orchestrations" data-draft="orchestration-new"{% if orch_error %} data-draft-failed{% endif %}>
       <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if chat_origin %}<input type="hidden" name="from_thread" value="{{ chat_origin.id }}">{{ m.from_chat(chat_origin, t.cw_scope_objective) }}{% endif %}
       <label for="or-goal">{{ t.or_objective }}</label>
       <textarea id="or-goal" name="goal" required maxlength="2000" placeholder="{{ t.or_goal_ph }}">{{ orch_form.goal if orch_form else '' }}</textarea>
       <label for="or-criteria">{{ t.or_criteria }}</label>

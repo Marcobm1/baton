@@ -1151,6 +1151,20 @@ class OrchestrationService:
             })
         return out
 
+    def briefs(self, objective_ids: Iterable[str]) -> list[dict[str, Any]]:
+        """HX-04: the goal and the state of the objectives a conversation started."""
+        out = []
+        for objective_id in objective_ids:
+            view = self.journal.load(objective_id)
+            if view is None:
+                continue
+            with closing(self._connect()) as conn:
+                row = conn.execute("SELECT created_at FROM huo_objectives WHERE objective_id = ?",
+                                   (objective_id,)).fetchone()
+            out.append({"id": objective_id, "goal": view.objective.goal, "state": view.state.value,
+                        "created_at": datetime.fromisoformat(row["created_at"]).timestamp() if row else 0.0})
+        return out
+
     @staticmethod
     def _public_events(events) -> list[dict[str, Any]]:
         return [

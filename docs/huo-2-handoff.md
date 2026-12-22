@@ -263,6 +263,27 @@ piece, is in [design.md](design.md#one-quiet-frame-two-sets-of-colours-hx-30-202
 
 Tests: `tests/test_hx30_look_browser.py`, and `tests/test_design.py` measures both sets of colours.
 
+## HX-04 | One conversation through delivery
+
+**First piece: what came out of a chat is linked to it.** A conversation now knows its tasks, its
+workers, its Town Hall debates and its objectives, and each of them knows the way back.
+
+- **Links, not a new store** (`chat_work.py`). A task already carried its conversation since CH-07
+  (`Task.chat_thread_id`), but only when launched as a worker: "Convert to a task" lost it. Now the
+  form sends `from_thread`, and follow-ups, automatic fix rounds and continuations after a restart
+  stay in the same conversation (the quota retry already did). A debate or an objective has a row
+  in `chat_links`; deleting the conversation deletes that row and nothing else.
+- **Three ways on**, in the card and in the chat's menu: a task, a debate between models, a team
+  with a plan. Each opens its own form, filled from the conversation, with a note of what would be
+  sent, to whom, and that nothing starts until it is sent. Plan mode stays in the message box.
+- **`GET /api/chat-threads/{id}/work`** reads the three stores and writes none. Follow-ups say
+  which run they go on from (`continues`); the earlier run keeps its own report and log.
+- **The way back** opens the conversation at the card of that work (`#work-<id>`).
+- **Not linked on purpose:** a conversation that a Town Hall objective manages. Its work is that
+  objective's, so a task sent from its form starts without the link.
+
+Tests: `tests/test_hx04_links.py`, `tests/test_hx04_links_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

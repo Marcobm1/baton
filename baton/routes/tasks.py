@@ -14,12 +14,13 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (chat_approvals, guard_stop, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail, task_card,
-               task_defaults, task_filter, task_plan, task_questions, worker_requests)
+from .. import (chat_approvals, chat_work, guard_stop, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
+               task_card, task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
 from ..artifacts import parse_structured_report, resolve_artifact_path
 from ..chat_history import thread_task_draft
+from ..db import managed_thread_objective
 from ..github import GitHubError, parse_pr_url
 from ..recurring import fold_no_changes
 from ..pr_patch import change_breakdown, parse_review_notes, patch_lines, review_notes_text, valid_sha
@@ -153,6 +154,7 @@ async def task_new(
     original = None
     details_limit = 5000
     explicit_agent = False
+    chat_origin = None
     if followup:
         original = ctx.store.get(followup)
         if not original or not original.finished:
@@ -170,6 +172,7 @@ async def task_new(
         th = await asyncio.to_thread(ctx.chat_history.get_thread, from_thread)
         if th is None:
             raise HTTPException(404, "Unknown chat thread")
+        chat_origin = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
         draft = thread_task_draft(th, lang=ctx.settings.lang)
         repo = repo or draft["repo"]
         title = title or draft["title"]
@@ -297,7 +300,7 @@ async def task_new(
         followup_pr_url=original.pr_url if original else "",
         work_pr=work_pr, work_pr_state=work_pr_state,
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
-        shared=shared and bool(title or details), ask_in_chat=ask_in_chat,
+        shared=shared and bool(title or details), ask_in_chat=ask_in_chat, chat_origin=chat_origin,
         quota_line=quota_line, start_after=start_after,
         start_after_text=next_step.clock_text(start_after) if start_after else "",
         # AO-07: a follow-up of a plan that was never approved plans first again.
@@ -966,6 +969,14 @@ def valid_start_after(raw: str, now: float | None = None) -> float | None:
     return at if now < at <= now + next_step.MAX_RUN_AT_S else None
 
 
+async def _origin_thread(ctx: AppContext, thread_id: str) -> str:
+    """The conversation a task is linked to, or "": one deleted meanwhile, or one a Town Hall
+    objective manages (its work is that objective's), never stops the task."""
+    if not thread_id or not await asyncio.to_thread(ctx.chat_history.get_thread, thread_id):
+        return ""
+    return "" if await asyncio.to_thread(managed_thread_objective, ctx.store.dir, thread_id) else thread_id
+
+
 @router.post("/tasks")
 async def task_create(
     request: Request,
@@ -985,6 +996,7 @@ async def task_create(
     start_after: str = Form(""),
     pr: int = Form(0),
     plan_first: str = Form(""),
+    from_thread: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
@@ -1009,6 +1021,8 @@ async def task_create(
         if not original or not original.finished:
             raise HTTPException(400, "Unknown finished task")
         details_limit += len(ctx.followup_context(original))
+    # HX-04: the conversation it came from. A follow-up stays in the one of its original.
+    thread_id = await _origin_thread(ctx, original.chat_thread_id if original else from_thread)
     start_from = ""
     if original and not in_folder and where != "cloud":
         start_from, _, _ = await followup_start(ctx, original, repo)
@@ -1045,7 +1059,8 @@ async def task_create(
     def back(msg: str):
         if status_task_id:
             raise HTTPException(409, msg)
-        return RedirectResponse(f"/tasks/new?repo={quote(repo)}&error={quote(msg)}",
+        origin = f"&from_thread={quote(thread_id)}" if thread_id and not original else ""
+        return RedirectResponse(f"/tasks/new?repo={quote(repo)}&error={quote(msg)}{origin}",
                                 status_code=303)
 
     if pr_refusal:
@@ -1066,8 +1081,9 @@ async def task_create(
         task = Task(id=new_id(title), repo=repo, title=title, details=details,
                     agent="claude-code", where="cloud", created_at=time.time(),
                     status="sent", issue_url=issue["url"], issue_number=issue["number"],
-                    message="Sent to GitHub Actions.")
+                    message="Sent to GitHub Actions.", chat_thread_id=thread_id)
         ctx.store.save(task)
+        await asyncio.to_thread(chat_work.adopt, ctx.chat_history, task)
         return RedirectResponse(f"/tasks/{task.id}", status_code=303)
 
     agent = where.removeprefix("local:")
@@ -1089,7 +1105,7 @@ async def task_create(
                 base="" if in_folder else by_repo[repo].branch, model=model, effort=effort,
                 priority=priority, status_task_id=status_task_id, status_project_id=status_project_id,
                 start_from=start_from, start_after=valid_start_after(start_after),
-                plan_first=bool(plan_first))
+                plan_first=bool(plan_first), chat_thread_id=thread_id)
     # Queued; it starts now if its repository and a slot are free.
     try:
         await asyncio.to_thread(ctx.runner.submit, task)
@@ -1097,4 +1113,5 @@ async def task_create(
         raise HTTPException(409, str(exc)) from exc
     except UpdateInProgress as exc:
         raise HTTPException(503, ctx.t["update_testing"]) from exc
+    await asyncio.to_thread(chat_work.adopt, ctx.chat_history, task)
     return RedirectResponse(f"/tasks/{task.id}", status_code=303)

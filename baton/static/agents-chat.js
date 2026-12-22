@@ -1464,6 +1464,8 @@
     if (later.length) idle(drawLater, { timeout: 300 });
   }
 
+  var wantedWork = "";
+  try { wantedWork = decodeURIComponent((/^#work-(.+)$/.exec(location.hash) || [])[1] || ""); } catch (e) { /* not ours */ }
   // Whoever reads the whole conversation from the page (chat-review.js) has it drawn first.
   document.addEventListener("huo:draw-all", function () {
     later.splice(0).forEach(function (one) { BC.drawMd(one.body, one.text); });
@@ -1604,6 +1606,27 @@
     }
     // After `chat` is known: a live conversation can send again, a closed one can only switch.
     if (savedLimit) savedLimit.load();
+    if (wantedWork) { reveal(wantedWork); wantedWork = ""; }
+  }
+
+  // HX-04: "#work-<id>", the way back from a task: the conversation opens where that work started.
+  function reveal(id) {
+    var mine = true, stop = function () { mine = false; };
+    ["wheel", "touchstart", "keydown"].forEach(function (kind) { document.addEventListener(kind, stop, { once: true, passive: true }); });
+    document.dispatchEvent(new Event("huo:draw-all"));
+    function go() {
+      var at = mine && log.querySelector('.worker-card[data-worker="' + CSS.escape(id) + '"]');
+      if (!at) return;
+      at.scrollIntoView({ block: "center" });
+      at.classList.add("is-wanted");
+    }
+    // Again when the cards above it have their state, unless he is already reading elsewhere.
+    requestAnimationFrame(function () { go(); });
+    setTimeout(function () { go(); }, 500);
+    setTimeout(function () {
+      var at = log.querySelector(".worker-card.is-wanted");
+      if (at) at.classList.remove("is-wanted");
+    }, 3000);
   }
 
   var sidebar = BC.initSidebar({

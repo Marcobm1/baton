@@ -349,6 +349,15 @@ _SCHEMA_SQL = (
         why TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_turns_thread ON chat_turns(thread_id, id)",
+    # HX-04: the conversation a Town Hall debate or objective came from (tasks carry it themselves).
+    """CREATE TABLE IF NOT EXISTS chat_links (
+        kind TEXT NOT NULL,
+        ref TEXT NOT NULL,
+        thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+        created_at REAL NOT NULL,
+        PRIMARY KEY(kind, ref)
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_chat_links_thread ON chat_links(thread_id, created_at)",
     # AO-08: a worker a chat's agent asked for, waiting on the owner (one row per id).
     """CREATE TABLE IF NOT EXISTS worker_requests (
         thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,

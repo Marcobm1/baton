@@ -94,8 +94,11 @@
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
             <div id="chat-menu-pop" class="chat-menu-pop" role="menu">
               <button type="button" class="chat-menu-item" role="menuitem" data-chat-review>{{ 'Explorar y preparar relevo' if lang == 'es' else 'Explore and hand off' }}</button>
-              <a class="chat-menu-item" role="menuitem" data-to-task hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
+              <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
               {% if is_agent %}<button type="button" class="chat-menu-item worker-menu" role="menuitem" data-new-worker>{{ t.worker_form_title }}</button>{% endif %}
+              {# HX-04: the other two ways a conversation goes on. Each opens its form; none starts anything. #}
+              <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" hidden href="/townhall#council">{{ t.cw_next }}: {{ t.cw_debate|lower }} →</a>
+              <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#orchestrator" hidden href="/townhall#orchestrator">{{ t.cw_next }}: {{ t.cw_objective|lower }} →</a>
               {% if is_agent %}<button type="button" class="chat-menu-item" role="menuitem" data-continue-in hidden>{{ t.cont_menu }}</button>{% endif %}
               {% if is_agent and agent in ('claude-code', 'codex') %}<button type="button" class="chat-menu-item" role="menuitem" data-ask-aside hidden>{{ t.aside_menu }}</button>{% endif %}
               {% if is_agent %}<label class="chat-menu-item chat-menu-steps">{{ t.ag_steps_label }}
@@ -190,7 +193,7 @@
       </div>
       {% endif %}
 
-      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card hidden></aside><script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
+      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card data-t="{{ card_strings|tojson|forceescape }}" hidden></aside><script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}

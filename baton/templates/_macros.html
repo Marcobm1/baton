@@ -60,6 +60,15 @@
 
 {# "Updated 2 min ago · Retry" for a page with data-live parts; static/live.js
    fills and shows it, so without scripts it stays hidden. #}
+{# HX-04: a form opened from a conversation says where it comes from and what would be sent. #}
+{% macro chat_origin_href(c, item='') -%}/chat?agent={{ c.agent|urlencode }}&amp;thread={{ c.id|urlencode }}{% if item %}#work-{{ item|urlencode }}{% endif %}{%- endmacro %}
+{% macro from_chat(c, scope) -%}
+<div class="from-chat wide" role="note">
+  <p>{{ icon('chat') }} {{ t.cw_from }} <a href="{{ chat_origin_href(c) }}">{{ c.title or t.chat_untitled }}</a></p>
+  <p class="small muted">{{ scope }}</p>
+</div>
+{%- endmacro %}
+
 {% macro live_status() -%}
 <p class="live-status small" data-live-status hidden
    data-updated="{{ t.live_updated }}" data-failed="{{ t.live_failed }}" data-paused="{{ t.live_paused }}">

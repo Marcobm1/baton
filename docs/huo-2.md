@@ -81,7 +81,7 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 
 ### HX-04 | One conversation through delivery
 
-- [ ] Link thread, task, objective and run IDs without merging their stores.
+- [x] Link thread, task, objective and run IDs without merging their stores.
   Start from the existing from_thread flow. Render plan, execution, team
   and debate as explicit actions, with a scope review before dispatch.
 - [ ] Keep a compact timeline. Open plan, worker graph, changes, files,

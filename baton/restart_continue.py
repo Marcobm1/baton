@@ -126,6 +126,7 @@ def build(original: Task, context: str, t: dict, now: float, rank: int | None) -
                 priority=original.priority, queue_rank=rank,
                 status_project_id=original.status_project_id, status_task_id=original.status_task_id,
                 start_from=INTERRUPTED_PREFIX + original.id, fix_of=original.fix_of,
+                chat_thread_id=original.chat_thread_id,    # HX-04: the same conversation
                 plan_first=task_plan.inherits(original),   # AO-07: an unapproved plan is planned again
                 steps=[f"{time.strftime('%H:%M:%S', time.localtime(now))} {STEP}"])
 

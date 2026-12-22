@@ -236,6 +236,8 @@
     // Leaves `value` as the draft of the chat composer under `key` ("chat:<agent>:new"), for the
     // page that opens next (the usage-limit card's "Switch to", GN-116).
     stash: function (key, value) { write(key, { text: String(value || "") }); },
+    // HX-58: whether something is written there, for the list of conversations.
+    has: function (key) { var rec = read(key); return !!(rec && rec.f && String(rec.f.text || "").trim()); },
     // Keeps one chat textarea; call switchTo("chat:<agent>:<thread or new>") to start.
     field: function (el, options) {
       options = options || {};

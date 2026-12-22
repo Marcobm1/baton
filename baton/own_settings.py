@@ -43,6 +43,7 @@ class Setting:
 
 SETTINGS: dict[str, Setting] = {
     "chat_names": Setting(True),          # a model names each new conversation
+    "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
 }
 
 

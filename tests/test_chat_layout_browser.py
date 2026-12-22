@@ -171,7 +171,7 @@ def test_project_history(chromium, server, width):
         expect(view).to_have_value("date")
         view.select_option("project")
         expect(page.locator(".thread-folder")).to_have_count(3)
-        expect(page.locator(".thread-folder summary span")).to_have_text(["Sin proyecto", "two/demo", "one/demo"])
+        expect(page.locator(".thread-folder summary > span:first-child")).to_have_text(["Sin proyecto", "two/demo", "one/demo"])
         group = page.locator(".thread-folder").last
         rows = group.locator(".thread-item:visible")
         expect(rows).to_have_count(3)

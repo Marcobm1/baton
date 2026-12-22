@@ -151,11 +151,14 @@ class ChatHistory:
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir)
 
-    def list_threads(self, *, limit: int = 60, query: str = "", archived: bool | None = False) -> list[dict[str, Any]]:
+    def list_threads(self, *, limit: int = 60, query: str = "", archived: bool | None = False,
+                     snoozed: bool | None = None) -> list[dict[str, Any]]:
         """The conversations, pinned ones first and then the latest (HX-10).
 
         `archived` False leaves the archived ones out, True gives only those, None gives both.
-        A search looks in both whatever it says: he archived it, he did not lose it."""
+        A search looks in both whatever it says: he archived it, he did not lose it.
+        `snoozed` True gives only the ones he put off and are still away, False leaves them out (HX-58)."""
+        now = time.time()
         limit = max(1, min(int(limit), MAX_LISTED))
         q = (query or "").strip().lower()
         where, args = [], []
@@ -165,11 +168,17 @@ class ChatHistory:
             args += [f"%{q}%"] * 4
         elif archived is not None:
             where.append("t.archived_at > 0" if archived else "t.archived_at = 0")
-        order = "t.archived_at DESC" if archived and not q else "t.pinned_at > 0 DESC, t.updated_at DESC"
+        if snoozed is not None and not q:
+            where.append("t.snoozed_until > ?" if snoozed else "t.snoozed_until <= ?")
+            args.append(now)
+        # One that is back counts from when it came back.
+        order = ("t.archived_at DESC" if archived and not q else "t.snoozed_until" if snoozed
+                 else f"t.pinned_at > 0 DESC, MAX(t.updated_at, CASE WHEN t.snoozed_until <= {now:.3f} THEN t.snoozed_until ELSE 0 END) DESC")
         with db.connect(self.data_dir) as conn:
             rows = conn.execute(
                 f"""SELECT t.*,
                            (SELECT COUNT(*) FROM chat_messages m WHERE m.thread_id = t.id) AS msg_count,
+                           (SELECT m.meta FROM chat_messages m WHERE m.thread_id = t.id ORDER BY m.id DESC LIMIT 1) AS last_meta,
                            (SELECT MAX(m.created_at) FROM chat_messages m
                             WHERE m.thread_id = t.id AND m.role = 'assistant') AS answered_at
                     FROM chat_threads t
@@ -193,6 +202,9 @@ class ChatHistory:
             item = {k: (bool(v) if k == "failed" else v) for k, v in dict(r).items()
                     if k not in ("plan", "cache", "pinned_at", "archived_at")}
             item["pinned"], item["archived"] = r["pinned_at"] > 0, r["archived_at"] > 0
+            item["limited"] = bool(r["failed"]) and dict(r).get("last_meta") == "usage-limit"
+            item["back"] = 0 < r["snoozed_until"] <= now
+            item.pop("last_meta", None)
             if r["id"] in found:
                 item["found"] = found[r["id"]]
             out.append(item)
@@ -224,7 +236,28 @@ class ChatHistory:
                                " FROM chat_threads").fetchone()
         return {"kept": int(row[0]), "archived": int(row[1])}
 
-    def set_place(self, thread_id: str, *, pinned: bool | None = None, archived: bool | None = None) -> bool:
+    def tidy(self, days: int, busy: set[str] = frozenset()) -> int:  # type: ignore[assignment]
+        """HX-58: archive the ones nobody has touched in `days`. Not a pinned one, nor one he put off."""
+        now = time.time()
+        with db.connect(self.data_dir) as conn:
+            ids = [r["id"] for r in conn.execute(
+                "SELECT id FROM chat_threads WHERE archived_at = 0 AND pinned_at = 0 AND snoozed_until = 0 AND updated_at < ?",
+                (now - days * 86400,)) if r["id"] not in busy]
+            conn.executemany("UPDATE chat_threads SET archived_at = ? WHERE id = ?", [(now, i) for i in ids])
+        return len(ids)
+
+    def last_words(self, thread_id: str, length: int = 280) -> dict[str, Any] | None:
+        """HX-58: what a glance at a conversation says: who spoke last and how it ends."""
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT role, content FROM chat_messages WHERE thread_id = ? AND role IN ('user', 'assistant')"
+                               " AND TRIM(content) != '' ORDER BY id DESC LIMIT 1", (thread_id,)).fetchone()
+        if row is None:
+            return None
+        text = " ".join(row["content"].split())
+        return {"role": row["role"], "text": text[:length] + ("…" if len(text) > length else "")}
+
+    def set_place(self, thread_id: str, *, pinned: bool | None = None, archived: bool | None = None,
+                  snoozed_until: float | None = None) -> bool:
         """Pin or archive a conversation, or undo it (HX-10). Neither is activity: the time
         and the order of the others stay. Archiving takes the pin off."""
         now = time.time()
@@ -237,6 +270,11 @@ class ChatHistory:
         if pinned is not None:
             sets.append("pinned_at = ?")
             args.append(now if pinned else 0)
+            if pinned and snoozed_until is None:
+                snoozed_until = 0
+        if snoozed_until is not None:
+            sets.append("snoozed_until = ?")
+            args.append(snoozed_until)
         if not sets:
             return False
         with db.connect(self.data_dir) as conn:
@@ -378,8 +416,9 @@ class ChatHistory:
             conn.execute(
                 "UPDATE chat_threads SET title = ?, updated_at = ?,"
                 " failed = CASE WHEN ? = 'user' THEN 0 ELSE failed END,"
-                " archived_at = CASE WHEN ? = 'user' THEN 0 ELSE archived_at END WHERE id = ?",
-                (new_title, now, role, role, thread_id),
+                " archived_at = CASE WHEN ? = 'user' THEN 0 ELSE archived_at END,"
+                " snoozed_until = CASE WHEN ? = 'user' THEN 0 ELSE snoozed_until END WHERE id = ?",
+                (new_title, now, role, role, role, thread_id),
             )
             msg_id = cur.lastrowid
         return {

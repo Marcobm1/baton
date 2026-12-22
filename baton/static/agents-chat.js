@@ -1749,7 +1749,7 @@
       renameFailed: T.rename_failed,
       renameLabel: T.rename_label,
       groupToday: T.group_today, groupYesterday: T.group_yesterday, groupEarlier: T.group_earlier,
-      stateRunning: T.state_running, stateApproval: T.state_approval, stateFailed: T.state_failed, stateUnread: T.state_unread, markUnread: T.mark_unread,
+      stateRunning: T.state_running, stateApproval: T.state_approval, stateFailed: T.state_failed, stateQuestion: T.state_question, stateLimit: T.state_limit, stateUnread: T.state_unread, markUnread: T.mark_unread,
       timeNow: T.time_now, timeMin: T.time_min, timeHour: T.time_hour, timeDay: T.time_day
     },
     onNew: function () {

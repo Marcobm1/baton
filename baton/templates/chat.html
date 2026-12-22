@@ -68,6 +68,7 @@
         <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
       </button>
     </div>
+    <div class="side-grip" data-side-grip role="separator" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="460" aria-label="{{ t.chat_side_width }}" tabindex="0"></div>
   </aside>
   <div class="chat-sidebar-backdrop" data-sidebar-backdrop></div>
 
@@ -422,6 +423,7 @@
     <script src="/static/chat-find.js?v={{ css_v }}" defer></script>
     <script id="keys-strings" type="application/json">{{ keys_strings|tojson }}</script>
     <script src="/static/chat-keys.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-recent.js?v={{ css_v }}" defer></script>
     {% if not can_chat and active_thread %}<script src="/static/chat-saved.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>

@@ -7,22 +7,34 @@
   function build() {
     box = document.createElement("div");
     box.className = "row-menu huo-menu";
+    box.id = "row-menu";
     box.setAttribute("popover", "auto");
     box.setAttribute("role", "menu");
     document.body.appendChild(box);
     box.addEventListener("toggle", function (ev) {
-      if (ev.newState === "open" || !from) return;
-      from.setAttribute("aria-expanded", "false");
-      if (from.isConnected && (document.activeElement === document.body || box.contains(document.activeElement))) from.focus({ preventScroll: true });
-      from = null;
+      if (ev.newState !== "open") settle();
     });
     box.addEventListener("keydown", function (ev) {
+      if (ev.key === "Escape") {      // only the menu closes, not the drawer behind it
+        ev.preventDefault();
+        ev.stopPropagation();
+        box.hidePopover();
+        return;
+      }
       var rows = Array.from(box.querySelectorAll("button")), at = rows.indexOf(document.activeElement);
       var to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[ev.key];
       if (to === undefined) return;
       ev.preventDefault();
       rows[(to + rows.length) % rows.length].focus();
     });
+  }
+  // The focus goes back to the button, unless what was chosen has taken it somewhere.
+  function settle() {
+    if (!from) return;
+    var back = from;
+    from = null;
+    back.setAttribute("aria-expanded", "false");
+    if (back.isConnected && (document.activeElement === document.body || box.contains(document.activeElement))) back.focus({ preventScroll: true });
   }
   function open(button, label, items) {
     if (!box) build();
@@ -40,7 +52,14 @@
       b.appendChild(document.createTextNode(it.text));
       if (it.hint) { var hint = document.createElement("small"); hint.textContent = it.hint; b.appendChild(hint); }
       if (it.on) b.appendChild(window.HuoIcon.el("check"));
-      b.addEventListener("click", function () { box.hidePopover(); it.run(); });
+      if (it.items) { b.setAttribute("aria-haspopup", "menu"); b.appendChild(window.HuoIcon.el("right")); }
+      b.addEventListener("click", function () {
+        var to = from;
+        if (it.items) { from = null; box.hidePopover(); open(to, it.text, it.items); return; }
+        box.hidePopover();
+        settle();
+        it.run();
+      });
       return b;
     }));
     from = button;
@@ -53,5 +72,5 @@
     var first = box.querySelector("button");
     if (first) first.focus({ preventScroll: true });
   }
-  window.HuoMenu = { open: open, close: function () { if (box && box.matches(":popover-open")) box.hidePopover(); } };
+  window.HuoMenu = { open: open, isOpen: function () { return !!box && box.matches(":popover-open"); }, close: function () { if (box && box.matches(":popover-open")) box.hidePopover(); } };
 })();

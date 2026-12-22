@@ -15,12 +15,12 @@
 /* --- the list ------------------------------------------------------------------------ */
 .paper-night .chat-sidebar { padding: 0; gap: 0; background: var(--sidebar); }
 @media (min-width: 960px) {
-  .paper-night .chat-shell { grid-template-columns: 272px minmax(0, 1fr); }
+  .paper-night .chat-shell { grid-template-columns: var(--side-width, 272px) minmax(0, 1fr); }
   .paper-night .chat-shell.history-folded { grid-template-columns: minmax(0, 1fr); }
   .paper-night .chat-shell:not(.history-folded) .chat-topbar :is(.sidebar-toggle, .chat-new-icon) { display: none; }
 }
 @media (min-width: 1100px) {
-  .paper-night .chat-shell.has-panel { grid-template-columns: 256px minmax(360px, 1fr) var(--wb-width, 540px); }
+  .paper-night .chat-shell.has-panel { grid-template-columns: min(var(--side-width, 256px), 24vw) minmax(360px, 1fr) var(--wb-width, 540px); }
   .paper-night .chat-shell.has-panel.history-folded { grid-template-columns: minmax(360px, 1fr) var(--wb-width, 540px); }
 }
 .lk-top { flex: none; display: flex; align-items: center; gap: .35rem; height: 52px; padding: 0 .65rem; }
@@ -331,3 +331,41 @@
 .chat.is-dropping { position: relative; }
 .chat.is-dropping::after { content: attr(data-drop); position: absolute; inset: .6rem; z-index: 60; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: var(--radius);
   background: color-mix(in srgb, var(--panel) 95%, transparent); color: var(--ink); font: 500 var(--fs-md)/1.5 var(--sans); pointer-events: none; }
+
+/* HX-58: the list: several at once, the ones he put off, a glance, one project alone, its width. */
+.side-grip { position: absolute; inset: 0 -4px 0 auto; width: 8px; z-index: 4; cursor: col-resize; touch-action: none; }
+.side-grip:is(:hover, :focus-visible)::after, .wb-dragging .side-grip:active::after { content: ""; position: absolute; inset: 0 3px; background: var(--accent); }
+@media (max-width: 959px) { .side-grip { display: none; } }
+@media (min-width: 960px) { .chat-sidebar { position: relative; } }
+.is-picking .thread-link { padding-left: 2.1rem; position: relative; }
+.is-picking .thread-link::before { content: ""; position: absolute; left: .6rem; top: .75rem; width: 14px; height: 14px; border: 1.5px solid var(--faint); border-radius: var(--radius-xs); }
+.is-picking .is-picked .thread-link::before { border-color: var(--accent); background: radial-gradient(var(--accent) 60%, transparent 62%); }
+.is-picking .is-picked { background: var(--row-on); }
+.is-picking .thread-act { display: none; }
+.thread-bulk { flex: none; display: flex; align-items: center; gap: .1rem; margin: .3rem .5rem; padding: .2rem .3rem .2rem .7rem; border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow); }
+.thread-bulk-n { margin-right: auto; font-size: var(--fs-sm); color: var(--muted); }
+.thread-bulk [data-sure] { width: auto; padding: 0 .5rem; color: var(--bad); font-size: var(--fs-sm); }
+.thread-folder > summary { position: relative; }
+.thread-folder-tools { display: none; margin-left: .2rem; }
+.thread-folder > summary:is(:hover, :focus-within) .thread-folder-tools { display: inline-flex; }
+.thread-folder-tools .thread-act { position: static; display: inline-grid; place-items: center; opacity: 1; }
+@media (pointer: coarse) { .thread-folder-tools { display: inline-flex; } }
+.thread-only { display: inline-flex; align-items: center; gap: .4rem; margin: .1rem .6rem .5rem; padding: .25rem .6rem; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 500 var(--fs-sm)/1.4 var(--sans); cursor: pointer; }
+.thread-only .icon { width: .85rem; height: .85rem; }
+.thread-time[data-state="draft"] { color: var(--accent-text); }
+.thread-time:is([data-state="question"], [data-state="limit"]) { color: var(--warn); }
+.thread-dot:is([data-state="question"], [data-state="limit"]) { background: var(--warn); }
+.thread-glance { position: fixed; inset: auto; margin: 0; width: min(20rem, 40vw); padding: .8rem .9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--ink); box-shadow: var(--shadow); pointer-events: none; font-size: var(--fs-sm); }
+.thread-glance p { margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.thread-glance p:last-child { margin: 0; }
+.tg-title { font-weight: 600; }
+.tg-said { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tg-fact { display: flex; align-items: center; gap: .45rem; color: var(--muted); }
+.tg-fact .icon { flex: none; width: .9rem; height: .9rem; }
+.recent-chats { position: fixed; inset: 18vh auto auto 50%; transform: translateX(-50%); margin: 0; width: min(30rem, 90vw); padding: .4rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow); }
+.recent-chats button { display: flex; gap: 1rem; width: 100%; min-height: 2.4rem; align-items: center; padding: 0 .7rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.recent-chats button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-chats button small { color: var(--muted); }
+.recent-chats button[aria-selected="true"] { background: var(--row-on); }
+.sn-dialog form { display: grid; gap: .9rem; }
+.sn-dialog input { min-height: 44px; }

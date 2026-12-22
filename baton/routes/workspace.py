@@ -90,7 +90,8 @@ def revisions(folder):
         found = dict(conn.execute("SELECT key,value FROM meta WHERE key IN ('workspace_tasks','workspace_marks')"))
         # HX-57: what the list of conversations shows. Small enough to look at each time.
         found["chats"] = tuple(conn.execute("""SELECT COUNT(*), MAX(updated_at), TOTAL(pinned_at), TOTAL(archived_at), TOTAL(failed),
-            TOTAL(LENGTH(title)), TOTAL(UNICODE(title)) FROM chat_threads""").fetchone())
+            TOTAL(LENGTH(title)), TOTAL(UNICODE(title)), TOTAL(snoozed_until), TOTAL(snoozed_until BETWEEN 1 AND ?) FROM chat_threads""",
+            (time.time(),)).fetchone())
         return found
 
 

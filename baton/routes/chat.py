@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any, Literal
 
@@ -264,20 +265,37 @@ def _live_state(ctx: AppContext, thread_id: str) -> str:
     chat = ctx.agent_chats.for_thread(thread_id)
     if chat is None:
         return ""
-    return "approval" if chat.pending else "running" if chat.busy else ""
+    if chat.pending:            # HX-58: a question with its options is not an approval
+        return "question" if set(chat.pending) <= set(getattr(chat, "_questions", {}) or {}) else "approval"
+    return "running" if chat.busy else ""
 
 
-def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False) -> list[dict]:
+def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
+                  snoozed: bool | None = False) -> list[dict]:
     """The saved conversations, each with what it is doing now (GN-114).
 
     `state` is "approval" (a live agent waits for the owner), "running" (a live agent is
     in a turn), "failed" (its last turn ended in an error and nobody wrote since) or "".
     Only agent threads can be live on the server; a local model's turn lives in the page.
     """
-    threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived)
+    threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived else snoozed)
     for thread in threads:
-        thread["state"] = _live_state(ctx, thread["id"]) or ("failed" if thread.get("failed") else "")
+        thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
+        goal = getattr(ctx.agent_chats.for_thread(thread["id"]), "goal", None) or {}
+        if goal.get("state") == "active":
+            thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"
     return threads
+
+
+PINNED_PROJECTS = "pinned_projects"
+
+
+def _pinned_projects(ctx: AppContext) -> list[str]:
+    try:
+        found = json.loads(db.meta_value(ctx.settings.data_dir, PINNED_PROJECTS) or "[]")
+    except ValueError:
+        return []
+    return [str(k) for k in found if isinstance(k, str)] if isinstance(found, list) else []
 
 
 async def _json_body(request: Request) -> dict:
@@ -440,7 +458,9 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
             "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed",
-            "name_again", "name_none", "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
+            "name_again", "name_none", "sn_hour", "sn_tonight", "sn_tomorrow", "sn_monday", "sn_done", "sn_pick", "sn_title", "sn_ok", "sn_cancel", "sn_menu", "sn_wake", "bulk", "bulk_n", "bulk_delete", "bulk_sure", "bulk_archived", "bulk_stop", "bulk_select", "gl_you", "gl_merged",
+            "gl_messages", "new_in", "new_here", "new_window", "pin_project", "open_project", "only_this", "only_off", "copy_menu", "copy_link", "copy_branch", "copy_all", "copy_id", "group_away", "word_question", "word_limit", "word_draft", "word_back", "state_question", "state_limit",
+            "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
             "older", "archived_empty", "archived_tag", "row_menu", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
         "img_refused": t["img_refused"], "img_max": t["img_max"], "img_open": t["img_open"], "file_max": t["file_max"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
@@ -602,9 +622,37 @@ async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=MAX_LIS
     """The saved conversations. `total` counts all of this view, `archived` the put-away ones,
     so the page can say how many it is not showing (HX-10, HX-11)."""
     threads = await asyncio.to_thread(_list_threads, ctx, limit=limit, query=q, archived=archived)
+    away = [] if q.strip() or archived else await asyncio.to_thread(lambda: _list_threads(ctx, limit=MAX_LISTED, snoozed=True))
+    # One that works or asks is not away, whatever he said before.
+    called = [t for t in away if t["state"] in ("approval", "question", "running")]
+    away = [t for t in away if t not in called]
     counts = await asyncio.to_thread(ctx.chat_history.count_threads)
-    return JSONResponse({"threads": threads, "archived": counts["archived"],
-                         "total": counts["archived" if archived else "kept"]})
+    return JSONResponse({"threads": [*called, *threads], "snoozed": away, "archived": counts["archived"],
+                         "pinned_projects": await asyncio.to_thread(_pinned_projects, ctx),
+                         "total": counts["archived"] if archived else counts["kept"] - len(away)})
+
+
+@router.post("/api/chat-projects")
+async def chat_project_pin(request: Request, ctx: AppContext = CTX):
+    """HX-58: a project first in the list by project, on every device."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    key, on = body.get("key"), body.get("pinned")
+    if not isinstance(key, str) or not 0 < len(key) <= 300 or not isinstance(on, bool):
+        raise HTTPException(400, "key and pinned are needed.")
+    kept = [k for k in await asyncio.to_thread(_pinned_projects, ctx) if k != key]
+    if on:
+        kept = [*kept, key][-50:]
+    await asyncio.to_thread(db.set_meta_value, ctx.settings.data_dir, PINNED_PROJECTS, json.dumps(kept))
+    return JSONResponse({"ok": True, "pinned_projects": kept})
+
+
+@router.get("/api/chat-threads/{thread_id}/card")
+async def chat_thread_card(thread_id: str, ctx: AppContext = CTX):
+    """HX-58: what a glance at a conversation shows, asked when the pointer rests on its row."""
+    said = await asyncio.to_thread(ctx.chat_history.last_words, thread_id)
+    pulls = [{"title": t.title, "url": t.pr_url, "merged": t.merged} for t in await asyncio.to_thread(ctx.store.for_thread, thread_id) if t.pr_url]
+    return JSONResponse({"said": said, "pulls": pulls[:3]})
 
 
 @router.post("/api/chat-threads")
@@ -937,6 +985,14 @@ async def chat_threads_rewind_undo(request: Request, thread_id: str, ctx: AppCon
 async def chat_threads_rename(request: Request, thread_id: str, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
+    if "snoozed_until" in body:
+        # HX-58: put off until then, or back now with 0.
+        until = body["snoozed_until"]
+        if isinstance(until, bool) or not isinstance(until, (int, float)) or not (until == 0 or time.time() < until < time.time() + 366 * 86400):
+            raise HTTPException(400, ctx.t["chat_snooze_bad"])
+        if not await asyncio.to_thread(lambda: ctx.chat_history.set_place(thread_id, snoozed_until=float(until))):
+            raise HTTPException(404, "Unknown thread")
+        return JSONResponse({"ok": True, "snoozed_until": until})
     place = {k: body[k] for k in ("pinned", "archived") if k in body}
     if place:
         # HX-10: pin or archive, or undo it.

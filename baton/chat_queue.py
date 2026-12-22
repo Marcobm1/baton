@@ -48,6 +48,7 @@ class PromptQueue:
     def _queue_init(self) -> None:
         self.queue: list[dict] = []
         self.queue_held = False
+        self.queue_left: list[dict] = []        # what waited when it closed, for who keeps it (chat_kept)
         self._send_next = ""     # id of the item to deliver once the interrupted turn ends
 
     # ---------------------------------------------------------------- views
@@ -247,8 +248,7 @@ class PromptQueue:
         with self.cond:
             self.last_active = time.time()
             if not self.alive:
-                self.queue.clear()
-                self.queue_held = False
+                self._queue_leave()
             if self.alive and self.queue:
                 wanted = next((q for q in self.queue if q["id"] == self._send_next), None)
                 if wanted is not None:
@@ -293,11 +293,16 @@ class PromptQueue:
         self.emit("user", text=item["text"], note=item["note"], queued=True, **item.get("flags", {}))
         threading.Thread(target=self._turn, args=(item["text"],), daemon=True).start()
 
+    def _queue_leave(self) -> None:
+        """With `cond` held, in one that closed."""
+        self.queue_left += self.queue
+        self.queue.clear()
+        self.queue_held = False
+
     def _queue_clear(self) -> None:
         with self.cond:
             had = bool(self.queue)
-            self.queue.clear()
-            self.queue_held = False
+            self._queue_leave()
             self._send_next = ""
         if had:
             self._queue_changed()

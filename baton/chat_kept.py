@@ -251,7 +251,8 @@ class Keeper:
             return
         self._save(chat, True)
         if self.ctx.agent_chats.for_thread(tid) is None:       # it changed its mode: the new one is looked at
-            left = _read(self._kept.get(tid, "")).get("queue")
+            with chat.cond:                     # not as the last look saw it: he may have written since
+                left = [dict(q) for q in (*chat.queue_left, *chat.queue)]
             self._put(tid, {"queue": left} if left else {})
 
     def _one(self, chat: Any, last: bool) -> None:

@@ -140,25 +140,29 @@ class Checkpoints:
         """Take the pictures of a chat's turns: the first on the turn's own thread, before the
         agent reads the message, the second when the turn ends. A failure never stops a turn."""
         turn, emit = chat._turn, chat.emit
-        state: dict[str, int] = {}
+        state: dict[str, Any] = {}
 
         def with_picture(text: str) -> None:
-            state["row"] = self.begin(str(getattr(chat, "_thread_id", "") or ""), Path(chat.folder))
+            state["row"] = self.begin(str(getattr(chat, "_thread_id", "") or ""), Path(chat.folder), state.pop("said", 0.0))
             turn(text)
 
         def watched(event_type: str, /, **data: Any) -> None:
+            if event_type == "user" and not data.get("steered"):
+                # It begins with his message, which is saved while this thread starts: a turn that said to be later than
+                # it would be of the one before, and the files could not go back.
+                state["said"] = time.time()
             emit(event_type, **data)
             if event_type in ("done", "error", "closed") and state.get("row"):
                 self.end(state.pop("row"), Path(chat.folder))
 
         chat._turn, chat.emit = with_picture, watched
 
-    def begin(self, thread_id: str, folder: Path) -> int:
-        """A turn starts: its row, with the picture or why there is none. 0 when not recorded."""
+    def begin(self, thread_id: str, folder: Path, said: float = 0.0) -> int:
+        """A turn starts: its row, with the picture or why there is none. 0 when not recorded. `said`: when he sent its message."""
         if not thread_id or getattr(folder, "name", None) is None:
             return 0
         try:
-            started = time.time()
+            started = said or time.time()
             commit, why, branch = "", "", ""
             with db.connect(self.data_dir) as conn:
                 if conn.execute("SELECT 1 FROM chat_threads WHERE id = ?", (thread_id,)).fetchone() is None:
@@ -181,14 +185,17 @@ class Checkpoints:
         try:
             with db.connect(self.data_dir) as conn:
                 found = conn.execute("SELECT thread_id, before FROM chat_turns WHERE id = ?", (row,)).fetchone()
-            commit = ""
+            commit = made = ""
             if found and found["before"]:
                 try:
                     commit = capture(folder, f"{_home(found['thread_id'])}/{row}-after")
+                    # HX-91: where this turn left what it did. An agent can make its branch in the middle of one.
+                    two = git(folder, ["log", "--no-walk=unsorted", "--format=%T %P", found["before"], commit]).splitlines()
+                    made = workbench.branch(folder) if len(set(two)) > 1 else ""
                 except WorkbenchError as exc:
                     log.info("No picture after a chat turn (%s)", exc.key)
             with db.connect(self.data_dir) as conn:
-                conn.execute("UPDATE chat_turns SET after = ?, ended_at = ? WHERE id = ?", (commit, time.time(), row))
+                conn.execute("UPDATE chat_turns SET after = ?, made = ?, ended_at = ? WHERE id = ?", (commit, made, time.time(), row))
         except Exception as exc:
             log.warning("Could not take a chat checkpoint (%s)", type(exc).__name__)
 

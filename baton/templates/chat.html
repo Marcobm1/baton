@@ -32,9 +32,14 @@
       <button type="button" class="lk-icon" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}" title="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
       <a class="lk-brand" href="/" title="{{ t.projects }}"><img src="/static/huo-icon.svg?v={{ css_v }}" width="20" height="20" alt="">{{ title }}</a>
       {{ conn_status('sidebar') }}
+      <span class="lk-steps" data-list-steps hidden>
+        <button type="button" class="lk-icon" data-step-back aria-label="{{ t.ls_back }}" title="{{ t.ls_back }}">{{ icon('left') }}</button>
+        <button type="button" class="lk-icon" data-step-on aria-label="{{ t.ls_forward }}" title="{{ t.ls_forward }}">{{ icon('right') }}</button>
+      </span>
     </div>
     <div class="lk-search">
       <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ 'Buscar' if lang == 'es' else 'Search' }}" aria-label="{{ t.chat_search }}"></label>
+      <button type="button" class="lk-icon" data-list-projects aria-haspopup="true" aria-expanded="false" aria-label="{{ t.ls_filter }}" title="{{ t.ls_filter }}">{{ icon('folder') }}</button>
       <span class="lk-icon lk-group" title="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}">{{ icon('filter') }}
       <select data-history-view aria-label="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}"
               data-unassigned="{{ 'Sin proyecto' if lang == 'es' else 'No project' }}"
@@ -427,8 +432,9 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-list.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
     <script src="/static/menu.js?v={{ css_v }}" defer></script>

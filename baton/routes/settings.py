@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import config, diagnostics, keys, own_settings, places, restart_continue
+from .. import config, diagnostics, keys, own_settings, places, restart_continue, snooze
 from ..agents import AGENTS
 from ..api_tokens import CHAT_SCOPES, READ
 from ..worktree_cleanup import MAX_DAYS
@@ -99,7 +99,8 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         request, "settings.html", "settings", status_code=status_code, open_section=section,
         st_sections=[(key, t[name], mark) for key, name, mark in SECTIONS],
         plain_draft=plain_draft, preferences_draft=preferences_draft,
-        own=own, own_kinds=own_settings.SETTINGS,
+        own=own, own_kinds=own_settings.SETTINGS, moments=snooze.chosen(own["chat_snooze"]),
+        moment_words={k[5:]: v for k, v in t.items() if k.startswith("ls_m_")} | {"failed": t["chat_place_failed"]},
         agents_view=await asyncio.to_thread(agent_tools.for_page, ctx),
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,

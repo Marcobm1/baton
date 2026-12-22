@@ -52,7 +52,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-88 | Answers: links to this computer in the web view, a menu on each link, tick a task list, the source of an answer, states of a message, long chats on demand | done |
 | HX-89 | Git: title, text and draft before the pull request, templates and rules for commits, stop a push, find in a diff, only code, the tree beside it, GitHub's own page | done |
 | HX-90 | Copies and cleaning: their commands seen and tried again, wait for them, cleaning by what happened, logs, commands with key, icon and address | |
-| HX-91 | The list: put away with its pull request, sections, order and groups of his own, move a chat to a project, how loaded the computer is | |
+| HX-91 | The list: put away with its pull request, sections, order and groups of his own, move a chat to a project, how loaded the computer is | done |
 | HX-92 | The message box and goals: pause a goal, long texts, camera, skills and models by name inside a sentence, what a new agent is told of an old chat | |
 | HX-93 | Agents, devices and look: what is wrong with an agent and how to put it right, `baton doctor` and `baton status`, a device with less, language of each one, themes | |
 

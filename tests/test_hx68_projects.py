@@ -567,6 +567,7 @@ def test_he_adds_a_folder_dresses_it_and_takes_it_out(chromium, place, tab, widt
 
 
 @browser_only
+@pytest.mark.skipif(os.name == "nt", reason="its slow git is a script of sh, which Windows does not run as git")
 def test_a_clone_is_seen_cancelled_and_goes_on_behind(chromium, place, tab, tmp_path, monkeypatch):  # noqa: F811
     _browser, expect = chromium
     _app, _client, _headers, root, disk = place
@@ -614,7 +615,7 @@ def test_a_new_one_goes_to_github_as_he_chooses(chromium, place, tab, width):  #
     expect(page.locator("[data-text]")).to_be_visible()
     box = sources(page, "New project")
     page.keyboard.type("Música <b>")
-    expect(box.locator(".cp-hint")).to_have_text(f"Makes {root}/musica-b")
+    expect(box.locator(".cp-hint")).to_have_text(f"Makes {root / 'musica-b'}")
     page.keyboard.press("Enter")
     expect(box.locator(".cp-title")).to_have_text("Música <b> is ready")
     box.get_by_role("button", name="Put it on GitHub").click()

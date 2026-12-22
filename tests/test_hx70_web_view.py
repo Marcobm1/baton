@@ -245,6 +245,23 @@ def test_its_console_and_failed_requests_without_the_password(opened):
     assert page.listed() == {"lines": [], "requests": [], "url": opened.home}
 
 
+def test_a_password_typed_faster_than_the_page_takes_it_is_not_repeated(opened, monkeypatch):
+    page, look, send = opened.page, opened.look, opened.page.browser.send
+
+    def late(method, params=None, session="", slot=None):
+        if method != "Input.insertText":
+            return send(method, params, session, slot)
+        threading.Timer(.15, send, (method, params, session, slot)).start()
+        return 0
+    monkeypatch.setattr(page.browser, "send", late)
+    page.act({"do": "tap", "x": 60, "y": 220})
+    for key in "Zq9!w":
+        page.act({"do": "text", "text": key})
+    look.until(lambda w: opened.js("pw.value") == "Zq9!w")
+    told = json.dumps(page.listed())
+    assert '"key [hidden] all [hidden]"' in told and "q9" not in told and "Zq" not in told
+
+
 def test_light_or_dark_a_clean_start_and_apart_from_the_others(opened):
     page, js = opened.page, opened.js
     dark = "matchMedia('(prefers-color-scheme: dark)').matches"

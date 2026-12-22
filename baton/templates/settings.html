@@ -155,6 +155,10 @@
   {% call panel('chats', t.set_chats) %}
     <div class="set-card">
     {% for key, kind in own_kinds.items() if kind.group == 'chats' %}{{ own_row(key) }}{% endfor %}
+    <div class="set-row is-wide" id="own-chat_snooze" data-moments="{{ moments|tojson|forceescape }}" data-t="{{ moment_words|tojson|forceescape }}">
+      <div class="set-text"><h4>{{ t.ls_moments }}</h4><p>{{ t.ls_moments_hint }}</p></div>
+      <div class="set-control"></div>
+    </div>
     </div>
   {% endcall %}
 
@@ -681,6 +685,7 @@
 <script id="st-strings" type="application/json">{{ words|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 <script src="/static/settings.js?v={{ css_v }}" defer></script>
+<script src="/static/settings-moments.js?v={{ css_v }}" defer></script>
 <script src="/static/voice-models.js?v={{ css_v }}" defer></script>
 <script src="/static/devices.js?v={{ css_v }}" defer></script>
 {% endblock %}

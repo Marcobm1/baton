@@ -268,6 +268,19 @@ def test_an_idle_conversation_keeps_its_session_and_what_waited_in_it(tmp_path, 
         _wait(lambda: huo.kept(tid) == {})
 
 
+def test_what_waited_is_kept_though_it_closes_before_the_keeper_looks(tmp_path, monkeypatch):
+    with Huo(tmp_path, monkeypatch) as huo:
+        chat, tid = huo.new()
+        huo.say(chat, "slow build")
+        _wait(lambda: any(e["type"] == "tool" for e in chat.events))
+        with huo.keeper._lock:                  # it cannot look until all of this has happened
+            huo.say(chat, "and then this")
+            huo.say(chat, "and this one")
+            huo.post(f"/api/agents/{chat.id}/queue/{chat.queue[1]['id']}/remove")
+            assert huo.ctx.agent_chats.close(chat.id)
+        _wait(lambda: [q["note"] for q in huo.kept(tid).get("queue", [])] == ["and then this"])
+
+
 def test_his_agent_can_be_started_again_by_hand(tmp_path, monkeypatch):
     with Huo(tmp_path, monkeypatch) as huo:
         chat, tid = huo.new()

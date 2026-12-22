@@ -1280,6 +1280,28 @@ Read [workflows.md](workflows.md) first: the steps, what a run does and what hol
 - **Not tried:** a real push stopped on GitHub, the workflows of a real fork, a real model with his rules.
 - Tests: `tests/test_hx89_git.py`, `tests/test_hx89_pages.py`.
 
+## HX-91 | The list in his hands
+
+[chat-list.md](chat-list.md#in-his-hands-hx-91) says what each thing does.
+
+- **Done is not Archived.** Archived leaves the list; Done stays at its foot and comes back by itself when he writes. Both are dates in `chat_threads`, never both at once.
+- **What ends one by itself** is the pull request of the branch where its last turn with changes left its work, not the branch the folder is on now: his folder may be on
+  another since. It is noted once for each pull request, so one he takes back out of Done is not put there again.
+- **Moving one** takes its session away (each CLI keeps it by folder): the agent starts again with what was said and a line that says where it was. Only the server writes that line.
+- **The weight** asks only about the programs Huo opened. Asking about all 580 of a Windows took ten seconds.
+- **While he drags nothing moves**: the places to drop on appear under the list. Above it, every row went down 46 px as the drag began and it fell on the wrong one.
+- **A message that waited could be lost:** one written just before its conversation closed was kept as the keeper's last look had it, a look too early. The conversation says now
+  what was left when it closed (`queue_left`). The checks on Linux found it.
+- **Going back could say that the files cannot:** on a loaded computer a turn was noted as begun after its message was saved, and then it was the turn before that counted. It begins
+  now when he sends (`checkpoints.attach`).
+- **A piece of a password in the console list of the web view:** a key goes to the page without waiting, so what the field held was read a key late. In a password each key waits now, two
+  seconds at most, until the page has dealt with it (`Page._dealt`).
+- **Left out:** ordering by hand the active ones (they go by their latest, which is what says what is new); agents that arrange the groups (his list, his order); dragging
+  to a time to put one off; choosing the links of the sidebar (b14: there are few, and all in use); bringing in the CLIs' old sessions in bulk (b66: the last fifteen are already offered).
+- **What it does not see:** a pull request whose branch no turn of the conversation was on, as when the agent went back to `main` before the turn ended. He can press Done.
+- **Not tried:** a real pull request merged on GitHub while its conversation is in the list.
+- Tests: `tests/test_hx91_list.py`, `tests/test_hx91_pages.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

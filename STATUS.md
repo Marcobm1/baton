@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-33: the other pages have the chat's quiet frame ([docs](docs/design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22)).
 - 2026-12-22: HX-04: the Work tab, a timeline of a chat's work with each task's plan, changes, checks and log ([docs](docs/huo-2-handoff.md#hx-04--one-conversation-through-delivery)).
 - 2026-12-22: HX-04, first piece: a chat's tasks, debates and objectives are linked to it, both ways ([docs](docs/huo-2-handoff.md#hx-04--one-conversation-through-delivery)).
-- 2026-12-22: HX-30: the chat's new frame, with black and white as a second set of colours ([docs](docs/design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -148,9 +148,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-33: `pages-frame.css`, the last sheet of every page but the chat and Learn.
 - 2026-12-22 (claude-code): HX-04: `routes/work.py`, `workbench-work.js`, `fileCard` shared; read-only by design.
 - 2026-12-22 (claude-code): HX-04: `chat_work.py`, `chat_links`, `/work`, the three forms from a chat, `#work-<id>`.
 - 2026-12-22 (claude-code): HX-30: Marco chose the look; `chat-frame.css`, Inter, Lucide's icons, `code-colour.js`, `thread-card.js`.
 - 2026-12-22 (claude-code): HX-32: `drawMd`, steps filled when seen, old answers in free time, a costly `:has()` out.
 - 2026-12-22 (claude-code): HX-31: `claude_live.py`; a finished turn's notice has the whole last answer.
-- 2026-12-21 (claude-code): HX-24: `web_view.py` drives Edge through pipes, its routes and `workbench-web.js`. HX-20 to HX-25 done.

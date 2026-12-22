@@ -304,6 +304,19 @@ Tests: `tests/test_hx04_links.py`, `tests/test_hx04_links_browser.py`.
 
 Tests: `tests/test_hx04_inspector.py`, `tests/test_hx04_inspector_browser.py`.
 
+## HX-33 | The quiet frame on the other pages
+
+After HX-30 only the chat had the new shape; Tasks, Projects, Town Hall and System kept the older
+one, so moving between them felt like two apps. `pages-frame.css` carries it over
+([design.md](design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22)). Only the look
+changed: no template was rewritten and no control moved.
+
+- **One sheet, last.** It loads after a page's own styles, so removing its line in `base.html`
+  brings the older look back.
+- **Not taken in:** Learn, which has its own shell, and the map's own drawing of tasks.
+
+Tests: `tests/test_hx33_pages_browser.py`; `tests/test_design.py` reads the new sheet too.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

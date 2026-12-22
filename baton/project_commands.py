@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from . import db
+from .agents import repo_key
 
 MAX_COMMANDS = 20               # in one folder
 MAX_NAME, MAX_COMMAND = 40, 500
@@ -43,13 +44,13 @@ def _one(row: Any) -> dict[str, str]:
 
 def of(data_dir: Path, folder: str) -> list[dict[str, str]]:
     with db.connect(data_dir) as conn:
-        return [_one(r) for r in conn.execute("SELECT * FROM project_commands WHERE folder = ? ORDER BY created_at, id", (folder,))]
+        return [_one(r) for r in conn.execute("SELECT * FROM project_commands WHERE folder = ? ORDER BY created_at, id", (repo_key(folder),))]
 
 
 def get(data_dir: Path, folder: str, id_: str) -> dict[str, str] | None:
     """One of this folder's: an id of another folder is nobody's here."""
     with db.connect(data_dir) as conn:
-        row = conn.execute("SELECT * FROM project_commands WHERE id = ? AND folder = ?", (id_, folder)).fetchone()
+        row = conn.execute("SELECT * FROM project_commands WHERE id = ? AND folder = ?", (id_, repo_key(folder))).fetchone()
     return _one(row) if row else None
 
 
@@ -58,6 +59,7 @@ def save(data_dir: Path, folder: str, name: Any, command: Any, id_: str = "") ->
     # One line: what he reads in the button is all that is typed.
     if not name or len(name) > MAX_NAME or not command or len(command) > MAX_COMMAND or any(ord(c) < 32 or ord(c) == 127 for c in name + command):
         raise CommandError("cmd_text")
+    folder = repo_key(folder)                    # a chat's copy (HX-39) runs its repository's
     with db.connect(data_dir) as conn:
         if id_:
             if not conn.execute("UPDATE project_commands SET name = ?, command = ? WHERE id = ? AND folder = ?", (name, command, id_, folder)).rowcount:
@@ -72,7 +74,7 @@ def save(data_dir: Path, folder: str, name: Any, command: Any, id_: str = "") ->
 
 def remove(data_dir: Path, folder: str, id_: str) -> None:
     with db.connect(data_dir) as conn:
-        conn.execute("DELETE FROM project_commands WHERE id = ? AND folder = ?", (id_, folder))
+        conn.execute("DELETE FROM project_commands WHERE id = ? AND folder = ?", (id_, repo_key(folder)))
 
 
 def _read(path: Path) -> str:

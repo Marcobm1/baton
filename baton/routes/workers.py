@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from .. import chat_work, chat_workers, next_step, quotas, worker_requests
-from ..agents import AGENTS, FOLDER_PREFIX
+from ..agents import AGENTS, FOLDER_PREFIX, repo_key
 from ..db import managed_thread_objective
 from ..task_models import readable_model_name
 from ..task_store import Task, UpdateInProgress, new_id
@@ -48,7 +48,7 @@ async def _where(ctx: AppContext, thread: dict[str, Any]) -> tuple[str, str, str
         # The local model's chat keeps its messages in the page and saves them
         # whole: a result added by the server would be overwritten (CH-13).
         return "", "", ctx.t["worker_off_local"]
-    key = str(thread.get("folder_key") or "")
+    key = repo_key(str(thread.get("folder_key") or ""))
     if key.startswith(FOLDER_PREFIX):
         if key in {f["key"] for f in ctx.work_folders()}:
             return key, "", ""

@@ -408,6 +408,14 @@ _SCHEMA_SQL = (
         created_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_project_commands_folder ON project_commands(folder)",
+    # HX-39: a clone of his clone where one conversation works apart (`chat_copies.py`).
+    """CREATE TABLE IF NOT EXISTS chat_copies (
+        id TEXT PRIMARY KEY,
+        repo TEXT NOT NULL,
+        branch TEXT NOT NULL,
+        start TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

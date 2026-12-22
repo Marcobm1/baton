@@ -66,8 +66,9 @@ _DEMO_MODELS: dict[str, list[dict[str, str]]] = {
 
 def _debate_folders(ctx: AppContext) -> list[dict]:
     """Folders a Town Hall may read: the chat's, without the owner's work folders.
-    A debate lets several models read freely, and a work folder can be a whole Desktop."""
-    return [f for f in ctx.chat_folders() if f.get("kind") != "folder"]
+    A debate lets several models read freely, and a work folder can be a whole Desktop.
+    A chat's copy (HX-39) is of that chat: a debate reads the repository."""
+    return [f for f in ctx.chat_folders() if f.get("kind") not in ("folder", "copy")]
 
 
 def _resolve_folder(ctx: AppContext, folder_key: str) -> tuple[str, str]:

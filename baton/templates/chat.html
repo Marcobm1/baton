@@ -115,6 +115,7 @@
               <button type="button" class="chat-menu-item" role="menuitem" data-chat-find title="Ctrl+F">{{ t.find_label }}</button>
               {% if is_agent and can_chat and terminal_ready %}<button type="button" class="chat-menu-item" role="menuitem" data-run-item>{{ t.wb_run }}</button>{% endif %}
               <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
+              {% if is_agent and can_chat %}<button type="button" class="chat-menu-item danger" role="menuitem" data-copy-delete-item hidden>{{ t.wb_copy_delete }}…</button>{% endif %}
               <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
             </div>
           </details>
@@ -139,7 +140,7 @@
           {% endfor %}
         </select>
         <select data-oc-folder>
-          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
         </select>
         {% if oc.sessions %}
         <select data-oc-resume>
@@ -274,6 +275,17 @@
               {% set before, after = t.empty_chat_where.split('{folder}') %}
               <h3 class="empty-title">{{ before }}<button type="button" class="empty-where" data-empty-folder title="{{ t.empty_chat_change }}">…</button>{{ after }}</h3>
               <p class="empty-branch small muted" data-empty-branch hidden></p>
+              {% if can_chat %}
+              {# HX-39: his folder, or a copy of the repository for this conversation alone. #}
+              <div class="empty-place" data-empty-place hidden>
+                <div class="copy-choice" role="radiogroup" aria-label="{{ t.wb_copy_where }}" data-copy-choice>
+                  <label><input type="radio" name="huo-place" value="folder" checked><span>{{ icon('folder') }}{{ t.wb_copy_mine }}</span></label>
+                  <label><input type="radio" name="huo-place" value="copy"><span>{{ icon('foldergit') }}{{ t.wb_copy_apart }}</span></label>
+                </div>
+                <p class="small muted" data-copy-why hidden></p>
+                <button type="button" class="copy-drop" data-copy-delete hidden>{{ t.wb_copy_delete }}…</button>
+              </div>
+              {% endif %}
               {% else %}
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
               {% endif %}
@@ -384,6 +396,7 @@
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>
     {% if terminal_ready %}<script src="/static/chat-run.js?v={{ css_v }}" defer></script>{% endif %}
+    <script src="/static/chat-copy.js?v={{ css_v }}" defer></script>
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}

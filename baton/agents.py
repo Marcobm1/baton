@@ -33,6 +33,14 @@ REVIEWED_AGENTS = ("opencode", "local")
 # accepts without a review may run a task there.
 FOLDER_AGENTS = ("claude-code", "codex", "gemini")
 FOLDER_PREFIX = "folder:"
+_COPY_KEY = re.compile(r"([\w.-]+/[\w.-]+)@[0-9a-f]{8}")
+
+
+def repo_key(folder_key: str) -> str:
+    """The repository of a chat's folder: a copy of it (`owner/repo@id`, HX-39) shares its notes,
+    its checks and its tasks. Any other key is given back as it is."""
+    copy = _COPY_KEY.fullmatch(folder_key or "")
+    return copy.group(1) if copy else folder_key
 
 
 def is_folder_task(task: Task) -> bool:

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import chat_workers, db
+from .agents import repo_key
 from .chat_history import ChatHistory, thread_task_draft
 from .task_store import INTERRUPTED_PREFIX, Task, TaskStore
 
@@ -72,7 +73,7 @@ def draft(thread: dict[str, Any], lang: str) -> dict[str, str]:
     last = next((text for text in reversed(asked) if text), "")
     goal = base["title"] if not last or last.startswith(base["title"]) else f"{base['title']}\n\n{last}"
     return {"topic": f"{base['title']}\n\n{base['details']}", "goal": goal[:GOAL_CHARS],
-            "folder": str(thread.get("folder_key") or "")}
+            "folder": repo_key(str(thread.get("folder_key") or ""))}
 
 
 def _task(task: Task, t: dict[str, str], before: dict[str, str]) -> dict[str, Any]:

@@ -798,10 +798,14 @@ SOFTWARE.
       });
     }
 
+    // HX-39: a copy of a repository (`owner/repo@id`) belongs to its project.
+    function projectKey(th) { return String(th.folder_key || "").replace(/@[0-9a-f]{8}$/, ""); }
+
     // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
     function dressRow(th, link, top, title, meta) {
       var where = document.createElement("span"), project = document.createElement("span");
-      var full = th.folder_label || shortAgent(th.agent), name = full.split("/").pop();
+      var full = th.folder_label || shortAgent(th.agent), copy = projectKey(th) !== (th.folder_key || "");
+      var name = (copy ? projectKey(th) : full).split("/").pop();
       where.className = "thread-where";
       project.className = "thread-project";
       project.textContent = name;
@@ -814,7 +818,7 @@ SOFTWARE.
       var left = document.createElement("span");
       left.className = "thread-branch";
       var tag = th.archived && !showArchived() ? (T.archived_tag || "Archived") : "";
-      if (option && option.dataset.branch && !tag) left.append(icon("branch"), option.dataset.branch);
+      if (option && option.dataset.branch && !tag) left.append(icon(copy ? "foldergit" : "branch"), option.dataset.branch);
       else left.textContent = tag;
       var logo = document.createElement("span");
       logo.className = "agent-logo";
@@ -1007,10 +1011,10 @@ SOFTWARE.
     function groupSidebarThreadsByProject(threads) {
       var folderByProject = new Map();
       for (var thread of threads) {
-        var key = thread.folder_key || "";
+        var key = projectKey(thread);
         if (!folderByProject.has(key)) {
           folderByProject.set(key, { key: key, threads: [],
-            label: key ? (thread.folder_label || key) : grouping.dataset.unassigned });
+            label: key ? (key === thread.folder_key && thread.folder_label || key) : grouping.dataset.unassigned });
         }
         folderByProject.get(key).threads.push(thread);
       }
@@ -1578,7 +1582,7 @@ SOFTWARE.
           var short = document.createElement("span");
           short.className = "chat-meta-name";
           short.textContent = shortPath(folder).split("/").pop();
-          folderBadge.append(projectMark(shortPath(folder)), short);
+          folderBadge.append(projectMark(shortPath(folder).replace(/ \([^)]*\)$/, "")), short);
         }
         folderBadge.title = folder || "";
         folderBadge.hidden = !folder;

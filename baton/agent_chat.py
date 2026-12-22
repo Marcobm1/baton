@@ -1093,14 +1093,15 @@ class AgentChats:
                open_web: bool = False) -> Any:
         """Start a conversation. With `fork` or `aside` (GN-164, Claude Code and Codex
         only), `resume_id` is forked into a new session; an aside is read-only, saved
-        nowhere, and sends no notifications.
+        nowhere, and sends no notifications. An aside with no `resume_id` starts empty
+        (one side of a comparison, HX-06).
 
         `open_web` (GN-193, GN-200) gives the container of Confirm or All
         permissions Docker's open network instead of its egress route; it means
         nothing on this computer ("host")."""
         if agent not in CHAT_AGENTS:
             raise ChatError("ag_unavailable")
-        if (fork or aside) and (agent not in ("claude-code", "codex") or not resume_id):
+        if (fork or aside) and (agent not in ("claude-code", "codex") or (fork and not resume_id)):
             raise ChatError("ag_err_resume")
         chat_id = secrets.token_urlsafe(12)
 
@@ -1152,7 +1153,7 @@ class AgentChats:
                 elif self.claude_command:
                     command = self.claude_command(model, effort, resume_id)
                     if command:
-                        command = [*command, *fork_flags(fork, aside)]
+                        command = [*command, *fork_flags(fork, aside, bool(resume_id))]
                 else:
                     command = claude_chat_command(model, effort, resume_id, fork=fork, aside=aside)
                 if not command:

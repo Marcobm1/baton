@@ -359,7 +359,27 @@ Tests: `tests/test_hx05_teams.py`.
   waits for his approval as before (CH-09).
 - `STATUS.md` is still the source for a project's state. Notes are not a copy of it.
 
-Tests: `tests/test_hx06_context.py`.
+**Two answers, no names** (`chat_compare.py`, `routes/compare.py`, `workbench-compare.js`; under
+one of his messages, in the chat's menu, or `/compare`).
+
+- He writes one question and picks two sides: Claude Code and Codex, or two models of one. Both
+  get the same text: the conversation up to that point with neutral names, and the question. Not
+  his notes, and not the other answer.
+- Each side is its own throwaway session, read-only, as "Ask aside" (GN-164): the CLI saves
+  nothing and Huo declines whatever asks for permission. Claude Code starts in plan mode with
+  `--no-session-persistence`; Codex with an `ephemeral` thread.
+- The page shows A and B, in an order drawn at random. The server does not send the agent, the
+  model, the time or the reason of a failure until he has chosen, so there is nothing to find in
+  the page. An agent can still give itself away in its text; both are asked not to.
+- **Go on with A** makes a new chat for that agent with the conversation, the question and that
+  answer; its first message carries them as text. The chat it came from stays as it was, with a
+  link. **Neither** makes nothing. Both answers are kept with the names (`chat_compares`), and
+  the new chat can show them again.
+- Before he chooses, a comparison lives in memory: a restart of Huo drops it.
+- Not AO-15: that one races tasks that change files, with a judge. This compares two texts and he
+  is the judge.
+
+Tests: `tests/test_hx06_context.py`, `tests/test_hx06_compare.py`, `tests/test_hx06_compare_browser.py`.
 
 ## Update protocol
 

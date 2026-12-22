@@ -1047,6 +1047,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-30: Marco chose the look; `chat-frame.css`, Inter, Lucide's icons, `code-colour.js`, `thread-card.js`.
 - 2026-12-22 (claude-code): HX-32: `drawMd`, steps filled when seen, old answers in free time, a costly `:has()` out.
 - 2026-12-22 (claude-code): HX-31: `claude_live.py`; a finished turn's notice has the whole last answer.
 - 2026-12-21 (claude-code): HX-24: `web_view.py` drives Edge through pipes, its routes and `workbench-web.js`. HX-20 to HX-25 done.

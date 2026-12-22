@@ -101,6 +101,7 @@
               <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#orchestrator" hidden href="/townhall#orchestrator">{{ t.cw_next }}: {{ t.cw_objective|lower }} →</a>
               {% if is_agent %}<button type="button" class="chat-menu-item" role="menuitem" data-continue-in hidden>{{ t.cont_menu }}</button>{% endif %}
               {% if is_agent and agent in ('claude-code', 'codex') %}<button type="button" class="chat-menu-item" role="menuitem" data-ask-aside hidden>{{ t.aside_menu }}</button>{% endif %}
+              {% if is_agent and can_chat %}<button type="button" class="chat-menu-item" role="menuitem" data-compare>{{ t.wb_cmp_menu }}</button>{% endif %}
               {% if is_agent %}<label class="chat-menu-item chat-menu-steps">{{ t.ag_steps_label }}
                 <select data-steps-mode>
                   <option value="all">{{ t.ag_steps_all }}</option>

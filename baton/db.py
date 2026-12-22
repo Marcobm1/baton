@@ -364,6 +364,15 @@ _SCHEMA_SQL = (
         at REAL NOT NULL,
         pieces TEXT NOT NULL
     )""",
+    # HX-06: two answers to one question, whose they were and which one he chose (`chat_compare.py`).
+    """CREATE TABLE IF NOT EXISTS chat_compares (
+        id TEXT PRIMARY KEY,
+        thread_id TEXT REFERENCES chat_threads(id) ON DELETE CASCADE,
+        at REAL NOT NULL,
+        question TEXT NOT NULL,
+        sides TEXT NOT NULL,
+        chosen TEXT NOT NULL DEFAULT ''
+    )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

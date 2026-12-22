@@ -51,7 +51,8 @@ FROM_META = "forked-from"
 TO_META = "forked-to"
 SESSION_META = "fork-session"
 BACK_META = "rewound-from"      # HX-22: the chat goes on from before one of his messages
-METAS = (FROM_META, TO_META, SESSION_META, BACK_META)
+COMPARED_META = "compared"      # HX-06: the chat goes on from an answer he chose (`chat_compare.py`)
+METAS = (FROM_META, TO_META, SESSION_META, BACK_META, COMPARED_META)
 NATIVE_AGENTS = ("claude-code", "codex")
 ASIDE_AGENTS = NATIVE_AGENTS
 FORK_SUFFIX = " (fork)"
@@ -149,6 +150,9 @@ def pending(thread: dict[str, Any] | None) -> dict[str, str] | None:
             session = str(m.get("content") or "").strip()
         elif m.get("role") == "system" and m.get("meta") in (FROM_META, BACK_META):
             link = chat_continue.parse_link(str(m.get("content") or ""))
+        elif m.get("role") == "system" and m.get("meta") == COMPARED_META:
+            # Asked in a new conversation, there is no chat it came from.
+            link = link or {"agent": "", "thread": "", "title": ""}
         elif link is not None and m.get("role") == "user":
             return None
     if link is None:
@@ -160,7 +164,7 @@ def before_link(thread: dict[str, Any]) -> list[dict[str, Any]]:
     """The copied messages of a fork: what comes before its link line."""
     out: list[dict[str, Any]] = []
     for m in thread.get("messages") or []:
-        if m.get("role") == "system" and m.get("meta") in (FROM_META, BACK_META):
+        if m.get("role") == "system" and m.get("meta") in (FROM_META, BACK_META, COMPARED_META):
             break
         out.append(m)
     return out

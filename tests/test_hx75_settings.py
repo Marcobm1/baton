@@ -82,7 +82,7 @@ def test_the_language_changes_at_once_everywhere_and_stays(app, client, tmp_path
     ctx = app.state.ctx
     assert ctx.settings.lang == "es" and ctx.notifier.lang == "es" and ctx.t["save"] == strings("es")["save"]
     assert ctx.guard_watch.t["save"] == strings("es")["save"]
-    assert "Tareas" in client.get("/tasks").text
+    assert "Tareas" in client.get("/tasks").text and strings("es")["agv_check"] in page and strings("en")["agv_check"] not in page
     # After a restart it goes before the one of .env, and the watchdog reads the same.
     again = web.create_app(Settings(data_dir=tmp_path, self_update=False, lang="en"))
     assert '<html lang="es"' in TestClient(again).get("/").text and watchdog._language(tmp_path) == "es"

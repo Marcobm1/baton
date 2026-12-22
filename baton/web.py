@@ -509,12 +509,16 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         css_v=_static_version(),
     )
 
+    def agent_words() -> dict[str, str]:
+        return {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+
     def speak(lang: str) -> None:
         """Change the language of everything that is running (HX-75). The words are replaced in the same
         dictionaries, so whoever holds one speaks the new language from its next sentence."""
         settings.lang = lang
         t.update(strings(lang, settings.title))
         templates.env.globals["lang"] = lang
+        templates.env.globals["agent_strings"].update(agent_words())
         for part in (notifier, docker_watch, guard_watch, telegram_approvals, task_inbox):
             if part is not None and hasattr(part, "lang"):
                 part.lang = lang
@@ -612,7 +616,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return agent_prefs.load(settings.data_dir)
 
     templates.env.globals["agents_off"] = lambda: prefs()["off"]
-    templates.env.globals["agent_strings"] = {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+    templates.env.globals["agent_strings"] = agent_words()
     finders = {"claude-code": lambda: find_claude(), "codex": lambda: find_codex(),
                "gemini": lambda: find_agy(), "opencode": lambda: find_opencode()}
     agent_versions = AgentUpdates(settings.data_dir, finders, admission=runner.queue_admission)

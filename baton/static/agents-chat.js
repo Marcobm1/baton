@@ -1875,7 +1875,7 @@
         if (note) body.note = note;
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
       }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
-      setStatus(T.perm_title + " · " + (T.perm_keys || "1 / 2"));
+      setStatus(T.perm_title + (matchMedia("(pointer: coarse)").matches ? "" : " · " + (T.perm_keys || "1 / 2")));
       if (window.HuoNotices) window.HuoNotices.away("asks");
     } else if (ev.type === "question") {
       if (window.HuoNotices) window.HuoNotices.away("asks");

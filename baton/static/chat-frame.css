@@ -138,6 +138,7 @@
 .paper-night .msg-meta .msg-act-word { display: none; }
 .paper-night .msg-meta .msg-act { padding: 5px; color: var(--faint); } .paper-night .msg-meta .msg-act .icon { width: 14px; height: 14px; }
 .paper-night .msg-meta { margin-top: .35rem; }
+.paper-night .msg-user-meta { flex-wrap: nowrap; }      /* one row, also under a message of one word */
 /* The text goes out softly under the header and the message box, instead of being cut. */
 .paper-night .chat-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent, black 14px, black calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, transparent, black 14px, black calc(100% - 22px), transparent); }
 
@@ -221,6 +222,7 @@
   .chat-meta-chip .thread-mono { width: 14px; height: 14px; margin-right: .35rem; }
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips [data-cc-chip="agent"] { display: none; }
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips .cc-chip-model { margin-left: auto; }
+  .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips:has(.is-warn, .is-bad) .cc-chip-also { display: none; }   /* the model's name before its effort */
   .paper-night .chat.has-thread:not([data-agent="local"]) .composer:not(.options-open) .cc-chip-model::before { content: ""; flex: none; width: 15px; height: 15px; margin-right: .25rem; background: var(--logo-ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
   .paper-night .chat.has-thread .composer.options-open .composer-chips { flex-wrap: wrap; }
   /* A message that is too long says so on a line of its own, never on top of the model. */

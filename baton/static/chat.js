@@ -763,7 +763,7 @@
                 return api("/api/chat-harness/" + encodeURIComponent(runId) + "/permission", "POST", { id: j.id, allow: allow });
               });
               m.meta = T.lh_waiting_perm || T.thinking;
-              setStatus((T.lh_waiting_perm || T.perm_title) + " · " + (T.perm_keys || "1 / 2"));
+              setStatus((T.lh_waiting_perm || T.perm_title) + (matchMedia("(pointer: coarse)").matches ? "" : " · " + (T.perm_keys || "1 / 2")));
               fill(el, m, false);
               scroller.follow(true);
             } else if (j.type === "step") {

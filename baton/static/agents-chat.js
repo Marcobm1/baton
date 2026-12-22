@@ -55,6 +55,8 @@
   var chat = null, threadId = "", after = 0, source = null, busy = false, current = null;
   var refused = false;
   var lastOwnText = "", limitCard = null;
+  BC.setWords(T);
+  var helpers = BC.createHelpers({ box: $("[data-helpers]"), thread: function () { return threadId; } });       // HX-61
   var toolsView = BC.createToolsView(log, {
     T: T,
     showToolName: true,
@@ -1492,7 +1494,7 @@
     closeAside();          // GN-164: a side question belongs to the chat it was asked from
     liveFork = null;
     // HX-60: one at work goes on in the background, as when he opens another from the list.
-    if (chat && !busy && stays !== true) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
+    if (chat && !busy && !helpers.running() && stays !== true) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
     forget();
     threadId = "";
     drafts.switchTo(draftKey(""));
@@ -1504,6 +1506,7 @@
     lastOwnText = "";
     notes.reset();
     toolsView.clear();
+    helpers.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
     scroller.release();
     empty.hidden = false;
@@ -1703,6 +1706,7 @@
       renderQueue(chat.queue);
       listen();
     }
+    if (th.live || log.querySelector(".helper-row")) helpers.look();       // HX-61: how long each took, and who is still at it
     // After `chat` is known: a live conversation can send again, a closed one can only switch.
     if (savedLimit) savedLimit.load();
     if (wantedWork) { reveal(wantedWork); wantedWork = ""; }
@@ -1764,7 +1768,11 @@
         .catch(function () {});
     },
     onRenamedActive: function (title) { header.setTitle(title); },
-    onActiveMeta: function (th) { if (th && th.title) header.setTitle(th.title); },
+    onActiveMeta: function (th) {
+      if (th && th.title) header.setTitle(th.title);
+      // HX-61: it went on by itself (a subagent in the background ended) after its stream was over.
+      if (th && th.at_work && chat && !busy && th.id === threadId) { setBusy(true); listen(); }
+    },
     onDeletedActive: function () {
       drafts.drop();
       clearView();
@@ -1848,6 +1856,8 @@
       setStatus(T.thinking); scroller.sent(sentBox); return;
     } else if (ev.type === "queue") {
       renderQueue(ev); return;
+    } else if (ev.type === "helper") {
+      helpers.set(ev); return;
     } else if (ev.type === "text") {
       var m = assistant(); m.thinkTimer.stop(); m.text = grown(m.text, ev); paint(m); return;
     } else if (ev.type === "thought") {

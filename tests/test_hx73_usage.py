@@ -85,7 +85,7 @@ def test_only_what_is_new_is_read(logs, monkeypatch):
     logs.read()
     seen, pick = [], usage._pick
     monkeypatch.setattr(usage, "_pick", lambda chunk, *a: seen.append(len(chunk)) or pick(chunk, *a))
-    with path.open("a", encoding="utf-8") as fh:
+    with path.open("a", encoding="utf-8", newline="\n") as fh:
         fh.write(said("2", output=1))
     assert logs.read()["new"] == 1 and seen == [len(said("2", output=1))]
     monkeypatch.setattr(usage, "BLOCK", 50)                                                  # a line of several blocks

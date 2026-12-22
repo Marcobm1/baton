@@ -171,15 +171,19 @@ def test_the_installed_copy_journals_standalone(tmp_path):
                            env={"AGENT_GUARD_HOME": str(folder / "guard"), "SYSTEMROOT": "C:\\Windows",
                                 g.JOURNAL_ENV: str(journal), g.JOURNAL_ROOT_ENV: str(folder)})
         assert r.returncode == 0, r.stderr
-        return [json.loads(x) for x in journal.read_text(encoding="utf-8").splitlines()]
+        return [json.loads(x) for x in journal.read_text(encoding="utf-8").splitlines()] if journal.exists() else []
+
+    def told(folder: Path) -> dict:
+        # The hook waits half a second for its line and no more: a busy machine may lose one.
+        return next(lines[0] for _ in range(5) if (lines := run(folder)))
 
     both, alone = tmp_path / "both", tmp_path / "alone"
     for folder in (both, alone):
         folder.mkdir()
         shutil.copy(g.__file__, folder / "agent_guard.py")
     shutil.copy(Path(g.__file__).with_name("secret_scrub.py"), both / "secret_scrub.py")
-    assert run(both)[0]["what"] == "curl example.org"
-    lone = run(alone)[0]                              # no scrub at hand: the kinds, never the text
+    assert told(both)["what"] == "curl example.org"
+    lone = told(alone)                              # no scrub at hand: the kinds, never the text
     assert lone["kinds"] == ["network"] and "what" not in lone
 
 

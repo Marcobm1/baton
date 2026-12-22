@@ -14,6 +14,7 @@ from townhall.workflow import WorkflowState
 from baton import db, teams
 from baton.i18n import strings
 from test_chat_browser import chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
+from test_hx10_pin_archive import server  # noqa: F401
 from test_orchestration import confirm, create, make_app
 
 T = strings("en")
@@ -110,9 +111,9 @@ def test_a_saved_team_fills_the_form_and_unticks_the_box(chromium, tmp_path, mon
     confirm(client, ctx, oid)
     teams.save(ctx.store.dir, "Readers", TEAM, PROVIDERS)
     teams.save(ctx.store.dir, "Elsewhere", {**TEAM, "worker": "gemini", "max_minutes": 7}, PROVIDERS)
-    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
+    web_server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
     with socket.create_server(("127.0.0.1", 0)) as listener:
-        worker = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+        worker = Thread(target=web_server.run, kwargs={"sockets": [listener]}, daemon=True)
         worker.start()
         context = browser.new_context(viewport={"width": width, "height": 900}, has_touch=width < 500, is_mobile=width < 500)
         try:
@@ -144,7 +145,7 @@ def test_a_saved_team_fills_the_form_and_unticks_the_box(chromium, tmp_path, mon
             assert ctx.orchestration.load(oid).mandate is None
         finally:
             context.close()
-            server.should_exit = True
+            web_server.should_exit = True
             worker.join(timeout=10)
 
 

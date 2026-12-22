@@ -520,3 +520,5 @@ to these IDs; agents do not need to read it.
 - [x] [HX-62] 2026-12-22 What a conversation asks him
 - [x] [HX-65] 2026-12-22 Branches, commits, any earlier turn and another base
 - [x] [HX-76] 2026-12-22 A chat goes on after a restart, after a usage limit, and compacts by itself
+- [x] [LE-20] 2026-12-22 Today's session: a few questions with an end (after: LE-09)
+  ([what it asks and why](learning.md#todays-session-le-20-2026-12-22)).

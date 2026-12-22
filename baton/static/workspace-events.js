@@ -1,12 +1,12 @@
 // One visible dashboard tab owns the stream. Other tabs receive only invalidations.
 (() => {
   "use strict";
-  if (!window.BatonStream || !document.querySelector("#tasks-live, #projects-live")) return;
+  if (!window.BatonStream || !document.querySelector("#tasks-live, #projects-live, [data-chat-root]")) return;
   const shared = window.BroadcastChannel && navigator.locks;
   const channel = shared ? new BroadcastChannel("huo-workspace-v1") : null;
   let abort, release, lastPulse = 0, healthy = false, everHealthy = false;
   function receive(name) {
-    if (document.hidden || !["ready", "tasks", "marks", "approvals", "pulse", "down"].includes(name)) return;
+    if (document.hidden || !["ready", "tasks", "marks", "approvals", "chats", "pulse", "down"].includes(name)) return;
     if (name !== "down") lastPulse = Date.now();
     const previous = healthy;
     healthy = name !== "down";

@@ -165,6 +165,21 @@
   {% macro switch(name, on, label, described) -%}
   <label class="set-switch"><input type="checkbox" name="{{ name }}" value="true"{% if on %} checked{% endif %} role="switch" aria-label="{{ label }}" aria-describedby="{{ described }}" data-save-now></label>
   {%- endmacro %}
+  {# HX-57: a small choice of his (own_settings.py): its two texts are own_<key> and own_<key>_hint. #}
+  {% macro own_row(key) -%}
+  {% set kind = own_kinds[key] %}
+  <form method="post" action="/machines/own" class="set-row" id="own-{{ key }}" data-save-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ key }}">
+    <div class="set-text"><h4>{{ t['own_' ~ key] }}</h4><p id="own-{{ key }}-hint">{{ t['own_' ~ key ~ '_hint'] }}</p>
+      {% if request.query_params.get('own') == key %}<p class="mach-ok" role="status">{{ t.own_saved }}</p>{% endif %}</div>
+    <div class="set-control">
+      {% if kind.default is boolean %}<label class="set-switch"><input type="checkbox" name="value" value="on"{% if own[key] %} checked{% endif %} role="switch" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now></label>
+      {% elif kind.options %}<select name="value" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% for one in kind.options %}<option value="{{ one }}"{% if own[key] == one %} selected{% endif %}>{{ t['own_' ~ key ~ '_' ~ one] }}</option>{% endfor %}</select>
+      {% else %}<input type="number" name="value" value="{{ own[key] }}" min="{{ kind.least }}" max="{{ kind.most }}" required aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% endif %}
+      <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+    </div>
+  </form>
+  {%- endmacro %}
   <div class="set-groups">
     <section class="set-group" aria-labelledby="set-computer"><h3 id="set-computer">{{ t.set_computer }}</h3>
     <div class="set-card">
@@ -246,6 +261,11 @@
         <button type="submit" class="btn ghost small">{{ t.save }}</button>
       </form>
     </section>
+    </div></section>
+
+    <section class="set-group" aria-labelledby="set-chats"><h3 id="set-chats">{{ t.set_chats }}</h3>
+    <div class="set-card">
+    {% for key, kind in own_kinds.items() if kind.group == 'chats' %}{{ own_row(key) }}{% endfor %}
     </div></section>
 
     <section class="set-group" aria-labelledby="set-access"><h3 id="set-access">{{ t.set_access }}</h3>

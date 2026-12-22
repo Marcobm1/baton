@@ -1,0 +1,67 @@
+"""HX-57: small choices of the owner that Huo keeps by itself (a switch, one of a few, a number).
+
+One list for all of them: a piece adds its line here, its two texts (`own_<key>` and
+`own_<key>_hint`, and `own_<key>_<value>` for each option) and a row on /machines with the
+`own` macro. They live in the `meta` table, so they hold for every device.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from . import db
+
+
+@dataclass(frozen=True)
+class Setting:
+    default: Any
+    options: tuple[str, ...] = ()         # one of these
+    least: int = 0                        # a whole number between the two
+    most: int = 0
+    group: str = "chats"
+
+    def read(self, raw: str) -> Any:
+        """The value behind what is kept or sent, or ValueError."""
+        if isinstance(self.default, bool):
+            if raw not in ("on", "off"):
+                raise ValueError(raw)
+            return raw == "on"
+        if self.options:
+            if raw not in self.options:
+                raise ValueError(raw)
+            return raw
+        number = int(raw)
+        if not self.least <= number <= self.most:
+            raise ValueError(raw)
+        return number
+
+    def write(self, value: Any) -> str:
+        return ("on" if value else "off") if isinstance(self.default, bool) else str(value)
+
+
+SETTINGS: dict[str, Setting] = {
+    "chat_names": Setting(True),          # a model names each new conversation
+}
+
+
+def get(data_dir: Path, key: str) -> Any:
+    setting = SETTINGS[key]
+    raw = db.meta_value(data_dir, "own_" + key)
+    try:
+        return setting.read(raw) if raw else setting.default
+    except ValueError:
+        return setting.default
+
+
+def put(data_dir: Path, key: str, raw: str) -> Any:
+    """Keep what he chose. KeyError for one that does not exist, ValueError for a value it does not take."""
+    setting = SETTINGS[key]
+    value = setting.read(str(raw).strip())
+    db.set_meta_value(data_dir, "own_" + key, setting.write(value))
+    return value
+
+
+def everything(data_dir: Path) -> dict[str, Any]:
+    return {key: get(data_dir, key) for key in SETTINGS}

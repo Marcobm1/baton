@@ -102,6 +102,7 @@
                 {{ item('search', t.find_label, 'data-chat-find', key='Ctrl F') }}
                 {% if is_agent and can_chat and terminal_ready %}{{ item('play', t.wb_run, 'data-run-item') }}{% endif %}
                 {{ item('edit', t.chat_rename, 'data-thread-rename disabled') }}
+                {{ item('spark', t.chat_name_again, 'data-thread-name disabled') }}
               </div>
               {# HX-04: the ways a conversation goes on. Each opens its form; none starts anything. #}
               <div class="chat-menu-group" role="group" aria-labelledby="chat-menu-next">

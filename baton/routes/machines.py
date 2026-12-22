@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import alert_snooze, oversight, places, restart_continue
+from .. import alert_snooze, oversight, own_settings, places, restart_continue
 from ..agents import AGENTS
 from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
@@ -127,6 +127,7 @@ async def _render_machines(
     return ctx.page(
         request, "machines.html", "machines", status_code=status_code,
         plain_draft=plain_draft, preferences_draft=preferences_draft,
+        own=await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir), own_kinds=own_settings.SETTINGS,
         machines=cards, active_alerts=active, recent_alerts=recent,
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
@@ -240,6 +241,17 @@ async def restart_continue_settings(
     ctx.check_post(request, csrf)
     await asyncio.to_thread(restart_continue.set_enabled, ctx.store.dir, enabled)
     return RedirectResponse("/machines?continue=saved#restart-continue", status_code=303)
+
+
+@router.post("/machines/own")
+async def own_setting(request: Request, key: str = Form(""), value: str = Form("off"), csrf: str = Form(""), ctx: AppContext = CTX):
+    """HX-57: one of the owner's small choices (`own_settings`). A switch that is off sends nothing."""
+    ctx.check_post(request, csrf)
+    try:
+        await asyncio.to_thread(own_settings.put, ctx.settings.data_dir, key, value)
+    except (KeyError, ValueError) as exc:
+        raise HTTPException(400, "Unknown setting.") from exc
+    return RedirectResponse(f"/machines?own={key}#own-{key}", status_code=303)
 
 
 @router.post("/machines/places")

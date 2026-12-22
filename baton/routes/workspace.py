@@ -87,7 +87,11 @@ def activity(since: int = Query(0, ge=0, le=2**40), repo: str = Query("", max_le
 
 def revisions(folder):
     with db.connect(folder) as conn:
-        return dict(conn.execute("SELECT key,value FROM meta WHERE key IN ('workspace_tasks','workspace_marks')"))
+        found = dict(conn.execute("SELECT key,value FROM meta WHERE key IN ('workspace_tasks','workspace_marks')"))
+        # HX-57: what the list of conversations shows. Small enough to look at each time.
+        found["chats"] = tuple(conn.execute("""SELECT COUNT(*), MAX(updated_at), TOTAL(pinned_at), TOTAL(archived_at), TOTAL(failed),
+            TOTAL(LENGTH(title)), TOTAL(UNICODE(title)) FROM chat_threads""").fetchone())
+        return found
 
 
 @router.get("/api/workspace/events")
@@ -101,13 +105,15 @@ async def events(request: Request, ctx: AppContext = CTX):
                     request.cookies.get(COOKIE_NAME), ctx.access_key, generation=ctx.session_generation):
                 return
             revision = await asyncio.to_thread(revisions, ctx.store.dir)
-            approvals = tuple((x["chat_id"], x["id"]) for x in chat_approvals.pending(ctx.agent_chats.open_chats()))
-            current = (revision.get("workspace_tasks"), revision.get("workspace_marks"), approvals)
+            chats = ctx.agent_chats.open_chats()
+            approvals = tuple((x["chat_id"], x["id"]) for x in chat_approvals.pending(chats))
+            current = (revision.get("workspace_tasks"), revision.get("workspace_marks"), approvals,
+                       (revision["chats"], tuple((c.id, bool(c.busy)) for c in chats), approvals))
             now = time.monotonic()
             if previous is None:
                 yield "data: ready\n\n"
             else:
-                for name, old, new in zip(("tasks", "marks", "approvals"), previous, current, strict=True):
+                for name, old, new in zip(("tasks", "marks", "approvals", "chats"), previous, current, strict=True):
                     if old != new:
                         yield f"data: {name}\n\n"
                 if now >= ping:

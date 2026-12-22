@@ -792,6 +792,18 @@ already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
   close others, those on the right, open the last closed one again.
 - Tests: `tests/test_hx56_file_views.py`.
 
+## HX-57 | A model names each conversation
+
+- When the first answer of a conversation ends, one of his models for short texts writes a name of a few words (`baton/chat_titles.py`): the
+  agent that is already there goes first, then the small ones, three tries, his quota floor. A chat with a local model is only read by a local
+  model, and only when he asks. `chat_threads.title_by` says who wrote a name ("" its first message, `model`, `owner`, `given`); one of his
+  is never changed by itself. "Another name" in both menus asks again (`POST /api/chat-threads/{id}/name`).
+- Renaming no longer moves a conversation to the top of the list.
+- `baton/own_settings.py`: one list for his small choices (a switch, one of a few, a number), kept in `meta`, drawn by `own_row` on /machines
+  and saved by `POST /machines/own`. A new one is a line there, its texts and nothing else.
+- The shared stream says `chats` when something the list shows has changed, on any device, and the list follows at once.
+- Tests: `tests/test_hx57_chat_names.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

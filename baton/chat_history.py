@@ -309,8 +309,8 @@ class ChatHistory:
             conn.execute(
                 """INSERT INTO chat_threads
                    (id, agent, model, effort, folder_key, folder_label, mode,
-                    session_id, title, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    session_id, title, created_at, updated_at, title_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     tid,
                     agent,
@@ -323,6 +323,7 @@ class ChatHistory:
                     clean_title,
                     now,
                     now,
+                    "given" if clean_title else "",
                 ),
             )
         return {
@@ -373,9 +374,10 @@ class ChatHistory:
             if not new_title and role == "user" and clean_content.strip():
                 new_title = _clip_title(clean_content.splitlines()[0])
             # Writing again ends an earlier failure: the thread is no longer "failed" (GN-114).
-            # It also brings an archived one back to the list (HX-10).
+            # It also brings an archived one back to the list (HX-10). The name is only set when it has
+            # none: he or a model may have changed it since it was read above (HX-57).
             conn.execute(
-                "UPDATE chat_threads SET title = ?, updated_at = ?,"
+                "UPDATE chat_threads SET title = CASE WHEN title = '' THEN ? ELSE title END, updated_at = ?,"
                 " failed = CASE WHEN ? = 'user' THEN 0 ELSE failed END,"
                 " archived_at = CASE WHEN ? = 'user' THEN 0 ELSE archived_at END WHERE id = ?",
                 (new_title, now, role, role, thread_id),
@@ -452,7 +454,7 @@ class ChatHistory:
             new_model = str(model)[:120] if model is not None else row["model"]
             new_effort = str(effort)[:32] if effort is not None else row["effort"]
             conn.execute(
-                "UPDATE chat_threads SET title = ?, model = ?, effort = ?, updated_at = ? WHERE id = ?",
+                "UPDATE chat_threads SET title = CASE WHEN title = '' THEN ? ELSE title END, model = ?, effort = ?, updated_at = ? WHERE id = ?",
                 (title, new_model, new_effort, now, thread_id),
             )
         return self.get_thread(thread_id)
@@ -473,10 +475,21 @@ class ChatHistory:
             return False
         with db.connect(self.data_dir) as conn:
             cur = conn.execute(
-                "UPDATE chat_threads SET title = ?, updated_at = ? WHERE id = ?",
-                (clean, time.time(), thread_id),
-            )
+                "UPDATE chat_threads SET title = ?, title_by = 'owner' WHERE id = ?", (clean, thread_id))
             return cur.rowcount > 0
+
+    def titled_by(self, thread_id: str) -> str | None:
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT title_by FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+        return None if row is None else row["title_by"]
+
+    def name_thread(self, thread_id: str, title: str, *, asked: bool = False) -> bool:
+        """HX-57: a name from a model. By itself it never takes the place of one he wrote."""
+        clean = _clip_title(title)
+        with db.connect(self.data_dir) as conn:
+            cur = conn.execute("UPDATE chat_threads SET title = ?, title_by = 'model' WHERE id = ? AND (? OR title_by = '')",
+                               (clean, thread_id, asked))
+            return bool(clean) and cur.rowcount > 0
 
     def update_settings(self, thread_id: str, model: str, effort: str) -> None:
         """The model and effort a conversation uses now (changed between turns, GN-46).

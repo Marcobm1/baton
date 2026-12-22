@@ -26,6 +26,7 @@ from ..checkpoints import Checkpoints
 from ..git_lines import GitLines
 from ..chat_compare import Compares
 from ..chat_history import ChatHistory
+from ..chat_titles import Namer
 from ..chat_reviewed import Once
 from ..config import Settings, work_folder_slug
 from ..live_changes import LiveChanges
@@ -73,6 +74,7 @@ class AppContext:
     notes: Notes
     shift_left: ShiftLeftLog   # SL: every SHIFT-LEFT line read, in <data dir>/shift-left.json
     chat_history: ChatHistory
+    namer: Namer
     checkpoints: Checkpoints
     git_lines: GitLines
     terminals: Terminals

@@ -10,13 +10,14 @@
     if (name !== "down") lastPulse = Date.now();
     const previous = healthy;
     healthy = name !== "down";
-    if (name === "pulse" && previous) return;
-    let detail = name;
+    const say = detail => document.dispatchEvent(new CustomEvent("huo:change", {detail}));
     if (healthy && !previous) {
-      detail = everHealthy ? "ready" : "connected";
+      say(everHealthy ? "ready" : "connected");
       everHealthy = true;
+      // GN-237: the first thing another tab passes on may be a change itself; it is not only "connected".
+      if (name === "ready") return;
     }
-    document.dispatchEvent(new CustomEvent("huo:change", {detail}));
+    if (name !== "pulse") say(name);
   }
   function announce(name) {
     receive(name);

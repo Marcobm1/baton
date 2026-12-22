@@ -288,3 +288,8 @@
 .copy-choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .empty-place p { max-width: 30rem; margin: 0; text-align: center; text-wrap: balance; } .empty-place .copy-drop { min-height: 32px; padding: 0 .6rem; border: 0; background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); text-decoration: underline; text-underline-offset: .22em; } .empty-place .copy-drop:hover { color: var(--bad); }
 @media (max-width: 899px) { .copy-choice span, .empty-place .copy-drop { min-height: 44px; } .copy-choice span { padding: 0 1rem; } }
+
+/* HX-40: open in the editor, with the other editors one press away. */
+.tc-pair { display: flex; align-items: center; } .tc-pair .tc-row { flex: 1; min-width: 0; }
+.tc-other { flex: none; display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: var(--radius-md); background: none; color: var(--muted); } .tc-other:hover { background: var(--row-hover); color: var(--ink); filter: none; } .tc-other .icon { width: 14px; height: 14px; }
+.editor-menu { width: 13rem; } .run-menu.editor-menu .run-add { justify-content: space-between; color: var(--ink); }

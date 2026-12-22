@@ -17,15 +17,15 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-40: on the PC, the chat's folder or a file opens in VS Code (or Cursor, Zed...) with one press or Ctrl+O
 - 2026-12-22: HX-39: a conversation can work in its own copy of the repository, on its own branch, so two agents do not step on each other
 - 2026-12-22: HX-38: his commands for each project (its server, its tests), run in a terminal with one press
-- 2026-12-22: HX-37: the chat from the keyboard (Ctrl+/ shows the keys), and a darker page behind dialogs at night
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
-  Live answers, "Compare two answers", "Another opinion", a race (AO-15), a chat in its own copy (HX-39) and the status of the providers.
+  Live answers, "Compare two answers", "Another opinion", a race (AO-15), a chat in its own copy (HX-39), its editor (HX-40) and the status of the providers.
   [What each one does](docs/huo-2-handoff.md)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-40: `same_computer.py`, `static/chat-editor.js`
 - 2026-12-22 (claude-code): HX-39: `chat_copies.py`, `static/chat-copy.js`; #471: a cold browser has a minute to answer
 - 2026-12-22 (claude-code): HX-38: `project_commands.py`, `static/chat-run.js`
 - 2026-12-22 (claude-code): HX-37: `static/chat-keys.js`, `--scrim`
 - 2026-12-22 (claude-code): HX-36: `ChatHistory._said`, `static/chat-find.js`
 - 2026-12-22 (claude-code): TC-13: `static/debate.js`, `static/answer.css` shared with the chat
-- 2026-12-22 (claude-code): GN-214: `frame-ancestors 'self'` and `X-Frame-Options` on every page; a Learn widget keeps its own policy

@@ -17,7 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import chat_commands, git_actions, workbench
+from .. import chat_commands, git_actions, same_computer, workbench
 from ..agent_chat import CHAT_AGENTS
 from ..commit_writer import Writer
 from ..github import GitHubError
@@ -51,6 +51,10 @@ async def answer(ctx: AppContext, fn: Callable[..., Any], *args: Any) -> Any:
         raise HTTPException(exc.status, ctx.t.get("wb_err_" + exc.key, exc.key)) from exc
 
 
+def here(request: Request) -> bool:
+    return same_computer.is_here(request.client.host if request.client else "", request.headers.get("x-forwarded-for", ""))
+
+
 def private(data: Any) -> JSONResponse:
     return JSONResponse(data, headers={"Cache-Control": "no-store"})
 
@@ -65,6 +69,16 @@ async def _scope(ctx: AppContext, scope: str, thread: str) -> tuple[str, str, st
     if turn is None:
         raise HTTPException(404, ctx.t["wb_err_turn"])
     return scope, turn["before"], turn["after"]
+
+
+@router.get("/api/workbench/editor")
+async def editor_path(request: Request, folder: str = FOLDER, path: str = Query("", max_length=1000), ctx: AppContext = CTX):
+    """HX-40: where a file (or the folder) is on this disk, for the link that opens it in his
+    editor. Only for a browser on this computer: anywhere else the path is of no use."""
+    if not here(request):
+        raise HTTPException(404, ctx.t["wb_err_folder"])
+    where = await folder_of(ctx, folder)
+    return private({"path": str(await answer(ctx, workbench.inside, where, path) if path else where)})
 
 
 @router.get("/api/workbench/changes")

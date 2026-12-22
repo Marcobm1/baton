@@ -507,6 +507,7 @@ page; `Ctrl+K` offers them by name with their keys.
 | Ctrl+F | Find in this conversation (HX-36) |
 | Ctrl+Shift+M | Model and effort |
 | Ctrl+D, Ctrl+P | Changes; find a file |
+| Ctrl+O | Open the folder in his editor, on the PC (HX-40) |
 
 Ctrl+Alt+B, Ctrl+J, Ctrl+K, Shift+Tab and Esc were there. They follow T3 Code's where a browser tab
 lets them; Ctrl+N, Ctrl+T, Ctrl+W and Ctrl+1 to 9 belong to the browser. Inside a terminal, the web
@@ -563,6 +564,22 @@ In an empty conversation of a repository Huo asks where it works: "Your folder" 
 
 Not tried on Windows with a real agent (HX-34): that a deleted copy really goes, since Windows keeps
 the folder of a program that is still closing. Tests: `tests/test_hx39_copies.py`.
+
+## HX-40 | His editor
+
+T3 Code opens the project, or a file at its line, in the editor. So does Huo: from the details card,
+from a file in the side panel, with Ctrl+O and from Ctrl+K.
+
+- **Huo starts no program.** The page opens the address the editor registers in the system
+  (`vscode://file/<path>:<line>`); the browser asks the first time. VS Code by default; Cursor,
+  Windsurf, Zed, VSCodium and VS Code Insiders are behind the arrow, and the choice stays in the browser.
+- **Only on the computer that has the files** (`baton/same_computer.py`): a browser on a phone does
+  not see it, and is not told where the folder is.
+- A conversation in its own copy (HX-39) opens the copy.
+
+All of them use VS Code's form of address. None was opened with a real editor yet, and Zed on Windows
+is the one to doubt (HX-34).
+Tests: `tests/test_hx40_editor.py`.
 
 ## Update protocol
 

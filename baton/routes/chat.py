@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from pathlib import Path
@@ -26,7 +27,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -322,7 +323,7 @@ async def chat_page(
     ctx: AppContext = CTX,
 ):
     # GN-168: a link only fills the composer (cleaned, capped); nothing is sent from here.
-    linked_prompt = prompt_links.clean_prompt(prompt)
+    linked_prompt, linked_hidden = prompt_links.clean_prompt(prompt), prompt_links.hidden_marks(prompt)
     # LE-08: "Ask about this part" names a part; the text and the attached part are built
     # here from the loaded course, never taken from the address. Still nothing is sent.
     linked_docs: list[dict] = []
@@ -419,6 +420,9 @@ async def chat_page(
                 if ag_id != agent and finder():
                     alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
     chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
+    own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
+    chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
+    more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
         goal_check.checks_by_folder, ctx.settings.data_dir, [f["key"] for f in oc["folders"]]
@@ -426,8 +430,8 @@ async def chat_page(
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
-        selected_folder=folder, linked_prompt=linked_prompt, linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        selected_folder=folder, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
+        more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
@@ -1025,6 +1029,18 @@ async def chat_threads_name(request: Request, thread_id: str, ctx: AppContext = 
     return JSONResponse({"ok": True, "title": name})
 
 
+@router.post("/api/chat-threads/{thread_id}/suggest")
+async def chat_threads_suggest(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-60: his next message, guessed. Only when he turned it on and a page is there to show it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if not await asyncio.to_thread(own_settings.get, ctx.settings.data_dir, "chat_suggest"):
+        return JSONResponse({"text": ""})
+    thread = await asyncio.to_thread(_load_thread, ctx, thread_id)
+    if thread is None:
+        raise HTTPException(404, "Unknown thread")
+    return JSONResponse({"text": await asyncio.to_thread(ctx.namer.suggest, thread)})
+
+
 @router.delete("/api/chat-threads/{thread_id}")
 async def chat_threads_delete(request: Request, thread_id: str, workers: bool = False, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
@@ -1334,6 +1350,41 @@ async def chat_document(request: Request, ctx: AppContext = CTX):
     return JSONResponse(doc.info())
 
 
+@router.get("/api/chat-stash")
+async def chat_stash_list(ctx: AppContext = CTX):
+    """HX-60: the messages he keeps for later, the newest first."""
+    return JSONResponse({"kept": await asyncio.to_thread(chat_stash.listed, ctx.settings.data_dir)}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/chat-stash")
+async def chat_stash_keep(request: Request, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    try:
+        ident = await asyncio.to_thread(chat_stash.keep, ctx.settings.data_dir, body.get("text"), body.get("images"), body.get("documents"), body.get("files"))
+    except DocumentError as exc:
+        raise _document_error(ctx, exc) from exc
+    except chat_stash.StashError as exc:
+        raise HTTPException(400, ctx.t["chat_" + str(exc)]) from None
+    return JSONResponse({"id": ident})
+
+
+@router.post("/api/chat-stash/{ident}/take")
+async def chat_stash_take(request: Request, ident: str, ctx: AppContext = CTX):
+    """The whole message, for the box. It leaves the list."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    found = await asyncio.to_thread(chat_stash.take, ctx.settings.data_dir, ident)
+    if found is None:
+        raise HTTPException(404, ctx.t["chat_stash_gone"])
+    return JSONResponse(found, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/api/chat-stash/{ident}")
+async def chat_stash_remove(request: Request, ident: str, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    return JSONResponse({"ok": await asyncio.to_thread(chat_stash.remove, ctx.settings.data_dir, ident)})
+
+
 @router.post("/api/chat-files")
 async def chat_file_hold(request: Request, name: str = Query("", max_length=300), ctx: AppContext = CTX):
     """HX-54: any other file, as it is, until the message that takes it is sent."""
@@ -1444,8 +1495,12 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
             outcome = "started"
         else:
             # Starts a turn, or waits in the conversation's queue while one is running.
+            waiting = secrets.token_hex(6)
             outcome = chat.submit(prompt_text, note=saved_note, attachments=len(files),
-                                  flags={"files": files} if files else None)
+                                  flags={"files": files} if files else None, item_id=waiting)
+            # HX-60: into the running turn, when he asked for it and the agent takes it without being cut.
+            if outcome == "queued" and body.get("steer") is True and await asyncio.to_thread(chat.queue_steer, waiting):
+                outcome = "steered"
     except (ChatError, QueueError, GoalError) as exc:
         raise _agent_error(ctx, exc) from exc
     if not command:
@@ -1459,7 +1514,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     if tid and outcome == "started":
         await asyncio.to_thread(
             ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "", files=files)
-    return JSONResponse({**_chat_payload(chat), "queued": outcome == "queued"}, status_code=202)
+    return JSONResponse({**_chat_payload(chat), "queued": outcome in ("queued", "steered"), "steered": outcome == "steered"}, status_code=202)
 
 
 STEP_ID = re.compile(r"^[a-z0-9]{1,16}(?:-[0-9]{1,3})?$")

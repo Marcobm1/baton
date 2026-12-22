@@ -574,17 +574,9 @@
     if (matchOpt) folderSel.value = matchOpt.value;
   }
   // GN-168: a prompt link fills the box. It never sends, and it leaves the permission mode alone.
-  if (boot.linked_prompt && !boot.active_thread) {
-    text.value = boot.linked_prompt;
-    var linkNote = document.createElement("p");
-    linkNote.className = "small muted linked-prompt-note";
-    linkNote.textContent = T.linked_prompt_note;
-    text.parentNode.insertBefore(linkNote, text);
-    text.dispatchEvent(new Event("input"));
-    text.focus();
-    // LE-08: "Ask about this part" also attaches the part, built by the server.
-    if (boot.linked_docs && boot.linked_docs.length) attachments.setDocs(boot.linked_docs);
-  }
+  // LE-08: "Ask about this part" also attaches the part, built by the server.
+  if (boot.linked_model && Array.from(modelSel.options).some(function (o) { return o.value === boot.linked_model; })) modelSel.value = boot.linked_model;
+  if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
   function savePrefs() {
     try {
       localStorage.setItem(PREFS, JSON.stringify({ model: modelSel.value, effort: effortSel.value,
@@ -836,8 +828,11 @@
     busy = on;
     if (was !== on) showNow(on);
     // HX-59: it ended while he looks elsewhere. An old turn read again on opening ends at once: no sound.
-    if (on && !was) busyAt = Date.now();
-    else if (was && !on && Date.now() - busyAt > 1500 && window.HuoNotices) window.HuoNotices.away("done");
+    if (on && !was) { busyAt = Date.now(); if (window.HuoMore) window.HuoMore.forget(); }
+    else if (was && !on && Date.now() - busyAt > 1500) {
+      if (window.HuoNotices) window.HuoNotices.away("done");
+      if (window.HuoMore && chat && chat.alive !== false) window.HuoMore.ended(threadId);     // HX-60: his next message, suggested
+    }
     syncSend();
     renderContext();
     renderCold();
@@ -1491,12 +1486,13 @@
   // not go on in it: `left()` is thrown, and says nothing.
   var view = 0;
   function left() { return Object.assign(new Error("left"), { left: true }); }
-  function clearView() {
+  function clearView(stays) {
     view++;
     if (source) { source.close(); source = null; }
     closeAside();          // GN-164: a side question belongs to the chat it was asked from
     liveFork = null;
-    if (chat) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
+    // HX-60: one at work goes on in the background, as when he opens another from the list.
+    if (chat && !busy && stays !== true) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
     forget();
     threadId = "";
     drafts.switchTo(draftKey(""));
@@ -2057,7 +2053,9 @@
   }
   var stepOpts = { T: T, onAnswer: answerStep };
 
-  async function ask() {
+  async function ask(how) {
+    var other = !!(how && how.other), next = !!(how && how.next);
+    if (window.HuoMore && window.HuoMore.holds()) return;
     var content = text.value.trim();
     var imgs = attachments.list();
     var docs = attachments.docs(), files = attachments.files();
@@ -2065,7 +2063,7 @@
     if (busy) {
       // A goal starts a loop: it is not queued behind the turn that is running.
       if (goalTurns) note("warn", T.goal_err_busy);
-      else enqueue(content, imgs, docs, files);
+      else enqueue(content, imgs, docs, files, !!T.steers !== other, next);
       return;
     }
     if (offerCompact(content, imgs, docs, files)) return;
@@ -2086,6 +2084,7 @@
       syncSend();
       sidebar.refresh(threadId);
       listen();
+      if (next) startAnother();
     } catch (e) {
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
@@ -2097,18 +2096,27 @@
 
   // The agent is working: the message waits in the conversation's queue.
   var enqueueing = false;
-  function enqueue(content, imgs, docs, files) {
+  function enqueue(content, imgs, docs, files, steer, next) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice() })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer })
       .then(function (res) {
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);
+        if (next) { startAnother(); return; }
         // The turn ended in between and this message started the next one.
         if (!res.queued) { setBusy(true); listen(); }
       })
       .catch(function (e) { note("warn", T.error + " " + e.message); })
       .then(function () { enqueueing = false; syncSend(); });
+  }
+
+  // HX-60: sent, and he is at once in an empty one of the same folder. The other goes on by itself.
+  function startAnother() {
+    var sent = threadId, goes = agent;
+    newChat(true);
+    window.BatonNotify.toast(T.sent_on, { kind: "ok", action: { label: T.sent_open, onClick: function () {
+      location.href = "/chat?agent=" + encodeURIComponent(goes) + "&thread=" + encodeURIComponent(sent); } } });
   }
 
   // -------------------------------------------------------------- events
@@ -2133,12 +2141,14 @@
     else ask();
   });
   root.querySelectorAll("[data-new]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      clearView();
-      history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
-      text.focus();
-    });
+    btn.addEventListener("click", function () { newChat(); });
   });
+  function newChat(stays) {
+    clearView(stays);
+    history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
+    text.focus();
+  }
+  if (window.HuoMore) { window.HuoMore.ask = ask; window.HuoMore.busy = function () { return !!busy; }; }
 
   showPayg();
   syncHeaderContext();
@@ -2147,6 +2157,7 @@
   if (boot.active_thread && boot.active_thread.agent === agent) {
     renderSavedThread(boot.active_thread);
     tellRewound();
+    if (window.HuoMore) window.HuoMore.linked(boot, T.linked_prompt_note);       // after his own draft is back
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}

@@ -205,11 +205,11 @@
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden) clearTimeout(timer); else if (Date.now() - at > 20000) load(); else plan(); });
   // live.js: an answer came from another version than the one that drew this page. With the button in
-  // sight it says so, and there is no need of a notice over the page.
+  // sight it says so, and there is no need of a notice over the page. One in a closed menu is not in sight.
   document.addEventListener("huo:build", event => {
     stale = true;
     draw();
-    if (spots.some(spot => spot.offsetParent && spot.getBoundingClientRect().right > 0)) event.preventDefault();
+    if (spots.some(spot => spot.checkVisibility() && spot.getBoundingClientRect().right > 0)) event.preventDefault();
   });
   document.addEventListener("huo:shell", event => { app = event.detail; draw(); });
   if (window.HuoApp?.now) app = window.HuoApp.now;

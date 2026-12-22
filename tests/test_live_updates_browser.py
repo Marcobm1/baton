@@ -35,6 +35,8 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
     context = browser.new_context(viewport={"width": width, "height": 800}, has_touch=mobile, is_mobile=mobile)
     try:
         page = context.new_page()
+        # The timer alone: with its stream connected the page asks every 45 s, not every 10.
+        page.add_init_script("window.EventSource = undefined")
         page.clock.install()
         page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/tasks")
         page.evaluate("window.notReloaded = true")
@@ -67,6 +69,7 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
         # The queue script bound the new rows: a drag saves and shows the server's order in place.
         page.locator("[data-queue-id=c] .queue-grip").drag_to(queued.nth(1).locator(".queue-grip"))
         expect(queued.nth(1)).to_have_attribute("data-queue-id", "c")
+        assert not page.evaluate("document.body.classList.contains('queue-dragging')")     # its hand and no selection
         assert page.evaluate("window.notReloaded === true")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         visual.ARTIFACTS.mkdir(exist_ok=True)

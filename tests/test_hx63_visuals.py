@@ -83,9 +83,9 @@ def test_every_agent_is_told_until_he_turns_it_off(huo, monkeypatch):  # noqa: F
         assert given(agent).endswith(chat_visuals.HINT)
     assert '"off": false' in client.get("/chat?agent=claude-code").text
 
-    assert client.post("/settings/own", data={"key": "chat_visuals", "csrf": "no"}).status_code == 403
+    assert client.post("/machines/own", data={"key": "chat_visuals", "csrf": "no"}).status_code == 403
     assert 'id="own-chat_visuals"' in client.get("/settings").text
-    client.post("/settings/own", data={"key": "chat_visuals", "csrf": headers["X-Baton-CSRF"]})      # an empty box is off
+    client.post("/machines/own", data={"key": "chat_visuals", "csrf": headers["X-Baton-CSRF"]})      # an empty box is off
     assert own_settings.get(app.state.ctx.settings.data_dir, "chat_visuals") is False
     for agent in ("claude-code", "codex"):
         _start(huo, agent)
@@ -423,7 +423,7 @@ def test_out_of_sight_it_waits(chromium, server):  # noqa: F811
         one, scroll = page.locator('[data-visual="Cuenta"]'), "document.querySelector('[data-chat-scroll]')"
         page.evaluate(f"{scroll}.scrollTop = 0")
         p = _inner(one).locator("#p")
-        expect(p).to_be_visible()
+        expect(p).not_to_have_text("0")                 # it counts already
         page.evaluate(f"{scroll}.scrollTop = {scroll}.scrollHeight")
         page.wait_for_timeout(500)
         frame = page.frames[-1]

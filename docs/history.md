@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-89: a pull request is read before there is one, texts follow his rules and the repository's template, a push can be stopped, and many changes have a tree, a search and only code
 - 2026-12-22: HX-80: Workflows: a chain of steps (agent, saved command, question to him, condition, wait) that survives a restart, asks him, and begins by hand, at a time, when called or from a new issue or pull request
 - 2026-12-22: HX-79: a message or a task can go by itself at several times a day, every so often, once ("Send later") or when a program of yours calls its address
 - 2026-12-22: HX-68: projects are added, cloned, created and put on GitHub (private by default) from the page; each has its own agent, model, permissions, copy, icon and pin, and can follow GitHub
@@ -1144,6 +1145,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-68: baton/projects.py, project_sources.py, routes/chat_projects.py, static/projects.js; docs/chat-projects.md
 - 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.
 - 2026-12-22 (claude-code): HX-81: HX-81: shortcuts that can be changed, new keys, F6 between areas, Enter can start a line.
 - 2026-12-22 (claude-code): HX-75: HX-75: one settings page with search; language at once; sizes and widths of each device; log, programs, disk and charts.

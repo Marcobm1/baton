@@ -504,7 +504,16 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ctx-compact:disabled { border-style: dashed; cursor: default; }
 .ctx-compact.is-offer { border-color: var(--warn); color: var(--ink); font-weight: 600; }
 .ctx-bar[hidden] { display: none; }
+/* HX-92: what is in it, on pressing the figure. */
+.ctx-read { padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; } .ctx-read:hover { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: .2em; }
+.ctx-card { position: fixed; inset: auto; width: min(20rem, calc(100vw - 1rem)); margin: 0; padding: .85rem 1rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow); color: var(--ink); font-size: var(--fs-base); }
+.ctx-card h3 { margin: 0 0 .6rem; font: 550 var(--fs-base)/1.4 var(--sans); } .ctx-card p { margin: .6rem 0 0; }
+.ctx-parts { display: flex; gap: 1px; height: 8px; margin-bottom: .7rem; overflow: hidden; border-radius: 999px; background: var(--panel-2); } .ctx-parts[hidden] { display: none; } .ctx-parts i { min-width: 2px; }
+.ctx-rows { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; margin: 0; } .ctx-rows dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.ctx-rows dt { display: flex; align-items: center; gap: .5rem; } .ctx-rows dt::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--panel-2); box-shadow: 0 0 0 1px var(--line-strong); }
+.ctx-parts .is-cached, .ctx-rows .is-cached::before { background: color-mix(in srgb, var(--accent) 45%, var(--panel)); } .ctx-parts :is(.is-fresh, .is-used), .ctx-rows :is(.is-fresh, .is-used)::before { background: var(--accent); } .ctx-parts .is-answer, .ctx-rows .is-answer::before { background: var(--muted); }
 @media (max-width: 599px) {
+  .ctx-read { min-height: 44px; }
   .ctx-compact { min-height: 44px; padding: .3rem .75rem; }  /* a finger needs more than a pointer */
   .ctx-meter.has-compact .ctx-bar { display: none; }          /* no room for both: the text has the percentage */
 }

@@ -1256,6 +1256,33 @@
     button.classList.toggle("is-offer", offer);
     button.textContent = offer ? T.ctx_compact_go : T.ctx_compact;
     button.title = (offer ? T.ctx_offer.replace("{pct}", pct) + " " : "") + T.ctx_compact_help;
+    drawCard();
+  }
+  // HX-92: pressed, it says what those tokens are: read from the cache, new, its answer, and what is left.
+  var card = $("#ctx-card"), count = function (n) { return n.toLocaleString(document.documentElement.lang || undefined); };
+  function drawCard() {
+    if (!card || !card.matches(":popover-open")) return;
+    var used = context ? context.used : 0, limit = context && context.limit || 0, parts = context && context.parts, words = T.ctx_card;
+    if (!chat || !used) { card.hidePopover(); return; }
+    var rows = parts ? [["cached", parts.cached], ["fresh", parts.fresh], ["answer", parts.answer]] : [["used", used]];
+    var bar = el("span", "ctx-parts"), list = el("dl", "ctx-rows");
+    rows.concat(limit > used ? [["free", limit - used]] : []).forEach(function (row) {
+      var name = el("dt", "is-" + row[0], words[row[0]]);
+      if (row[0] !== "free" && limit) { var part = el("i", "is-" + row[0]); part.style.width = Math.min(100, row[1] / limit * 100) + "%"; bar.appendChild(part); }
+      list.append(name, el("dd", "", count(row[1])));
+    });
+    bar.hidden = !limit;
+    card.replaceChildren(el("h3", "", words.window), bar, list);
+    if (limit && context.can_compact && Number(card.dataset.own)) card.appendChild(el("p", "small muted", words.own_at.replace("{pct}", card.dataset.own)));
+    var at = $("[data-ctx-text]").getBoundingClientRect();
+    card.style.left = Math.max(8, Math.min(at.right - card.offsetWidth, innerWidth - card.offsetWidth - 8)) + "px";
+    card.style.top = Math.max(8, at.top - card.offsetHeight - 6) + "px";
+    card.style.visibility = "";
+  }
+  if (card) {
+    card.addEventListener("beforetoggle", function () { card.style.visibility = "hidden"; });      // until it has its place
+    card.addEventListener("toggle", drawCard);
+    window.addEventListener("resize", drawCard);
   }
   function compactedText(before, after) {
     return before && after
@@ -2215,7 +2242,7 @@
       renderGoal(ev);
       if (ev.state === "ended" && !ev.quiet) note("muted small", goalEndText(ev.reason, ev.detail));
     } else if (ev.type === "context") {
-      context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact };
+      context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact, parts: ev.parts };
       renderContext(); return;
     } else if (ev.type === "compact") {
       stopCurrentThink(); current = null; toolsView.resetGroup(); refused = false;

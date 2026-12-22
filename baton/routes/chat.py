@@ -487,7 +487,7 @@ async def chat_page(
                 if start else None),
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
         chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_compact=own["chat_compact"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         disk=os.name, terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
@@ -621,7 +621,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "mode_changed_full": t["ag_mode_changed_full"], "mode_changed_confirm": t["ag_mode_changed_confirm"],
             "mode_switch_help": t["ag_mode_switch_help"],
             "ctx_label": t["chat_ctx_label"], "ctx_compact": t["ctx_compact"], "ctx_compact_go": t["ctx_compact_go"],
-            "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
+            "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"], "ctx_card": {k: t["ctx_" + k] for k in ("window", "cached", "fresh", "answer", "free", "used", "own_at")},
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
             "ctx_compacted_to": t["ctx_compacted_to"], "ctx_compact_failed": t["ctx_compact_failed"],
             # TL-20: the cold-cache chip and the quota chip.

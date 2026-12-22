@@ -403,12 +403,13 @@
             </div>
             <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog"></div>
           </form>
+          {% if is_agent %}<div id="ctx-card" class="ctx-card" popover role="dialog" aria-label="{{ t.ctx_window }}" data-own="{{ own_compact }}"></div>{% endif %}
           <div class="composer-status composer-kbd small muted" data-composer-status>
             <span class="status-left is-hint" data-status-text>{{ chat_js.kbd_hint }}</span>
             {% if is_agent %}
             <span class="status-right" data-status-meta></span>
             <span class="ctx-meter" data-ctx-meter hidden>
-              <span data-ctx-text></span>
+              <button type="button" class="ctx-read" data-ctx-text popovertarget="ctx-card" aria-haspopup="dialog"></button>
               <span class="ctx-bar" data-ctx-bar><span class="ctx-fill" data-ctx-fill></span></span>
               <button type="button" class="ctx-compact" data-ctx-compact hidden>{{ t.ctx_compact }}</button>
             </span>

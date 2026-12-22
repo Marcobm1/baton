@@ -54,7 +54,7 @@ from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_helpers import Helpers
-from .chat_context import ContextState
+from .chat_context import ContextState, codex_parts
 from .chat_plan import PlanState
 from .chat_queue import PromptQueue, QueueError
 from .mcp_servers import NONE, Given
@@ -571,7 +571,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             # the latest request, which is what the context holds now.
             usage = params.get("tokenUsage") if isinstance(params.get("tokenUsage"), dict) else {}
             last = usage.get("last") if isinstance(usage.get("last"), dict) else {}
-            self.set_context(last.get("totalTokens"), usage.get("modelContextWindow"))
+            self.set_context(last.get("totalTokens"), usage.get("modelContextWindow"), codex_parts(last))
         elif method == "mcpServer/startupStatus/updated":
             name = str(params.get("name") or "")
             if params.get("status") == "failed" and name in self.servers.names and name not in self._servers_told:

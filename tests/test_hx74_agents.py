@@ -594,6 +594,6 @@ def test_the_models_are_chosen_and_the_first_one_is_kept(chromium, page, width):
             fast.click()
             expect(tab.locator('[data-cc-chip="model"]')).to_contain_text("Fast")
             tab.locator('[data-cc-chip="model"]').click()
-            expect(tab.locator("#cc-popover")).to_contain_text("extra usage")
+            expect(tab.locator("#cc-popover")).to_contain_text("usage credits")
         finally:
             tab.close()

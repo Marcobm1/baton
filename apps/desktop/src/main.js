@@ -158,6 +158,7 @@ async function run() {
       quitting = true;
     },
     changed: (now, before) => {
+      if (before.state === "installing" && now.state === "failed") quitting = false; // it stays after all
       tellNew(now, before);
       refresh();
       tellPage();

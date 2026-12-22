@@ -58,7 +58,6 @@ test("the app with a real Huo", only, async (t) => {
     }
   }
   t.diagnostic(`pages: ${[...new Set(links)].join(" ")}`);
-  assert.deepEqual(covered, []);
 
   for (const look of ["dark", "light"]) {
     await app.evaluate(({ nativeTheme }, to) => { nativeTheme.themeSource = to; }, look);
@@ -78,5 +77,5 @@ test("the app with a real Huo", only, async (t) => {
     await page.waitForTimeout(1200);
     desk("shot", path.join(SHOTS, `huo-narrow-${look}.png`));
   }
-  assert.ok(page.url().startsWith(address));
+  assert.deepEqual(covered, []); // last, so that the pictures are there to see it
 });

@@ -40,7 +40,7 @@ import threading
 import time
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable, Iterable
 
 from .agents import (
     AGENTS as AGENTS,
@@ -116,6 +116,7 @@ from .task_store import (
     queue_key as queue_key,
 )
 from .usage import record_gemini
+from .workbench import WorkbenchError
 from .worktree import (
     LocalRepos as _BaseLocalRepos,
     _remote_repo as _remote_repo,
@@ -245,6 +246,8 @@ class Runner:
         # GN-226: a run stopped by a usage limit holds its agent's queue. web.py sets
         # where the readings come from (`quotas.all_windows`) and the owner's time zone.
         self.quota_windows: Callable[[], list[dict]] | None = None
+        self.git_lines: Any = None                          # GN-235, set by web.py
+        self._lines_wait: dict[str, list[str]] = {}         # repository -> what its tasks wait for
         self.user_zone: Callable[[], str] = lambda: DEFAULT_ZONE
         self._outputs: dict[str, str] = {}          # the tail of each task's last agent run
         # AO-05: what each running task's agent runs have cost so far (`run_record.py`).
@@ -431,6 +434,7 @@ class Runner:
             except Exception:
                 maps[pid] = "Waiting for the current project checklist."
         pools = places.load(self.store.dir)                 # AO-09: places per agent or model
+        lines_wait = self._look_at_git_lines(candidates)
         with self._lock:
             busy = {t.repo.casefold() for t in self._active.values()}
             records = {t.id: t for t in self.store.all()}
@@ -475,6 +479,8 @@ class Runner:
                     continue               # GN-161: waits for its time; the rest of the queue goes on
                 if task.agent in held:
                     continue               # GN-226: its agent is out of quota; other agents go on
+                if task.repo.casefold() in lines_wait:
+                    continue               # GN-235: until he answers; other repositories go on
                 if self._updating or self._overheated or len(self._active) >= self.max_parallel:
                     continue
                 repo_key = task.repo.casefold()
@@ -853,6 +859,10 @@ class Runner:
                 info[task.id] = {"position": 0, "waiting_for": None, "running": slots,
                                  "max": self.max_parallel, "start_after": task.start_after}
                 continue
+            if key in self._lines_wait:
+                info[task.id] = {"position": 0, "waiting_for": None, "running": slots,
+                                 "max": self.max_parallel, "lines": self._lines_wait[key]}
+                continue
             count[key] = count.get(key, 0) + 1
             info[task.id] = {"position": count[key],
                              "waiting_for": ahead.get(key) or running.get(key),
@@ -1049,6 +1059,34 @@ class Runner:
                    check: bool = True) -> str:
         return run_locked(repo_dir, lambda: self._git(cwd or repo_dir, *args, check=check),
                           lambda n: self._log(task, f"Git lock contention: retrying git {args[0]} (attempt {n}/3)"))
+
+    def _look_at_git_lines(self, tasks: Iterable[Task]) -> dict[str, list[str]]:
+        """GN-235: the repositories whose tasks wait: a confined agent may have left something there
+        that git would run on this computer, and he has not said what to do with it."""
+        waits = {}
+        for repo in {t.repo for t in tasks} if self.git_lines is not None else ():
+            folder = self.repos.get(repo)
+            try:
+                names = self.git_lines.stops(folder) if folder else []
+            except (WorkbenchError, OSError):
+                continue                    # git says what is wrong with this clone when the task starts
+            if names:
+                waits[repo.casefold()] = names
+        self._lines_wait = waits
+        return waits
+
+    def _check_git_lines(self, *folders: Path) -> None:
+        """The same, just before this task's own git: it can appear after the queue looked."""
+        names = []
+        for folder in folders if self.git_lines is not None else ():
+            try:
+                names += self.git_lines.stops(folder)
+            except (WorkbenchError, OSError):
+                continue
+        if names:
+            raise RuntimeError("This repository's git has something new that runs a program, and it appeared while an agent "
+                               f"worked in its container: {', '.join(sorted(set(names)))}. Open a conversation in this "
+                               "repository to remove it or say it is yours, and run the task again.")
 
     def _git(self, cwd: Path, *args: str, check: bool = True) -> str:
         return git_run(cwd, *args, check=check)
@@ -2188,6 +2226,7 @@ class Runner:
             if not repo_dir:
                 raise RuntimeError("No local clone of this repository (check BATON_LOCAL_ROOT).")
             step(f"Local clone: {repo_dir}")
+            self._check_git_lines(repo_dir)
             self._write_git(task, repo_dir, "fetch", "origin", task.base)
             carried = ""
             if task.start_from.startswith(INTERRUPTED_PREFIX):
@@ -2200,6 +2239,7 @@ class Runner:
                 raise RuntimeError("The task worktree path could not be verified.")
             wt.parent.mkdir(parents=True, exist_ok=True)
             self._write_git(task, repo_dir, "worktree", "add", "-b", task.branch, str(wt), start)
+            self._check_git_lines(wt)           # and what is there now is known
             task.worktree = str(wt)
             step(f"Worktree on branch {task.branch} (from {start})")
             if carried and carried != self._git(wt, "rev-parse", "HEAD^{tree}"):
@@ -2278,6 +2318,7 @@ class Runner:
                     raise Cancelled()
                 self._committing.add(task.id)  # only while committing, pushing, and opening the PR
             try:
+                self._check_git_lines(repo_dir, wt)
                 self._write_git(task, repo_dir, "add", "-A", cwd=wt)
                 numstat = self._git(wt, "diff", "--cached", "--numstat", check=False)
                 task.diff_stat = parse_numstat(numstat)

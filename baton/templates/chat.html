@@ -267,6 +267,15 @@
             {% if is_agent %}
             <p class="ag-full-warn small" role="alert" data-full-warn hidden>{{ t.ag_full_warn }}</p>
             <p class="warn small" data-payg-warn hidden>{{ t.oc_payg_warning }}</p>
+            {% if can_chat %}
+            {# GN-235: something new in the repository would make git run a program. #}
+            <section class="git-lines" data-git-lines role="alert" hidden>
+              <h3>{{ icon('warn') }}{{ t.wb_lines_title }}</h3>
+              <ul data-git-lines-list></ul>
+              <p>{{ t.wb_lines_text }} <span data-git-lines-stops hidden>{{ t.wb_lines_stops }}</span></p>
+              <div class="git-lines-bar"><button type="button" class="btn small" data-git-lines-remove>{{ t.wb_lines_remove }}</button><button type="button" class="btn ghost small" data-git-lines-mine>{{ t.wb_lines_mine }}</button></div>
+            </section>
+            {% endif %}
             {% else %}
             {% if error %}{{ m.notice('bad', error) }}{% endif %}
             <p class="local-harness-warn small" role="alert" data-harness-warn hidden></p>
@@ -413,6 +422,7 @@
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>
     {% if terminal_ready %}<script src="/static/chat-run.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/chat-copy.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-git-lines.js?v={{ css_v }}" defer></script>
     {% if editor_ready %}<script src="/static/chat-editor.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}

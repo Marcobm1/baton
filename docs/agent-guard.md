@@ -392,6 +392,33 @@ Git LFS stores what a picture holds in the repository's own `.git/lfs`, so going
 
 Tests: `tests/test_gn234_safe_reads.py`, `tests/test_gn236_config_hooks.py`.
 
+## What an agent leaves for his next `git` (GN-235, 2026-12-22)
+
+GN-234 covers what Huo reads. A line that an agent wrote in `.git/config`, or a hook in `.git/hooks`, still
+waits for the next `git` of his terminal, his editor or a task. `baton/git_lines.py` tells him.
+
+- **What it looks at:** the lines of the repository's own config that make some git command run a program
+  (filters, pager, aliases with `!`, ssh command, credential helper, `include`, `hook.*`, `ext::` addresses...), also
+  in `config.worktree`; any hook that is not a sample; what `core.hooksPath` and `include.path` point to; and where
+  `.git` says that its data is. Values that agents and tools write every day and run nothing (`core.pager cat`,
+  `credential.useHttpPath`...) are left out, and what `git lfs install` writes, only when it is that text exactly.
+- **What is new:** the first look at a repository learns what is there, and that is his, unless a confined agent
+  already has the folder. Huo looks before it gives a folder to one. Later, a new line, a known one with another
+  value or a hook that changed is new. `git_lines` keeps digests, never values.
+- **When:** at the end of each turn of a chat in a container, when that chat closes, before a task, and with
+  the audit every 10 minutes for every repository. It opens an alert (`guard_config_added`), which cannot be
+  snoozed, and the conversations of that folder show it until he answers: "Remove it" or "It is mine".
+- **Tasks:** what appeared while a confined agent had the repository holds its tasks in the queue, which say what
+  they wait for; they do not fail. It is looked at again before Huo commits the work of a task that was already
+  running. A hooks path that `npm install` set in his terminal is told and holds nothing.
+- Removing takes exactly the lines he was shown. A hook is renamed to `<name>.removed`, so it can be read, and
+  when it is one of his that has changed, the page says so.
+
+What it does not see: something planted before the first look, and a script that one of his own lines calls from
+somewhere else (only the folder of `core.hooksPath` and the file of `include.path` are followed).
+
+Tests: `tests/test_gn235_git_lines.py`.
+
 ## Verification
 
 `tests/test_gn191_agent_guard.py` replays the attack against local bare

@@ -87,6 +87,30 @@ async def changes(folder: str = FOLDER, scope: str = "working", thread: str = ""
     return private(await answer(ctx, workbench.changes, path, *await _scope(ctx, scope, thread)))
 
 
+@router.get("/api/workbench/git-lines")
+async def git_lines_new(folder: str = FOLDER, ctx: AppContext = CTX):
+    """GN-235: what is new there and would make git run a program. Asked at the end of each turn."""
+    return private(await answer(ctx, ctx.git_lines.look, await folder_of(ctx, folder)))
+
+
+@router.post("/api/workbench/git-lines")
+async def git_lines_answer(request: Request, ctx: AppContext = CTX):
+    """GN-235: what is new in the git config goes, or it is his. Only what the page showed."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    path = await folder_of(ctx, str(body.get("folder") or ""))
+    if not isinstance(body.get("mine"), bool):
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    await answer(ctx, lambda: ctx.git_lines.answer(path, str(body.get("stamp") or ""), mine=body["mine"]))
+    asyncio.get_running_loop().run_in_executor(None, ctx.runner.dispatch)       # its tasks waited for this
+    return private({"ok": True})
+
+
 @router.get("/api/workbench/patch")
 async def patch(folder: str = FOLDER, path: str = PATH, scope: str = "working", thread: str = "",
                 ctx: AppContext = CTX):

@@ -1098,6 +1098,8 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
         local_models = confirm_models
     # The canonical folder (junctions and links resolved) is what the agent gets.
     path = Path(os.path.realpath(path))
+    if mode != "host":      # GN-235: what its git config runs, before a confined agent has the folder
+        await asyncio.to_thread(ctx.git_lines.learn, path)
     try:
         try:
             chat = await asyncio.to_thread(

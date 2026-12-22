@@ -1738,6 +1738,8 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
     # HX-25: an agent's own command works only at the very start of the message, so what goes
     # before his first one (notes, an earlier conversation) waits for the next.
     command = not cap and not by and not given and chat.is_command(clean) if hasattr(chat, "is_command") else False
+    if told := "" if by or given or command else worker_requests.told(clean):       # HX-92: "@model" in his own words
+        prompt_text = f"{prompt_text}\n\n{told}"
     first = not getattr(chat, "_notes_sent", True) and not command
     pieces: list[chat_given.Piece] = []
     if not command:

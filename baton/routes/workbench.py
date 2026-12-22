@@ -20,7 +20,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import branches, chat_commands, chat_mentions, file_views, git_actions, same_computer, text_search, workbench
+from .. import branches, chat_commands, chat_mentions, chat_skills, file_views, git_actions, same_computer, text_search, workbench
 from ..agent_chat import CHAT_AGENTS, helpers_running
 from ..agents import repo_key
 from ..chat_history import text_pattern
@@ -238,6 +238,18 @@ async def commands(folder: str = FOLDER, agent: str = Query("", max_length=40), 
     await folder_of(ctx, folder)
     found = await asyncio.to_thread(chat_commands.kept, ctx.settings.data_dir, agent, folder)
     return private({"sign": "$" if agent == "codex" else "/", "commands": found})
+
+
+@router.get("/api/workbench/skills")
+async def skills(folder: str = FOLDER, q: str = Query("", max_length=80), name: str = Query("", max_length=80), ctx: AppContext = CTX):
+    """HX-92: the skills whose name has `q`, for ":" in the message box; with `name`, what that one says."""
+    where = await folder_of(ctx, folder)
+    if not name:
+        return private({"skills": await asyncio.to_thread(chat_skills.listed, where, q.strip())})
+    text = await asyncio.to_thread(chat_skills.text, where, name)
+    if not text:
+        raise HTTPException(404, ctx.t["wb_err_skill"])
+    return private({"text": text})
 
 
 @router.get("/api/workbench/file")

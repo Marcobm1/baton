@@ -12,7 +12,7 @@ import logging
 import time
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from .. import chat_work, chat_workers, next_step, quotas, worker_requests
@@ -77,6 +77,21 @@ def _choices(ctx: AppContext, repo: str) -> list[dict[str, Any]]:
                 continue
         out.append(item)
     return out
+
+
+@router.get("/api/workbench/worker-models")
+async def worker_models(folder: str = Query(..., max_length=300), q: str = Query("", max_length=120), mode: str = Query("", max_length=20),
+                        ctx: AppContext = CTX):
+    """HX-92: the models a worker of a conversation in this folder may have, for "@" in the message box."""
+    repo, _, reason = await _where(ctx, {"folder_key": folder})
+    choices = [] if reason else worker_requests.within(await asyncio.to_thread(_choices, ctx, repo), worker_requests.confined(mode))
+    wanted = q.casefold()
+    models = [{"agent": c["agent"], "agent_label": c["label"], "model": m["id"], "label": m["label"], "mention": worker_requests.mention(c["agent"], m["id"])}
+              for c in choices for m in c["models"]]
+    # Only what comes back as the same model from the message.
+    found = [m for m in models if (wanted in m["label"].casefold() or wanted in m["mention"].casefold())
+             and worker_requests.mentions(m["mention"]) == [{"agent": m["agent"], "model": m["model"]}]]
+    return JSONResponse({"models": found[:6]}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/chat-threads/{thread_id}/workers")
@@ -240,6 +255,11 @@ def _who(agent: str, model: str) -> str:
     return " · ".join(filter(None, (AGENTS.get(agent, agent), readable_model_name(model))))
 
 
+def _pick(thread: dict[str, Any], req: dict[str, Any], opts: dict[str, Any]) -> dict[str, str] | None:
+    """Who does it: the one he named in his message (HX-92), or Huo's suggestion."""
+    return worker_requests.wished(thread.get("messages") or [], req, opts["choices"]) or opts["suggested"]
+
+
 def _request_view(ctx: AppContext, req: dict[str, Any], opts: dict[str, Any] | None) -> dict[str, Any]:
     """One request as the chat page draws its card."""
     out: dict[str, Any] = {
@@ -279,7 +299,7 @@ async def _views(ctx: AppContext, thread: dict[str, Any]) -> list[dict[str, Any]
             narrow = _is_confined(thread, req)
             if narrow not in cache:
                 cache[narrow] = {**await _options(ctx, thread, narrow), "confined": narrow}
-            opts = cache[narrow]
+            opts = {**cache[narrow], "suggested": _pick(thread, req, cache[narrow])}
         out.append(_request_view(ctx, req, opts))
     return out
 
@@ -370,7 +390,7 @@ async def decide(ctx: AppContext, thread_id: str, rid: str, action: str, *, via:
     allowed = {c["agent"]: c for c in opts["choices"]}
     if via == "telegram" or not agent:
         pick = ({"agent": req["agent"], "model": req["model"], "effort": req["effort"]}
-                if req["agent"] in allowed else opts["suggested"])
+                if req["agent"] in allowed else _pick(thread, req, opts))
         if not pick:
             return {"result": "invalid", "detail": opts["reason"] or ctx.t["worker_off_agents"]}
         agent, model, effort = pick["agent"], pick["model"], pick["effort"]
@@ -442,7 +462,7 @@ async def _announce(ctx: AppContext, thread_id: str, rids: list[str]) -> None:
             if req is None or req["state"] != worker_requests.OPEN:
                 continue
             opts = await _options(ctx, thread, _is_confined(thread, req))
-            pick = opts["suggested"]
+            pick = _pick(thread, req, opts)
             if pick:
                 await asyncio.to_thread(worker_requests.propose, ctx.store.dir, thread_id, rid, **pick)
             info = {"thread_id": thread_id, "agent": thread.get("agent") or "", "rid": rid,

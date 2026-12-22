@@ -87,11 +87,11 @@
       return;
     }
     for (const one of kept) {
-      const row = document.createElement("div"), words = button("kept-take", "", "", () => take(one.id)), about = document.createElement("small");
+      const row = document.createElement("div"), words = button("kept-take", "", "", () => take(one.id)), about = document.createElement("small"), first = document.createElement("span");
       row.className = "kept-row";
-      words.append(one.text.split("\n").find(line => line.trim()) || t("kept_files", { n: one.attachments }));
+      first.textContent = one.text.split("\n").find(line => line.trim()) || t("kept_files", { n: one.attachments });
       about.textContent = [ago(one.at), one.attachments && one.text ? t("kept_files", { n: one.attachments }) : ""].filter(Boolean).join(" · ");
-      words.append(about);
+      words.append(first, about);
       const drop = button("kept-drop", "trash", "", async () => {
         try { await call("/api/chat-stash/" + encodeURIComponent(one.id), "DELETE"); } catch (error) { tell(error.message, { kind: "bad" }); }
         await look();

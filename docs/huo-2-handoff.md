@@ -820,6 +820,18 @@ Two mistakes found on the way: the page of the chat never loaded `workspace-even
 
 Read [own-notices.md](own-notices.md). `Notifier.push` is a third channel; `send_async(own=…)` says it otherwise, or `False` for none. `notify_unseen` is the approval told at once. Anything new that tells him something passes by `Notifier`, never by `WebPush` alone, so that his mutes and quiet hours hold.
 
+## HX-60 | Writing: kept for later, into the turn, another at once, suggested, and a key noticed
+
+- **Kept for later:** Ctrl+S (or `/keep`) puts what is in the box, with its pictures and files, in `chat_stash`; Ctrl+S on an empty box, the chip or `/kept` lists them. On the server, so the phone and the PC share them. An upload waits as long as its message (`chat_files.tidy(keep=…)`).
+- **While an agent works:** `chat_busy` on Computers says what Enter does: wait (as before) or go into the turn. Ctrl+Enter does the opposite. "Into the turn" (`queue_steer`) never cuts it: an agent that cannot take it leaves the message waiting; "Now" on a waiting one still interrupts, as before.
+- **Send and start another:** Alt+Enter. "New" used to end the agent of the conversation on the screen even in the middle of a turn; one at work now goes on, as in the list.
+- **A suggested message:** `chat_suggest`, off by default as it uses quota. Asked only when an answer ends in a page he is looking at with an empty box. Tab or a press takes it, Escape or writing drops it. A local conversation is only read by a local model.
+- **A key in the box** is noticed on the page (nothing is sent to look at it), before it goes. He takes it out or leaves it.
+- **Links:** can name the model and an existing conversation; a draft there is never replaced without asking; invisible characters (zero width, direction, tags) are taken out and counted. "Copy as a link" makes one.
+- Holding the send button on a phone, or its right click, opens all of it.
+
+Left out: storing a noticed key to hand it to the agent (a store of secrets is another piece of work and another risk).
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

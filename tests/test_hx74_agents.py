@@ -276,6 +276,7 @@ def page(huo, tmp_path, monkeypatch):  # noqa: F811
         new = state.read_text() != "2.1.330"
         return {"opus": {"label": "Opus 5.6" if new else "Opus 5.5", "efforts": efforts, "fast": True}, "haiku": {"label": "Haiku 5.5", "efforts": []}} if agent == "claude-code" else {}
     monkeypatch.setattr(web, "catalog", catalog)
+    monkeypatch.setattr(runner, "catalog", catalog)     # the queue reads this PC's own Claude Code otherwise
     monkeypatch.setattr(web, "find_agy", lambda: None)
     monkeypatch.setattr(web, "find_opencode", lambda: None)
     for name, found in (("find_claude", "claude"), ("find_codex", "codex"), ("find_agy", None), ("find_opencode", None)):
@@ -392,7 +393,7 @@ def test_favourites_first_hidden_away_and_his_own(page):
     old = page.client.post("/api/agents", headers=page.headers, json={"agent": "claude-code", "model": "opus", "folder": "scratch", "mode": "host"}).json()
     assert '<option value="opus"' in page.client.get(f"/chat?agent=claude-code&thread={old['thread_id']}").text
     assert '<option value="opus"' not in page.client.get("/chat?agent=claude-code").text
-    assert page.ctx.runner.model_choices().split(" | ")[0].count("opus") == 1                 # only his own, not the hidden one
+    assert page.ctx.runner.model_choices().count("opus") == 1                 # only his own, not the hidden one
     assert mark("claude-opus-5-7", "own", False) == 200 and mark("haiku", "hidden") == 200 and shown() == ["opus", "haiku"]      # all hidden: all shown
 
 

@@ -439,6 +439,7 @@
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>
   {% if is_agent and can_chat %}

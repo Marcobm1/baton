@@ -2535,25 +2535,29 @@ SOFTWARE.
   document.addEventListener("keydown", function (ev) {
     if (!pendingPerms.length) return;
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
-    if (ev.key !== "1" && ev.key !== "2") return;
+    if (!/^[1-5]$/.test(ev.key)) return;
     var active = document.activeElement;
     if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT" || active.isContentEditable)) {
       return;
     }
     var top = pendingPerms[pendingPerms.length - 1];
     if (!top) return;
-    var target = ev.key === "1" ? top.allowBtn : top.denyBtn;
+    var target = [top.allowBtn, top.denyBtn].concat(top.more || [])[ev.key - 1];
     if (target && !target.disabled) {
       ev.preventDefault();
       target.click();
     }
   });
-  function registerPendingPerm(id, allowBtn, denyBtn) {
+  function registerPendingPerm(id, allowBtn, denyBtn, more) {
     unregisterPendingPerm(id);
-    pendingPerms.push({ id: id, allowBtn: allowBtn, denyBtn: denyBtn });
+    pendingPerms.push({ id: id, allowBtn: allowBtn, denyBtn: denyBtn, more: more });
   }
   function unregisterPendingPerm(id) {
     pendingPerms = pendingPerms.filter(function (item) { return item.id !== id; });
+  }
+  // HX-62: what he allows in a conversation, in words.
+  function ruleText(T, rule) {
+    return (T["always_" + rule.kind] || "{value}").replace("{value}", function () { return rule.value; });
   }
   function setPermButton(btn, keyLabel, text) {
     btn.innerHTML = "";
@@ -3373,6 +3377,7 @@ SOFTWARE.
       var kindKey = String(ev.kind || "other").toLowerCase();
       sum.appendChild(el("span", "ag-kind", (T.kinds && T.kinds[kindKey]) || ev.kind || "tool"));
       sum.appendChild(el("span", "ag-title", ev.title || ev.name || ev.id));
+      if (ev.unasked) sum.appendChild(el("span", "ag-unasked", T.unasked));      // HX-62
       sum.appendChild(el("span", "ag-status ag-" + st, T["st_" + st] || st));
       card.appendChild(sum);
       if (!opts.lazy) return fillToolCard(card, ev);
@@ -3493,6 +3498,7 @@ SOFTWARE.
       if (box._question) return box._question.settle(outcome, detail, answers);
       var row = box.querySelector(".ag-perm-actions");
       if (row) row.remove();
+      if (box._always) box._always.remove();
       box.classList.add("ag-perm-" + outcome);
       var label = {
         allowed: T.allowed, denied: T.denied, timeout: T.timeout,
@@ -3540,20 +3546,28 @@ SOFTWARE.
         noteSend.addEventListener("click", function () { no.click(); });
         no.noteValue = function () { return noteInput.value.trim(); };
       }
-      [[yes, true], [no, false]].forEach(function (pair) {
+      // HX-62: allow it and do not ask it again here; each button says exactly what.
+      var always = (ev.always || []).map(function (rule, i) {
+        var b = el("button", "btn small ghost ag-perm-rule");
+        b.type = "button";
+        setPermButton(b, String(i + 3), ruleText(T, rule));
+        b.title = rule.kind === "program" ? T.always_program_hint : b.textContent.slice(1);
+        b._rule = rule.id;
+        return b;
+      });
+      [[yes, true], [no, false]].concat(always.map(function (b) { return [b, true]; })).forEach(function (pair) {
         pair[0].addEventListener("click", function () {
           var note = pair[1] || !no.noteValue ? "" : no.noteValue();
-          yes.disabled = no.disabled = true;
-          if (noteBtn) noteBtn.disabled = true;
+          [yes, no, noteBtn].concat(always).forEach(function (b) { if (b) b.disabled = true; });
           unregisterPendingPerm(ev.id);
-          Promise.resolve(sendAnswer(pair[1], note)).catch(function (err) {
+          Promise.resolve(sendAnswer(pair[1], note, pair[0]._rule)).catch(function (err) {
             // Checked again on the server (GN-83): 409 answered elsewhere, 404 no longer pending.
             var status = err && err.status;
             settlePerm(ev.id, status === 409 ? "answered" : status === 404 ? "expired" : "error", err && err.message);
           });
         });
       });
-      registerPendingPerm(ev.id, yes, no);
+      registerPendingPerm(ev.id, yes, no, always);
       row.appendChild(yes);
       row.appendChild(no);
       if (noteBtn) row.appendChild(noteBtn);
@@ -3565,6 +3579,15 @@ SOFTWARE.
       if (metaParts.length) row.appendChild(el("span", "muted small", metaParts.join(" · ")));
       box.appendChild(row);
       if (noteBox) box.appendChild(noteBox);
+      if (always.length) {
+        var again = el("div", "ag-perm-always");
+        again.setAttribute("role", "group");
+        again.setAttribute("aria-label", T.always_title);
+        again.appendChild(el("span", "muted small", T.always_title));
+        always.forEach(function (b) { again.appendChild(b); });
+        box.appendChild(again);
+        box._always = again;
+      }
       container.appendChild(box);
       return box;
     }
@@ -4409,7 +4432,7 @@ SOFTWARE.
   }
 
   window.BatonChat = {
-    esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
+    ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
     initSidebar: initSidebar, initHeader: initHeader,

@@ -727,6 +727,7 @@
     }
     showPayg();
     updateFullMode();
+    if (info) asks.set(info.asks); else asks.start("");
     syncHeaderContext(info);
     syncComposer();
     context = info ? info.context || null : null;
@@ -1332,6 +1333,12 @@
       .catch(function () {});
   }
 
+  var asks = window.HuoAsks.create({          // HX-62
+    T: T, chat: function () { return chat; }, call: api, open: function () { composer.open("mode"); },
+    place: function () { return (root.querySelector("[data-mode]:checked") || {}).value || "confirm"; },
+    drawn: function () { if (composer) syncComposer(); }
+  });
+
   composer = window.BatonChat.initComposerControls({
     root: root,
     labels: { locked: T.locked, filterModels: T.filter_models },
@@ -1343,16 +1350,15 @@
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () {
-          if (hostRadio && hostRadio.checked) return T.host_label;
-          if (fullRadio && fullRadio.checked) return webOn() ? T.full_label + " · " + T.open_web_label : T.full_label;
-          return webOn() ? T.confirm_label + " · " + T.open_web_label : T.confirm_label;
+          var name = hostRadio && hostRadio.checked ? T.host_label : fullRadio && fullRadio.checked ? T.full_label : T.confirm_label;
+          return [name, asks.short(), !(hostRadio && hostRadio.checked) && webOn() ? T.open_web_label : ""].filter(Boolean).join(" · ");
         },
         tone: function () {
           if (hostRadio && hostRadio.checked) return "warn";
           if (fullRadio && fullRadio.checked) return "bad";
           return webOn() ? "warn" : "";
         },
-        isLocked: function () { return !!chat && (busy || changing); },
+        isLocked: function () { return !!chat && (changing || busy && !asks.levels().length); },
         renderPopover: function (body, close) {
           var modes = [
             { val: "confirm", radio: confirmRadio, title: T.confirm_label, desc: confirmDesc(), danger: false },
@@ -1371,7 +1377,7 @@
             var active = item.radio.checked;
             var row = el("button", "cc-pop-mode" + (active ? " is-active" : "") + (item.danger ? " is-danger" : "") + (item.warn ? " is-warn" : ""));
             row.type = "button";
-            row.disabled = !!item.radio.disabled;
+            row.disabled = !!item.radio.disabled || !!chat && busy && !active;      // the place waits for the turn; what it asks does not
             if (active) row.setAttribute("aria-current", "true");
             var top = el("span", "cc-pop-mode-head");
             top.appendChild(el("span", "cc-pop-mode-title", item.title));
@@ -1411,6 +1417,7 @@
             });
             body.appendChild(wrow);
           }
+          asks.draw(body, close);
           if (chat) body.appendChild(el("p", "cc-pop-note muted small", T.mode_switch_help));
         }
       },
@@ -1477,7 +1484,11 @@
     isBusy: function () { return !!busy; },
     onCancel: stopTurn,
     onCycleMode: function (openChip) {
+      // HX-62: everything, everything but editing, its own reviewer and, before the first message, All permissions.
+      var levels = asks.levels(), next = levels.indexOf(asks.level()) + 1;
+      if (levels.length > 1 && (chat || next < levels.length)) { asks.choose(levels[next % levels.length]); return; }
       if (chat) return;
+      asks.choose(levels[0]);
       if (fullRadio && !fullRadio.disabled) {
         if (fullRadio.checked && confirmRadio) confirmRadio.checked = true;
         else fullRadio.checked = true;
@@ -1595,6 +1606,7 @@
     }
     folderMoved();
     updateFullMode();
+    asks.start(th.asks);
     syncHeaderContext();
     syncComposer();
     notes.refresh(folderSel.value);
@@ -1876,8 +1888,9 @@
       if (st === "in_progress" || st === "pending") setStatus(((T.kinds && T.kinds[ev.kind]) || ev.kind || "tool") + " " + (ev.title || ev.name || ""));
     } else if (ev.type === "permission") {
       stopCurrentThink();
-      toolsView.onPermission(ev, function (allow, note) {
+      toolsView.onPermission(ev, function (allow, note, always) {
         var body = { id: ev.id, allow: allow };
+        if (always) body.always = always;
         if (note) body.note = note;
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
       }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
@@ -1919,6 +1932,8 @@
     } else if (ev.type === "settings") {
       chat.model = ev.model; chat.effort = ev.effort;
       note("muted small ag-settings", settingsText(ev));
+    } else if (ev.type === "asks") {
+      asks.set(ev); return;
     } else if (ev.type === "notice") {
       note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || ""));
     } else if (ev.type === "resend") {
@@ -2029,6 +2044,7 @@
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
       open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
       resume: resumeSel ? resumeSel.value : "",
+      asks: asks.asked(),
       thread_id: threadId || ""
     });
     if (mine !== view) {

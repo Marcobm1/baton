@@ -227,12 +227,6 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             return cwd, "danger-full-access", ("never" if full else "untrusted")
         return cwd, "read-only", "untrusted"
 
-    def levels(self) -> tuple[str, ...]:
-        """Codex's reviewer looks at what leaves its sandbox. In the container there is none inside
-        the container, so nothing would reach it: there it asks him, or it is All permissions."""
-        found = super().levels()
-        return (*found, "auto") if found and not self.isolated else found
-
     def _reviewer(self) -> dict[str, Any]:
         """HX-62: who answers in this turn and, in Codex, in the next ones: so going back is said too."""
         if self.level == "auto" and "auto" in self.levels():

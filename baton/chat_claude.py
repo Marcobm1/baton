@@ -400,16 +400,13 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.emit("notice", key="ag_resumed", session=self.resume_id[:12])
 
     # ----------------------------------------------------------- settings
-    def levels(self) -> tuple[str, ...]:
-        return (*super().levels(), "auto") if super().levels() else ()
-
     def _apply_level(self, level: str) -> None:
         """HX-62: in "auto" Claude's own classifier looks at each action first. "edits" is only Baton's."""
         if (level == "auto") == (self.level == "auto") or not self.client:
             return
         mode = "auto" if level == "auto" else "default"
         try:
-            got = self.client.request("set_permission_mode", {"mode": mode}, SETTINGS_TIMEOUT)
+            got = self.client.control_request("set_permission_mode", {"mode": mode}, SETTINGS_TIMEOUT)
         except AcpError as exc:
             raise SettingsError("ag_asks_no", str(exc)[:300]) from exc
         now = str((got or {}).get("mode") or mode)

@@ -447,6 +447,7 @@ async def chat_page(
                     alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
     chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
     own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
+    chat_js |= {"asks_default": own["chat_asks"], "asks_levels": {mode: chat_rules.levels_for(agent, mode) for mode in MODES}}     # HX-62
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
@@ -557,7 +558,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "queue_title": t["ag_queue_title"], "queue_held": t["ag_queue_held"],
             "queue_now": t["ag_queue_now"], "queue_edit": t["chat_edit"], "queue_remove": t["ag_queue_remove"],
             "queue_add": t["ag_queue_add"], "queue_images": t["ag_queue_images"],
-            "ag_work_folder": t["ag_work_folder"],
+            "ag_work_folder": t["ag_work_folder"], "ag_asks_no": t["ag_asks_no"], "unasked": t["ag_unasked"],
+            **{key: t["ag_" + key] for key in (       # HX-62
+                "asks_title", "asks_each", "asks_each_about", "asks_edits", "asks_edits_about", "asks_auto", "asks_auto_about",
+                "asks_short_edits", "asks_short_auto", "asks_rules", "asks_forget", "always_title", "always_edits", "always_command",
+                "always_program", "always_program_hint", "always_site", "always_search", "always_tool")},
             "settings_changing": t["ag_settings_changing"], "settings_failed": t["ag_settings_failed_line"],
             "settings_changed": t["ag_settings_changed"], "settings_effort_default": t["ag_settings_effort_default"],
             "mode_changing": t["ag_mode_changing"], "mode_failed": t["ag_mode_failed"],

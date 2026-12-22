@@ -217,6 +217,19 @@ def ordinary_file(path: str, folder: Path, cwd: str = "", *, isolated: bool = Fa
     return os.path.isfile(real) and about.st_nlink < 2                # a second name of a file that may be elsewhere
 
 
+def levels_for(agent: str, mode: str, isolated: bool | None = None) -> tuple[str, ...]:
+    """What a conversation of this agent, in this place, can be told to ask. `full` asks nothing.
+
+    Gemini never asks for its edits. Codex's reviewer looks at what leaves its own sandbox, and in the
+    container there is none: there nothing would reach it, so it asks him or it is All permissions."""
+    if mode == "full":
+        return ()
+    if agent == "gemini":
+        return ("each",)
+    confined = mode != "host" if isolated is None else isolated
+    return LEVELS if agent == "claude-code" or agent == "codex" and not confined else LEVELS[:2]
+
+
 class Asks:
     """Mixin of a live conversation: what goes on without asking. Its defaults are the class's, so a
     conversation that never heard of this asks everything."""
@@ -225,8 +238,7 @@ class Asks:
     rules: tuple[dict[str, str], ...] = ()
 
     def levels(self) -> tuple[str, ...]:
-        """The ones this agent can take now. `full` asks nothing, so it has none."""
-        return () if getattr(self, "mode", "") == "full" else ("each", "edits")
+        return levels_for(getattr(self, "agent", ""), getattr(self, "mode", ""), bool(getattr(self, "isolated", False)))
 
     def _apply_level(self, level: str) -> None:
         """Tell the agent, when the change is not only Baton's."""
@@ -278,7 +290,7 @@ class Asks:
         if getattr(self, "read_only", False) or not self.levels():
             return []
         if ask.kind == "edit":
-            return [{"id": "edits", "kind": "edits", "value": ""}] if self.level == "each" and self._ordinary(ask) else []
+            return [{"id": "edits", "kind": "edits", "value": ""}] if self.level == "each" and "edits" in self.levels() and self._ordinary(ask) else []
         return self._covers(ask) if len(self.rules) < MAX_RULES else []
 
     def _ordinary(self, ask: Ask) -> bool:

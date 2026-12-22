@@ -167,7 +167,9 @@ def main() -> None:
             send({"jsonrpc": "2.0", "method": "item/completed", "params": {"item": {"type": "contextCompaction", "id": "c1"}}})
             send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"id": turn_id, "status": "completed"}}})
         elif method == "turn/start":
-            assert params.get("approvalPolicy") == approval_policy
+            reviewed = params.get("approvalsReviewer") == "auto_review"          # HX-62: its own reviewer, only for this turn
+            assert params.get("approvalPolicy") == ("on-request" if reviewed else approval_policy)
+            assert not reviewed or params["sandboxPolicy"] == {"type": "workspaceWrite"}
             for key in ("model", "effort"):
                 if params.get(key):
                     thread_settings[key] = params[key]
@@ -236,7 +238,7 @@ def main() -> None:
                 item_id = f"cmd-{uuid.uuid4().hex[:6]}"
                 send({"jsonrpc": "2.0", "method": "item/started",
                       "params": {"item": {"id": item_id, "type": "commandExecution", "command": cmd, "status": "inProgress"}}})
-                if approval_policy == "never":
+                if approval_policy == "never" or reviewed:
                     decision = "accept"
                 else:
                     decision = ask_approval("item/commandExecution/requestApproval", {
@@ -264,26 +266,26 @@ def main() -> None:
             elif text.startswith("edit "):
                 _, name, body = text.split(" ", 2)
                 item_id = f"fc-{uuid.uuid4().hex[:6]}"
-                target = cwd / name
+                target, change = cwd / name, "delete" if body == "delete" else "update" if (cwd / name).exists() else "add"
                 send({"jsonrpc": "2.0", "method": "item/started",
-                      "params": {"item": {"id": item_id, "type": "fileChange", "changes": [{"path": str(target)}],
+                      "params": {"item": {"id": item_id, "type": "fileChange", "changes": [{"path": str(target), "kind": {"type": change}, "diff": ""}],
                                           "status": "inProgress"}}})
-                if approval_policy == "never":
+                if approval_policy == "never" or reviewed:
                     decision = "accept"
                 else:
                     decision = ask_approval("item/fileChange/requestApproval", {
                         "threadId": thread_id, "turnId": turn_id, "itemId": item_id,
-                        "changes": [{"path": str(target)}], "reason": f"Edit {name}",
+                        "changes": [{"path": str(target), "kind": {"type": change}, "diff": ""}], "reason": f"Edit {name}",
                     })
                 if decision == "accept":
                     target.write_text(body + "\n", encoding="utf-8")
                     send({"jsonrpc": "2.0", "method": "item/completed",
-                          "params": {"item": {"id": item_id, "type": "fileChange", "changes": [{"path": str(target)}],
+                          "params": {"item": {"id": item_id, "type": "fileChange", "changes": [{"path": str(target), "kind": {"type": change}, "diff": ""}],
                                               "status": "completed"}}})
                     send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": "Edited."}})
                 else:
                     send({"jsonrpc": "2.0", "method": "item/completed",
-                          "params": {"item": {"id": item_id, "type": "fileChange", "changes": [{"path": str(target)}],
+                          "params": {"item": {"id": item_id, "type": "fileChange", "changes": [{"path": str(target), "kind": {"type": change}, "diff": ""}],
                                               "status": "declined"}}})
                     send({"jsonrpc": "2.0", "method": "item/agentMessage/delta", "params": {"delta": "Edit declined."}})
                 send({"jsonrpc": "2.0", "method": "turn/completed", "params": {"turn": {"status": "completed"}}})

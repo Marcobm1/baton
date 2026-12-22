@@ -229,7 +229,7 @@ def test_he_uses_a_page_of_the_pc_from_the_chat(chromium, browser_here, site, tm
             field = page.get_by_label("Address, or a port of the PC")
             field.fill(str(port))
             page.keyboard.press("Enter")
-            expect(field).to_have_value(f"http://localhost:{port}/")
+            expect(field).to_have_value(f"http://localhost:{port}/", timeout=30000)       # a second browser starts here
             canvas = page.locator(".wb-web-page")
             page.wait_for_function("() => { const c = document.querySelector('.wb-web-page'); return !c.hidden && c.width > 300 &&"
                                    " !document.querySelector('.wb-web-bar').classList.contains('is-loading'); }")

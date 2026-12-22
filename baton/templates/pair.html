@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="{{ lang }}" class="paper-night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="{{ theme_colors.light }}" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="{{ theme_colors.dark }}" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="{{ title }}">
+  <title>{{ t.dv_pair_title }} — {{ title }}</title>
+  <meta name="referrer" content="same-origin">
+  <script>
+    (function () {
+      var d = document.documentElement, theme = "auto";
+      d.classList.add("js");
+      try { theme = localStorage.getItem("baton-theme") || "auto"; } catch (e) {}
+      if (theme === "light" || theme === "dark") d.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v={{ css_v }}">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v={{ css_v }}">
+  <link rel="stylesheet" href="/static/style.css?v={{ css_v }}">
+  <link rel="preload" href="/static/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/paper-night.css?v={{ css_v }}">
+  {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
+  <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
+</head>
+<body>
+<div class="login-shell">
+  <section class="login-card">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="34" height="34"></span>
+      <span class="brand-text"><span class="brand-name">{{ title }}</span><span class="brand-version">v{{ version }}</span></span>
+    </div>
+    <h1>{{ t.dv_pair_title }}</h1>
+    {% if error %}<p class="error-box" role="alert">{{ error }}</p>{% endif %}
+    {# The code is in the address after "#": it is taken from there and out of the address at once. #}
+    <form method="post" action="/pair" class="login-form" data-pair hidden>
+      <p class="muted small">{{ t.dv_pair_hint }}</p>
+      <input type="hidden" name="csrf" value="{{ login_csrf }}">
+      <input type="hidden" name="code" value="">
+      <button type="submit" class="btn primary">{{ t.dv_pair_do }}</button>
+    </form>
+    <p class="muted small" data-pair-none>{{ t.dv_pair_none }}</p>
+    <p class="small"><a href="/login">{{ t.dv_pair_key }}</a></p>
+  </section>
+</div>
+<script>
+  (function () {
+    var form = document.querySelector("[data-pair]"), code = location.hash.slice(1);
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(code)) return;
+    history.replaceState(null, "", location.pathname);
+    form.elements.code.value = code;
+    form.hidden = false;
+    document.querySelector("[data-pair-none]").hidden = true;
+    form.querySelector("button").focus();
+  })();
+</script>
+</body>
+</html>

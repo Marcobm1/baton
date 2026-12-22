@@ -1,0 +1,31 @@
+<!doctype html>
+{# HX-63: Huo's side of a closed frame (static/frame.js). The page an agent wrote goes in the frame inside
+   this one, which has this page's policy (routes/api.py, VISUAL_CSP) and hears only what this passes on. #}
+<html lang="{{ lang }}"><head><meta charset="utf-8"><title>Visual</title>
+<style>html { background: Canvas; } html, body { height: 100%; margin: 0; overflow: hidden; } iframe { display: block; width: 100%; height: 100%; border: 0; }</style></head>
+<body><script>
+(() => {
+  const inner = document.createElement("iframe");
+  let loads = 0, said = null;
+  inner.setAttribute("sandbox", "allow-scripts");
+  inner.addEventListener("load", () => parent.postMessage({loaded: ++loads}, "*"));
+  addEventListener("message", event => {
+    const data = event.data;
+    if (!data || typeof data !== "object") return;
+    if (event.source === inner.contentWindow) {
+      if (!data.huo || typeof data.huo !== "object") return;
+      // However much it says, Huo hears it twenty times a second at most: the last of each thing.
+      if (!said) setTimeout(() => { parent.postMessage({inside: said}, "*"); said = null; }, 50);
+      said = {...said, ...data.huo};
+      return;
+    }
+    if (event.source !== parent) return;
+    if (data.scheme) document.documentElement.style.colorScheme = inner.style.colorScheme = data.scheme;
+    if (typeof data.page !== "string") { inner.contentWindow?.postMessage(data, "*"); return; }
+    inner.title = data.title;
+    inner.srcdoc = data.page;
+    document.body.append(inner);
+  });
+  parent.postMessage({ready: true}, "*");
+})();
+</script></body></html>

@@ -17,22 +17,26 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
-from .. import agent_prefs, chat_copies, next_step, own_settings, quotas, usage
+from .. import agent_prefs, chat_copies, next_step, own_settings, projects, quotas, usage
 from ..agent_chat import AgentChats
+from ..agents import repo_key
 from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
                     read_session_token)
 from ..background import Steps
 from ..checkpoints import Checkpoints
+from ..devices import Devices
 from ..git_lines import GitLines
 from ..chat_compare import Compares
 from ..chat_history import ChatHistory
 from ..chat_titles import Namer
 from ..chat_reviewed import Once
 from ..config import Settings, work_folder_slug
+from ..keys import Keys
 from ..live_changes import LiveChanges
 from ..local_harness import LocalHarnessManager
 from ..chat_notes import Notes
+from ..reach import Reach
 from ..shift_left import ShiftLeftLog
 from ..user_tools import UserTools
 from ..machines import MachineStore
@@ -89,6 +93,10 @@ class AppContext:
     update_requested: asyncio.Event
     templates: Jinja2Templates
     t: dict[str, str]
+    devices: Devices                      # signed in, and one more with a QR (HX-77)
+    reach: Reach                          # the address the others use
+    speak: Callable[[str], None]          # change the language of all of it (HX-75)
+    shortcuts: Keys                       # which press is for what (HX-81)
     csrf_token: str
     login_csrf: str
     access_key: str
@@ -102,6 +110,7 @@ class AppContext:
     find_codex_fn: Callable[[], str | None] = lambda: None
     # HX-74: a list of models as it is offered: his favourites first, without the hidden ones (but `keep`).
     offer_fn: Callable[..., dict] = lambda agent, models, keep=(): models
+    chat_keeper: Any = None      # HX-76: chat_kept.Keeper
     agent_versions: Any = None   # AgentUpdates
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
@@ -111,6 +120,7 @@ class AppContext:
     sessions: Any = None        # SessionGeneration (GN-154)
     guard_watch: Any = None     # GuardWatch (GN-194)
     api_tokens: Any = None      # ApiTokenStore (GN-205)
+    outside: Any = None         # outside.Outside (HX-78): the limits of what other agents do with the conversations
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
     learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
     learn_helper: Any = None     # learn_help.Helper (LE-24): questions about the part he is reading
@@ -123,6 +133,9 @@ class AppContext:
     provider_status: ProviderStatus = field(default_factory=ProviderStatus)     # HX-08
     observers: dict = field(default_factory=dict)     # HX-07: task id -> the observer reading its record now
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
+    pulls: Any = None           # pulls.Pulls (HX-66): pull requests and issues of every repository
+    clones: Any = None          # project_sources.Clones (HX-68)
+    following: Any = None       # project_sources.Following: the projects that keep up with GitHub by themselves
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
@@ -191,11 +204,14 @@ class AppContext:
         return self.sessions.value if self.sessions is not None else 0
 
     def read_session(self, request: Request) -> Session | None:
-        """The valid session in this request's cookie, or None."""
-        return read_session_token(request.cookies.get(COOKIE_NAME), self.access_key,
-                                  generation=self.session_generation)
+        """The valid session in this request's cookie, or None. One he signed out is not (HX-77)."""
+        session = read_session_token(request.cookies.get(COOKIE_NAME), self.access_key,
+                                     generation=self.session_generation)
+        if session is None or not self.devices.allows(session.device, request.headers.get("user-agent", ""), issued=session.issued):
+            return None
+        return session
 
-    def set_session_cookie(self, request: Request, response, *, issued: int | None = None,
+    def set_session_cookie(self, request: Request, response, *, issued: int | None = None, device: str = "",
                            token: str | None = None, max_age: int = SESSION_MAX_AGE) -> None:
         """Sign this browser in under the current generation.
 
@@ -203,7 +219,7 @@ class AppContext:
         keeps an earlier first sign-in, and `token` sets a token made elsewhere
         (TL-06 renewal) with its own `max_age`."""
         if token is None:
-            token = make_session_token(self.access_key, generation=self.session_generation, issued=issued)
+            token = make_session_token(self.access_key, generation=self.session_generation, issued=issued, device=device)
             max_age = max(1, int(token.split(".")[3]) - int(time.time()))
         response.set_cookie(
             COOKIE_NAME,
@@ -357,20 +373,26 @@ class AppContext:
         return out
 
     def copy_label(self, repo: str) -> str:
-        return f"{repo} ({self.t['wb_copy_name']})"
+        return f"{repo.removeprefix(projects.LOCAL)} ({self.t['wb_copy_name']})"
 
     def chat_folders(self) -> list[dict]:
-        """Where an agent conversation may work: Baton's local clones, the
-        scratch folder and the owner's work folders. The browser only ever
-        sends one of these keys."""
+        """Where an agent conversation may work: Baton's local clones, the projects
+        he added (HX-68), the scratch folder and the owner's work folders. The browser
+        only ever sends one of these keys. One he took out of the lists is `hidden`: it
+        is still here, for the conversations that are in it."""
+        kept = projects.rows(self.settings.data_dir)
+        mine = projects.local(self.settings, kept)
+        # One of this computer that got an address on GitHub is one project, not two.
+        twice = {str(f["path"]) for f in mine}
         out = [
             {"key": repo, "label": repo, "path": path, "branch": _git_branch(path)}
             for repo, path in sorted(self.runner.repos.all().items())
-            if path.is_dir()
+            if path.is_dir() and str(path) not in twice
         ]
+        out.extend({**f, "branch": _git_branch(f["path"])} for f in mine)
         # HX-39: the copies where one conversation works apart, after the folders they came from.
         out.extend({"key": c["key"], "label": self.copy_label(c["repo"]), "path": c["path"],
-                    "branch": _git_branch(c["path"]), "kind": "copy"} for c in chat_copies.every(self.settings.data_dir))
+                    "branch": _git_branch(c["path"]), "kind": "copy", "fork": c["fork"]} for c in chat_copies.every(self.settings.data_dir))
         out.extend(self.work_folders())
         if self.settings.local_ai_folder:
             # The local AI's own folder: a local model writes and runs commands
@@ -387,7 +409,15 @@ class AppContext:
                 "path": scratch,
                 "branch": _git_branch(scratch) if scratch.is_dir() else "",
             })
+        for folder in out:
+            own = kept.get(repo_key(folder["key"]))
+            if own:
+                folder |= {k: own[k] for k in ("name", "hidden") if own[k]}
         return out
+
+    def folder_choices(self) -> list[dict]:
+        """The same for a list to choose from: the projects he pinned go first."""
+        return projects.arrange(self.chat_folders(), projects.pinned(self.settings.data_dir))
 
 
 def _git_branch(path: Path) -> str:

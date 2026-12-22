@@ -110,14 +110,14 @@
   window.HuoNotices = {
     ring, arrived,
     // An answer ended, or something asks, in a page he is not looking at.
-    away(kind) { if (document.hidden || !document.hasFocus()) ring(kind); },
+    away(kind) { window.HuoPhone?.buzz(kind); if (document.hidden || !document.hasFocus()) ring(kind); },
     badge(n) {
       // silent: a browser that is not installed as an app refuses it
       try { (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch?.(() => {}); } catch { /* silent: same */ }
     },
   };
 
-  // ------------------------------------------------------------------ its card on /machines
+  // ------------------------------------------------------------------ its card on /settings
   if (!box) return;
   const say = box.dataset, card = box.closest(".set-card"), main = box.querySelector("[data-notice-on]"), every = card.querySelector("[data-notice-every]"),
     sound = card.querySelector("[data-notice-sound]"), test = box.querySelector("[data-notice-test]"), state = box.querySelector("[data-notice-state]"),

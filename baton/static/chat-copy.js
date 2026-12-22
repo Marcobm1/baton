@@ -10,6 +10,9 @@
     (T["wb_" + key] || key).replace(/\{(\w+)\}/g, (all, name) => name in words ? words[name] : all);
   const csrf = document.querySelector("[data-chat-root]").dataset.csrf;
   const why = place.querySelector("[data-copy-why]"), choice = place.querySelector("[data-copy-choice]");
+  // HX-65: the branch it starts from (null: where his folder is) and the name he gives to its own.
+  const start = place.querySelector("[data-copy-base]"), pick = place.querySelector("[data-copy-start]"), called = place.querySelector("[data-copy-name]");
+  let base = null, byHand = false;      // byHand: he chose the place in this conversation, so its project does not (HX-68)
   const item = document.querySelector("[data-copy-delete-item]"), here = place.querySelector("[data-copy-delete]");
   const make = (tag, cls = "", text = "") => { const el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
   const option = () => folder.options[folder.selectedIndex];
@@ -26,7 +29,11 @@
     place.hidden = !repo && !isCopy();
     choice.hidden = !repo;
     why.hidden = repo && !wanted();
-    why.textContent = isCopy() ? t("copy_is") : t("copy_why", {branch: one?.dataset.branch || "HEAD"});
+    const from = base?.name || one?.dataset.branch || "HEAD";
+    why.textContent = isCopy() ? one.dataset.fork ? t("copy_fork", {fork: one.dataset.fork}) : t("copy_is") : t("copy_why", {branch: from});
+    start.hidden = !repo || !wanted();
+    pick.querySelector("span").textContent = t("copy_from", {name: from});
+    place.parentNode.classList.toggle("is-copying", !start.hidden);      // one branch to choose at a time
     here.hidden = !isCopy();
     if (item) item.hidden = !isCopy();
   }
@@ -70,6 +77,7 @@
     const one = new Option(copy.label, copy.key);
     one.dataset.branch = copy.branch;
     one.dataset.copy = "";
+    if (copy.fork) one.dataset.fork = copy.fork;
     if (after) after.after(one); else folder.append(one);
   }
 
@@ -80,24 +88,44 @@
     async ready(hint, waiting, still) {
       if (!option()?.hasAttribute("data-repo") || !wanted()) return;
       waiting(t("copy_making"));
-      const made = await call("/api/workbench/copies", {folder: folder.value, hint});
+      const made = await call("/api/workbench/copies", {folder: folder.value, hint, start: base?.ref || "", name: called.value.trim().replace(/\s+/g, "-")});
       const from = [...folder.options].find(each => each.value === made.key.split("@")[0]);
       known(made, from);
       if (!still()) { window.BatonNotify.toast(t("copy_made"), {kind: "ok"}); return; }
       folder.value = made.key;
       choice.querySelector("input").checked = true;         // the next conversation chooses again
+      byHand = false;
+      base = null;
+      called.value = "";
       folder.dispatchEvent(new Event("change", {bubbles: true}));
       // HX-44: his commands for a new copy (npm install...) are running in terminals of it.
       const first = made.preparing?.[0];
       if (first) window.BatonNotify.toast(t("copy_preparing", {names: made.preparing.map(one => one.name).join(", ")}),
         {kind: "info", ms: 8000, action: {label: t("copy_see"), onClick: () => window.HuoTerminal.show(first.id)}});
     },
+    // From the list of branches: the next message starts a copy of it.
+    from(key, one, name = "") {
+      folder.value = key;
+      folder.dispatchEvent(new Event("change", {bubbles: true}));
+      choice.querySelector('[value="copy"]').checked = byHand = true;
+      base = one;
+      called.value = name || "";
+      show();
+      document.querySelector("[data-chat-root] [data-text]")?.focus();
+    },
+    usual(where) {
+      if (byHand) return;
+      choice.querySelector(`[value="${where === "copy" ? "copy" : "folder"}"]`).checked = true;
+      show();
+    },
     repo: key => String(key || "").replace(/@[0-9a-f]{8}$/, ""),
     gone: () => t("copy_gone"),
     show,
   };
-  choice.addEventListener("change", show);
-  folder.addEventListener("change", show);
+  choice.addEventListener("change", () => { byHand = true; show(); });
+  folder.addEventListener("change", () => { base = null; show(); });
+  pick.addEventListener("click", () => window.HuoBranches.open(pick, {title: t("copy_start"), value: base?.ref || "",
+    auto: t("copy_here", {name: option()?.dataset.branch || "HEAD"}), pick: one => { base = one; show(); }}));
   document.addEventListener("huo:folder", show);
   here.addEventListener("click", () => remove(here));
   item?.addEventListener("click", () => { document.querySelector("[data-chat-menu]")?.removeAttribute("open"); remove(document.querySelector("[data-chat-menu] summary")); });

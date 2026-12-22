@@ -56,9 +56,6 @@
 .paper-night .chat-sidebar .thread-item.is-active { background: var(--row-on); }
 .paper-night .thread-link { gap: 4px; }
 .thread-where { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: var(--fs-sm); line-height: 16px; color: var(--muted); }
-.thread-mono { --hue: var(--info); flex: none; display: grid; place-items: center; width: 16px; height: 16px; border-radius: var(--radius-2xs); font: 700 .6em/1 var(--sans); letter-spacing: .02em; color: var(--hue); background: color-mix(in srgb, var(--hue) 20%, var(--bg)); }
-.thread-mono[data-hue="1"] { --hue: var(--claude); } .thread-mono[data-hue="2"] { --hue: var(--ok); }
-.thread-mono[data-hue="3"] { --hue: var(--warn); } .thread-mono[data-hue="4"] { --hue: var(--bad); } .thread-mono[data-hue="5"] { --hue: var(--queued); }
 .thread-project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread-where .thread-dot { order: 1; } .thread-where .thread-pin { order: 1; } .thread-where .thread-time { order: 2; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .paper-night .thread-link .thread-title { font-size: var(--fs-base); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
@@ -109,9 +106,13 @@
 /* --- conversation --------------------------------------------------------------------
    The measures of the reading column: 46rem of 14 px text, blocks .65rem apart, headings of
    18, 16 and 14, and code in its own colours. */
-.paper-night .chat-column { max-width: calc(46rem + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
+.paper-night .chat-column { max-width: calc(var(--chat-w) + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
 .paper-night .chat .chat-log { gap: 1rem; }
 .paper-night .msg-user { max-width: 80%; padding: .5rem .75rem; border: 0; border-radius: var(--radius); background: var(--bubble); font-size: var(--fs-base); line-height: 1.625; box-shadow: none; }
+/* HX-78: what another agent wrote is read as any message, on the side of the questions, with whose it is over it. */
+.paper-night .msg-user.msg-by { border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: var(--fs-base); }
+.msg-by .msg-tag { display: flex; align-items: center; gap: .35rem; margin-bottom: .25rem; font-weight: 500; color: var(--muted); }
+.by-start { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; } :is(.msg-by .msg-tag, .by-start) .icon { flex: none; width: 14px; height: 14px; }
 
 /* A turn's steps fold into one quiet line; while it runs, the line below says for how long. */
 .paper-night .ag-turn-fold { display: flex; align-items: center; gap: .3rem; width: 100%; margin: 0 0 .65rem; padding: .25rem 0 .55rem; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: none; font: 400 var(--fs-base)/1.5 var(--sans); color: var(--muted); }
@@ -144,7 +145,7 @@
 
 /* --- composer ------------------------------------------------------------------------ */
 .paper-night .chat-dock { padding: .25rem 1.25rem .6rem; background: transparent; }
-.paper-night .chat-dock-inner { max-width: 46rem; }
+.paper-night .chat-dock-inner { max-width: var(--chat-w); }
 .paper-night .chat .chat-input.composer { padding: 1rem .5rem .5rem 1rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent); }
 .paper-night .chat .chat-input.composer:focus-within { border-color: color-mix(in srgb, var(--text) 26%, var(--line)); box-shadow: none; outline: 0; }
 .paper-night .chat .chat-input.composer textarea { font: 400 var(--fs-base)/1.6 var(--sans); }
@@ -181,6 +182,7 @@
   .paper-night .chat-sidebar { width: min(320px, 88vw); }
   .paper-night .chat .chat-topbar { padding: 0 .35rem; }
   .paper-night .chat-topbar :is(.space-trigger) { display: none; }
+  .lk-foot { gap: 0; padding-inline: .35rem; } .lk-foot > * { flex: 0 1 44px; min-width: 0; }
   .lk-icon, .lk-foot .theme-cycle { width: 44px; height: 44px; } .lk-search label { height: 44px; }
   .paper-night .chat-topbar-actions :is(.btn, .chat-menu-trigger), .paper-night .chat .chat-topbar .sidebar-toggle { min-width: 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; }
   .paper-night .composer-chips .cc-chip { height: 44px; min-height: 44px; } .paper-night .composer-chips .cc-icon-chip { min-width: 44px; justify-content: center; }
@@ -273,7 +275,7 @@
 .keys-dialog { width: min(44rem, calc(100vw - 2rem)); max-height: min(40rem, 86dvh); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--raised); color: var(--ink); box-shadow: var(--shadow); }
 .keys-dialog::backdrop { background: var(--scrim); }
 .keys-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: .8rem .8rem .5rem 1.2rem; background: inherit; }
-.keys-head h2 { margin: 0; font: 600 var(--fs-lg)/1.4 var(--sans); }
+.keys-head h2 { flex: 1; margin: 0; font: 600 var(--fs-lg)/1.4 var(--sans); }
 .keys-head button { display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .keys-head button:hover { background: var(--row-hover); color: var(--ink); } .keys-head .icon { width: 16px; height: 16px; }
 .keys-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.2rem; padding: 0 1.2rem .6rem; } .keys-groups section { margin-bottom: .9rem; }
 .keys-groups h3 { margin: .3rem 0; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--faint); } .keys-groups dl { margin: 0; }
@@ -289,6 +291,13 @@
 .copy-choice .icon { width: 14px; height: 14px; } .copy-choice label:hover span { color: var(--ink); } .copy-choice input:checked + span { background: var(--row-hover); color: var(--ink); }
 .copy-choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .empty-place p { max-width: 30rem; margin: 0; text-align: center; text-wrap: balance; } .empty-place .copy-drop { min-height: 32px; padding: 0 .6rem; border: 0; background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); text-decoration: underline; text-underline-offset: .22em; } .empty-place .copy-drop:hover { color: var(--bad); }
+/* HX-65: where a copy starts, and the name of its branch. */
+.copy-from { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; max-width: 100%; } .copy-from[hidden] { display: none; }
+.copy-start, .copy-name { min-width: 0; min-height: 32px; height: 32px; padding: 0 .6rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: var(--ink); font: 400 var(--fs-sm)/1.4 var(--sans); }
+.copy-start { display: inline-flex; align-items: center; gap: .4rem; max-width: 16rem; } .copy-start:is(:hover, [aria-expanded="true"]) { background: var(--row-hover); filter: none; }
+.copy-start span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .copy-start .icon { flex: none; width: 14px; height: 14px; color: var(--muted); } .copy-start .icon:last-child { width: 11px; height: 11px; }
+.copy-name { width: 12rem; }
+@media (max-width: 899px) { .copy-from { flex-direction: column; align-items: stretch; width: min(19rem, 100%); } .copy-start, .copy-name { width: 100%; max-width: none; height: 44px; font-size: var(--fs-field); } .copy-start span { flex: 1; text-align: left; } }
 @media (max-width: 899px) { .copy-choice span, .empty-place .copy-drop { min-height: 44px; } .copy-choice span { padding: 0 1rem; } }
 
 /* HX-40: open in the editor, with the other editors one press away. */
@@ -408,6 +417,19 @@
 .helper-last { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: var(--fs-sm); }
 .helper-side { flex: none; color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .cc-helpers { padding: 0 .35rem; } .cc-helpers[hidden] { display: none; }
+/* HX-67: the pull request the conversation follows, over the box, and the cards of what changes in it. */
+.cc-pull { display: flex; align-items: center; gap: .25rem; margin: 0 .35rem .35rem; padding: 0 .25rem 0 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+.paper-night .cc-pull .helpers-open { flex: 1; width: auto; border: 0; background: none; } .cc-pull .icon { flex: none; width: 15px; height: 15px; }
+.pull-state { flex: none; display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-size: var(--fs-sm); }
+.pull-auto { flex: none; padding: .05rem .45rem; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent-text); font-size: var(--fs-xs); }
+:is(.cc-pull, .pull-card) .is-ok { color: var(--ok); } :is(.cc-pull, .pull-card) .is-bad { color: var(--bad); } :is(.cc-pull, .pull-card) .is-warn { color: var(--warn); }
+:is(.cc-pull, .pull-card) :is(.is-plain, .is-done) { color: var(--muted); }
+.paper-night .pull-card { display: grid; gap: .6rem; border-left-width: 1px; } .pull-card .worker-actions { margin: 0; }
+.paper-night .pull-name { display: flex; align-items: center; gap: .45rem; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 400 var(--fs-md)/1.4 var(--sans); text-align: left; box-shadow: none; cursor: pointer; }
+.paper-night .pull-name:hover { color: var(--ink); filter: none; } .pull-name .icon { flex: none; width: 15px; height: 15px; } .pull-n { flex: none; } .pull-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pull-news { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; } .pull-news li { display: flex; align-items: flex-start; gap: .5rem; margin: 0; font-size: var(--fs-base); }
+.pull-news li > .icon { flex: none; width: 16px; height: 16px; margin-top: .15rem; } .pull-news li > div { min-width: 0; overflow-wrap: anywhere; } .pull-news code { margin-left: .4rem; font-size: var(--fs-sm); color: var(--muted); }
+.pull-news .pull-said { margin: .2rem 0 0; color: var(--muted); font-size: var(--fs-md); }
 .paper-night .helpers-open { min-height: 36px; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
 .helpers-n { flex: none; font-weight: 500; } .helpers-names { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-md); }
 .ag-perm-who { display: flex; align-items: center; gap: .4rem; margin: .1rem 0 .3rem; color: var(--muted); font-size: var(--fs-sm); } .ag-perm-who .icon { width: 14px; height: 14px; }
@@ -421,7 +443,7 @@
 .ha-log { display: grid; gap: .7rem; padding: .8rem .4rem; min-width: 0; } .ha-log > * { min-width: 0; margin: 0; } .ha-log .msg-body, .ha-end .msg-body { font-size: var(--fs-base); }
 .ha-log > :is(.ag-tool, .ag-tool-group) + :is(.ag-tool, .ag-tool-group) { margin-top: -.55rem; } .ha-thought .msg-body { color: var(--muted); }
 .ha-end { margin: .2rem .4rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); } .ha-end h4 { margin: 0 0 .4rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
-@media (max-width: 899px) { .paper-night .helper-row { min-height: 44px; } .paper-night .helpers-open { min-height: 44px; } .paper-night .ha-back { min-height: 44px; } .helper-text { display: grid; gap: 0; } }
+@media (max-width: 899px) { .paper-night .pull-name { min-height: 44px; } .cc-pull .helpers-names { visibility: hidden; } .paper-night .helper-row { min-height: 44px; } .paper-night .helpers-open { min-height: 44px; } .paper-night .ha-back { min-height: 44px; } .helper-text { display: grid; gap: 0; } }
 
 /* HX-62: what a conversation asks him: on the card, on a step and in the menu of its mode. */
 .ag-perm-always { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: .6rem; padding-top: .55rem; border-top: 1px solid var(--line); }
@@ -433,3 +455,53 @@
 .asks-drop { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .asks-drop:hover { background: var(--panel-2); color: var(--ink); } .asks-drop .icon { width: 15px; height: 15px; }
 @media (pointer: coarse) { .asks-drop { width: 44px; height: 44px; } .ag-perm-always .btn { min-height: 44px; } }
 @media (min-width: 960px) { .paper-night .composer-chips [data-cc-chip="mode"] { max-width: 20rem; } }
+
+/* HX-83: starting over in a conversation: what waits for his next message, and the line it leaves. */
+.fresh-bar, .read-bar { display: flex; align-items: center; gap: .5rem; margin: 0 0 .45rem; padding: .35rem .5rem .35rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: var(--fs-md); }
+.fresh-bar > .icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
+.fresh-bar p { flex: 1; min-width: 0; margin: 0; line-height: 1.4; }
+.fresh-bar strong { font-weight: 550; }
+.fresh-bar p span { color: var(--muted); }
+.fresh-line { display: flex; align-items: center; gap: .75rem; margin: 1.25rem 0; color: var(--muted); font-size: var(--fs-sm); }
+.fresh-line::before, .fresh-line::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+
+/* HX-83: reading aloud. The bar says what it does; the words are coloured where they are. */
+.read-bar { padding-left: .3rem; gap: .25rem; }
+.read-bar > span { flex: 1; min-width: 0; padding-left: .15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.read-bar button, .fresh-back { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .25rem; min-width: 28px; height: 28px; padding: 0 .4rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.read-bar button[hidden] { display: none; }
+.read-bar button:hover, .fresh-back:hover { background: var(--row-hover); color: var(--ink); }
+.read-bar .icon, .fresh-back .icon { width: 15px; height: 15px; }
+.read-how { font-variant-numeric: tabular-nums; } .read-how .icon { width: 12px; height: 12px; }
+.read-bar .read-jump, .read-bar .read-jump:hover { background: var(--accent-soft); color: var(--accent-text); }
+::highlight(huo-read) { background-color: color-mix(in srgb, var(--accent) 12%, transparent); }
+::highlight(huo-read-word) { background-color: color-mix(in srgb, var(--accent) 38%, transparent); }
+[data-reading] .msg-assistant:has([data-msg-read].is-on) .msg-body { cursor: pointer; }
+@media (pointer: coarse) { .read-bar button, .fresh-back { min-width: 44px; height: 40px; } }
+
+/* HX-83: an answer kept as a file. */
+.save-dialog form { display: grid; gap: .75rem; padding: 1.1rem; }
+.save-dialog h3, .save-dialog p { margin: 0; }
+.save-dialog label { display: grid; gap: .3rem; font-size: var(--fs-md); }
+.save-dialog .worker-dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
+
+/* HX-82: a row of the list moved aside with a finger. What it will do is under it, and fills when it is far enough. */
+.thread-item { position: relative; touch-action: pan-y; }
+.thread-item.is-swiping { overflow: clip; }
+.thread-item.is-swiping .thread-link { position: relative; background: var(--sidebar); box-shadow: 0 0 0 1rem var(--sidebar); }
+.thread-item.is-swiping .thread-act { visibility: hidden; }
+.thread-swipe { position: absolute; inset: 0; display: flex; align-items: center; gap: .45rem; padding: 0 1rem; border-radius: inherit; background: var(--row-hover); color: var(--muted); font-size: var(--fs-sm); font-weight: 550; }
+.thread-swipe.is-left { justify-content: flex-end; }
+.thread-swipe.is-sure { background: var(--accent-soft); color: var(--accent-text); }
+.thread-swipe .icon { width: 16px; height: 16px; }
+
+/* HX-82: a message that waits for the connection. */
+.outbox-bar { flex-wrap: wrap; } .outbox-bar p { flex: 1 1 14rem; } .outbox-bar .btn { flex: none; }
+@media (max-width: 599px) { .outbox-bar p { flex-basis: calc(100% - 2rem); } .outbox-bar .btn { flex: 1; justify-content: center; min-height: 44px; } }
+
+/* HX-85: what another app shared, and the list while he chooses where it goes. */
+.chat-page .shared-note, :root .cc-card .shared-note, :root p.shared-note.small { max-width: none; }
+.shared-note .draft-discard, .shared-pick .draft-discard { min-height: 1.75rem; padding: 0 .3rem; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 500; filter: none; box-shadow: none; cursor: pointer; }
+.shared-note .draft-discard:hover, .shared-pick .draft-discard:hover { text-decoration: underline; }
+.shared-pick { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .25rem .5rem .4rem; padding: .3rem .4rem .3rem .65rem; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-md); }
+@media (max-width: 959px) { .shared-note .draft-discard, .shared-pick .draft-discard { min-height: 44px; } }

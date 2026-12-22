@@ -34,6 +34,10 @@ _log = logging.getLogger(__name__)
 SEND_MARGIN_S = 30.0          # after the reset, so the provider has surely let go
 MAX_WAIT_S = 8 * 86400        # a week's window plus a day: anything further is not a reset time
 
+# HX-76: what the agent is told when a turn the limit stopped half-way goes on. Sent with an empty note.
+AFTER_LIMIT = ("Your usage limit stopped you while you were working on this, and it has reset. The owner has not written. "
+               "Go on from where you were and finish; check first whether the step you were on already happened.")
+
 _EPOCH_RE = re.compile(r"limit reached\s*\|\s*(\d{9,11})\b", re.I)
 _WEEK_RE = re.compile(r"week", re.I)
 _SESSION_RE = re.compile(r"5.?hour|session", re.I)
@@ -76,9 +80,22 @@ def last_message(chat: Any) -> tuple[str, str] | None:
             continue
         if ev.get("goal") or ev.get("step"):
             return None
+        if ev.get("after"):                  # HX-76: Huo's own "go on": it goes on again, his message is not repeated
+            return AFTER_LIMIT, ""
         text = str(ev.get("text") or "")
         return (text, str(ev.get("note") or text)) if text.strip() else None
     return None
+
+
+def did_something(chat: Any) -> bool:
+    """HX-76: whether the turn the limit stopped had already said or done something: it then goes on
+    from there, because his message sent again would start it over."""
+    for ev in reversed(list(getattr(chat, "events", []))):
+        if ev.get("type") in ("text", "tool"):
+            return True
+        if ev.get("type") == "user" and not ev.get("steered"):
+            break
+    return False
 
 
 # ------------------------------------------------------------------- reset time
@@ -138,15 +155,19 @@ def _user_turns(chat: Any) -> int:
 
 def schedule(chat: Any, at: float, fire: Callable[[str, str], Any], *, now: float | None = None,
              timer: Callable[..., Any] = threading.Timer,
-             done: Callable[[], Any] | None = None) -> dict:
+             keep: Callable[[], Any] | None = None, done: Callable[[], Any] | None = None, on: bool = False) -> dict:
     """Send the owner's last message again once `at` (a unix time) has passed.
 
     `fire(text, note)` does the sending (and saving); it runs on the timer's thread.
+    `keep()` runs once it is set up and before it can go off or be cancelled: the copy in SQLite.
     `done()` runs when this send ends in any way (sent, skipped, cancelled, replaced):
     the route uses it to forget the copy kept in SQLite (GN-140).
+    `on` (HX-76) goes on from where the turn was, if it had got anywhere: `note` is then "".
     A second call replaces the first. Raises LimitError when there is nothing to send."""
     now = time.time() if now is None else now
     last = last_message(chat)
+    if last and on and did_something(chat):
+        last = AFTER_LIMIT, ""
     if last is None:
         raise LimitError("limit_err_nothing")
     if not now < at <= now + MAX_WAIT_S:
@@ -159,6 +180,8 @@ def schedule(chat: Any, at: float, fire: Callable[[str, str], Any], *, now: floa
         chat._resend = {"at": at, "text": last[0], "note": last[1], "users": _user_turns(chat),
                         "token": token, "timer": wake, "done": done}
         chat.resend_at = at           # the idle reaper leaves a conversation that is waiting
+    if keep is not None:
+        keep()
     wake.start()
     chat.emit("resend", state="scheduled", at=at)
     return {"at": at, "note": last[1]}

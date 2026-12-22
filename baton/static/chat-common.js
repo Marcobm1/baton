@@ -37,15 +37,6 @@ SOFTWARE.
   }
 
   // Drawn icons from static/icons.js (loaded first by base.html), not text symbols.
-  // Two letters on a colour of their own: whose chat it is, at a glance.
-  function projectMark(label) {
-    var name = String(label || "").split("/").pop(), mark = document.createElement("span");
-    mark.className = "thread-mono";
-    mark.setAttribute("aria-hidden", "true");
-    mark.textContent = name.slice(0, 2).toUpperCase();
-    mark.dataset.hue = Array.from(name).reduce(function (sum, c) { return (sum * 31 + c.charCodeAt(0)) % 9973; }, 7) % 6;
-    return mark;
-  }
   function iconHtml(name) { return window.HuoIcon ? window.HuoIcon.html(name) : ""; }
   function icon(name) { return window.HuoIcon ? window.HuoIcon.el(name) : document.createTextNode(""); }
 
@@ -112,13 +103,16 @@ SOFTWARE.
     (img.closest(".md-shot") || img).replaceWith(said);
   }, true);
 
+  function marked(text) {
+    return saidFiles(pictures(links(esc(text)
+      .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
+      .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"))));
+  }
   function inline(raw) {
     return raw.split(/(`[^`\n]+`)/).map(function (part, i) {
       if (i % 2) return "<code>" + esc(part.slice(1, -1)) + "</code>";
-      return saidFiles(pictures(links(esc(part)
-        .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
-        .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"))));
+      return window.HuoMaths ? window.HuoMaths.around(part, marked) : marked(part);      // HX-63
     }).join("");
   }
 
@@ -151,7 +145,19 @@ SOFTWARE.
     var text = code.join("\n");
     return window.HuoCode && (closed || code.length <= OPEN_COLOURED) ? window.HuoCode.paint(text, lang) : esc(text);
   }
-  function codeBlock(lang, code, closed) {
+  // HX-63: ```html visual <title>, for visuals.js to draw. Any other HTML of an answer is code.
+  var VISUAL = /^visual(?:\s+(.*))?$/i, lineWord = function (n) { return (str("vis", {}).lines || "{n}").replace("{n}", n); };
+  function visualOf(lang, rest) {
+    var said = /^(?:html|svg)$/i.test(lang) && VISUAL.exec(rest.trim());
+    return said ? { kind: lang.toLowerCase(), title: (said[1] || "").replace(/^(["'])(.*)\1$/, "$2").replace(/^title=/i, "").trim().slice(0, 200) } : null;
+  }
+  // Its place while the agent writes it.
+  function visualWait(visual, code) {
+    var words = str("vis", {});
+    return '<div class="visual-wait">' + iconHtml("image") + '<span class="visual-name">' + esc(visual.title || words.label || "Visual") + '</span><span class="visual-count" aria-hidden="true">' +
+      esc((words.coming || "") + " · " + lineWord(code.length)) + "</span></div>";
+  }
+  function codeBlock(lang, code, closed, visual) {
     var long = code.length > CODE_FOLD, folded = long && !openCode[codeKey(lang, code)];
     var wrap = codeWrap();
     var head = '<div class="code-head"><span class="code-lang">' + esc(lang || "code") + '</span>' +
@@ -164,17 +170,18 @@ SOFTWARE.
     return '<div class="code-block' + (wrap ? " is-wrap" : "") + (folded ? " is-folded" : "") + '"' +
            (long ? ' data-code-key="' + esc(codeKey(lang, code)) + '"' : "") +
            // HX-42: a whole diagram, for diagram.js to draw.
-           (closed && String(lang).toLowerCase() === "mermaid" ? ' data-diagram=""' : "") + '>' + head +
+           (closed && String(lang).toLowerCase() === "mermaid" ? ' data-diagram=""' : "") +
+           (visual ? ' data-visual="' + esc(visual.title) + '" data-kind="' + visual.kind + '"' + (closed ? "" : " data-cut") : "") + '>' + head +
            '<pre><code>' + codeHtml(lang, code, closed) + '</code></pre>' + more + '</div>';
   }
 
   var LIST_RE = /^([ \t]*)([-*+]|(\d+)[.)])\s+(.*)$/;
   function indentOf(ws) { return ws.replace(/\t/g, "    ").length; }
 
-  function md(src) { return mdBlocks(src).join(""); }
+  function md(src) { return mdBlocks(src).join(""); }     // no visuals here: nothing scans it
   // The same HTML in pieces, one per top-level element, so a growing answer only draws again
-  // the pieces that changed (HX-32, `drawMd`).
-  function mdBlocks(src) {
+  // the pieces that changed (HX-32, `drawMd`). `live`: more of it is coming.
+  function mdBlocks(src, live) {
     var blocks = [], open = "", lines = String(src || "").replace(/\r/g, "").split("\n"), i = 0;
     // TL-02: a stack of open lists, one per indent level. Each <li> stays open so a deeper
     // list nests inside it; "start" carries the first number of every ordered list.
@@ -231,7 +238,7 @@ SOFTWARE.
     }
 
     while (i < lines.length) {
-      var line = lines[i], fence = line.match(/^\s*```\s*([\w+#.-]*)/);
+      var line = lines[i], fence = line.match(/^\s*```\s*([\w+#.-]*)[ \t]*(.*)$/);
       if (fence) {
         flushAll();
         var lang = fence[1] || "";
@@ -239,7 +246,17 @@ SOFTWARE.
         for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
         var closed = i < lines.length;
         i++;
-        put(codeBlock(lang, code, closed));
+        var visual = window.HuoVisual && visualOf(lang, fence[2]);
+        put(visual && !closed && live ? visualWait(visual, code) : codeBlock(lang, code, closed, visual));
+        continue;
+      }
+
+      var maths = window.HuoMaths && window.HuoMaths.block(lines, i);
+      if (maths) {
+        flushPara(); flushQuote();
+        if (!/^[ \t]{2,}/.test(line)) closeList();        // under an item, it is the item's
+        put(maths.html);
+        i = maths.next;
         continue;
       }
 
@@ -331,8 +348,8 @@ SOFTWARE.
 
   // Draw `src` in `body`, keeping the elements that did not change. A long answer that grows
   // stays as fast as a short one, and what the owner selected or scrolled in it stays put.
-  function drawMd(body, src) {
-    var next = mdBlocks(src), old = body._mdBlocks, same = 0;
+  function drawMd(body, src, live) {
+    var next = mdBlocks(src, live), old = body._mdBlocks, same = 0;
     if (!old || body.children.length !== old.length) {
       body.innerHTML = next.join("");
     } else {
@@ -344,6 +361,7 @@ SOFTWARE.
       if (same < next.length) body.insertAdjacentHTML("beforeend", next.slice(same).join(""));
     }
     if (window.HuoDiagram && body.querySelector('[data-diagram=""]')) window.HuoDiagram.scan(body);
+    if (window.HuoVisual && (body._hasVisual || body.querySelector("[data-visual]"))) { body._hasVisual = true; window.HuoVisual.scan(body); }
     if (window.HuoFiles) window.HuoFiles.scan(body);
     // One element per piece, or the next call draws everything again.
     body._mdBlocks = body.children.length === next.length ? next : null;
@@ -660,7 +678,7 @@ SOFTWARE.
   // HX-58: Ctrl+Z takes back the last thing put away, while its Undo is there and he is not writing.
   var lastUndo = null;
   document.addEventListener("keydown", function (ev) {
-    if (!lastUndo || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== "z") return;
+    if (!lastUndo || !window.HuoKey.is(ev, "undo")) return;
     var box = ev.target.closest && ev.target.closest("input, textarea, [contenteditable]");
     if ((box && box.value !== "") || Date.now() > lastUndo.until) return;
     ev.preventDefault();
@@ -791,7 +809,9 @@ SOFTWARE.
     }
     tellViewing();
     var timer = null;
-    var lastThreads = [], away = [], pinnedProjects = [];      // `away`: the ones he put off (HX-58)
+    var boot = document.getElementById("chat-bootstrap"), first = boot ? JSON.parse(boot.textContent) : {};
+    window.HuoProjects.take(first.projects);              // HX-68: before the first row is drawn
+    var lastThreads = [], away = [], pinnedProjects = first.pinned_projects || [];      // `away`: the ones he put off (HX-58)
     var opener = null;
 
     // Desktop history is a column. Only the mobile overlay owns a Back entry.
@@ -860,8 +880,8 @@ SOFTWARE.
       return folder && Array.from(folder.options).find(function (o) { return o.value === key; });
     }
     function projectName(th) {
-      var full = th.folder_label || shortAgent(th.agent);
-      return (projectKey(th) !== (th.folder_key || "") ? projectKey(th) : full).split("/").pop();
+      var full = th.folder_label || shortAgent(th.agent), own = window.HuoProjects.of(th.folder_key).name;
+      return own || (projectKey(th) !== (th.folder_key || "") ? projectKey(th) : full).split("/").pop();
     }
 
     // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
@@ -873,7 +893,7 @@ SOFTWARE.
       project.className = "thread-project";
       project.textContent = name;
       project.title = full;
-      where.append(projectMark(name), project);
+      where.append(window.HuoProjects.mark(name, th.folder_key), project);
       Array.from(top.children).forEach(function (el) { if (el !== title) where.appendChild(el); });
       meta.replaceChildren();
       var option = folderOption(th.folder_key);
@@ -1207,7 +1227,7 @@ SOFTWARE.
         var key = projectKey(thread);
         if (!folderByProject.has(key)) {
           folderByProject.set(key, { key: key, threads: [],
-            label: key ? (key === thread.folder_key && thread.folder_label || key) : grouping.dataset.unassigned });
+            label: key ? window.HuoProjects.of(key).name || (key === thread.folder_key && thread.folder_label || key) : grouping.dataset.unassigned });
         }
         folderByProject.get(key).threads.push(thread);
       }
@@ -1215,7 +1235,7 @@ SOFTWARE.
     }
 
     // HX-58: a new conversation where another one is: its project, or the same copy.
-    function newIn(key) { return "/chat?agent=" + encodeURIComponent(currentAgent === "local" ? "claude-code" : currentAgent) + "&folder=" + encodeURIComponent(key); }
+    function newIn(key) { return window.HuoProjects.chat(key); }
     function pinProject(key, on) {
       fetch("/api/chat-projects", { method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf }, body: JSON.stringify({ key: key, pinned: on }) })
         .then(function (r) { if (!r.ok) throw new Error(""); return refresh(); })
@@ -1280,7 +1300,8 @@ SOFTWARE.
             var on = pinnedProjects.indexOf(key) >= 0;
             window.HuoMenu.open(dots, dots.title, [
               { text: on ? T.unpin || "Unpin" : T.pin_project || "Keep this project first", icon: "pin", run: function () { pinProject(key, !on); } },
-              /^[^/]+\/[^/]+$/.test(key) ? { text: T.open_project || "Open the project", icon: "projects", run: function () { location.href = "/p/" + key.split("/").map(encodeURIComponent).join("/"); } } : null,
+              window.HuoProjects.is(key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: key, from: dots }); } } : null,
+              /^[^_/][^/]*\/[^/]+$/.test(key) ? { text: T.open_project || "Open the project", icon: "projects", run: function () { location.href = "/p/" + key.split("/").map(encodeURIComponent).join("/"); } } : null,
               { text: T.only_this || "Show only this project", icon: "filter", run: function () { only = key; draw(lastThreads); drawnAs = ""; } }
             ].filter(Boolean));
           });
@@ -1314,18 +1335,21 @@ SOFTWARE.
 
     // HX-16: the list asks the server often and nearly always gets the same answer. Then the
     // rows stay as they are, with the focus and the menu that he had open on them.
-    var drawnAs = "";
+    var drawnAs = "", dressedAs = JSON.stringify(first.projects || {});
+    // HX-68: he changed one, in the dialog of this page.
+    document.addEventListener("huo:projects", function () { refresh(); });
     function render(threads) {
       var scroll = listEl.scrollTop;
       var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
-        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, only, (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
+        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, only, (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
         (threads || []).map(function (th) { return relTime(th.updated_at) + dayGroup(th.updated_at); })]);
       if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
         lastThreads = threads || [];
         return;
       }
-      // Not under his finger: the list waits for the menu of one of its rows to close.
-      held = window.HuoMenu && window.HuoMenu.of(listEl) ? threads || [] : null;
+      // Not under his finger: the list waits for the menu of one of its rows to close, or for the row he
+      // moves aside to be back in its place (HX-82).
+      held = window.HuoMenu && window.HuoMenu.of(listEl) || listEl.querySelector(".is-swiping") ? threads || [] : null;
       if (held) return;
       draw(threads);
       drawnAs = now;
@@ -1333,11 +1357,14 @@ SOFTWARE.
       markToggle();
     }
     var held = null;
-    document.addEventListener("huo:menu-closed", function () {
-      if (held && !listEl.querySelector(".rename-input")) render(held);
+    ["huo:menu-closed", "huo:row-still"].forEach(function (name) {
+      document.addEventListener(name, function () {
+        if (held && !listEl.querySelector(".rename-input")) render(held);
+      });
     });
     function draw(threads) {
       listEl.innerHTML = "";
+      window.HuoRow = null;
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });
       hideGlance();
@@ -1428,6 +1455,15 @@ SOFTWARE.
           var pin = icon("pin");
           pin.classList.add("thread-pin");
           top.insertBefore(pin, when);
+        }
+        if (th.by) {                                        // HX-78: another agent asked for it
+          var by = document.createElement("span");
+          by.className = "thread-pin";
+          by.setAttribute("role", "img");
+          by.title = (T.by_start || "").replace("{who}", th.by);
+          by.setAttribute("aria-label", by.title);
+          by.append(icon("bot"));
+          top.insertBefore(by, when);
         }
         dressRow(th, link, top, title, meta, byProject && !lifted && !th.found);
         if (th.found) {                                     // HX-36: what was said in it, not its title
@@ -1526,6 +1562,7 @@ SOFTWARE.
             th.msg_count || th.title ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
             false,
             th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
+            window.HuoProjects.is(th.folder_key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: projectKey(th), from: more }); } } : null,
             { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },
             { text: T.copy_menu || "Copy", icon: "copy", items: [
               { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
@@ -1540,6 +1577,16 @@ SOFTWARE.
           ].filter(function (it) { return it !== null; }).map(function (it) { return it || null; }));
         }
         more.addEventListener("click", function (ev) { ev.stopPropagation(); openMenu(); });
+        item.huoSwipe = {                                       // HX-82: with a finger (chat-swipe.js)
+          left: th.archived ? null : { text: T.archive || "Archive", icon: "archive", run: function () { archive(th); } },
+          right: th.archived ? { text: T.unarchive || "Back to history", icon: "undo", run: function () { place(th, { archived: false }); } }
+            : { text: th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", icon: "pin", run: function () { place(th, { pinned: !th.pinned }); } }
+        };
+        // HX-81: the same from the keyboard, for the open one (chat-keys.js).
+        if (th.id === activeId) window.HuoRow = {
+          pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
+          link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); }
+        };
         item.addEventListener("contextmenu", function (ev) {
           hideGlance();
           if (ev.shiftKey || ev.target.closest("input")) return;    // Shift + right button: the browser's own menu
@@ -1677,6 +1724,8 @@ SOFTWARE.
           total = Number(d.total) || 0;
           away = d.snoozed || [];
           pinnedProjects = d.pinned_projects || [];
+          window.HuoProjects.take(d.projects);
+          dressedAs = JSON.stringify(d.projects || {});
           render(d.threads);
           remember();
           seenBack();
@@ -1927,14 +1976,14 @@ SOFTWARE.
       return (parts[parts.length - 1] || m[1]) + (m[2] || "");
     }
 
-    function setContext(folder, branch) {
+    function setContext(folder, branch, key) {
       if (folderBadge) {
         folderBadge.replaceChildren();
         if (folder) {
           var short = document.createElement("span");
           short.className = "chat-meta-name";
-          short.textContent = shortPath(folder).split("/").pop();
-          folderBadge.append(projectMark(shortPath(folder).replace(/ \([^)]*\)$/, "")), short);
+          short.textContent = window.HuoProjects.of(key).name || shortPath(folder).split("/").pop();
+          folderBadge.append(window.HuoProjects.mark(shortPath(folder).replace(/ \([^)]*\)$/, ""), key), short);
         }
         folderBadge.title = folder || "";
         folderBadge.hidden = !folder;
@@ -2045,12 +2094,14 @@ SOFTWARE.
     var bar = root.querySelector("[data-attach-bar]");
     var items = [];
     var docs = [];       // read documents, plus {pending: true} and {error: "..."} chips
+    var notes = [];      // HX-70: what he said of a page of the web view, each with its picture
     var MAX_DOCS = 5, MAX_FILES = 10, MAX_IMAGES = opts.maxImages || 4;
     // HX-54: an agent opens any file with its own tools, so it takes all of them.
     if (opts.anyFile && input) input.removeAttribute("accept");
     if (!btn || !input || !bar) {
       return { list: function () { return []; }, docs: function () { return []; }, files: function () { return []; }, busy: function () { return false; },
         clear: function () {}, addText: function () { return false; }, addPicture: function () {}, addChat: function () { return false; },
+        addNote: function () { return false; }, add: function () {}, words: function (typed) { return typed; },
         setDocs: function () {}, renderThumbs: function () {}, renderDocs: function () {} };
     }
     function changed() { if (opts.onChange) opts.onChange(); }
@@ -2095,7 +2146,7 @@ SOFTWARE.
     }
     function renderBar() {
       bar.innerHTML = "";
-      bar.hidden = items.length === 0 && docs.length === 0;
+      bar.hidden = items.length === 0 && docs.length === 0 && notes.length === 0;
       items.forEach(function (url, idx) {
         var wrap = document.createElement("span");
         wrap.className = "attach-thumb";
@@ -2122,7 +2173,55 @@ SOFTWARE.
       docs.forEach(function (doc) {
         bar.appendChild(docChip(doc, function () { docs.splice(docs.indexOf(doc), 1); renderBar(); changed(); }));
       });
+      notes.forEach(function (one) { bar.appendChild(noteChip(one)); });
     }
+    // HX-70: a note goes with its picture and says where it is. A press on its words changes them.
+    function noteChip(one) {
+      var chip = el("span", "attach-note");
+      if (one.image) {
+        var open = el("button", "shot"), img = document.createElement("img");
+        open.type = "button";
+        open.setAttribute("aria-label", T.img_open || "Open the picture");
+        open._keepMarks = function (marked) { one.image = marked; renderBar(); changed(); };
+        img.src = one.image;
+        img.alt = "";
+        open.appendChild(img);
+        chip.appendChild(open);
+      } else chip.appendChild(icon(one.kind === "web-log" ? "console" : "point"));
+      var said = el(one.text ? "button" : "span", "attach-note-words");
+      said.appendChild(el("span", "attach-doc-name", one.text || one.title));
+      said.appendChild(el("span", "attach-doc-meta", one.text ? one.title + " · " + one.about : one.about));
+      if (one.text) {
+        said.type = "button";
+        said.title = one.text;
+        said.addEventListener("click", function () {
+          var field = el("textarea", "attach-note-edit");
+          field.rows = 2;
+          field.value = one.text;
+          field.setAttribute("aria-label", one.title);
+          function done(keep) { if (!field.isConnected) return; if (keep && field.value.trim()) one.text = field.value.trim(); renderBar(); changed(); }
+          field.addEventListener("blur", function () { done(true); });
+          field.addEventListener("keydown", function (ev) {
+            if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            done(ev.key === "Enter");
+            textarea.focus();
+          });
+          said.replaceWith(field);
+          field.focus();
+        });
+      }
+      chip.appendChild(said);
+      var rm = el("button", "attach-rm");
+      rm.type = "button";
+      rm.setAttribute("aria-label", T.remove || "Remove");
+      rm.appendChild(icon("x"));
+      rm.addEventListener("click", function () { notes.splice(notes.indexOf(one), 1); renderBar(); changed(); });
+      chip.appendChild(rm);
+      return chip;
+    }
+    function drawn() { return notes.filter(function (one) { return one.image; }); }
     var MAX_IMG_BYTES = 4 * 1024 * 1024;
     // Say why a picture was not attached instead of dropping it silently (GN-167).
     function refuse(file, why) {
@@ -2154,7 +2253,7 @@ SOFTWARE.
     var inOrder = Promise.resolve();
     function addImage(file) {
       if (file.size <= 0) { refuse(file, T.img_broken || "the browser could not read it"); return; }
-      if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+      if (items.length + drawn().length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
       // One after another: they stay in the order he chose them.
       inOrder = inOrder.then(function () { return shrink(file); }).then(function (out) {
         if (out.size > MAX_IMG_BYTES) { refuse(file, T.img_too_big || "it is still over 4 MB after shrinking"); return; }
@@ -2164,7 +2263,7 @@ SOFTWARE.
         reader.onerror = function () { refuse(file, T.img_broken || "the browser could not read it"); };
         reader.onload = function () {
           if (typeof reader.result !== "string") { refuse(file, T.img_broken || "the browser could not read it"); return; }
-          if (items.length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+          if (items.length + drawn().length >= MAX_IMAGES) { refuse(file, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
           items.push(reader.result);
           renderBar();
           changed();
@@ -2320,13 +2419,30 @@ SOFTWARE.
       if (link) ev.dataTransfer.setData("text/x-huo-title", (link.querySelector("[data-title], .thread-title, .trow-title") || link).textContent.trim().slice(0, 120));
     });
     return {
+      add: addFiles,            // HX-85: what another app shared
       addChat: addChat,
       // A picture made on the page (marked in the viewer, the web view's camera).
       addPicture: function (url) {
-        if (items.length >= MAX_IMAGES) { refuse({ name: "" }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
+        if (items.length + drawn().length >= MAX_IMAGES) { refuse({ name: "" }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return; }
         items.push(url);
         renderBar();
         changed();
+      },
+      // HX-70: {kind, text, title, about, image, block(number of its picture)}. False when there is no room.
+      addNote: function (one) {
+        if (one.image && items.length + drawn().length >= MAX_IMAGES) { refuse({ name: one.title }, (T.img_max || "at most {n} pictures").replace("{n}", MAX_IMAGES)); return false; }
+        notes.push(one);
+        renderBar();
+        changed();
+        return true;
+      },
+      // His message with what he said in each note, and apart, in a block, what was read from the page.
+      words: function (typed) {
+        var several = notes.length > 1, shown = items.length;
+        return [typed].concat(notes.map(function (one, i) {
+          var block = "```" + one.kind + "\n" + one.block(one.image ? ++shown : 0) + "\n```";
+          return one.text ? (several ? (i + 1) + ". " : "") + one.text + "\n" + block : block;
+        })).filter(Boolean).join("\n\n");
       },
       // The files of a message he takes back to edit.
       bring: function (sent) {
@@ -2339,14 +2455,14 @@ SOFTWARE.
         });
       },
       files: function () { return docs.filter(function (d) { return d.token; }).map(function (d) { return d.token; }); },
-      list: function () { return items.slice(); },
+      list: function () { return items.concat(drawn().map(function (one) { return one.image; })); },
       docs: function () { return ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }); },
       // True while a chosen document is still being read: sending now would leave it out.
       busy: function () { return docs.some(function (d) { return d.pending; }); },
-      clear: function () { items = []; docs = []; renderBar(); changed(); },
+      clear: function () { items = []; docs = []; notes = []; renderBar(); changed(); },
       // HX-60: all of it, to keep for later, and back.
       snapshot: function () {
-        return { images: items.slice(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
+        return { images: this.list(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
           files: docs.filter(function (d) { return d.token; }).map(function (d) { return { token: d.token, name: d.name, size: d.size }; }) };
       },
       restore: function (was) {
@@ -2719,6 +2835,7 @@ SOFTWARE.
         var hasGroups = children.some(function (c) { return c.tagName === "OPTGROUP"; });
 
         function addOpt(opt) {
+          if (opt.hidden) return false;          // HX-68: taken out of the lists
           var text = (opt.textContent || "").trim();
           var val = opt.value || "";
           if (q && text.toLowerCase().indexOf(q) < 0 && val.toLowerCase().indexOf(q) < 0) return false;
@@ -2861,6 +2978,16 @@ SOFTWARE.
         renderSelectList(body, cfg, cfg.select, cfg.selectExtra ? cfg.selectExtra() : null);
       }
       alsoOf(cfg).forEach(renderAlso);
+      if (cfg.more) {                              // HX-68: what the list lacks can be brought
+        var line = popover.appendChild(mk("div", "cc-pop-foot"));
+        cfg.more().forEach(function (one) {
+          var b = mk("button", "cc-pop-more");
+          b.type = "button";
+          b.append(icon(one.icon), one.text);
+          b.addEventListener("click", function () { close(false); one.run(btn); });
+          line.appendChild(b);
+        });
+      }
       popover.classList.toggle("is-tall", alsoOf(cfg).length > 0);
       if (cfg.opened) cfg.opened(body);
       popover.hidden = false;
@@ -3056,12 +3183,16 @@ SOFTWARE.
     function hint() { textarea.setAttribute("enterkeyhint", isTouch() ? "enter" : "send"); }
     hint();
     if (touchQuery && touchQuery.addEventListener) touchQuery.addEventListener("change", hint);
+    // HX-81: he can have Enter for a new line. Then Ctrl+Enter sends, and with Shift it does the other thing.
+    var chat = document.querySelector("[data-chat-root]"), lines = !!chat && chat.dataset.enter === "line";
     textarea.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
-      if (isTouch() && !e.ctrlKey && !e.metaKey) return;   // a new line
+      if (e.key !== "Enter" || e.isComposing) return;
+      var ctrl = e.ctrlKey || e.metaKey;
+      if (e.shiftKey && !(lines && ctrl)) return;
+      if ((isTouch() || lines) && !ctrl && !(lines && e.altKey)) return;   // a new line
       e.preventDefault();
       // HX-60: Ctrl+Enter does the other thing while the agent works; Alt+Enter sends and starts another.
-      onSend({ other: e.ctrlKey || e.metaKey, next: e.altKey });
+      onSend({ other: ctrl && (!lines || e.shiftKey), next: e.altKey });
     });
     // Tapping send must not blur the field, so the keyboard stays up after every message.
     var form = textarea.form;
@@ -3133,6 +3264,27 @@ SOFTWARE.
 
   // A very long message of the owner's (a pasted log) folds to a few lines with "Show more".
   var FOLD_CHARS = 900, FOLD_LINES = 12;
+  // HX-70: in one of his messages, what was read from a page is one line that opens.
+  function foldNotes(body, plain) {
+    var said = /```(web-note|web-log)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
+    while ((found = said.exec(plain))) {
+      var before = plain.slice(at, found.index).trim(), lines = found[2].split("\n"), box = el("details", "msg-note"), head = el("summary");
+      if (before) { parts.appendChild(el("span", "msg-note-said", before)); rest += before + "\n"; }
+      head.appendChild(icon(found[1] === "web-log" ? "console" : "point"));
+      var where = (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
+      head.appendChild(el("span", "", where));
+      box.appendChild(head);
+      box.appendChild(el("pre", "", found[2]));
+      parts.appendChild(box);
+      at = found.index + found[0].length;
+    }
+    if (!at) return plain;
+    var last = plain.slice(at).trim();
+    if (last) parts.appendChild(el("span", "msg-note-said", last));
+    body.replaceChildren(parts);
+    return rest + last;
+  }
+
   function foldLong(body, plain, T) {
     var text = String(plain || "");
     if (!body || (text.length < FOLD_CHARS && text.split("\n").length <= FOLD_LINES)) return;
@@ -3177,7 +3329,7 @@ SOFTWARE.
       meta: metaEl,
       metaText: metaSpan,
       thinkTimer: thinkTimer,
-      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); attachQuoteButton(metaEl, getText, T); if (window.HuoRead) window.HuoRead.attach(metaEl); }
+      attachCopy: function (getText) { attachCopyButton(metaEl, getText, T); attachQuoteButton(metaEl, getText, T); if (window.HuoRead) window.HuoRead.attach(metaEl); if (window.HuoSave) window.HuoSave.attach(metaEl, getText); }
     };
   }
 
@@ -3370,7 +3522,7 @@ SOFTWARE.
     var T = opts.T || {};
     var showToolName = !!opts.showToolName;
     var onInsert = opts.onInsert || null;
-    var toolMap = {}, permMap = {}, activeGroup = null;
+    var toolMap = {}, permMap = {}, activeGroup = null, going = {};
     var turn = opts.turn || createTurnFold(T);
 
     function updateGroupSummary(grp) {
@@ -3464,6 +3616,7 @@ SOFTWARE.
     }
 
     function onTool(ev, toolList) {
+      if (ev.status === "pending" || ev.status === "in_progress") going[ev.id] = Object.assign({}, going[ev.id], ev); else delete going[ev.id];
       if (ev.name === "step_for_you") return onStepTool(ev, toolList);
       if (isHelper(ev)) return onHelper(ev, toolList);
       var cat = readToolCategory(ev);
@@ -3823,7 +3976,13 @@ SOFTWARE.
       turn = createTurnFold(T);
     }
 
+    // HX-76: the agent closed in the middle: what was running is not any more.
+    function cut() {
+      Object.keys(going).forEach(function (id) { onTool(Object.assign({}, going[id], { status: "failed" })); });
+    }
+
     function clear() {
+      going = {};
       Object.keys(permMap).forEach(unregisterPendingPerm);
       toolMap = {};
       permMap = {};
@@ -3834,6 +3993,7 @@ SOFTWARE.
 
     return {
       finishTurn: finishTurn,
+      cut: cut,
       turnStart: function () { return turn.startTs(); },
       onTool: onTool,
       onPermission: onPermission,
@@ -4062,7 +4222,7 @@ SOFTWARE.
     status.setAttribute("role", "status");
     status.hidden = true;
     [title, when, cli, actions, status].forEach(function (n) { box.appendChild(n); });
-    var info = null, ticker = 0, retired = false, lastPoll = 0;
+    var info = null, ticker = 0, retired = false, lastPoll = 0, asked = 0;
 
     function say(text, bad) {
       status.textContent = text || "";
@@ -4145,6 +4305,8 @@ SOFTWARE.
       return opts.fetchInfo().then(function (data) {
         info = data;
         draw();
+        // HX-76: he has it on that it goes on by itself, and Huo is about to say when.
+        if (info.auto && !info.scheduled && info.resets_at && info.can_resend && asked++ < 3) setTimeout(function () { if (!retired) load(); }, 1500);
         if (!ticker) ticker = setInterval(tick, 5000);
       }).catch(function (e) { when.textContent = ""; say((T.error || "Error:") + " " + ((e && e.message) || ""), true); });
     }
@@ -4519,7 +4681,7 @@ SOFTWARE.
     answerAction: answerAction,
     attachCopyButton: attachCopyButton,
     attachQuoteButton: attachQuoteButton,
-    foldLong: foldLong,
+    foldLong: foldLong, foldNotes: foldNotes,
     createAssistantBubble: createAssistantBubble,
     createToolsView: createToolsView,
     createHelpers: createHelpers, helperWords: helperWords, words: words, setWords: function (T) { Object.assign(words, T); },
@@ -4536,12 +4698,20 @@ SOFTWARE.
   var params = new URLSearchParams(location.search);
   var wanted = params.get("agent") || (params.get("model") ? "local" : "") || (params.get("thread") ? sw.value : "");
   try {
-    var last = localStorage.getItem("baton-chat-agent");
-    if (!wanted && last && last !== sw.value) { location.replace("/chat?agent=" + encodeURIComponent(last)); return; }
+    var last = localStorage.getItem("baton-chat-agent"), boot = JSON.parse((document.getElementById("chat-bootstrap") || {}).textContent || "{}");
+    // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one.
+    // The rest of the address goes along: a message that a link brings was lost here. What another app shares is
+    // given once, so that page stays (HX-85).
+    if (!wanted && !boot.chosen_here && !boot.shared && last && last !== sw.value) {
+      params.set("agent", last);
+      location.replace("/chat?" + params);
+      return;
+    }
     localStorage.setItem("baton-chat-agent", sw.value);
   } catch (e) {}
   sw.addEventListener("change", function () {
     try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) {}
-    location.href = "/chat?agent=" + encodeURIComponent(sw.value);
+    // What another app shared goes along while nobody has taken it (HX-85).
+    location.href = "/chat?agent=" + encodeURIComponent(sw.value) + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");
   });
 })();

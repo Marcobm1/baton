@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
-- 2026-12-22: LE-24: a helper on each part in Learn: it explains with the text at hand, gives hints for what is pending, and shows the sentence it leans on
-- 2026-12-22: LE-19 and LE-23: a message a day when today's session in Learn is waiting; what he learned comes back after 90 and 180 days
-- 2026-12-22: LE-20: Learn starts with today's session: five questions in about five minutes, with an end, "I don't know", and where to read each answer
+- 2026-12-22: HX-85: Pictures, files and words shared from another app of the phone or the PC open in the message of a new conversation, and go to another one or to a task.
+- 2026-12-22: HX-68: projects are added, cloned, created and put on GitHub (private by default) from the page; each has its own agent, model, permissions, copy, icon and pin, and can follow GitHub
+- 2026-12-22: HX-78: Claude Code, Codex or a script on this computer can list, read, start, answer, wait for and stop conversations, off until he turns it on ([docs](docs/outside-agents.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -139,9 +139,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
-- 2026-12-22 (claude-code): LE-24: `learn_help.py`, `learn-help.js`, table `learn_help`, `BATON_LEARN_HELP_MODEL` and `_EFFORT`, optional `reader` in `course.yml`
-- 2026-12-22 (claude-code): tests: since #514 a PC that may not make links skipped every test, before each self-update too; now only those about links (`_skipping_symlink`)
-- 2026-12-22 (claude-code): LE-19, LE-23: `learn_reminder.py`, `learn` and `learn_at` in the notification preferences, `INTERVALS` up to 180 days
-- 2026-12-22 (claude-code): LE-20: `learn_session.py`, `routes/learn_session.py`, table `learn_sessions`, column `learn_answers.session`; tasks LE-21 to LE-23
-- 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
-- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
+- 2026-12-22 (claude-code): HX-85: HX-85: pwa.py (the worker takes the share), static/chat-shared.js, POST /api/shared-words, docs/offline-and-share.md; a prompt link is no longer lost
+- 2026-12-22 (claude-code): HX-68: baton/projects.py, project_sources.py, routes/chat_projects.py, static/projects.js; docs/chat-projects.md
+- 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.
+- 2026-12-22 (claude-code): HX-81: HX-81: shortcuts that can be changed, new keys, F6 between areas, Enter can start a line.
+- 2026-12-22 (claude-code): HX-75: HX-75: one settings page with search; language at once; sizes and widths of each device; log, programs, disk and charts.
+- 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`

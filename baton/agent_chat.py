@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, chat_commands, chat_helpers
+from . import __version__, chat_commands, chat_helpers, worker_requests
 from .ping import _NO_WINDOW, agent_env, find_agy
 from .proc import attach_job, close_job, kill_tree
 from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule, find_opencode
@@ -796,6 +796,9 @@ class AgentChats:
         self.on_named: Callable[[Any, str], Any] | None = None
         self.checkpoints: Any = None            # HX-22, set by web.py
         self.git_lines: Any = None              # GN-235, set by web.py
+        self.keeper: Any = None                 # HX-76, the same
+        self.compact_at: Callable[[], int] = lambda: 0
+        self.chat_hint: Callable[[], str] = lambda: worker_requests.CHAT_HINT      # HX-63: with what he lets them draw
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
         self.on_permission_done = on_permission_done
         # HX-59: one asked while no page shows the chat: his own devices hear of it at once.
@@ -815,6 +818,7 @@ class AgentChats:
         if self.data_dir is not None and hasattr(chat, "on_helper_end"):
             chat.on_helper_end = lambda c, ident: chat_helpers.save(self.data_dir, str(getattr(c, "_thread_id", "") or ""), c, ident)
         chat.upload_dir = Path(self.data_dir) / "chat-uploads" / chat.id if self.data_dir else None
+        chat.hint = self.chat_hint()
         # HX-86: in its container they are read at another place, if it was started with them.
         chat.uploads_seen = frozenset(p.name for p in uploads) if getattr(chat, "container_name", "") else frozenset()
 
@@ -844,7 +848,6 @@ class AgentChats:
         if self.on_chat_event is not None:
             from . import chat_notify
             chat_notify.attach(chat, self.on_chat_event)
-        from . import worker_requests
         worker_requests.attach(chat, lambda c, text: self.on_answer and self.on_answer(c, text))
         worker_requests.attach(chat, lambda c, text: self.on_shift_left and self.on_shift_left(c, text),
                                marker="shift-left")
@@ -853,6 +856,10 @@ class AgentChats:
             self.checkpoints.attach(chat)       # HX-22: the folder before and after each turn
         if self.git_lines is not None and getattr(chat, "isolated", False) and not getattr(chat, "read_only", False):
             self.git_lines.attach(chat)
+        if self.keeper is not None and hasattr(chat, "queue"):
+            self.keeper.attach(chat)            # HX-76: what it is in the middle of, for after a restart
+        if hasattr(chat, "compact_at"):
+            chat.compact_at = self.compact_at
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""
@@ -1240,7 +1247,7 @@ class AgentChats:
                 from .chat_claude import ClaudeChat, claude_chat_command, fork_flags
                 if isolated:
                     inner = claude_chat_command(model, effort, resume_id, binary="claude", mode=mode,
-                                                fork=fork, aside=aside)
+                                                fork=fork, aside=aside, hint=self.chat_hint())
                     assert inner is not None
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
                         agent, folder, chat_id, inner, egress=egress, uploads=uploads)
@@ -1249,7 +1256,7 @@ class AgentChats:
                     if command:
                         command = [*command, *fork_flags(fork, aside, bool(resume_id))]
                 else:
-                    command = claude_chat_command(model, effort, resume_id, fork=fork, aside=aside)
+                    command = claude_chat_command(model, effort, resume_id, fork=fork, aside=aside, hint=self.chat_hint())
                 if not command:
                     raise ChatError("ag_unavailable_claude")
                 chat: Any = ClaudeChat(

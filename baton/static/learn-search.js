@@ -243,8 +243,7 @@
     button.addEventListener("click", open);
   });
   document.addEventListener("keydown", function (event) {
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && !event.isComposing &&
-        String(event.key).toLowerCase() === "k") {
+    if (window.HuoKey.is(event, "jump")) {
       event.preventDefault();             // the browser's own Ctrl+K moves to its address bar
       open();
     }

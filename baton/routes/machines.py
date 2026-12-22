@@ -13,13 +13,14 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import alert_snooze, oversight, own_settings, places, restart_continue
-from ..agents import AGENTS
 from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
+from ..api_tokens import CHAT_SCOPES, READ
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import APPROVAL_MINUTES, DEFAULT_ZONE, NotificationPreferences
 from ..worktree_cleanup import DEFAULT_DAYS, MAX_DAYS
-from . import agent_tools
+from . import settings
 from .deps import CTX, AppContext
+from .outside import turned_off
 
 router = APIRouter()
 
@@ -97,65 +98,20 @@ def _flaky(ctx: AppContext) -> list[dict]:
     return log.latest(10) if log is not None else []
 
 
-async def _render_machines(
-    request: Request,
-    ctx: AppContext,
-    *,
-    cards: list[dict],
-    active: list[dict],
-    recent: list[dict],
-    created: dict | None = None,
-    error: str = "",
-    notify_result: dict | None = None,
-    restart_result: dict | None = None,
-    plain_draft: str | None = None,
-    preferences_draft: dict | None = None,
-    cleanup_notice: str = "",
-    api_token_created: dict | None = None,
-    api_token_error: str = "",
-    status_code: int = 200,
-):
-    cleanup = ctx.worktree_cleanup
-    (enabled, days), flaky, snoozes, guard, tokens = await asyncio.gather(
-        asyncio.to_thread(cleanup.preferences),
-        asyncio.to_thread(_flaky, ctx),
+async def _render_machines(request: Request, ctx: AppContext, *, cards: list[dict], created: dict | None = None, error: str = ""):
+    """The alerts and the computers. The settings that were here are at /settings (HX-75)."""
+    active, recent, snoozes, samples = await asyncio.gather(
+        asyncio.to_thread(ctx.alerts.active_alerts),
+        asyncio.to_thread(ctx.alerts.recent_alerts),
         asyncio.to_thread(ctx.alerts.active_snoozes),
-        asyncio.to_thread(ctx.guard_watch.summary) if ctx.guard_watch else asyncio.sleep(0, result=None),
-        asyncio.to_thread(ctx.api_tokens.list) if ctx.api_tokens else asyncio.sleep(0, result=[]),
+        asyncio.to_thread(lambda: [ctx.machines.recent_samples(m["id"], hours=24.0, limit=5000) for m in cards]),
     )
-    count, size = await asyncio.to_thread(cleanup.preview, days)
-    errors = ctx.background_steps.error_report()
     return ctx.page(
-        request, "machines.html", "machines", status_code=status_code,
-        plain_draft=plain_draft, preferences_draft=preferences_draft,
-        own=await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir), own_kinds=own_settings.SETTINGS,
-        agents_view=await asyncio.to_thread(agent_tools.for_page, ctx),
-        machines=cards, active_alerts=active, recent_alerts=recent,
-        notifier=ctx.notifier, notify_result=notify_result,
-        restart_result=restart_result, env_file=ctx.settings.env_file,
-        updater=ctx.updater,
-        flaky=flaky,
-        cleanup_enabled=enabled, cleanup_days=days, cleanup_max_days=MAX_DAYS,
-        cleanup_count=count, cleanup_size=size, cleanup_notice=cleanup_notice,
-        background_errors=errors,
-        snoozes=snoozes,
-        snooze_choices=alert_snooze.CHOICES,
+        request, "machines.html", "machines",
+        machines=[{**m, "day": settings.chart_rows(own)} for m, own in zip(cards, samples, strict=True)],
+        active_alerts=active, recent_alerts=recent,
+        snoozes=snoozes, snooze_choices=alert_snooze.CHOICES,
         unsnoozable_kinds=sorted(UNSNOOZABLE_KINDS),
-        guard=guard,
-        investigate_href=investigate_href(errors, ctx.t, _baton_repo(ctx)),
-        keep_awake=ctx.keep_awake.state() if ctx.keep_awake else None,
-        keep_awake_notice=ctx.t["ka_saved"] if request.query_params.get("awake") == "saved" else "",
-        restart_continue=await asyncio.to_thread(restart_continue.enabled, ctx.store.dir),
-        restart_continue_notice=ctx.t["rc_saved"] if request.query_params.get("continue") == "saved" else "",
-        places=await asyncio.to_thread(places.load, ctx.store.dir), place_agents=AGENTS,
-        places_max=places.MAX_PLACES,
-        places_notice={"saved": ctx.t["pl_saved"], "invalid": ctx.t["pl_invalid"]}.get(
-            request.query_params.get("places", ""), ""),
-        auth_enabled=ctx.auth_enabled,
-        signed_out_notice=ctx.t["so_done"] if request.query_params.get("signedout") == "1" else "",
-        api_tokens=tokens,
-        api_token_created=api_token_created, api_token_error=api_token_error,
-        api_token_revoked=request.query_params.get("token") == "revoked",
         created=created, error=error,
     )
 
@@ -171,34 +127,17 @@ def inspection(request: Request, ctx: AppContext = CTX):
 
 
 @router.get("/machines", response_class=HTMLResponse)
-async def machines_page(request: Request, ctx: AppContext = CTX, cleaned: int | None = None):
+async def machines_page(request: Request, ctx: AppContext = CTX):
     cards = await asyncio.to_thread(ctx.machines.list_machines)
     await asyncio.to_thread(_evaluate, ctx, cards)
-    active, recent = await asyncio.gather(
-        asyncio.to_thread(ctx.alerts.active_alerts),
-        asyncio.to_thread(ctx.alerts.recent_alerts),
-    )
-    saved = {"saved": "ntf_style_saved", "plain": "ntf_plain_saved", "preferences": "ntf_preferences_saved"}.get(
-        request.query_params.get("notify", ""),
-    )
-    notify_result = {"ok": True, "msg": ctx.t[saved]} if saved else None
-    cleanup_notice = ""
-    if cleaned is not None and cleaned >= 0:
-        key = "wt_removed_one" if cleaned == 1 else "wt_removed_many"
-        cleanup_notice = ctx.t[key].format(count=cleaned)
-    elif request.query_params.get("cleanup") == "saved":
-        cleanup_notice = ctx.t["wt_saved"]
-    return await _render_machines(
-        request, ctx, cards=cards, active=active, recent=recent,
-        notify_result=notify_result, cleanup_notice=cleanup_notice,
-    )
+    return await _render_machines(request, ctx, cards=cards)
 
 
 @router.post("/machines/worktrees/clean")
 async def worktrees_clean(request: Request, csrf: str = Form(""), ctx: AppContext = CTX):
     ctx.check_post(request, csrf)
     count = await asyncio.to_thread(ctx.worktree_cleanup.clean_now)
-    return RedirectResponse(f"/machines?cleaned={count}#worktrees", status_code=303)
+    return RedirectResponse(f"/settings?cleaned={count}#worktrees", status_code=303)
 
 
 @router.post("/machines/worktrees/settings")
@@ -214,7 +153,7 @@ async def worktrees_settings(
         await asyncio.to_thread(ctx.worktree_cleanup.set_preferences, enabled, int(days))
     except ValueError as exc:
         raise HTTPException(400, ctx.t["wt_invalid_days"].format(max_days=MAX_DAYS)) from exc
-    return RedirectResponse("/machines?cleanup=saved#worktrees", status_code=303)
+    return RedirectResponse("/settings?cleanup=saved#worktrees", status_code=303)
 
 
 @router.post("/machines/keep-awake")
@@ -229,7 +168,7 @@ async def keep_awake_settings(
     if ctx.keep_awake is None:
         raise HTTPException(404, "Keep-awake is not available")
     await asyncio.to_thread(ctx.keep_awake.set_enabled, enabled)
-    return RedirectResponse("/machines?awake=saved#keep-awake", status_code=303)
+    return RedirectResponse("/settings?awake=saved#keep-awake", status_code=303)
 
 
 @router.post("/machines/restart-continue")
@@ -242,7 +181,7 @@ async def restart_continue_settings(
     """TL-13: the switch that continues interrupted tasks after a restart (on by default)."""
     ctx.check_post(request, csrf)
     await asyncio.to_thread(restart_continue.set_enabled, ctx.store.dir, enabled)
-    return RedirectResponse("/machines?continue=saved#restart-continue", status_code=303)
+    return RedirectResponse("/settings?continue=saved#restart-continue", status_code=303)
 
 
 @router.post("/machines/own")
@@ -250,10 +189,12 @@ async def own_setting(request: Request, key: str = Form(""), value: str = Form("
     """HX-57: one of the owner's small choices (`own_settings`). A switch that is off sends nothing."""
     ctx.check_post(request, csrf)
     try:
-        await asyncio.to_thread(own_settings.put, ctx.settings.data_dir, key, value)
+        now = await asyncio.to_thread(own_settings.put, ctx.settings.data_dir, key, value)
     except (KeyError, ValueError) as exc:
         raise HTTPException(400, "Unknown setting.") from exc
-    return RedirectResponse(f"/machines?own={key}#own-{key}", status_code=303)
+    if key == "outside" and not now:
+        await turned_off(ctx)           # HX-78: and what other agents had at work stops
+    return RedirectResponse(f"/settings?own={key}#own-{key}", status_code=303)
 
 
 @router.post("/machines/places")
@@ -264,10 +205,10 @@ async def places_settings(request: Request, ctx: AppContext = CTX):
     try:
         pools = places.parse(form.getlist("agent"), form.getlist("model"), form.getlist("places"))
     except ValueError:
-        return RedirectResponse("/machines?places=invalid#places", status_code=303)
+        return RedirectResponse("/settings?places=invalid#places", status_code=303)
     await asyncio.to_thread(places.save, ctx.store.dir, pools)
     await asyncio.to_thread(ctx.runner.dispatch)
-    return RedirectResponse("/machines?places=saved#places", status_code=303)
+    return RedirectResponse("/settings?places=saved#places", status_code=303)
 
 
 @router.post("/machines/sign-out-all")
@@ -283,40 +224,41 @@ async def sign_out_all(request: Request, csrf: str = Form(""), ctx: AppContext =
         raise HTTPException(404, "Sign-in is off: there are no sessions to end.")
     session = ctx.read_session(request)
     await asyncio.to_thread(ctx.sessions.bump)
-    response = RedirectResponse("/machines?signedout=1#sessions", status_code=303)
-    ctx.set_session_cookie(request, response, issued=session.issued if session else None)
+    await asyncio.to_thread(ctx.devices.end_others, session.device if session else "")
+    response = RedirectResponse("/settings?signedout=1#sessions", status_code=303)
+    ctx.set_session_cookie(request, response, issued=session.issued if session else None, device=session.device if session else "")
     return response
 
 
 @router.post("/machines/api-tokens/add", response_class=HTMLResponse)
-async def api_token_add(request: Request, name: str = Form(""), csrf: str = Form(""), ctx: AppContext = CTX):
-    """GN-205: create a read-only API token; the page shows it once, Huo keeps only its hash."""
+async def api_token_add(request: Request, name: str = Form("", max_length=200), scope: str = Form(READ), csrf: str = Form(""), ctx: AppContext = CTX):
+    """GN-205: create a read-only API token, or one for the conversations (HX-78); the page shows it once, Huo keeps only its hash."""
     ctx.check_post(request, csrf)
     if ctx.api_tokens is None:
         raise HTTPException(404, "API tokens are not available.")
     created, error = None, ""
     try:
-        info, raw_token = await asyncio.to_thread(ctx.api_tokens.create, name)
+        info, raw_token = await asyncio.to_thread(lambda: ctx.api_tokens.create(name, scope=scope))
         created = {**info, "token": raw_token}
+    except KeyError as exc:
+        raise HTTPException(400, "Unknown kind of token.") from exc
     except ValueError:
         error = ctx.t["apitok_name_required"]
-    cards = await asyncio.to_thread(ctx.machines.list_machines)
-    active = await asyncio.to_thread(ctx.alerts.active_alerts)
-    recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return await _render_machines(
-        request, ctx, cards=cards, active=active, recent=recent,
+    return await settings.render(
+        request, ctx, section="access",
         api_token_created=created, api_token_error=error, status_code=400 if error else 200,
     )
 
 
 @router.post("/machines/api-tokens/{token_id}/revoke")
 async def api_token_revoke(request: Request, token_id: str, csrf: str = Form(""), ctx: AppContext = CTX):
-    """GN-205: revoke a read-only API token; it stops working at once."""
+    """GN-205: revoke an API token; it stops working at once."""
     ctx.check_post(request, csrf)
     if ctx.api_tokens is None:
         raise HTTPException(404, "API tokens are not available.")
+    chats = any(one["id"] == token_id and one["scope"] in CHAT_SCOPES for one in await asyncio.to_thread(ctx.api_tokens.list))
     await asyncio.to_thread(ctx.api_tokens.revoke, token_id)
-    return RedirectResponse("/machines?token=revoked#api-tokens", status_code=303)
+    return RedirectResponse(f"/settings?token={'gone#outside-connect' if chats else 'revoked#api-tokens'}", status_code=303)
 
 
 @router.post("/machines/add", response_class=HTMLResponse)
@@ -335,9 +277,7 @@ async def machines_add(
         created = None
         error = str(exc)
     cards = await asyncio.to_thread(ctx.machines.list_machines)
-    active = await asyncio.to_thread(ctx.alerts.active_alerts)
-    recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return await _render_machines(request, ctx, cards=cards, active=active, recent=recent, created=created, error=error)
+    return await _render_machines(request, ctx, cards=cards, created=created, error=error)
 
 
 @router.post("/machines/notify/test", response_class=HTMLResponse)
@@ -348,11 +288,8 @@ async def notify_test(
 ):
     ctx.check_post(request, csrf)
     ok, msg = await asyncio.to_thread(ctx.notifier.send_test)
-    cards = await asyncio.to_thread(ctx.machines.list_machines)
-    active = await asyncio.to_thread(ctx.alerts.active_alerts)
-    recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return await _render_machines(
-        request, ctx, cards=cards, active=active, recent=recent,
+    return await settings.render(
+        request, ctx, section="notices",
         notify_result={"ok": ok, "msg": msg},
     )
 
@@ -370,7 +307,7 @@ async def notify_style(
         await asyncio.to_thread(ctx.notifier.set_style, style)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return RedirectResponse("/machines?notify=saved#notify", status_code=303)
+    return RedirectResponse("/settings?notify=saved#notify", status_code=303)
 
 
 @router.post("/machines/notify/plain", response_class=HTMLResponse)
@@ -390,15 +327,12 @@ async def notify_plain(
     try:
         await asyncio.to_thread(plain.set_queue, plain.default_text if reset else queue)
     except ValueError as exc:
-        cards = await asyncio.to_thread(ctx.machines.list_machines)
-        active = await asyncio.to_thread(ctx.alerts.active_alerts)
-        recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-        return await _render_machines(
-            request, ctx, cards=cards, active=active, recent=recent,
+        return await settings.render(
+            request, ctx, section="notices",
             notify_result={"ok": False, "msg": str(exc)}, plain_draft=queue, status_code=400,
         )
     await asyncio.to_thread(plain.set_enabled, enabled == "on")
-    return RedirectResponse("/machines?notify=plain#notify", status_code=303)
+    return RedirectResponse("/settings?notify=plain#notify", status_code=303)
 
 
 @router.post("/machines/notify/preferences", response_class=HTMLResponse)
@@ -439,18 +373,15 @@ async def notify_preferences(
     try:
         preferences = NotificationPreferences(**draft)
     except ValueError as exc:
-        cards = await asyncio.to_thread(ctx.machines.list_machines)
-        active = await asyncio.to_thread(ctx.alerts.active_alerts)
-        recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-        return await _render_machines(
-            request, ctx, cards=cards, active=active, recent=recent, status_code=400,
+        return await settings.render(
+            request, ctx, section="notices", status_code=400,
             notify_result={"ok": False, "msg": ctx.t[str(exc)]}, preferences_draft=draft,
         )
     await asyncio.to_thread(ctx.notifier.set_preferences, preferences)
     # TL-14: the next approval in every chat waits this long.
     ctx.agent_chats.set_permission_timeout(preferences.approval_seconds)
     ctx.local_harness.set_permission_timeout(preferences.approval_seconds)
-    return RedirectResponse("/machines?notify=preferences#notify", status_code=303)
+    return RedirectResponse("/settings?notify=preferences#notify", status_code=303)
 
 
 @router.post("/machines/notify/mute", response_class=HTMLResponse)
@@ -471,15 +402,12 @@ async def notify_mute(
             raise ValueError("ntf_invalid_mode")
         updated = prefs.with_mute(repo.strip(), until, now)
     except ValueError as exc:
-        cards = await asyncio.to_thread(ctx.machines.list_machines)
-        active = await asyncio.to_thread(ctx.alerts.active_alerts)
-        recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-        return await _render_machines(
-            request, ctx, cards=cards, active=active, recent=recent, status_code=400,
+        return await settings.render(
+            request, ctx, section="notices", status_code=400,
             notify_result={"ok": False, "msg": ctx.t[str(exc)]},
         )
     await asyncio.to_thread(ctx.notifier.set_preferences, updated)
-    return RedirectResponse("/machines?notify=preferences#notify", status_code=303)
+    return RedirectResponse("/settings?notify=preferences#notify", status_code=303)
 
 
 @router.post("/machines/restart", response_class=HTMLResponse)
@@ -495,11 +423,8 @@ async def machines_restart(
         "busy": ctx.t["restart_busy"],
         "unavailable": ctx.t["restart_unavailable"],
     }.get(code, code)
-    cards = await asyncio.to_thread(ctx.machines.list_machines)
-    active = await asyncio.to_thread(ctx.alerts.active_alerts)
-    recent = await asyncio.to_thread(ctx.alerts.recent_alerts)
-    return await _render_machines(
-        request, ctx, cards=cards, active=active, recent=recent,
+    return await settings.render(
+        request, ctx, section="updates",
         restart_result={"ok": ok, "msg": msg},
     )
 

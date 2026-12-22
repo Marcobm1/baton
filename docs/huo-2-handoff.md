@@ -942,6 +942,216 @@ Not seen on Windows yet: npm by `npm-cli.js`, `held_open` on real processes, `ag
 
 Tests: `tests/test_hx74_agents.py`.
 
+## HX-76 | A chat goes on after a restart, after a usage limit, and compacts by itself
+
+**Before.** An update did not wait for chats: it cut the turn, lost what the agent had said in it, the messages
+waiting and a goal. An answer that ended with no page open was saved only when a page asked for it. An agent
+closes after half an hour of silence, and the next message failed the first time.
+
+**Now.** `chat_kept.Keeper` saves each answer when its turn ends and keeps one row per chat at work
+(`chat_midway`). An update waits for chats. After any stop, the chat opens again with its session, folder,
+permissions, queue and goal, and an open page follows it. When it cannot, it says why, with "Go on".
+`/restart` ends an agent by hand. Off at first, in Machines: go on after a limit, compact from a share of
+the context, compact before the cache goes cold.
+
+**Decided alone.** It uses the switch the interrupted tasks already had (on). Twice in half an hour at most.
+The agent is told in English to check whether its last step already happened.
+
+**Not tried.** A real Claude Code or Codex across a restart of the real Huo, nor Windows.
+
+Details: [chat-goes-on.md](chat-goes-on.md).
+
+## HX-66 | Pull requests and issues of every repository
+
+Read [pull-requests.md](pull-requests.md): what it does, the rules it keeps, what it asks of GitHub and the permissions of a token.
+
+- `pulls.py` reads (GraphQL, one question each) and changes (REST, GraphQL where REST has none); `static/pulls.js` is one view, mounted by the
+  page and by the panel, that reuses the panel's file card (`fileCard(..., drawn)`, `box._comment`) and the chat's Markdown.
+- **Time instead of ETag:** GraphQL has none, and the REST answers would be some 12 reads for one pull request. Kept 45 s (a list) and 15 s (one).
+- **Never over a rule:** `merging()` decides from `mergeStateStatus` and `_do_merge` reads it again. A REST merge by an owner would skip a protection in silence.
+- **Outside text:** `readable()` for the page, `as_document()` for an agent; a task from an issue in which somebody else wrote is `untrusted`, like the inbox.
+- A link that fills the chat's box now makes it grow: it was filled before the box listened.
+- **Not tried against the real GitHub:** the questions were checked against its published schema and the tests use a GitHub in memory. Look first
+  at a pull request with checks on his PC, with his `gh` login.
+- **Left out:** see the end of its page. Watching one from a chat and opening one in a copy are HX-67.
+- Tests: `tests/test_hx66_pulls.py`.
+
+## HX-67 | Watch a pull request from a chat; open one in its own copy
+
+Read "Following one from a chat" and "Opening one in a copy of its own" in [pull-requests.md](pull-requests.md).
+
+- `pull_watch.news()` compares a pull request with what the conversation knows; `routes/pull_watch.py` looks from the minute's tick, on the server's loop, and saves
+  before it writes, so a stop in the middle loses a card and never repeats one. A card is a `system` line (`pull-news`, JSON) only the server writes.
+- **The agent is told nothing by default.** With his switch, `for_agent()` says what may start it: never a fork's pull request, never the words of somebody without a
+  place in the repository, 10 messages each time. It goes with what the conversation allows, so in All permissions it pushes without asking.
+- `chat_resend.resume()` opens a closed conversation on its session; it was inside the send at reset, which uses it too.
+- **A copy on a pull request:** `chat_copies.create(..., pull=)`. His commands for a new copy (HX-44) do not start in it. From a fork, `_leave_out` keeps the files that
+  give orders to an agent off the disk where the fork changed them: Claude Code would run the hooks of a committed `.claude/settings.local.json` at its first message.
+- The list of conversations closed any open menu of the page when it drew itself again; now only its own (`HuoMenu.close(within)`).
+- **Not tried:** the real GitHub, and Windows (the sparse checkout and the fetch with his login). Look first at a copy of a pull request of his.
+- **Left out:** following by itself the pull request a chat opens, more than one for each chat, and webhooks (Huo asks; GitHub cannot reach his PC).
+- Tests: `tests/test_hx67_watch_pull.py`.
+
+## HX-65 | Branches, commits, any earlier turn and another base
+
+Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commits-and-turns-hx-65).
+
+- **One list of branches** (`static/branches.js`, `HuoBranches.open(button, …)`): any button with `data-branches` opens it, and with `pick` it only
+  chooses (where a copy starts, what to compare with). When the folder's branch changes, here or by the agent, `huo:branch` tells the page.
+- **`baton/branches.py`** does the git: `every`, `switch`, `create`, `delete`, `commits`, `commit`, `against`. A new write goes through
+  `git_actions.Actions.alone()`, which has the checks of a commit. A branch of the list is always named in full (`refs/heads/…`).
+- **A switch never forces**, and `--no-overwrite-ignore` is there on purpose: git replaces an ignored file (a `.env`) without a word. The route
+  also refuses with an agent at work in the folder, and in the folder Huo runs from (`own_home`). `ways` in a refusal are the buttons it offers.
+- **Changes** takes `scope` and `at` (`Compared` in `routes/workbench.py`): `turn` + a turn's id, `commit` + an ID, `branch` + the other side,
+  with `exact` and `committed`. `Checkpoints.pair()` and `listed()` give the turns; going back is HX-22's own question (`HuoRewind`).
+- **Fixed on the way:** while a turn ran, a file git does not follow yet showed as deleted and new (`workbench._known`).
+- Left out: checking out a pull request from the list (HX-67), deleting a branch on GitHub (HX-66), tidying squash-merged branches (their commits are
+  not in the main one, so nothing says they are safe), names with a prefix of his (done in HX-68), and commits by file.
+- Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
+- Tests: `tests/test_hx65_branches.py`.
+
+## HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage
+
+- `/settings` is a page of its own (`baton/routes/settings.py`, `templates/settings.html`, `static/settings.js`, `settings.css`) with nine
+  sections, a search box and one section at a time; `/machines` keeps the alerts and the computers, with the last 24 hours of each. An old
+  address (`/machines#self-update`) is sent to the same row by `machines.js`. The forms keep their addresses under `/machines/…`.
+- A new row goes in `_ROWS` of `routes/settings.py` too (Ctrl+K reads it; a test checks that every one is on the page). One of `own_settings`
+  is added there by itself.
+- `ctx.speak(lang)` changes the language of all that is running: it replaces the words inside the same dictionaries. Whoever is built with
+  `strings(...)` or `lang=` and lives as long as the app has to be in its list in `web.py`.
+- Sizes, widths and letters are of each device: `baton-type` in `localStorage`, `data-type-…` on `<html>` (`base.html` before the first
+  paint, `theme.js` to change it, `style.css` for what each does). In the chat use the `--fs-…` steps and `--chat-w`, never a size of its own.
+- `baton/diagnostics.py`: the log (hidden keys, and the search looks only into what is shown), the programs Huo opened and whose they are,
+  the disk by parts, `VACUUM`, what the last updates brought, the licences and the charts.
+
+## HX-81 | Change the shortcuts; F6 between areas; the missing keys
+
+- `baton/keys.py` is the one list of shortcuts and `ctx.shortcuts` what the owner changed. **A script never compares `event.key` for a shortcut:
+  it asks `HuoKey.is(event, "name")`** (`static/keys.js`, on every page). `docs/shortcuts.md` says how to add one.
+- `static/chat-keys.js` has the actions of the chat by name; `keys.js` the ones of every page (F6, settings, usage, Paper or Night).
+- `window.HuoRow` has the actions of the open conversation (pin, archive, rename, link), set when the list draws it.
+- `data-key-title="terminal"` on a button writes its shortcut in its title; `data-key-text` writes only the keys.
+- The setting `chat_enter`: with "line", Enter starts a line and Ctrl+Enter sends.
+
+## HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer
+
+- A session cookie is `v4.<gen>.<first>.<exp>.<device>.<nonce>.<sig>`. **Ask `ctx.read_session(request)`, never `read_session_token` alone**: it also
+  refuses the devices that were signed out (`baton/devices.py`) and notes their last use.
+- To sign a browser in use `routes/auth.sign_in`, which puts it on the list too.
+- `/pair` is public like `/login`, with the same limit; its page needs `Referrer-Policy: same-origin`, because with `no-referrer` a browser
+  sends `Origin: null` in the form and `check_origin` refuses it.
+- `baton/reach.py` asks the `tailscale` program at most once a minute; tests replace `reach.program`.
+- `baton/qr.py` draws any short text (`qr.svg(text, label)`), up to 213 bytes.
+
+## HX-63 | Visuals an agent draws, in a closed frame; formulas
+
+Read [visuals.md](visuals.md): the mark, the wall around a page, what is a formula and what was left out.
+
+- **A mark in the answer** (```` ```html visual <title> ````), not a tool as in T3 Code: nothing new can call into Huo, and it works with every agent.
+  `AgentChats.chat_hint` is the one place that says what Huo adds to an agent's instructions; `chat.hint` is what that chat got.
+- **`HuoFrame.make` is the one way to show a page somebody else wrote.** It is two frames now. The HTML view of HX-56 was one, and a page in it could
+  send itself to another address with what it knew. A test that looks inside goes through both (`frame_locator("iframe")` twice).
+- `drawMd(body, text, live)`: `live` says more is coming, so a block without its end is a quiet place and not a cut one. `huo:grew` tells the
+  scroller that a drawing got its height.
+- **`<huo-math>`** draws itself wherever it is put, by the page (`HuoMaths`) or the server (`maths.enable(md)`). The two have the same rules on purpose: change both, and
+  the list in the test.
+- **Not solved:** on a phone a visual that never ends stops the page until the browser closes it; after the reload it waits for him. On a computer it does not.
+- **Not tried:** a real agent writing one, real Android and iPhone, Firefox and Safari (whether they stop a page from leaving its frame was read, not run).
+- Learn's widgets keep their single frame and still have the hole above; they come from his own repository.
+- Tests: `tests/test_hx63_visuals.py`.
+
+## HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it
+
+Read ["A page of the PC"](workbench.md#a-page-of-the-pc-hx-24-hx-70), above all its Safety, before touching this.
+
+- **Where it goes:** `web_view.outside(url, …, held)` is the one list. He opens any site (never Huo's own port); with an agent on it (`held`), only this
+  computer's addresses. `Fetch.requestPaused` asks it for each document of the page, so links, redirects and forms pass by it too; a popup is closed and
+  opened here. A page out of the back/forward cache asks nothing, so `Page.frameNavigated` looks again and takes the page from the agent.
+- **Pointing:** `web-inside.js` runs in an isolated world (`Page.inside(name, …)`), `workbench-web-pick.js` draws over the picture and cuts it there.
+  Coordinates are always those of what is seen; `zoomed()` turns them into the page's for a press (a page wider than a phone was pressed in the wrong place before).
+- **A note** is `HuoAttach.addNote({kind, text, title, about, image, block})` on both chats. `attachments.words(typed)` is the message with its notes, and
+  `list()` has their pictures: use both wherever a message is taken from the box. `BC.foldNotes` draws the blocks folded in what was sent.
+- **What a page says** goes through `web_log.tidy` or `one_line`, always. While he types in a password field `PageLog.typing` keeps its value in memory to hide it.
+- **Errors:** `why()` turns Chromium's code into one of nine; a new one is a pattern there and its two texts (`wb_web_t_…`, `wb_web_d_…`).
+- **The agent** (`web_agent.py`): a `Driver` joins one page and one live chat. `ClaudeChat.give_web` adds the tools with `mcp_set_servers` and
+  answers `mcp_message` from its own pipe; `take()` ends it from the page, the chat or the browser. Tried with Claude Code 2.1.331 against a pretend API, not with a model.
+- **Decided alone:** with an agent, only this computer's addresses; the permission is for one page and is not kept; recent
+  addresses stay on each device and without what looks like a key.
+- **Left out:** the agent for Codex, OpenCode, Gemini and any container (see the page: they need a door into Huo, HX-69 or HX-78); drawing on the page and
+  changing its styles; recording; profiles that keep a session; several pages at once; the floating view.
+- **Not tried:** Edge on Windows, and a real phone (its keyboard under the box where he writes).
+- Tests: `tests/test_hx70_web_view.py`.
+
+## HX-83 | Reading aloud with a bar, starting over in a conversation, answers as files
+
+Read [reading-aloud.md](reading-aloud.md) before touching any of it.
+
+- **A mistake found on the way:** a Gemini or OpenCode conversation taken up again after closing had lost all it knew, and nothing said so. `chat_handover.reopened` gives it the conversation as text.
+- **`/clear`** is one saved line (`chat_fresh.META`) and `chat_handover._body` starts after it. A new way of giving a conversation to an agent has to go through `_body`, or through `chat_fresh.since`.
+- **Reading** pauses by stopping: the place is the word, kept from `onboundary`. A voice without word marks starts again at the sentence.
+- **Left out:** voices that send the text away; MCP or cloud ones. T3 Code's "proposed plan" card: here an agent's plan is a list of steps, and a written plan is an answer like any other, kept with "Keep as a file".
+- Tests: `tests/test_hx83_reading.py` (the voices are a stand-in: no test hears a real one).
+
+## HX-82 | On the phone: messages that wait for the connection, rows moved with a finger, screen and vibration
+
+Read [on-the-phone.md](on-the-phone.md).
+
+- **`once`** goes with each message to an agent. `agents_prompt` checks it and calls `_prompt`; whoever sends again after a lost answer has to send the same mark.
+- `huo:busy` is an event of both chats: an agent began or ended in front of him.
+- The row is `overflow: clip` while it moves, not `hidden`: in the list, a flex column, `hidden` lets it shrink to nothing.
+- **Left out:** reading conversations without a connection (nothing of his is stored on the phone, on purpose: `pwa.py`), a queue of several messages, and a new task without a connection (its form keeps the draft).
+- Tests: `tests/test_hx82_phone.py`, with the network cut in the browser. Not tried on a real phone.
+
+## HX-78 | Other agents and the terminal in Huo's conversations
+
+Read [outside-agents.md](outside-agents.md): how it is turned on, what holds it and why.
+
+- `baton thread` and `baton mcp` ask the running Huo at `/api/outside/…` with a token of their own (scopes `chats` and `chats-read` of `api_tokens`,
+  checked in the middleware and again in the route, so also without an access key). `routes/outside.caller` (`WHO`) is what refuses: any new route takes it.
+- **One way to open and to write:** `open_chat()` and `say()` came out of the page's own routes in `routes/chat.py`. `say(..., by=name)` marks a message of
+  another agent: framed for the agent, `by:<name>` in the saved message, its name on the page. `chat_history.written_by()` tells it from his; whoever gives a
+  conversation to another agent must use it (`chat_handover` and `chat_mentions` do).
+- **How free it is never comes from the request**: `outside.ceiling()` for one they start, `too_free()` for one they write in.
+- **His Stop** is a date (`chat_threads.stopped_at`) compared with his last message, so writing again is what lifts it; it also stops what that chat had started.
+- **Who is calling** is asked to the system (`diagnostics.opener`: the port, its program, the ones that opened it), not to the caller.
+- The commands say `python -P -m baton`: with `-m` alone a `json.py` of the repository where the agent starts would run.
+- **Fixed on the way:** a chat he had set to ask about everything took his setting for new ones when it was opened again, if that asked less (`chat_rules.keep(always=)`).
+  A page with a closed conversation did not show a turn that somebody else started in it.
+- Left out: remote clients with OAuth (no public address), events (HX-79), archive, rename, change of model, answers with a fixed shape, and answering an agent's question.
+- **Not tried:** a real Claude Code or Codex as client, Windows (the port's program, PowerShell's pipe), and where `agy` and OpenCode read their MCP file. Codex inside Huo should
+  not get these tools because the plan's server has the same name, `huo`: look at that first with a chat "On this computer".
+- Tests: `tests/test_hx78_outside.py`.
+
+## HX-68 | Projects from the page: add, clone, create, publish; what each one starts with; kept current
+
+Read [chat-projects.md](chat-projects.md).
+
+- **`baton/projects.py`** keeps what is his (`own_projects`) and says which folders can be projects; **`project_sources.py`** clones, creates, publishes
+  and follows; `routes/chat_projects.py` has the addresses. A folder is always (root, relative path) and goes through `projects.place()`; a stored
+  path is checked again on each use (`_added`).
+- **`ctx.chat_folders()` is still the one list.** `_local/<name>` is a project without a repository: ask `projects.is_local(key)` before anything of
+  GitHub. One he took out has `hidden` and stays in the list, because its conversations need it; a picker skips it (`ctx.folder_choices()`).
+- **A start is a first value.** His hand in the conversation, the project, HX-74's, the last used, in that order (`startIn()` in `agents-chat.js`; `byHand`).
+  `projects.freer()` decides what is asked first, and only the page's press saves it: never read a start from a file of a repository.
+- **`HuoProjects`** (`projects-loader.js`, every page): `mark()` is the only drawing of a project's icon, `chat(key)` the address of a new conversation there,
+  `open("sources" | "settings" | "publish", {key})` the dialog. `huo:projects` tells the page of a change; `huo:project-moved`, that it has another key.
+- **Fixed on the way:** the start of Settings (HX-74) lost to the last agent used on the device; a link to a folder lost the folder when it changed
+  agent; Pull could replace an ignored file (a `.env`) with GitHub's.
+- Left out: turning a provider off for one project, several repositories in one project, ssh and other hosts than GitHub, submodules and partial clones,
+  a file of the repository that sets its options (it would decide permissions), publishing in an organisation, uploading an icon.
+- Not tried on Windows: a clone cancelled half way, and the login of Git Credential Manager in a clone of a private repository.
+- Tests: `tests/test_hx68_projects.py`; "github.com" there is a folder of the disk.
+
+## HX-85 | Share files and pictures from another app to a chat or a task
+
+- The browser sends a share by itself, without Huo's token. So the service worker takes the form and Huo never sees it; the page asks the worker and attaches
+  the files as if he had chosen them. The alternative, a route that stores uploads without a token, was not worth its risk.
+- In memory only: the rule that the worker stores nothing stays. The cost: after a few minutes, or if the browser stops the worker, he shares again.
+- Another conversation is picked in the list itself (its search, groups and projects are there already), not in a second list.
+- Fixed on the way: `/chat?prompt=…` went into the last open conversation, and without `agent` it was lost in the hop to the last agent used.
+- Left out: files into a task (a task takes only words), and iOS, where a web app cannot be in the share sheet.
+- Not tried on his phone: the share sheet itself. The form it sends is what the test sends.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -220,14 +220,14 @@ def test_machines_page_shows_the_card_and_the_alert(tmp_path, monkeypatch):
     _write(guard, PUSH)
     app.state.ctx.guard_watch._last_check = 0.0
     app.state.quota_tick()
-    page = client.get("/machines").text
+    page = client.get("/settings").text
     assert 'id="agent-guard"' in page and "Agent guard" in page
-    assert "refused 1 git push" in page
+    assert "refused 1 git push" in client.get("/machines").text
     # A guard alert offers no snooze (other alerts, such as this PC's RAM, may).
-    row = next(r for r in page.split("data-alert-id=")[1:] if "refused 1 git push" in r)
+    row = next(r for r in client.get("/machines").text.split("data-alert-id=")[1:] if "refused 1 git push" in r)
     assert "alert-snooze" not in row
     off = web.create_app(Settings(data_dir=tmp_path / "off", self_update=False, guard_watch=False))
-    assert 'id="agent-guard"' not in TestClient(off).get("/machines").text
+    assert 'id="agent-guard"' not in TestClient(off).get("/settings").text
 
 
 def test_the_watch_can_be_turned_off_with_an_environment_variable(monkeypatch):

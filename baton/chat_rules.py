@@ -334,11 +334,11 @@ class Asks:
             self.answer(pid, True)
 
 
-def keep(save: Callable[[str], None], chat: Any) -> None:
+def keep(save: Callable[[str], None], chat: Any, *, always: bool = False) -> None:
     """Save what a conversation allows with the place it was allowed in: a rule for the container
-    says nothing about this computer."""
+    says nothing about this computer. One that asks everything says nothing, unless `always`."""
     state = chat.asks_state()
-    plain = state["level"] == "each" and not state["rules"]
+    plain = state["level"] == "each" and not state["rules"] and not always
     save("" if plain else json.dumps({"mode": chat.mode, "level": state["level"], "rules": state["rules"]}))
 
 

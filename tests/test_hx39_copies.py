@@ -273,7 +273,7 @@ def test_a_page_from_before_the_copy_goes_on_in_it(site):
     assert _say(site, chat["id"], "hello")
     site["chats"].close(chat["id"])
     saved = site["client"].get(f"/api/chat-threads/{chat['thread_id']}").json()
-    assert saved["copy"] == {k: made[k] for k in ("key", "label", "branch")}
+    assert saved["copy"] == {k: made[k] for k in ("key", "label", "branch")} | {"fork": ""}
     again = _start(site, folder=NAME, thread_id=chat["thread_id"])       # the page did not know the copy
     assert Path(site["chats"].get(again["id"]).folder).parent.name == "copies"
     assert site["app"].state.ctx.chat_history.get_thread(chat["thread_id"])["folder_key"] == made["key"]
@@ -355,7 +355,7 @@ def test_he_chooses_a_copy_and_deletes_it(chromium, site, repo, width):  # noqa:
             expect(folder).to_have_value(copy["key"])
             assert copy["branch"].startswith("huo/hello-there-")
             (copy["path"] / "work.txt").write_text("x", encoding="utf-8")
-            expect(page.locator("[data-send]")).not_to_have_class(re.compile("stop"))
+            expect(page.locator("[data-send]")).to_have_attribute("data-mode", "send", timeout=15000)
             page.locator("[data-chat-menu] summary").click()
             page.locator("[data-copy-delete-item]").click()
             sure = page.locator(".wb-dialog .btn.danger")

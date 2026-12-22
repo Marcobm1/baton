@@ -127,7 +127,7 @@ def test_machines_form_and_task_page(tmp_path, monkeypatch):
     ctx = app.state.ctx
     monkeypatch.setattr(ctx.machines, "list_machines", lambda: [])
     client = TestClient(app)
-    page = client.get("/machines").text
+    page = client.get("/settings").text
     assert 'id="places"' in page and T["pl_none"] in page
     assert client.post("/machines/places", data={"agent": "codex", "model": "x", "places": "1"}).status_code == 403
     r = client.post("/machines/places", data={"csrf": ctx.csrf_token, "agent": ["codex", "gemini"],

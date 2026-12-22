@@ -59,6 +59,7 @@
       {{ space_button('lk-icon') }}
       <a class="lk-icon" href="/tasks" aria-label="{{ t.tasks_nav or 'Tasks' }}" title="{{ t.tasks_nav or 'Tasks' }}">{{ icon('tasks') }}</a>
       <a class="lk-icon" href="/quotas" aria-label="{{ t.quotas }}" title="{{ t.quotas }}">{{ icon('quotas') }}</a>
+      <a class="lk-icon" href="/settings" aria-label="{{ t.st_title }}" title="{{ t.st_title }}">{{ icon('settings') }}</a>
       <button class="lk-icon" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}">{{ icon('keyboard') }}</button>
       {{ look_button('lk-icon lk-look') }}
       <button type="button" class="theme-cycle" data-theme-cycle
@@ -73,7 +74,7 @@
   <div class="chat-sidebar-backdrop" data-sidebar-backdrop></div>
 
   <div class="chat-pane">
-    <section class="chat" data-chat-root data-drop="{{ t.chat_drop }}" data-agent="{{ agent }}" data-csrf="{{ csrf }}"
+    <section class="chat" data-chat-root data-enter="{{ own_enter }}" data-drop="{{ t.chat_drop }}" data-agent="{{ agent }}" data-csrf="{{ csrf }}"
              {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}" data-confirm-setup="{{ oc.confirm_setup if oc.confirm_setup is defined else (oc.sandbox_setup or '') }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
@@ -90,9 +91,9 @@
         </div>
         <div class="chat-topbar-actions">
           {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle lk-card-toggle" data-card-toggle aria-expanded="false" aria-controls="thread-card" aria-label="{{ 'Detalles' if lang == 'es' else 'Details' }}" title="{{ 'Detalles' if lang == 'es' else 'Details' }}">{{ icon('card') }}</button>{% endif %}
-          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }} (Ctrl+Alt+B)"><span class="wb-stats" data-panel-count hidden></span>{{ icon('rightpanel') }}</button>{% if terminal_ready %}
+          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }}" data-key-title="side"><span class="wb-stats" data-panel-count hidden></span>{{ icon('rightpanel') }}</button>{% if terminal_ready %}
           <button type="button" class="btn ghost small wb-toggle wb-run-toggle" data-run-toggle data-palette="{{ t.wb_run }}" aria-haspopup="dialog" aria-expanded="false" aria-controls="run-menu" aria-label="{{ t.wb_run }}" title="{{ t.wb_run }}">{{ icon('play') }}</button>
-          <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }} (Ctrl+J)">{{ icon('drawer') }}</button>{% endif %}{% endif %}
+          <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }}" data-key-title="terminal">{{ icon('drawer') }}</button>{% endif %}{% endif %}
           {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
@@ -129,6 +130,7 @@
                 <label class="chat-menu-item chat-menu-check">{{ icon('pin') }}<span>{{ t.chat_keep_top }}</span><input type="checkbox" data-keep-top checked></label>
               </div>
               <div class="chat-menu-group" role="group" aria-label="{{ t.chat_delete }}">
+                {% if is_agent %}{{ item('refresh', t.kept_restart_agent, 'data-agent-restart hidden') }}{% endif %}
                 {% if is_agent and can_chat %}{{ item('foldergit', t.wb_copy_delete ~ '…', 'data-copy-delete-item hidden', 'danger') }}{% endif %}
                 {{ item('trash', t.chat_menu_delete, 'data-thread-delete disabled', 'danger') }}
               </div>
@@ -155,7 +157,7 @@
           {% endfor %}
         </select>
         <select data-oc-folder>
-          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>{% endfor %}
+          {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% if f.fork %} data-fork="{{ f.fork }}"{% endif %}{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% elif f.hidden %} hidden{% endif %}{% if f.name %} data-label="{{ f.label }}"{% endif %}>{{ f.name or f.label }}</option>{% endfor %}
         </select>
         {% if oc.sessions %}
         <select data-oc-resume>
@@ -204,7 +206,7 @@
         <select data-harness-folder>
           <option value="">{{ t.lh_folder_none }}</option>
           {% for f in local_folders %}
-          <option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% endif %}{% if f.kind == 'local-ai' %} data-local-ai{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% endif %}>{{ f.label }}</option>
+          <option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% endif %}{% if f.kind == 'local-ai' %} data-local-ai{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% elif f.hidden %} hidden{% endif %}{% if f.name %} data-label="{{ f.label }}"{% endif %}>{{ f.name or f.label }}</option>
           {% endfor %}
         </select>
         <select data-harness-web>
@@ -237,7 +239,7 @@
               <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
               <h3 class="empty-title">{{ t.empty_chat_setup_title }}</h3>
               {% if is_agent %}
-                {% if oc.off %}<p class="empty-body">{{ t.agv_chat_off.format(agent=agents[agent]) }} <a href="/machines#agent-{{ agent }}">{{ t.agv_turn_on }}</a></p>
+                {% if oc.off %}<p class="empty-body">{{ t.agv_chat_off.format(agent=agents[agent]) }} <a href="/settings#agent-{{ agent }}">{{ t.agv_turn_on }}</a></p>
                 {% elif not oc.available %}<p class="warn">{{ t['ag_unavailable' ~ suffix] }}</p>
                 {% elif agent != 'opencode' and not oc.groups %}<p class="warn">{{ t['ag_no_models' ~ suffix] }}</p>
                 {% elif not oc.folders %}<p class="warn">{{ t.ag_no_folders }}</p>
@@ -258,6 +260,7 @@
                 {% elif oc.available and agent != 'opencode' and not oc.groups %}
                 <a class="btn{% if alt_agents %} ghost{% endif %}" href="/chat?agent={{ agent }}">{{ icon('reload') }} {{ t.refresh }}</a>
                 {% elif oc.available and not oc.folders %}
+                <button type="button" class="btn{% if alt_agents %} ghost{% endif %}" data-project-do="sources">{{ icon('folder-add') }} {{ t.cp_add }}</button>
                 <a class="btn{% if alt_agents %} ghost{% endif %}" href="/">{{ icon('projects') }} {{ t.empty_browse_projects }}</a>
                 {% elif not alt_agents %}
                 <a class="btn ghost" href="/models">{{ icon('models') }} {{ t.empty_chat_models }}</a>
@@ -300,13 +303,18 @@
               {# HX-15: where it will run is part of the question; pressing it changes it. #}
               {% set before, after = t.empty_chat_where.split('{folder}') %}
               <h3 class="empty-title">{{ before }}<button type="button" class="empty-where" data-empty-folder title="{{ t.empty_chat_change }}">…</button>{{ after }}</h3>
-              <p class="empty-branch small muted" data-empty-branch hidden></p>
+              <button type="button" class="empty-branch small muted" data-empty-branch data-branches aria-haspopup="dialog" aria-expanded="false" title="{{ t.wb_cmd_branch }}" hidden></button>
               {% if can_chat %}
               {# HX-39: his folder, or a copy of the repository for this conversation alone. #}
               <div class="empty-place" data-empty-place hidden>
                 <div class="copy-choice" role="radiogroup" aria-label="{{ t.wb_copy_where }}" data-copy-choice>
                   <label><input type="radio" name="huo-place" value="folder" checked><span>{{ icon('folder') }}{{ t.wb_copy_mine }}</span></label>
                   <label><input type="radio" name="huo-place" value="copy"><span>{{ icon('foldergit') }}{{ t.wb_copy_apart }}</span></label>
+                </div>
+                {# HX-65: the branch it starts from and the name of its own. #}
+                <div class="copy-from" data-copy-base hidden>
+                  <button type="button" class="copy-start" data-copy-start aria-haspopup="dialog" aria-expanded="false" title="{{ t.wb_copy_start }}">{{ icon('branch') }}<span></span>{{ icon('down') }}</button>
+                  <input class="copy-name" data-copy-name maxlength="200" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="{{ t.wb_copy_auto }}" aria-label="{{ t.wb_copy_branch }}" title="{{ t.wb_copy_branch }}">
                 </div>
                 <p class="small muted" data-copy-why hidden></p>
                 <button type="button" class="copy-drop" data-copy-delete hidden>{{ t.wb_copy_delete }}…</button>
@@ -337,7 +345,8 @@
           <button type="button" class="scroll-bottom" data-scroll-bottom hidden aria-label="{{ t.chat_scroll_bottom }}">{{ icon('down') }}</button>
           <div class="cc-plan" data-plan hidden></div>
           {% if is_agent %}<div class="cc-goal" data-goal hidden aria-live="polite"></div>
-          <div class="cc-helpers" data-helpers hidden></div>{% endif %}
+          <div class="cc-helpers" data-helpers hidden></div>
+          <div class="cc-helpers cc-pull" data-pull hidden></div>{% endif %}
           <div class="cc-queue" data-queue hidden aria-live="polite"></div>
           <form class="chat-input composer" data-form>
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
@@ -376,6 +385,7 @@
             <div id="chat-options" class="chat-options">
                 <button type="button" class="cc-chip" data-more-ways aria-haspopup="menu" aria-expanded="false" title="{{ t.more_ways }}">{{ icon('send') }}<span class="cc-chip-label">{{ t.more_ways }}</span></button>
                 {% if is_agent %}
+                <button type="button" class="cc-chip cc-branch" data-branch-chip data-branches aria-haspopup="dialog" aria-expanded="false" title="{{ t.wb_cmd_branch }}" hidden></button>
                 {# TL-20: what is left of this chat's quota; filled by the page from /api/chat-quota. #}
                 <a class="cc-chip cc-quota" href="/quotas" data-quota-chip hidden></a>
                 <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
@@ -391,7 +401,7 @@
             <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog"></div>
           </form>
           <div class="composer-status composer-kbd small muted" data-composer-status>
-            <span class="status-left is-hint" data-status-text>{{ t.chat_kbd_hint }}</span>
+            <span class="status-left is-hint" data-status-text>{{ chat_js.kbd_hint }}</span>
             {% if is_agent %}
             <span class="status-right" data-status-meta></span>
             <span class="ctx-meter" data-ctx-meter hidden>
@@ -414,14 +424,21 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'starts': starts, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
     <script src="/static/menu.js?v={{ css_v }}" defer></script>
     <script src="/static/frame.js?v={{ css_v }}" defer></script>
+    <script src="/static/visuals.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-files.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-read.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-save.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-fresh.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-hands.js?v={{ css_v }}" defer></script>
+    <script src="/static/phone.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-swipe.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-outbox.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-marks.js?v={{ css_v }}" defer></script>
     <script id="find-strings" type="application/json">{{ find_strings|tojson }}</script>
     <script src="/static/chat-find.js?v={{ css_v }}" defer></script>
@@ -438,13 +455,17 @@
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent and can_chat %}<script id="pull-strings" type="application/json">{{ pull_strings|tojson }}</script>
+    <script src="/static/chat-pulls.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if 'shared' in request.query_params %}<script id="shared-strings" type="application/json">{{ shared_strings|tojson }}</script>{% endif %}
     {% if is_agent and can_chat %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>{% endif %}
-    {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
+    {% if 'shared' in request.query_params %}<script src="/static/chat-shared.js?v={{ css_v }}" defer></script>{% endif %}
   </div>
   {% if is_agent and can_chat %}
   {# HX-20: the side panel. Empty until it is opened (static/workbench.js). #}

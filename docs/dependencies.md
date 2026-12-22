@@ -113,6 +113,25 @@ The text is an agent's, so Mermaid runs in a frame without origin whose policy l
 scripts and nothing else, and the page shows the result as an image. To update: `npm pack mermaid@X`,
 copy the file under its new name, change it in `templates/diagram_frame.html` and here, and run the tests.
 
+## KaTeX for formulas (HX-63, 2026-12-22)
+
+[KaTeX](https://github.com/KaTeX/KaTeX) (MIT, `baton/static/katex-LICENSE.txt`) turns the TeX of an answer or a
+lesson into a drawn formula, with its MathML beside it for a screen reader. T3 Code uses it too. Files of the
+published npm package, unchanged, loaded with the first formula of a page and kept by the browser: 273 KB of
+script and 25 KB of styles, then only the letters a formula uses (20 files, 260 KB in all, some 60 KB for an
+ordinary one). `tests/test_hx63_visuals.py` checks the hashes.
+
+| File | npm package | File in the package | sha256 |
+|---|---|---|---|
+| `katex-0.19.1.min.js` | `katex@0.19.1` | `dist/katex.min.js` | `fa140498b8cfc8302cbe5e7cb1bdbc1f952bc38b3fa258ede09e73edbf9a74bc` |
+| `katex-0.19.1.min.css` | `katex@0.19.1` | `dist/katex.min.css` | `00e0b094171b07f58422075f469b4feac2b2f7bce1aeec943c08da4d697f4dcf` |
+| `fonts/KaTeX_*.woff2` | `katex@0.19.1` | `dist/fonts/*.woff2`, all 20, one after another by name | `828407d84173ee0cab8a07f900dc1fe257f9f19fd77cfef835aa9772443677a8` |
+
+Temml (MIT, 169 KB) writes only MathML and was the other choice. The browser then draws it with a mathematical
+font of the device, which Windows has and Android does not, so the same formula would look wrong on the phone or need
+a font as big as KaTeX's. To update: `npm pack katex@X`, copy the same files, change their names in
+`static/maths.js` and here, and run the tests.
+
 **pywinpty 3.1.2** (MIT), only on Windows, is how Python opens a pseudo-terminal there (ConPTY);
 Jupyter and Spyder use it. It ships Microsoft's `OpenConsole.exe` and `conpty.dll`. Linux and
 macOS need nothing: Python has `pty`.

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{# HX-66: the pull requests and issues of every repository. The view is static/pulls.js, as in the chat's panel. #}
+{% block title %}{{ t.gh_nav if kind == 'pr' else t.gh_issues }} · {{ title }}{% endblock %}
+{% block refresh %}{% endblock %}
+{% block styles %}
+<link rel="stylesheet" href="/static/workbench.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/answer.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/pulls.css?v={{ css_v }}">{% endblock %}
+{% block main %}
+<h1 class="sr-only">{{ t.gh_nav if kind == 'pr' else t.gh_issues }}</h1>
+<div class="pl-root" data-pulls data-kind="{{ kind }}" data-csrf="{{ csrf }}"><p class="wb-note" role="status">{{ t.gh_loading }}</p></div>
+<script id="chat-strings" type="application/json">{{ {'copy': t.chat_copy, 'code_wrap': t.chat_code_wrap, 'code_show_all': t.chat_code_show_all, 'table_copy': t.chat_table_copy, 'table_as_table': t.chat_table_as_table, 'table_as_csv': t.chat_table_as_csv, 'table_name': t.chat_table_name}|tojson }}</script>
+<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
+<script src="/static/code-colour.js?v={{ css_v }}" defer></script>
+<script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+<script src="/static/diagram.js?v={{ css_v }}" defer></script>
+<script src="/static/menu.js?v={{ css_v }}" defer></script>
+<script type="module" src="/static/pulls.js?v={{ css_v }}"></script>
+{% endblock %}

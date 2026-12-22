@@ -182,24 +182,32 @@ def _said(exc: WorkbenchError) -> WorkbenchError:
     return WorkbenchError(exc.key, exc.status, scrub(text)[-300:])
 
 
-def _write(folder: Path, args: list[str], **kw: Any) -> str:
+def refused(exc: WorkbenchError) -> Exception:
+    """What to raise for it: a lock is tried again (`run_locked`)."""
+    return GitLockError(exc.detail) if is_lock_error(exc.detail) else _said(exc)
+
+
+def write(folder: Path, args: list[str], **kw: Any) -> str:
     try:
         return git(folder, args, **kw)
     except WorkbenchError as exc:
-        if is_lock_error(exc.detail):
-            raise GitLockError(exc.detail) from exc
-        raise _said(exc) from exc
+        raise refused(exc) from exc
+
+
+def login_env() -> dict[str, str]:
+    """The GitHub login `agent_env()` hides from agents, for what he asks for himself."""
+    env = {k: v for k in ("GITHUB_TOKEN", "GH_TOKEN") if (v := os.environ.get(k))}
+    return {**env, "GCM_INTERACTIVE": "never"}   # never a window nobody would see
 
 
 def _network(folder: Path, args: list[str]) -> str:
-    """As the owner's own push: with the GitHub login `agent_env()` hides from agents, and his hooks."""
-    env = {k: v for k in ("GITHUB_TOKEN", "GH_TOKEN") if (v := os.environ.get(k))}
-    env["GCM_INTERACTIVE"] = "never"             # never a window nobody would see
+    """As the owner's own push: with his login and his hooks."""
+    env = login_env()
     env["GIT_NO_LAZY_FETCH"] = "0"               # a partial clone gets what a pull needs; `check()` came first
     hooks = _global_hooks()
     if hooks:
         args = ["-c", f"core.hooksPath={hooks}", *args]
-    return _write(folder, args, env=env, timeout=NETWORK_TIMEOUT)
+    return write(folder, args, env=env, timeout=NETWORK_TIMEOUT)
 
 
 def refused_files(paths: Iterable[str]) -> list[str]:
@@ -228,8 +236,8 @@ def commit(folder: Path, paths: list[str], message: str) -> dict[str, str]:
         raise WorkbenchError("no_message")
     names = {"data": "\0".join(paths), "env": {"GIT_LITERAL_PATHSPECS": "1"}, "timeout": 120.0}
     from_input = ["--pathspec-from-file=-", "--pathspec-file-nul"]
-    _write(folder, ["add", "-A", *from_input], **names)
-    _write(folder, ["commit", "-q", "--only", "--cleanup=whitespace", "-m", message, *from_input], **names)
+    write(folder, ["add", "-A", *from_input], **names)
+    write(folder, ["commit", "-q", "--only", "--cleanup=whitespace", "-m", message, *from_input], **names)
     return {"commit": git(folder, ["rev-parse", "--short", "HEAD"]).strip(), "subject": message.splitlines()[0]}
 
 
@@ -248,9 +256,11 @@ def push(folder: Path) -> None:
         raise
 
 
-def fetch(folder: Path) -> None:
-    _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", "origin",
-                      "+refs/heads/*:refs/remotes/origin/*"])
+def fetch(folder: Path, *refs: str, prune: bool = False) -> None:
+    """Every branch of GitHub's, or only these. With `prune`, the ones that are no longer there leave the list
+    too (HX-65)."""
+    _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", *(["--prune"] if prune else []), "origin",
+                      *(refs or ("+refs/heads/*:refs/remotes/origin/*",))])
 
 
 def pull(folder: Path) -> None:
@@ -259,7 +269,12 @@ def pull(folder: Path) -> None:
     if not branch:
         raise WorkbenchError("detached", 409)
     fetch(folder)
-    _write(folder, ["merge", "-q", "--ff-only", f"refs/remotes/origin/{branch}"], timeout=120.0)
+    forward(folder, branch)
+
+
+def forward(folder: Path, branch: str) -> None:
+    """To what GitHub had at the last fetch, or not at all. A file git ignores is his too: it is not written over."""
+    write(folder, ["merge", "-q", "--ff-only", "--no-overwrite-ignore", f"refs/remotes/origin/{branch}"], timeout=120.0)
 
 
 def slug(text: str) -> str:
@@ -276,7 +291,7 @@ def new_branch(folder: Path, subject: str) -> str:
     while _exists(folder, f"refs/heads/{name}") or _exists(folder, f"refs/remotes/origin/{name}"):
         n += 1
         name = f"{base}-{n}"
-    _write(folder, ["switch", "-q", "-c", name], timeout=120.0)
+    write(folder, ["switch", "-q", "-c", name], timeout=120.0)
     return name
 
 
@@ -290,6 +305,30 @@ class Actions:
     def doing(self, folder: Path) -> str:
         return self._doing.get(str(folder), "")
 
+    def _take(self, place: str, step: str) -> None:
+        with self._lock:
+            if place in self._doing:
+                raise WorkbenchError("working", 409)
+            self._doing[place] = step
+
+    def _leave(self, place: str) -> None:
+        with self._lock:
+            self._doing.pop(place, None)
+
+    def alone(self, folder: Path, step: str, fn: Callable[[], Any]) -> Any:
+        """HX-65: one write of another module, after the checks the actions here have."""
+        self._take(str(folder), step)
+        try:
+            check(folder)
+            if state(folder)["stopped"]:
+                raise WorkbenchError("stopped", 409)
+            return run_locked(_git_dir(folder, "--git-common-dir").parent, fn)
+        except (GitLockError, GitLockTimeout) as exc:
+            log.warning("Git actions: %s stopped, git is in use (%s)", step, type(exc).__name__)
+            raise WorkbenchError("locked", 409) from exc
+        finally:
+            self._leave(str(folder))
+
     def run(self, folder: Path, key: str, action: str, *, paths: list[str], message: str, branch: bool,
             write_message: Callable[[Path, list[str]], str],
             open_pull: Callable[[Path], dict[str, Any]]) -> dict[str, Any]:
@@ -298,10 +337,7 @@ class Actions:
         if steps is None:
             raise WorkbenchError("path")
         place = str(folder)
-        with self._lock:
-            if place in self._doing:
-                raise WorkbenchError("working", 409)
-            self._doing[place] = steps[0]
+        self._take(place, steps[0])
         done: dict[str, Any] = {"done": []}
 
         def step(name: str, fn: Callable[[], Any]) -> Any:
@@ -343,6 +379,5 @@ class Actions:
             log.info("Git actions: %s stopped at %s (%s)", action, self._doing.get(place), exc.key)
             done["error"] = exc
         finally:
-            with self._lock:
-                self._doing.pop(place, None)
+            self._leave(place)
         return done

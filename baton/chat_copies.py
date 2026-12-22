@@ -5,13 +5,15 @@ T3 Code gives a thread its own git worktree. Huo makes a clone of his clone inst
 from the container where Confirm runs. A clone is whole by itself, and nothing done in it (a
 reset, a deleted branch) can reach his folder.
 
-- It starts from the commit his folder is on, in a branch of its own (`huo/...`). What he has not
-  committed stays in his folder. Files are copied, never hard-linked.
+- It starts from the commit his folder is on, or from the branch he picks (HX-65), in a branch of its
+  own (`huo/...`, or the name he gives). What he has not committed stays in his folder. Files are copied, never hard-linked.
 - `origin` is GitHub's address, and `origin/*` what his clone knew of it, so Changes, the Git button
   and the agents' `git push` work as in his folder.
 - Its key is `owner/repo@id`: `agents.repo_key` gives the repository back for whatever belongs to it
   (notes, checks, tasks).
 - It goes when he deletes it. With work that is in no other place, it says what first.
+- HX-67: it can start from a pull request instead, on its branch, so what is pushed from the copy goes to it; a
+  fork's comes on a branch of the copy's own. Opening it runs nothing of what it brings (`_from_pull`).
 - A copy being made or deleted has another name on the disk (`.making`, `.gone`), so what is offered is
   always whole. `sweep()` clears what a stop in the middle left; it never touches a finished copy.
 """
@@ -26,11 +28,12 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from . import db, workbench, worktree
+from . import branches, db, git_actions, workbench, worktree
 
 _log = logging.getLogger(__name__)
 
 FOLDER = "copies"
+PREFIX = "huo/"                 # how its branch begins, unless he chose another for the project (HX-68)
 MAX_COPIES = 20
 MAX_MB = 2000                   # of history: more would take minutes and fill the disk
 CLONE_SECONDS = 600
@@ -40,6 +43,10 @@ MAKING, GONE = ".making", ".gone"
 SHOWN = 4                       # names of ignored files said before deleting
 _ID = re.compile(r"[0-9a-f]{8}\Z")
 _REPO = re.compile(r"[\w.-]+/[\w.-]+\Z")
+PULLED = "refs/huo/pull"        # the commit of the pull request it was opened for
+# What an agent takes orders from, or runs, as soon as it starts in a folder.
+_ORDERS = re.compile(r"(?:^|/)(?:\.(?:claude|codex|opencode|gemini|agents|cursor|mcp\.json|envrc)(?:/|$)|(?:claude|claude\.local|agents|agents\.override|gemini)\.md$"
+                     r"|opencode\.jsonc?$)", re.IGNORECASE)
 # His settings for this repository that travel. Only values: none makes git run anything.
 _CARRIED = ("user.name", "user.email", "core.autocrlf", "core.eol", "core.longpaths")
 
@@ -61,7 +68,8 @@ def path_of(data_dir: Path, repo: str, id_: str) -> Path:
 
 def _row(data_dir: Path, row: Any) -> dict[str, Any]:
     return {"id": row["id"], "key": f"{row['repo']}@{row['id']}", "repo": row["repo"], "branch": row["branch"],
-            "start": row["start"], "path": path_of(data_dir, row["repo"], row["id"]), "created_at": row["created_at"]}
+            "start": row["start"], "path": path_of(data_dir, row["repo"], row["id"]), "created_at": row["created_at"],
+            "pull": row["pull"], "fork": row["fork"]}
 
 
 def every(data_dir: Path) -> list[dict[str, Any]]:
@@ -78,7 +86,7 @@ def get(data_dir: Path, key: str) -> dict[str, Any]:
     return found
 
 
-def branch_name(hint: str, id_: str) -> str:
+def branch_name(hint: str, id_: str, prefix: str = "") -> str:
     plain = "".join(c for c in unicodedata.normalize("NFD", hint.lower()) if not unicodedata.combining(c))
     words = re.findall(r"[a-z0-9]+", plain)
     slug = ""
@@ -86,7 +94,7 @@ def branch_name(hint: str, id_: str) -> str:
         if len(slug) + len(word) > 24:
             break
         slug += ("-" if slug else "") + word
-    return f"huo/{slug + '-' if slug else ''}{id_[:4]}"
+    return f"{prefix or PREFIX}{slug + '-' if slug else ''}{id_[:4]}"
 
 
 def _git(folder: Path, *args: str, timeout: float = 60, ok: tuple[int, ...] = (0,)) -> str:
@@ -102,16 +110,67 @@ def _without_password(url: str) -> str:
     return url
 
 
-def create(data_dir: Path, repo: str, source: Path, hint: str = "") -> dict[str, Any]:
+def _of_pull(data_dir: Path, repo: str, pull: dict[str, Any]) -> dict[str, Any] | None:
+    return next((c for c in every(data_dir) if c["repo"] == repo and c["pull"] == pull["number"]), None)
+
+
+def _from_pull(target: Path, repo: str, pull: dict[str, Any], id_: str) -> tuple[str, str]:
+    """HX-67: (the commit to start from, the branch) of a pull request, read from GitHub with his own login.
+
+    Git runs nothing here: hooks are off in every command and the copy's config is only what `create` wrote. From
+    a fork, the files that tell an agent what to do or to run (AGENTS.md, .claude/, opencode.json...) stay out of
+    the disk when the fork changed them: a stranger wrote them, and an agent would obey them at its first message."""
+    git_actions.check(target, repo, network=True)
+    head, fork, theirs = pull["head"], pull["fork"], f"{PULLED}/{pull['number']}"
+    main = git_actions.default_branch(target)
+    # Its own branch while it is open and is his repository's; never one called like the main one.
+    own = not fork and pull["open"] and head not in ("", main) and _git(target, "check-ref-format", "--branch", head, ok=(0, 1, 128)) == head
+    refs = [f"+refs/pull/{pull['number']}/head:{theirs}", f"+refs/heads/{pull['base']}:refs/remotes/origin/{pull['base']}"]
+    git_actions.fetch(target, *refs, *([f"+refs/heads/{head}:refs/remotes/origin/{head}"] if own else []))
+    if fork:
+        _leave_out(target, f"refs/remotes/origin/{pull['base']}", theirs)
+    start = _git(target, "rev-parse", "--verify", (f"refs/remotes/origin/{head}" if own else theirs) + "^{commit}")
+    return start, head if own else f"huo/pr-{pull['number']}-{id_[:4]}"
+
+
+def _leave_out(target: Path, base: str, theirs: str) -> None:
+    """With git's sparse checkout, so the branch is whole and `git status` stays clean."""
+    before = _git(target, "merge-base", base, theirs, ok=(0, 1))
+    changed = _git(target, "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z", before or workbench.EMPTY_TREE, theirs, "--")
+    orders = [name for name in changed.split("\0") if _ORDERS.search(name)]
+    if not orders:
+        return
+    # Written by hand: `git sparse-checkout` would add a second config file.
+    _git(target, "config", "--local", "core.sparseCheckout", "true")
+    lines = ["/*", *("!/" + re.sub(r"([\\*?\[\] ])", r"\\\1", name).replace("\n", "?") for name in orders)]
+    listed = target / ".git" / "info" / "sparse-checkout"
+    listed.parent.mkdir(exist_ok=True)
+    listed.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")          # on Windows too: git reads a CR as part of the name
+
+
+def create(data_dir: Path, repo: str, source: Path, hint: str = "", start: str = "", name: str = "",
+           pull: dict[str, Any] | None = None, prefix: str = "") -> dict[str, Any]:
+    """`start` is a branch of `branches.every()` or a commit; without it, where his folder is. `pull`: {number, head, base, fork, open} of the pull request to open it on (HX-67). The one there is for it
+    already is given again, with whatever he has in it."""
+    if pull and (there := _of_pull(data_dir, repo, pull)):
+        return there
     if not _REPO.match(repo):
         raise CopyError("repo", 400)
     if len(every(data_dir)) >= MAX_COPIES:
         raise CopyError("many", n=MAX_COPIES)
     id_ = secrets.token_hex(4)
-    final, branch = path_of(data_dir, repo, id_), branch_name(hint, id_)
+    final, branch = path_of(data_dir, repo, id_), branch_name(hint, id_, prefix)
     target = final.with_name(final.name + MAKING)
     try:
-        start = _git(source, "rev-parse", "--verify", "--quiet", "HEAD^{commit}", ok=(0, 1))
+        try:
+            start = branches.resolve(source, start) if start else workbench.head(source)
+            if start and name:
+                branch = branches.valid(source, name)
+                branches.free(source, branch, start, apart=True)
+        except workbench.WorkbenchError as exc:
+            if exc.key not in ("no_branch", "branch_name", "branch_taken"):
+                raise
+            raise CopyError(exc.key, exc.status) from exc
         if not start:
             raise CopyError("empty")
         sizes = dict(line.split(": ", 1) for line in _git(source, "count-objects", "-v").splitlines() if ": " in line)
@@ -134,17 +193,20 @@ def create(data_dir: Path, repo: str, source: Path, hint: str = "") -> dict[str,
             value = _git(source, "config", "--local", "--get", name, ok=(0, 1))
             if value:
                 _git(target, "config", "--local", name, value)
+        if pull:
+            start, branch = _from_pull(target, repo, pull, id_)
         # Only its own branch: a `main` here would be one more place where his could be wrong.
         _git(target, "checkout", "--quiet", "--detach", start, timeout=CLONE_SECONDS)
         for other in _git(target, "for-each-ref", "refs/heads", "--format=%(refname:lstrip=2)").splitlines():
             _git(target, "branch", "--quiet", "-D", "--", other)
         _git(target, "checkout", "--quiet", "--no-track", "-b", branch)
-        _rename(target, final)
+        move(target, final)
         with db.connect(data_dir) as conn:
-            conn.execute("INSERT INTO chat_copies (id, repo, branch, start, created_at) VALUES (?, ?, ?, ?, ?)", (id_, repo, branch, start, time.time()))
+            conn.execute("INSERT INTO chat_copies (id, repo, branch, start, created_at, pull, fork) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                         (id_, repo, branch, start, time.time(), pull["number"] if pull else 0, pull["fork"] if pull else ""))
     except (workbench.WorkbenchError, OSError) as exc:
         _log.warning("A copy of %s could not be made (%s)", repo, type(exc).__name__)
-        _erase(target)
+        erase(target)
         raise CopyError("git", 502) from exc
     return get(data_dir, f"{repo}@{id_}")
 
@@ -176,17 +238,17 @@ def remove(data_dir: Path, key: str) -> None:
     copy = get(data_dir, key)
     gone = copy["path"].with_name(copy["path"].name + GONE)
     try:
-        _rename(copy["path"], gone)
+        move(copy["path"], gone)
     except OSError as exc:
         raise CopyError("busy") from exc
     with db.connect(data_dir) as conn:
         conn.execute("DELETE FROM chat_copies WHERE id = ?", (copy["id"],))
-    if not _erase(gone):
+    if not erase(gone):
         _log.warning("Part of a deleted copy is still on the disk; the next start tries again")
 
 
-def _rename(path: Path, to: Path) -> None:
-    """Windows refuses while a program that is ending, or its antivirus, has a file open."""
+def move(path: Path, to: Path) -> None:
+    """Give a folder its name, or another one. Windows refuses while a program that is ending, or its antivirus, has a file open."""
     for left in range(7, -1, -1):
         try:
             path.rename(to)
@@ -202,10 +264,10 @@ def sweep(data_dir: Path) -> None:
     folder = Path(data_dir) / FOLDER
     for path in folder.iterdir() if folder.is_dir() else ():
         if path.name.endswith((MAKING, GONE)):
-            _erase(path)
+            erase(path)
 
 
-def _erase(path: Path) -> bool:
+def erase(path: Path) -> bool:
     """With another try for what Windows holds for a moment and for git's read-only objects."""
     if path.is_symlink():
         return False

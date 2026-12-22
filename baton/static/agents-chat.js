@@ -29,6 +29,7 @@
   var scrollBtn = $("[data-scroll-bottom]");
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
+  document.addEventListener("huo:grew", function () { scroller.follow(false); });      // HX-63: a visual got its height
   var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, anyFile: true, maxImages: 10, onChange: function () { syncSend(); } });
   window.HuoAttach = attachments;      // HX-53: the "@" menu adds conversations
   // TL-11: "n / 20,000" from 90 % of what the server takes; past it the text can go as a document.
@@ -67,13 +68,15 @@
   });
 
   // ------------------------------------------------------------ helpers
+  // `once`: it can be sent again, so it does not wait for ever for an answer that will not come (HX-82).
   function api(path, body, method) {
+    var said = JSON.stringify(body || {});
     return fetch(path, method === "GET" ? { cache: "no-store" } : {
       method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf },
-      body: JSON.stringify(body || {})
+      body: said, signal: body && body.once && AbortSignal.timeout ? AbortSignal.timeout(25000 + said.length / 40) : undefined
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
-        if (!r.ok) { var e = new Error(j.detail || "HTTP " + r.status); e.status = r.status; throw e; }
+        if (!r.ok) { var e = new Error(j.detail || "HTTP " + r.status); e.status = r.status; e.away = !r.headers.has("x-huo"); throw e; }
         return j;
       });
     });
@@ -185,6 +188,20 @@
     line.appendChild(a);
     add(line);
     return label;
+  }
+
+  // HX-78: who asked for this conversation: another agent and, when it is in Huo, a link to where it is.
+  function startedLine(content) {
+    var by = {};
+    try { by = JSON.parse(content || "{}") || {}; } catch (e) { return; }
+    var line = el("p", "muted small cont-link by-start");
+    line.append(window.HuoIcon.el("bot"), el("span", "", T.by_start.replace("{who}", by.who || "?")));
+    if (by.thread) {
+      var a = el("a", "", (by.title || T.untitled) + " →");
+      a.href = "/chat?agent=" + encodeURIComponent(by.agent || "") + "&thread=" + encodeURIComponent(by.thread);
+      line.appendChild(a);
+    }
+    add(line);
   }
 
   // HX-09: the handoff he reviewed, kept with the chat it started. Before his first message
@@ -353,7 +370,7 @@
         if (!answer.frame) answer.frame = requestAnimationFrame(function () {
           answer.frame = null;
           if (!answer.el.isConnected) return;
-          BC.drawMd(answer.el, answer.text);
+          BC.drawMd(answer.el, answer.text, true);
           logEl.scrollTop = logEl.scrollHeight;
         });
       } else if (ev.type === "notice" && ev.key === "aside_declined") {
@@ -639,10 +656,37 @@
     effortSel.value = first.effort && effortSel.querySelector('option[value="' + CSS.escape(first.effort) + '"]') ? first.effort : "default";
   }
   if (!boot.linked_model && !boot.active_thread) startAs();
+  // HX-68: what its project starts a conversation with goes before the usual, and what he has chosen in this one by
+  // hand before both. `usual` is what there was before any project's.
+  var byHand = { model: !!boot.linked_model }, usual = { model: modelSel.value, effort: effortSel.value }, applied = false;
+  function setModel(to) {
+    if (!to.model || !restoreModel(to.model)) return;
+    effortSel.value = to.effort && effortSel.querySelector('option[value="' + CSS.escape(to.effort) + '"]') ? to.effort : "default";
+  }
+  function startIn() {
+    if (chat || threadId || busy) return;
+    var own = window.HuoProjects.of(folderSel.value).start || {}, mode = root.querySelector('[data-mode][value="' + (own.mode || "confirm") + '"]');
+    if (!byHand.model) { applied = own.agent === agent && !!own.model; setModel(applied ? own : usual); }
+    if (!byHand.mode && mode) (mode.disabled ? confirmRadio : mode).checked = true;
+    if (!asks.byHand()) asks.start("", own.asks);
+    if (window.HuoCopy) window.HuoCopy.usual(own.place);
+    showPayg(); updateFullMode(); syncHeaderContext(); syncComposer();
+  }
+  // Another agent is another page: what he had written goes along.
+  function startsWithAnother() {
+    var own = window.HuoProjects.of(folderSel.value).start || {};
+    if (chat || threadId || busy || byHand.model || !own.agent || own.agent === agent || attachments.list().length || attachments.docs().length || attachments.files().length ||
+        !Array.from(agentSel.options).some(function (o) { return o.value === own.agent; })) return false;
+    if (text.value.trim() && window.BatonDrafts) window.BatonDrafts.stash("chat:" + own.agent + ":new", text.value);
+    drafts.drop();
+    location.href = "/chat?folder=" + encodeURIComponent(folderSel.value);
+    return true;
+  }
   if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS, JSON.stringify({ model: modelSel.value, effort: effortSel.value,
+      var mine = chat || threadId || byHand.model ? { model: modelSel.value, effort: effortSel.value } : usual;      // not a project's (HX-68)
+      localStorage.setItem(PREFS, JSON.stringify({ model: mine.model, effort: mine.effort,
         // The next conversation starts in his folder, not in the copy this one had (HX-39).
         folder: window.HuoCopy ? window.HuoCopy.repo(folderSel.value) : folderSel.value }));
     } catch (e) {}
@@ -673,18 +717,23 @@
     }
   });
   function syncHeaderContext(info) {
-    var opt = folderSel && folderSel.options[folderSel.selectedIndex];
+    var opt = folderSel && folderSel.options[folderSel.selectedIndex], on = (opt && opt.dataset.branch) || "";
+    root.classList.toggle("has-git", !!on);
+    if (branchChip) {
+      branchChip.hidden = !on;
+      branchChip.replaceChildren(window.HuoIcon.el("branch"), el("span", "cc-chip-label", on));
+    }
     if (info && info.folder) {
       var matched = Array.from((folderSel && folderSel.options) || []).find(function (o) {
         return o.value === info.folder || o.dataset.label === info.folder || o.textContent === info.folder;
       });
       var b = matched ? (matched.dataset.branch || "") : "";
-      header.setContext(info.folder, b);
+      header.setContext(info.folder, b, matched ? matched.value : "");
       return;
     }
     var label = (opt && (opt.dataset.label || opt.textContent)) || "";
     var branch = (opt && opt.dataset.branch) || "";
-    header.setContext(label, branch);
+    header.setContext(label, branch, opt ? opt.value : "");
   }
   var agentSel = $("[data-agent-switch]");
   // HX-20: the side panel follows this chat's folder; `wait` joins several steps in one look.
@@ -693,14 +742,24 @@
   var composer = null;
   function syncComposer() { if (composer) composer.sync(); }
   // HX-15: a new chat says where it will run, in its title, and that word changes it.
-  var whereBtn = $("[data-empty-folder]"), whereBranch = $("[data-empty-branch]");
+  var whereBtn = $("[data-empty-folder]"), whereBranch = $("[data-empty-branch]"), branchChip = $("[data-branch-chip]");
   function sayWhere() {
     if (!whereBtn) return;
     var option = folderSel.options[folderSel.selectedIndex], branch = option ? option.dataset.branch : "";
     whereBtn.replaceChildren(el("span", "", shortFolder(folderSel)), window.HuoIcon.el("down"));
     whereBranch.hidden = !branch;
-    whereBranch.replaceChildren(window.HuoIcon.el("branch"), " " + (branch || ""));
+    whereBranch.replaceChildren(window.HuoIcon.el("branch"), " " + (branch || ""), window.HuoIcon.el("down"));
   }
+  // HX-65: the folder is on another branch: he changed it here, or the agent did.
+  document.addEventListener("huo:branch", function (ev) {
+    var option = Array.from(folderSel.options).find(function (o) { return o.value === ev.detail.folder; });
+    if (!option) return;
+    option.dataset.branch = ev.detail.branch;
+    sayWhere(); syncHeaderContext(); syncComposer();
+    if (window.HuoCopy) window.HuoCopy.show();
+    sidebar.refresh(threadId);
+    if (ev.detail.moved) folderMoved();
+  });
   if (whereBtn) {
     folderSel.addEventListener("change", sayWhere);
     whereBtn.addEventListener("click", function (ev) {
@@ -716,6 +775,7 @@
         label: button.textContent,
         active: button.getAttribute("aria-pressed") === "true",
         onPick: function () {
+          if (!chat) byHand.model = true;
           chooseCatalog(key);
           savePrefs();
           syncComposer();
@@ -727,8 +787,12 @@
   [modelSel, effortSel, folderSel].forEach(function (s) {
     s.addEventListener("change", function () {
       if (s === modelSel) setEfforts();
-      if (chat && s !== folderSel) { changeSettings(s === modelSel); return; }
-      if (s === folderSel) notes.refresh(folderSel.value);
+      if (chat && s !== folderSel) { byHand.model = true; changeSettings(s === modelSel); return; }
+      if (s === folderSel) {
+        if (startsWithAnother()) return;
+        notes.refresh(folderSel.value);
+        startIn();
+      } else byHand.model = true;
       savePrefs(); showPayg(); updateFullMode(); syncHeaderContext(); syncComposer();
     });
   });
@@ -761,6 +825,7 @@
     if (confirmRadio) confirmRadio.disabled = false;
     root.classList.toggle("is-started", !!info);
     if (fixed) fixed.hidden = !info;
+    if (restartItem) restartItem.hidden = !info;
     if (info) speedSel.value = info.fast ? "fast" : "";
     folderMoved();
     if (info) {
@@ -891,6 +956,7 @@
   function setBusy(on) {
     var was = busy;
     busy = on;
+    if (was !== on) document.dispatchEvent(new CustomEvent("huo:busy", { detail: !!on }));       // HX-82
     if (was !== on) showNow(on);
     // HX-59: it ended while he looks elsewhere. An old turn read again on opening ends at once: no sound.
     if (on && !was) { busyAt = Date.now(); if (window.HuoMore) window.HuoMore.forget(); }
@@ -902,7 +968,10 @@
     renderContext();
     renderCold();
     // The model and effort chips open and close with the turn (GN-46).
-    if (was !== on) syncComposer();
+    if (was !== on) {
+      syncComposer();
+      if (composer) composer.redraw("mode");      // open since before: its places wait for the turn, and now do not
+    }
   }
 
   // --------------------------------------------------------------- goal
@@ -958,11 +1027,16 @@
     var names = files.map(function (f) { return "[" + f.name.replace(/\.pdf\.txt$/, ".pdf") + "]"; });
     return value.split("\n").filter(function (line) { return names.indexOf(line) < 0 && !/^\[\d+ image\(s\)\]$/.test(line); }).join("\n").trim();
   }
-  function userMessage(saved, goal, n, max, step, files) {
+  function userMessage(saved, goal, n, max, step, files, by) {
     var textShown = withoutNames(saved, files);
-    var auto = goal === "continue" || !!step;
+    var auto = goal === "continue" || !!step || !!by;
     if (!auto) lastOwnText = textShown;       // what "Switch to" carries to another agent (GN-116)
-    var box = add(el("article", "msg msg-user" + (auto ? " msg-auto" : "")));
+    var box = add(el("article", "msg msg-user" + (by ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
+    if (by) {                                 // HX-78: another agent's, not his: nothing to edit or go back to
+      var who = el("div", "msg-tag");
+      who.append(window.HuoIcon.el("bot"), T.by_msg.replace("{who}", by));
+      box.appendChild(who);
+    }
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
     if (step) box.appendChild(el("div", "msg-tag", T.step_title));
     var shown = goal === "continue" ? T.goal_continue.replace("{n}", n).replace("{max}", max)
@@ -970,7 +1044,7 @@
     var bodyEl = el("div", "msg-body", shown);
     if (files && files.length) attachments.renderSent(box, files);
     if (shown || !(files && files.length)) box.appendChild(bodyEl);
-    if (!auto) BC.foldLong(bodyEl, shown, T);
+    if (!auto || by) BC.foldLong(bodyEl, by ? shown : BC.foldNotes(bodyEl, shown), T);
     if (!auto) {
       var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
       BC.attachCopyButton(meta, function () { return textShown; }, T);
@@ -978,6 +1052,14 @@
       back.setAttribute("data-msg-rewind", "");
       back.addEventListener("click", function () { editFrom(box, saved, back, files); });
       meta.appendChild(back);
+      var seen = BC.answerAction("diff", T.turn_changes);        // HX-65
+      seen.setAttribute("data-msg-changes", "");
+      seen.addEventListener("click", function () {
+        messageId(box, saved).then(function (id) { window.HuoPanel.open("changes", { message: Number(id) }); })
+          .catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+      });
+      meta.appendChild(seen);
+      sentHere.push({ box: box, saved: saved, files: files });
       var two = BC.answerAction("columns", T.cmp_btn);
       two.setAttribute("data-msg-compare", "");
       two.addEventListener("click", function () {
@@ -992,6 +1074,19 @@
   // ------------------------------------------------------ edit from here (HX-22)
   // The chat goes on from before one of his messages, whose text returns to the box. What it
   // would do to the files is asked first and shown by name; nothing changes before he picks.
+  var sentHere = [];
+  // HX-65: the same from the panel's list of turns, by the message's id.
+  window.HuoRewind = function (id, opener) {
+    api("/api/chat-threads/" + encodeURIComponent(threadId), null, "GET").then(function (th) {
+      var saved = (th.messages || []).filter(function (m) { return m.role === "user" && (!m.meta || m.meta === "goal"); });
+      var own = Array.from(log.querySelectorAll(".msg-user:not(.msg-auto)"));
+      var at = saved.findIndex(function (m) { return m.id === id; }), box = at < 0 ? null : own[own.length - (saved.length - at)];
+      var one = sentHere.find(function (each) { return each.box === box; });
+      if (!one || String(saved[at].content).trim() !== String(one.saved).trim()) throw new Error(T.error);
+      box.dataset.messageId = String(id);
+      editFrom(box, one.saved, opener, one.files);
+    }).catch(function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+  };
   function messageId(box, shown) {
     if (box.dataset.messageId) return Promise.resolve(box.dataset.messageId);
     // A message of this visit has no id on the page: find it by its place from the end.
@@ -1225,7 +1320,7 @@
   // draft waits in the queue and goes right after, as with "Compact first, then send".
   async function compactCold() {
     if (busy || attachments.busy()) return;
-    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs(), files = attachments.files();
+    var content = attachments.words(text.value.trim()), imgs = attachments.list(), docs = attachments.docs(), files = attachments.files();
     coldKept = true;
     closeChoice();
     setBusy(true);
@@ -1295,7 +1390,7 @@
 
   // While the agent works the button stops it, unless something is written:
   // then it adds the message to the queue.
-  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length || attachments.files().length); }
+  function hasDraft() { return !!(attachments.words(text.value.trim()) || attachments.list().length || attachments.docs().length || attachments.files().length); }
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
     if (charCount) charCount();
@@ -1315,6 +1410,16 @@
       autosize(); syncSend(); text.focus();
     }
   });
+  // HX-67: the pull request this conversation follows.
+  var pulls = BC.createPulls ? BC.createPulls({
+    box: $("[data-pull]"), log: log, csrf: csrf, thread: function () { return threadId; },
+    onInsert: function () { empty.hidden = true; scroller.follow(false); },
+    onGive: function (words, doc) {
+      text.value = text.value.trim() ? text.value.replace(/\s+$/, "") + "\n\n" + words : words;
+      attachments.restore({ documents: [doc] });
+      autosize(); syncSend(); text.focus();
+    }
+  }) : { look: function () {}, renderSaved: function () { return false; } };
   var planView = BC.createPlanView($("[data-plan]"), T, {
     itemAction: function (entry, li) {
       li.appendChild(workers.button(function () { return entry.content; }, "plan-worker", false));
@@ -1333,7 +1438,8 @@
   var notes = BC.createNotes({ csrf: csrf, T: T, thread: function () { return threadId; }, onChange: function () { syncComposer(); } });
   window.HuoNotes = { choice: notes.choice, choose: notes.choose, agent: agent };   // the Context tab (HX-06)
   function queueApi(id, action) {
-    return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action);
+    // HX-76: they also wait in a conversation whose agent closed: it opens again to take them.
+    return ensureChat().then(function () { return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action); });
   }
   function renderQueue(state) {
     if (!queueBox) return;
@@ -1346,7 +1452,7 @@
     items.forEach(function (item) {
       var row = el("div", "cc-queue-item");
       var shown = item.step ? (item.step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", item.text) : item.text;
-      var body = el("div", "cc-queue-text", shown);
+      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : "") + shown);
       if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
       row.appendChild(body);
       var actions = el("div", "cc-queue-actions");
@@ -1368,7 +1474,7 @@
       });
       // Editing takes the message back to the composer. Its images cannot come back, so no Edit
       // then; nor for the answer to a step, which is not something he wrote.
-      if (!item.attachments && !item.step) button(T.queue_edit, "", function () {
+      if (!item.attachments && !item.step && !item.by) button(T.queue_edit, "", function () {
         return queueApi(item.id, "remove").then(function (res) {
           renderQueue(res.queue);
           text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
@@ -1409,7 +1515,7 @@
       { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), star: window.HuoAgents && {
           name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
           set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
-        settings: window.HuoAgents && { href: "/machines#agent-" + agent, name: window.HuoAgents.words.agm_settings },
+        settings: window.HuoAgents && { href: "/settings#agent-" + agent, name: window.HuoAgents.words.agm_settings },
         opened: function (body) {
           // The line goes over the search and the list, inside what scrolls on a phone.
           if (window.HuoAgents) window.HuoAgents.notice(agent, body, function () {
@@ -1419,7 +1525,9 @@
         also: [{ title: T.lbl_effort, select: effortSel, label: function () { return effortSel.value && effortSel.value !== "default" ? selectedLabel(effortSel) : ""; }, isHidden: function () { return effortSel.options.length <= 1; } },
           { title: speedWords.agm_speed, select: speedSel, inline: true, hint: function () { return speedSel.value ? speedWords["agm_speed_hint_" + agent.replace("-", "_")] : ""; },
             label: function () { return speedSel.value ? speedWords.agm_fast : ""; }, isHidden: function () { return !canGoFast(); } }] },
-      { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; } },
+      { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; },
+        more: function () { return [{ icon: "folder-add", text: T.project_add, run: function (from) { window.HuoProjects.open("sources", { from: from }); } }]; },
+        settings: { href: "/settings#projects", name: T.projects } },
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () {
@@ -1464,6 +1572,7 @@
               close(false);
               // In a running conversation it is a new session in the other mode (GN-46).
               if (chat) { if (chat.mode !== item.val) changeMode(item.val); return; }
+              byHand.mode = true;
               item.radio.checked = true;
               updateFullMode();
               syncComposer();
@@ -1480,6 +1589,7 @@
             wrow.type = "button";
             wrow.setAttribute("role", "switch");
             wrow.setAttribute("aria-checked", on ? "true" : "false");
+            wrow.disabled = !!chat && busy;       // another container, so it waits for the turn like the places
             var whead = el("span", "cc-pop-mode-head");
             whead.appendChild(el("span", "cc-pop-mode-title", T.open_web_label + ": " + (on ? T.open_web_state_on : T.open_web_state_off)));
             wrow.appendChild(whead);
@@ -1565,6 +1675,7 @@
       if (chat) return;
       asks.choose(levels[0]);
       if (fullRadio && !fullRadio.disabled) {
+        byHand.mode = true;
         if (fullRadio.checked && confirmRadio) confirmRadio.checked = true;
         else fullRadio.checked = true;
         updateFullMode();
@@ -1582,9 +1693,11 @@
   function left() { return Object.assign(new Error("left"), { left: true }); }
   function clearView(stays) {
     view++;
+    kept.stop();
     more = false;
     if (source) { source.close(); source = null; }
     closeAside();          // GN-164: a side question belongs to the chat it was asked from
+    if (outbox) outbox.leave();
     liveFork = null;
     // HX-60: one at work goes on in the background, as when he opens another from the list.
     if (chat && !busy && !helpers.running() && stays !== true) api("/api/agents/" + encodeURIComponent(chat.id) + "/close").catch(function () {});
@@ -1601,6 +1714,7 @@
     toolsView.clear();
     helpers.clear();
     log.querySelectorAll(":scope > :not([data-empty])").forEach(function (n) { n.remove(); });
+    sentHere = [];
     scroller.release();
     empty.hidden = false;
     sayWhere();
@@ -1659,6 +1773,7 @@
 
   function renderSavedThread(th) {
     clearView();
+    applied = false;
     later = [];
     threadId = th.id || "";
     drafts.switchTo(draftKey(threadId));
@@ -1668,6 +1783,9 @@
     if (th.effort && effortSel.querySelector('option[value="' + CSS.escape(th.effort) + '"]')) {
       effortSel.value = th.effort;
     }
+    // HX-76: it goes on in the place and with the permissions it had.
+    var its = th.mode && root.querySelector('[data-mode][value="' + CSS.escape(th.mode) + '"]');
+    if (its && !its.disabled) its.checked = true;
     if (th.copy && window.HuoCopy) window.HuoCopy.known(th.copy);      // HX-39
     if (th.folder_key && folderSel.querySelector('option[value="' + CSS.escape(th.folder_key) + '"]')) {
       folderSel.value = th.folder_key;
@@ -1711,6 +1829,7 @@
         if (m.meta === "continued-from") cameFrom = who;
         return;
       }
+      if (m.role === "system" && m.meta === "started-by") { startedLine(m.content); return; }
       if (m.role === "system" && m.meta === "continued-note") {
         hasNote = true;
         reviewedCard(m.content, !all.some(function (x) { return x.role === "user"; }));
@@ -1720,6 +1839,12 @@
         linkLine(m);
         if (m.meta === "rewound-from") backHere = true;
         if (m.meta === "forked-from") forkWaits = true;
+        return;
+      }
+      if (m.role === "system" && m.meta === "went-on") { foldSavedTurn(); turnFrom = turnTo = m.created_at || 0; kept.line(m.content); return; }
+      if (m.role === "system" && m.meta === "cut") {
+        if (index === all.length - 1) kept.card(m.content);
+        else note("muted small kept-line", T.kept_cut);
         return;
       }
       if (m.role === "system" && m.meta === "compared") { comparedLine(m.content || ""); forkWaits = true; return; }
@@ -1735,14 +1860,15 @@
         else if (stepped) {
           BC.settleStep(log, stepped[2], stepped[1], T);
           userMessage(m.content || "", "", 0, 0, stepped[1]);
-        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files).dataset.messageId = m.id;
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files, (/^by:(.+)$/.exec(m.meta || "") || [])[1]).dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
-        if (workers.renderSaved(m)) return;
+        if (workers.renderSaved(m) || pulls.renderSaved(m)) return;
         var shifted = /^shift-left:(.+)$/.exec(m.meta || "");
         if (shifted) { slCard(shifted[1]); return; }
         // Where the context was compacted: "<tokens before> <tokens after>".
         var counts = (m.content || "").split(" ");
+        if (m.meta === "fresh") { foldSavedTurn(); toolsView.clear(); if (window.HuoFresh) window.HuoFresh.mark(); }          // HX-83
         if (m.meta === "compacted") note("muted small", compactedText(+counts[0] || 0, +counts[1] || 0));
         // Why a goal ended: "<reason> <detail>".
         if (m.meta === "goal-end") note("muted small", goalEndText(counts[0], counts.slice(1).join(" ")));
@@ -1800,6 +1926,10 @@
       renderQueue(chat.queue);
       listen();
     }
+    if (outbox) outbox.here(draftKey(threadId), function () { ask(); });
+    if (th.live && th.live.alive) { /* it is listening already */ }
+    else if (th.going_on) kept.follow();                     // HX-76: in a moment
+    else if ((th.waiting || []).length) renderQueue({ items: th.waiting, held: true });
     if (th.live || log.querySelector(".helper-row")) helpers.look();       // HX-61: how long each took, and who is still at it
     // After `chat` is known: a live conversation can send again, a closed one can only switch.
     if (savedLimit) savedLimit.load();
@@ -1866,7 +1996,8 @@
       if (th && th.title) header.setTitle(th.title);
       // HX-61: it went on by itself (a subagent in the background ended) after its stream was over.
       // The list may have been asked for before that: the conversation itself says how it is now.
-      if (!(th && th.at_work && chat && !busy && th.id === threadId)) return;
+      if (!(th && th.at_work && !busy && th.id === threadId)) return;
+      if (!chat) { kept.follow(); return; }              // HX-78: its agent was closed, and somebody else's message opened it again
       var its = chat;
       api("/api/agents/" + encodeURIComponent(its.id), null, "GET").then(function (info) {
         if (info.busy && chat === its && !busy) { setBusy(true); listen(); }
@@ -1924,7 +2055,7 @@
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
       // A worker request (AO-08) is drawn as its own card from what the server saved.
       var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
-      BC.drawMd(m.bubble.body, stepped.text);
+      BC.drawMd(m.bubble.body, stepped.text, !m.final);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
       if (m.text) {
@@ -1945,11 +2076,18 @@
       dropLiveFork();
       stopCurrentThink(); finishCurrent(); current = null; toolsView.resetGroup(); refused = false;
       toolsView.finishTurn(0);   // a turn that never reported "done" still folds
+      if (ev.after) {                     // HX-76: Huo's own "go on", not a message of his
+        retireLimit(ev.resent ? "sent" : "");
+        kept.line(ev.after);
+        if (busy) showNow(true, Date.now());
+        setStatus(T.thinking);
+        return;
+      }
       // The owner wrote: the usage-limit card is over. Baton's own resend (GN-116) says it was sent.
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
-      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files);
+      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by);
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;
@@ -2067,14 +2205,45 @@
     }
     scroller.follow(false);
   }
+  // HX-76: its agent closed (Huo restarted, an update, half an hour of silence, by hand). A turn that
+  // was cut may go on by itself; if not, his next message opens the conversation again.
   function closed() {
-    note("warn", T.closed);
-    renderQueue(null);
+    if (source) source.close();
+    source = null;
+    finishCurrent();
+    current = null;
+    toolsView.cut();
+    toolsView.finishTurn(0);
+    forget();
     setBusy(false);
     setStatus("");
-    text.disabled = true;
-    send.disabled = true;
+    kept.follow();
   }
+  var restartItem = $("[data-agent-restart]");
+  if (restartItem) restartItem.addEventListener("click", function () {
+    if (!chat) return;
+    var target = chat;
+    api("/api/agents/" + encodeURIComponent(target.id) + "/restart").then(function () {
+      if (chat === target) closed();              // no stream was open to say so
+    }).catch(function (e) { note("warn", T.error + " " + e.message); });
+  });
+  var kept = window.HuoKept.create({
+    T: T, api: api, note: note, add: add, start: function () { return ensureChat(); },
+    state: function () { return { chat: chat, thread: threadId, view: view }; },
+    join: function (live) {
+      chat = live;
+      after = 0;                 // it is a new one: all it has said is new here too
+      try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
+      lock(chat);
+      setBusy(chat.busy);
+      renderQueue(chat.queue);
+      listen();
+      sidebar.refresh(threadId);
+    },
+    left: function (waiting) { renderQueue({ items: waiting, held: true }); sidebar.refresh(threadId); },
+    went: function () { setBusy(true); setStatus(T.thinking); listen(); sidebar.refresh(threadId); },
+    status: setStatus
+  });
 
   // -------------------------------------------------------------- stream
   var more = false;
@@ -2100,7 +2269,7 @@
       },
       onError: function (e, stream) {
         fetch("/api/agents/" + encodeURIComponent(id), { cache: "no-store" }).then(function (r) {
-          if (r.status === 404 && source === stream) { stream.close(); source = null; forget(); closed(); }
+          if (r.status === 404 && source === stream) closed();
         }).catch(function () {});
       }
     });
@@ -2135,6 +2304,7 @@
       throw left();
     }
     chat = made;
+    after = 0;                   // HX-76: also when it opens again on this page: its events begin anew
     var s = log.querySelector(".ag-starting"); if (s) s.remove();
     if (chat.thread_id) {
       if (chat.thread_id !== threadId) workers.setThread(chat.thread_id);
@@ -2168,10 +2338,17 @@
   }
   var stepOpts = { T: T, onAnswer: answerStep };
 
+  // HX-82: nobody answered: the message stays in the box and goes when Huo is back.
+  var outbox = window.HuoOutbox || null;
+  function waits(e, how) {
+    return !!outbox && outbox.lost(e) && outbox.hold(draftKey(threadId), function () { ask(how); },
+      attachments.list().length + attachments.docs().length + attachments.files().length);
+  }
+
   async function ask(how) {
     var other = !!(how && how.other), next = !!(how && how.next);
     if (window.HuoMore && window.HuoMore.holds()) return;
-    var content = text.value.trim();
+    var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs(), files = attachments.files();
     if ((!content && !imgs.length && !docs.length && !files.length) || attachments.busy()) return;
@@ -2181,14 +2358,25 @@
       else enqueue(content, imgs, docs, files, !!T.steers !== other, next);
       return;
     }
-    if (offerCompact(content, imgs, docs, files)) return;
+    var over = !!(threadId && window.HuoFresh && window.HuoFresh.armed());
+    if (!over && offerCompact(content, imgs, docs, files)) return;
     closeChoice();
     setBusy(true);
     try {
+      if (over) await startOver();
       await ensureChat();
-      await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", {
+      var said = {
         text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), goal: goalTurns || undefined,
-        goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined });
+        goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined };
+      if (outbox) said.once = outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length);
+      try { await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said); } catch (e) {
+        // HX-76: it closed after half an hour of silence, or Huo restarted. It opens again and takes it.
+        if (e.status !== 404 || !threadId) throw e;
+        forget();
+        await ensureChat();
+        await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said);
+      }
+      if (outbox) outbox.sent(draftKey(threadId));
       notes.reset();          // HX-06: what he left out, and the profile, were for this conversation
       goalTurns = 0;          // one message, one goal: the next message is ordinary again
       goalCheck = "";
@@ -2203,10 +2391,28 @@
     } catch (e) {
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
+      if (waits(e, how)) { setBusy(false); return; }
       note("warn", T.error + " " + e.message);
       if (e.status === 404) { forget(); lock(null); }
       setBusy(false);
     }
+  }
+
+  // HX-83: "/clear": its agent ends, and the message he is sending is the first of a new session.
+  async function startOver() {
+    var mine = view;
+    await api("/api/chat-threads/" + encodeURIComponent(threadId) + "/fresh");
+    if (mine !== view) throw left();
+    if (source) { source.close(); source = null; }
+    forget();
+    if (resumeSel) resumeSel.value = "";
+    current = null;
+    declinedBand = 0;
+    planView.set([]);
+    setCache(null);
+    retireLimit();
+    toolsView.clear();
+    window.HuoFresh.done();
   }
 
   // The agent is working: the message waits in the conversation's queue.
@@ -2215,15 +2421,17 @@
   function enqueue(content, imgs, docs, files, steer, next) {
     if (!chat || enqueueing) return;
     enqueueing = true;
-    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer })
+    api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer,
+      once: outbox ? outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length) : undefined })
       .then(function (res) {
+        if (outbox) outbox.sent(draftKey(threadId));
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);
         if (next) { startAnother(); return; }
         // The turn ended in between and this message started the next one.
         if (!res.queued) { more = !!source; setBusy(true); listen(); }
       })
-      .catch(function (e) { note("warn", T.error + " " + e.message); })
+      .catch(function (e) { if (!waits(e, { next: next })) note("warn", T.error + " " + e.message); })
       .then(function () { enqueueing = false; syncSend(); });
   }
 
@@ -2237,6 +2445,13 @@
 
   // -------------------------------------------------------------- events
   var autosize = BC.bindAutosize(text);
+  // HX-66: a link filled it before this listened, and the panel beside it changes how its lines break.
+  var boxWidth = 0;
+  new ResizeObserver(function () {
+    if (text.offsetWidth === boxWidth) return;
+    boxWidth = text.offsetWidth;
+    autosize();
+  }).observe(text);
   text.addEventListener("input", syncSend);
   // Attaching or removing an image changes what the button does, like typing.
   var attachBar = $("[data-attach-bar]");
@@ -2260,9 +2475,13 @@
     btn.addEventListener("click", function () { newChat(); });
   });
   function newChat(stays) {
+    if (applied && !byHand.model) setModel(usual);      // the next one can be in another project
     clearView(stays);
     startAs();
     speedSel.value = "";
+    byHand = {};
+    usual = { model: modelSel.value, effort: effortSel.value };
+    startIn();
     syncComposer();
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
     text.focus();
@@ -2273,6 +2492,28 @@
   syncHeaderContext();
   setStatus("");
   notes.refresh(folderSel.value);
+  if (!boot.active_thread) startIn();
+  // HX-68: he changed a project in its dialog, or added one.
+  document.addEventListener("huo:projects", function (ev) {
+    var p = ev.detail.project, option = Array.from(folderSel.options).find(function (o) { return o.value === ev.detail.key; });
+    if (!p) return;
+    if (!option) {
+      option = new Option("", p.key);
+      if (p.branch) option.dataset.branch = p.branch;
+      if (!p.kind) option.setAttribute("data-repo", "");
+      folderSel.append(option);
+    }
+    option.textContent = p.name || p.label;
+    if (p.name) option.dataset.label = p.label; else delete option.dataset.label;
+    option.hidden = p.hidden && !option.selected;
+    sayWhere();
+    startIn();
+    syncHeaderContext(chat); syncComposer();
+  });
+  // It is on GitHub now, under another key: the page is drawn again with it.
+  document.addEventListener("huo:project-moved", function (ev) {
+    if (threadId) location.reload(); else if (folderSel.value === ev.detail.old) location.href = window.HuoProjects.chat(ev.detail.key);
+  });
   if (boot.active_thread && boot.active_thread.agent === agent) {
     renderSavedThread(boot.active_thread);
     tellRewound();
@@ -2280,6 +2521,8 @@
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
+    // What a link or another app brings starts a conversation: it does not go into the last one (HX-85).
+    if (boot.linked_prompt || boot.shared) saved = null;
     // The draft belongs to the resumed conversation if there is one, else to a new chat.
     if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {

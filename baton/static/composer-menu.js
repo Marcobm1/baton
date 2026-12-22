@@ -17,8 +17,10 @@
     ["agent", "agente claude codex", "person", press('[data-cc-chip="agent"]')],
     ["folder", "carpeta project proyecto", "folder", press('[data-cc-chip="folder"]')],
     ["mode", "permisos permissions confirm", "check", press('[data-cc-chip="mode"]')],
-    ["new", "clear limpiar nueva", "plus", press("[data-new]")],
+    ["new", "nueva otra", "plus", press("[data-new]")],
+    ["clear", "limpiar fresh session sesion nueva empezar cero", "eraser", () => window.HuoFresh?.can() && {click: () => window.HuoFresh.arm()}],          // HX-83
     ["compact", "compactar context contexto", "archive", press("[data-ctx-compact]")],
+    ["restart", "reiniciar agente stuck atascado", "refresh", press("[data-agent-restart]:not([hidden])")],
     ["fork", "bifurcar branch", "branch", last("[data-msg-fork]")],
     ["aside", "btw side aparte", "quote", press("[data-ask-aside]")],
     ["compare", "comparar respuestas ciegas blind ab", "columns", press("[data-compare]")],
@@ -28,6 +30,7 @@
     ["notes", "notas", "edit", press('[data-cc-chip="notes"]')],
     ["resume", "retomar session sesion", "undo", press('[data-cc-chip="resume"]')],
     ["changes", "cambios diff git commit push pr", "diff", () => window.HuoPanel && {click: () => window.HuoPanel.open("changes")}],
+    ["branch", "rama ramas branches switch checkout crear", "branch", press("[data-branch-chip]:not([hidden])")],                    // HX-65
     ["work", "trabajo tareas workers debate equipo tasks", "tasks", () => window.HuoPanel && {click: () => window.HuoPanel.open("work")}],
     ["context", "contexto notas perfil profile notes", "layers", () => window.HuoPanel && {click: () => window.HuoPanel.open("context")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],

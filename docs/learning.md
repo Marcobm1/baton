@@ -97,6 +97,7 @@ readable without Baton:
 | ```` ```check ```` (YAML) | An inline question, graded in the page |
 | ```` ```python run ```` | Code he can run from the page, in the Docker sandbox ([LE-07](#runnable-python-blocks-le-07-2026-12-13)) |
 | ```` ```widget ```` (YAML: `src`, `title`, `height`) | An interactive piece, in a sandboxed frame |
+| `$…$`, `$$…$$` (or `\(…\)`, `\[…\]`) | A formula in TeX, drawn in the page; `$5` and `$HOME` stay text ([HX-63](visuals.md#formulas)) |
 
 **A `check` block / a `quiz.yml` question**: `id`, `type` (`single`, `multi`),
 `prompt`, `options`, `answer` (1-based index, or a list for `multi`), `explain`.
@@ -697,7 +698,7 @@ weeks away that is a wall; the rest waits in `/learn/review`).
 
 `baton/learn_reminder.py`, a step of the minute tick, and `waiting` in `routes/learn_session.py` (what
 there is to do). One message a day on the channels of the other notices (Telegram, the webhook, his
-devices), at the time set in Machines, Notifications (09:00 in his time zone by default):
+devices), at the time set in Settings, Notices (09:00 in his time zone by default):
 
     Huo · Today's session
     5 questions · about 5 min

@@ -142,6 +142,10 @@ def cmd_serve(args) -> int:
         server.should_exit = True
 
     server = _server(create_app(s, restart=restart), args.host, args.port)
+    try:                    # HX-78: where `baton thread` and `baton mcp` find it
+        (s.data_dir / "serving.json").write_text(json.dumps({"port": args.port}), encoding="utf-8")
+    except OSError as exc:
+        print(f"baton: could not say which port it uses ({type(exc).__name__}); `baton thread` will need --url", file=sys.stderr)
     server.run()
     if restarting and os.name != "nt":
         os.execv(sys.executable, [sys.executable, "-m", "baton", *sys.argv[1:]])
@@ -735,7 +739,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("url")
     c.set_defaults(fn=cmd_guard)
 
-    args = ap.parse_args(argv)
+    from . import thread_cli
+    thread_cli.add(sub)
+
+    args = ap.parse_args(thread_cli.words(sys.argv[1:] if argv is None else argv))
     return args.fn(args)
 
 

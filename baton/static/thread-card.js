@@ -35,7 +35,9 @@
       const git = make("section"), counts = make("span", "wb-stats");
       if (changes?.ins) counts.append(make("span", "wb-ins", "+" + changes.ins));
       if (changes?.del) counts.append(make("span", "wb-del", "−" + changes.del));
-      git.append(row("branch", option.dataset.branch), row("commit", "Commit", null, () => window.HuoPanel.open("changes")),
+      const branch = row("branch", option.dataset.branch, window.HuoIcon.el("down"), () => window.HuoBranches.open(branch));      // HX-65
+      branch.setAttribute("aria-haspopup", "dialog");
+      git.append(branch, row("commit", "Commit", null, () => window.HuoPanel.open("changes")),
         row("diff", say("Cambios", "Changes"), counts, () => window.HuoPanel.open("changes")));
       parts.push(git);
     }
@@ -74,6 +76,7 @@
   toggle.addEventListener("click", () => show(card.hidden, true));
   folder.addEventListener("change", () => { if (!card.hidden) look(); });
   document.addEventListener("huo:changes", event => { if (event.detail.scope === "working") { changes = event.detail; if (!card.hidden) draw(); } });
+  document.addEventListener("huo:branch", () => { if (!card.hidden) draw(); });
   document.addEventListener("huo:editor", () => { if (!card.hidden) draw(); });
   let saved = null; try { saved = localStorage.getItem(key); } catch { /* Open when there is room. */ }
   if (matchMedia("(min-width: 1360px)").matches && saved !== "0" && thread() || saved === "1" && matchMedia("(min-width: 1100px)").matches) show(true);

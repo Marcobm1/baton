@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, Response
 
 from .. import pwa, quotas
 from ..task_queue import ordered_queue
+from . import settings
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -19,10 +20,24 @@ DIAGRAM_CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'
                "frame-ancestors 'self'; sandbox allow-scripts")
 
 
+# HX-63: the wall around a page an agent wrote (static/frame.js). That page is a frame inside this one
+# and has this same policy: scripts and styles of its own, pictures it carries, and no address at all,
+# not even to go to.
+VISUAL_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
+              "media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts")
+
+
 @router.get("/diagram-frame")
 async def diagram_frame(request: Request, ctx: AppContext = CTX):
     response = ctx.page(request, "diagram_frame.html", "chat")
     response.headers["Content-Security-Policy"] = DIAGRAM_CSP
+    return response
+
+
+@router.get("/visual-frame")
+async def visual_frame(request: Request, ctx: AppContext = CTX):
+    response = ctx.page(request, "visual_frame.html", "chat")
+    response.headers["Content-Security-Policy"] = VISUAL_CSP
     return response
 
 
@@ -57,10 +72,13 @@ async def workspace_search(q: str = Query("", max_length=100), ctx: AppContext =
     """Session-only jump targets. Do not extend read-only token permissions."""
     words = q.strip().casefold().split()
     if not words:
-        return JSONResponse({"projects": [], "tasks": [], "threads": []}, headers={"Cache-Control": "no-store"})
-    (projects, _), tasks, threads = await asyncio.gather(
+        return JSONResponse({"projects": [], "tasks": [], "threads": [], "settings": [], "folders": []}, headers={"Cache-Control": "no-store"})
+    (projects, _), tasks, threads, places = await asyncio.gather(
         ctx.hub.load(), asyncio.to_thread(ctx.store.search_titles, q.strip()),
-        asyncio.to_thread(ctx.chat_history.list_threads, limit=5, query=q.strip()))
+        asyncio.to_thread(ctx.chat_history.list_threads, limit=5, query=q.strip()), asyncio.to_thread(ctx.folder_choices))
+    # HX-68: a new conversation in one of his projects.
+    folders = [{"key": f["key"], "title": f.get("name") or f["label"]} for f in places if f.get("kind") != "copy" and not f.get("hidden")
+               and all(word in f"{f.get('name', '')} {f['label']}".casefold() for word in words)]
     threads = [{"id": t["id"], "agent": t["agent"], "title": t["title"], **({"found": t["found"]} if "found" in t else {})} for t in threads]
     matches = [{"id": p.id, "title": p.status.name, "repo": p.repo} for p in projects
                if all(word in f"{p.status.name} {p.repo} {p.id}".casefold() for word in words)]
@@ -70,7 +88,7 @@ async def workspace_search(q: str = Query("", max_length=100), ctx: AppContext =
         for name in get_close_matches(words[0], names, n=3, cutoff=0.75):
             p = names[name]
             matches.append({"id": p.id, "title": p.status.name, "repo": p.repo})
-    return JSONResponse({"projects": matches[:6], "tasks": tasks, "threads": threads}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"projects": matches[:6], "tasks": tasks, "threads": threads, "settings": settings.find(ctx.t, words), "folders": folders[:5]}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/projects")
@@ -118,12 +136,14 @@ async def webmanifest(ctx: AppContext = CTX):
             {"src": "/static/huo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
             {"src": "/static/huo-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
         ],
-        # GN-118: Android lists the installed app in its share sheet; the shared title,
-        # text and address open New task prefilled (GET /share, docs/offline-and-share.md).
+        # The share sheet lists the installed app (GN-118), also for pictures and files (HX-85):
+        # they open a new conversation with them in the message (docs/offline-and-share.md).
         "share_target": {
             "action": "/share",
-            "method": "GET",
-            "params": {"title": "title", "text": "text", "url": "url"},
+            "method": "POST",
+            "enctype": "multipart/form-data",
+            "params": {"title": "title", "text": "text", "url": "url",
+                       "files": [{"name": "files", "accept": pwa.SHARED_TYPES}]},
         },
         "shortcuts": [
             {

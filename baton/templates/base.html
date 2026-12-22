@@ -21,17 +21,22 @@
   {# Runs before the first paint, so saved theme and sidebar rail never flash. #}
   <script>
     (function () {
-      var d = document.documentElement, theme = "auto", look = "", side = "", size = "", focus = "";
+      var d = document.documentElement, theme = "auto", look = "", side = "", size = "", focus = "", type = {};
       d.classList.add("js");
       try {
         theme = localStorage.getItem("baton-theme") || "auto";
         look = localStorage.getItem("baton-look") || "";
         side = localStorage.getItem("baton-sidebar") || "";
+        type = JSON.parse(localStorage.getItem("baton-type") || "{}") || {};
         {% if nav == 'learn' %}size = localStorage.getItem("baton-learn-size") || "";
         focus = sessionStorage.getItem("baton-learn-focus") || "";{% endif %}
       } catch (e) {}
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
       if (look === "mono") d.dataset.look = look;
+      {# HX-75: sizes, widths and letters chosen on /settings for this device (theme.js). #}
+      ["ui", "chat", "code", "wide", "lines", "font", "mono", "still", "awake", "buzz"].forEach(function (key) {
+        if (/^[a-z]{1,8}$/.test(type[key] || "")) d.setAttribute("data-type-" + key, type[key]);
+      });
       {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}
       if (size === "s" || size === "l") d.dataset.readingSize = size;
       if (focus === "1") d.classList.add("learn-focus");
@@ -56,6 +61,13 @@
   {% if nav != 'learn' and not standalone_chat %}<link rel="stylesheet" href="/static/pages-frame.css?v={{ css_v }}">{% endif %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
+  {# HX-68: his projects: the mark and the name of each, and the dialog that adds and changes them. #}
+  <script src="/static/projects-loader.js?v={{ css_v }}" data-failed="{{ t.cp_failed }}" defer></script>
+  {# HX-63: formulas, on any page. The library itself comes only when there is one. #}
+  <script src="/static/maths.js?v={{ css_v }}" defer></script>
+  {# HX-81: which press is for what (baton/keys.py), for every script that listens to one. #}
+  <script id="huo-keys" type="application/json" data-left="{{ t.keys_key_left }}">{{ keys_now()|tojson }}</script>
+  <script src="/static/keys.js?v={{ css_v }}" defer></script>
   {# GN-146: the one toast and the one copy helper (BatonNotify). #}
   <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" data-undo="{{ t.chat_undo }}" defer></script>
   <script src="/static/ago.js?v={{ css_v }}" data-now="{{ t.time_now }}" data-ago="{{ t.time_ago }}" defer></script>
@@ -148,6 +160,7 @@
 {%- elif name == 'push' %}<path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/>
 {%- elif name == 'pull' %}<path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/>
 {%- elif name == 'pr' %}<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/>
+{%- elif name == 'pulls' %}<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/>
 {%- elif name == 'terminal' %}<path d="M12 19h8"/><path d="m4 17 6-6-6-6"/>
 {%- elif name == 'left' %}<path d="m15 18-6-6 6-6"/>
 {%- elif name == 'globe' %}<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
@@ -186,6 +199,45 @@
 {%- elif name == 'split-stack' %}<path d="M21 16v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3"/><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3"/><path d="M22 12H2"/>
 {%- elif name == 'paste' %}<path d="M12 14h8"/><path d="M16 4h2a2 2 0 0 1 2 2v2.37"/><path d="m17 17 3-3-3-3"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-.37"/><rect x="8" y="2" width="8" height="4" rx="1"/>
 {%- elif name == 'star' %}<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z"/>
+{%- elif name == 'refresh' %}<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
+{%- elif name == 'pr-draft' %}<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6V5"/><path d="M18 11v-1"/><line x1="6" x2="6" y1="9" y2="21"/>
+{%- elif name == 'pr-merged' %}<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>
+{%- elif name == 'pr-closed' %}<path d="m15.5 3.5 5 5"/><path d="m15.5 8.5 5-5"/><path d="M18 11.62V15"/><path d="M6 9v12"/><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/>
+{%- elif name == 'issue' %}<circle cx="12" cy="12" r="1"/><circle cx="12" cy="12" r="10"/>
+{%- elif name == 'circle-check' %}<circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/>
+{%- elif name == 'circle-slash' %}<circle cx="12" cy="12" r="10"/><line x1="9" x2="15" y1="15" y2="9"/>
+{%- elif name == 'circle-x' %}<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>
+{%- elif name == 'circle-dashed' %}<path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>
+{%- elif name == 'bell' %}<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>
+{%- elif name == 'disk' %}<path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/>
+{%- elif name == 'activity' %}<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>
+{%- elif name == 'settings' %}<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>
+{%- elif name == 'book' %}<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>
+{%- elif name == 'rocket' %}<path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09"/><path d="M9 12a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 .05 5 .05"/>
+{%- elif name == 'gamepad' %}<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59l-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258q-.01-.075-.017-.151A4 4 0 0 0 17.32 5"/>
+{%- elif name == 'music' %}<path d="M21 16V3a1 1 0 0 0-1.28-.96l-10 2.917a1 1 0 0 0-.72.96V19"/><circle cx="18" cy="16" r="3"/><circle cx="6" cy="19" r="3"/>
+{%- elif name == 'chart' %}<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>
+{%- elif name == 'flask' %}<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>
+{%- elif name == 'wrench' %}<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>
+{%- elif name == 'leaf' %}<path d="M11 20a10 10 0 0 0 10-10 25.9 25.9 0 0 0-1.04-7.281 1 1 0 0 0-1.755-.325C15.833 5.5 13 5.5 9.8 6.1A7 7 0 0 0 11 20"/><path d="M2 21a5 5 0 0 1 2.911-4.544C7.613 15.212 8.351 15.24 11 13"/>
+{%- elif name == 'heart' %}<path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"/>
+{%- elif name == 'home' %}<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+{%- elif name == 'map' %}<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>
+{%- elif name == 'cart' %}<path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"/><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"/><circle cx="18" cy="20" r="2"/><circle cx="8" cy="20" r="2"/>
+{%- elif name == 'shield' %}<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+{%- elif name == 'phone' %}<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>
+{%- elif name == 'cloud' %}<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/>
+{%- elif name == 'cube' %}<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>
+{%- elif name == 'folder-add' %}<path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
+{%- elif name == 'publish' %}<path d="M12 13v8"/><path d="M5 16.75A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742"/><path d="m9 16 3-3 3 3"/>
+{%- elif name == 'point' %}<path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/>
+{%- elif name == 'devices' %}<path d="M10 14v4"/><path d="M18 5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7"/><path d="M7 18h4"/><rect x="15" y="9" width="7" height="12" rx="2"/>
+{%- elif name == 'contrast' %}<circle cx="12" cy="12" r="10"/><path d="M12 18a6 6 0 0 0 0-12z"/>
+{%- elif name == 'wider' %}<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/>
+{%- elif name == 'unplugged' %}<path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/>
+{%- elif name == 'console' %}<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+{%- elif name == 'rotate' %}<path d="M12 5H6a2 2 0 0 0-2 2v3"/><path d="m9 8 3-3-3-3"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+{%- elif name == 'cloudoff' %}<path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"/><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"/><path d="m2 2 20 20"/>
 {%- elif name == 'send' %}<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>
 {%- elif name == 'stop' %}<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>
 {%- endif %}</svg>
@@ -224,12 +276,12 @@
 {# One set of destinations for the sidebar, phone and standalone screens. #}
 {% set current = 'recurring' if recurring_page else nav %}
 {% set workspace = [('chat', '/chat', t.chat_nav), ('tasks', '/tasks', t.tasks_nav),
-                    ('townhall', '/townhall', t.townhall_nav)] %}
+                    ('pulls', '/pulls', t.gh_nav), ('townhall', '/townhall', t.townhall_nav)] %}
 {% set nav_places = [('projects', '/', t.projects)] %}
 {% if learn_in_nav is defined and learn_in_nav() %}{% set nav_places = nav_places + [('learn', '/learn', t.learn_nav)] %}{% endif %}
 {% set system_pages = [('quotas', '/quotas', t.quotas), ('models', '/models', t.models_nav),
                        ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking),
-                       ('recurring', '/tasks/recurring', t.rt_nav)] %}
+                       ('recurring', '/tasks/recurring', t.rt_nav), ('settings', '/settings', t.st_title)] %}
 {% set sections = nav_places + workspace + system_pages %}
 {% set system_label = 'Sistema' if lang == 'es' else 'System' %}
 {% set spaces_label = 'Espacios' if lang == 'es' else 'Spaces' %}
@@ -283,7 +335,7 @@
         {{ icon('sidebar') }}
       </button>
     </div>
-    <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }} (Ctrl+K)">{{ icon('search') }}<span class="side-text">{{ t.jump }}</span><kbd class="side-text">Ctrl K</kbd></button>
+    <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}" data-key-title="jump">{{ icon('search') }}<span class="side-text">{{ t.jump }}</span><kbd class="side-text" data-key-text="jump">Ctrl K</kbd></button>
     <nav id="side-nav" class="side-nav" aria-label="{{ t.nav_panel }}">
       {{ spaces() }}
     </nav>
@@ -323,7 +375,7 @@
   {% endif %}
 {% endif %}
 
-  {% if code_stale() %}<a class="stale-code" href="/machines#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
+  {% if code_stale() %}<a class="stale-code" href="/settings#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
   <main>{% if request is defined and request.query_params.get('already') == '1' %}<div class="notice small" role="status"><div class="notice-body"><p class="notice-text">{{ t.once_already }}</p></div></div>{% endif %}{% endif %}{% block main %}{% endblock %}{% if not live_only %}</main>
 
   {% if standalone_chat or nav == 'learn' %}
@@ -403,7 +455,7 @@
         data-star="{{ t.jump_star }}" data-starred="{{ t.jump_starred }}" data-recent="{{ t.jump_recent }}"
         data-chat="{{ t.jump_chat }}" data-verb="{{ t.jump_action }}" data-here="{{ t.jump_here }}"
         data-no-actions="{{ t.jump_no_actions }}" data-paper="{{ t.jump_paper }}" data-night="{{ t.jump_night }}" data-look-mono="{{ t.jump_look_mono }}" data-look-huo="{{ t.jump_look_huo }}"
-        data-mark-all="{{ t.needs_mark_all }}" data-inside="{{ t.wb_find }}">
+        data-mark-all="{{ t.needs_mark_all }}" data-inside="{{ t.wb_find }}" data-settings="{{ t.st_title }}" data-new-in="{{ t.jump_new_in }}" data-add-project="{{ t.jump_add_project }}">
   <div class="jump-head">{{ icon('search') }}
     <input type="search" maxlength="100" autocomplete="off" placeholder="{{ t.jump_hint }}"
            aria-label="{{ t.jump_hint }}" role="combobox" aria-controls="jump-list" aria-expanded="true" aria-autocomplete="list">

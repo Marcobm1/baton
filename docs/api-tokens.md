@@ -5,6 +5,10 @@ TG-02) needs to *read* where things stand in Huo: projects, quotas, machines,
 alerts, tasks and what waits on the owner. It must never start a task, press a
 button or read anything else.
 
+Since HX-78 there is another kind (`baton_ch_…`), for agents that use the conversations:
+[outside-agents.md](outside-agents.md). It is kept and revoked in the same way, and
+neither kind opens what the other does.
+
 ## What a token can do
 
 With `Authorization: Bearer <token>` a program may make exactly these requests:
@@ -26,8 +30,8 @@ redirect, since a program sends it. The one exception is a machine's heartbeat
 token is refused there too.
 
 The check lives in the auth middleware (`require_auth` in `baton/web.py`), before
-any route runs, so a new route is closed to read tokens unless it is added to
-`READ_ONLY_PATHS` in `baton/api_tokens.py`. `tests/test_gn205_api_tokens.py`
+any route runs, so a new route is closed to every token unless `scopes_for` in
+`baton/api_tokens.py` opens it (`READ_ONLY_PATHS` for read tokens). `tests/test_gn205_api_tokens.py`
 walks every registered route to prove it.
 
 ## `GET /api/tasks` (GN-209, 2026-12-10)
@@ -75,7 +79,7 @@ waiting on me".
 
 ## How it is stored
 
-- The raw token (`baton_ro_` + 32 random bytes) is shown **once** on /machines.
+- The raw token (`baton_ro_` + 32 random bytes) is shown **once** on `/settings`.
   Huo stores only its SHA-256 hash in `baton.sqlite3` (table `api_tokens`), like
   machine tokens. It is never `BATON_ACCESS_KEY` and never a session cookie.
 - The `baton_ro_` prefix makes a leaked token easy to recognise.
@@ -84,7 +88,7 @@ waiting on me".
 
 ## Create, list, revoke
 
-On **Machines → Read-only API tokens**: give it a name and press *Create token*;
+On **Settings → Access and security → Read-only API tokens**: give it a name and press *Create token*;
 copy the token straight away. The list shows each token's name, when it was
 created and last used, and a *Revoke* button; a revoked token stops working at
 once. Only the signed-in owner can do this (session cookie + CSRF); a read token

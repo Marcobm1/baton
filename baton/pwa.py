@@ -1,4 +1,4 @@
-"""Pieces of the installed app (GN-118): the offline page and the Android share target.
+"""Pieces of the installed app (GN-118): the offline page and what other apps share (HX-85).
 
 Standard library only. See docs/offline-and-share.md.
 """
@@ -21,6 +21,22 @@ FALLBACK_TITLE = 80       # a title made from the first line of a shared text
 def _clean(value: str) -> str:
     """Drop NUL and other control characters (keep tabs and line breaks)."""
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", value or "").strip()
+
+
+# HX-85: what the share sheet offers Huo for. Chrome lists the app only for these; what the
+# composer cannot take it says there, file by file.
+SHARED_TYPES = ["image/*", "video/*", "audio/*", "text/*", "application/*",
+                ".md", ".log", ".csv", ".json", ".yaml", ".yml", ".toml", ".py", ".js", ".ts", ".ipynb"]
+
+
+def shared_words(title: str, text: str, url: str) -> str:
+    """What another app shared, as he would have written it in the chat: the title, the text and the
+    address, each once."""
+    said: list[str] = []
+    for part in (_clean(title), _clean(text), _clean(url)):
+        if part and not any(part in one for one in said):
+            said.append(part)
+    return "\n\n".join(said)
 
 
 def shared_draft(title: str, text: str, url: str) -> tuple[str, str]:
@@ -130,8 +146,9 @@ def offline_document(t: dict, title: str, lang: str) -> str:
 
 
 SERVICE_WORKER = """\
-// Huo service worker (GN-118). It has one job: when opening a page fails because Huo
-// cannot be reached, show a "Can't reach Huo" page instead of the browser's error.
+// Huo service worker (GN-118). When opening a page fails because Huo cannot be reached, it
+// shows a "Can't reach Huo" page instead of the browser's error. HX-85: what another app
+// shares comes here first, waits in memory, and the chat's page asks for it.
 // It never stores a page, an API answer or a file: no Cache API, no offline copy of
 // anything that belongs to the owner. Everything else goes straight to the network.
 const OFFLINE_PAGE = __PAGE__;
@@ -163,8 +180,36 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// HX-85: a share is a POST that the browser sends by itself, with no token of Huo's, so it never
+// gets to Huo: the page takes it from here and sends it as anything else he attaches. One at a
+// time, and only while this worker lives (a few minutes; signing in fits in them).
+let shared = null;
+async function receive(event) {
+  let end = () => {};
+  event.waitUntil(new Promise((resolve) => { end = resolve; setTimeout(resolve, 240000); }));
+  try {
+    const form = await event.request.formData();
+    const words = (name) => String(form.get(name) || "").slice(0, 100000);
+    if (shared) shared.end();
+    shared = { title: words("title"), text: words("text"), url: words("url"),
+      files: form.getAll("files").filter((one) => one instanceof File && one.size), end };
+  } catch (error) { end(); }       // the page says that nothing came
+  return Response.redirect("/chat?shared=1", 303);
+}
+self.addEventListener("message", (event) => {
+  if (!event.data || event.data.type !== "huo-shared" || !event.ports[0]) return;
+  const { end, ...rest } = shared || { end() {} };
+  event.ports[0].postMessage(shared ? rest : null);
+  shared = null;
+  end();
+});
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
+  if (request.mode === "navigate" && request.method === "POST" && new URL(request.url).pathname === "/share") {
+    event.respondWith(receive(event));
+    return;
+  }
   if (request.mode !== "navigate" || request.method !== "GET") return;   // pages only
   event.respondWith(
     fetch(request).then(

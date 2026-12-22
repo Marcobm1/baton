@@ -23,6 +23,10 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
       if (mine !== turn) return;
       state = got;
       draw();
+      // HX-65: the agent changed the branch by itself: the rest of the page says it too.
+      const option = [...document.querySelectorAll("[data-oc-folder] option")].find(each => each.value === key);
+      if (got.branch && option && (option.dataset.branch || "") !== got.branch)
+        document.dispatchEvent(new CustomEvent("huo:branch", {detail: {folder: key, branch: got.branch}}));
       // An action of another visit, or of the phone, is still running.
       if (got.doing && !working) timer = setTimeout(() => { look(); changed(); }, 2000);
       else if (got.origin && Date.now() - (fetched.get(key) || 0) > FETCH_EVERY) {
@@ -38,9 +42,13 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
   function draw(step = state?.doing) {
     box.hidden = !state?.git;
     if (box.hidden) return;
-    const name = make("span", "wb-branch-name", state.branch || t("git_detached"));
-    name.title = state.branch;
-    where.replaceChildren(window.HuoIcon.el("branch"), name);
+    const name = make("button", "wb-branch-pick");
+    name.type = "button";
+    name.title = t("cmd_branch");
+    name.setAttribute("aria-haspopup", "dialog");
+    name.append(window.HuoIcon.el("branch"), make("span", "wb-branch-name", state.branch || t("git_detached")), window.HuoIcon.el("down"));
+    name.addEventListener("click", () => window.HuoBranches.open(name));
+    where.replaceChildren(name);
     for (const [n, sign, text] of [[state.ahead, "↑", "git_ahead"], [state.behind, "↓", "git_behind"]]) {
       if (!n) continue;
       const count = make("span", "wb-count", sign + n);
@@ -55,6 +63,11 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
       link.rel = "noopener noreferrer";
       link.prepend(window.HuoIcon.el("pr"));
       link.setAttribute("aria-label", t("git_view", {n: state.pull.number}));
+      link.addEventListener("click", event => {              // HX-66: here, with Ctrl on GitHub
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        window.HuoPanel.open("pulls", {pull: state.repo + "/" + state.pull.number});
+      });
       where.append(link);
     }
     if (step) {
@@ -64,7 +77,8 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
       return;
     }
     if (!state.next) {
-      side.replaceChildren(...(state.why === "clean" ? [] : [make("span", "wb-doing", t("git_why_" + state.why))]));
+      side.classList.remove("is-split");
+      side.replaceChildren(...(state.why === "clean" ? home() : [make("span", "wb-doing", t("git_why_" + state.why))]));
       return;
     }
     const main = make("button", "btn small wb-git-main", label(state.next));
@@ -74,6 +88,17 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     const rest = ORDER.filter(a => state.can.includes(a) && a !== state.next);
     side.replaceChildren(main, ...(rest.length ? [menu(rest)] : []));
     side.classList.toggle("is-split", rest.length > 0);
+  }
+
+  // HX-68: a project that is only on this computer, with everything in commits, can go to GitHub.
+  function home() {
+    const key = folder();
+    if (state.origin || !/^_local\/[^@]+$/.test(key)) return [];
+    const go = make("button", "btn small wb-git-main", t("publish"));
+    go.type = "button";
+    go.prepend(window.HuoIcon.el("publish"));
+    go.addEventListener("click", () => window.HuoProjects.open("publish", {key, from: go}));
+    return [go];
   }
 
   function menu(actions) {
@@ -230,5 +255,6 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
     if (data.more) files.append(make("p", "muted small", t("more", {n: data.more})));
     sync();
   }
-  return {look};
+  // HX-65: "commit them first", from the list of branches.
+  return {look, async commit() { await look(); if (state?.can?.includes("commit")) start("commit", side.querySelector("button") || box); }};
 }

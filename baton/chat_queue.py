@@ -55,7 +55,8 @@ class PromptQueue:
         with self.cond:
             return {
                 "items": [{"id": q["id"], "text": q["note"], "attachments": q["attachments"],
-                           "step": q.get("flags", {}).get("step", "")} for q in self.queue],
+                           "step": q.get("flags", {}).get("step", ""),
+                           **({"by": q["flags"]["by"]} if q.get("flags", {}).get("by") else {})} for q in self.queue],
                 "held": self.queue_held and bool(self.queue),
             }
 
@@ -118,13 +119,8 @@ class PromptQueue:
                 raise QueueError("ag_err_queue_gone")
             if not self.alive:
                 raise QueueError("ag_err_closed")
-            running = self.busy
-            if not running:
-                # A held queue and no turn running: start one with this item.
-                self.queue.remove(item)
-                self.queue_held = False
-                self.busy = True
-        if not running:
+            started = self._start_with(item)
+        if started:
             self._queue_changed()
             self._deliver(item)
             return "started"
@@ -136,9 +132,27 @@ class PromptQueue:
             self._queue_changed()
             return "steered"
         with self.cond:
-            self._send_next = item_id
+            if item not in self.queue:
+                raise QueueError("ag_err_queue_gone")
+            # The turn may have ended since (he pressed Stop and then this): nobody would read `_send_next`.
+            started = self._start_with(item)
+            if not started:
+                self._send_next = item_id
+        if started:
+            self._queue_changed()
+            self._deliver(item)
+            return "started"
         self._interrupt()
         return "interrupting"
+
+    def _start_with(self, item: dict) -> bool:
+        """With no turn running, take this one out for a new turn (call with `cond` held)."""
+        if self.busy:
+            return False
+        self.queue.remove(item)
+        self.queue_held = False
+        self.busy = True
+        return True
 
     def queue_steer(self, item_id: str) -> bool:
         """HX-60: give a waiting message to the running turn, if its agent takes one without being
@@ -242,7 +256,11 @@ class PromptQueue:
                 from_goal = None
             if item is None:
                 item = from_goal
-            if item is None and not checking:
+            due = getattr(self, "_compact_due", None)
+            compacts = item is None and not checking and not self.queue and due is not None and due()
+            if compacts:
+                self._compact_begin()       # HX-76: `busy` stays set, so the page follows it
+            elif item is None and not checking:
                 self.busy = False
             self.cond.notify_all()
         if self.queue or (item is not None and item is not from_goal):
@@ -251,6 +269,8 @@ class PromptQueue:
             threading.Thread(target=self._goal_check_then_finish, name="goal-check", daemon=True).start()
         elif item is not None:
             self._deliver(item)
+        elif compacts:
+            self._compact_go()
 
     def _deliver(self, item: dict) -> None:
         """Start a turn with a queued item. `busy` is already set."""

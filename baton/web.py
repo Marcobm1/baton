@@ -21,6 +21,7 @@ import logging
 import mimetypes
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -34,11 +35,12 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
+from .devices import Devices
 from .docker_watch import DockerWatch
 from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
@@ -50,7 +52,6 @@ from .auth import (
     LoginRateLimiter,
     SessionGeneration,
     push_seal,
-    read_session_token,
     renew_session_token,
     safe_next_path,
     stable_token,
@@ -69,10 +70,13 @@ from .machines import MachineStore
 from .models import LocalModels
 from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
+from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
+from .reach import Reach
 from .routes import AppContext, register_routes
+from .routes import pull_watch as pull_watch_routes
 from .routes import agent_tools as agent_tools_routes
-from .routes import learn_session as learn_session_routes
+from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
 from .routes import workers as workers_routes
@@ -132,7 +136,7 @@ def _static_version() -> str:
     return _STATIC_V
 
 HERE = Path(__file__).parent
-_md = MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table")
+_md = maths.enable(MarkdownIt("commonmark", {"html": False, "linkify": False}).enable("table"))
 _relative_link = re.compile(r"\]\((?![a-zA-Z][a-zA-Z0-9+.-]*:|#|/)([^)\s]+)\)")
 
 
@@ -196,6 +200,7 @@ def next_in_chain(store: TaskStore, task):
 
 def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     settings = settings or Settings.from_env()
+    settings.lang = own_settings.get(settings.data_dir, "language") or settings.lang      # HX-75: chosen on /settings
     hub = Hub(settings)
     scheduler = Scheduler(
         settings.data_dir, settings.ping_claude_minutes,
@@ -220,9 +225,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                          on_resolved=notifier.notify_alert_resolved, app_name=settings.title)
     docker_watch = DockerWatch(alerts, lang=settings.lang, app_name=settings.title,
                                enabled=settings.docker_watch)
-    guard_watch = GuardWatch(alerts, settings.data_dir, roots=lambda: default_roots(settings),
+    guard_watch = GuardWatch(alerts, settings.data_dir, roots=lambda: [*default_roots(settings), *projects.paths(settings)],
                              lang=settings.lang, app_name=settings.title, enabled=settings.guard_watch,
-                             lines=lambda: lines.watch(agent_guard.find_repos(default_roots(settings))))
+                             lines=lambda: lines.watch(agent_guard.find_repos([*default_roots(settings), *projects.paths(settings)])))
     # GN-235: what is new in a repository and would make git run a program.
     lines = GitLines(settings.data_dir, tell=guard_watch.config_added, confined=lambda: [
         Path(c.folder) for c in agent_chats.open_chats() if getattr(c, "isolated", False)])
@@ -360,7 +365,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         folders=lambda: {"folder:" + work_folder_slug(name): Path(raw).expanduser()
                          for name, raw in settings.work_folders},
     )
+    runner.repos.added = lambda: projects.clones(settings)       # HX-68
     runner.add_update_guard(terminals.in_use)     # HX-23: an update ends them
+    runner.add_update_guard(agent_chats.working)  # HX-76: and a turn under way in a chat
     runner.git_lines = lines                # GN-235
     worktree_cleanup = WorktreeCleanup(store, runner.repos, list(runner.folders().values()))
     runner.inbox_sandbox.image = settings.agents_sandbox_image   # GN-207
@@ -476,6 +483,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     policy_bridge.recover()
     orchestration.recover_stops()
     updater = SelfUpdate(HERE.resolve().parent, runner, settings.self_update, restart)
+    updater.at_work = agent_chats.working        # HX-76: one that began during the tests gets a moment to end
     update_requested = asyncio.Event()
 
     templates = Jinja2Templates(directory=HERE / "templates")
@@ -493,9 +501,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     notifier.push = WebPush(settings.data_dir, lambda: push_seal(settings.access_key, session_generation.value))
     notifier.chat_title = lambda thread_id: chat_history.titles([thread_id]).get(thread_id, "")
     agent_chats.on_permission_unseen = notifier.notify_unseen
-    # GN-205: Bearer tokens that may only GET the four status endpoints.
+    # GN-205, HX-78: Bearer tokens that may only GET the status endpoints, or only use the conversations.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = strings(settings.lang, settings.title)
+    devices = Devices(settings.data_dir)
+    devices.on_end = notifier.push.end_session
 
     templates.env.globals.update(
         t=t, title=settings.title, version=__version__, lang=settings.lang, csrf=csrf_token,
@@ -506,6 +516,23 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # phones, which cache hard) never keep an old copy after an update.
         css_v=_static_version(),
     )
+
+    def agent_words() -> dict[str, str]:
+        return {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+
+    def speak(lang: str) -> None:
+        """Change the language of everything that is running (HX-75). The words are replaced in the same
+        dictionaries, so whoever holds one speaks the new language from its next sentence."""
+        settings.lang = lang
+        t.update(strings(lang, settings.title))
+        templates.env.globals["lang"] = lang
+        templates.env.globals["agent_strings"].update(agent_words())
+        for part in (notifier, docker_watch, guard_watch, telegram_approvals, task_inbox):
+            if part is not None and hasattr(part, "lang"):
+                part.lang = lang
+            if part is not None and isinstance(getattr(part, "t", None), dict):
+                part.t.update(strings(lang, settings.title))
+
     templates.env.filters["md"] = _render_md
     templates.env.filters["repo_md"] = _render_repo_md
     templates.env.filters["dur"] = _duration
@@ -531,6 +558,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
+    shortcuts = keys.Keys(settings.data_dir)                               # HX-81
+    templates.env.globals["keys_now"] = shortcuts.page
     templates.env.globals["once"] = lambda: secrets.token_urlsafe(16)      # GN-238: the mark of a page's form
     # TL-03: the build this process serves, <commit7>-<css_v>. Pages carry it in
     # <meta name="huo-build"> and every answer in X-Huo-Build, so a page left open
@@ -551,8 +580,6 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             state._needs_you_waiting = waiting
         return waiting
 
-    needs_labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
-
     def _requests_for(ctx) -> list:
         """AO-08, HX-12: what waits on him in the chats, read once per request like the tasks."""
         req = ctx.get("request")
@@ -561,7 +588,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if cached is not None:
             return cached
         # HX-12: a chat's approval or question runs out, so it goes first.
-        items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, needs_labels)
+        labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
+        items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, labels)
                  + worker_requests.needs_items(settings.data_dir, t["wreq_needs"]))
         if state is not None:
             state._needs_you_requests = items
@@ -600,7 +628,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return agent_prefs.load(settings.data_dir)
 
     templates.env.globals["agents_off"] = lambda: prefs()["off"]
-    templates.env.globals["agent_strings"] = {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+    templates.env.globals["agent_strings"] = agent_words()
     finders = {"claude-code": lambda: find_claude(), "codex": lambda: find_codex(),
                "gemini": lambda: find_agy(), "opencode": lambda: find_opencode()}
     agent_versions = AgentUpdates(settings.data_dir, finders, admission=runner.queue_admission)
@@ -618,6 +646,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ctx = AppContext(
         settings=settings,
         hub=hub,
+        pulls=Pulls(hub),
         scheduler=scheduler,
         store=store,
         models=models,
@@ -647,6 +676,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         update_requested=update_requested,
         templates=templates,
         t=t,
+        speak=speak,
+        devices=devices,
+        reach=Reach(settings.public_url, 0),
+        shortcuts=shortcuts,
         csrf_token=csrf_token,
         login_csrf=login_csrf,
         access_key=access_key,
@@ -654,6 +687,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         login_limiter=LoginRateLimiter(),
         sessions=session_generation,
         api_tokens=read_tokens,
+        outside=outside.Outside(settings.data_dir),
         learning=learning,
         learn_corrector=learn_corrector,
         learn_helper=learn_helper,
@@ -676,6 +710,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         find_codex_fn=finders["codex"],
         refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
+    # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.
+    ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
+    ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
+    runner.add_update_guard(ctx.clones.running)
+    # HX-76: what each chat is in the middle of, to go on with it after a restart.
+    keeper = ctx.chat_keeper = agent_chats.keeper = chat_kept.Keeper(ctx)
+    agent_chats.compact_at = lambda: int({"never": "0"}.get(own := own_settings.get(settings.data_dir, "chat_compact"), own))
+    agent_chats.chat_hint = lambda: chat_visuals.hint(settings.data_dir)       # HX-63
     agent_versions.blocked = lambda agent: agent_tools_routes.at_work(ctx, agent)
     agent_versions.prepare = agent_chats.let_go
     agent_versions.updated = lambda agent, ran: agent_tools_routes.changed(ctx, agent, ran)
@@ -717,7 +759,13 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
 
     pruned = {"at": -86400.0}
 
+    ticking = threading.Lock()
+
     def _quota_tick():
+        with ticking:       # one at a time: a slow one is over before the next begins
+            _minute()
+
+    def _minute():
         # Once a minute. Each step runs on its own: a failed usage refresh must
         # not skip the scheduler or the Town Hall schedules, and it is logged.
         steps.run("map tasks", _dispatch_map_tasks)
@@ -741,6 +789,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
+        steps.run("followed pull requests", lambda: pull_watch_routes.tick(ctx))       # HX-67
+        steps.run("projects that follow GitHub", lambda: chat_projects_routes.tick(ctx))
         steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
         # those cards fresh even when nobody has the page open (every 5 minutes).
@@ -781,12 +831,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(_app):
         await asyncio.to_thread(chat_copies.sweep, settings.data_dir)       # HX-39
+        await asyncio.to_thread(lambda: project_sources.sweep([r["path"] for r in projects.roots(settings)]))
         ctx.loop = asyncio.get_running_loop()        # AO-08: chat turns and Telegram reach the routes
         await asyncio.to_thread(thermal_check)
         await asyncio.to_thread(runner.dispatch)   # the queue left by the last run
         if telegram_approvals is not None:
             telegram_approvals.start()               # idle until a reminder carries buttons
         keep_awake.start()                           # holds nothing while the switch is off
+        keeper.start()                               # HX-76: first, the chats the last stop cut
         stopping = asyncio.Event()
         monitor = asyncio.create_task(thermal_loop(stopping))
         # Background loop keeps token usage and quota cards fresh without blocking pages.
@@ -807,6 +859,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                     loop.call_soon_threadsafe(update_requested.set)
 
             townhall_svc.on_session_end = townhall_ended
+            keeper.on_quiet = townhall_ended             # HX-76: nor does it wait five minutes after a chat
             update_task = asyncio.create_task(update_loop())
         try:
             yield
@@ -819,8 +872,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if telegram_approvals is not None:
             await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
+        await asyncio.to_thread(ctx.clones.close_all)    # a clone half made goes
         await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
         await asyncio.to_thread(web_views.close_all)     # nor the browser behind the web view
+        await asyncio.to_thread(keeper.closing)          # HX-76: what each was in the middle of, before they end
         await asyncio.to_thread(agent_chats.close_all)   # no OpenCode left behind
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)
@@ -896,21 +951,23 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
         if path == "/api/machines/heartbeat" and request.method == "POST":
             return await call_next(request)
-        # GN-205: anything else that carries a Bearer token is judged by the read-only
-        # API tokens alone: GET on the four status endpoints, and 401 for every other
-        # request (public pages included, never the login redirect: it is a program).
+        # GN-205: anything else that carries a Bearer token is judged by the API tokens
+        # alone: GET on the status endpoints, or the conversations for another agent (HX-78),
+        # each with its own kind of token, and 401 for every other request (public pages
+        # included, never the login redirect: it is a program).
         bearer_scheme, _, bearer = request.headers.get("authorization", "").partition(" ")
         if bearer_scheme.lower() == "bearer":
-            if api_tokens.allows(request.method, path) and await asyncio.to_thread(
-                    read_tokens.verify, bearer.strip()):
+            scopes = api_tokens.scopes_for(request.method, path)
+            if scopes and await asyncio.to_thread(read_tokens.verify, bearer.strip(), scopes):
                 return await call_next(request)
             return JSONResponse({"detail": "Authentication required."}, status_code=401)
         if (path in ("/healthz", "/manifest.webmanifest", "/sw.js") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):
             return await call_next(request)
         if path == "/login" and request.method in ("GET", "HEAD", "POST"):
             return await call_next(request)
-        session = read_session_token(request.cookies.get(COOKIE_NAME), access_key,
-                                     generation=session_generation.value)
+        if path == "/pair" and request.method in ("GET", "HEAD", "POST"):        # HX-77: it asks for a code of its own
+            return await call_next(request)
+        session = ctx.read_session(request)
         if session is not None:
             response = await call_next(request)
             # TL-06: a used cookie with under 15 days left gets a fresh one (same

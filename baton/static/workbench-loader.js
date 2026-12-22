@@ -32,7 +32,7 @@
   button.addEventListener("click", () => isOpen() ? panel.close() : open());
   backdrop?.addEventListener("click", () => panel?.close(true));
   document.addEventListener("keydown", event => {
-    if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.code !== "KeyB") return;
+    if (!window.HuoKey.is(event, "side")) return;
     event.preventDefault();
     if (isOpen()) panel.close(true); else open();
   });
@@ -75,7 +75,24 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) changed(400); });
   changed(300);
   try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
-  window.HuoPanel = {open};
+  // HX-81: the tab in front, from the keyboard: close it, bring the last one back, the whole width.
+  window.HuoPanel = {open, can: what => isOpen() && !!panel && (what === "tab_back" ? panel.closed.length > 0 : what === "tab_close" ? !!panel.active : true),
+    act: what => { if (what === "tab_close") panel.drop(panel.active); else if (what === "tab_back") panel.pick(panel.closed.pop()); else panel.maximize(); }};
+
+  // HX-65: the branches, from any button marked for it. Their file loads the first time.
+  // Asked from the keyboard or "/", the button may be folded: it opens at one that is seen.
+  const seen = at => at.getClientRects().length > 0;
+  window.HuoBranches = {open(from, more) {
+    if (!seen(from)) from = [...document.querySelectorAll("[data-branches], [data-chat-options]")].find(seen) || from;
+    return import(url.replace("workbench.js", "branches.js")).then(list => list.open(from, {folder: where(), ...more})).catch(error => {
+      console.warn("Branches failed to load:", error?.name);
+      window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
+    });
+  }};
+  document.addEventListener("click", event => {
+    const press = event.target.closest?.("[data-branches]");
+    if (press) window.HuoBranches.open(press);
+  });
 
   // HX-23: Ctrl+J opens the terminals under the chat, or in the panel when there is no room.
   const terminal = document.querySelector("[data-terminal-toggle]"), drawer = document.querySelector("[data-terminal-drawer]");
@@ -121,7 +138,7 @@
   };
   terminal.addEventListener("click", () => terminals());
   document.addEventListener("keydown", event => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.code !== "KeyJ") return;
+    if (!window.HuoKey.is(event, "terminal")) return;
     event.preventDefault();
     terminals();
   });

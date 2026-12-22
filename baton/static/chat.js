@@ -32,6 +32,7 @@
   var mkEl = BC.el, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var attachCopyButton = BC.attachCopyButton, createAssistantBubble = BC.createAssistantBubble;
   var scroller = BC.createScroller(scrollBtn, scrollEl);
+  document.addEventListener("huo:grew", function () { scroller.follow(false); });      // HX-63: a visual got its height
   // What is typed here survives a reload and follows the conversation (GN-107).
   var drafts = window.BatonDrafts ? window.BatonDrafts.field(text, { before: form }) : { switchTo: function () {}, rekey: function () {}, drop: function () {} };
   function draftKey(id) { return "chat:local:" + (id || "new"); }
@@ -53,7 +54,7 @@
   var lastOutcome = "ok";          // how the last reply ended: ok | stopped | failed
   var QUEUE_MAX = 10;
   var queueBox = root.querySelector("[data-queue]");
-  function hasDraft() { return !!(text.value.trim() || attachments.list().length || attachments.docs().length); }
+  function hasDraft() { return !!(attachments.words(text.value.trim()) || attachments.list().length || attachments.docs().length); }
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
   }
@@ -112,7 +113,7 @@
   }
   // The message as ask() would send it: the documents' text goes inside it.
   function draftItem() {
-    var content = text.value.trim(), imgs = attachments.list(), docs = attachments.docs();
+    var content = attachments.words(text.value.trim()), imgs = attachments.list(), docs = attachments.docs();
     if ((!content && !imgs.length && !docs.length) || attachments.busy()) return null;
     var full = [content].concat(docs.map(BC.documentBlock)).filter(Boolean).join("\n\n");
     if (full.length > 190000) { setStatus(T.doc_too_much); return null; }
@@ -292,7 +293,7 @@
       return;
     }
     var approx = Math.round(
-      (currentSystemPrompt().length + notes.block().length + messages.reduce(function (acc, m) {
+      (currentSystemPrompt().length + notes.block().length + sinceFresh().reduce(function (acc, m) {
         return acc + (m.content || "").length + (m.reasoning || "").length;
       }, 0)) / 4
     );
@@ -397,9 +398,11 @@
     history.replaceState(null, "", "/chat?agent=local&thread=" + encodeURIComponent(threadId));
     scroller.follow(true);
     document.dispatchEvent(new CustomEvent("huo:thread", { detail: { id: threadId } }));      // chat-find.js
+    if (window.HuoOutbox) window.HuoOutbox.here(draftKey(threadId), ask);
   }
 
   function startNew() {
+    if (window.HuoOutbox) window.HuoOutbox.leave();
     clearQueue();
     abortActive();
     threadId = "";
@@ -517,11 +520,11 @@
     // A line the model wrote as a proposed note becomes a card, not text.
     if (m.trace) BC.renderLoop(b, m.trace, T);
     var parts = notes.split(m.content || "");
-    BC.drawMd(b.body, parts.text);
+    var streaming = m.meta === T.thinking || m.meta === T.writing || m.meta === T.lh_running_tools || m.meta === T.lh_waiting_perm;
+    BC.drawMd(b.body, parts.text, streaming);
     notes.renderProposals(b.body, parts.proposals);
     b.metaText.textContent = m.meta || "";
     b.meta.querySelectorAll("button").forEach(function (btn) { btn.remove(); });
-    var streaming = m.meta === T.thinking || m.meta === T.writing || m.meta === T.lh_running_tools || m.meta === T.lh_waiting_perm;
     if (!streaming && m.content) {
       attachCopyButton(b.meta, function () { return m.content; }, T);
       BC.attachQuoteButton(b.meta, function () { return m.content; }, T);
@@ -542,8 +545,9 @@
   }
 
   function renderAll() {
-    log.querySelectorAll(".msg").forEach(function (el) { el.remove(); });
+    log.querySelectorAll(".msg, .fresh-line").forEach(function (el) { el.remove(); });
     messages.forEach(function (m, idx) {
+      if (m.role === "system") { if (m.meta === "fresh" && window.HuoFresh) window.HuoFresh.mark(); return; }
       var el = bubble(m.role, idx);
       if (m.role === "assistant") {
         if ((m.tools && m.tools.length) || (m.notices && m.notices.length)) {
@@ -560,6 +564,7 @@
         if (shown.text) {
           var p = document.createElement("span");
           p.textContent = shown.text;
+          BC.foldNotes(p, shown.text);
           el.querySelector(".msg-body").appendChild(p);
           BC.foldLong(el.querySelector(".msg-body"), shown.text, T);
         }
@@ -622,6 +627,7 @@
       });
   }
   function setBusy(on) {
+    document.dispatchEvent(new CustomEvent("huo:busy", { detail: !!on }));         // HX-82
     syncSend();
     modelSel.disabled = on;
     harnessRadios.forEach(function (r) { r.disabled = on; });
@@ -630,11 +636,16 @@
     showState();
   }
 
+  // HX-83: what the model gets of the conversation: what was said since he started over in it.
+  function sinceFresh() {
+    for (var i = messages.length - 1; i >= 0; i--) if (messages[i].meta === "fresh" && messages[i].role === "system") return messages.slice(i + 1);
+    return messages;
+  }
   function buildPayloadMessages() {
     var out = [];
     var sys = [currentSystemPrompt(), notes.block()].filter(Boolean).join("\n\n");
     if (sys) out.push({ role: "system", content: sys });
-    messages.forEach(function (x) {
+    sinceFresh().forEach(function (x) {
       if (x.role === "user" && x.images && x.images.length) {
         var parts = [];
         if (x.content) parts.push({ type: "text", text: x.content });
@@ -660,7 +671,7 @@
     activeRunId = "";
     setBusy(true);
     setStatus(T.thinking);
-    var timings = null, rounds = 1, failed = false, queued = false, done = false;
+    var timings = null, rounds = 1, gone = false, failed = false, queued = false, done = false;
 
     function splitForUser(said) {
       var sec = thinkTimer.stop();
@@ -816,7 +827,7 @@
       lastOutcome = "ok";
     } catch (e) {
       if (e.name === "AbortError") { m.meta = T.stopped; lastOutcome = "stopped"; }
-      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; }
+      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; gone = !!window.HuoOutbox && window.HuoOutbox.lost(e); }
       // A tool cut off by Stop or an error never finishes: do not save it as still running.
       (m.tools || []).forEach(function (t) {
         if (t && (t.status === "in_progress" || t.status === "pending")) {
@@ -838,6 +849,7 @@
         text.value = restoreOnFail;
         attachments.setDocs(sentDocs);
         autosize();
+        if (gone) setTimeout(function () { window.HuoOutbox.hold(draftKey(threadId), ask, attachments.docs().length); });          // HX-82
       }
       setBusy(false);
       if (window.HuoNotices) window.HuoNotices.away("done");       // HX-59
@@ -864,7 +876,7 @@
     busy = new AbortController();
     setBusy(true);
     setStatus(T.thinking);
-    var timings = null, failed = false, queued = false, done = false;
+    var timings = null, failed = false, queued = false, done = false, gone = false;
     try {
       var r = await fetch("/api/chat/" + encodeURIComponent(modelSel.value), {
         method: "POST", signal: busy.signal,
@@ -924,7 +936,7 @@
       lastOutcome = "ok";
     } catch (e) {
       if (e.name === "AbortError") { m.meta = T.stopped; lastOutcome = "stopped"; }
-      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; }
+      else { failed = true; m.meta = T.error + " " + e.message; lastOutcome = "failed"; gone = !!window.HuoOutbox && window.HuoOutbox.lost(e); }
     } finally {
       done = true;
       var finalS = thinkTimer.stop();
@@ -937,6 +949,7 @@
         text.value = restoreOnFail;
         attachments.setDocs(sentDocs);
         autosize();
+        if (gone) setTimeout(function () { window.HuoOutbox.hold(draftKey(threadId), ask, attachments.docs().length); });          // HX-82
       }
       setBusy(false);
       if (window.HuoNotices) window.HuoNotices.away("done");       // HX-59
@@ -951,7 +964,7 @@
 
   async function ask() {
     if (window.HuoMore && window.HuoMore.holds()) return;
-    var content = text.value.trim();
+    var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs();
     if ((!content && !imgs.length && !docs.length) || busy || !ready() || attachments.busy()) return;
@@ -960,7 +973,14 @@
     var full = [content].concat(docs.map(BC.documentBlock)).filter(Boolean).join("\n\n");
     // One saved message holds 200,000 characters; past that the documents would be cut silently.
     if (full.length > 190000) { setStatus(T.doc_too_much); return; }
+    if (window.HuoFresh && window.HuoFresh.armed()) {
+      messages.push({ role: "system", content: "fresh", meta: "fresh" });
+      window.HuoFresh.done();
+      planView.set([]);
+      lastUsedTokens = 0;
+    }
     messages.push({ role: "user", content: full, images: imgs });
+    if (window.HuoOutbox) window.HuoOutbox.sent(draftKey(threadId));
     text.value = "";
     attachments.clear();
     autosize();
@@ -1133,7 +1153,7 @@
     syncHarnessUi();
   }
   // GN-168: a prompt link fills the box. It never sends and never touches the permission mode.
-  if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
+  if (window.HuoMore) window.HuoMore.linked(boot.active_thread ? {} : boot, T.linked_prompt_note);
   composer.sync();
   var modelTimer;
   function scheduleModels() {

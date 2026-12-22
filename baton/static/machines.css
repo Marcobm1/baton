@@ -101,7 +101,7 @@ html.js [data-save] { display: none; }
 .mach-drawer { scroll-margin-top: 5rem; } .mach-drawer > summary { display: flex; align-items: center; gap: .6rem 1rem; min-height: 48px; padding: .6rem 1.1rem; font: 500 var(--fs-base)/1.5 var(--sans); cursor: pointer; } .mach-drawer > summary:hover { background: var(--row-hover); }
 .mach-drawer > summary > :nth-child(2) { margin-left: auto; font-weight: 400; text-align: right; } .mach-drawer > :not(summary) { margin: 0; padding: .2rem 1.1rem 1.1rem; }
 @media (max-width: 899px) {
-  .set-row { padding: .85rem .9rem; } .set-row:not(.is-wide):has(.worktree-days, .set-control > .btn:not([data-save]), .set-state) { flex-wrap: wrap; } .set-row p.set-state { align-items: flex-start; max-width: none; text-align: left; }
+  .set-row { padding: .85rem .9rem; } .set-row:not(.is-wide):has(.worktree-days, .set-control > .btn:not([data-save]), .set-state, .set-control > select) { flex-wrap: wrap; } .set-control:has(> select) { flex: 1 1 100%; } .set-control > select { flex: 1; max-width: 20rem; } .set-row p.set-state { align-items: flex-start; max-width: none; text-align: left; }
   .set-row .btn, .set-switch, .worktree-days input { min-height: 44px; } .set-switch { min-width: 44px; } .set-control:has(.worktree-days) { flex: 1 1 100%; justify-content: space-between; } .worktree-days { min-height: 44px; } .worktree-days input { font-size: 16px; } .mach-drawer > summary { padding-inline: .9rem; }
 }
 /* HX-59: this device's own notices. */
@@ -109,3 +109,9 @@ html.js [data-save] { display: none; }
 .own-notices { flex-wrap: wrap; } .own-notices .set-text { flex: 1 1 18rem; }
 .own-notices ul { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; } .own-notices ul[hidden] { display: none; }
 .own-notices li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
+/* HX-75: the last 24 hours of a computer (_charts.html), here and on /settings. */
+.day-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1rem 1.5rem; margin-top: .7rem; } .day-charts.is-small { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem .9rem; margin: .2rem 0 .8rem; }
+.day-chart { min-width: 0; margin: 0; } .day-chart figcaption { display: flex; align-items: baseline; gap: .5rem; margin-bottom: .3rem; font-size: var(--fs-sm); color: var(--muted); } .day-chart strong { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; } .day-chart figcaption > .muted { margin-left: auto; }
+.day-chart svg { display: block; width: 100%; height: 56px; overflow: visible; } .is-small .day-chart svg { height: 28px; } .day-chart path { fill: none; vector-effect: non-scaling-stroke; } .day-ground { stroke: var(--line); stroke-width: 1; } .day-line { stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
+.day-hours { display: flex; justify-content: space-between; margin-top: .4rem; }
+.day-title { margin: .9rem 0 .4rem; } .mach-ways { display: flex; gap: .3rem; }

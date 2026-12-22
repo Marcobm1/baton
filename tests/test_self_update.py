@@ -193,7 +193,7 @@ def test_update_retries_only_the_failed_tests_once(checkout, monkeypatch, tmp_pa
     from baton import web
     monkeypatch.setattr(web, "SelfUpdate", lambda *args: booted)
     app = create_app(Settings(data_dir=tmp_path, codex_home=tmp_path, lang="es"))
-    response = TestClient(app).get("/machines")
+    response = TestClient(app).get("/settings")
     assert response.status_code == 200
     card = response.text.split('id="self-update"', 1)[1].split("</details>", 1)[0]
     assert "Pruebas que pasaron en el segundo intento" in card
@@ -233,7 +233,7 @@ def test_update_button_csrf(tmp_path, monkeypatch, checkout):
     update.repo = "owner/baton"
     monkeypatch.setattr(web, "Runner", lambda *args, **kwargs: update.runner)
     with TestClient(create_app(Settings(data_dir=tmp_path, codex_home=tmp_path, lang="es"))) as client:
-        html = client.get("/machines").text
+        html = client.get("/settings").text
         assert "Actualizar ahora" in html and update.running[:12] in html
         assert checked.wait(5)
         checked.clear()
@@ -247,7 +247,7 @@ def test_update_button_csrf(tmp_path, monkeypatch, checkout):
         assert client.post("/self-update", data={"csrf": token},
                            headers={"origin": "https://example.org"}).status_code == 403
         resp = client.post("/self-update", data={"csrf": token}, follow_redirects=False)
-        assert resp.status_code == 303 and resp.headers["location"] == "/machines#self-update"
+        assert resp.status_code == 303 and resp.headers["location"] == "/settings#self-update"
         assert checked.wait(5)
     assert update.check.call_count >= 2
 

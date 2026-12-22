@@ -117,6 +117,7 @@ const panel = {
       const path = id.slice(5);
       return {title: path.split("/").pop(), icon: "file", hint: path, mount: body => fileView(body, path)};
     }
+    if (id.startsWith("visual:")) return window.HuoVisual?.tab(id.slice(7));       // HX-63: one of this conversation
     return surfaces.get(id);
   },
   width(px) {
@@ -271,7 +272,7 @@ const panel = {
   // The conversation, its folder or its files changed.
   refresh(moved) {
     if (moved) {
-      this.tabs.filter(id => id.startsWith("file:")).forEach(id => {
+      this.tabs.filter(id => /^(?:file|visual):/.test(id)).forEach(id => {
         this.live.get(id)?.box.remove();
         this.live.delete(id);
         this.tabs.splice(this.tabs.indexOf(id), 1);
@@ -319,6 +320,7 @@ function commentOn(picked) {
   const box = picked[0].closest(".wb-code"), {path, side} = picked[0]._line, after = picked.at(-1).closest(".wb-row");
   lastPicked = picked[0];
   if (after.nextElementSibling?.classList.contains("wb-comment")) { after.nextElementSibling.querySelector("textarea").focus(); return; }
+  const own = box._comment;                              // HX-66: on a pull request it goes there, not to his message
   const form = make("form", "wb-comment"), area = make("textarea"), where = make("span", "wb-comment-where");
   const less = iconButton("minus", t("comment_less"), () => { if (picked.length > 1) { picked.pop(); say(); } });
   const more = iconButton("plus", t("comment_more"), () => { const next = follow(picked.at(-1), 1); if (next) { picked.push(next); say(); } });
@@ -333,13 +335,14 @@ function commentOn(picked) {
   }
   area.rows = 2;
   area.placeholder = t("comment_ph");
-  const send = make("button", "btn small", t("comment_add")), stop = make("button", "btn ghost small", t("cancel"));
+  const send = make("button", "btn small", own ? own.add : t("comment_add")), stop = make("button", "btn ghost small", t("cancel"));
   stop.type = "button";
   const bar = make("div", "wb-comment-bar"), top = make("div", "wb-comment-top");
   top.append(where, less, more);
-  bar.append(stop, send);
+  bar.append(stop, ...(own ? [own.now(() => said(area.value.trim()))] : []), send);
   form.append(top, area, bar);
   const done = () => { form.remove(); mark(box, null); picked[0].focus(); };
+  const said = text => ({path, side, line: picked.at(-1)._line.line, start: picked[0]._line.line, text, done});
   stop.addEventListener("click", done);
   form.addEventListener("keydown", event => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); done(); }
@@ -347,13 +350,14 @@ function commentOn(picked) {
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
-    const said = area.value.trim();
-    if (!said) { area.focus(); return; }
+    const words = area.value.trim();
+    if (!words) { area.focus(); return; }
     form.remove();
     mark(box, null);
+    if (own) { own.keep(said(words)); return; }
     const quoted = picked.slice(0, 12).map(one => "> " + (picked.length > 1 ? one._line.text.replace(/\s+$/, "") : one._line.text.trim()).slice(0, 300));
     if (picked.length > 12) quoted.push("> …");
-    addToMessage("`" + path + ":" + lines() + (side === "-" ? " (" + t("deleted").toLowerCase() + ")" : "") + "`\n" + quoted.join("\n") + "\n\n" + said);
+    addToMessage("`" + path + ":" + lines() + (side === "-" ? " (" + t("deleted").toLowerCase() + ")" : "") + "`\n" + quoted.join("\n") + "\n\n" + words);
   });
   say();
   area.focus();
@@ -458,8 +462,8 @@ function toggle(name, label, on, change) {
   return button;
 }
 
-// One changed file: its name and counts, and its lines when it opens. `read` brings the lines.
-export function fileCard(file, {open, read, visit, keep}) {
+// One changed file: its name and counts, and its lines when it opens. `read` brings the lines; `drawn` adds to them (HX-66).
+export function fileCard(file, {open, read, visit, keep, drawn}) {
   const box = make("section", "wb-file"), head = make("div", "wb-file-head");
   const fold = make("button", "wb-fold");
   fold.type = "button";
@@ -478,8 +482,9 @@ export function fileCard(file, {open, read, visit, keep}) {
     try {
       const got = await read(file.path);
       if (inner.querySelector(".wb-comment textarea")?.value.trim()) return;
-      inner.replaceChildren(got.binary ? make("p", "wb-note", t("binary"))
-        : got.rows.length ? drawRows(got.rows, file.path) : make("p", "wb-note", t(got.only_spaces ? "only_spaces" : "empty_file")));
+      const code = !got.binary && got.rows.length ? drawRows(got.rows, file.path) : null;
+      inner.replaceChildren(code || make("p", "wb-note", got.note || t(got.binary ? "binary" : got.only_spaces ? "only_spaces" : "empty_file")));
+      if (code) drawn?.(code, file.path);
       if (got.cut) inner.append(make("p", "wb-note", t("cut")));
     } catch (error) { inner.replaceChildren(failure(error.message, fill)); }
   }
@@ -493,7 +498,7 @@ export function fileCard(file, {open, read, visit, keep}) {
     if (on) open.add(file.path); else open.delete(file.path);
     set(on);
   });
-  keep?.({reload: () => { if (open.has(file.path)) fill(); }});
+  keep?.({reload: () => { if (open.has(file.path)) fill(); }, set, head});
   set(open.has(file.path));
   return box;
 }
@@ -523,8 +528,8 @@ if (document.querySelector("[data-terminal-toggle]")) surface("terminal", {title
 let webAsked = "";
 surface("web", {title: t("web"), icon: "globe", mount(body) {
   let view = null, shown = false;
-  import(new URL("workbench-web.js" + here.search, here).href).then(({mount}) => {
-    view = mount(body, {make, iconButton, failure, ask, t, folder: panel.folder, sheet: () => panel.sheet(), close: () => panel.close()});
+  import(new URL("workbench-web.js" + here.search, here).href).then(async ({mount}) => {
+    view = await mount(body, {make, iconButton, failure, ask, t, folder: panel.folder, sheet: () => panel.sheet(), close: () => panel.close()});
     if (shown) view.show(webAsked);
     webAsked = "";
   }).catch(error => body.append(failure(t("failed"))) || console.warn("Web view failed to load:", error?.name));
@@ -585,14 +590,21 @@ surface("context", {title: t("context"), icon: "layers", mount(body) {
 
 // ---------------------------------------------------------------- Changes
 surface("changes", {title: t("changes"), icon: "diff", mount(body) {
-  const bar = make("div", "wb-bar"), list = make("div", "wb-list");
+  const bar = make("div", "wb-bar"), sub = make("div", "wb-sub"), list = make("div", "wb-list");
   const scope = make("select", "wb-scope");
   scope.setAttribute("aria-label", t("changes"));
-  const scopes = [["working", t("scope_working")], ["turn", t("scope_turn")], ["branch", t("scope_branch")]];
+  const scopes = [["working", t("scope_working")], ["turn", t("scope_turns")], ["branch", t("scope_branch")], ["commits", t("scope_commits")]];
   scope.append(...scopes.map(([value, name]) => new Option(name, value)));
   scope.value = saved("scope", "working");
   if (!scope.value) scope.value = "working";
-  const which = () => ({folder: panel.folder(), scope: scope.value, thread: window.HuoThread?.() || "", spaces: view.spaces});
+  // HX-65: what he chose in each one: a turn (0, the latest), a commit ("", their list) and the
+  // other side of the comparison (null, the main branch).
+  const chose = {turn: 0, commit: "", base: null, exact: false, pending: saved("pending", true)};
+  let turns = null, picking = false, of = "";
+  const which = () => ({folder: panel.folder(), scope: scope.value === "commits" ? "commit" : scope.value, thread: window.HuoThread?.() || "", spaces: view.spaces,
+    ...(scope.value === "turn" && chose.turn ? {at: chose.turn} : {}), ...(scope.value === "commits" ? {at: chose.commit} : {}),
+    ...(scope.value === "branch" ? {at: chose.base?.ref || "", exact: chose.exact, committed: !chose.pending} : {})});
+  const listing = () => scope.value === "commits" && !chose.commit || scope.value === "turn" && picking;
   const total = make("span", "wb-total");
   const open = new Set(), cards = new Map();
   let data = null, turn = 0;
@@ -602,37 +614,127 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     if (wide) data.files.slice(0, 40).forEach(f => open.add(f.path));
     draw();
   });
+  const again = () => { data = null; open.clear(); load(false); };
   const looks = iconButton("sliders", t("looks"), () => window.HuoMenu.open(looks, t("looks"), [
     {text: t("wrap"), icon: "wrap", on: view.wrap, run: () => { view.wrap = !view.wrap; save(WRAP, view.wrap); list.classList.toggle("no-wrap", !view.wrap); }},
     ...(panel.sheet() ? [] : [{text: t("split"), icon: "columns", on: view.split, run: () => { view.split = !view.split; save(SPLIT, view.split); draw(); }}]),
-    {text: t("no_spaces"), icon: "space", on: !view.spaces, run: () => { view.spaces = !view.spaces; save("spaces", view.spaces); data = null; load(false); }}]));
+    {text: t("no_spaces"), icon: "space", on: !view.spaces, run: () => { view.spaces = !view.spaces; save("spaces", view.spaces); data = null; load(false); }},
+    ...(scope.value === "branch" ? [null, {text: t("base_pending"), icon: "edit", on: chose.pending, run: () => { chose.pending = !chose.pending; save("pending", chose.pending); again(); }},
+      {text: t("base_exact"), icon: "columns", on: chose.exact, run: () => { chose.exact = !chose.exact; again(); }}] : [])]));
   looks.setAttribute("aria-haspopup", "menu");
   bar.append(scope, total, make("span", "wb-gap"), iconButton("reload", t("refresh"), () => load()), all, looks);
   const extra = make("div", "wb-actions");
-  let git = null;
   // HX-21: the Git button, in its own file; without it the changes are still read.
-  import(new URL("workbench-git.js" + here.search, here).href).then(({gitBar}) => {
-    git = gitBar(extra, {make, iconButton, ask, stats, t, folder: panel.folder, changed: () => load(false)});
-    git.look();
-  }).catch(error => console.warn("Git button failed to load:", error?.name));
-  body.append(bar, extra, list);
+  const git = import(new URL("workbench-git.js" + here.search, here).href).then(({gitBar}) => {
+    const made = gitBar(extra, {make, iconButton, ask, stats, t, folder: panel.folder, changed: () => load(false)});
+    made.look();
+    return made;
+  }).catch(error => { console.warn("Git button failed to load:", error?.name); });
+  let past = null;
+  const history = () => past ||= Promise.all(["workbench-history.js", "branches.js"].map(name => import(new URL(name + here.search, here).href)))
+    .then(([{lists}, {since}]) => lists({make, failure, ask, t, since, folder: panel.folder, thread: () => window.HuoThread?.() || "", commit: () => seen}))
+    .catch(error => { past = null; throw error; });
+  let seen = "";                                    // the commit he was reading, marked in the list
+  body.append(bar, extra, sub, list);
+  sub.hidden = true;
   list.classList.toggle("no-wrap", !view.wrap);
-  scope.addEventListener("change", () => { save("scope", scope.value); open.clear(); load(); });
+  function to(value, more = {}, look = true) {
+    Object.assign(chose, {turn: 0, commit: ""}, more);
+    scope.value = value;
+    save("scope", value);
+    picking = false;
+    data = null;
+    open.clear();
+    sub.hidden = true;
+    list.replaceChildren(make("p", "wb-note", "…"));
+    return look && load();
+  }
+  scope.addEventListener("change", () => to(scope.value));
 
   async function load(state = true) {
-    const mine = ++turn;
-    if (state) git?.look();
+    const mine = ++turn, chat = window.HuoThread?.() || "";
+    if (chat !== of) { of = chat; chose.turn = 0; picking = false; }          // a turn is of one conversation
+    if (state) git.then(made => made?.look());
     list.setAttribute("aria-busy", "true");
+    all.hidden = total.hidden = listing();
     try {
+      if (scope.value === "commits" || scope.value === "turn") {
+        const part = await history();
+        if (mine !== turn) return;
+        if (scope.value === "commits" && !chose.commit) {
+          sub.hidden = true;
+          await part.commits(list, sha => { seen = chose.commit = sha; again(); });
+          return;
+        }
+        if (scope.value === "turn") turns = await part.turns();
+        if (mine !== turn) return;
+        if (picking) { part.turnList(list, turns, chose.turn, one => { chose.turn = one.id; picking = false; again(); }); above(part); return; }
+      }
       const next = await ask("changes", which());
       if (mine !== turn) return;
       // The same answer keeps the page as he left it: open files, the scroll, a comment.
       if (JSON.stringify(next) !== JSON.stringify(data)) { data = next; cards.clear(); draw(); }
       else for (const card of cards.values()) card.reload?.();
+      above(past && await past);
       document.dispatchEvent(new CustomEvent("huo:changes", {detail: data}));
     } catch (error) {
-      if (mine === turn) { data = null; list.replaceChildren(failure(error.message, () => load())); }
+      if (mine !== turn) return;
+      data = null;
+      list.replaceChildren(failure(error.message, () => load()));
+      if (scope.value === "turn") above(past && await past.catch(() => null));        // silent: what failed is on the page already
     } finally { if (mine === turn) list.removeAttribute("aria-busy"); }
+  }
+  // HX-65: the line that says which turn, which commit or since when, and changes it.
+  function above(part) {
+    const kept = sub.contains(document.activeElement) ? document.activeElement.dataset.part : "";
+    const parts = {turn: turnLine, commits: commitLine, branch: baseLine}[scope.value]?.(part) || [];
+    sub.replaceChildren(...parts);
+    sub.hidden = !parts.length;
+    if (kept) sub.querySelector(`[data-part="${kept}"]:not(:disabled), button`)?.focus();
+  }
+  const piece = (node, name) => { node.dataset.part = name; return node; };
+  function chooser(icon, words, side, label, run) {
+    const button = piece(make("button", "wb-sub-pick"), "pick");
+    button.type = "button";
+    button.title = label;
+    button.append(window.HuoIcon.el(icon), make("span", "wb-sub-name", words), ...(side ? [make("span", "wb-past-at", side)] : []), window.HuoIcon.el("down"));
+    button.addEventListener("click", () => run(button));
+    return button;
+  }
+  function turnLine(part) {
+    const good = (turns || []).filter(one => one.saved), at = Math.max(0, chose.turn ? good.findIndex(one => one.id === chose.turn) : 0), one = good[at];
+    if (!turns?.length) return [];
+    const go = (name, label, to) => {
+      const button = piece(iconButton(name, label, () => { chose.turn = to.id; picking = false; again(); }), name);
+      button.disabled = !to || picking;
+      return button;
+    };
+    const pick = chooser("clock", one && !picking ? t("turn_n", {n: one.n}) + (one.text ? ": " + one.text : "") : t("turn_all"), "", t("turn_all"), () => { picking = !picking; again(); });
+    pick.setAttribute("aria-expanded", String(picking));
+    if (one) pick.title = part.when(one.at) + (one.text ? "\n" + one.text : "");
+    const back = one?.message && !picking ? [piece(iconButton("undo", t("turn_back"), event => window.HuoRewind(one.message, event.currentTarget)), "undo")] : [];
+    return [pick, go("left", t("turn_older"), good[at + 1]), go("right", t("turn_newer"), good[at - 1]), ...back];
+  }
+  function commitLine() {
+    const one = data?.commit;
+    if (!one) return chose.commit ? [iconButton("left", t("commits_back"), () => to("commits"))] : [];
+    const words = make("div", "wb-sub-commit"), about = make("span", "wb-past-about");
+    about.append(make("code", "", one.sha.slice(0, 8)), make("span", "wb-past-who", one.author), make("span", "", new Date(one.at * 1000).toLocaleString(document.documentElement.lang || undefined, {dateStyle: "medium", timeStyle: "short"})));
+    words.append(make("strong", "", one.subject), about);
+    const more = piece(iconButton("more", t("commit_more"), () => window.HuoMenu.open(more, t("commit_more"), [
+      {text: t("commit_compare"), icon: "diff", run: () => to("branch", {base: {ref: one.sha, name: one.sha.slice(0, 8)}})},
+      {text: t("commit_branch"), icon: "branch", run: () => window.HuoBranches.open(more, {name: one.sha, say: one.sha.slice(0, 8)})},
+      ...(one.url ? [{text: t("commit_view"), icon: "outside", run: () => window.open(one.url, "_blank", "noopener")}] : [])])), "more");
+    more.setAttribute("aria-haspopup", "menu");
+    return [piece(iconButton("left", t("commits_back"), () => to("commits")), "left"), words,
+      piece(iconButton("copy", t("commit_copy"), () => window.BatonNotify.copyAndTell(one.sha)), "copy"), more];
+  }
+  function baseLine() {
+    if (!data?.git) return [];
+    const name = chose.base?.name || data.base;
+    if (!name) return [];
+    return [chooser("branch", t(chose.exact ? "base_as" : "base_since", {name}), "", t("base_pick"), button => window.HuoBranches.open(button, {title: t("base_pick"),
+      value: chose.base?.ref || "", auto: t("base_auto", {name: chose.base ? data.main || "" : data.base}), pick: one => { chose.base = one; again(); }}))];
   }
   function draw() {
     if (!data) return;
@@ -643,19 +745,37 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     const label = t(data.files.length && data.files.every(f => open.has(f.path)) ? "collapse" : "expand");
     all.title = label;
     all.setAttribute("aria-label", label);
+    const said = data.commit && (data.commit.body || data.commit.merge) ? [make("p", "wb-commit-text", data.commit.body || t("commit_merge"))] : [];
     if (!data.git || !data.count) {
-      list.replaceChildren(make("p", "wb-note", t(data.git ? "none" : "no_git")));
+      list.replaceChildren(...said, make("p", "wb-note", t(data.git ? "none" : "no_git")));
       return;
     }
-    list.replaceChildren(...data.files.map(card));
+    list.replaceChildren(...said, ...data.files.map(card));
     if (data.more) list.append(make("p", "wb-note", t("more", {n: data.more})));
     list.scrollTop = top;
   }
   const card = file => fileCard(file, {open, read: path => ask("patch", {...which(), path}),
     visit: path => panel.pick("file:" + path), keep: held => cards.set(file.path, held)});
+  let opening = null;
+  // What opened the tab: a message's turn, a branch to compare with, or a commit to make.
+  async function asked(what) {
+    if (what.against) return to("branch", {base: what.against});
+    if (what.commit) { await to("working"); return (await git)?.commit(); }
+    to("turn", {}, false);
+    const mine = ++turn;
+    try {
+      const own = (await (await history()).turns()).find(one => one.messages.includes(what.message));
+      if (mine !== turn) return;
+      of = window.HuoThread?.() || "";
+      chose.turn = own?.id || 0;
+      if (own?.saved) load(); else list.replaceChildren(make("p", "wb-note", t("err_turn_none")));
+    } catch (error) { if (mine === turn) list.replaceChildren(failure(error.message, () => asked(what))); }
+  }
   return {
-    show() { if (!data) load(); },
-    refresh(moved) { if (moved) { open.clear(); data = null; } load(); },
+    // What was asked may be for the tab that opens next. And this one is shown twice when the panel
+    // opens with it: the second time does not undo the first.
+    show() { const what = ["against", "commit", "message"].some(name => panel.asked?.[name]) && panel.take(); if (what) opening = asked(what).finally(() => { opening = null; }); else if (opening) return; else if (!data && !listing()) load(); else if (listing() && !list.querySelector(".wb-past")) load(); },
+    refresh(moved) { if (moved) { Object.assign(chose, {turn: 0, commit: "", base: null}); picking = false; seen = ""; open.clear(); data = null; } load(); },
   };
 }});
 
@@ -759,6 +879,37 @@ surface("find", {title: t("find"), icon: "text-search", mount(body) {
     hide() { shown = false; },
     refresh(moved) { view?.refresh(moved); },
     close() { view?.close(); },
+  };
+}});
+
+// ------------------------------------------------------------- Pull requests
+// HX-66: those of the folder's repository, and its issues, as on their page. Its files load the first time.
+surface("pulls", {title: t("pulls"), icon: "pr", mount(body) {
+  let view = null, shown = false, moved = false;
+  const root = make("div", "pl-root"), sheet = make("link");
+  root.append(make("p", "wb-note", "…"));
+  body.append(root);
+  sheet.rel = "stylesheet";
+  sheet.href = new URL("pulls.css" + here.search, here).href;
+  if (!document.querySelector(`link[href="${sheet.href}"]`)) document.head.append(sheet);
+  import(new URL("pulls.js" + here.search, here).href).then(({mount}) => {
+    view = mount(root, {csrf: document.querySelector("[data-chat-root]").dataset.csrf, folder: panel.folder, follow: window.HuoPulls});
+    const asked = panel.take();
+    if (asked?.pull) view.open(asked.pull);
+    if (!shown) view.hide();
+  }).catch(error => root.replaceChildren(failure(t("failed"))) || console.warn("Pull requests failed to load:", error?.name));
+  return {
+    show() {
+      shown = true;
+      if (moved) view?.moved();
+      moved = false;
+      view?.show();
+      const asked = view && panel.take();
+      if (asked?.pull) view.open(asked.pull);
+    },
+    hide() { shown = false; view?.hide(); },
+    refresh(on) { if (on && shown) view?.moved(); else moved ||= on; },
+    close() { view?.hide(); },
   };
 }});
 

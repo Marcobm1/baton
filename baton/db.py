@@ -397,6 +397,13 @@ _SCHEMA_SQL = (
         tokens TEXT NOT NULL DEFAULT '',
         at REAL NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS devices (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        made REAL NOT NULL,
+        seen REAL NOT NULL,
+        ended REAL NOT NULL DEFAULT 0
+    )""",
     """CREATE TABLE IF NOT EXISTS push_devices (
         id TEXT PRIMARY KEY,
         endpoint TEXT NOT NULL,
@@ -428,7 +435,8 @@ _SCHEMA_SQL = (
         pinned_at REAL NOT NULL DEFAULT 0,
         archived_at REAL NOT NULL DEFAULT 0,
         title_by TEXT NOT NULL DEFAULT '',
-        snoozed_until REAL NOT NULL DEFAULT 0
+        snoozed_until REAL NOT NULL DEFAULT 0,
+        stopped_at REAL NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -464,6 +472,17 @@ _SCHEMA_SQL = (
         PRIMARY KEY(kind, ref)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_links_thread ON chat_links(thread_id, created_at)",
+    # HX-78: what other agents started and wrote, for who asked for a conversation and for the limits of an hour (`outside.py`).
+    """CREATE TABLE IF NOT EXISTS chat_outside (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        thread_id TEXT NOT NULL DEFAULT '',
+        who TEXT NOT NULL,
+        token_id TEXT NOT NULL,
+        from_thread TEXT NOT NULL DEFAULT '',
+        at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_chat_outside_thread ON chat_outside(thread_id, kind)",
     # HX-06: what Huo put before the first message of a conversation (`chat_given.py`).
     """CREATE TABLE IF NOT EXISTS chat_given (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -542,7 +561,21 @@ _SCHEMA_SQL = (
         repo TEXT NOT NULL,
         branch TEXT NOT NULL,
         start TEXT NOT NULL,
-        created_at REAL NOT NULL
+        created_at REAL NOT NULL,
+        pull INTEGER NOT NULL DEFAULT 0,
+        fork TEXT NOT NULL DEFAULT ''
+    )""",
+    # HX-68: what he decided about a project of the chat, and where the ones he added are (`projects.py`).
+    """CREATE TABLE IF NOT EXISTS own_projects (
+        key TEXT PRIMARY KEY,
+        path TEXT NOT NULL DEFAULT '',
+        name TEXT NOT NULL DEFAULT '',
+        icon TEXT NOT NULL DEFAULT '',
+        start TEXT NOT NULL DEFAULT '',
+        prefix TEXT NOT NULL DEFAULT '',
+        hidden INTEGER NOT NULL DEFAULT 0,
+        follow INTEGER NOT NULL DEFAULT 0,
+        added_at REAL NOT NULL DEFAULT 0
     )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
@@ -572,6 +605,17 @@ _SCHEMA_SQL = (
         PRIMARY KEY(thread_id, rid)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_worker_requests_state ON worker_requests(state, created_at)",
+    # HX-67: the pull request a conversation follows, and what it knows of it already (`pull_watch.py`).
+    """CREATE TABLE IF NOT EXISTS pull_watches (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        repo TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        seen TEXT NOT NULL,
+        auto INTEGER NOT NULL DEFAULT 0,
+        told INTEGER NOT NULL DEFAULT 0,
+        looked_at REAL NOT NULL,
+        created_at REAL NOT NULL
+    )""",
     # GN-140: a "send at reset" waiting for a usage limit, kept so a Huo restart does not lose it.
     """CREATE TABLE IF NOT EXISTS chat_resends (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -580,6 +624,12 @@ _SCHEMA_SQL = (
         note TEXT NOT NULL,
         users INTEGER NOT NULL,
         created_at REAL NOT NULL
+    )""",
+    # HX-76: what a conversation is in the middle of (a turn, messages waiting), kept while it lasts.
+    """CREATE TABLE IF NOT EXISTS chat_midway (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        state TEXT NOT NULL,
+        at REAL NOT NULL
     )""",
     """CREATE TABLE IF NOT EXISTS host_mandates (
         objective_id TEXT NOT NULL,
@@ -815,6 +865,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
             ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1;
             END""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_finished_activity ON tasks(finished_at DESC)")
+    if "session" not in {row[1] for row in conn.execute("PRAGMA table_info(push_devices)")}:
+        conn.execute("ALTER TABLE push_devices ADD COLUMN session TEXT NOT NULL DEFAULT ''")      # HX-77: its device
     cols = {row[1] for row in conn.execute("PRAGMA table_info(tasks)")}
     if "diff_stat" not in cols:
         conn.execute("ALTER TABLE tasks ADD COLUMN diff_stat TEXT")
@@ -908,6 +960,11 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # GN-178: where a saved session lives, "host" (this computer's profile) or
         # "container" (the agent's sign-in volume). Older rows were Confirm on the host.
         conn.execute("ALTER TABLE chat_sessions ADD COLUMN place TEXT NOT NULL DEFAULT 'host'")
+    copy_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_copies)")}
+    if "pull" not in copy_cols:
+        # HX-67: the pull request a copy was opened for, and the fork its code comes from.
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN pull INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN fork TEXT NOT NULL DEFAULT ''")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")
@@ -942,7 +999,7 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "asks" not in thread_cols:
         # HX-62: what it no longer asks him, and the place where he allowed it (JSON).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN asks TEXT NOT NULL DEFAULT ''")
-    for column in ("pinned_at", "archived_at", "snoozed_until"):      # HX-58: until when he put it off
+    for column in ("pinned_at", "archived_at", "snoozed_until", "stopped_at"):      # HX-58: until when he put it off; HX-78: when he pressed Stop
         if thread_cols and column not in thread_cols:
             # HX-10: when he pinned or archived the conversation (0 = not).
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} REAL NOT NULL DEFAULT 0")
@@ -1193,6 +1250,26 @@ def claim_chat_resend(data_dir: Path, thread_id: str) -> bool:
     with connect(data_dir) as conn:
         cur = conn.execute("DELETE FROM chat_resends WHERE thread_id = ?", (thread_id,))
     return cur.rowcount > 0
+
+
+def keep_chat_midway(data_dir: Path, thread_id: str, state: str) -> None:
+    """HX-76: what a conversation is in the middle of; "" when it is no longer in the middle of anything."""
+    import time as _time
+
+    with connect(data_dir) as conn:
+        if not state:
+            conn.execute("DELETE FROM chat_midway WHERE thread_id = ?", (thread_id,))
+        elif conn.execute("SELECT 1 FROM chat_threads WHERE id = ?", (thread_id,)).fetchone():
+            conn.execute("INSERT OR REPLACE INTO chat_midway (thread_id, state, at) VALUES (?, ?, ?)",
+                         (thread_id, state, _time.time()))
+
+
+def chat_midway(data_dir: Path, thread_id: str = "") -> dict[str, str]:
+    """{thread id: its state} of every conversation in the middle of something, or of one."""
+    with connect(data_dir) as conn:
+        rows = conn.execute("SELECT thread_id, state FROM chat_midway" + (" WHERE thread_id = ?" if thread_id else " ORDER BY at"),
+                            (thread_id,) if thread_id else ()).fetchall()
+    return {r["thread_id"]: r["state"] for r in rows}
 
 
 def delete_chat_session(data_dir: Path, agent: str, session_id: str) -> bool:

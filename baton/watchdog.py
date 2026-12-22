@@ -15,12 +15,14 @@ commit's dependencies or code are broken. See docs/self-update.md.
 
 from __future__ import annotations
 
+from contextlib import closing
 from importlib import metadata
 import json
 import os
 from pathlib import Path
 import re
 import signal
+import sqlite3
 import subprocess
 import sys
 import time
@@ -32,6 +34,7 @@ import urllib.request
 # the new server's start-up (task recovery, first reads) all have to fit in this.
 BOOT_TIMEOUT = 120
 POLL_SECONDS = 2
+SECOND_START = 45      # seconds with nobody there before it is started once more; a start takes 5 to 15
 FAILED = "failed to start"
 _SHA = re.compile(r"[0-9a-f]{40}")
 _SAFE_TASK_NAME = re.compile(r"^[A-Za-z0-9 _.-]{1,128}$")
@@ -104,15 +107,36 @@ def started(build: str, new: str) -> bool:
 
 
 def wait_for(url: str, new: str, timeout: float = BOOT_TIMEOUT, poll: float = POLL_SECONDS,
-             probe=answering_build, clock=time.monotonic, sleep=time.sleep) -> bool:
-    """True once a server built from `new` answers; False after `timeout` seconds."""
-    deadline = clock() + timeout
+             probe=answering_build, clock=time.monotonic, sleep=time.sleep, again=None) -> bool:
+    """True once a server built from `new` answers; False after `timeout` seconds. `again` is called once, when
+    nobody at all has answered for `SECOND_START` seconds: a start that Windows took and never made."""
+    deadline, answered = clock() + timeout, clock()
     while True:
-        if started(probe(url), new):
+        build = probe(url)
+        if started(build, new):
             return True
-        if clock() >= deadline:
+        now = clock()
+        if now >= deadline:
             return False
+        if build:
+            answered = now
+        elif again is not None and now - answered >= SECOND_START:
+            again()
+            again = None
         sleep(poll)
+
+
+def start_again(task: str) -> None:
+    """Ask Task Scheduler once more. While an instance runs it changes nothing (`MultipleInstances IgnoreNew`), so a
+    server that is only slow stays the only one."""
+    if not _SAFE_TASK_NAME.fullmatch(task or ""):
+        return
+    try:
+        code = subprocess.run(["schtasks", "/Run", "/TN", task], capture_output=True, timeout=30, creationflags=_NO_WINDOW).returncode
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"could not start the task again ({type(exc).__name__})")
+        return
+    log(f"nobody has answered for {SECOND_START} s: started the task again (exit {code})")
 
 
 def run(root: Path, argv: list, timeout: float = 120) -> str:
@@ -225,7 +249,8 @@ def watch(*, old: str, new: str, root: Path, data_dir: Path, url: str, python: s
     if not (_SHA.fullmatch(old or "") and _SHA.fullmatch(new or "")) or old == new:
         raise ValueError("--old and --new must be two different full commit SHAs")
     log(f"waiting for {new[:7]} on {url}")
-    if wait(url, new, timeout):
+    task = (restart_args or {}).get("task", "")
+    if wait(url, new, timeout, **({"again": lambda: start_again(task)} if os.name == "nt" and task else {})):
         log(f"{new[:7]} started")
         return "started"
     log(f"{new[:7]} did not answer in {timeout:.0f} s")
@@ -241,12 +266,24 @@ def watch(*, old: str, new: str, root: Path, data_dir: Path, url: str, python: s
     return outcome
 
 
+def _language(data_dir: Path) -> str:
+    """The one he chose on /settings (HX-75, `own_settings`), or that of .env. Only the standard library here."""
+    chosen = ""
+    try:
+        with closing(sqlite3.connect(f"file:{(data_dir / 'baton.sqlite3').as_posix()}?mode=ro", uri=True, timeout=5)) as conn:
+            row = conn.execute("SELECT value FROM meta WHERE key = 'own_language'").fetchone()
+            chosen = row[0] if row and row[0] in ("en", "es") else ""
+    except sqlite3.Error as exc:
+        log(f"the chosen language could not be read ({type(exc).__name__})")
+    return chosen or os.environ.get("BATON_LANG", "en").strip().lower()[:2]
+
+
 def main(args) -> int:
     root = Path(args.root).resolve()
     data_dir = Path(args.data_dir)
     outcome = watch(old=args.old, new=args.new, root=root, data_dir=data_dir,
                     url=health_url(args.host, args.port), timeout=args.timeout,
-                    lang=os.environ.get("BATON_LANG", "en").strip().lower()[:2],
+                    lang=_language(data_dir),
                     restart_args=dict(task=args.task, pid=args.pid, host=args.host, port=args.port,
                                       log_file=data_dir / "update-restart.log"))
     return 0 if outcome == "started" else 1

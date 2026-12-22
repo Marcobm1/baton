@@ -174,7 +174,7 @@ export function open(asked) {
     data.sides.forEach((side, at) => {
       const c = columns[at];
       const end = c.text.scrollHeight - c.text.scrollTop - c.text.clientHeight < 24 && side.state === "working";
-      if (side.text) window.BatonChat.drawMd(c.text, side.text);
+      if (side.text) window.BatonChat.drawMd(c.text, side.text, side.state === "working");
       else c.text.replaceChildren(make("p", "muted", side.state === "failed" ? (told && side.error) || t("failed_text") : t("writing")));
       if (end) c.text.scrollTop = c.text.scrollHeight;
       const word = side.state === "working" ? t("writing") : side.state === "failed" ? t("failed") : t("done");

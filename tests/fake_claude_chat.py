@@ -253,6 +253,9 @@ def main() -> None:
                 if not (req.get("mode") == "auto" and "opus-4-6" in str(applied["model"])):
                     pmode = req["mode"]
                 send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"mode": pmode}}})
+            elif req.get("subtype") == "mcp_set_servers":        # HX-70, as 2.1.331 answers it
+                named = list(req.get("servers") or {})
+                send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"added": named, "removed": [], "errors": {}}}})
             elif req.get("subtype") in ("set_model", "apply_flag_settings", "get_settings"):
                 sub, reply = req["subtype"], {}
                 if sub == "set_model" and req.get("model") == "nope-model":

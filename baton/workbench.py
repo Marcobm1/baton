@@ -30,7 +30,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -104,7 +104,8 @@ def git(folder: Path, args: list[str], *, env: dict[str, str] | None = None, dat
         log.info("Workbench: git %s could not run (%s)", args[0], type(exc).__name__)
         raise WorkbenchError("git", 502, type(exc).__name__) from exc
     if r.returncode not in tuple(ok):
-        log.info("Workbench: git %s exited with %s", args[0], r.returncode)
+        # A folder that is no repository is asked about all day while a page shows it: that is an answer, not news.
+        log.log(logging.DEBUG if "not a git repository" in (r.stderr or "") else logging.INFO, "Workbench: git %s exited with %s", args[0], r.returncode)
         raise WorkbenchError("git", 502, (r.stderr or "").strip()[-600:])
     return r.stdout
 
@@ -227,6 +228,26 @@ def base_of(folder: Path, scope: str) -> tuple[str, str]:
     return fork or "HEAD", main
 
 
+@contextmanager
+def _known(folder: Path, env: dict[str, str], base: str) -> Iterator[dict[str, str]]:
+    """HX-65: to compare the files as they are with another commit. A file it has and git does not
+    follow here (new before the turn began, or only on the other branch) is compared with it: git
+    alone says that it was deleted, and `status` that it is new."""
+    raw = git(folder, ["diff-index", "--cached", "--raw", "-z", "--no-renames", "--diff-filter=D", SUBMODULES, base, "--"], env=env).split("\0")
+    lines = [f"{what.split(' ')[0][1:]} {what.split(' ')[2]}\t{path}" for what, path in zip(raw[::2], raw[1::2], strict=False)
+             if os.path.lexists(folder / path)]
+    if not lines:
+        yield env
+        return
+    with tempfile.TemporaryDirectory(prefix="huo-index-") as tmp:
+        copy = Path(tmp) / "index"
+        if os.path.isfile(env["GIT_INDEX_FILE"]):
+            shutil.copy2(env["GIT_INDEX_FILE"], copy)
+        env = {**env, "GIT_INDEX_FILE": str(copy)}
+        git(folder, ["update-index", "-z", "--index-info"], env=env, data="\0".join(lines) + "\0")
+        yield env
+
+
 def changes(folder: Path, scope: str = "working", base: str = "", to: str = "", *, spaces: bool = True) -> dict[str, Any]:
     """What differs in the folder. With `to` the two commits are compared and the folder as it
     is now plays no part (a past turn)."""
@@ -238,7 +259,7 @@ def changes(folder: Path, scope: str = "working", base: str = "", to: str = "", 
     pair = [base, *([to] if to else [])]
     diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", SUBMODULES, "-z", *([] if spaces else ["-w"])]
     pair = [_commit(folder, one) for one in pair]
-    with apart(folder) as env:
+    with apart(folder) as own, (nullcontext(own) if to or pair == ["HEAD"] else _known(folder, own, pair[0])) as env:
         numstat = git(folder, [*diff, "--numstat", *pair, "--"], env=env)
         kinds = _kinds(git(folder, [*diff, "--name-status", *pair, "--"], env=env))
         new = "" if to else git(folder, ["status", "--porcelain", "-z", SUBMODULES, "--untracked-files=all", "--no-renames"], env=env)
@@ -276,7 +297,7 @@ def patch(folder: Path, path: str, scope: str = "working", base: str = "", to: s
     if secret(path):
         raise WorkbenchError("secret", 403)
     pair = [_commit(folder, one) for one in (base, *([to] if to else []))]
-    with apart(folder) as env:
+    with apart(folder) as own, (nullcontext(own) if to or pair == ["HEAD"] else _known(folder, own, pair[0])) as env:
         def ask(*how: str) -> str:
             return git(folder, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", SUBMODULES, "-U3", *how,
                                 *pair, "--", ":(literal)" + path], env=env)
@@ -483,6 +504,11 @@ class Names:
             while len(self._kept) > 8:
                 self._kept.pop(next(iter(self._kept)))
         return names
+
+    def forget(self, folder: Path) -> None:
+        """Its files are others now: another branch (HX-65)."""
+        with self._lock:
+            self._kept.pop(str(folder), None)
 
     @staticmethod
     def _git(folder: Path) -> list[str]:

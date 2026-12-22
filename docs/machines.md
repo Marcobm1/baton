@@ -73,7 +73,7 @@ whether a request is held right now; `powercfg /requests` shows it too.
   Work-folder tasks have no branch: they keep "Retry as follow-up".
 
 Tests: `tests/test_gn153_keep_awake.py` (fake power call and clock, the
-`/machines` switch, the one-line notice, and a disposable Git repository for
+`/settings` switch, the one-line notice, and a disposable Git repository for
 the carried files).
 
 ## Disk and worktrees (GN-119)
@@ -163,7 +163,7 @@ setting and keeps local branches. [Orca policy at `17768dba`](https://github.com
 - **Security:** all `BATON_*` notification variables are stripped from every
   agent subprocess by `agent_env()`, and bot tokens / webhook URLs are always
   masked before returning or logging any HTTP error.
-- **UI:** `/machines` shows configured channels and a CSRF-protected
+- **UI:** `/settings` (Notices) shows configured channels and a CSRF-protected
   **Send test notification** button (`POST /machines/notify/test`), and
   successful alert deliveries stamp `alerts.notified_at` in `baton.sqlite3`.
   (A conversational Telegram assistant using OpenCode models is intentionally
@@ -199,7 +199,7 @@ too long, all rooms shrink together and text is cut at a word boundary with
 tags stay balanced); the task link is kept. A task with images still gets the
 photo with the short caption, followed by the detailed message.
 
-**Short / Detailed:** a choice in the notifications panel on `/machines`
+**Short / Detailed:** a choice in the notifications panel on `/settings`
 (`POST /machines/notify/style`), saved in the `meta` table, Detailed by
 default. Short sends the old one-line notice. The webhook (ntfy) always gets the
 short plain notice. **Send test notification** shows a made-up detailed report
@@ -209,7 +209,7 @@ when Detailed is on, so the format can be checked on the phone.
 
 With **Plain reports** on (default), a small model rewrites each Detailed
 Telegram report as three short parts: what happened, why it matters, what Marco
-must do. Models are tried in a fallback queue edited on `/machines`
+must do. Models are tried in a fallback queue edited on `/settings`
 (`POST /machines/notify/plain`); if all fail, the Detailed report above goes
 out unchanged. Details: [plain-telegram-reports.md](plain-telegram-reports.md).
 
@@ -337,7 +337,7 @@ suite's `conftest.py` makes the real probe answer "no Docker here".
 
 ## Agents (HX-74)
 
-`/machines#agents` has a row for each agent with a CLI: its version, whether there is a newer one, its models and whether it is offered.
+`/settings#agents` has a row for each agent with a CLI: its version, whether there is a newer one, its models and whether it is offered.
 
 **Versions.** `baton/agent_updates.py` runs `<cli> --version` when the file changes and asks npm's registry for the last one, with no
 account, at most every 6 hours (30 minutes after no answer) and never while a page waits. OpenCode 2 is `@opencode/cli`; `opencode-ai`

@@ -69,6 +69,9 @@
       var text = b.querySelector("[data-look-label]");
       if (text) text.textContent = label;
     });
+    document.querySelectorAll("[data-look-choice]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String(b.dataset.lookChoice === (d.dataset.look || "")));
+    });
   }
   function applyLook(look) {
     if (look === "mono") d.dataset.look = "mono"; else delete d.dataset.look;
@@ -79,9 +82,41 @@
   document.querySelectorAll("[data-look-toggle]").forEach(function (b) {
     b.addEventListener("click", function () { applyLook(d.dataset.look ? "" : "mono"); });
   });
+  document.querySelectorAll("[data-look-choice]").forEach(function (b) {
+    b.addEventListener("click", function () { applyLook(b.dataset.lookChoice); });
+  });
+  // HX-75: sizes, widths and letters of this device, as data-type-<key> on <html> (style.css). Each
+  // one that is not the usual is in "baton-type"; base.html puts them there before the first paint.
+  var TYPE = ["ui", "chat", "code", "wide", "lines", "font", "mono", "still", "awake", "buzz"];
+  function nameOf(key) { return "type" + key.charAt(0).toUpperCase() + key.slice(1); }
+  function type() {
+    var out = {};
+    TYPE.forEach(function (key) { if (d.dataset[nameOf(key)]) out[key] = d.dataset[nameOf(key)]; });
+    return out;
+  }
+  function paintType() {
+    var now = type();
+    document.querySelectorAll("[data-type-key]").forEach(function (b) {
+      b.setAttribute("aria-pressed", String((now[b.dataset.typeKey] || "") === b.dataset.typeValue));
+    });
+    document.querySelectorAll("[data-type-reset]").forEach(function (b) { b.hidden = !Object.keys(now).length; });
+  }
+  function applyType(key, value) {
+    if (key === null) TYPE.forEach(function (one) { delete d.dataset[nameOf(one)]; });
+    else if (value) d.dataset[nameOf(key)] = value;
+    else delete d.dataset[nameOf(key)];
+    try { localStorage.setItem("baton-type", JSON.stringify(type())); } catch (e) { /* silent: this page only */ }
+    paintType();
+    window.dispatchEvent(new Event("resize"));      // what measures itself (the composer, a terminal) does it again
+  }
+  document.querySelectorAll("[data-type-key]").forEach(function (b) {
+    b.addEventListener("click", function () { applyType(b.dataset.typeKey, b.dataset.typeValue); });
+  });
+  document.querySelectorAll("[data-type-reset]").forEach(function (b) { b.addEventListener("click", function () { applyType(null); }); });
   if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { paintThemeColor(current()); });
   paint();
   paintLook();
+  paintType();
   paintThemeColor(current());
   // TL-08: the Ctrl+K palette (static/workspace-jump.js) switches Paper and Night through this.
   window.HuoTheme = {

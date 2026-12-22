@@ -50,7 +50,7 @@ def test_a_caught_minute_tick_error_raises_the_counter_on_machines(tmp_path, mon
     assert latest["where"] == "token usage"
     assert latest["message"] == "RuntimeError: usage read failed for *** private continuation"
 
-    response = TestClient(app).get("/machines")
+    response = TestClient(app).get("/settings")
     assert response.status_code == 200
     assert f'data-background-error-count="{before + 1}"' in response.text
     assert "token usage" in response.text

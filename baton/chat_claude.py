@@ -63,6 +63,7 @@ from .chat_rules import ASK, Ask, Asks, site
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .claude_live import LiveAnswer
 from .ping import _NO_WINDOW, find_claude
+from .web_agent import PREFIX as WEB_TOOLS, SERVER as WEB_SERVER
 from .proc import attach_job, close_job, kill_tree
 from .sandbox import stop_container
 
@@ -87,6 +88,7 @@ def claude_chat_command(
     mode: str = "confirm",
     fork: bool = False,
     aside: bool = False,
+    hint: str = worker_requests.CHAT_HINT,
 ) -> list[str] | None:
     """Build the argv for an interactive Claude Code session.
 
@@ -117,7 +119,7 @@ def claude_chat_command(
         "--strict-mcp-config",
         "--setting-sources", "local",
         # How to hand the owner a step it must not do itself (CH-06): a block in the answer.
-        "--append-system-prompt", worker_requests.CHAT_HINT,
+        "--append-system-prompt", hint,
     ])
     if model:
         cmd.extend(["--model", model])
@@ -340,6 +342,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._can_steer: bool | None = None
         self._turn_open = False
         self._cut_for_steer = False
+        self.web: Any = None            # HX-70: the page of the web view the owner lets it use (web_agent.Driver)
 
     # ------------------------------------------------------------ events
     def _say(self, event_type: str, /, **data) -> None:
@@ -431,6 +434,32 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
 
     def _apply_speed(self, fast: bool) -> None:
         self.client.control_request("apply_flag_settings", {"settings": {"fastMode": fast}}, SETTINGS_TIMEOUT)
+
+    # HX-70: its tools for that page come and go with the owner's permission, in the middle of a conversation.
+    def give_web(self, driver: Any) -> None:
+        self.web = driver
+        try:
+            got = self.client.control_request("mcp_set_servers", {"servers": {WEB_SERVER: {"type": "sdk", "name": WEB_SERVER}}}, SETTINGS_TIMEOUT)
+            if (got or {}).get("errors"):
+                raise AcpError("the tools were not taken")
+        except AcpError as exc:
+            self.web = None
+            raise SettingsError("web_agent_old", str(exc)[:300]) from exc
+        self.emit("notice", key="web_agent_on")
+
+    def take_web(self, driver: Any) -> None:
+        if self.web is not driver:
+            return
+        self.web = None
+        self.emit("notice", key="web_agent_off")
+        if self.alive and self.client:
+            self.client.control_request("mcp_set_servers", {"servers": {}}, SETTINGS_TIMEOUT)
+
+    def _web_message(self, rid: str, message: dict) -> None:
+        driver = self.web
+        reply = driver.answer(message) if driver else {
+            "jsonrpc": "2.0", "id": message.get("id", 0), "error": {"code": -32000, "message": "The owner has not given this conversation a page."}}
+        self.client.send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"mcp_response": reply}}})
 
     def _say_speed(self, result: dict) -> None:
         """HX-74: fast was asked for and this turn was not (its limit, or no extra usage in the account)."""
@@ -664,12 +693,19 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._queue_clear()
         self._turn_done.set()
         self._resolve_all("cancelled")
+        self._drop_web()
         if self.client:
             self.client.close()
         if self.container_name:
             stop_container(self.container_name)
         if was:
             self.emit("closed")
+
+    def _drop_web(self) -> None:
+        driver, self.web = self.web, None
+        if driver is not None and driver.page.driver is driver:
+            driver.page.driver = None
+            driver.page.redraw()
 
     def _on_exit(self, stderr: str) -> None:
         with self.cond:
@@ -680,6 +716,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         self._resolve_all("cancelled")
         self._live.flush()
         self.helpers_end()
+        self._drop_web()
         if was:
             self.emit("error", text=("Claude Code stopped. " + stderr).strip()[:1500])
             self.emit("closed")
@@ -801,6 +838,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.helper_start(tid, title=str(inp.get("description") or ""), kind=str(inp.get("subagent_type") or inp.get("model") or ""),
                               prompt=str(inp.get("prompt") or ""), parent=child, background=bool(inp.get("run_in_background")))
         title = str(inp.get("description") or inp.get("command") or inp.get("file_path") or name)[:300]
+        if name.startswith(WEB_TOOLS):
+            title = " ".join([name.removeprefix(WEB_TOOLS).replace("_", " "), str(inp.get("url") or inp.get("ref") or inp.get("key") or "")]).strip()[:300]
         if name == chat_questions.TOOL:
             title = chat_questions.summary(chat_questions.parse(inp)) or title
         with self.cond:
@@ -848,6 +887,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
     def _control_request(self, msg: dict) -> None:
         rid = str(msg.get("request_id") or "")
         req = msg.get("request") if isinstance(msg.get("request"), dict) else {}
+        if req.get("subtype") == "mcp_message" and req.get("server_name") == WEB_SERVER and rid and isinstance(req.get("message"), dict):
+            # Apart: a page can take seconds, and what the agent says meanwhile is read here.
+            threading.Thread(target=self._web_message, args=(rid, req["message"]), name="web-agent", daemon=True).start()
+            return
         if req.get("subtype") != "can_use_tool" or not rid:
             if rid and self.client:
                 self.client.send({
@@ -875,6 +918,10 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self._send_perm_response(rid, True, req.get("input") if isinstance(req.get("input"), dict) else {}, "")
             return
         asked = req.get("input") if isinstance(req.get("input"), dict) else {}
+        if tool_name.startswith(WEB_TOOLS):
+            # HX-70: he answered this when he gave the page; taken back, the answer is no.
+            self._send_perm_response(rid, self.web is not None, asked, "" if self.web else "The owner has taken the page back.")
+            return
         if tool_name == "Read" and own_upload(self, asked.get("file_path")):
             # Reading back what the owner attached to this conversation is not a new question.
             self._send_perm_response(rid, True, asked, "")

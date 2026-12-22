@@ -39,7 +39,7 @@ isolated container exists.
   with `session/set_config_option` and Baton checks OpenCode's answer: if the
   `baton-chat` mode is missing or OpenCode keeps another value, the conversation
   is refused (fail closed). None of these can change later.
-- **Folder per conversation:** a local clone Baton knows (`BATON_LOCAL_ROOT`,
+- **Folder per conversation:** a project added from the page ([chat-projects.md](chat-projects.md)), a local clone Baton knows (`BATON_LOCAL_ROOT`,
   `BATON_LOCAL_PATHS`) or the optional scratch folder `BATON_CHAT_SCRATCH`
   (empty by default; created on first use when set).
 - **Permissions (`baton-chat` agent, OpenCode 2.x rules, last match wins):**

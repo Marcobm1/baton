@@ -1,6 +1,6 @@
 # Updating the running Baton checkout
 
-Decision, 2026-11-24 (UI moved to `/machines#self-update` on 2026-11-26). The server owns one update worker. The timer, the
+Decision, 2026-11-24 (UI in `/settings#self-update` since 2026-12-22). The server owns one update worker. The timer, the
 Machines page form and the task completion callback wake the same worker. The
 checkout is identified from the loaded Baton package so starting the service
 from another directory cannot update an unrelated repository.
@@ -16,7 +16,8 @@ total. The task log records each retry.
 Before changing files the updater reserves
 the local queue under the same lock used to submit and dispatch tasks. It
 checks both persisted tasks and active workers, including cleanup after a
-merge, and running Town Hall sessions ([GN-91](townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02)).
+merge, running Town Hall sessions ([GN-91](townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02))
+and agents at work in a chat ([HX-76](chat-goes-on.md)).
 A local task or Town Hall session submitted during validation receives HTTP 503
 and can be retried. Cloud tasks execute independently on GitHub.
 
@@ -61,7 +62,7 @@ cache. See [testing.md](testing.md) for how long the suite takes.
 
 If the retry succeeds, validation continues to restart. The `validated` and
 `running` entries in `updates.jsonl` include `flaky_tests` with the test names
-that passed on retry. The **Baton updates** card on `/machines` restores these
+that passed on retry. The **Updates** section of `/settings` restores these
 names after restart and shows them until the next update attempt. Test
 parameters and captured output are omitted from both places.
 
@@ -79,7 +80,7 @@ Templates are loaded once at start-up, like the Python code and the strings,
 so a running Baton always serves one consistent version. When the checkout
 moves without a restart (a manual `git pull`, an agent switching branches),
 every page shows a **Restart to update** pill that links to this section of
-`/machines`. Before 2026-11-29 templates were re-read on every request and
+`/settings`. Before 2026-11-29 templates were re-read on every request and
 pages asked for strings the process did not have, which returned 500.
 
 The server log (`baton.log` in the data folder, when Baton runs without a
@@ -244,6 +245,11 @@ works when the new commit's dependencies are broken):
    5 s shutdown, Task Scheduler's hand-off and the new start-up). Any answer is
    not enough, because the old server answers until it stops: the answer's
    `X-Huo-Build` (TL-03) must start with the new commit;
+   When nobody at all has answered for 45 s it asks Task Scheduler to start Huo
+   once more, on Windows only, and says so in `update-restart.log`. On
+   2026-12-22 a good commit (`1cf06b5`) was rolled back because the task was
+   started and no process ever came; the same code started in 9 s later. While
+   an instance runs, a second `/Run` changes nothing;
 2. if none comes, and only on `main` with a clean tree whose HEAD is still the
    new commit, runs `git reset --keep <old>` and reinstalls (`pip install -e
    .[dev]` plus moved git pins) when `pyproject.toml` changed;

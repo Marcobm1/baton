@@ -24,8 +24,10 @@ from ..chat_history import thread_task_draft
 from ..db import managed_thread_objective
 from ..github import GitHubError, parse_pr_url
 from ..recurring import fold_no_changes
+from ..pulls import PullError, as_document
 from ..pr_patch import change_breakdown, parse_review_notes, patch_lines, review_notes_text, valid_sha
 from ..task_card import AGENT_MARKS
+from ..task_inbox import INBOX_AGENTS
 from ..task_models import opencode_groups
 from ..task_checks import CheckRefused
 from ..task_report import format_task_log, task_report
@@ -52,6 +54,7 @@ _log = logging.getLogger(__name__)
 router = APIRouter()
 LOG_LINES = 200
 HIDDEN_POLL_MULTIPLIER = 10
+SHARED_LIMIT = 100_000          # characters of what another app shared: as much as the chat's box takes
 
 
 @router.get("/tasks", response_class=HTMLResponse)
@@ -122,14 +125,34 @@ async def edit_queue(request: Request, ids: Annotated[list[str], Form()],
 @router.get("/share", response_class=HTMLResponse)
 async def share_target(request: Request, title: str = "", text: str = "", url: str = "",
                        ctx: AppContext = CTX):
-    """GN-118: Android's share sheet opens New task with what was shared, prefilled.
+    """What another app shared, as a task ("As a task" in the chat, or an app installed before HX-85).
 
-    GET with the content in the query (a share target cannot send a CSRF token). It only
-    fills the form: nothing starts until the owner reads it and sends it. Rendered here and
-    not redirected, so a long shared text never has to fit in a second address.
+    GET with the content in the query. It only fills the form: nothing starts until the owner
+    reads it and sends it.
     """
     draft_title, draft_details = pwa.shared_draft(title, text, url)
     return await task_new(request, title=draft_title, details=draft_details, shared=True, ctx=ctx)
+
+
+@router.post("/share")
+async def share_missed():
+    """HX-85: a share is taken by the service worker (`pwa.py`). One that gets here found none: it has no token
+    of Huo's, so nothing of it is read, and the page says to share it again."""
+    return RedirectResponse("/chat?shared=0", status_code=303)
+
+
+@router.post("/api/shared-words")
+async def shared_words(request: Request, ctx: AppContext = CTX):
+    """HX-85: {title, text, url} as one message, without what cannot be seen in it (`prompt_links`)."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError as exc:
+        raise HTTPException(400, ctx.t["shr_none"]) from exc
+    parts = [body.get(name) for name in ("title", "text", "url")] if isinstance(body, dict) else []
+    words = pwa.shared_words(*[part if isinstance(part, str) else "" for part in parts]) if parts else ""
+    return JSONResponse({"text": prompt_links.clean_prompt(words, SHARED_LIMIT), "hidden": prompt_links.hidden_marks(words)},
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.get("/tasks/new", response_class=HTMLResponse)
@@ -153,6 +176,7 @@ async def task_new(
     review_sha: str = "",
     at: str = "",
     pr: int = 0,
+    issue: int = 0,
     ctx: AppContext = CTX,
 ):
     original = None
@@ -217,6 +241,11 @@ async def task_new(
             details = ctx.t["work_pr_details"].format(
                 url=f"https://github.com/{repo}/pull/{work_pr}",
                 branch=(work_live or {}).get("head_ref") or "?")
+    # HX-66: "Work on this" from an issue. What it says goes as data, never as orders.
+    source = await issue_source(ctx, repo, issue) if issue and not original and not work_pr else None
+    if source:
+        title, details = title or source["title"], details or source["details"]
+        details_limit = max(details_limit, len(details) + 1000)
     if original and step:
         # GN-111: a prefilled follow-up from the task page's next step. The failing
         # check names come from the same live read, not from the link.
@@ -244,6 +273,8 @@ async def task_new(
         asyncio.to_thread(ctx.runner.agents_available),
         asyncio.to_thread(ctx.store.recent, 100),
     )
+    if source and source["outside"]:
+        available = available | {a: ctx.t["gh_task_agents"] for a in available if a not in INBOX_AGENTS}
     agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
     prefs = await asyncio.to_thread(lambda: ctx.agent_prefs)
     # HX-74: his favourites first and without the hidden ones, but with the one this draft asks for.
@@ -300,24 +331,38 @@ async def task_new(
         oc_selected=oc_default, oc_payg_initial=oc_default.startswith("opencode/"),
         catalogs=catalogs,
         status_project_id=status_project_id, status_task_id=status_task_id, merged_run=merged_run,
-        cloud=ctx.settings.cloud_tasks and not status_task_id, error=error[:300], auto_merge=ctx.settings.auto_merge,
+        cloud=ctx.settings.cloud_tasks and not status_task_id and not (source and source["outside"]), error=error[:300], auto_merge=ctx.settings.auto_merge,
         has_token=bool(ctx.settings.github_token), priorities=PRIORITIES, priority=priority,
-        crumb_repo=crumb_repo, reuse=not (followup or status_task_id or work_pr),
+        crumb_repo=crumb_repo, reuse=not (followup or status_task_id or work_pr or source),
         max_parallel=ctx.settings.max_parallel, draft_title=title, draft_details=details,
         initial=initial, followup=followup, details_limit=details_limit,
         repo_missing=repo_missing, map_link_dropped=map_link_dropped, followup_pr=followup_pr,
         followup_pr_url=original.pr_url if original else "",
-        work_pr=work_pr, work_pr_state=work_pr_state,
+        work_pr=work_pr, work_pr_state=work_pr_state, source=source,
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
         shared=shared and bool(title or details), ask_in_chat=ask_in_chat, chat_origin=chat_origin,
         debate_origin=debate_origin,
         quota_line=quota_line, start_after=start_after, marks=AGENT_MARKS,
         quota_texts={a: q["text"] for a, q in quota_line.items() if q},
-        racers=[] if original or work_pr or status_task_id else [a for a in race_routes.RACERS if not available.get(a, "missing")],
+        racers=[] if original or work_pr or status_task_id or (source and source["outside"]) else [a for a in race_routes.RACERS if not available.get(a, "missing")],
         start_after_text=next_step.clock_text(start_after) if start_after else "",
         # AO-07: a follow-up of a plan that was never approved plans first again.
         plan_first=task_plan.inherits(original), plan_agents=",".join(task_plan.AGENTS),
     )
+
+
+async def issue_source(ctx: AppContext, repo: str, number: int) -> dict | None:
+    """HX-66: what a task from an issue starts with. `outside`: somebody else wrote part of it, so the task is
+    as untrusted as one of the inbox (GN-202): limited permissions, and its pull request waits for him."""
+    try:
+        one = await ctx.pulls.one(repo, number)
+    except PullError:
+        return None
+    if one["kind"] != "issue":
+        return None
+    return {"number": number, "url": one["url"], "title": f"#{number} {one['title']}"[:200],
+            "details": f"{ctx.t['gh_task_issue'].format(url=one['url'])}\n\n{as_document(one)['text']}"[:30_000],
+            "outside": not one["mine"] or any(not c["mine"] for c in one["talk"])}
 
 
 async def followup_start(ctx: AppContext, original: Task | None, repo: str) -> tuple[str, str, dict | None]:
@@ -1038,6 +1083,7 @@ async def task_create(
     run_again: str = Form(""),
     start_after: str = Form(""),
     pr: int = Form(0),
+    issue: int = Form(0),
     plan_first: str = Form(""),
     from_thread: str = Form(""),
     from_townhall: str = Form(""),
@@ -1084,6 +1130,12 @@ async def task_create(
         start_from, pr_state, _ = await pr_start(ctx, repo, pr)
         if not start_from:
             pr_refusal = ctx.t["work_pr_" + pr_state] % f"https://github.com/{repo}/pull/{pr}"
+    source = None
+    if issue and not original and not pr and not in_folder:       # read again: it says who wrote it
+        source = await issue_source(ctx, repo, issue)
+        if source is None:
+            raise HTTPException(409, ctx.t["gh_err_unreached"])
+        details_limit = max(details_limit, len(source["details"]) + 1000)
     title, details = title.strip()[:200], details.strip()[:details_limit]
     if not title:
         raise HTTPException(400, "A title is needed")
@@ -1110,6 +1162,7 @@ async def task_create(
             raise HTTPException(409, msg)
         origin = f"&from_thread={quote(thread_id)}" if thread_id and not original else ""
         origin += f"&from_townhall={quote(debate)}" if debate and not origin else ""
+        origin += f"&issue={issue}" if source else ""
         return RedirectResponse(f"/tasks/new?repo={quote(repo)}&error={quote(msg)}{origin}",
                                 status_code=303)
 
@@ -1121,6 +1174,9 @@ async def task_create(
         return back(ctx.t["race_err_where"])
     if len(against) > race_routes.MAX_EXTRA or any(a not in race_routes.RACERS for a, _ in against):
         return back(ctx.t["race_err_who"])
+
+    if source and source["outside"] and (where.removeprefix("local:") not in INBOX_AGENTS or against):
+        return back(ctx.t["gh_task_agents"])
 
     if where == "cloud":
         if not ctx.settings.cloud_tasks:
@@ -1166,7 +1222,8 @@ async def task_create(
                 base="" if in_folder else by_repo[repo].branch, model=model, effort=effort,
                 priority=priority, status_task_id=status_task_id, status_project_id=status_project_id,
                 start_from=start_from, start_after=valid_start_after(start_after),
-                plan_first=bool(plan_first), chat_thread_id=thread_id)
+                plan_first=bool(plan_first) and not (source and source["outside"]), chat_thread_id=thread_id,
+                issue_url=source["url"] if source else "", untrusted=bool(source and source["outside"]))
     # Queued; it starts now if its repository and a slot are free.
     try:
         batch = await asyncio.to_thread(race_routes.siblings, ctx, task, others) if others else [task]

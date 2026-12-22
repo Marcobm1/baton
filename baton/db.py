@@ -521,6 +521,19 @@ _SCHEMA_SQL = (
         seen REAL NOT NULL,
         ended REAL NOT NULL DEFAULT 0
     )""",
+    """CREATE TABLE IF NOT EXISTS app_notices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at REAL NOT NULL,
+        until REAL NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        link TEXT NOT NULL,
+        tag TEXT NOT NULL DEFAULT '',
+        asks INTEGER NOT NULL DEFAULT 0,
+        silent INTEGER NOT NULL DEFAULT 0,
+        again INTEGER NOT NULL DEFAULT 0,
+        short INTEGER NOT NULL DEFAULT 0
+    )""",
     """CREATE TABLE IF NOT EXISTS push_devices (
         id TEXT PRIMARY KEY,
         endpoint TEXT NOT NULL,
@@ -1169,9 +1182,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if project_cols and "texts" not in project_cols:
         # HX-89: his own rules for the commits and pull requests of a project (JSON).
         conn.execute("ALTER TABLE own_projects ADD COLUMN texts TEXT NOT NULL DEFAULT ''")
-    for column in ("group_id", "done_by", "pull_ended"):
+    for column in ("group_id", "done_by", "pull_ended", "pull"):
         if thread_cols and column not in thread_cols:
-            # HX-91: its group; who said it is done ("" he, "pull"); the last pull request of it that ended.
+            # HX-91: its group; who said it is done ("" he, "pull"); the last pull request of it that ended. HX-95: the one its row shows.
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     if thread_cols and "stays" not in thread_cols:
         # HX-91: this one is never put away by itself.

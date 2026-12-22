@@ -96,7 +96,7 @@ def test_it_is_done_once_for_each_pull_request_and_never_against_him(tmp_path):
     history.set_place(ids["nunca"], stays=True)
     history.set_place(ids["pospuesta"], snoozed_until=now + 600)
     waits = chat_list.waiting(tmp_path, now + 1)
-    assert [(w["id"], w["branch"]) for w in waits] == [(ids["suya"], "claude/one")]
+    assert {(w["id"], w["branch"]) for w in waits} == {(ids[name], "claude/one") for name in ("suya", "fijada", "nunca", "pospuesta")}      # HX-95: their rows say it
     at = lambda moment: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(moment))  # noqa: E731
     said = waits[0]["said"]
     old, new = {"number": 3, "ended": at(now - 3600)}, {"number": 4, "ended": at(now + 60)}
@@ -151,7 +151,7 @@ def test_the_pull_requests_of_a_branch():
         one = {"number": 1, "state": "MERGED", "isCrossRepository": False, "mergedAt": "2026-12-22T10:00:00Z", "closedAt": "2026-12-22T10:00:00Z"}
         return {"repository": {"pullRequests": {"nodes": [one, {**one, "number": 2, "isCrossRepository": True}, {**one, "number": 3, "state": "OPEN", "mergedAt": None, "closedAt": None}]}}}
     pulls.ask = ask
-    assert asyncio.run(pulls.of_branch("u/r", "one")) == [{"number": 1, "state": "merged", "ended": "2026-12-22T10:00:00Z"}, {"number": 3, "state": "open", "ended": ""}]
+    assert asyncio.run(pulls.of_branch("u/r", "one")) == [{"number": 1, "state": "merged", "draft": False, "ended": "2026-12-22T10:00:00Z"}, {"number": 3, "state": "open", "draft": False, "ended": ""}]
     assert seen == {"owner": "u", "name": "r", "head": "one"}
 
 

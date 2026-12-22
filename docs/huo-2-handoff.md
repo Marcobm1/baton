@@ -1414,6 +1414,23 @@ The rows of [recount.md](t3code-parity/recount.md) are in brackets.
 - Found right after: his computer refused this version at night. `test_learn_reminder` read the real time and failed in quiet hours, and `test_hx81_keys_browser` failed now and then because
   the list, drawn again with something new, lost the row he was on with the keyboard. It keeps it now (`render` in `chat-common.js`).
 
+## HX-95 | An update that is told, and a page ready for its apps (2026-12-23)
+
+Marco asked for a desktop app and one for Android, and for a notice whenever something changes. [apps.md](apps.md) is the contract the two apps are made
+against (HX-96, HX-97), and [self-update.md](self-update.md#what-he-sees-of-an-update-and-when-it-goes-in-hx-95-2026-12-23) what he sees of an update.
+
+- **The apps are a shell.** The pages stay on the server, so a change of Huo needs no new app. Rewriting them for each system would be two more Huos to keep.
+- **Server:** `update_view.py`, `app_feed.py` (table `app_notices`), `routes/app.py`. **Page:** `static/update.js` (button and card), `static/shell.js` (`window.HuoApp`).
+  A page must never need the shell: `HuoApp.is` is "" in a browser and all works.
+- **The bars leave room for the window's buttons** with `--wco-right`, `--wco-left` and `--wco-high` (`style.css`), which are 0 in a browser. A new bar at the top right has to use them.
+- **A row of the list counts its turn** and has the number and the colour of its pull request. What it knows of it is kept (`chat_threads.pull`) when Huo asks GitHub anyway:
+  the list asks nothing by itself.
+- **Every event of a chat has its time now** (`ts`), also with Claude Code and Codex. Without it a turn that was folded after a reload counted from the reload.
+- **Not tried:** a real update of his computer with the button in front of him. It is checked with an updater of the tests and real temporary checkouts.
+- **To think about (HX-99):** during the tests of an update the files on disk are new and the process is old, for 25 minutes. Testing in a copy apart would make the change a restart
+  of seconds, and a version that fails would never touch what runs.
+- Tests: `tests/test_hx95_update.py`, `tests/test_hx95_update_browser.py`, `tests/test_hx95_rows_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

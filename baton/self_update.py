@@ -77,6 +77,13 @@ class SelfUpdate:
         self.error = ""
         self.flaky_tests: list[str] = []
         self.failed_target = ""
+        # HX-95: for the page and his notices (`update_view.py`).
+        self.asks: Callable[[], bool] = lambda: False          # whether it waits for him to say so
+        self.on_news: Callable[[str], None] = lambda kind: None      # "available" or "failed"
+        self.since = 0.0                     # when the checks of the new version began
+        self.took = 0.0                      # the seconds they took the last time they passed
+        self.came: tuple[str, str] | None = None               # the version before and this one, right after an update
+        self.before = ""                     # the version this one took the place of, also after another restart
         self._force_retry = False
         self.running = ""
         self.repo = ""
@@ -133,6 +140,11 @@ class SelfUpdate:
                         [name for name in names if isinstance(name, str) and _TEST_NAME.fullmatch(name)]
                         if isinstance(names, list) else []
                     )
+                    took = last.get("took")
+                    if last["result"] == "validated" and isinstance(took, (int, float)) and took > 0:
+                        self.took = float(took)
+                    if last["result"] == "running" and last.get("new") == self.running:
+                        self.before = str(last.get("old") or "")
                     # Only the newest failure counts: a later successful update
                     # clears it, so Machines doesn't show an old error as current.
                     if last["result"] in ("validated", "running"):
@@ -143,6 +155,8 @@ class SelfUpdate:
                         self.failed_target = str(last.get("new") or "")
         if last.get("result") == "validated" and last.get("new") == self.running:
             self.record(last.get("old"), self.running, "running")
+            self.before = str(last.get("old") or "")
+            self.came = (self.before, self.running)
 
     def disk_head(self) -> str:
         """HEAD of the checkout, read straight from .git (no subprocess, no lock)."""
@@ -179,12 +193,14 @@ class SelfUpdate:
     def git(self, *args):
         return run_locked(self.root, lambda: command(self.root, ["git", *args], "git " + args[0]))
 
-    def record(self, old, new, result):
+    def record(self, old, new, result, took=0.0):
         self.history.parent.mkdir(parents=True, exist_ok=True)
         entry = dict(date=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                      old=old, new=new, result=result)
         if self.flaky_tests:
             entry["flaky_tests"] = self.flaky_tests
+        if took:
+            entry["took"] = round(took)
         with self.history.open("a", encoding="utf-8") as log:
             log.write(json.dumps(entry) + "\n")
 
@@ -252,8 +268,12 @@ class SelfUpdate:
                 self.reason = "current"
             elif not force and self.failed_target and target == self.failed_target:
                 self.reason = "skipped"
+                self.on_news("failed")           # also after the watchdog put the version before back
             elif sys.prefix == sys.base_prefix:
                 self.reason = "venv"
+            elif not force and self.asks():
+                self.reason = "asked"
+                self.on_news("available")
             elif not self.runner.reserve_update():
                 self.reason = "busy"
             else:
@@ -265,6 +285,8 @@ class SelfUpdate:
         except (OSError, RuntimeError) as exc:
             self.error = str(exc)
             self.reason = "failed"
+            if self.pending and self.pending == self.failed_target:
+                self.on_news("failed")
 
     def settle(self):
         """HX-76: a turn that began during the tests may be about to end. After that it is cut, and it
@@ -277,6 +299,7 @@ class SelfUpdate:
         new = None
         dependencies = False
         self.flaky_tests = []
+        self.since = time.time()
         try:
             self.reason = "testing"
             if self.git("rev-list", "-1", f"{target}..{old}"):
@@ -299,7 +322,8 @@ class SelfUpdate:
                 raise RuntimeError("Checkout changed during validation")
             self.failed_target = ""
             self.error = ""
-            self.record(old, new, "validated")
+            self.took = time.time() - self.since
+            self.record(old, new, "validated", self.took)
             self.settle()
             # TL-10: the restart helper starts `baton watchdog`, which rolls back
             # if a server built from `new` never answers /healthz.

@@ -40,6 +40,7 @@ from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, 
 from .agent_chat import AgentChats
 from .agent_health import AgentHealth
 from .agent_updates import AgentUpdates
+from .app_feed import AppFeed
 from .alerts import AlertEngine, local_gpu_busy
 from .devices import Devices, may_look, only_looks
 from .docker_watch import DockerWatch
@@ -105,6 +106,7 @@ from .task_inbox import TaskInbox
 from .task_models import catalog
 from .telegram_approvals import TelegramApprovals
 from .terminals import Terminals
+from .update_view import UpdateView, tell as tell_update
 from .web_push import WebPush
 from .web_view import WebViews
 from .tongue import Language, PerDevice, Words, now
@@ -516,6 +518,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     session_generation = SessionGeneration(settings.data_dir)
     # HX-59: Huo's own notices. A device gets them while the session it was added with holds.
     notifier.push = WebPush(settings.data_dir, lambda: push_seal(settings.access_key, session_generation.value))
+    notifier.apps = AppFeed(settings.data_dir)                            # HX-95: and in his apps, while they ask
     notifier.chat_title = lambda thread_id: chat_history.titles([thread_id]).get(thread_id, "")
     agent_chats.on_permission_unseen = notifier.notify_unseen
     # GN-205, HX-78: Bearer tokens that may only GET the status endpoints, or only use the conversations.
@@ -572,7 +575,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.bytecode_cache = _compiled_templates
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
-    templates.env.globals["code_stale"] = updater.stale
+    # HX-95: while a new version is being checked the folder has it already, and there is nothing to restart.
+    templates.env.globals["code_stale"] = lambda: updater.reason != "testing" and not updater.restarting and updater.stale()
+    update_view = UpdateView(updater)
+    templates.env.globals["update_words"] = lambda: {k[4:]: v for k, v in t.items() if k.startswith("upd_") and "_note_" not in k} | {"now": update_view.state(notes=False)}
     shortcuts = keys.Keys(settings.data_dir)                               # HX-81
     templates.env.globals["keys_now"] = shortcuts.page
     templates.env.globals["once"] = lambda: secrets.token_urlsafe(16)      # GN-238: the mark of a page's form
@@ -692,6 +698,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         worktree_cleanup=worktree_cleanup,
         keep_awake=keep_awake,
         updater=updater,
+        update_view=update_view,
         background_steps=steps,
         update_requested=update_requested,
         templates=templates,
@@ -768,6 +775,15 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # LE-19: once a day, what today's session in Learn has for him.
     ctx.learn_reminder = LearnReminder(notifier, settings.data_dir, lambda: learn_session_routes.waiting(ctx),
                                        clock=lambda: ctx.learn_clock())
+
+    # HX-95: a new version goes in by itself or when he says so, and one notice tells what happened to it.
+    updater.asks = lambda: own_settings.get(settings.data_dir, "updates_when") == "ask"
+
+    def _update_news(kind):
+        if own_settings.get(settings.data_dir, "updates_tell"):
+            tell_update(update_view, kind, settings.data_dir, t, notifier.notify_update)
+
+    updater.on_news = _update_news
 
     async def update_loop():
         while not updater.restarting:
@@ -888,6 +904,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Background loop keeps token usage and quota cards fresh without blocking pages.
         loop_task = asyncio.create_task(_loop(stopping))
         update_task = None
+        if updater.came:
+            await asyncio.to_thread(_update_news, "updated")
         if updater.enabled:
             loop = asyncio.get_running_loop()
 

@@ -1861,11 +1861,60 @@ SOFTWARE.
       var clip = ev.clipboardData && ev.clipboardData.files;
       if (clip && clip.length) { ev.preventDefault(); addFiles(clip); return; }
       var pasted = ev.clipboardData ? ev.clipboardData.getData("text/plain") : "";
+      // A link to another of his conversations brings what was said in it.
+      if (chatOf(pasted) && !textarea.value && addChat(chatOf(pasted), "")) { ev.preventDefault(); return; }
       // With five documents already, the paste stays text rather than being lost.
       if (pasted.length > PASTE_DOC_CHARS && roomForDoc()) { ev.preventDefault(); addText(pasted); }
     });
     function ready() { return docs.filter(function (d) { return !d.pending && !d.error; }); }
+    // HX-53: another conversation, as a document the server writes.
+    function addChat(id, title) {
+      if (!roomForDoc()) return false;
+      var entry = { name: title || "…", pending: true };
+      docs.push(entry);
+      renderBar();
+      changed();
+      fetch("/api/chat-threads/" + encodeURIComponent(id) + "/document", { cache: "no-store" }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
+          delete entry.pending;
+          Object.assign(entry, j);
+        });
+      }).catch(function (e) { delete entry.pending; entry.error = e.message; }).then(function () { renderBar(); changed(); });
+      return true;
+    }
+    // Files or a conversation of the list dropped on the page go to the message.
+    function chatOf(text) {
+      var url;
+      try { url = new URL(String(text || "").trim()); } catch (_e) { return ""; }
+      return url.origin === location.origin && url.pathname === "/chat" ? url.searchParams.get("thread") || "" : "";
+    }
+    var over = 0;
+    function wanted(ev) {
+      var types = ev.dataTransfer ? Array.from(ev.dataTransfer.types || []) : [];
+      return !textarea.disabled && (types.indexOf("Files") >= 0 || types.indexOf("text/uri-list") >= 0);
+    }
+    function lit(on) { root.classList.toggle("is-dropping", on); }
+    root.addEventListener("dragenter", function (ev) { if (wanted(ev)) { ev.preventDefault(); over += 1; lit(true); } });
+    root.addEventListener("dragleave", function () { over = Math.max(0, over - 1); if (!over) lit(false); });
+    root.addEventListener("dragover", function (ev) { if (wanted(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; } });
+    root.addEventListener("drop", function (ev) {
+      over = 0;
+      lit(false);
+      if (!wanted(ev)) return;
+      if (ev.dataTransfer.files.length) { ev.preventDefault(); addFiles(ev.dataTransfer.files); textarea.focus(); return; }
+      var id = chatOf(ev.dataTransfer.getData("text/uri-list"));
+      if (!id) return;
+      ev.preventDefault();
+      addChat(id, ev.dataTransfer.getData("text/x-huo-title"));
+      textarea.focus();
+    });
+    document.addEventListener("dragstart", function (ev) {
+      var link = ev.target.closest && ev.target.closest("a[href*='thread=']");
+      if (link) ev.dataTransfer.setData("text/x-huo-title", (link.querySelector("[data-title], .thread-title, .trow-title") || link).textContent.trim().slice(0, 120));
+    });
     return {
+      addChat: addChat,
       list: function () { return items.slice(); },
       docs: function () { return ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }); },
       // True while a chosen document is still being read: sending now would leave it out.

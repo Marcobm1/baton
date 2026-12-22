@@ -26,7 +26,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_fork, chat_given, chat_handover, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -686,6 +686,16 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
     if msg is None:
         raise HTTPException(404, "Unknown thread")
     return JSONResponse(msg, status_code=201)
+
+
+@router.get("/api/chat-threads/{thread_id}/document")
+async def chat_threads_document(thread_id: str, ctx: AppContext = CTX):
+    """HX-53: what was said in it, as a document to attach to another conversation."""
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
+    doc = await asyncio.to_thread(chat_mentions.as_document, thread) if thread else None
+    if doc is None:
+        raise HTTPException(404, ctx.t["mention_empty"] if thread else "Unknown chat thread")
+    return JSONResponse(doc.info(), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/chat-threads/{thread_id}/continue")

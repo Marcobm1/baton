@@ -40,6 +40,7 @@
     // A local model's context is known, so a document's chip can say how much of it it takes.
     contextLimit: function () { var o = option(); return o ? parseInt(o.dataset.ctx || "0", 10) : 0; }
   });
+  window.HuoAttach = attachments;      // HX-53: the "@" menu adds conversations
   var sentDocs = [];   // put back in the composer if the message could not be sent
 
   // ------------------------------------------------------------ queue

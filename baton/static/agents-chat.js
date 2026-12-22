@@ -30,6 +30,7 @@
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
   var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, onChange: function () { syncSend(); } });
+  window.HuoAttach = attachments;      // HX-53: the "@" menu adds conversations
   // TL-11: "n / 20,000" from 90 % of what the server takes; past it the text can go as a document.
   var charCount = BC.bindCharCount(text, $("[data-char-count]"), {
     max: T.max_prompt_chars, T: T, toDocument: function (value) { return attachments.addText(value); } });

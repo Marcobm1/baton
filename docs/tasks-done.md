@@ -501,3 +501,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-52] 2026-12-22 Recurring tasks as rows with a switch
 - [x] [LE-16] 2026-12-22 The continue card names the section he was in (after: LE-14)
 - [x] [GN-238] 2026-12-22 A form sent twice makes one thing
+- [x] [HX-53] 2026-12-22 A message brings other conversations, folders, pull requests and dropped files

@@ -153,7 +153,8 @@ async def command_save(request: Request, ctx: AppContext = CTX):
     key = str(body.get("folder") or "")
     await folder_of(ctx, key)
     try:
-        return private(await asyncio.to_thread(project_commands.save, ctx.settings.data_dir, key, body.get("name"), body.get("command"), str(body.get("id") or "")))
+        return private(await asyncio.to_thread(project_commands.save, ctx.settings.data_dir, key, body.get("name"), body.get("command"), str(body.get("id") or ""),
+                                               on_copy=body.get("on_copy") is True))
     except project_commands.CommandError as exc:
         raise HTTPException(404 if exc.key == "cmd_gone" else 400, ctx.t["wb_err_" + exc.key]) from exc
 

@@ -66,11 +66,17 @@
       gone.addEventListener("click", () => call(`/api/project-commands/${encodeURIComponent(old.id)}/delete`, {folder: folder.value}).then(load, tell));
       bar.append(gone);
     }
-    f.append(name, command, bar);
+    // HX-44: only a repository has copies.
+    const each = make("label", "run-each"), again = make("input"), place = folder.selectedOptions[0];
+    again.type = "checkbox";
+    again.checked = !!old?.on_copy;
+    each.append(again, t("run_on_copy"));
+    each.hidden = !place?.hasAttribute("data-repo") && !place?.hasAttribute("data-copy");
+    f.append(name, command, each, bar);
     f.addEventListener("submit", event => {
       event.preventDefault();
       ok.disabled = true;
-      call("/api/project-commands", {folder: folder.value, id: old?.id || "", name: name.value, command: command.value})
+      call("/api/project-commands", {folder: folder.value, id: old?.id || "", name: name.value, command: command.value, on_copy: again.checked})
         .then(load, error => { ok.disabled = false; tell(error); });
     });
     return f;
@@ -85,6 +91,14 @@
       go.append(window.HuoIcon.el(c.terminal ? "terminal" : "play"), what);
       go.addEventListener("click", () => run(c));
       row.append(go);
+      if (c.on_copy) {
+        const mark = make("span", "run-mark");
+        mark.title = t("run_on_copy_is");
+        mark.setAttribute("role", "img");
+        mark.setAttribute("aria-label", mark.title);
+        mark.append(window.HuoIcon.el("foldergit"));
+        row.append(mark);
+      }
       if (c.terminal) { row.classList.add("is-open"); row.append(small("reload", t("run_again"), () => run(c, true))); }
       row.append(small("edit", t("run_edit") + ": " + c.name, () => draw(c)));
       list.append(row);

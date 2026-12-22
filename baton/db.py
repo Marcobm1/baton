@@ -405,6 +405,7 @@ _SCHEMA_SQL = (
         folder TEXT NOT NULL,
         name TEXT NOT NULL,
         command TEXT NOT NULL,
+        on_copy INTEGER NOT NULL DEFAULT 0,      -- HX-44
         created_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_project_commands_folder ON project_commands(folder)",
@@ -756,6 +757,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "allowed" not in cols:
         # AO-10: what its latest agent run was allowed (JSON, `run_trail.py`; "" = not recorded).
         conn.execute("ALTER TABLE tasks ADD COLUMN allowed TEXT NOT NULL DEFAULT ''")
+    if "on_copy" not in {row[1] for row in conn.execute("PRAGMA table_info(project_commands)")}:
+        # HX-44: the command also runs by itself in each new copy of its repository.
+        conn.execute("ALTER TABLE project_commands ADD COLUMN on_copy INTEGER NOT NULL DEFAULT 0")
     if "race_id" not in cols:
         # AO-15: the race it runs in (`race.py`); "" for other tasks.
         conn.execute("ALTER TABLE tasks ADD COLUMN race_id TEXT NOT NULL DEFAULT ''")

@@ -129,7 +129,6 @@ def test_it_goes_only_when_nothing_is_lost(data, repo):  # noqa: F811
     chat_copies.check(data, key)                             # all of it is on GitHub
     (path / ".git/HEAD").write_text("nonsense", encoding="utf-8")
     assert left()[0] == "unread"
-    chat_copies.check(data, key, sure=True)
     chat_copies.remove(data, key)
     assert not path.exists() and chat_copies.every(data) == [] and (repo / "local.txt").exists()
     with pytest.raises(CopyError, match="gone"):

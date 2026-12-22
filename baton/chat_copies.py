@@ -148,11 +148,9 @@ def only_here(copy: dict[str, Any]) -> dict[str, int]:
     return {"files": len(files), "commits": int(commits)}
 
 
-def check(data_dir: Path, key: str, *, sure: bool = False) -> None:
-    """Refuse a copy that is gone, or that holds work found nowhere else unless he is `sure`."""
+def check(data_dir: Path, key: str) -> None:
+    """Refuse a copy that is gone, or that holds work found nowhere else."""
     copy = get(data_dir, key)
-    if sure:
-        return
     try:
         left = only_here(copy)
     except (workbench.WorkbenchError, ValueError) as exc:

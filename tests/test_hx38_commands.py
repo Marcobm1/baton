@@ -15,7 +15,7 @@ from test_hx23_terminal import _app, _sign_in, _until, browser_only
 
 def test_what_he_writes_is_kept_by_folder_and_is_one_line(tmp_path):
     one = project_commands.save(tmp_path, "u/a", " Pruebas ", " npm test ")
-    assert project_commands.of(tmp_path, "u/a") == [{"id": one["id"], "name": "Pruebas", "command": "npm test"}]
+    assert project_commands.of(tmp_path, "u/a") == [{"id": one["id"], "name": "Pruebas", "command": "npm test", "on_copy": False}]
     assert project_commands.of(tmp_path, "u/b") == [] and project_commands.get(tmp_path, "u/b", one["id"]) is None
     with pytest.raises(CommandError, match="cmd_gone"):
         project_commands.save(tmp_path, "u/b", "x", "y", one["id"])

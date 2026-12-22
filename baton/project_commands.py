@@ -38,8 +38,8 @@ class CommandError(ValueError):
         self.key = key
 
 
-def _one(row: Any) -> dict[str, str]:
-    return {"id": row["id"], "name": row["name"], "command": row["command"]}
+def _one(row: Any) -> dict[str, Any]:
+    return {"id": row["id"], "name": row["name"], "command": row["command"], "on_copy": bool(row["on_copy"])}
 
 
 def of(data_dir: Path, folder: str) -> list[dict[str, str]]:
@@ -54,7 +54,8 @@ def get(data_dir: Path, folder: str, id_: str) -> dict[str, str] | None:
     return _one(row) if row else None
 
 
-def save(data_dir: Path, folder: str, name: Any, command: Any, id_: str = "") -> dict[str, str]:
+def save(data_dir: Path, folder: str, name: Any, command: Any, id_: str = "", *, on_copy: bool = False) -> dict[str, Any]:
+    """`on_copy`: it also runs by itself in each new copy of the repository (HX-44)."""
     name, command = str(name or "").strip(), str(command or "").strip()
     # One line: what he reads in the button is all that is typed.
     if not name or len(name) > MAX_NAME or not command or len(command) > MAX_COMMAND or any(ord(c) < 32 or ord(c) == 127 for c in name + command):
@@ -62,14 +63,14 @@ def save(data_dir: Path, folder: str, name: Any, command: Any, id_: str = "") ->
     folder = repo_key(folder)                    # a chat's copy (HX-39) runs its repository's
     with db.connect(data_dir) as conn:
         if id_:
-            if not conn.execute("UPDATE project_commands SET name = ?, command = ? WHERE id = ? AND folder = ?", (name, command, id_, folder)).rowcount:
+            if not conn.execute("UPDATE project_commands SET name = ?, command = ?, on_copy = ? WHERE id = ? AND folder = ?", (name, command, on_copy, id_, folder)).rowcount:
                 raise CommandError("cmd_gone")
         else:
             if conn.execute("SELECT COUNT(*) FROM project_commands WHERE folder = ?", (folder,)).fetchone()[0] >= MAX_COMMANDS:
                 raise CommandError("cmd_many")
             id_ = secrets.token_urlsafe(9)
-            conn.execute("INSERT INTO project_commands (id, folder, name, command, created_at) VALUES (?, ?, ?, ?, ?)", (id_, folder, name, command, time.time()))
-    return {"id": id_, "name": name, "command": command}
+            conn.execute("INSERT INTO project_commands (id, folder, name, command, on_copy, created_at) VALUES (?, ?, ?, ?, ?, ?)", (id_, folder, name, command, on_copy, time.time()))
+    return {"id": id_, "name": name, "command": command, "on_copy": on_copy}
 
 
 def remove(data_dir: Path, folder: str, id_: str) -> None:

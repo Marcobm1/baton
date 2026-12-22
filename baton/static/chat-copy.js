@@ -77,6 +77,10 @@
       folder.value = made.key;
       choice.querySelector("input").checked = true;         // the next conversation chooses again
       folder.dispatchEvent(new Event("change", {bubbles: true}));
+      // HX-44: his commands for a new copy (npm install...) are running in terminals of it.
+      const first = made.preparing?.[0];
+      if (first) window.BatonNotify.toast(t("copy_preparing", {names: made.preparing.map(one => one.name).join(", ")}),
+        {kind: "info", ms: 8000, action: {label: t("copy_see"), onClick: () => window.HuoTerminal.show(first.id)}});
     },
     repo: key => String(key || "").replace(/@[0-9a-f]{8}$/, ""),
     gone: () => t("copy_gone"),

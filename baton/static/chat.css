@@ -82,6 +82,9 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .row-menu button .icon { width: 1rem; height: 1rem; color: var(--muted); }
 .row-menu button:hover, .row-menu button:focus-visible { background: var(--panel-2); }
 .row-menu button.danger, .row-menu button.danger .icon { color: var(--bad); }
+.row-menu button small { margin-left: auto; padding-left: 1rem; color: var(--muted); }
+.row-menu button > .icon:last-child:not(:first-child) { margin-left: auto; }
+.huo-menu-line { border: 0; border-top: 1px solid var(--line); margin: .25rem .3rem; }
 .row-menu button.danger { border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-sm) var(--radius-sm); margin-top: .25rem; }
 
 @media (min-width: 960px) {

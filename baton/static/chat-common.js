@@ -94,6 +94,15 @@ SOFTWARE.
         '" data-shot-path="' + esc(path) + '" src="/api/workbench/image?' + esc(new URLSearchParams({ folder: folder.value, path: path }).toString()) + '"></button>';
     });
   }
+  // HX-55: a link to a file of the folder, for chat-files.js; anything else stays as it was written.
+  var SAID_RE = /\[([^\]\n]+)\]\((&lt;[^&\n]+&gt;|[^)\s]+)\)/g;
+  function saidFiles(html) {
+    return html.replace(SAID_RE, function (all, text, path) {
+      path = path.replace(/^&lt;|&gt;$/g, "");
+      if (/^(?:[a-z][a-z0-9+.-]+:(?!\/\/\/)|#|\/\/)/i.test(path) && !/^file:/i.test(path)) return all;
+      return '<code data-said="' + path + '">' + text + "</code>";
+    });
+  }
   // One that is not there says its path instead of a broken picture.
   document.addEventListener("error", function (ev) {
     var img = ev.target;
@@ -106,10 +115,10 @@ SOFTWARE.
   function inline(raw) {
     return raw.split(/(`[^`\n]+`)/).map(function (part, i) {
       if (i % 2) return "<code>" + esc(part.slice(1, -1)) + "</code>";
-      return pictures(links(esc(part)
+      return saidFiles(pictures(links(esc(part)
         .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
         .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>")));
+        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"))));
     }).join("");
   }
 
@@ -128,6 +137,7 @@ SOFTWARE.
 
   // TL-02: code blocks keep their Wrap choice (per device) and stay open once shown, even
   // while a streamed answer re-renders them on every token.
+  var SHELL = /^(?:sh|bash|shell|zsh|console|terminal|powershell|pwsh|ps1?|cmd|bat|batch)$/i;
   var CODE_FOLD = 25, WRAP_KEY = "baton.codeWrap", openCode = {}, wrapOn = null;
   function codeWrap() {
     if (wrapOn === null) {
@@ -147,6 +157,7 @@ SOFTWARE.
     var head = '<div class="code-head"><span class="code-lang">' + esc(lang || "code") + '</span>' +
                '<span class="code-tools"><button type="button" class="code-wrap" data-code-wrap aria-pressed="' + wrap + '">' +
                esc(str("code_wrap", "Wrap")) + '</button>' +
+               (closed && SHELL.test(lang) && window.HuoTerminal ? '<button type="button" class="code-run" data-code-run>' + esc(str("code_run", "To the terminal")) + "</button>" : "") +
                '<button type="button" class="code-copy" data-code-copy>' + esc(str("copy", "Copy")) + '</button></span></div>';
     var more = folded ? '<button type="button" class="code-more" data-code-more>' +
                esc(str("code_show_all", "Show all")) + " · " + code.length + "</button>" : "";
@@ -245,7 +256,8 @@ SOFTWARE.
         var tb = "<tbody>" + rows.map(function (r) {
           return "<tr>" + headers.map(function (_, idx) { return "<td>" + inline(r[idx] || "") + "</td>"; }).join("") + "</tr>";
         }).join("") + "</tbody>";
-        put('<div class="md-table-wrap"><table class="md-table">' + th + tb + "</table></div>");
+        put('<div class="md-table-box"><div class="md-table-wrap"><table class="md-table">' + th + tb + '</table></div><button type="button" class="md-table-copy" data-table-copy aria-haspopup="menu" aria-label="' +
+          esc(str("table_copy", "Copy the table")) + '" title="' + esc(str("table_copy", "Copy the table")) + '">' + iconHtml("copy") + "</button></div>");
         continue;
       }
 
@@ -332,6 +344,7 @@ SOFTWARE.
       if (same < next.length) body.insertAdjacentHTML("beforeend", next.slice(same).join(""));
     }
     if (window.HuoDiagram && body.querySelector('[data-diagram=""]')) window.HuoDiagram.scan(body);
+    if (window.HuoFiles) window.HuoFiles.scan(body);
     // One element per piece, or the next call draws everything again.
     body._mdBlocks = body.children.length === next.length ? next : null;
   }
@@ -2128,6 +2141,7 @@ SOFTWARE.
     var pathEl = document.createElement("span");
     pathEl.className = "ag-path";
     pathEl.textContent = d.path || "";
+    pathEl.dataset.said = d.path || "";
     head.appendChild(pathEl);
     if (added || removed) {
       var stats = document.createElement("span");
@@ -2147,6 +2161,7 @@ SOFTWARE.
       head.appendChild(stats);
     }
     wrap.appendChild(head);
+    if (window.HuoFiles) window.HuoFiles.scan(head);
 
     var table = document.createElement("div");
     table.className = "ag-diff ag-diff-table";

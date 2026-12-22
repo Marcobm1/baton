@@ -58,8 +58,8 @@
 .paper-night .code-block { border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-sm); background: var(--code-block); }
 .paper-night .code-head { min-height: 32px; padding: .3rem .4rem 0 .75rem; border: 0; background: none; }
 .paper-night .code-lang { font: 400 var(--fs-sm)/1 var(--sans); color: var(--muted); }
-.paper-night :is(.code-copy, .code-wrap) { padding: .2rem .5rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); }
-.paper-night :is(.code-copy, .code-wrap):hover { background: var(--row-hover); color: var(--ink); }
+.paper-night :is(.code-copy, .code-wrap, .code-run) { padding: .2rem .5rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); }
+.paper-night :is(.code-copy, .code-wrap, .code-run):hover { background: var(--row-hover); color: var(--ink); }
 .paper-night .code-wrap[aria-pressed="true"] { color: var(--ink); background: var(--row-on); }
 .paper-night .code-block pre { padding: .4rem .9rem .8rem; background: none; font: 400 var(--fs-md)/1.55 var(--mono); scrollbar-width: thin; }
 .paper-night .code-block pre code { padding: 0; background: none; }
@@ -81,3 +81,13 @@
 .diagram-box::backdrop { background: var(--scrim); } .diagram-box > div { overflow: auto; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 5rem); padding: 0 1.5rem 1.5rem; outline: none; } .diagram-box img { display: block; max-width: none; margin: 0 auto; }
 .diagram-box > button { display: grid; place-items: center; width: 40px; height: 40px; margin: .25rem .25rem 0 auto; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .diagram-box > button:hover { background: var(--row-hover); color: var(--ink); } .diagram-box .icon { width: 18px; height: 18px; }
 @media (max-width: 899px) { .diagram-box > button { width: 44px; height: 44px; } }
+
+/* HX-55: a file of the folder named in an answer opens; a table is copied from its corner. */
+.is-said-file { cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .22em; }
+.is-said-file:hover { text-decoration-color: currentColor; }
+.md-table-box { position: relative; }
+.md-table-copy { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--ground); color: var(--muted); cursor: pointer; }
+.md-table-copy .icon { width: 15px; height: 15px; }
+.md-table-copy:is(:hover, :focus-visible, [aria-expanded="true"]) { color: var(--ink); background: var(--panel-2); }
+@media (hover: hover) { .md-table-copy { opacity: 0; transition: opacity .12s ease; } .md-table-box:is(:hover, :focus-within) .md-table-copy, .md-table-copy[aria-expanded="true"] { opacity: 1; } }
+@media (pointer: coarse) { .md-table-copy { width: 40px; height: 40px; } }

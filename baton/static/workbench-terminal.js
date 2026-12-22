@@ -53,6 +53,7 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
     probe.remove();
     return out;
   }
+  let typing = null;                     // HX-55: {text, run, done}, for the terminal of the next look
   let wanted = "";                       // HX-38: the terminal asked for by its id, shown at the next look
   const open = new Set();
   const repaint = () => setTimeout(() => { const now = theme(); open.forEach(one => { one.term.options.theme = now; }); }, 60);
@@ -75,6 +76,15 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
     const fit = new FitAddon();
     term.loadAddon(fit);
     term.loadAddon(new WebLinksAddon((event, link) => openLink(link)));
+    // HX-55: a file named in what a command says opens in the panel.
+    term.registerLinkProvider({provideLinks(y, done) {
+      const line = term.buffer.active.getLine(y - 1)?.translateToString(true) || "";
+      const near = window.HuoFiles ? window.HuoFiles.within(line) : [];
+      if (!near.length) { done(undefined); return; }
+      window.HuoFiles.known(near.map(one => one.text)).then(found => done(near.filter(one => found[one.text]).map(one => ({
+        text: one.text, range: {start: {x: one.at + 1, y}, end: {x: one.at + one.text.length, y}},
+        activate: () => window.HuoFiles.open(found[one.text])}))));
+    }});
     let stream = null, position = 0, replaying = 0, waiting = "", sending = false, drawn = false, size = "", timer = 0, over = false;
 
     // One request at a time and in order; what he types meanwhile goes in the next one.
@@ -298,11 +308,29 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
         list = [...got.map(info => known.get(info.id) || info), ...list.filter(info => info.ended && screens.has(info.id) && !got.some(one => one.id === info.id))];
         const asked = list.find(info => info.id === wanted);
         wanted = "";
+        if (typing && (!now || now.info.ended || now.info.command)) {
+          const plain = list.filter(info => !info.ended && !info.command).pop();
+          if (plain) use(plain, focus); else await create(focus);
+        }
+        if (typing) { now?.show(focus); await write(); return; }
         if (asked) use(asked, focus, true);
         else if (now) { draw(); now.show(focus); }
         else if (list.length) use(list[list.length - 1], focus);
         else if (!stage.querySelector(".wb-note")) await create(focus);
       } catch (error) { if (mine === turn) { clear(); stage.append(failure(error.message, () => { clear(); look(focus); })); } }
+    }
+
+    // It waits for the shell to say something: what is typed before that is lost in some.
+    async function write() {
+      const {text, run, done} = typing, one = now;
+      typing = null;
+      if (!one) { done("failed"); return; }
+      for (let i = 0; i < 60 && !one.term.buffer.active.getLine(0)?.translateToString(true); i++) await new Promise(go => setTimeout(go, 100));
+      // Several lines go in as one text where the shell takes them so; elsewhere each one runs, and he is asked.
+      if (text.includes("\n") && !one.term.modes.bracketedPasteMode && !run) { done("asks"); return; }
+      one.term.paste(text + (run && !one.term.modes.bracketedPasteMode ? "\n" : ""));
+      one.term.focus();
+      done("typed");
     }
 
     // The phone's keyboard covers the page instead of making it smaller: stay above it.
@@ -356,5 +384,5 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
     const view = mount(inside, folder, {hide: handle.hide});
     return handle;
   }
-  return {mount, drawer, want(id) { wanted = id; }};
+  return {mount, drawer, want(id) { wanted = id; }, type(text, run) { return new Promise(done => { typing = {text, run, done}; }); }};
 }

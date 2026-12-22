@@ -764,6 +764,19 @@ already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
   stays a link: loading it would tell its server that the answer was read.
 - Tests: `tests/test_hx54_pictures.py`.
 
+## HX-55 | What an answer names can be used
+
+- A file or folder of the chat's folder named in an answer (in `code`, as a link, in the head of a diff) or in the terminal's output opens in
+  the side panel, at its line. The page asks for all the names of a moment at once (`GET /api/workbench/said`); only what exists is
+  underlined. `Names.said` takes paths as agents write them, `file.py:42`, `#L42`, `(42,7)`, and a bare name when one file only has it.
+  Ctrl+click opens it in the editor on this computer.
+- "To the terminal" on a shell block writes the command without pressing Enter. Several lines go in as one text where the shell takes them so
+  (`bracketedPasteMode`); elsewhere each one would run, so the button asks first. It uses a terminal that is not one of his named commands.
+- The corner of a table copies it for a spreadsheet or a document (HTML and tabs), as Markdown, or downloads a CSV (";" and a BOM in
+  Spanish, for Excel).
+- `static/menu.js` (`HuoMenu.open`) is the small menu for scripts from now on.
+- Tests: `tests/test_hx55_named_files.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

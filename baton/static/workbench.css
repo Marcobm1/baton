@@ -337,3 +337,4 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 /* HX-44: a command that also prepares each new copy. */
 .run-each { display: flex; align-items: center; gap: .5rem; min-height: 32px; color: var(--muted); font: 400 var(--fs-sm)/1.4 var(--sans); cursor: pointer; } .run-each[hidden] { display: none; } .run-form .run-each input { width: 16px; min-height: 0; height: 16px; margin: 0; }
 .run-mark { flex: none; display: grid; place-items: center; width: 24px; color: var(--faint); } .run-mark .icon { width: 14px; height: 14px; } @media (max-width: 899px) { .run-each { min-height: 44px; } }
+.wb-row.is-said { background: var(--accent-soft, var(--row-on)); }

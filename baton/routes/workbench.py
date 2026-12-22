@@ -11,7 +11,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -131,6 +131,17 @@ async def search(folder: str = FOLDER, q: str = Query("", max_length=200), folde
                  ctx: AppContext = CTX):
     where = await folder_of(ctx, folder)
     return private({"files": await answer(ctx, names.search, where, q, 40, folders)})
+
+
+@router.get("/api/workbench/said")
+async def said(folder: str = FOLDER, name: Annotated[list[str], Query(max_length=60)] = [], ctx: AppContext = CTX):  # noqa: B006
+    """HX-55: which of the names in an answer are files of the folder, and where."""
+    where = await folder_of(ctx, folder)
+
+    def look() -> dict[str, Any]:
+        found = {n: names.said(where, n) for n in dict.fromkeys(n[:500] for n in name)}
+        return {n: f for n, f in found.items() if f}
+    return private({"found": await answer(ctx, look)})
 
 
 @router.get("/api/workbench/mentions")

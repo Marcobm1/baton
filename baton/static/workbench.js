@@ -592,6 +592,7 @@ surface("files", {title: t("files"), icon: "folder", mount(body) {
       if (!entry.dir) return fileRow(full, entry.name, depth, entry);
       const box = make("div", ""), row = make("button", "wb-entry is-dir" + (entry.ignored ? " is-ignored" : ""));
       row.type = "button";
+      row.dataset.path = full;
       row.style.setProperty("--depth", depth);
       row.append(window.HuoIcon.el("right"), make("span", "wb-base", entry.name));
       const inner = make("div", "");
@@ -634,7 +635,14 @@ surface("files", {title: t("files"), icon: "folder", mount(body) {
     (rows[rows.indexOf(document.activeElement) + step] || (step < 0 ? search : null))?.focus();
   });
   return {
-    show() { if (!filled) load(); },
+    show() {
+      const asked = panel.take()?.folder;            // HX-55: a folder named in an answer
+      if (asked) {
+        search.value = "";
+        asked.split("/").forEach((_, i, all) => opened.add(all.slice(0, i + 1).join("/")));
+        load().then(() => setTimeout(() => list.querySelector(`[data-path="${CSS.escape(asked)}"]`)?.scrollIntoView({block: "center"}), 120));
+      } else if (!filled) load();
+    },
     refresh(moved) { if (moved) { opened.clear(); search.value = ""; } if (filled) load(); },
   };
 }});
@@ -684,6 +692,15 @@ function fileView(body, path) {
       if (got.cut) list.append(make("p", "wb-note", t("cut")));
     } catch (error) { drawn = null; list.replaceChildren(failure(error.message, load)); }
   }
-  load();
-  return {refresh: load};
+  // HX-55: opened at a line, from an answer or the terminal.
+  async function reveal(line) {
+    await first;
+    const row = line && list.querySelectorAll(".wb-row")[line - 1];
+    if (!row) return;
+    list.querySelectorAll(".is-said").forEach(one => one.classList.remove("is-said"));
+    row.classList.add("is-said");
+    row.scrollIntoView({block: "center"});
+  }
+  const first = load();
+  return {refresh: load, show() { const what = panel.take(); if (what?.line) reveal(what.line); }};
 }

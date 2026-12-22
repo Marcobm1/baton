@@ -216,7 +216,7 @@ SOFTWARE.
       if (!top) {
         var start = m[3] ? parseInt(m[3], 10) : 1;
         lists.push({ tag: tag, indent: indent });
-        put("<" + tag + (tag === "ol" && start !== 1 ? ' start="' + start + '"' : "") + ">");
+        put("<" + tag + ' dir="auto"' + (tag === "ol" && start !== 1 ? ' start="' + start + '"' : "") + ">");
       }
       var item = m[4];
       var chk = tag === "ul" && item.match(/^\[([ xX])\]\s+(.*)$/);

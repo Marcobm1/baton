@@ -210,7 +210,7 @@
   .paper-night .chat .composer .composer-chips [data-cc-chip="mode"] { order: 1; }
   .paper-night .chat .composer .composer-chips [data-chat-options] { order: 3; min-width: 44px; padding: 0; justify-content: center; }
   .paper-night .chat .composer .composer-chips [data-cc-chip="agent"] { order: 4; }
-  .paper-night .chat .composer .composer-chips .cc-chip-model { order: 5; flex: 0 1 auto; min-width: 0; }
+  .paper-night .chat .composer .composer-chips .cc-chip-model { order: 5; flex: 0 1 auto; min-width: 0; overflow: hidden; }
   .paper-night .chat .composer .composer-chips [data-cc-chip="folder"] { display: none; }
 }
 .paper-night .chat .composer:has(textarea:placeholder-shown):not(:has(.attach-bar:not([hidden]))) .cc-send[data-mode="send"] { color: var(--ink) !important; opacity: 1; }
@@ -226,7 +226,7 @@
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips .cc-chip-model { margin-left: auto; }
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips:has(.is-warn, .is-bad) .cc-chip-also { display: none; }   /* the model's name before its effort */
   .paper-night .chat.has-thread:not([data-agent="local"]) .composer:not(.options-open) .cc-chip-model::before { content: ""; flex: none; width: 15px; height: 15px; margin-right: .25rem; background: var(--logo-ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
-  .paper-night .chat.has-thread .composer.options-open .composer-chips { flex-wrap: wrap; }
+  .paper-night .chat:is(.has-thread, [data-agent="local"]) .composer.options-open .composer-chips { flex-wrap: wrap; }
   /* A message that is too long says so on a line of its own, never on top of the model. */
   .paper-night .composer-bar:has(.cc-count:not([hidden])) { flex-wrap: wrap; }
   .paper-night .composer-bar:has(.cc-count:not([hidden])) .composer-right { flex: 1 0 100%; }
@@ -402,7 +402,9 @@
 .paper-night .composer-next:hover { background: var(--row-hover); color: var(--ink); filter: none; } .composer-next .icon { flex: none; width: 15px; height: 15px; color: var(--accent); }
 .composer-next span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .composer-next kbd { flex: none; padding: .05rem .35rem; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); font: 400 var(--fs-sm)/1.4 var(--sans); }
-@media (max-width: 480px) { .composer-chips:has(.cc-kept:not([hidden])) .cc-chip-also { display: none; } }
+@media (max-width: 480px) { .composer-chips:has(.cc-kept:not([hidden])) .cc-chip-also { display: none; }
+  /* HX-92: a local model has a name where the others have a mark, and there is no room for the two: it waits in Options with the effort. */
+  .paper-night .chat[data-agent="local"] .composer:not(.options-open) .composer-chips :is([data-cc-chip="agent"], .cc-chip-also) { display: none; } }
 @media (max-width: 899px) { .paper-night .composer-chips .cc-kept { min-width: 38px; padding: 0 .1rem; gap: .1rem; } .paper-night .kept-take { flex-wrap: wrap; gap: 0 .75rem; } .kept-take span { flex: 1 0 100%; } .kept-take small { margin: 0; } .paper-night .kept-take, .paper-night .composer-next { min-height: 44px; } .paper-night .kept-drop { width: 44px; height: 44px; } .composer-next kbd { display: none; } .composer-next span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } }
 
 /* HX-61: subagents: a row in the conversation, a line over the box, and their tab. */

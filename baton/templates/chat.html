@@ -354,7 +354,7 @@
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
             <input type="file" data-photo-input hidden accept="image/*" capture="environment">
             <div class="attach-bar" data-attach-bar hidden></div>
-            <textarea data-text rows="1" placeholder="{{ t.wb_placeholder if is_agent else t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
+            <textarea data-text dir="auto" rows="1" placeholder="{{ t.wb_placeholder if is_agent else t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
             <div class="composer-bar" data-composer-bar>
               <div class="composer-chips" data-composer-chips>
                 <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">{{ icon('clip') }}</button>

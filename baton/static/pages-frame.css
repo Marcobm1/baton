@@ -172,7 +172,7 @@
 .paper-night .recurring-list { margin: 0 0 1.2rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
 .paper-night main .recurring-list .recurring-row { margin: 0; padding: .8rem 1.1rem; border: 0; border-radius: 0; background: none; box-shadow: none; } .paper-night main .recurring-list .recurring-row + .recurring-row { border-top: 1px solid var(--line); }
 .paper-night .recurring-row .task-line1 { display: flex; align-items: center; justify-content: space-between; gap: .8rem; } .paper-night .recurring-row .st-word { font-weight: 500; }
-.paper-night .recurring-row :is(.task-line2, .task-line3) { display: block; white-space: normal; font-size: var(--fs-sm); line-height: 1.7; } .paper-night .recurring-row.is-off :is(.task-title, .task-line2, .task-line3) { opacity: .65; }
+.paper-night .recurring-row :is(.task-line2, .task-line3) { display: block; white-space: normal; font-size: var(--fs-sm); line-height: 1.7; } .paper-night .recurring-row.is-off :is(.task-title, .task-line2, .task-line2 *) { color: var(--muted); opacity: 1; }
 .rt-switch { display: grid; place-items: center; min-width: 40px; min-height: 32px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; } .rt-switch:hover { filter: none; }
 .rt-switch > span { position: relative; width: 34px; height: 20px; border: 1px solid var(--outline); border-radius: 999px; background: var(--row-on); transition: background .15s; }
 .rt-switch > span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); }

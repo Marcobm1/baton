@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -491,12 +493,15 @@ def test_a_step_cut_by_a_restart_of_huo_goes_on_and_is_not_sent_twice(tmp_path, 
 
 
 def test_a_command_is_one_he_saved_in_a_terminal_he_sees(shop, monkeypatch):
-    project_commands.save(shop.data, "scratch", "Tests", "echo sale-$((40+2)); (exit 3)")
+    script = Path(shop.ctx.settings.chat_scratch) / "sale.py"
+    script.write_text("print('sale-42')\nraise SystemExit(3)\n", encoding="utf-8")
+    command = ("& " if os.name == "nt" else "") + f'"{sys.executable}" sale.py'      # PowerShell there, which has no $((40+2)) nor (exit 3)
+    project_commands.save(shop.data, "scratch", "Tests", command)
     flow_id = shop.save({"name": "Tests", "do": "command", "project": "scratch", "command": "tests"}, {"do": "if", "of": "Tests", "is": "contains", "value": "sale-42", "then": "go", "else": "stop"},
                         ask(text="It ended with {{Tests.exit}}"))
     run = shop.until(shop.begin(flow_id), fr.ASKING)
     line = shop.svc.lines(run.id)[0]
-    assert (line.more["exit"], line.result, line.more["command"]) == (3, "sale-42", "echo sale-$((40+2)); (exit 3)") and shop.one(run.id)["lines"][2]["text"] == "It ended with 3"
+    assert (line.more["exit"], line.result, line.more["command"]) == (3, "sale-42", command) and shop.one(run.id)["lines"][2]["text"] == "It ended with 3"
     terminal = shop.ctx.terminals.get(line.more["terminal"])
     assert terminal.folder_key == "scratch" and terminal.name == "Tests"
     shop.ctx.auth_enabled = False                                       # where he could not open one, neither can it

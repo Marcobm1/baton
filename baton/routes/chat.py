@@ -11,7 +11,7 @@ import secrets
 import threading
 import time
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 import httpx
@@ -28,7 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, worker_requests
+from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
@@ -54,7 +54,7 @@ from .voice import button as voice_button
 from .workbench import here
 
 router = APIRouter()
-_SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META, WENT_ON, CUT, pull_watch.META, outside.STARTED})   # only the server writes them
+_SERVER_METAS = frozenset({*chat_continue.METAS, chat_reviewed.NOTE_META, WENT_ON, CUT, pull_watch.META, outside.STARTED, chat_handover.MOVED})   # only the server writes them
 _log = logging.getLogger(__name__)
 
 _MIME_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "image/gif": ".gif"}
@@ -440,6 +440,7 @@ async def chat_page(
             threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
     else:
         threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
+    list_first = await asyncio.to_thread(_list_facts, ctx)                    # HX-91
     container_confirm = agent in CONTAINER_CONFIRM_AGENTS   # GN-180: "On this computer" is a third mode
     can_chat = bool(
         oc["available"] and oc["folders"] and (agent == "opencode" or oc["groups"])
@@ -470,6 +471,7 @@ async def chat_page(
     chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
     for part in ("read", "save", "fresh", "outbox"):                                        # HX-83, HX-82
         chat_js[part] = {k[len(part) + 1:]: v for k, v in ctx.t.items() if k.startswith(part + "_")}
+    chat_js["ls"] = {k[3:]: v for k, v in ctx.t.items() if k.startswith("ls_")} | {"icons": chat_list.ICONS}               # HX-91
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
@@ -477,7 +479,7 @@ async def chat_page(
     ) if is_agent and oc["available"] else {}
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
-        agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
+        agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread, list_first=list_first,
         starts=({"model": start["model"], "effort": start["effort"], "note": ctx.t["agp_instead"].format(
             agent=AGENTS[instead], other=" · ".join(filter(None, (AGENTS[agent], readable_model_name(start["model"]))))) if instead else ""}
                 if start else None),
@@ -534,7 +536,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
             "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed",
-            "name_again", "name_none", "sn_hour", "sn_tonight", "sn_tomorrow", "sn_monday", "sn_done", "sn_pick", "sn_title", "sn_ok", "sn_cancel", "sn_menu", "sn_wake", "bulk", "bulk_n", "bulk_delete", "bulk_sure", "bulk_archived", "bulk_stop", "bulk_select", "gl_you", "gl_merged",
+            "name_again", "name_none", "sn_hour", "sn_tonight", "sn_tomorrow", "sn_day", "sn_done", "sn_pick", "sn_title", "sn_ok", "sn_cancel", "sn_menu", "sn_wake", "bulk", "bulk_n", "bulk_delete", "bulk_sure", "bulk_archived", "bulk_stop", "bulk_select", "gl_you", "gl_merged",
             "gl_messages", "new_in", "new_here", "new_window", "pin_project", "open_project", "only_this", "only_off", "copy_menu", "copy_link", "copy_branch", "copy_all", "copy_id", "group_away", "word_question", "word_limit", "word_draft", "word_back", "state_question", "state_limit",
             "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
             "older", "archived_empty", "archived_tag", "row_menu", "time_now", "time_min", "time_hour", "time_day")},
@@ -706,11 +708,23 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
 
 @router.get("/api/chat-threads")
 async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=MAX_LISTED), archived: bool = False, done: int = Query(0, ge=0, le=MAX_LISTED),
-                            within: list[str] = Query([], alias="in", max_length=60), ctx: AppContext = CTX):
+                            within: Annotated[list[str] | None, Query(alias="in", max_length=60)] = None, ctx: AppContext = CTX):
     """The saved conversations. `total` counts all of this view, `archived` the put-away ones,
     so the page can say how many it is not showing (HX-10, HX-11). `done` is how many of those that are done it wants,
     and `in` the projects it shows, all of them without it (HX-91)."""
-    return JSONResponse(await asyncio.to_thread(_whole_list, ctx, q, limit, archived, done, tuple(within)))
+    return JSONResponse(await asyncio.to_thread(_whole_list, ctx, q, limit, archived, done, tuple(within or ())))
+
+
+def _strain(ctx: AppContext) -> list[dict]:
+    """HX-91: what is over its limit on this computer."""
+    return strain.warning(ctx.machines.recent_samples("local", hours=.2, limit=5), time.time()) if own_settings.get(ctx.settings.data_dir, "chat_strain") else []
+
+
+def _list_facts(ctx: AppContext) -> dict:
+    """HX-91: what the list is drawn with besides its conversations."""
+    data = ctx.settings.data_dir
+    return {"groups": chat_list.groups(data), "project_order": chat_list.projects(data), "done_n": ctx.chat_history.count_threads()["done"],
+            "moments": snooze.chosen(own_settings.get(data, "chat_snooze")), "strain": _strain(ctx)}
 
 
 def _whole_list(ctx: AppContext, q: str, limit: int, archived: bool, done: int, folders: tuple[str, ...]) -> dict:
@@ -724,8 +738,8 @@ def _whole_list(ctx: AppContext, q: str, limit: int, archived: bool, done: int, 
     away = [t for t in away if t not in at_work]
     over = [t for t in over if t not in at_work]
     return {"threads": [*at_work, *threads], "snoozed": away, "archived": counts["archived"],
-            "done": over[:done], "done_n": max(0, counts["done"] - sum(t["done"] for t in at_work)), "groups": chat_list.groups(data),
-            "pinned_projects": projects.pinned(data), "project_order": chat_list.projects(data),
+            **_list_facts(ctx),
+            "done": over[:done], "done_n": max(0, counts["done"] - sum(t["done"] for t in at_work)), "pinned_projects": projects.pinned(data),
             "projects": projects.dressed(projects.rows(data)),      # HX-68
             "total": counts["archived"] if archived else counts["kept"] - len(away)}
 
@@ -943,18 +957,25 @@ async def chat_threads_handoff_preview(request: Request, thread_id: str, ctx: Ap
     return JSONResponse((await _reviewed_payload(ctx, source, folder, body.get("note")))["view"])
 
 
+async def leave_live(ctx: AppContext, thread_id: str) -> bool:
+    """End the agent of a conversation that goes on with another session. False: it works, or something waits for it."""
+    live = ctx.agent_chats.for_thread(thread_id)
+    if live and (live.busy or live.pending or live.queue_state()["items"]) or ctx.chat_keeper is not None and ctx.chat_keeper.going_on(thread_id):
+        return False
+    if live:
+        await asyncio.to_thread(_sync_agent_thread, ctx, live, force_partial=True)
+        live._thread_id = ""                    # whatever it still says is not of this conversation
+        await asyncio.to_thread(ctx.agent_chats.close, live.id)
+    return True
+
+
 @router.post("/api/chat-threads/{thread_id}/fresh")
 async def chat_threads_fresh(request: Request, thread_id: str, ctx: AppContext = CTX):
     """HX-83: his "/clear": the agent of this conversation ends and the next message starts a new session, that
     knows nothing of what was said. The messages stay, above a line."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
-    live = ctx.agent_chats.for_thread(thread_id)
-    if live and (live.busy or live.queue_state()["items"]) or ctx.chat_keeper is not None and ctx.chat_keeper.going_on(thread_id):
+    if not await leave_live(ctx, thread_id):
         raise HTTPException(409, ctx.t["fresh_err_busy"])
-    if live:
-        await asyncio.to_thread(_sync_agent_thread, ctx, live, force_partial=True)
-        live._thread_id = ""                    # whatever it still says is not of this conversation
-        await asyncio.to_thread(ctx.agent_chats.close, live.id)
     thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
     if thread is None or thread["agent"] not in CHAT_AGENTS:
         raise HTTPException(404, ctx.t["fork_err_thread"])
@@ -1333,10 +1354,12 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
     # the copy it worked in is gone, and its session with it, it is in the repository and nowhere else.
     was = str((existing or {}).get("folder_key") or "") if existing and existing["agent"] == agent else ""
     moved = repo_key(was) != was and was not in folders
-    folder = folders.get(was) if repo_key(was) != was and not moved else folders.get(str(body.get("folder") or ""))
+    put = bool(existing) and was in folders and any(m.get("meta") == chat_handover.MOVED for m in existing["messages"])     # HX-91: where he moved it
+    folder = folders.get(was) if put or repo_key(was) != was and not moved else folders.get(str(body.get("folder") or ""))
     if folder is None or moved and folder["key"] != repo_key(was):
         raise HTTPException(400, ctx.t["ag_err_folder"])
-    if moved:
+    came_from = chat_handover.moved_from(existing.get("messages") or []) if put and existing else ""
+    if moved or came_from:
         resume = fork_from = ""
     path = folder["path"]
     if folder["key"] == "scratch":
@@ -1409,8 +1432,8 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
         said = chat_handover.left_copy(existing.get("messages") or [], folder["label"]) if moved else ""
         if not before and not forking and not said and existing["agent"] == agent:
             # HX-83: Gemini and OpenCode keep no session to open again, and one of the others can be gone.
-            messages, before_it = existing.get("messages") or [], chat_handover.moved_from(existing.get("messages") or [])
-            said = chat_handover.other_folder(messages, before_it, folder["label"]) if before_it else chat_handover.reopened(messages, folder["label"])
+            messages = existing.get("messages") or []
+            said = chat_handover.other_folder(messages, came_from, folder["label"]) if came_from else chat_handover.reopened(messages, folder["label"])
             began = await _before(ctx, existing, folder, as_text=False, again=True) if said else None
             said = f"{began[0]}\n\n{said}" if began and began[0] else said
         if said:

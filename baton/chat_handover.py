@@ -135,16 +135,17 @@ MOVED = "moved"                 # the line of a conversation he moved to another
 
 
 def moved_from(messages: list[dict[str, Any]]) -> str:
-    """HX-91: the folder it was in, when he has moved it and nobody has written since; "" otherwise."""
+    """HX-91: the folder it worked in, when he has moved it (once or more) and nobody has written since; "" otherwise."""
+    was = ""
     for message in reversed(messages):
         if message.get("role") in ("user", "assistant"):
-            return ""
+            break
         if message.get("meta") == MOVED:
             try:
-                return str(json.loads(message["content"])["from"])
+                was = str(json.loads(message["content"])["from"])
             except (ValueError, KeyError, TypeError):       # silent: a line of another version
-                return ""
-    return ""
+                continue
+    return was
 
 
 def other_folder(messages: list[dict[str, Any]], before: str, folder: str) -> str:

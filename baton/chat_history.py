@@ -210,8 +210,9 @@ class ChatHistory:
             where.append(text)
             args += more
         # One that is back counts from when it came back. The pinned ones are where he put them; a new one goes first.
+        together = "t.group_id != '' DESC, " if done is False and not q else ""            # HX-91: a group shows all it has
         order = ("t.archived_at DESC" if archived and not q else "t.snoozed_until" if snoozed else "t.done_at DESC" if done and not q
-                 else f"t.pinned_at > 0 DESC, CASE WHEN t.pinned_at > 0 THEN t.rank ELSE 0 END, MAX(t.updated_at, CASE WHEN t.snoozed_until <= {now:.3f} THEN t.snoozed_until ELSE 0 END) DESC")
+                 else f"t.pinned_at > 0 DESC, {together}CASE WHEN t.pinned_at > 0 THEN t.rank ELSE 0 END, MAX(t.updated_at, CASE WHEN t.snoozed_until <= {now:.3f} THEN t.snoozed_until ELSE 0 END) DESC")
         with db.connect(self.data_dir) as conn:
             rows = conn.execute(
                 f"""SELECT t.*,

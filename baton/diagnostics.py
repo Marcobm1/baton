@@ -95,7 +95,7 @@ def _agents(ctx: Any) -> dict[int, dict[str, str]]:
         if proc is not None:
             tid = str(getattr(chat, "_thread_id", "") or "")
             thread = ctx.chat_history.get_thread(tid) if tid else None
-            found[proc.pid] = {"kind": "chat", "name": (thread or {}).get("title") or chat.folder_label,
+            found[proc.pid] = {"kind": "chat", "id": chat.id, "name": (thread or {}).get("title") or chat.folder_label,
                                "href": f"/chat?agent={chat.agent}&thread={tid}" if tid else ""}
     return found
 

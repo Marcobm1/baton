@@ -868,6 +868,8 @@ SOFTWARE.
     if (newBtn && opts.onNew) {
       newBtn.addEventListener("click", function () {
         setOpen(false);
+        if (activeId) L.step();
+        L.stay();
         opts.onNew();
       });
     }
@@ -1017,7 +1019,7 @@ SOFTWARE.
       });
     }
     function showArchived() { return !!grouping && grouping.value === "archived"; }
-    var awayOpen = false, only = "";            // HX-58: the ones he put off; one project alone
+    var awayOpen = false;                       // HX-58: the ones he put off
     var PAGE = 60, shown = PAGE, total = 0;     // HX-11: how many are asked for, how many there are
 
     // Pin or archive; the row moves at once when the server has saved it.
@@ -1048,16 +1050,16 @@ SOFTWARE.
       return new Date(at * 1000).toLocaleString(T.lang || undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     }
     function snooze(list, at) {
-      var until = Math.round(at.getTime() / 1000);
+      var until = at ? Math.round(at.getTime() / 1000) : 32503680000;          // null: until he brings it back (HX-91)
       Promise.all(list.map(function (th) { return place(th, { snoozed_until: until }, true); })).then(function (done) {
         refresh();
-        if (done.every(Boolean)) showUndoBar((T.sn_done || "Put off until {when}").replace("{when}", when(until)), labels.undo || "Undo", false, function () {
+        if (done.every(Boolean)) showUndoBar(at ? (T.sn_done || "Put off until {when}").replace("{when}", when(until)) : T.ls.forever_done, labels.undo || "Undo", false, function () {
           Promise.all(list.map(function (th) { return place(th, { snoozed_until: 0 }, true); })).then(function () { refresh(); });
         });
       });
     }
     function snoozeItems(list) {
-      return soonItems(T, { title: T.sn_title || "Put off until…", ok: T.sn_ok || "Put off", cancel: T.sn_cancel || "Cancel" }, function (at) { snooze(list, at); });
+      return soonItems(T, { title: T.sn_title || "Put off until…", ok: T.sn_ok || "Put off", cancel: T.sn_cancel || "Cancel", forever: T.ls.forever }, function (at) { snooze(list, at); });
     }
 
     // ---- Several at once (HX-58): Shift+click, or "Select" in a row's menu ----
@@ -1121,6 +1123,7 @@ SOFTWARE.
       count.setAttribute("role", "status");
       count.textContent = (T.bulk_n || "{n} selected").replace("{n}", picked.size);
       bulk.replaceChildren(count,
+        ...L.bulk(button, chosen, unpick),
         button("archive", T.archive || "Archive", function () {
           var list = chosen().filter(function (th) { return !th.archived; });
           unpick();
@@ -1181,7 +1184,18 @@ SOFTWARE.
         localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 12)));
       } catch (e) { /* silent: no storage, no switcher */ }
     }
-    function all() { return lastThreads.concat(away); }
+    function all() { return lastThreads.concat(away, L.done()); }
+
+    // HX-91: groups, order by hand, done, projects, moves, searches (chat-list.js), with what it needs of here.
+    var L = window.HuoList.start({
+      T: T, csrf: csrf, undo: labels.undo || "Undo", list: listEl, search: searchEl, place: place, refresh: function () { return refresh(); }, bar: showUndoBar, all: all,
+      active: function () { return activeId; }, newIn: newIn, nameOf: projectName,
+      busy: function (th) { return ["running", "approval", "question"].indexOf(localState[th.id] || th.state) >= 0; },
+      redraw: function () { drawnAs = ""; render(held || lastThreads); },
+      show: function (th) { if (th.agent !== currentAgent) { location.reload(); return; } setActive(th.id); opts.onSelect(th); },
+      blank: function () { if (opts.onNew) opts.onNew(); },
+      reopen: function (th) { if (opts.onSelect) opts.onSelect(th); }
+    });
 
     // Adapted from T3 Code, apps/web/src/components/Sidebar.logic.ts,
     // groupSidebarThreadsByProject. Huo has one folder key per thread.
@@ -1206,9 +1220,66 @@ SOFTWARE.
         .catch(function () { showUndoBar(T.place_failed || "Could not save the change.", "", true); });
     }
 
+    // A folder of the list, open or folded: a project, or a group of his (HX-91). `rows` give it its count and, closed, the
+    // most pressing of their states; `add` is where "+" leads, `tools` opens its menu.
+    function folderBox(f) {
+      var searching = !!(searchEl && searchEl.value.trim()), section = document.createElement("details");
+      section.className = "thread-folder";
+      section.open = searching || !folded.has(f.key);
+      section.addEventListener("toggle", function () {
+        if (searching || !section.isConnected) return;
+        if (section.open) folded.delete(f.key); else folded.add(f.key);
+      });
+      var header = section.appendChild(document.createElement("summary"));
+      header.draggable = wide.matches;
+      if (f.icon) header.appendChild(icon(f.icon));
+      var name = header.appendChild(document.createElement("span"));
+      name.textContent = f.label;
+      name.title = f.title || f.label;
+      if (f.pinned) { var mark = icon("pin"); mark.classList.add("thread-pin"); header.appendChild(mark); }
+      header.appendChild(document.createElement("small")).textContent = f.rows.length;
+      var seenNow = readSeen(), order = ["approval", "question", "limit", "failed", "running", "unread"], inside = f.rows.map(function (th) {
+        return stateOf(th, seenNow) || (isUnread(th, seenNow) && th.id !== activeId ? "unread" : "");
+      }).filter(Boolean).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })[0];
+      if (inside) {
+        var sum = document.createElement("span");
+        sum.className = "thread-dot";
+        sum.dataset.state = inside;
+        sum.setAttribute("role", "img");
+        sum.setAttribute("aria-label", labels[STATE_LABEL[inside][0]] || STATE_LABEL[inside][1]);
+        sum.title = sum.getAttribute("aria-label");
+        header.appendChild(sum);
+      }
+      if (f.tools) {
+        var tools = document.createElement("span"), dots = document.createElement("button");
+        tools.className = "thread-folder-tools";
+        if (f.add) {
+          var add = document.createElement("a");
+          add.href = f.add;
+          add.className = "thread-act";
+          add.title = (T.new_in || "New conversation in {name}").replace("{name}", f.label);
+          add.setAttribute("aria-label", add.title);
+          add.appendChild(icon("plus"));
+          tools.append(add);
+        }
+        dots.type = "button";
+        dots.className = "thread-act";
+        dots.title = (T.row_menu || "Actions") + ": " + f.label;
+        dots.setAttribute("aria-label", dots.title);
+        dots.setAttribute("aria-haspopup", "menu");
+        dots.setAttribute("aria-expanded", "false");
+        dots.appendChild(icon("more"));
+        dots.addEventListener("click", function (ev) { ev.preventDefault(); f.tools(dots); });
+        tools.append(dots);
+        header.appendChild(tools);
+      }
+      listEl.appendChild(section);
+      return section;
+    }
+
     function renderProjects(threads, appendThread) {
       var searching = !!(searchEl && searchEl.value.trim());
-      var folders = groupSidebarThreadsByProject(threads);
+      var folders = L.byHand(groupSidebarThreadsByProject(threads));
       var first = function (folder) { return pinnedProjects.indexOf(folder.key) >= 0 ? 0 : 1; };
       folders = folders.map(function (f, i) { return [f, i]; }).sort(function (a, b) { return first(a[0]) - first(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; });
       var names = new Set(), duplicates = new Set();
@@ -1218,60 +1289,18 @@ SOFTWARE.
       });
       folders.forEach(function (folder) {
         var key = folder.key;
-        var section = document.createElement("details");
-        section.className = "thread-folder";
-        section.open = searching || !folded.has(key);
-        section.addEventListener("toggle", function () {
-          if (searching || !section.isConnected) return;
-          if (section.open) folded.delete(key); else folded.add(key);
-        });
-        var header = section.appendChild(document.createElement("summary"));
-        var name = header.appendChild(document.createElement("span"));
-        name.textContent = duplicates.has(folder.label) && key ? key : folder.label;
-        name.title = key || folder.label;
-        if (first(folder) === 0) { var mark = icon("pin"); mark.classList.add("thread-pin"); header.appendChild(mark); }
-        header.appendChild(document.createElement("small")).textContent = folder.threads.length;
-        // What goes on inside, for when it is closed: the most pressing of its states.
-        var seenNow = readSeen(), order = ["approval", "question", "limit", "failed", "running", "unread"], inside = folder.threads.map(function (th) {
-          return stateOf(th, seenNow) || (isUnread(th, seenNow) && th.id !== activeId ? "unread" : "");
-        }).filter(Boolean).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })[0];
-        if (inside) {
-          var sum = document.createElement("span");
-          sum.className = "thread-dot";
-          sum.dataset.state = inside;
-          sum.setAttribute("role", "img");
-          sum.setAttribute("aria-label", labels[STATE_LABEL[inside][0]] || STATE_LABEL[inside][1]);
-          sum.title = sum.getAttribute("aria-label");
-          header.appendChild(sum);
-        }
-        if (key) {
-          var tools = document.createElement("span"), add = document.createElement("a"), dots = document.createElement("button");
-          tools.className = "thread-folder-tools";
-          add.href = newIn(key);
-          add.className = "thread-act";
-          add.title = (T.new_in || "New conversation in {name}").replace("{name}", folder.label);
-          add.setAttribute("aria-label", add.title);
-          add.appendChild(icon("plus"));
-          dots.type = "button";
-          dots.className = "thread-act";
-          dots.title = (T.row_menu || "Actions") + ": " + folder.label;
-          dots.setAttribute("aria-label", dots.title);
-          dots.setAttribute("aria-haspopup", "menu");
-          dots.setAttribute("aria-expanded", "false");
-          dots.appendChild(icon("more"));
-          dots.addEventListener("click", function (ev) {
-            ev.preventDefault();
-            var on = pinnedProjects.indexOf(key) >= 0;
+        var section = folderBox({ key: key, label: duplicates.has(folder.label) && key ? key : folder.label, title: key || folder.label, rows: folder.threads,
+          pinned: first(folder) === 0, add: key && newIn(key), tools: key && function (dots) {
+            var on = pinnedProjects.indexOf(key) >= 0, keys = folders.map(function (f) { return f.key; }).filter(Boolean);
             window.HuoMenu.open(dots, dots.title, [
               { text: on ? T.unpin || "Unpin" : T.pin_project || "Keep this project first", icon: "pin", run: function () { pinProject(key, !on); } },
+              ...L.moves("projects", keys, keys.indexOf(key)),
               window.HuoProjects.is(key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: key, from: dots }); } } : null,
               /^[^_/][^/]*\/[^/]+$/.test(key) ? { text: T.open_project || "Open the project", icon: "projects", run: function () { location.href = "/p/" + key.split("/").map(encodeURIComponent).join("/"); } } : null,
-              { text: T.only_this || "Show only this project", icon: "filter", run: function () { only = key; draw(lastThreads); drawnAs = ""; } }
+              { text: T.only_this || "Show only this project", icon: "filter", run: function () { L.filter([key]); } }
             ].filter(Boolean));
-          });
-          tools.append(add, dots);
-          header.appendChild(tools);
-        }
+          } });
+        if (key) section.dataset.project = key;
         var extra = [];
         folder.threads.forEach(function (th, index) {
           var row = appendThread(th, section);
@@ -1293,7 +1322,6 @@ SOFTWARE.
           });
           updatePreview();
         }
-        listEl.appendChild(section);
       });
     }
 
@@ -1302,10 +1330,11 @@ SOFTWARE.
     var drawnAs = "", dressedAs = JSON.stringify(first.projects || {});
     // HX-68: he changed one, in the dialog of this page.
     document.addEventListener("huo:projects", function () { refresh(); });
+    wide.addEventListener("change", function () { drawnAs = ""; if (!still()) render(lastThreads); });      // what can be dragged
     function render(threads) {
       var scroll = listEl.scrollTop;
       var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
-        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, only, (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
+        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, L.looks(), (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
         (threads || []).map(function (th) { return relTime(th.updated_at) + dayGroup(th.updated_at); })]);
       if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
         lastThreads = threads || [];
@@ -1313,7 +1342,7 @@ SOFTWARE.
       }
       // Not under his finger: the list waits for the menu of one of its rows to close, or for the row he
       // moves aside to be back in its place (HX-82).
-      held = window.HuoMenu && window.HuoMenu.of(listEl) || listEl.querySelector(".is-swiping") ? threads || [] : null;
+      held = window.HuoMenu && window.HuoMenu.of(listEl) || listEl.querySelector(".is-swiping") || L.dragging() ? threads || [] : null;
       if (held) return;
       draw(threads);
       drawnAs = now;
@@ -1330,17 +1359,9 @@ SOFTWARE.
       listEl.innerHTML = "";
       window.HuoRow = null;
       lastThreads = threads || [];
-      threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });
+      threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && L.has(th); });
       hideGlance();
-      if (only) {                                    // HX-58: only one project, until he takes it off
-        var chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = "thread-only";
-        chip.title = T.only_off || "Show every project";
-        chip.append(icon("filter"), only.split("/").pop(), icon("x"));
-        chip.addEventListener("click", function () { only = ""; drawnAs = ""; draw(lastThreads); });
-        listEl.appendChild(chip);
-      }
+      L.chip();                                      // HX-58: only some projects, until he takes it off
       if (!threads.length) {
         var box = document.createElement("div");
         box.className = "thread-empty";
@@ -1368,8 +1389,8 @@ SOFTWARE.
           box.appendChild(hint);
         }
         listEl.appendChild(box);
-        if (q || showArchived() || !away.length) return;
-        if (!only) box.remove();                     // all of them put off: their group below says so
+        if (q || showArchived() || !away.length && !L.looks()[3]) return;
+        if (!L.filtered() && away.length) box.remove();                     // all of them put off: their group below says so
       }
       var seenMap = readSeen();
       var byProject = grouping && grouping.value === "project";
@@ -1381,6 +1402,7 @@ SOFTWARE.
         var item = document.createElement("div");
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
         item.dataset.threadId = th.id;
+        item.dataset.zone = lifted || "days";                // where a drag begins and ends (HX-91)
         if (state) item.dataset.state = state;
 
         var link = document.createElement("a");
@@ -1452,6 +1474,9 @@ SOFTWARE.
           }
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();
+            if (th.id !== activeId) L.step();
+            L.stay();
+            L.noteSearch();
             window.HuoFindNext = th.found ? th.found.text.slice(th.found.at, th.found.at + th.found.len) : "";
             activeId = th.id;
             markSeen(th, true);
@@ -1516,8 +1541,9 @@ SOFTWARE.
           window.HuoMenu.open(more, more.title, [
             th.archived ? { text: T.unarchive || "Back to history", icon: "undo", run: function () { place(th, { archived: false }); } }
               : { text: th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", icon: "pin", run: function () { place(th, { pinned: !th.pinned }); } },
+            ...L.rowItems(th, more),
             th.archived ? null : { text: T.archive || "Archive", icon: "archive", run: function () { archive(th); } },
-            th.archived ? null : th.snoozed_until && !th.back ? { text: T.sn_wake || "Bring back now", icon: "undo", run: function () { place(th, { snoozed_until: 0 }); } }
+            th.archived || th.done ? null : th.snoozed_until && !th.back ? { text: T.sn_wake || "Bring back now", icon: "undo", run: function () { place(th, { snoozed_until: 0 }); } }
               : { text: T.sn_menu || "Put off", icon: "clock", items: snoozeItems([th]) },
             { text: labels.markUnread || "Mark unread", icon: "unread", run: markUnread },
             { text: T.bulk_select || "Select", icon: "select", run: function () { pick(th.id); } },
@@ -1553,6 +1579,7 @@ SOFTWARE.
         };
         // HX-81: the same from the keyboard, for the open one (chat-keys.js).
         if (th.id === activeId) window.HuoRow = {
+          done: th.archived ? null : function () { if (th.done) place(th, { done: false }); else L.finish([th]); },
           pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
           link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); }
         };
@@ -1562,7 +1589,10 @@ SOFTWARE.
           ev.preventDefault();
           openMenu();
         });
+        link.draggable = wide.matches && !th.archived;
         item.appendChild(link);
+        var quick = L.quick(th);
+        if (quick) item.appendChild(quick);
         item.appendChild(more);
         target.appendChild(item);
         return item;
@@ -1574,6 +1604,16 @@ SOFTWARE.
         head.textContent = text;
         listEl.appendChild(head);
         return head;
+      }
+      function foldHead(head, text, count, open, press) {
+        var fold = document.createElement("button"), n = document.createElement("span");
+        n.className = "thread-group-n";
+        n.textContent = count;
+        fold.type = "button";
+        fold.setAttribute("aria-expanded", String(open));
+        fold.append(text, n, icon("right"));
+        fold.addEventListener("click", press);
+        head.appendChild(fold);
       }
       // The chats of other days wait behind their count, once there are enough to be in the way.
       function foldEarlier(rows) {
@@ -1613,6 +1653,8 @@ SOFTWARE.
           return state === "approval" || state === "question" || ((state === "failed" || state === "limit" || (th.back && !state)) && th.id !== activeId);
         });
         lift("pinned", T.group_pinned || "Pinned", function (th) { return th.pinned; });
+        rest = L.drawGroups(rest, appendThread, folderBox);
+        if (!byProject) lift("working", T.ls.working, function (th) { return stateOf(th, seenMap) === "running"; });
       }
       if (byProject) renderProjects(rest, appendThread);
       else {
@@ -1639,20 +1681,14 @@ SOFTWARE.
       if (!byProject) foldEarlier(earlier);
       // HX-58: the ones he put off, behind their count, the next to come back first.
       if (away.length && !searching && !showArchived()) {
-        var head = heading("away", ""), fold = document.createElement("button"), n = document.createElement("span");
-        n.className = "thread-group-n";
-        n.textContent = away.length;
-        fold.type = "button";
-        fold.setAttribute("aria-expanded", String(awayOpen));
-        fold.append(T.group_away || "Put off", n, icon("right"));
-        fold.addEventListener("click", function () { awayOpen = !awayOpen; drawnAs = ""; render(lastThreads); });
-        head.appendChild(fold);
+        foldHead(heading("away", ""), T.group_away || "Put off", away.length, awayOpen, function () { awayOpen = !awayOpen; drawnAs = ""; render(lastThreads); });
         if (awayOpen) away.filter(function (th) { return !hiddenThreads[th.id]; }).forEach(function (th) {
-          var row = appendThread(th, listEl), at = row.querySelector(".thread-time");
-          at.textContent = when(th.snoozed_until);
+          var row = appendThread(th, listEl, "away"), at = row.querySelector(".thread-time");
+          at.textContent = th.snoozed_until > Date.now() / 1000 + 5 * 366 * 86400 ? T.ls.forever_short : when(th.snoozed_until);
           at.removeAttribute("data-state");
         });
       }
+      if (!searching && !showArchived()) L.drawDone(appendThread, heading, foldHead);      // HX-91: and at the foot, those that are done
       if (picked.size) drawPicked();
     }
     // HX-14: with the list closed, its button says that a chat waits, failed or answered.
@@ -1680,9 +1716,9 @@ SOFTWARE.
 
     var asked = 0, drawn = 0;
     function refresh(nextActiveId) {
-      if (typeof nextActiveId === "string") { activeId = nextActiveId; tellViewing(); }
+      if (typeof nextActiveId === "string") { activeId = nextActiveId; tellViewing(); L.born(activeId); }
       var q = searchEl ? searchEl.value.trim() : "";
-      var url = "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "");
+      var url = "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "") + L.asks();
       var mine = ++asked;
       return fetch(url, { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -1694,6 +1730,7 @@ SOFTWARE.
           away = d.snoozed || [];
           pinnedProjects = d.pinned_projects || [];
           window.HuoProjects.take(d.projects);
+          L.take(d);
           dressedAs = JSON.stringify(d.projects || {});
           render(d.threads);
           remember();
@@ -1726,8 +1763,9 @@ SOFTWARE.
       });
     });
 
+    L.take(first);
     if (Array.isArray(opts.initialThreads)) render(opts.initialThreads);
-    if (lastThreads.length >= PAGE) refresh();     // how many older ones there are
+    if (lastThreads.length >= PAGE || L.asks()) refresh();     // how many older ones there are, and what the page was not told
     // A delete started, was undone or went through (here or from the header menu).
     document.addEventListener("baton-threads-changed", function () { refresh(); });
 
@@ -1764,6 +1802,15 @@ SOFTWARE.
     setInterval(function () { if (!still()) refresh(); }, 60000);
     document.addEventListener("visibilitychange", function () { if (!still()) refresh(); });
 
+    function setActive(id) {
+      activeId = id || "";
+      if (activeId) L.stay();
+      tellViewing();
+      // Opening a chat reads it, even one marked unread by hand.
+      var th = all().find(function (t) { return t.id === activeId; });
+      if (th) { markSeen(th, true); render(lastThreads); } else markActive();
+      remember();
+    }
     return {
       refresh: refresh,
       // The page knows its own state for a local model's turn (it runs in the browser).
@@ -1772,14 +1819,7 @@ SOFTWARE.
         if (state) localState[id] = state; else delete localState[id];
         if (!listEl.querySelector(".rename-input")) render(lastThreads);
       },
-      setActive: function (id) {
-        activeId = id || "";
-        tellViewing();
-        // Opening a chat reads it, even one marked unread by hand.
-        var th = all().find(function (t) { return t.id === activeId; });
-        if (th) { markSeen(th, true); render(lastThreads); } else markActive();
-        remember();
-      },
+      setActive: setActive,
       closeDrawer: function () { setOpen(false); }
     };
   }
@@ -4649,17 +4689,30 @@ SOFTWARE.
   function repeatOf(id) { return "/tasks/recurring?thread=" + encodeURIComponent(id) + "#recurring-form"; }
 
   // ---- A moment to come: put a conversation off (HX-58), send a message later (HX-79) ----
-  function atHour(days, hour) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; }
+  function atHour(days, hour, minute) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, minute || 0, 0, 0); return d; }
   // The items of a menu, each with its hour, and one that asks for any other date. `run` gets a Date.
   function soonItems(T, words, run) {
-    var now = new Date(), times = [{ text: T.sn_hour, at: new Date(now.getTime() + 3600000) }];
-    if (now.getHours() < 19) times.push({ text: T.sn_tonight, at: atHour(0, 20) });
-    times.push({ text: T.sn_tomorrow, at: atHour(1, 9) });
-    var monday = (8 - now.getDay()) % 7 || 7;
-    if (monday > 1) times.push({ text: T.sn_monday, at: atHour(monday, 9) });
+    // HX-91: the moments he chose in Settings, as `snooze.py` writes them; one that is past, or said by another, is left out.
+    var now = new Date(), taken = [], clock = function (at) { return at.toLocaleTimeString(T.lang || undefined, { hour: "2-digit", minute: "2-digit" }); };
+    var times = (T.moments || ["in 60", "day 0 20:00", "day 1 09:00", "week 1 09:00"]).map(function (line) {
+      var part = line.split(" "), hour = (part[2] || "").split(":").map(Number), n = Number(part[1]);
+      if (part[0] === "in") return { text: spanText(n, T), at: new Date(now.getTime() + n * 60000) };
+      var ahead = part[0] === "day" ? n : (n - now.getDay() + 7) % 7 || 7;
+      var at = atHour(ahead, hour[0], hour[1]), name = at.toLocaleDateString(T.lang || undefined, { weekday: "long" });
+      return { text: ahead === 0 ? hour[0] >= 19 ? T.sn_tonight : T.group_today : ahead === 1 ? T.sn_tomorrow : (T.sn_day || "{day}").replace("{day}", name), at: at };
+    }).filter(function (one) {
+      if (one.at.getTime() < now.getTime() + 60000 || taken.indexOf(one.at.getTime()) >= 0) return false;
+      taken.push(one.at.getTime());
+      return true;
+    });
     return times.map(function (one) {
-      return { text: one.text, icon: "clock", hint: one.at.toLocaleTimeString(T.lang || undefined, { hour: "2-digit", minute: "2-digit" }), run: function () { run(one.at); } };
-    }).concat([null, { text: T.sn_pick || "Choose…", icon: "clock", run: function () { pickTime(words, run); } }]);
+      return { text: one.text, icon: "clock", hint: clock(one.at), run: function () { run(one.at); } };
+    }).concat(words.forever ? [{ text: words.forever, icon: "pause", run: function () { run(null); } }] : [], [null, { text: T.sn_pick || "Choose…", icon: "clock", run: function () { pickTime(words, run); } }]);
+  }
+  function spanText(minutes, T) {
+    var n = minutes % 1440 === 0 ? [minutes / 1440, "day"] : minutes % 60 === 0 ? [minutes / 60, "hour"] : [minutes, "minute"];
+    if (minutes === 60 && T.sn_hour) return T.sn_hour;
+    return new Intl.RelativeTimeFormat(T.lang || undefined, { numeric: "always" }).format(n[0], n[1]);
   }
   function pickTime(words, run) {
     var dialog = document.createElement("dialog"), form = document.createElement("form"), field = document.createElement("input");

@@ -59,6 +59,7 @@ SETTINGS: dict[str, Setting] = {
     "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "chat_done_pull": Setting(True),      # HX-91: a conversation is done when its pull request is merged or closed
+    "chat_strain": Setting(True),         # and a warning over the list while this computer has too much on it (`strain.py`)
     "chat_snooze": Setting("", long=400, lines=8, group="snooze"),        # when to put one off until, a line each (`snooze.py`)
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
     "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)

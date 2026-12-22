@@ -19,13 +19,14 @@ from pathlib import Path
 from typing import Any
 
 from . import db
+from .agents import repo_key
 
 _log = logging.getLogger(__name__)
 
 MAX_GROUPS = 40
 MAX_NAME = 60
 MAX_AT_ONCE = 200               # conversations in one change
-ICONS = ("", "folder", "star", "flag", "bug", "spark", "wrench", "book", "clock", "shield")
+ICONS = ("", "star", "bookmark", "rocket", "flask", "wrench", "code", "book", "chart", "globe", "shield", "heart")      # names of `icons.js`; "" is the usual one
 PROJECTS = "chat_projects_order"
 LOOKED = 60 * 86400             # a conversation nobody has touched for longer is not asked about
 LIVE = 30                       # of those that are done, how many are looked at for one that works again
@@ -142,6 +143,18 @@ def order(data_dir: Path, kind: Any, ids: Any) -> None:
         conn.executemany(f"UPDATE {table} SET rank = ? WHERE id = ?", [(n, one) for n, one in enumerate(ids, 1)])
 
 
+def used(data_dir: Path) -> list[dict[str, Any]]:
+    """[{key, label, n}] of the projects that have conversations, the last one he touched first; the copies of one are it."""
+    found: dict[str, dict[str, Any]] = {}
+    with db.connect(data_dir) as conn:
+        for row in conn.execute("SELECT folder_key, folder_label, COUNT(*) AS n, MAX(updated_at) AS last FROM chat_threads"
+                                " WHERE archived_at = 0 GROUP BY folder_key ORDER BY last DESC"):
+            key = repo_key(row["folder_key"])
+            one = found.setdefault(key, {"key": key, "label": row["folder_label"] if key == row["folder_key"] else key, "n": 0})
+            one["n"] += row["n"]
+    return list(found.values())
+
+
 def projects(data_dir: Path) -> list[str]:
     """The projects in the order he gave them; [] while he has given none."""
     try:
@@ -164,6 +177,12 @@ def waiting(data_dir: Path, now: float) -> list[dict[str, Any]]:
                    SELECT MAX(u.id) FROM chat_turns u WHERE u.thread_id = t.id AND u.made != '')
                WHERE t.archived_at = 0 AND t.done_at = 0 AND t.pinned_at = 0 AND t.snoozed_until = 0 AND t.stays = 0 AND t.updated_at > ?
                ORDER BY t.updated_at DESC""", (now - LOOKED,))]
+
+
+def last_said(data_dir: Path, thread_id: str) -> float:
+    """When he last wrote in it."""
+    with db.connect(data_dir) as conn:
+        return float(conn.execute("SELECT COALESCE(MAX(created_at), 0) FROM chat_messages WHERE thread_id = ? AND role = 'user'", (thread_id,)).fetchone()[0])
 
 
 def _at(text: Any) -> float:

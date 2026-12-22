@@ -53,6 +53,7 @@
     }).map(function (o) { return o.cloneNode(true); }));
     if (effortSel.querySelector('option[value="' + CSS.escape(was) + '"]')) effortSel.value = was;
   }
+  var opening = 0;                                        // which of the conversations he asked for is on its way
   var chat = null, threadId = "", after = 0, source = null, busy = false, current = null;
   var refused = false;
   var lastOwnText = "", limitCard = null;
@@ -1850,6 +1851,7 @@
         return;
       }
       if (m.role === "system" && m.meta === "started-by") { startedLine(m.content); return; }
+      if (m.role === "system" && m.meta === "moved") { foldSavedTurn(); window.HuoFresh.mark(window.HuoList.movedLine(m.content, T)); return; }      // HX-91
       if (m.role === "system" && m.meta === "continued-note") {
         hasNote = true;
         reviewedCard(m.content, !all.some(function (x) { return x.role === "user"; }));
@@ -2001,14 +2003,16 @@
       timeNow: T.time_now, timeMin: T.time_min, timeHour: T.time_hour, timeDay: T.time_day
     },
     onNew: function () {
+      opening++;
       clearView();
       history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
       text.focus();
     },
     onSelect: function (th) {
+      var mine = ++opening;                               // the last one he asked for, whichever comes first
       fetch("/api/chat-threads/" + encodeURIComponent(th.id), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (full) { if (full) renderSavedThread(full); })
+        .then(function (full) { if (full && mine === opening) renderSavedThread(full); })
         .catch(function () {});
     },
     onRenamedActive: function (title) { header.setTitle(title); },

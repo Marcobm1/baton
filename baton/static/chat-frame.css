@@ -511,3 +511,51 @@
 .shared-note .draft-discard:hover, .shared-pick .draft-discard:hover { text-decoration: underline; }
 .shared-pick { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: .25rem .5rem .4rem; padding: .3rem .4rem .3rem .65rem; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-md); }
 @media (max-width: 959px) { .shared-note .draft-discard, .shared-pick .draft-discard { min-height: 44px; } }
+
+/* HX-91: the list in his hands: done, groups, drag and drop, projects, last searches, what weighs on this computer. */
+.lk-steps { display: inline-flex; margin-left: auto; } .lk-steps[hidden] { display: none; }
+[data-list-projects].is-on { color: var(--accent-text); background: var(--accent-soft); }
+.ls-strain { color: var(--warn); }
+.thread-folder > summary > .icon:first-child { flex: none; width: 14px; height: 14px; margin-right: .45rem; color: var(--muted); }
+.thread-folder[data-group] { margin-bottom: .35rem; }
+.thread-done { display: none; }
+@media (hover: hover) and (min-width: 960px) {
+  .thread-done { position: absolute; top: .3rem; right: calc(.35rem + 25px); display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--muted); cursor: pointer; }
+  .thread-done:hover { background: var(--row-on); color: var(--ink); } .thread-done .icon { width: 16px; height: 16px; } .thread-folder .thread-done { top: .2rem; }
+  .thread-item:not(:hover):not(:focus-within) .thread-done, .is-picking .thread-done { opacity: 0; pointer-events: none; }
+  .thread-item:has(.thread-done):is(:hover, :focus-within) :is(.thread-where .thread-time, .thread-where .thread-dot) { visibility: hidden; }
+}
+.is-dragging .thread-item, .is-dragging summary { cursor: grabbing; }
+.is-dragged { opacity: .45; }
+.is-drop { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-sm); }
+.ls-drop-line { flex: none; height: 2px; margin: -1px .4rem; border-radius: 999px; background: var(--accent); pointer-events: none; }
+.ls-drops { flex: none; display: flex; gap: .4rem; padding: 0 .65rem .5rem; }
+.ls-drop { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 38px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-sm); }
+.ls-drop .icon { width: 14px; height: 14px; }
+.ls-filter { position: fixed; inset: auto; margin: 0; width: min(19rem, calc(100vw - 1rem)); max-height: min(26rem, 70dvh); padding: .35rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.ls-filter:popover-open { display: flex; flex-direction: column; }
+.ls-filter-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.ls-filter-row, .ls-place { display: flex; align-items: center; gap: .55rem; min-height: 34px; padding: .2rem .5rem; border-radius: var(--radius-sm); font-size: var(--fs-base); cursor: pointer; }
+.ls-filter-row[hidden], .ls-place[hidden] { display: none; }
+.ls-filter-row:hover, .ls-place:hover, .ls-filter-all:hover { background: var(--panel-2); }
+:is(.ls-filter-row, .ls-place) input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }
+:is(.ls-filter-row, .ls-place) span:not(.thread-mono) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-filter-row small { margin-left: auto; padding-left: .5rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ls-filter-all { flex: none; margin-top: .3rem; min-height: 34px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.ls-filter > input[type="search"], .ls-dialog > form > input[type="search"] { width: 100%; min-height: 34px; margin-bottom: .3rem; }
+.ls-past { flex: none; margin: 0 .65rem .5rem; padding: .3rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.ls-past-head { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: .1rem .4rem .2rem; font-size: var(--fs-sm); color: var(--muted); }
+.ls-past-head button { min-height: 24px; padding: 0 .3rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--accent-text); font: inherit; cursor: pointer; }
+.ls-past-one { display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 32px; padding: .2rem .4rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-size: var(--fs-base); text-align: left; cursor: pointer; }
+.ls-past-one:hover { background: var(--panel-2); } .ls-past-one .icon { flex: none; width: 14px; height: 14px; color: var(--muted); }
+.ls-past-one span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-dialog form { display: grid; gap: .8rem; } .ls-dialog form > :is(p, h3) { margin: 0; }
+.ls-field { display: grid; gap: .3rem; font-size: var(--fs-sm); color: var(--muted); } .ls-field input { min-height: 40px; }
+.ls-icons { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; border: 0; } .ls-icons legend { padding: 0 0 .3rem; font-size: var(--fs-sm); color: var(--muted); }
+.ls-icon { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }
+.ls-icon input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .ls-icon .icon { width: 16px; height: 16px; }
+.ls-icon:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); } .ls-icon:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ls-places { max-height: min(20rem, 45dvh); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .25rem; }
+.ls-new { justify-self: start; } .ls-wrong { color: var(--bad); }
+.ls-dialog .worker-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
+@media (pointer: coarse) { .ls-filter-row, .ls-place, .ls-filter-all, .ls-past-one, .ls-past-head button { min-height: 44px; } .ls-icon { width: 44px; height: 44px; } }

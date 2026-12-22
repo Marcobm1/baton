@@ -103,3 +103,9 @@
 .voice-model > div:first-child { display: grid; gap: .15rem; flex: 1; min-width: 0; } .voice-model b { font-size: var(--fs-md); font-weight: 500; } .voice-model small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .voice-model progress { width: 100%; max-width: 22rem; }
 .voice-acts { display: flex; flex-wrap: wrap; gap: .4rem; } .voice-why:empty { display: none; } .voice-why { margin: 0; padding: .6rem 1.1rem; border-top: 1px solid var(--line); color: var(--bad); }
 @media (max-width: 600px) { .voice-model { flex-wrap: wrap; } .voice-acts { flex: 1 1 100%; } .voice-acts .btn { flex: 1; justify-content: center; min-height: 44px; } }
+/* HX-91: the moments of "Put off until", one in each row. */
+.st-moments { display: grid; gap: .5rem; }
+.st-moment { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; } .st-moment :is(select, input) { width: auto; min-width: 0; } .st-moment input[type="number"] { width: 5.5rem; }
+.st-moment button { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; } .st-moment button:hover { background: var(--panel-2); color: var(--ink); } .st-moment button .icon { width: 16px; height: 16px; }
+.st-moments-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .6rem; } .st-moments-foot p { margin: 0; }
+@media (pointer: coarse) { .st-moment button { width: 44px; height: 44px; } }

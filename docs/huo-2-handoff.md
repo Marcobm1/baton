@@ -436,6 +436,11 @@ no redirect, and one reading serves five minutes.
 Not tried against the real pages (this was written where they cannot be reached). If OpenAI's page
 stops offering `api/v2/summary.json`, Codex will show the link and nothing else.
 
+**Where the pace ends** (`evidence.ahead`). Each window in Quotas says when it runs out at the
+average pace since it began, and how long before its reset, or with how much it gets there. Only
+from a reading of the last 15 minutes, with at least a tenth of the window gone; otherwise it says
+nothing.
+
 **A saved chat whose agent is not there** (`chat-saved.js`). With its CLI gone, or listing no
 models, the page showed only "Choose how to chat" and the conversation could not be read. Now it is
 shown, says why it cannot go on, and offers the agents that can take it ("Continue in…", GN-166).

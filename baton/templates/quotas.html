@@ -55,7 +55,9 @@
       <div class="bar" role="img" aria-label="{{ q.left|round|int }}% {{ t.left }}">
         <span class="fill" style="width: {{ q.left }}%"></span>
       </div>
-      <p class="verdict small">{{ t['v_' ~ q.verdict] }}</p>
+      {# "On pace" and "it runs out on Thursday" would contradict each other: the date says more. #}
+      {% if not (q.ahead and q.ahead.at and q.verdict == 'ok') %}<p class="verdict small">{{ t['v_' ~ q.verdict] }}</p>{% endif %}
+      {% if q.ahead %}<p class="q-ahead small muted" title="{{ t.q_pace_help }}">{% if q.ahead.at %}{{ t.q_runs_out }}: <time data-moment="{{ q.ahead.at|int }}">{{ q.ahead.at|when }}</time> ({{ t.q_runs_before|replace('{time}', q.ahead.early_s|short_dur) }}){% else %}{{ t.q_lasts|replace('{left}', q.ahead.left) }}{% endif %}</p>{% endif %}
     </div>
     {% endif %}{% endfor %}
   </article>

@@ -49,7 +49,7 @@ def test_a_task_goes_back_to_where_the_chat_started_it(chromium, server, width):
             side = page.locator("[data-thread-card]")
             if side.is_hidden():
                 page.locator("[data-card-toggle]").click()
-            expect(side.locator('a[href="/tasks/t-aviso"]')).to_contain_text("Un aviso por tarea")
+            expect(side.get_by_role("button", name="Un aviso por tarea")).to_be_visible()
             side.locator('a[href*="#council"]').click()
         else:
             ways.nth(1).click()

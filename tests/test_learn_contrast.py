@@ -24,7 +24,7 @@ LEARN_CSS = (ROOT / "baton" / "static" / "learn.css").read_text(encoding="utf-8"
 DOC = (ROOT / "docs" / "learn-redesign.md").read_text(encoding="utf-8")
 
 TEXTS = {"text", "text-reading", "text-secondary", "text-muted", "accent", "accent-text", "review", "on-accent"}
-GROUNDS = {"ground", "bar", "surface", "surface-strong", "surface-off", "code-inline", "code-block",
+GROUNDS = {"ground", "scrim", "bar", "surface", "surface-strong", "surface-off", "code-inline", "code-block",
            "accent-tint", "accent-tint-strong", "review-tint", "accent"}
 # Fills that never carry text: bar tracks and hairlines.
 DECOR = {"track", "line", "line-strong", "outline", "seen"}

@@ -32,6 +32,8 @@
     ["context", "contexto notas perfil profile notes", "layers", () => window.HuoPanel && {click: () => window.HuoPanel.open("context")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
     ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
+    ["keep", "guardar luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.keep()}],
+    ["kept", "guardados luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.kept()}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],
   ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name), sign: "/"}));
 

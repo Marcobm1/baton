@@ -63,13 +63,13 @@ class PromptQueue:
         self.emit("queue", **self.queue_state())
 
     # --------------------------------------------------------------- intake
-    def submit(self, text: str, *, note: str = "", attachments: int = 0, flags: dict | None = None) -> str:
+    def submit(self, text: str, *, note: str = "", attachments: int = 0, flags: dict | None = None, item_id: str = "") -> str:
         """Start a turn with `text`, or queue it if one is running.
 
         Returns "started" or "queued". `note` is what the owner typed (shown and
         saved); `text` may also carry the paths of attached files for the agent.
         """
-        item = {"id": secrets.token_hex(6), "text": text, "note": note or text,
+        item = {"id": item_id or secrets.token_hex(6), "text": text, "note": note or text,
                 "attachments": int(attachments), "at": time.time()}
         if flags:
             item["flags"] = dict(flags)   # what the page marks on the message (a step's answer)
@@ -139,6 +139,22 @@ class PromptQueue:
             self._send_next = item_id
         self._interrupt()
         return "interrupting"
+
+    def queue_steer(self, item_id: str) -> bool:
+        """HX-60: give a waiting message to the running turn, if its agent takes one without being
+        cut. False: it goes on waiting, and nothing is interrupted."""
+        with self.cond:
+            item = next((q for q in self.queue if q["id"] == item_id), None)
+            if item is None or not self.busy or getattr(self, "_goal_checking", False):
+                return False
+        if not self.steer(item["text"]):
+            return False
+        with self.cond:
+            if item in self.queue:
+                self.queue.remove(item)
+        self.emit("user", text=item["text"], note=item["note"], queued=True, steered=True, **item.get("flags", {}))
+        self._queue_changed()
+        return True
 
     def _interrupt(self) -> None:
         """Cancel the running turn. Between two turns, while a goal's check runs (AO-13),

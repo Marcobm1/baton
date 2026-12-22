@@ -2334,6 +2334,19 @@ SOFTWARE.
       // True while a chosen document is still being read: sending now would leave it out.
       busy: function () { return docs.some(function (d) { return d.pending; }); },
       clear: function () { items = []; docs = []; renderBar(); changed(); },
+      // HX-60: all of it, to keep for later, and back.
+      snapshot: function () {
+        return { images: items.slice(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
+          files: docs.filter(function (d) { return d.token; }).map(function (d) { return { token: d.token, name: d.name, size: d.size }; }) };
+      },
+      restore: function (was) {
+        items = items.concat(was.images || []).slice(0, MAX_IMAGES);
+        docs = docs.concat((was.documents || []).map(function (d) {
+          return { name: d.name, kind: d.kind || "text", text: d.text, tokens: Math.max(1, Math.round(d.text.length / 4)) };
+        }), (was.files || []).map(function (f) { return Object.assign({ raw: true }, f); }));
+        renderBar();
+        changed();
+      },
       addText: addText,
       setDocs: function (list) {
         docs = (list || []).filter(function (d) { return d && d.name && d.text; }).map(function (d) {
@@ -2999,7 +3012,8 @@ SOFTWARE.
       if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
       if (isTouch() && !e.ctrlKey && !e.metaKey) return;   // a new line
       e.preventDefault();
-      onSend();
+      // HX-60: Ctrl+Enter does the other thing while the agent works; Alt+Enter sends and starts another.
+      onSend({ other: e.ctrlKey || e.metaKey, next: e.altKey });
     });
     // Tapping send must not blur the field, so the keyboard stays up after every message.
     var form = textarea.form;

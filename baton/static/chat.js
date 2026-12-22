@@ -119,6 +119,7 @@
     return { id: "q" + (++queueSeq), text: content, full: full, images: imgs, docs: docs };
   }
   function enqueue() {
+    if (window.HuoMore && window.HuoMore.holds()) return;
     if (queue.length + steering.length >= QUEUE_MAX) { setStatus(T.queue_full); return; }
     var item = draftItem();
     if (!item) return;
@@ -843,7 +844,7 @@
       setStatus("");
       renderAll();
       updateContextMeter();
-      persistThread();
+      persistThread().then(function () { if (!failed && window.HuoMore) window.HuoMore.ended(threadId); });       // HX-60
       scroller.follow(false);
       text.focus();
     }
@@ -942,13 +943,14 @@
       setStatus("");
       renderAll();
       updateContextMeter();
-      persistThread();
+      persistThread().then(function () { if (!failed && window.HuoMore) window.HuoMore.ended(threadId); });       // HX-60
       scroller.follow(false);
       text.focus();
     }
   }
 
   async function ask() {
+    if (window.HuoMore && window.HuoMore.holds()) return;
     var content = text.value.trim();
     var imgs = attachments.list();
     var docs = attachments.docs();
@@ -1069,6 +1071,7 @@
 
   var autosize = BC.bindAutosize(text);
   BC.bindComposerKeys(text, function () { if (busy) enqueue(); else ask(); });
+  if (window.HuoMore) { window.HuoMore.ask = function () { if (busy) enqueue(); else ask(); }; window.HuoMore.busy = function () { return !!busy; }; }
   text.addEventListener("input", syncSend);
   var attachBar = root.querySelector("[data-attach-bar]");
   if (attachBar && window.MutationObserver) new MutationObserver(syncSend).observe(attachBar, { childList: true });
@@ -1130,17 +1133,7 @@
     syncHarnessUi();
   }
   // GN-168: a prompt link fills the box. It never sends and never touches the permission mode.
-  if (boot.linked_prompt && !boot.active_thread) {
-    text.value = boot.linked_prompt;
-    var linkNote = document.createElement("p");
-    linkNote.className = "small muted linked-prompt-note";
-    linkNote.textContent = T.linked_prompt_note;
-    text.parentNode.insertBefore(linkNote, text);
-    text.dispatchEvent(new Event("input"));
-    text.focus();
-    // LE-08: "Ask about this part" also attaches the part, built by the server.
-    if (boot.linked_docs && boot.linked_docs.length) attachments.setDocs(boot.linked_docs);
-  }
+  if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
   composer.sync();
   var modelTimer;
   function scheduleModels() {

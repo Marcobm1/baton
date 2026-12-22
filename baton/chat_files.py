@@ -87,8 +87,10 @@ async def hold(data_dir: Path, name: Any, chunks: AsyncIterator[bytes]) -> dict[
     """Keep one uploaded file until the message goes."""
     if is_env_name(name):
         raise DocumentError("env")
+    from .chat_stash import tokens         # it reads this module
+
     root = Path(data_dir) / FOLDER / HELD
-    tidy(root)
+    tidy(root, tokens(data_dir))
     token = secrets.token_hex(8)
     folder = root / token
     folder.mkdir(parents=True)
@@ -108,12 +110,14 @@ async def hold(data_dir: Path, name: Any, chunks: AsyncIterator[bytes]) -> dict[
     return {"token": token, "name": target.name, "size": size}
 
 
-def tidy(root: Path) -> None:
+def tidy(root: Path, keep: Iterable[str] = ()) -> None:
+    """Uploads nobody sent go after a day; `keep`: those of a message kept for later (HX-60)."""
     if not root.is_dir():
         return
+    kept = set(keep)
     for old in root.iterdir():
         try:
-            if time.time() - old.stat().st_mtime > HELD_SECONDS:
+            if old.name not in kept and time.time() - old.stat().st_mtime > HELD_SECONDS:
                 shutil.rmtree(old, ignore_errors=True)
         except OSError:
             continue
